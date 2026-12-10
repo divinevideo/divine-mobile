@@ -1,13 +1,20 @@
 import 'dart:convert';
 
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _testPubkey =
     '1111111111111111111111111111111111111111111111111111111111111111';
+
+class _PreferenceNostrClient extends Mock implements NostrClient {}
 
 void main() {
   group(ContentFilterService, () {
@@ -44,6 +51,98 @@ void main() {
         );
       });
 
+      test(
+        'an unreadable bound journal cannot certify the projected defaults',
+        () async {
+          await preferences.setBool(
+            ContentFilterService.filterMigratedStorageKey,
+            true,
+          );
+          await preferences.setString(
+            ContentFilterService.filterPrefsStorageKey,
+            jsonEncode({'flashing-lights': 'hide'}),
+          );
+          const namespace = 'divine:test-filter-policy';
+          const journal = 'account_state_${namespace}_${_testPubkey}_state';
+          await preferences.setString(journal, '{unreadable');
+          AccountStateRepository repository() => AccountStateRepository(
+            nostrClient: _PreferenceNostrClient(),
+            sharedPreferences: preferences,
+            pubkey: _testPubkey,
+            signer: () => LocalNostrSigner('1'.padLeft(64, '0')),
+            namespace: namespace,
+          );
+          final damaged = repository();
+          final store = AccountPreferenceStore(preferences);
+          final boundFilters = ContentFilterService(
+            ageVerificationService: ageService,
+            accountPreferences: store,
+          );
+          addTearDown(() async {
+            boundFilters.dispose();
+            store.dispose();
+            await damaged.close();
+          });
+          await store.bind(damaged);
+          await boundFilters.initialize();
+          // Rendering reads the bound account, whose unknown saved Hide has
+          // fallen back to Warn, not the old device projection.
+          expect(
+            boundFilters.getPreference(ContentLabel.flashingLights),
+            ContentFilterPreference.warn,
+          );
+          expect(boundFilters.hasLoadedPreferences, isFalse);
+          await damaged.setValue('app_locale', 'en');
+          final reopened = repository();
+          final reopenedStore = AccountPreferenceStore(preferences);
+          final reopenedFilters = ContentFilterService(
+            ageVerificationService: ageService,
+            accountPreferences: reopenedStore,
+          );
+          addTearDown(() async {
+            reopenedFilters.dispose();
+            reopenedStore.dispose();
+            await reopened.close();
+          });
+          await reopenedStore.bind(reopened);
+          await reopenedFilters.initialize();
+          expect(
+            reopenedFilters.hasLoadedPreferences,
+            isFalse,
+            reason: 'quarantining unknown choices does not recover them',
+          );
+        },
+      );
+
+      test('a known empty bound account has loaded default policy', () async {
+        final repository = AccountStateRepository(
+          nostrClient: _PreferenceNostrClient(),
+          sharedPreferences: preferences,
+          pubkey: _testPubkey,
+          signer: () => LocalNostrSigner('1'.padLeft(64, '0')),
+          namespace: 'divine:test-filter-policy',
+        );
+        final store = AccountPreferenceStore(preferences);
+        final filters = ContentFilterService(
+          ageVerificationService: ageService,
+          accountPreferences: store,
+        );
+        addTearDown(() async {
+          filters.dispose();
+          store.dispose();
+          await repository.close();
+        });
+        await store.bind(repository);
+        await filters.initialize();
+        expect(filters.hasLoadedPreferences, isTrue);
+        store.detach();
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isFalse);
+        await store.bind(repository);
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isTrue);
+      });
+
       test('only initializes once', () async {
         await service.initialize();
         await service.setPreference(
@@ -56,6 +155,52 @@ void main() {
           service.getPreference(ContentLabel.flashingLights),
           equals(ContentFilterPreference.show),
         );
+      });
+
+      test('keeps valid saved entries after an invalid one, without '
+          'reporting the saved policy as loaded', () async {
+        await preferences.setString(
+          ContentFilterService.filterPrefsStorageKey,
+          jsonEncode({'violence': 'bogus', 'spoiler': 'hide'}),
+        );
+
+        await service.initialize();
+
+        expect(service.isInitialized, isTrue);
+        expect(
+          service.getPreference(ContentLabel.spoiler),
+          equals(ContentFilterPreference.hide),
+        );
+        expect(service.hasLoadedPreferences, isFalse);
+      });
+
+      test('does not save over an unreadable entry, so the next load is '
+          'still not reported as loaded', () async {
+        await preferences.setBool(
+          ContentFilterService.filterMigratedStorageKey,
+          true,
+        );
+        final stored = jsonEncode({'spoiler': 'invalid', 'violence': 'show'});
+        await preferences.setString(
+          ContentFilterService.filterPrefsStorageKey,
+          stored,
+        );
+
+        await service.initialize();
+
+        expect(
+          service.getPreference(ContentLabel.violence),
+          equals(ContentFilterPreference.hide),
+        );
+        expect(
+          preferences.getString(ContentFilterService.filterPrefsStorageKey),
+          equals(stored),
+        );
+        final reloaded = ContentFilterService(
+          ageVerificationService: ageService,
+        );
+        await reloaded.initialize();
+        expect(reloaded.hasLoadedPreferences, isFalse);
       });
     });
 
@@ -178,14 +323,19 @@ void main() {
 
     group('reloadFromStorage', () {
       test('restores defaults once the stored preferences are cleared, '
-          'notifying once', () async {
+          'publishing unavailable then loaded policy', () async {
         await service.initialize();
         await service.setPreference(
           ContentLabel.spoiler,
           ContentFilterPreference.hide,
         );
-        var notificationCount = 0;
-        service.addListener(() => notificationCount++);
+        final readiness = <bool>[];
+        final subscription = service.preferenceReadinessChanges.listen(
+          readiness.add,
+        );
+        addTearDown(subscription.cancel);
+        var notifications = 0;
+        service.addListener(() => notifications++);
 
         await preferences.remove(ContentFilterService.filterPrefsStorageKey);
         await service.reloadFromStorage();
@@ -194,22 +344,31 @@ void main() {
           service.getPreference(ContentLabel.spoiler),
           equals(ContentFilterPreference.warn),
         );
-        expect(notificationCount, equals(1));
+        expect(readiness, [false, true]);
+        expect(notifications, 1);
       });
 
-      test('stays silent when nothing stored has changed, even before its '
-          'first load completes', () async {
-        var notificationCount = 0;
-        service.addListener(() => notificationCount++);
+      test(
+        'publishes readiness even when stored preferences are unchanged',
+        () async {
+          final readiness = <bool>[];
+          final subscription = service.preferenceReadinessChanges.listen(
+            readiness.add,
+          );
+          addTearDown(subscription.cancel);
+          var notifications = 0;
+          service.addListener(() => notifications++);
 
-        await service.reloadFromStorage();
+          await service.reloadFromStorage();
 
-        expect(
-          service.getPreference(ContentLabel.spoiler),
-          equals(ContentFilterPreference.warn),
-        );
-        expect(notificationCount, equals(0));
-      });
+          expect(
+            service.getPreference(ContentLabel.spoiler),
+            equals(ContentFilterPreference.warn),
+          );
+          expect(readiness, [true, false, true]);
+          expect(notifications, 0);
+        },
+      );
     });
 
     group('age gate enforcement', () {

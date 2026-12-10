@@ -7,6 +7,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/router/route_error_screen.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
+import 'package:openvine/screens/inbox/group_members/group_members_page.dart';
 import 'package:openvine/screens/inbox/message_requests/message_requests_page.dart';
 import 'package:openvine/screens/inbox/message_requests/request_preview_page.dart';
 
@@ -43,6 +44,31 @@ class ConversationRouteData extends GoRouteData with $ConversationRouteData {
       messageId: messageId,
       participantPubkeys: extra.participantPubkeys,
       subject: extra.subject,
+    );
+  }
+}
+
+/// The people in a group conversation, pushed from the open conversation.
+@TypedGoRoute<GroupMembersRouteData>(
+  path: GroupMembersPage.pathPattern,
+  name: GroupMembersPage.routeName,
+)
+class GroupMembersRouteData extends GoRouteData with $GroupMembersRouteData {
+  const GroupMembersRouteData({required this.id, this.$extra});
+
+  final String id;
+
+  /// The participant hint read by [dmRouteExtra]; absent after a deep link.
+  final Object? $extra;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    if (id.isEmpty) {
+      return RouteErrorScreen(message: context.l10n.routeInvalidConversationId);
+    }
+    return GroupMembersPage(
+      conversationId: id,
+      participantPubkeys: dmRouteExtra($extra).participantPubkeys,
     );
   }
 }

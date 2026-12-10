@@ -258,12 +258,11 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
     // builder does not run again while the grid scrolls.
     final scrollView = LayoutBuilder(
       builder: (context, constraints) {
-        // 2 columns on a phone and 3 on a tablet; with the large-screen
-        // layouts on, a column more at each breakpoint the grid crosses.
+        // 2 columns on a phone, and a column more at each breakpoint the grid
+        // crosses.
         final responsiveCrossAxisCount = layout.gridColumns(
           compact: widget.crossAxisCount,
           width: constraints.maxWidth - gridPadding.horizontal,
-          largeColumnsWithoutFlag: 3,
         );
         // Masonry fills the shortest column start to end, so the first
         // [responsiveCrossAxisCount] items are the top row in column order.

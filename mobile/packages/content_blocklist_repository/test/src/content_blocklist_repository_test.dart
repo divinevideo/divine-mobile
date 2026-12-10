@@ -10,10 +10,123 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/publish_outcome.dart';
+import 'package:nostr_sdk/relay/relay_type.dart';
+import 'package:nostr_sdk/subscription.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
+    when(() => queryEvents(any())).thenAnswer((_) async => []);
+    when(
+      () => readCurrentVersion(
+        kind: 30000,
+        pubkey: any(named: 'pubkey'),
+        dTag: 'block',
+      ),
+    ).thenAnswer((call) async {
+      final author = call.namedArguments[#pubkey] as String;
+      final events =
+          (await queryEvents([
+                Filter(authors: [author], kinds: [30000]),
+              ]))
+              .where(
+                (event) =>
+                    event.pubkey == author &&
+                    event.kind == 30000 &&
+                    event.tags.any(
+                      (tag) =>
+                          tag.length >= 2 && tag[0] == 'd' && tag[1] == 'block',
+                    ),
+              )
+              .toList()
+            ..sort(
+              (a, b) => a.createdAt == b.createdAt
+                  ? a.id.compareTo(b.id)
+                  : b.createdAt.compareTo(a.createdAt),
+            );
+      return events.isEmpty
+          ? const CurrentVersionAbsent()
+          : CurrentVersionFound(events.first);
+    });
+    // Existing fixtures describe the network answer; adapt them to the
+    // exhaustive current-version boundary used by the repository.
+    when(
+      () => readCurrentVersion(
+        kind: any(named: 'kind'),
+        pubkey: any(named: 'pubkey'),
+      ),
+    ).thenAnswer((call) async {
+      final author = call.namedArguments[#pubkey] as String;
+      final kind = call.namedArguments[#kind] as int;
+      final result = await queryEventsDetailed(
+        [
+          Filter(authors: [author], kinds: [kind]),
+        ],
+        relayTypes: RelayType.network,
+        useCache: false,
+        requireAllRelaysSettled: true,
+      );
+      if (result.timedOut || result.noRelays) {
+        return CurrentVersionFailed(noRelay: result.noRelays);
+      }
+      final events =
+          result.events
+              .where((e) => e.pubkey == author && e.kind == kind)
+              .toList()
+            ..sort(
+              (a, b) => a.createdAt == b.createdAt
+                  ? a.id.compareTo(b.id)
+                  : b.createdAt.compareTo(a.createdAt),
+            );
+      final found = events.firstOrNull ?? _relayVersions[author];
+      return found == null
+          ? const CurrentVersionAbsent()
+          : CurrentVersionFound(found);
+    });
+    when(
+      () => subscribe(
+        any(),
+        relayTypes: RelayType.network,
+        onStoredEventsStart: any(named: 'onStoredEventsStart'),
+        onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+      ),
+    ).thenAnswer((call) {
+      final end =
+          call.namedArguments[#onStoredEventsEnd]
+              as void Function(StoredEventsEnd);
+      end(const StoredEventsEnd(deliveredEventCount: 0));
+      return subscribe(call.positionalArguments.single as List<Filter>).map((
+        event,
+      ) {
+        if (event.kind == 10000) {
+          final previous = _relayVersions[event.pubkey];
+          if (previous == null ||
+              event.createdAt > previous.createdAt ||
+              (event.createdAt == previous.createdAt &&
+                  event.id.compareTo(previous.id) < 0)) {
+            _relayVersions[event.pubkey] = event;
+          }
+        }
+        return event;
+      });
+    });
+
+    // Reuse the per-test publish fixtures for kind 10000. The other kind
+    // continues to use the optimistic send API for legacy retirement.
+    when(() => publishEventAwaitOk(any())).thenAnswer((call) async {
+      final event = call.positionalArguments.single as Event;
+      final result = await publishEvent(event);
+      return PublishOutcome(
+        eventId: event.id,
+        acceptedBy: result is PublishSuccess
+            ? const ['wss://relay.test']
+            : const [],
+        rejectedBy: const {},
+        noResponseFrom: const [],
+      );
+    });
+
     // The own-mute-list read goes through `queryEventsDetailed` so it can tell
     // a relay's "I hold nothing" apart from an answer nobody gave (#6750).
     // Every test that stubs `queryEvents` is describing the former, so mirror
@@ -22,6 +135,8 @@ class _MockNostrClient extends Mock implements NostrClient {
     when(
       () => queryEventsDetailed(
         any(),
+        relayTypes: any(named: 'relayTypes'),
+        useCache: any(named: 'useCache'),
         requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
       ),
     ).thenAnswer((invocation) async {
@@ -33,6 +148,7 @@ class _MockNostrClient extends Mock implements NostrClient {
       );
     });
   }
+  final _relayVersions = <String, Event>{};
 }
 
 class _MockBlockListSigner extends Mock implements BlockListSigner {}
@@ -43,6 +159,7 @@ class _FakeEvent extends Fake implements Event {}
 
 void main() {
   setUpAll(() {
+    registerFallbackValue(const <int>[]);
     registerFallbackValue(<Filter>[]);
     registerFallbackValue(_FakeEvent());
   });
@@ -952,6 +1069,9 @@ void main() {
       when(() => mockPrefs.getString(any())).thenReturn(null);
       when(
         () => mockPrefs.setString(any(), any()),
+      ).thenAnswer((_) async => true);
+      when(
+        () => mockPrefs.setString('muted_users_list.$ourPubkey', any()),
       ).thenThrow(Exception('disk full'));
 
       final failingService = ContentBlocklistRepository(prefs: mockPrefs);
@@ -1208,6 +1328,8 @@ void main() {
         when(
           () => mockNostrService.queryEventsDetailed(
             any(),
+            relayTypes: any(named: 'relayTypes'),
+            useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
         ).thenAnswer(
@@ -2408,6 +2530,8 @@ void main() {
               ..sig = 'sig',
           );
 
+        await pumpEventQueue();
+
         // Blocked-by bucket via the kind 30000 d=block stream.
         when(
           () => mockBlockClient.subscribe(any()),
@@ -2544,6 +2668,8 @@ void main() {
             ..id = 'mutual-mute'
             ..sig = 'sig',
         );
+
+      await pumpEventQueue();
 
       final mockSigner = _MockBlockListSigner();
       when(() => mockSigner.isAuthenticated).thenReturn(false);
@@ -3152,6 +3278,10 @@ void main() {
         );
         emit(100, hidden: true);
         emit(150, hidden: false);
+        // Only an exhaustive read may lift a hide; settle that replacement
+        // before exercising a later independently signed re-hide.
+        await service.refreshOwnMuteList();
+        expect(service.shouldFilterFromDms(peer), isFalse);
         emit(200, hidden: true);
         emit(210, hidden: true);
         await pumpEventQueue();
@@ -3245,10 +3375,12 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       var attempts = 0;
+      var available = false;
       final service = ContentBlocklistRepository(
         prefs: prefs,
         onDmPeersHidden: (account, peers, _, _) async {
-          if (++attempts == 1) throw StateError('test storage unavailable');
+          attempts++;
+          if (!available) throw StateError('test storage unavailable');
         },
       );
       addTearDown(service.dispose);
@@ -3270,9 +3402,11 @@ void main() {
       await pumpEventQueue();
       expect(service.dmHiddenPubkeysForAccount(owner), isNull);
       expect(prefs.getString('muted_users_list.$owner'), jsonEncode([peer]));
+      final beforeRetry = attempts;
+      available = true;
       relay.add(mute);
       await pumpEventQueue();
-      expect(attempts, 2);
+      expect(attempts, greaterThan(beforeRetry));
       expect(service.dmHiddenPubkeysForAccount(owner), {peer});
       expect(prefs.getString('muted_users_list.$owner'), jsonEncode([peer]));
     });
@@ -3302,6 +3436,7 @@ void main() {
         expect(() => captures.single.$2.clear(), throwsUnsupportedError);
         expect(service.dmHiddenPubkeysForAccount(owner), isNull);
         expect(service.shouldFilterFromDms(peer), isTrue);
+        await pumpEventQueue();
         expect(
           prefs.getString('blocked_users_list.$owner'),
           jsonEncode([peer]),
@@ -3338,6 +3473,7 @@ void main() {
         expect(service.dmHiddenPubkeysForAccount(owner), isNull);
         expect(await service.unblockUser(peer), isFalse);
         expect(service.shouldFilterFromDms(peer), isTrue);
+        await pumpEventQueue();
         expect(
           prefs.getString('blocked_users_list.$owner'),
           jsonEncode([peer]),
@@ -3472,6 +3608,7 @@ void main() {
           createdAt: 1,
         ),
       );
+      await pumpEventQueue();
       final muted = service.dmHiddenRevision;
       expect(muted, greaterThan(initial));
       relay.add(
@@ -3493,6 +3630,7 @@ void main() {
       expect(service.dmHiddenPubkeys, {peer});
       expect(service.dmHiddenRevision, muted);
       relay.add(Event(owner, 10000, [], '', createdAt: 2));
+      await service.refreshOwnMuteList();
       expect(service.dmHiddenRevision, greaterThan(muted));
 
       await service.blockUser(peer);
@@ -3903,6 +4041,7 @@ void main() {
           kind: any(named: 'kind'),
           content: any(named: 'content'),
           tags: any(named: 'tags'),
+          createdAt: any(named: 'createdAt'),
         ),
       ).thenAnswer(
         (invocation) async => signedEventFromInvocation(invocation),
@@ -3931,6 +4070,7 @@ void main() {
                   kind: 10000,
                   content: '',
                   tags: captureAny(named: 'tags'),
+                  createdAt: any(named: 'createdAt'),
                 ),
               ).captured.last
               as List<List<String>>;
@@ -4140,6 +4280,7 @@ void main() {
             kind: any(named: 'kind'),
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
           ),
         ).thenAnswer(
           (invocation) async => signedEventFromInvocation(invocation),
@@ -4167,6 +4308,7 @@ void main() {
             kind: 10000,
             content: captureAny(named: 'content'),
             tags: captureAny(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
           ),
         ).captured;
         final lastContent =
@@ -4244,6 +4386,8 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            relayTypes: any(named: 'relayTypes'),
+            useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
         ).thenAnswer(
@@ -4388,6 +4532,8 @@ void main() {
         verify(
           () => mockClient.queryEventsDetailed(
             any(),
+            relayTypes: RelayType.network,
+            useCache: false,
             requireAllRelaysSettled: true,
           ),
         ).called(greaterThanOrEqualTo(1));
@@ -4473,10 +4619,12 @@ void main() {
       });
 
       test('a restart republishes a block the relay never received', () async {
-        // The app-kill case: the block survived in SharedPreferences, the
-        // pending flag did not, and the relay's list predates it.
+        // The app-kill case: the block and its durable pending-block intent
+        // survived in SharedPreferences, the in-memory pending flag did not,
+        // and the relay's list predates the block (#6750, #10812).
         SharedPreferences.setMockInitialValues(<String, Object>{
           'blocked_users_list': jsonEncode([blockedPubkey]),
+          'pending_blocks': jsonEncode({blockedPubkey: 4000}),
         });
         final prefs = await SharedPreferences.getInstance();
         stubSigningAndPublishing();
@@ -4606,6 +4754,8 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            relayTypes: any(named: 'relayTypes'),
+            useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
         ).thenAnswer(
@@ -4621,6 +4771,8 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            relayTypes: any(named: 'relayTypes'),
+            useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
         ).thenAnswer(
@@ -4859,6 +5011,10 @@ void main() {
           await prefs.setString(
             'blocked_users_list.$ourPubkey',
             jsonEncode([stillBlocked]),
+          );
+          await prefs.setString(
+            'pending_blocks.$ourPubkey',
+            jsonEncode({stillBlocked: 1000}),
           );
           await prefs.setBool(
             'block_list_migrated_to_mute_list.$ourPubkey',
@@ -5179,6 +5335,8 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                relayTypes: any(named: 'relayTypes'),
+                useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(
                   named: 'requireAllRelaysSettled',
                 ),
@@ -5240,6 +5398,8 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                relayTypes: any(named: 'relayTypes'),
+                useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
               ),
             ).thenAnswer(
@@ -5298,6 +5458,8 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                relayTypes: any(named: 'relayTypes'),
+                useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(
                   named: 'requireAllRelaysSettled',
                 ),
@@ -5356,6 +5518,8 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                relayTypes: any(named: 'relayTypes'),
+                useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(
                   named: 'requireAllRelaysSettled',
                 ),
@@ -5413,6 +5577,8 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                relayTypes: any(named: 'relayTypes'),
+                useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(
                   named: 'requireAllRelaysSettled',
                 ),
@@ -5471,6 +5637,8 @@ void main() {
           when(
             () => mockClient.queryEventsDetailed(
               any(),
+              relayTypes: any(named: 'relayTypes'),
+              useCache: any(named: 'useCache'),
               requireAllRelaysSettled: any(
                 named: 'requireAllRelaysSettled',
               ),
@@ -5625,7 +5793,7 @@ void main() {
             final pending =
                 jsonDecode(prefs.getString('pending_unblocks.$ourPubkey')!)
                     as Map<String, dynamic>;
-            expect(pending[target], 99999999999);
+            expect(pending[target], 100000000000);
           },
         );
 
@@ -5772,6 +5940,7 @@ void main() {
             kind: any(named: 'kind'),
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
           ),
         ).thenAnswer((inv) async => signedEventFromInvocation(inv));
       }
@@ -6148,7 +6317,7 @@ void main() {
     });
 
     test(
-      'keeps the earliest signed inclusion for each peer across legacy lists',
+      'uses the newest signed legacy membership and its dated DM cutoff',
       () async {
         when(() => mockClient.queryEvents(any())).thenAnswer((
           invocation,
@@ -6178,7 +6347,9 @@ void main() {
           ourPubkey,
         );
         await pumpEventQueue();
-        expect(cutoffs, {blockA: 700, blockB: 900});
+        expect(cutoffs, {blockA: 1000});
+        expect(service.isBlocked(blockA), isTrue);
+        expect(service.isBlocked(blockB), isFalse);
         expect(prefs.getBool(flagKey), isTrue);
       },
     );
@@ -6780,6 +6951,8 @@ void main() {
       when(
         () => mockClient.queryEventsDetailed(
           any(),
+          relayTypes: any(named: 'relayTypes'),
+          useCache: any(named: 'useCache'),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
         ),
       ).thenAnswer(
@@ -6809,6 +6982,8 @@ void main() {
       verify(
         () => mockClient.queryEventsDetailed(
           any(),
+          relayTypes: RelayType.network,
+          useCache: false,
           requireAllRelaysSettled: true,
         ),
       ).called(greaterThanOrEqualTo(1));

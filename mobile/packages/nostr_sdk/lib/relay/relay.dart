@@ -179,6 +179,9 @@ abstract class Relay {
   /// Called after the relay's connection attempt and saved-frame replay settle.
   void Function()? onConnectionWorkSettled;
 
+  /// Called synchronously when a fresh socket starts, before saved REQ replay.
+  void Function()? onSubscriptionReplayStart;
+
   void _settleConnectionWork() {
     _connectionWorkInFlight--;
     if (_connectionWorkInFlight == 0) onConnectionWorkSettled?.call();
@@ -215,6 +218,7 @@ abstract class Relay {
       final isFresh = connectionIsFresh;
       if (isFresh) {
         _connectionGeneration = ++_lastConnectionGeneration;
+        onSubscriptionReplayStart?.call();
         _supportsCount = null;
       }
       final saved = isFresh

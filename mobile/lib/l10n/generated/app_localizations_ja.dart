@@ -3498,6 +3498,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authSignInDifferentAccount => '別のアカウントでサインイン';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'この鍵はすでにDivineアカウントに紐づいています。メールアドレスでログインして、アカウントを復元してください。';
+
+  @override
   String get authUseAnotherAccount => '別のアカウントを使う';
 
   @override
@@ -6364,6 +6368,48 @@ class AppLocalizationsJa extends AppLocalizations {
   String get inboxSharedVideoPreview => '動画をシェアしました';
 
   @override
+  String get inboxFilePreviewFile => 'ファイルを送信しました';
+
+  @override
+  String get inboxFilePreviewPhoto => '写真を送信しました';
+
+  @override
+  String get inboxFilePreviewVideo => '動画を送信しました';
+
+  @override
+  String get inboxFilePreviewAudio => '音声メッセージを送信しました';
+
+  @override
+  String get inboxVoiceMessageLabel => '音声メッセージ';
+
+  @override
+  String get inboxVoiceMessagePlay => '音声メッセージを再生';
+
+  @override
+  String get inboxVoiceMessagePause => '音声メッセージを一時停止';
+
+  @override
+  String get inboxVoiceMessageLoading => '音声メッセージを読み込み中';
+
+  @override
+  String get inboxVoiceMessagePosition => '音声メッセージの再生位置';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position / $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      '音声メッセージを読み込めませんでした。再生をタップしてもう一度お試しください。';
+
+  @override
+  String get inboxVoiceMessageGone => 'この音声メッセージはもう利用できません。';
+
+  @override
+  String get inboxVoiceMessageUnplayable => 'この音声メッセージはここでは再生できません。';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'コラボ招待';
 
   @override
@@ -6610,16 +6656,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return '未読、$displayNameとの会話';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count人',
-    );
-    return '$nameさん他$_temp0';
   }
 
   @override
@@ -9055,9 +9091,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'グリッドを切り替え';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'ゴーストフレームを切り替え';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'クリップはこのサウンドに合わせて撮影されています。別のサウンドを選ぶには、クリップを削除してください。';
 
@@ -9179,6 +9212,23 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'ゴーストフレーム';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'オフ';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => '最後のショット';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      '最後のショットが終わった位置を表示して、そこからぴったり続けられます。';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'ループの始まり';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      '動画の最初のフレームを表示します。そこで終えると、ループが途切れずにつながります。';
 
   @override
   String get videoRecorderRailGridLabel => 'グリッド';
@@ -10035,14 +10085,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'シャッフル';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      '点滅エフェクトは一度にひとつだけ。点滅が多すぎると、敏感な人の体に負担がかかることがあるので、ここではもう一方を置き換えました。';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      '点滅エフェクトは一度にひとつだけ。点滅が多すぎると、敏感な人の体に負担がかかることがあります。';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -11909,10 +11951,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'キューブ';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      '別のフラッシュから1秒以内なので、ここではディゾルブになります。点滅が多すぎると、敏感な人の体に負担がかかることがあります。';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'トランジションを編集';
@@ -16774,6 +16812,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'グループから退出';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => '、';
+
+  @override
+  String get inboxGroupMembers => 'グループのメンバー';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'グループから退出しますか？';

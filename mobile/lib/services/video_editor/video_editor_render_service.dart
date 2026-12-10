@@ -381,11 +381,16 @@ class VideoEditorRenderService {
         targetAspectRatio: renderClips.first.targetAspectRatio,
         thumbnailPath: cover?.path ?? renderClips.first.thumbnailPath,
         thumbnailTimestamp: cover?.timestamp,
-        hasBakedFlashingEffects: hasBakedFlashingEffects(
-          clips: renderClips,
-          layers:
-              parameters?.capturedLayers.map((item) => item.layer) ?? const [],
-        ),
+        // A flash transition the export shows is burned in too. Measured on
+        // the rendered clips, whose stop motion is already assembled.
+        hasBakedFlashingEffects:
+            hasBakedFlashingEffects(
+              clips: renderClips,
+              layers:
+                  parameters?.capturedLayers.map((item) => item.layer) ??
+                  const [],
+            ) ||
+            showsFlashTransition(renderClips),
         stickerRegions: stickerRegionsFor(
           capturedLayers: parameters?.capturedLayers ?? const [],
           bodySize: parameters?.bodySize,
@@ -977,9 +982,8 @@ class VideoEditorRenderService {
     // The effects that read earlier frames first, the looks after the effects
     // editor's other effects, and Adjust after all of them, as in the preview;
     // see customVideoEffectsInRenderOrder and adjustVideoEffectsOf for why.
-    // Lightning and the blasts keep clear of the flashes of the built-in
-    // effects. A shape an effect is limited to moves into the frame the
-    // renderer draws effects on.
+    // A shape an effect is limited to moves into the frame the renderer draws
+    // effects on.
     final (:effects, :customEffects) = await withEffectMasksInRenderFrame(
       effects: timedEffects,
       customEffects: customVideoEffectsOnOutput(
@@ -991,7 +995,6 @@ class VideoEditorRenderService {
         ],
         timelineMap,
         beats: beats,
-        flashingEffects: timedEffects,
         soundLevels: soundLevels,
       ),
       segments: volumeSegments,

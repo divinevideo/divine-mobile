@@ -10,9 +10,9 @@ import pro_video_editor
 /// little too rich and warm, the blacks lift, fine grain moves over it and the
 /// corners darken. The grain changes 24 times a second, stepping through
 /// ``noisePatterns`` patterns, as night vision's does. The REC's red dot is
-/// lit for half a second and off for the next, once a second, well inside
-/// three flashes a second; both move with the time since the effect started,
-/// so they are the same in the preview and in the export.
+/// lit for half a second and off for the next, once a second; both move with
+/// the time since the effect started, so they are the same in the preview and
+/// in the export.
 ///
 /// The REC and the date are drawn from the glyph atlas in the Flutter assets,
 /// which `tools/generate_date_stamp_glyphs.dart` writes: sixteen cells of 12×16

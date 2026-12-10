@@ -12,6 +12,7 @@ import 'package:openvine/blocs/dm/conversation/collaborator_invite_actions_cubit
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_participants_cubit.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_refile_cubit.dart';
+import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubit.dart';
 import 'package:openvine/blocs/dm/reactions/conversation_reactions_cubit.dart';
 import 'package:openvine/blocs/dm/restore_status/dm_restore_status_cubit.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -142,7 +143,8 @@ class _ConversationPageContent extends ConsumerWidget {
     >(
       builder: (context, state) {
         return switch (state.status) {
-          ConversationParticipantsStatus.denied => const _DeniedConversation(),
+          ConversationParticipantsStatus.denied =>
+            const DeniedConversationRedirect(),
           ConversationParticipantsStatus.loading => const Scaffold(
             body: Center(child: DivineCircularProgressIndicator()),
           ),
@@ -160,14 +162,16 @@ class _ConversationPageContent extends ConsumerWidget {
 
 /// Bounces a DM-restricted user back to the inbox, where the filtered
 /// conversation list still reaches anything they may access (#176).
-class _DeniedConversation extends StatefulWidget {
-  const _DeniedConversation();
+class DeniedConversationRedirect extends StatefulWidget {
+  const DeniedConversationRedirect({super.key});
 
   @override
-  State<_DeniedConversation> createState() => _DeniedConversationState();
+  State<DeniedConversationRedirect> createState() =>
+      _DeniedConversationRedirectState();
 }
 
-class _DeniedConversationState extends State<_DeniedConversation> {
+class _DeniedConversationRedirectState
+    extends State<DeniedConversationRedirect> {
   @override
   void initState() {
     super.initState();
@@ -205,6 +209,7 @@ class _ConversationBlocScope extends ConsumerWidget {
     final confirmationRepository = ref.watch(
       collaboratorConfirmationRepositoryProvider,
     );
+    final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
     final authService = ref.watch(authServiceProvider);
     final currentPubkey = authService.currentPublicKeyHex ?? '';
 
@@ -290,9 +295,21 @@ class _ConversationBlocScope extends ConsumerWidget {
             conversationId: conversationId,
           ),
         ),
+        // Leave group from the "…" sheet. Same identity-keying as
+        // ConversationBloc: a stale repository would remove the thread from
+        // the previous account's inbox.
+        BlocProvider<ConversationActionsCubit>(
+          key: ValueKey((dmRepository, blocklistRepository, currentPubkey)),
+          create: (_) => ConversationActionsCubit(
+            dmRepository: dmRepository,
+            contentBlocklistRepository: blocklistRepository,
+            currentUserPubkey: currentPubkey,
+          ),
+        ),
       ],
       child: _FollowRefiledMessages(
         child: ConversationView(
+          conversationId: conversationId,
           participantPubkeys: participantPubkeys,
           subject: subject,
           messageId: messageId,

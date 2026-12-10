@@ -340,7 +340,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 await _offerReauthentication(account, e);
               } on AccountRestoreFailedException catch (e) {
                 await _offerReauthentication(account, e);
-              } on UserDataCleanupException {
+              } on UserDataCleanupException catch (e, stackTrace) {
+                // Without this a stuck switch leaves no trace in exported logs.
+                Log.error(
+                  'Account switch could not clear the previous account: '
+                  '${e.diagnostic}',
+                  name: 'SettingsScreen',
+                  stackTrace: stackTrace,
+                );
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   DivineSnackbarContainer.snackBar(
@@ -419,6 +426,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final authService = ref.watch(authServiceProvider);
     final accountEnforced = ref.watch(isAccountEnforcedProvider);
     final authState = ref.watch(currentAuthStateProvider);
+    final registeredKeyConflict = ref.watch(registeredKeyConflictProvider);
     final isAuthenticated = authState == AuthState.authenticated;
     final hasExpiredOAuthSession = ref.watch(hasExpiredOAuthSessionProvider);
     final accountSwitchingEnabled = ref.watch(
@@ -453,7 +461,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     onSwitchAccount: _handleSwitchAccount,
                     accountSwitchingEnabled: accountSwitchingEnabled,
                   ),
-                  if (authService.isAnonymous)
+                  if (authService.isAnonymous && registeredKeyConflict != null)
+                    DivineListTile(
+                      icon: DivineIconName.signIn,
+                      title: context.l10n.authSignInButton,
+                      subtitle:
+                          context.l10n.authRegisteredKeyRecoveryDescription,
+                      onTap: () => context.push(
+                        const LoginOptionsRouteData(recovery: 'true').location,
+                      ),
+                    )
+                  else if (authService.isAnonymous)
                     DivineListTile(
                       icon: DivineIconName.shieldCheck,
                       title: context.l10n.settingsSecureAccount,

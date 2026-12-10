@@ -19,6 +19,8 @@ import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/feed_bloc_test_helper.dart';
 
+import '../../helpers/stub_blocklist_mute_subscription.dart';
+
 class _Videos extends Mock implements VideosRepository {
   @override
   bool isVideoKnownDeleted(VideoEvent video) => false;
@@ -123,6 +125,7 @@ void main() {
             if (!policyChanged.isCompleted) policyChanged.complete();
           },
         );
+        stubBlocklistMuteSubscription(nostr);
         when(() => nostr.subscribe(any()))
             .thenAnswer((_) => relayEvents.stream);
 

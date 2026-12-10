@@ -3730,6 +3730,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get authSignInDifferentAccount => 'تسجيل الدخول بحساب آخر';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'هذا المفتاح مرتبط بالفعل بحساب على Divine. يمكن استعادة الحساب بتسجيل الدخول باستخدام البريد الإلكتروني.';
+
+  @override
   String get authUseAnotherAccount => 'استخدام حساب آخر';
 
   @override
@@ -6721,6 +6725,49 @@ class AppLocalizationsAr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'تمت مشاركة فيديو';
 
   @override
+  String get inboxFilePreviewFile => 'تم إرسال ملف';
+
+  @override
+  String get inboxFilePreviewPhoto => 'تم إرسال صورة';
+
+  @override
+  String get inboxFilePreviewVideo => 'تم إرسال فيديو';
+
+  @override
+  String get inboxFilePreviewAudio => 'تم إرسال رسالة صوتية';
+
+  @override
+  String get inboxVoiceMessageLabel => 'رسالة صوتية';
+
+  @override
+  String get inboxVoiceMessagePlay => 'تشغيل الرسالة الصوتية';
+
+  @override
+  String get inboxVoiceMessagePause => 'إيقاف الرسالة الصوتية مؤقتًا';
+
+  @override
+  String get inboxVoiceMessageLoading => 'جارٍ تحميل الرسالة الصوتية';
+
+  @override
+  String get inboxVoiceMessagePosition => 'الموضع في الرسالة الصوتية';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position من $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'تعذّر تحميل هذه الرسالة الصوتية. اضغط على تشغيل للمحاولة مجددًا.';
+
+  @override
+  String get inboxVoiceMessageGone => 'هذه الرسالة الصوتية لم تعد متاحة.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'لا يمكن تشغيل هذه الرسالة الصوتية هنا.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'دعوة للتعاون';
 
   @override
@@ -6974,19 +7021,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'غير مقروءة، محادثة $displayName';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count شخصًا آخر',
-      few: '$count أشخاص آخرين',
-      two: 'شخصان آخران',
-      one: 'شخص آخر',
-    );
-    return '$name و$_temp0';
   }
 
   @override
@@ -9534,9 +9568,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'تبديل الشبكة';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'تبديل الإطار الشبحي';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'المقاطع متزامنة مع هذا الصوت. لاختيار صوت آخر، يجب حذفها أولًا.';
 
@@ -9673,6 +9704,23 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'الإطار الشبحي';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'إيقاف';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'اللقطة الأخيرة';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'عرض نهاية اللقطة الأخيرة لمتابعة التصوير من النقطة نفسها.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'بداية التكرار';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'عرض الإطار الأول من الفيديو لإنهاء التصوير عليه وإغلاق التكرار بسلاسة.';
 
   @override
   String get videoRecorderRailGridLabel => 'الشبكة';
@@ -10544,14 +10592,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'خلط';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'تأثير وامض واحد في كل مرة. الوميض الكثير قد يؤذي الأشخاص الحساسين له، لذلك استبدلنا التأثير الآخر هنا.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'تأثير وامض واحد في كل مرة. الوميض الكثير قد يؤذي الأشخاص الحساسين له.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12485,10 +12525,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'مكعب';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'يقع على بُعد أقل من ثانية من وميض آخر، لذا يُعرض هنا كإذابة. الوميض الكثير قد يؤذي الأشخاص الحساسين له.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'تعديل الانتقال';
@@ -17656,6 +17692,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'مغادرة المجموعة';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => '، ';
+
+  @override
+  String get inboxGroupMembers => 'أعضاء المجموعة';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'مغادرة المجموعة؟';

@@ -3859,6 +3859,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఇప్పటికే ఉన్న ఖాతాతో సైన్ ఇన్ చేయండి';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'ఈ కీ ఇప్పటికే ఒక Divine ఖాతాకు లింక్ అయింది. దాన్ని పునరుద్ధరించడానికి మీ ఈమెయిల్‌తో సైన్ ఇన్ చేయండి.';
+
+  @override
   String get authUseAnotherAccount => 'మరొక ఖాతాను ఉపయోగించండి';
 
   @override
@@ -6917,6 +6921,49 @@ class AppLocalizationsTe extends AppLocalizations {
   String get inboxSharedVideoPreview => 'వీడియోను పంచుకున్నారు';
 
   @override
+  String get inboxFilePreviewFile => 'ఫైల్‌ను పంపారు';
+
+  @override
+  String get inboxFilePreviewPhoto => 'ఫోటోను పంపారు';
+
+  @override
+  String get inboxFilePreviewVideo => 'వీడియోను పంపారు';
+
+  @override
+  String get inboxFilePreviewAudio => 'ఆడియో సందేశాన్ని పంపారు';
+
+  @override
+  String get inboxVoiceMessageLabel => 'వాయిస్ సందేశం';
+
+  @override
+  String get inboxVoiceMessagePlay => 'వాయిస్ సందేశాన్ని ప్లే చేయండి';
+
+  @override
+  String get inboxVoiceMessagePause => 'వాయిస్ సందేశాన్ని పాజ్ చేయండి';
+
+  @override
+  String get inboxVoiceMessageLoading => 'వాయిస్ సందేశం లోడ్ అవుతోంది';
+
+  @override
+  String get inboxVoiceMessagePosition => 'వాయిస్ సందేశంలో స్థానం';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$durationలో $position';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'ఈ వాయిస్ సందేశాన్ని లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించడానికి ప్లే నొక్కండి.';
+
+  @override
+  String get inboxVoiceMessageGone => 'ఈ వాయిస్ సందేశం ఇక అందుబాటులో లేదు.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'ఈ వాయిస్ సందేశాన్ని ఇక్కడ ప్లే చేయలేరు.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'సహకారి ఆహ్వానం';
 
   @override
@@ -7172,17 +7219,6 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'చదవలేదు, $displayNameసంభాషణ';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countఇతరులు',
-      one: '$countఇతర',
-    );
-    return '$nameమరియు $_temp0';
   }
 
   @override
@@ -9782,10 +9818,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'టోగుల్ గ్రిడ్';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'గోస్ట్ ఫ్రేమ్‌ని టోగుల్ చేయండి';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'మీ క్లిప్‌లు ఈ శబ్దంతో సింక్ అయ్యాయి. వేరే శబ్దాన్ని ఎంచుకోవడానికి వాటిని తొలగించండి.';
 
@@ -9911,6 +9943,23 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'గోస్ట్ ఫ్రేమ్';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'ఆఫ్';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'చివరి షాట్';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'మీ చివరి షాట్ ఎక్కడ ముగిసిందో చూసి, సరిగ్గా అక్కడి నుంచే కొనసాగించండి.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'లూప్ ప్రారంభం';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'మీ వీడియో మొదటి ఫ్రేమ్‌ను చూసి, అక్కడే ముగించండి, లూప్ సాఫీగా కలుస్తుంది.';
 
   @override
   String get videoRecorderRailGridLabel => 'గ్రిడ్';
@@ -10786,14 +10835,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'కలపండి';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'ఒకసారి ఒక మెరిసే ఎఫెక్ట్ మాత్రమే. ఎక్కువ మెరుపులు సున్నితమైన వారికి హాని చేయవచ్చు, అందుకే ఇక్కడ మరొకదాన్ని మార్చాం.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'ఒకసారి ఒక మెరిసే ఎఫెక్ట్ మాత్రమే. ఎక్కువ మెరుపులు సున్నితమైన వారికి హాని చేయవచ్చు.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12775,10 +12816,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'క్యూబ్';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'మరో ఫ్లాష్‌కు ఒక సెకను లోపే ఉంది, కాబట్టి ఇక్కడ ఇది రద్దుగా ప్లే అవుతుంది. ఎక్కువ మెరుపులు సున్నితమైన వారికి హాని చేయవచ్చు.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'పరివర్తనను సవరించండి';
@@ -17967,6 +18004,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'గ్రూప్ నుండి నిష్క్రమించండి';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'గ్రూప్ సభ్యులు';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'గ్రూప్ నుండి నిష్క్రమించాలా?';

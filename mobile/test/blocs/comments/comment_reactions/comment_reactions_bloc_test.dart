@@ -50,6 +50,14 @@ void main() {
         () => mockAuthService.currentPublicKeyHex,
       ).thenReturn(validId('currentuser'));
 
+      when(
+        () => mockLikesRepository.getVoteCountCorrections(
+          any(),
+          addressableIds: any(named: 'addressableIds'),
+        ),
+      ).thenAnswer(
+        (_) async => (upvotes: <String, int>{}, downvotes: <String, int>{}),
+      );
       when(() => mockLikesRepository.getVoteCounts(any())).thenAnswer(
         (_) async => (upvotes: <String, int>{}, downvotes: <String, int>{}),
       );
@@ -87,6 +95,123 @@ void main() {
     });
 
     group('CommentVoteCountsFetchRequested', () {
+      test(
+        'a REST seed cannot undo a vote while its publish is pending',
+        () async {
+          final id = validId('c1');
+          final publish = Completer<String>();
+          final served = [3, 3, 4];
+          var reads = 0;
+          when(() => mockLikesRepository.getVoteCounts([id])).thenAnswer(
+            (_) async => (upvotes: {id: served[reads++]}, downvotes: {id: 0}),
+          );
+          when(
+            () => mockLikesRepository.likeEvent(
+              eventId: any(named: 'eventId'),
+              authorPubkey: any(named: 'authorPubkey'),
+              targetKind: any(named: 'targetKind'),
+            ),
+          ).thenAnswer((_) => publish.future);
+          final bloc = createBloc();
+          addTearDown(() {
+            if (!publish.isCompleted) publish.complete(validId('vote'));
+            return bloc.close();
+          });
+          bloc.add(CommentVoteCountsFetchRequested([id]));
+          await pumpEventQueue();
+          bloc.add(
+            CommentVoteToggled(
+              commentId: id,
+              authorPubkey: validId('author1'),
+              vote: Vote.up,
+            ),
+          );
+          await pumpEventQueue();
+          expect(bloc.state.commentUpvoteCounts[id], 4);
+          bloc.add(
+            CommentVoteCountsFetchRequested(
+              [id],
+              initialUpvoteCounts: {id: 3},
+              initialDownvoteCounts: {id: 0},
+            ),
+          );
+          await pumpEventQueue();
+          expect(bloc.state.commentUpvoteCounts[id], 4);
+          publish.complete(validId('vote'));
+          await pumpEventQueue();
+          expect(bloc.state.commentUpvoteCounts[id], 4);
+        },
+      );
+
+      test(
+        'seeds REST vote counts immediately and skips relay getVoteCounts',
+        () async {
+          final c1 = validId('c1');
+          final c2 = validId('c2');
+          when(() => mockLikesRepository.getUserVoteStatuses([c1, c2]))
+              .thenAnswer(
+                (_) async => (
+                  upvotedIds: {c2},
+                  downvotedIds: <String>{},
+                  unknownIds: <String>{},
+                ),
+              );
+
+          final bloc = createBloc();
+          addTearDown(bloc.close);
+
+          bloc.add(
+            CommentVoteCountsFetchRequested(
+              [c1, c2],
+              initialUpvoteCounts: {c1: 4, c2: 0},
+              initialDownvoteCounts: {c1: 1, c2: 0},
+            ),
+          );
+          await pumpEventQueue();
+
+          verifyNever(
+            () => mockLikesRepository.getVoteCounts(
+              any(),
+              addressableIds: any(named: 'addressableIds'),
+            ),
+          );
+          expect(bloc.state.commentUpvoteCounts[c1], equals(4));
+          expect(bloc.state.commentDownvoteCounts[c1], equals(1));
+          // Reconciles stale edge-cached 0 when viewer has an active upvote.
+          expect(bloc.state.commentUpvoteCounts[c2], equals(1));
+          expect(bloc.state.upvotedCommentIds, contains(c2));
+          expect(bloc.state.isLoadingVoteCounts, isFalse);
+        },
+      );
+
+      test(
+        'queries getVoteCounts only for comments missing REST vote counts',
+        () async {
+          final seeded = validId('c1');
+          final unseeded = validId('c2');
+          when(() => mockLikesRepository.getVoteCounts([unseeded])).thenAnswer(
+            (_) async => (upvotes: {unseeded: 7}, downvotes: {unseeded: 2}),
+          );
+
+          final bloc = createBloc();
+          addTearDown(bloc.close);
+
+          bloc.add(
+            CommentVoteCountsFetchRequested(
+              [seeded, unseeded],
+              initialUpvoteCounts: {seeded: 3},
+              initialDownvoteCounts: {seeded: 0},
+            ),
+          );
+          await pumpEventQueue();
+
+          verify(() => mockLikesRepository.getVoteCounts([unseeded])).called(1);
+          expect(bloc.state.commentUpvoteCounts[seeded], equals(3));
+          expect(bloc.state.commentUpvoteCounts[unseeded], equals(7));
+          expect(bloc.state.commentDownvoteCounts[unseeded], equals(2));
+        },
+      );
+
       for (final succeeds in [true, false]) {
         test(
           'reports the read as loading until it settles, succeeds: $succeeds',
@@ -548,6 +673,15 @@ void main() {
               .having((s) => s.commentDownvoteCounts[validId('c1')], 'down', 1),
           isA<CommentReactionsState>()
               .having((s) => s.commentUpvoteCounts[validId('c1')], 'up', 5)
+              .having((s) => s.commentDownvoteCounts[validId('c1')], 'down', 1)
+              .having((s) => s.isLoadingVoteTotals, 'totals settled', false)
+              .having(
+                (s) => s.isLoadingVoteCounts,
+                'viewer still loading',
+                true,
+              ),
+          isA<CommentReactionsState>()
+              .having((s) => s.commentUpvoteCounts[validId('c1')], 'up', 5)
               .having(
                 (s) => s.upvotedCommentIds.contains(validId('c1')),
                 'isUpvoted',
@@ -764,6 +898,18 @@ void main() {
             'loading',
             true,
           ),
+          isA<CommentReactionsState>()
+              .having(
+                (s) => s.isLoadingVoteCounts,
+                'viewer still loading',
+                true,
+              )
+              .having((s) => s.isLoadingVoteTotals, 'totals settled', false)
+              .having(
+                (s) => s.error,
+                'error retained',
+                ReactionsError.voteFailed,
+              ),
           isA<CommentReactionsState>().having(
             (s) => s.isLoadingVoteCounts,
             'loading',
@@ -904,6 +1050,18 @@ void main() {
             'loading',
             true,
           ),
+          isA<CommentReactionsState>()
+              .having(
+                (s) => s.isLoadingVoteCounts,
+                'viewer still loading',
+                true,
+              )
+              .having((s) => s.isLoadingVoteTotals, 'totals settled', false)
+              .having(
+                (s) => s.downvotedCommentIds.contains(validId('c1')),
+                'downvote retained',
+                true,
+              ),
           isA<CommentReactionsState>().having(
             (s) => s.isLoadingVoteCounts,
             'loading',

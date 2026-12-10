@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:hive_ce/hive.dart';
 import 'package:meta/meta.dart';
 import 'package:openvine/constants/hive_box_names.dart';
+import 'package:openvine/services/windows_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -210,7 +211,10 @@ class CacheRecoveryService {
       return await deleteDirectoryContentsExcept(
         appSupportDir,
         protectedPath: _durableDatabasePath(appSupportDir),
-        additionalProtectedPaths: _durableHiveBoxPaths(appSupportDir),
+        additionalProtectedPaths: [
+          ..._durableHiveBoxPaths(appSupportDir),
+          ..._durableWindowsStoragePaths(appSupportDir),
+        ],
       );
     } catch (e) {
       Log.warning(
@@ -283,6 +287,11 @@ class CacheRecoveryService {
   static List<String> _durableHiveBoxPaths(Directory appSupportDir) => [
     for (final segments in _durableHiveBoxFileSegments)
       p.joinAll([appSupportDir.path, ...segments]),
+  ];
+
+  static List<String> _durableWindowsStoragePaths(Directory appSupportDir) => [
+    for (final fileName in WindowsSecureStorage.durableFileNames)
+      p.join(appSupportDir.path, fileName),
   ];
 
   static bool _pathExists(String path) =>
@@ -368,6 +377,7 @@ class CacheRecoveryService {
         excludedPaths: [
           _durableDatabasePath(appSupportDir),
           ..._durableHiveBoxPaths(appSupportDir),
+          ..._durableWindowsStoragePaths(appSupportDir),
         ],
       );
     }

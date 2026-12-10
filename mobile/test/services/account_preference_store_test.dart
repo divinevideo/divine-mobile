@@ -49,6 +49,43 @@ class _HeldDeviceWrite extends InMemorySharedPreferencesStore {
   }
 }
 
+class _ControlledProjection extends InMemorySharedPreferencesStore {
+  _ControlledProjection() : super.empty();
+
+  bool fail = false;
+  Completer<void>? pending;
+  final entered = Completer<void>();
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (key == 'flutter.${AccountPreferenceStore.projectionOwnerStorageKey}') {
+      if (fail) return false;
+      final gate = pending;
+      if (gate != null) {
+        if (!entered.isCompleted) entered.complete();
+        await gate.future;
+      }
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
+
+class _HeldLegacySeed extends FakeAccountState {
+  _HeldLegacySeed(super.pubkey);
+
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  bool fail = false;
+
+  @override
+  Future<void> seed(Map<String, Object?> values) async {
+    if (!entered.isCompleted) entered.complete();
+    await release.future;
+    if (fail) throw StateError('Seed journal write failed');
+    await super.seed(values);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late SharedPreferences preferences;
@@ -167,6 +204,166 @@ void main() {
       filters.dispose();
       await incoming.close();
     });
+  });
+
+  group('committed bound changes', () {
+    for (final held in [false, true]) {
+      test(
+        'health and policy notify while projection is ${held ? 'held' : 'failing'}',
+        () async {
+          final originalBackend = SharedPreferencesStorePlatform.instance;
+          SharedPreferences.setMockInitialValues({});
+          final backend = _ControlledProjection();
+          SharedPreferencesStorePlatform.instance = backend;
+          final device = await SharedPreferences.getInstance();
+          final bound = AccountPreferenceStore(device);
+          final account = FakeAccountState(_accountB);
+          await bound.bind(account);
+          final filters = ContentFilterService(
+            ageVerificationService: AgeVerificationService(preferences: device),
+            accountPreferences: bound,
+          );
+          await filters.initialize();
+          await pumpEventQueue();
+          final readiness = <bool>[];
+          final subscription = filters.preferenceReadinessChanges.listen(
+            readiness.add,
+          );
+          var notifications = 0;
+          filters.addListener(() => notifications++);
+          addTearDown(() async {
+            backend.pending?.complete();
+            await pumpEventQueue();
+            await subscription.cancel();
+            filters.dispose();
+            bound.dispose();
+            await account.close();
+            SharedPreferences.resetStatic();
+            SharedPreferencesStorePlatform.instance = originalBackend;
+          });
+          backend.fail = !held;
+          if (held) backend.pending = Completer<void>();
+
+          // Invalid data resolves to the same Warn default, so only health
+          // changes. Consumers must still stop displaying ready media.
+          account.receive({'content_filter/flashing-lights': 'unreadable'});
+          await pumpEventQueue();
+          if (held) expect(backend.entered.isCompleted, isTrue);
+          expect(filters.hasLoadedPreferences, isFalse);
+          expect(readiness, [false]);
+          expect(notifications, 0);
+
+          account.receive({'content_filter/flashing-lights': 'warn'});
+          await pumpEventQueue();
+          expect(filters.hasLoadedPreferences, isTrue);
+          expect(readiness, [false, true]);
+          account.receive({'content_filter/flashing-lights': 'hide'});
+          await pumpEventQueue();
+          expect(
+            filters.getPreference(ContentLabel.flashingLights),
+            ContentFilterPreference.hide,
+          );
+          expect(notifications, 1);
+          expect(account.localWrites, 0);
+
+          if (held) {
+            backend.pending!.complete();
+            backend.pending = null;
+          } else {
+            backend.fail = false;
+            account.receive({'app_locale': 'fr'});
+          }
+          await pumpEventQueue();
+          expect(
+            jsonDecode(
+              device.getString(ContentFilterService.filterPrefsStorageKey)!,
+            ),
+            {'flashing-lights': 'hide'},
+          );
+          expect(readiness, [false, true]);
+          expect(notifications, 1);
+        },
+      );
+    }
+
+    test('local notifications follow journal durability even when projection fails', () async {
+      final originalBackend = SharedPreferencesStorePlatform.instance;
+      SharedPreferences.setMockInitialValues({});
+      final backend = _ControlledProjection();
+      SharedPreferencesStorePlatform.instance = backend;
+      final device = await SharedPreferences.getInstance();
+      final bound = AccountPreferenceStore(device);
+      final account = FakeAccountState(_accountB);
+      await bound.bind(account);
+      await pumpEventQueue();
+      var notifications = 0;
+      final subscription = bound.changes.listen((_) => notifications++);
+      addTearDown(() async {
+        await subscription.cancel();
+        bound.dispose();
+        await account.close();
+        SharedPreferences.resetStatic();
+        SharedPreferencesStorePlatform.instance = originalBackend;
+      });
+      backend.fail = true;
+      final gate = account.pendingWrite = Completer<void>();
+      final mutation = bound.write('content_filter/spoiler', 'hide');
+      final failedProjection = expectLater(mutation, throwsStateError);
+      await pumpEventQueue();
+      expect(bound.read('content_filter/spoiler'), isNull);
+      expect(notifications, 0);
+      gate.complete();
+      await failedProjection;
+      await pumpEventQueue();
+      expect(bound.read('content_filter/spoiler'), 'hide');
+      expect(notifications, 1);
+    });
+  });
+
+  group('hasLoadedPreferences', () {
+    test(
+      'filter readiness follows bound values independently of projection health',
+      () async {
+        final age = AgeVerificationService(
+          preferences: preferences,
+          currentPubkeyHex: () => _accountA,
+        );
+        final filters = ContentFilterService(
+          ageVerificationService: age,
+          accountPreferences: store,
+        );
+        addTearDown(filters.dispose);
+        await store.bind(repository);
+        await preferences.setString(
+          ContentFilterService.filterPrefsStorageKey,
+          '{invalid-projection',
+        );
+        await filters.initialize();
+        expect(filters.hasLoadedPreferences, isTrue);
+        final readiness = <bool>[];
+        final subscription = filters.preferenceReadinessChanges.listen(
+          readiness.add,
+        );
+        addTearDown(subscription.cancel);
+        repository.receive({'content_filter/flashing-lights': 'invalid'});
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isFalse);
+        repository.receive({'content_filter/flashing-lights': 'warn'});
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isTrue);
+        final labelerKey = 'trusted_labeler/${'b' * 64}';
+        repository.receive({labelerKey: 'invalid'});
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isFalse);
+        repository.receive({labelerKey: null});
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isTrue);
+        store.dispose();
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isFalse);
+        expect(readiness, [false, true, false, true, false]);
+      },
+    );
   });
 
   group('account preference projection', () {
@@ -432,6 +629,144 @@ void main() {
 
   group('bind', () {
     test(
+      'failed legacy seed stays pending across rebind and a fresh store',
+      () async {
+        await preferences.setString('current_user_pubkey_hex', _accountB);
+        await preferences.setString(
+          AccountPreferenceStore.projectionOwnerStorageKey,
+          _accountB,
+        );
+        await preferences.setString(
+          'content_filter_prefs',
+          jsonEncode({'flashing-lights': 'hide'}),
+        );
+        final bound = AccountPreferenceStore(preferences);
+        final restarted = AccountPreferenceStore(preferences);
+        addTearDown(bound.dispose);
+        addTearDown(restarted.dispose);
+
+        Future<void> attempt(
+          AccountPreferenceStore target, {
+          required bool fail,
+        }) async {
+          final account = _HeldLegacySeed(_accountB)..fail = fail;
+          addTearDown(account.close);
+          final binding = target.bind(account);
+          final completion = fail
+              ? expectLater(binding, throwsStateError)
+              : binding;
+          await account.entered.future;
+          final pendingReadiness = target.hasLoadedPreferences;
+          account.release.complete();
+          await completion;
+          expect(pendingReadiness, isFalse);
+          expect(target.hasLoadedPreferences, !fail);
+          expect(
+            preferences.getBool(
+              AccountPreferenceStore.migrationStorageKey(_accountB),
+            ),
+            fail ? isNot(true) : isTrue,
+          );
+        }
+
+        await attempt(bound, fail: true);
+        await attempt(bound, fail: true);
+        bound.dispose();
+        await attempt(restarted, fail: false);
+        expect(restarted.read('content_filter/flashing-lights'), 'hide');
+      },
+    );
+
+    test('a stale seed cannot certify a newer eligible binding', () async {
+      await preferences.setString('current_user_pubkey_hex', _accountB);
+      await preferences.setString(
+        AccountPreferenceStore.projectionOwnerStorageKey,
+        _accountB,
+      );
+      final bound = AccountPreferenceStore(preferences);
+      final outgoing = _HeldLegacySeed(_accountB);
+      final incoming = _HeldLegacySeed(_accountB);
+      addTearDown(() async {
+        bound.dispose();
+        await outgoing.close();
+        await incoming.close();
+      });
+      final first = bound.bind(outgoing);
+      await outgoing.entered.future;
+      final second = bound.bind(incoming);
+      await incoming.entered.future;
+      outgoing.release.complete();
+      await first;
+      final afterStaleSeed = bound.hasLoadedPreferences;
+      incoming.release.complete();
+      await second;
+      expect(afterStaleSeed, isFalse);
+      expect(bound.hasLoadedPreferences, isTrue);
+    });
+
+    for (final fails in [false, true]) {
+      test('eligible legacy Hide remains unready until seed succeeds '
+          '(fails: $fails)', () async {
+        await preferences.setString('current_user_pubkey_hex', _accountB);
+        await preferences.setString(
+          AccountPreferenceStore.projectionOwnerStorageKey,
+          _accountB,
+        );
+        await preferences.setString(
+          'content_filter_prefs',
+          jsonEncode({'flashing-lights': 'hide'}),
+        );
+        final bound = AccountPreferenceStore(preferences)..detach();
+        final account = _HeldLegacySeed(_accountB)..fail = fails;
+        final filters = ContentFilterService(
+          ageVerificationService: AgeVerificationService(
+            preferences: preferences,
+          ),
+          accountPreferences: bound,
+        );
+        addTearDown(() async {
+          filters.dispose();
+          bound.dispose();
+          await account.close();
+        });
+        await filters.initialize();
+        final readiness = <bool>[];
+        final subscription = filters.preferenceReadinessChanges.listen(
+          readiness.add,
+        );
+        addTearDown(subscription.cancel);
+        final binding = bound.bind(account);
+        final completion = fails
+            ? expectLater(binding, throwsStateError)
+            : binding;
+        await account.entered.future;
+        await pumpEventQueue();
+        final duringSeed = filters.hasLoadedPreferences;
+        account.release.complete();
+        await completion;
+        await pumpEventQueue();
+
+        expect(duringSeed, isFalse);
+        expect(filters.hasLoadedPreferences, !fails);
+        expect(
+          preferences.getBool(
+            AccountPreferenceStore.migrationStorageKey(_accountB),
+          ),
+          fails ? isNot(true) : isTrue,
+        );
+        if (!fails) {
+          expect(
+            filters.getPreference(ContentLabel.flashingLights),
+            ContentFilterPreference.hide,
+          );
+          expect(readiness, [true]);
+        } else {
+          expect(readiness, isEmpty);
+        }
+      });
+    }
+
+    test(
       'tells listeners about the account values before projecting them',
       () async {
         final originalBackend = SharedPreferencesStorePlatform.instance;
@@ -499,11 +834,15 @@ void main() {
         expect(preferences.getString('app_locale'), 'de');
 
         await store.suspendProjection();
+        var notifications = 0;
+        final subscription = store.changes.listen((_) => notifications++);
+        addTearDown(subscription.cancel);
         repository.receive({'app_locale': 'fr'});
         await pumpEventQueue();
 
         expect(preferences.getString('app_locale'), 'de');
         expect(store.read('app_locale'), 'fr');
+        expect(notifications, 1);
       },
     );
 

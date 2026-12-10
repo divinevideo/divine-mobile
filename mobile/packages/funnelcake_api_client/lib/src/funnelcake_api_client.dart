@@ -1327,6 +1327,7 @@ class FunnelcakeApiClient {
           queryParameters: {
             'limit': limit.clamp(1, 50).toString(),
             'content_safety': contentSafety,
+            'policy_version': '2',
             'cursor': ?cursor,
           },
         );
@@ -1378,7 +1379,7 @@ class FunnelcakeApiClient {
       } on FormatException {
         body = null;
       }
-      if (body is! Map<String, dynamic> || body['policy_version'] != 1) {
+      if (body is! Map<String, dynamic> || body['policy_version'] != 2) {
         throw FunnelcakeApiException(
           message: 'Required people discovery policy unavailable',
           statusCode: 503,
@@ -2620,6 +2621,7 @@ class FunnelcakeApiClient {
     int limit = 25,
     int offset = 0,
     String? cacheBustToken,
+    bool includeVotes = true,
   }) async {
     if (!isAvailable) {
       throw const FunnelcakeNotConfiguredException();
@@ -2640,6 +2642,7 @@ class FunnelcakeApiClient {
         'sort': sort,
         'limit': limit.toString(),
         'offset': offset.toString(),
+        if (includeVotes) 'include': 'votes',
         if (cacheBustToken != null && cacheBustToken.isNotEmpty)
           '_cb': cacheBustToken,
       },
@@ -3745,8 +3748,11 @@ class FunnelcakeApiClient {
     }
   }
 
-  /// The most event ids one `POST /api/videos/bulk` takes, the server's limit.
+  /// The most event IDs or coordinates one `POST /api/videos/bulk` takes.
   static const maxVideosPerBulkRequest = 100;
+
+  /// The server's UTF-8 byte limit for a bulk video coordinate's d-tag.
+  static const maxVideoCoordinateDTagBytes = 4096;
 
   /// Fetches the video rows for [eventIds] in one request, including each
   /// row's archive verdict (`verified_archive` and
@@ -3773,10 +3779,41 @@ class FunnelcakeApiClient {
       );
     }
 
+    return _getBulkVideos({'event_ids': eventIds});
+  }
+
+  /// Resolves up to [maxVideosPerBulkRequest] exact video coordinates to
+  /// their current visible revisions, including engagement counts.
+  /// Coordinates the server cannot resolve are omitted from the result.
+  ///
+  /// Throws:
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeException] if [addresses] is empty or longer than
+  ///   [maxVideosPerBulkRequest], or for other errors.
+  /// - [FunnelcakeApiException] if the request fails.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  Future<List<VideoStats>> getVideosByCoordinates(List<AId> addresses) async {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    if (addresses.isEmpty || addresses.length > maxVideosPerBulkRequest) {
+      throw const FunnelcakeException('Invalid bulk video coordinate count');
+    }
+    return _getBulkVideos({
+      'coordinates': [
+        for (final address in addresses)
+          {
+            'kind': address.kind,
+            'pubkey': address.pubkey,
+            'd_tag': address.dTag,
+          },
+      ],
+    });
+  }
+
+  Future<List<VideoStats>> _getBulkVideos(Map<String, dynamic> body) async {
     final uri = Uri.parse('$_baseUrl/api/videos/bulk');
 
     try {
-      final response = await _post(uri, body: {'event_ids': eventIds});
+      final response = await _post(uri, body: body);
       if (response.statusCode != 200) {
         throw FunnelcakeApiException(
           message: 'Failed to fetch videos in bulk',

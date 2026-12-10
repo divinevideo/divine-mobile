@@ -29,6 +29,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/screen_load_recorder.dart';
 
+import '../../../helpers/stub_blocklist_mute_subscription.dart';
+
 class _MockDmRepository extends Mock implements DmRepository {}
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
@@ -453,6 +455,7 @@ void main() {
           final muteEvents = StreamController<Event>();
           addTearDown(muteEvents.close);
           final client = _MockNostrClient();
+          stubBlocklistMuteSubscription(client);
           when(
             () => client.subscribe(any()),
           ).thenAnswer((_) => muteEvents.stream);
@@ -613,6 +616,73 @@ void main() {
               state.visibleConversations.map((c) => c.id),
               equals([_testConversationId2]),
             );
+          });
+
+          group('a file message', () {
+            // A room whose last message is a video sent as a file.
+            DmConversation roomEndingInAVideoFile() => room().copyWith(
+              subject: 'Book club',
+              lastMessageContent: DmFilePreview.video.token,
+              lastMessageSenderPubkey: _testPubkey3,
+            );
+
+            Future<ConversationListBloc> loadedBloc() async {
+              final blocklist = ContentBlocklistRepository();
+              addTearDown(blocklist.dispose);
+              _stubStreams(
+                mockDmRepository,
+                accepted: [roomEndingInAVideoFile()],
+              );
+              final bloc = createBlocWith(blocklist);
+              addTearDown(bloc.close);
+              final loaded = await load(bloc);
+              expect(
+                loaded.visibleConversations.map((c) => c.id),
+                equals([_testConversationId2]),
+              );
+              return bloc;
+            }
+
+            test(
+              'is not matched by the token its preview is stored as',
+              () async {
+                final bloc = await loadedBloc();
+
+                final state = await search(bloc, 'preview');
+
+                expect(state.visibleConversations, isEmpty);
+              },
+            );
+
+            test('is matched by its preview in the app language', () async {
+              final spanish = lookupAppLocalizations(const Locale('es'));
+              final bloc = await loadedBloc();
+              bloc.add(
+                ConversationListPeerLabelsChanged(
+                  DmPeerLabels(
+                    deletedAccount: spanish.profileDeletedAccountName,
+                    moderation: spanish.inboxSupportRowTitle,
+                    formerModeration: spanish.dmFormerModerationAccountName,
+                    retiredConversationClosed:
+                        spanish.dmRetiredThreadClosedTitle,
+                    noteToSelf: spanish.dmNoteToSelfName,
+                    filePreviews: {
+                      DmFilePreview.video: spanish.inboxFilePreviewVideo,
+                    },
+                  ),
+                ),
+              );
+
+              final state = await search(
+                bloc,
+                spanish.inboxFilePreviewVideo.toLowerCase(),
+              );
+
+              expect(
+                state.visibleConversations.map((c) => c.id),
+                equals([_testConversationId2]),
+              );
+            });
           });
 
           test(
@@ -3756,6 +3826,452 @@ void main() {
         bloc.add(ConversationListSearchQueryChanged(query));
         return firstMatch(bloc, (s) => s.searchQuery == query && settled(s));
       }
+
+      // The row lists every member, not only the one it is named for, so
+      // search has to resolve and match them all.
+      test('an untitled room is found by the name of a member it is not '
+          'named for', () async {
+        final blocklist = ContentBlocklistRepository();
+        addTearDown(blocklist.dispose);
+        stubNames({_testPubkey2: 'Alice', _testPubkey3: 'Bob'});
+        _stubStreams(mockDmRepository, accepted: [room()]);
+        final bloc = createBloc(withLabels: labels, blocklist: blocklist);
+        addTearDown(bloc.close);
+        await load(bloc);
+
+        final state = await search(
+          bloc,
+          'bob',
+          settled: (s) => s.visibleConversations.isNotEmpty,
+        );
+
+        // Named for Alice, found by Bob.
+        expect(state.profileNames[_testPubkey2], 'Alice');
+        expect(state.visibleConversations.map((c) => c.id), ['room']);
+      });
+
+      test('group member search includes a settled generated secondary name '
+          'without indexing a pending one', () async {
+        final profiles = Completer<Map<String, UserProfile>>();
+        final requested = Completer<void>();
+        when(
+          () => mockProfileRepository.fetchBatchProfiles(
+            pubkeys: any(named: 'pubkeys'),
+          ),
+        ).thenAnswer((_) {
+          if (!requested.isCompleted) requested.complete();
+          return profiles.future;
+        });
+        _stubStreams(mockDmRepository, accepted: [room()]);
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(() async {
+          if (!profiles.isCompleted) profiles.complete({});
+          await bloc.close();
+        });
+        await load(bloc);
+
+        final query = UserProfile.defaultDisplayNameFor(_testPubkey3);
+        bloc.add(ConversationListSearchQueryChanged(query));
+        await requested.future.timeout(const Duration(seconds: 5));
+        expect(bloc.state.visibleConversations, isEmpty);
+        expect(bloc.state.profileNames, isNot(contains(_testPubkey3)));
+
+        profiles.complete({
+          _testPubkey2: UserProfile(
+            pubkey: _testPubkey2,
+            displayName: 'Alice',
+            rawData: const {},
+            createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+            eventId: _testConversationId1,
+          ),
+        });
+        final settled = await firstMatch(
+          bloc,
+          (s) => s.profileNames.containsKey(_testPubkey3),
+        );
+        expect(settled.profileNames[_testPubkey3], query);
+        expect(settled.visibleConversations.map((c) => c.id), ['room']);
+      });
+
+      test('group member search drops a cached name when that member vanishes '
+          'and matches the displayed substitute', () async {
+        final vanished = StreamController<Set<String>>();
+        addTearDown(vanished.close);
+        when(
+          () => mockProfileRepository.watchVanishedPubkeys(),
+        ).thenAnswer((_) => vanished.stream);
+        stubNames({_testPubkey2: 'Alice', _testPubkey3: 'Bob'});
+        _stubStreams(mockDmRepository, accepted: [room()]);
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+        await load(bloc);
+
+        final before = await search(
+          bloc,
+          'bob',
+          settled: (s) => s.profileNames[_testPubkey3] == 'Bob',
+        );
+        expect(before.visibleConversations.map((c) => c.id), ['room']);
+
+        vanished.add({_testPubkey3});
+        final after = await firstMatch(
+          bloc,
+          (s) => s.vanishedPubkeys.contains(_testPubkey3),
+        );
+        expect(after.visibleConversations, isEmpty);
+
+        final substituted = await search(
+          bloc,
+          labels.deletedAccount,
+          settled: (s) => s.vanishedPubkeys.contains(_testPubkey3),
+        );
+        expect(substituted.visibleConversations.map((c) => c.id), ['room']);
+      });
+
+      test('group member search excludes an official member profile name '
+          'that the title omits', () async {
+        stubNames({
+          _testPubkey2: 'Alice',
+          kModerationPubkeyHex: 'Support Person',
+        });
+        _stubStreams(
+          mockDmRepository,
+          accepted: [
+            _createConversation(
+              id: 'room',
+              isGroup: true,
+              participantPubkeys: const [
+                _testPubkey1,
+                _testPubkey2,
+                kModerationPubkeyHex,
+              ],
+            ),
+          ],
+        );
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+        await load(bloc);
+
+        final state = await search(
+          bloc,
+          'support person',
+          settled: (s) => s.profileNames.containsKey(kModerationPubkeyHex),
+        );
+        expect(state.visibleConversations, isEmpty);
+      });
+
+      test('group member search excludes the viewer name cached by another '
+          'conversation', () async {
+        stubNames({
+          _testPubkey1: 'Viewer Name',
+          _testPubkey2: 'Alice',
+          _testPubkey3: 'Bob',
+        });
+        _stubStreams(
+          mockDmRepository,
+          accepted: [
+            _createConversation(
+              id: 'self',
+              participantPubkeys: const [_testPubkey1],
+            ),
+            room(),
+          ],
+        );
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+        await load(bloc);
+
+        final state = await search(
+          bloc,
+          'viewer name',
+          settled: (s) => s.profileNames[_testPubkey1] == 'Viewer Name',
+        );
+        expect(state.visibleConversations, isEmpty);
+      });
+
+      test('group member search resolves a newly arrived secondary member '
+          'when the named member is already cached', () async {
+        final accepted = StreamController<List<DmConversation>>();
+        addTearDown(accepted.close);
+        stubNames({_testPubkey2: 'Alice', _testPubkey3: 'Bob'});
+        _stubStreams(mockDmRepository);
+        when(
+          () => mockDmRepository.watchAcceptedConversations(
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) => accepted.stream);
+        final alice = _createConversation(id: 'alice');
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+        accepted.add([alice]);
+        await load(bloc);
+
+        final before = await search(
+          bloc,
+          'bob',
+          settled: (s) => s.profileNames[_testPubkey2] == 'Alice',
+        );
+        expect(before.visibleConversations, isEmpty);
+        expect(before.profileNames, isNot(contains(_testPubkey3)));
+
+        accepted.add([alice, room()]);
+        final after = await firstMatch(
+          bloc,
+          (s) => s.visibleConversations.any((c) => c.id == 'room'),
+        );
+        expect(after.searchQuery, 'bob');
+        expect(after.profileNames[_testPubkey3], 'Bob');
+      });
+
+      test('lookup reconciliation preserves names resolved by a newer '
+          'handler for the same query', () async {
+        final accepted = StreamController<List<DmConversation>>();
+        addTearDown(accepted.close);
+        final initialProfiles = Completer<Map<String, UserProfile>>();
+        final initialRequested = Completer<void>();
+        UserProfile named(String pubkey, String name) => UserProfile(
+          pubkey: pubkey,
+          displayName: name,
+          rawData: const {},
+          createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+          eventId: _testConversationId1,
+        );
+        when(
+          () => mockProfileRepository.fetchBatchProfiles(
+            pubkeys: any(named: 'pubkeys'),
+          ),
+        ).thenAnswer((invocation) {
+          final requested = invocation.namedArguments[#pubkeys] as List<String>;
+          if (requested.contains(_testPubkey3)) {
+            return Future.value({
+              _testPubkey2: named(_testPubkey2, 'Alice current'),
+              _testPubkey3: named(_testPubkey3, 'Bob'),
+            });
+          }
+          if (!initialRequested.isCompleted) initialRequested.complete();
+          return initialProfiles.future;
+        });
+        _stubStreams(mockDmRepository);
+        when(
+          () => mockDmRepository.watchAcceptedConversations(
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) => accepted.stream);
+        final alice = _createConversation(id: 'alice');
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(() async {
+          if (!initialProfiles.isCompleted) initialProfiles.complete({});
+          await bloc.close();
+        });
+        accepted.add([alice]);
+        await load(bloc);
+        bloc.add(const ConversationListSearchQueryChanged('bob'));
+        await initialRequested.future.timeout(const Duration(seconds: 5));
+
+        accepted.add([alice, room()]);
+        final newer = await firstMatch(
+          bloc,
+          (s) => s.profileNames[_testPubkey3] == 'Bob',
+        );
+        expect(newer.visibleConversations.map((c) => c.id), contains('room'));
+
+        initialProfiles.complete({
+          _testPubkey2: named(_testPubkey2, 'Alice prior'),
+        });
+        await pumpEventQueue();
+
+        expect(bloc.state.searchQuery, 'bob');
+        expect(bloc.state.profileNames[_testPubkey2], 'Alice current');
+        expect(bloc.state.profileNames[_testPubkey3], 'Bob');
+        expect(
+          bloc.state.visibleConversations.map((c) => c.id),
+          contains('room'),
+        );
+      });
+
+      test('lookup reconciliation ignores the former repository after '
+          'a dependency swap', () async {
+        final oldProfiles = Completer<Map<String, UserProfile>>();
+        final newProfiles = Completer<Map<String, UserProfile>>();
+        final oldRequested = Completer<void>();
+        final newRequested = Completer<void>();
+        when(
+          () => mockProfileRepository.fetchBatchProfiles(
+            pubkeys: any(named: 'pubkeys'),
+          ),
+        ).thenAnswer((_) {
+          if (!oldRequested.isCompleted) oldRequested.complete();
+          return oldProfiles.future;
+        });
+        final swapped = _MockProfileRepository();
+        when(swapped.watchVanishedPubkeys).thenAnswer(
+          (_) => Stream.value(const <String>{}),
+        );
+        when(
+          () => swapped.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')),
+        ).thenAnswer((_) {
+          if (!newRequested.isCompleted) newRequested.complete();
+          return newProfiles.future;
+        });
+        UserProfile named(String name) => UserProfile(
+          pubkey: _testPubkey3,
+          displayName: name,
+          rawData: const {},
+          createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+          eventId: _testConversationId1,
+        );
+        _stubStreams(mockDmRepository, accepted: [room()]);
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(() async {
+          if (!oldProfiles.isCompleted) oldProfiles.complete({});
+          if (!newProfiles.isCompleted) newProfiles.complete({});
+          await bloc.close();
+        });
+        await load(bloc);
+        bloc.add(const ConversationListSearchQueryChanged('bob'));
+        await oldRequested.future.timeout(const Duration(seconds: 5));
+        bloc.add(ConversationListProfileRepositoryChanged(swapped));
+        await newRequested.future.timeout(const Duration(seconds: 5));
+
+        oldProfiles.complete({_testPubkey3: named('Bob prior')});
+        await pumpEventQueue();
+        expect(bloc.state.profileNames, isEmpty);
+
+        newProfiles.complete({_testPubkey3: named('Bob current')});
+        final after = await firstMatch(
+          bloc,
+          (s) => s.profileNames[_testPubkey3] == 'Bob current',
+        );
+        expect(after.searchQuery, 'bob');
+        expect(after.visibleConversations.map((c) => c.id), ['room']);
+      });
+
+      test('lookup reconciliation resolves a newly blocked account during '
+          'an active blocked-list search', () async {
+        final blocklist = await blocklistBlocking([_testPubkey2]);
+        stubNames({
+          _testPubkey2: 'Alice',
+          _testPubkey3: 'Bob',
+          _testPubkey4: 'Carol',
+        });
+        _stubStreams(
+          mockDmRepository,
+          accepted: [
+            _createConversation(
+              id: 'carol',
+              participantPubkeys: const [_testPubkey1, _testPubkey4],
+            ),
+          ],
+        );
+        final bloc = createBloc(withLabels: labels, blocklist: blocklist);
+        addTearDown(bloc.close);
+        await load(bloc);
+        bloc.add(const ConversationListFilterChanged(InboxFilter.blocked));
+        await firstMatch(bloc, (s) => s.filter == InboxFilter.blocked);
+        final before = await search(
+          bloc,
+          'bob',
+          settled: (s) =>
+              s.profileNames.containsKey(_testPubkey2) &&
+              s.profileNames.containsKey(_testPubkey4),
+        );
+        expect(before.visibleConversations, isEmpty);
+
+        await blocklist.blockUsers([
+          _testPubkey2,
+          _testPubkey3,
+        ], ourPubkey: _testPubkey1);
+        bloc.add(const ConversationListBlocklistChanged());
+        final after = await firstMatch(
+          bloc,
+          (s) => s.profileNames[_testPubkey3] == 'Bob',
+        );
+        expect(after.searchQuery, 'bob');
+        expect(after.filter, InboxFilter.blocked);
+        expect(after.visibleConversations, hasLength(1));
+        expect(
+          after.visibleConversations.single.participantPubkeys,
+          contains(_testPubkey3),
+        );
+      });
+
+      test('a lookup started by an arriving group does not re-filter the '
+          'inbox after the search is cleared', () async {
+        final accepted = StreamController<List<DmConversation>>();
+        addTearDown(accepted.close);
+        final bobProfile = Completer<Map<String, UserProfile>>();
+        final bobRequested = Completer<void>();
+        when(
+          () => mockProfileRepository.fetchBatchProfiles(
+            pubkeys: any(named: 'pubkeys'),
+          ),
+        ).thenAnswer((invocation) async {
+          final requested = invocation.namedArguments[#pubkeys] as List<String>;
+          if (requested.contains(_testPubkey3)) {
+            if (!bobRequested.isCompleted) bobRequested.complete();
+            return bobProfile.future;
+          }
+          return {
+            if (requested.contains(_testPubkey2))
+              _testPubkey2: UserProfile(
+                pubkey: _testPubkey2,
+                displayName: 'Alice',
+                rawData: const {},
+                createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+                eventId: _testConversationId1,
+              ),
+          };
+        });
+        _stubStreams(mockDmRepository);
+        when(
+          () => mockDmRepository.watchAcceptedConversations(
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) => accepted.stream);
+        final alice = _createConversation(id: 'alice');
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(() async {
+          if (!bobProfile.isCompleted) bobProfile.complete({});
+          await bloc.close();
+        });
+        accepted.add([alice]);
+        await load(bloc);
+
+        await search(
+          bloc,
+          'bob',
+          settled: (s) => s.profileNames[_testPubkey2] == 'Alice',
+        );
+        accepted.add([alice, room()]);
+        await bobRequested.future.timeout(const Duration(seconds: 5));
+
+        final cleared = await search(
+          bloc,
+          '',
+          settled: (s) => s.visibleConversations.length == 2,
+        );
+        expect(
+          cleared.visibleConversations.map((c) => c.id),
+          containsAll(['alice', 'room']),
+        );
+
+        bobProfile.complete({
+          _testPubkey3: UserProfile(
+            pubkey: _testPubkey3,
+            displayName: 'Bob',
+            rawData: const {},
+            createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+            eventId: _testConversationId1,
+          ),
+        });
+        await pumpEventQueue();
+
+        expect(bloc.state.searchQuery, isEmpty);
+        expect(
+          bloc.state.visibleConversations.map((c) => c.id),
+          containsAll(['alice', 'room']),
+        );
+      });
 
       test('an untitled room is found by the name of the member its row '
           'now shows', () async {

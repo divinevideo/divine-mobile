@@ -354,12 +354,11 @@ class _ClassicVideosSliverGrid extends ConsumerWidget {
       // from `crossAxisSpacing` below, not from outer side padding.
       padding: const EdgeInsets.symmetric(vertical: 4),
       sliver: SafeSliverMasonryGrid(
-        // 2 columns on a phone and 3 on a tablet; with the large-screen
-        // layouts on, a column more at each breakpoint the grid crosses.
+        // 2 columns on a phone, and a column more at each breakpoint the grid
+        // crosses.
         gridDelegate: AdaptiveMasonryColumns(
           layout: context.adaptiveLayout,
           compactColumns: 2,
-          largeColumnsWithoutFlag: 3,
         ),
         mainAxisSpacing: 4,
         crossAxisSpacing: 4,

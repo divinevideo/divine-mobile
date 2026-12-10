@@ -2562,18 +2562,17 @@ void main() {
           );
         });
 
-        testWidgets('names an untitled room for who is in it', (tester) async {
-          final l10n = lookupAppLocalizations(const Locale('en'));
+        testWidgets("names an untitled room with its members' names", (
+          tester,
+        ) async {
           await openSheet(tester, groupConversation());
 
           expect(
             find.text(
-              l10n.inboxGroupConversationTitle(
-                UserProfile.defaultDisplayNameFor(peerA),
-                1,
-              ),
+              '${UserProfile.defaultDisplayNameFor(peerA)}, '
+              '${UserProfile.defaultDisplayNameFor(peerB)}',
             ),
-            findsWidgets,
+            findsOneWidget,
           );
         });
 
@@ -2973,6 +2972,44 @@ void main() {
         await openMessages(tester);
 
         expect(find.text(l10n.inboxSupportRowTitle), findsOneWidget);
+      });
+
+      group('when its latest message is a file', () {
+        Widget searching(String query) => buildSubject(
+          state: ConversationListState(
+            status: ConversationListStatus.loaded,
+            conversations: [realConversation],
+            searchQuery: query,
+            hasMore: false,
+            pinnedSupport: supportPin(
+              lastMessageContent: DmFilePreview.audio.token,
+              isPersisted: true,
+            ),
+          ),
+        );
+
+        testWidgets('stays in a search for the words of its preview', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          const words = 'audio message';
+          expect(l10n.inboxFilePreviewAudio.toLowerCase(), contains(words));
+
+          await tester.pumpWidget(searching(words));
+          await openMessages(tester);
+
+          expect(find.text(l10n.inboxSupportRowTitle), findsOneWidget);
+        });
+
+        testWidgets('leaves a search for the token its preview is stored '
+            'as', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+
+          await tester.pumpWidget(searching('dm-file-preview'));
+          await openMessages(tester);
+
+          expect(find.text(l10n.inboxSupportRowTitle), findsNothing);
+        });
       });
 
       testWidgets('stays in a search whose query matches the subtitle blurb '

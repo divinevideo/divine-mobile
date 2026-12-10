@@ -365,9 +365,15 @@ final class VideoRecorderResetRequested extends VideoRecorderEvent {
   const VideoRecorderResetRequested();
 }
 
-/// Toggles the ghost-frame overlay of the last clip on the preview.
-final class VideoRecorderShowLastClipOverlayToggled extends VideoRecorderEvent {
-  const VideoRecorderShowLastClipOverlayToggled();
+/// Picks which frame, if any, the ghost lays over the preview.
+final class VideoRecorderGhostFrameModeSet extends VideoRecorderEvent {
+  const VideoRecorderGhostFrameModeSet(this.mode);
+
+  /// The frame to ghost, or [GhostFrameMode.off] for none.
+  final GhostFrameMode mode;
+
+  @override
+  List<Object?> get props => [mode];
 }
 
 /// Toggles the rule-of-thirds grid overlay on the preview.

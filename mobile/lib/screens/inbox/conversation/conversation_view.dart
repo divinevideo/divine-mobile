@@ -28,6 +28,7 @@ import 'package:models/models.dart';
 import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 import 'package:openvine/blocs/dm/composer/dm_composer_cubit.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
+import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubit.dart';
 import 'package:openvine/blocs/dm/dm_hidden_members.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/blocs/dm/dm_thread_writability.dart';
@@ -35,9 +36,11 @@ import 'package:openvine/blocs/dm/encrypted_video_save/encrypted_video_save_cubi
 import 'package:openvine/blocs/dm/reactions/conversation_reactions_cubit.dart';
 import 'package:openvine/blocs/dm/restore_status/dm_restore_status_cubit.dart';
 import 'package:openvine/blocs/dm/shared_video_save/shared_video_save_cubit.dart';
+import 'package:openvine/blocs/dm/voice_playback/dm_voice_playback_cubit.dart';
 import 'package:openvine/blocs/sound_requests/sound_requests_cubit.dart';
 import 'package:openvine/collab_room/view/collab_room_invite_card.dart';
 import 'package:openvine/config/official_accounts.dart';
+import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
 import 'package:openvine/models/collaborator_invite.dart';
@@ -71,6 +74,7 @@ import 'package:openvine/screens/inbox/conversation/widgets/editable_draft_card.
 import 'package:openvine/screens/inbox/conversation/widgets/sound_request_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
+import 'package:openvine/screens/inbox/inbox_page.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_name_builder.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
@@ -90,6 +94,7 @@ import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/save_original_progress_sheet.dart';
 import 'package:openvine/widgets/watermark_download_progress_sheet.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sound_service/sound_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// View for a single DM conversation.
@@ -101,11 +106,15 @@ import 'package:unified_logger/unified_logger.dart';
 /// [ConversationState] to avoid unnecessary rebuilds.
 class ConversationView extends ConsumerStatefulWidget {
   const ConversationView({
+    required this.conversationId,
     required this.participantPubkeys,
     this.subject,
     this.messageId,
     super.key,
   });
+
+  /// Deterministic conversation ID (SHA-256 of sorted pubkeys).
+  final String conversationId;
 
   /// Pubkeys of the other participants (excludes current user).
   final List<String> participantPubkeys;
@@ -145,12 +154,74 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     );
   }
 
+  /// Opens the list of the group's members (#11938).
+  void _openGroupMembers() {
+    runDetached(
+      GroupMembersRouteData(
+        id: widget.conversationId,
+        $extra: widget.participantPubkeys,
+      ).push<void>(context),
+      'open group members',
+      logName: 'ConversationView',
+      category: LogCategory.ui,
+    );
+  }
+
+  /// The "…" sheet of a group: its members, and Leave.
+  ///
+  /// A group gets its own sheet because the one-to-one sheet acts on a single
+  /// account, and a group has none: it used to act on whichever member sorted
+  /// first.
+  Future<void> _onGroupOptions() async {
+    if (_isOpeningOptions) return;
+    _isOpeningOptions = true;
+    try {
+      final result = await GroupOptionsSheet.show(context);
+      if (!mounted || result == null) return;
+      switch (result) {
+        case GroupOptionsResult.members:
+          _openGroupMembers();
+        case GroupOptionsResult.leaveConfirmed:
+          await _leaveGroup();
+      }
+    } finally {
+      _isOpeningOptions = false;
+    }
+  }
+
+  /// Leaves the group on this device, as the inbox's Leave group does, and
+  /// returns to the inbox.
+  Future<void> _leaveGroup() async {
+    // Captured before the await: the snackbar outlives this screen.
+    final messenger = ScaffoldMessenger.of(context);
+    final leftText = context.l10n.inboxLeftGroup;
+    final refusedText =
+        context.l10n.messageRequestModerationNoticeCannotBeRemoved;
+    final errorText = context.l10n.commonSomethingWentWrong;
+    final outcome = await context
+        .read<ConversationActionsCubit>()
+        .removeConversation(widget.conversationId);
+    if (!mounted) return;
+    switch (outcome) {
+      case RemoveConversationOutcome.removed:
+        messenger.showSnackBar(DivineSnackbarContainer.snackBar(leftText));
+        context.safePop(fallback: InboxPage.path);
+      case RemoveConversationOutcome.refused:
+        // A group is never removal-protected; kept for the enum's sake.
+        messenger.showSnackBar(DivineSnackbarContainer.snackBar(refusedText));
+      case RemoveConversationOutcome.failed:
+        messenger.showSnackBar(
+          DivineSnackbarContainer.snackBar(errorText, error: true),
+        );
+    }
+  }
+
   Future<void> _onOptions(String otherPubkey) async {
     if (otherPubkey.isEmpty || _isOpeningOptions) return;
-    _isOpeningOptions = true;
     // Self is already excluded from the route's counterparty list, so more
-    // than one of them is a group.
-    final isGroup = widget.participantPubkeys.length > 1;
+    // than one of them is a group, which has its own sheet.
+    if (widget.participantPubkeys.length > 1) return _onGroupOptions();
+    _isOpeningOptions = true;
     // In a note to yourself the counterparty is the viewer.
     final isNoteToSelf = isDmNoteToSelf(
       peerPubkeys: widget.participantPubkeys,
@@ -226,19 +297,10 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           displayName: displayName,
           isFollowing: isFollowing,
           isBlocked: isBlocked,
-          // Same rule as the inbox action sheet: Report and Block take one
-          // account, and `otherPubkey` on a group is whichever member sorted
-          // first — so offering them under a room's name reads as dealing
-          // with the thread while acting on a stranger. Copy, Unfollow and
-          // Add to list stay: each plainly names the person it affects and
-          // none implies the thread stops. An individual is still reportable
-          // and blockable from their own profile. A note to yourself gets
-          // neither: they would act on the viewer's own account.
-          showReport: !isGroup && !isNoteToSelf,
-          showBlock: !isGroup && !isNoteToSelf,
-          // Hidden for a group too: this sheet has no room identity to copy,
-          // and `otherPubkey` is an arbitrary member.
-          showCopy: !isGroup,
+          // A note to yourself gets neither: they would act on the viewer's
+          // own account.
+          showReport: !isNoteToSelf,
+          showBlock: !isNoteToSelf,
         ),
         children: const [],
       );
@@ -483,10 +545,17 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
       );
       conversationDisplayName = dmConversationDisplayTitle(
         context,
-        participantPubkeys: [currentPubkey, ...widget.participantPubkeys],
-        currentUserPubkey: currentPubkey,
         isGroup: isGroup,
         peerName: displayName,
+        otherMemberNames: isGroup
+            ? watchDmGroupOtherMemberNames(
+                context,
+                ref.watch,
+                peerPubkeys: widget.participantPubkeys,
+                namedPubkey: namedPubkey,
+                isHidden: blockedReactors.contains,
+              )
+            : const [],
         subject: widget.subject,
       );
       // Derived from the room title, not the peer name: a titled group
@@ -572,6 +641,15 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           ),
         ),
         const DmClipSaveProvider(),
+        // Voice messages play from the signed-in account's kept files, so
+        // the store is looked up when one is played. Created with the first
+        // voice message shown: a conversation with none makes no player.
+        BlocProvider(
+          create: (_) => DmVoicePlaybackCubit(
+            resolveStore: () => ref.read(dmVideoStoreProvider),
+            createPlayer: LocalAudioPlayer.new,
+          ),
+        ),
       ],
       child: MultiBlocListener(
         listeners: [
@@ -697,7 +775,9 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                             loadingDisplayName: visualDisplayName,
                             handle: handle,
                             onBack: () => context.pop(),
-                            onTitleTap: otherPubkey.isNotEmpty && !isGroup
+                            onTitleTap: isGroup
+                                ? _openGroupMembers
+                                : otherPubkey.isNotEmpty
                                 ? () => OtherProfileRouteData(
                                     npub: NostrKeyUtils.encodePubKey(
                                       otherPubkey,
@@ -1838,6 +1918,7 @@ class _ConversationContent extends StatelessWidget {
                           nip05: nip05,
                           onViewProfile: onViewProfile,
                           isGroup: isGroup,
+                          memberPubkeys: participantPubkeys,
                           isIdentityResolving: isResolving,
                           mayBeIncomplete: context
                               .select<DmRestoreStatusCubit, bool>(
@@ -2547,10 +2628,12 @@ class _MessageList extends StatelessWidget {
         DmPeerNameResolution? author,
       }) {
         final isDraft = message.fileMetadata?.isEditableDraft == true;
+        final isVoiceMessage = message.fileMetadata?.isAudio == true;
         Widget bubbleWith({
           String? encryptedVideoFramePath,
           DmVideoHold? encryptedVideoHold,
           String? encryptedVideoFrameBlurhash,
+          DmVoicePlaybackState? voicePlayback,
         }) => MessageBubble(
           message: isDraft ? context.l10n.dmSharedDraft : message.content,
           sticker: DmSticker.of(message),
@@ -2648,6 +2731,29 @@ class _MessageList extends StatelessWidget {
           encryptedVideoFramePath: encryptedVideoFramePath,
           encryptedVideoHold: encryptedVideoHold,
           encryptedVideoFrameBlurhash: encryptedVideoFrameBlurhash,
+          // Nothing of a voice message is downloaded until it is played. A
+          // failed own send ignores the tap and keeps the outer resend
+          // affordance.
+          voicePlayback: voicePlayback,
+          onToggleVoiceMessage: isVoiceMessage
+              ? () => runDetached(
+                  context.read<DmVoicePlaybackCubit>().toggle(message),
+                  'play or pause a voice message',
+                  logName: 'ConversationView',
+                  category: LogCategory.ui,
+                )
+              : null,
+          onSeekVoiceMessage: isVoiceMessage
+              ? (position) => runDetached(
+                  context.read<DmVoicePlaybackCubit>().seek(
+                    message.id,
+                    position,
+                  ),
+                  'seek in a voice message',
+                  logName: 'ConversationView',
+                  category: LogCategory.ui,
+                )
+              : null,
         );
         final sender = message.senderPubkey.toLowerCase();
         final isOwn = pubkeysEqual(sender, currentPubkey);
@@ -2665,6 +2771,16 @@ class _MessageList extends StatelessWidget {
                   encryptedVideoHold: hold,
                   encryptedVideoFrameBlurhash: frameBlurhash,
                 ),
+              )
+            : isVoiceMessage
+            // Only the bubble of the message that plays follows playback.
+            ? BlocSelector<
+                DmVoicePlaybackCubit,
+                DmVoicePlaybackState,
+                DmVoicePlaybackState
+              >(
+                selector: (state) => state.forMessage(message.id),
+                builder: (_, playback) => bubbleWith(voicePlayback: playback),
               )
             : bubbleWith();
         return Column(

@@ -3720,6 +3720,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get authSignInDifferentAccount => 'Logga in med ett annat konto';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Den här nyckeln är redan kopplad till ett Divine-konto. Logga in med din e-postadress för att återställa det.';
+
+  @override
   String get authUseAnotherAccount => 'Använd ett annat konto';
 
   @override
@@ -6716,6 +6720,50 @@ class AppLocalizationsSv extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Delade en video';
 
   @override
+  String get inboxFilePreviewFile => 'Skickade en fil';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Skickade ett foto';
+
+  @override
+  String get inboxFilePreviewVideo => 'Skickade en video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Skickade ett ljudmeddelande';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Röstmeddelande';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Spela upp röstmeddelandet';
+
+  @override
+  String get inboxVoiceMessagePause => 'Pausa röstmeddelandet';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Läser in röstmeddelandet';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Position i röstmeddelandet';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position av $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Det gick inte att läsa in röstmeddelandet. Tryck på spela upp för att försöka igen.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Det här röstmeddelandet är inte längre tillgängligt.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Det här röstmeddelandet kan inte spelas upp här.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Inbjudan att samarbeta';
 
   @override
@@ -6969,16 +7017,6 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'Oläst, konversation med $displayName';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count till',
-    );
-    return '$name och $_temp0';
   }
 
   @override
@@ -9522,9 +9560,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Växla rutnät';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Växla spökram';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Dina klipp är synkade till det här ljudet. Radera dem för att välja ett annat.';
 
@@ -9651,6 +9686,23 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Spökram';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Av';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Senaste tagning';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Se var din senaste tagning slutade och fortsätt precis där.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Loopens början';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Se videons första bildruta och sluta på den för en sömlös loop.';
 
   @override
   String get videoRecorderRailGridLabel => 'Rutnät';
@@ -10521,14 +10573,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Blanda';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'En blinkande effekt i taget. För mycket blinkande kan skada känsliga personer, så vi har ersatt den andra här.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'En blinkande effekt i taget. För mycket blinkande kan skada känsliga personer.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12482,10 +12526,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kub';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Mindre än en sekund från en annan blixt, så här blir det en övertoning. För mycket blinkande kan skada känsliga personer.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Redigera övergång';
@@ -17603,6 +17643,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Lämna gruppen';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Gruppmedlemmar';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Lämna gruppen?';

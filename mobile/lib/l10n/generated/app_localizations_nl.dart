@@ -3740,6 +3740,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get authSignInDifferentAccount => 'Inloggen met een ander account';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Deze sleutel is al gekoppeld aan een Divine-account. Log in met je e-mailadres om het te herstellen.';
+
+  @override
   String get authUseAnotherAccount => 'Een ander account gebruiken';
 
   @override
@@ -6751,6 +6755,50 @@ class AppLocalizationsNl extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Heeft een video gedeeld';
 
   @override
+  String get inboxFilePreviewFile => 'Heeft een bestand gestuurd';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Heeft een foto gestuurd';
+
+  @override
+  String get inboxFilePreviewVideo => 'Heeft een video gestuurd';
+
+  @override
+  String get inboxFilePreviewAudio => 'Heeft een audiobericht gestuurd';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Spraakbericht';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Spraakbericht afspelen';
+
+  @override
+  String get inboxVoiceMessagePause => 'Spraakbericht pauzeren';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Spraakbericht wordt geladen';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Positie in het spraakbericht';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position van $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Dit spraakbericht kon niet worden geladen. Tik op afspelen om het opnieuw te proberen.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Dit spraakbericht is niet meer beschikbaar.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Dit spraakbericht kan hier niet worden afgespeeld.';
+
+  @override
   String get inboxConversationCollabInvitePreview =>
       'Uitnodiging om samen te werken';
 
@@ -7006,17 +7054,6 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'Ongelezen, Gesprek met $displayName';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count anderen',
-      one: '$count ander',
-    );
-    return '$name en $_temp0';
   }
 
   @override
@@ -9569,10 +9606,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Raster in-/uitschakelen';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Spookframe in-/uitschakelen';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Je clips lopen synchroon met deze sound. Verwijder ze om een andere te kiezen.';
 
@@ -9698,6 +9731,23 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Spookframe';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Uit';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Laatste opname';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Zie waar je laatste opname eindigde en ga precies daar verder.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Begin van de loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Zie het eerste beeld van je video en eindig erop voor een naadloze loop.';
 
   @override
   String get videoRecorderRailGridLabel => 'Raster';
@@ -10570,14 +10620,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Husselen';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Eén knipperend effect tegelijk. Te veel knipperen kan schadelijk zijn voor mensen die er gevoelig voor zijn, dus hebben we het andere hier vervangen.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Eén knipperend effect tegelijk. Te veel knipperen kan schadelijk zijn voor mensen die er gevoelig voor zijn.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12533,10 +12575,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kubus';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Minder dan een seconde van een andere flits, dus hier vervloeit het beeld. Te veel knipperen kan schadelijk zijn voor mensen die er gevoelig voor zijn.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Overgang bewerken';
@@ -17673,6 +17711,12 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Groep verlaten';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Groepsleden';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Groep verlaten?';

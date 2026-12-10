@@ -10,7 +10,7 @@ import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show EditorVideo, VideoEffect;
+    show ClipTransition, ClipTransitionType, EditorVideo, VideoEffect;
 
 void main() {
   AudioEvent sound({bool allowsDerivatives = true}) => AudioEvent(
@@ -234,7 +234,7 @@ void main() {
       expect(state.measuredContentWarnings, {ContentLabel.flashingLights});
       expect(state.effectContentWarnings, isEmpty);
       expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
-      expect(state.effectiveContentWarnings, {
+      expect(state.effectiveContentWarningsWith(const []), {
         ContentLabel.nudity,
         ContentLabel.flashingLights,
       });
@@ -311,6 +311,47 @@ void main() {
 
         expect(state.effectContentWarnings, isEmpty);
         expect(state.requiredContentWarnings, isEmpty);
+      });
+    });
+
+    group('with a flash transition', () {
+      final clips = [
+        for (final id in ['a', 'b'])
+          DivineVideoClip(
+            id: id,
+            video: EditorVideo.file(File('/tmp/$id.mp4')),
+            duration: const Duration(seconds: 2),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: AspectRatio.vertical,
+            originalAspectRatio: 9 / 16,
+            transition: id == 'a'
+                ? const ClipTransition(type: ClipTransitionType.flash)
+                : null,
+          ),
+      ];
+
+      test('requires flashing lights until the render is measured', () {
+        final state = VideoEditorProviderState(
+          contentWarnings: {ContentLabel.nudity},
+          finalRenderedClip: render(null),
+        );
+
+        expect(state.editContentWarnings(clips), {
+          ContentLabel.flashingLights,
+        });
+        expect(state.effectiveContentWarningsWith(clips), {
+          ContentLabel.nudity,
+          ContentLabel.flashingLights,
+        });
+      });
+
+      test('requires nothing once the render measures within the limits', () {
+        final state = VideoEditorProviderState(
+          finalRenderedClip: render(const ClipFlashCheck()),
+        );
+
+        expect(state.editContentWarnings(clips), isEmpty);
+        expect(state.effectiveContentWarningsWith(clips), isEmpty);
       });
     });
   });

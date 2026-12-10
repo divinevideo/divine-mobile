@@ -140,6 +140,53 @@ void main() {
       },
     );
 
+    group('account blocklist recovery state', () {
+      for (final action in [
+        'delete',
+        'sign-out-delete',
+        'switch',
+        'sign-out',
+      ]) {
+        test('$action scopes blocklist recovery state to its owner', () async {
+          final owner = testPubkeyFromSeed(401);
+          final other = testPubkeyFromSeed(402);
+          final bases = [
+            'blocked_users_list',
+            'muted_users_list',
+            'pending_blocks',
+            'pending_unblocks',
+            'blocklist_sync_state',
+            'block_list_migrated_to_mute_list',
+            'block_list_retired',
+          ];
+          for (final base in bases) {
+            await prefs.setString('$base.$owner', 'owner-state');
+            await prefs.setString('$base.$other', 'other-state');
+          }
+          if (action == 'delete') {
+            await service.deleteAccountData(
+              owner,
+              userNpub: NostrKeyUtils.encodePubKey(owner),
+              preserveActiveSession: true,
+            );
+          } else {
+            await service.clearUserSpecificData(
+              userPubkey: owner,
+              deleteUserData: action == 'sign-out-delete',
+              isIdentityChange: action == 'switch',
+            );
+          }
+          for (final base in bases) {
+            expect(
+              prefs.containsKey('$base.$owner'),
+              action == 'switch' || action == 'sign-out',
+            );
+            expect(prefs.getString('$base.$other'), 'other-state');
+          }
+        });
+      }
+    });
+
     group('series start nudges', () {
       test('account removal clears only its own remembered nudges', () async {
         final removed = testPubkeyFromSeed(301);
@@ -474,6 +521,26 @@ void main() {
     group('clearUserSpecificData', () {
       const verificationPubkey =
           'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+
+      test(
+        'forgets unreadable legacy policy without logging its account key',
+        () async {
+          final logs = LogCaptureService();
+          await logs.clearAllLogs();
+          final key = AccountPreferenceStore.legacyImportStorageKey(
+            verificationPubkey,
+          );
+          await prefs.setString(key, 'unreadable legacy source');
+          await service.clearUserSpecificData(
+            userPubkey: verificationPubkey,
+            forgetAccount: true,
+          );
+          expect(prefs.containsKey(key), isFalse);
+          final messages = logs.getRecentLogs().map((entry) => entry.message);
+          expect(messages, contains(startsWith('Cleared keys: ')));
+          expect(messages, isNot(contains(contains(key))));
+        },
+      );
 
       test(
         'forgets the invite record without logging its account key',
@@ -1546,16 +1613,24 @@ void main() {
               NotificationPreferencesService.ticketsPublishedStorageKey(
                 deletedPubkey,
               ),
+              AccountPreferenceStore.legacyImportStorageKey(deletedPubkey),
             ];
             final otherKey =
                 'account_state_divine/preferences/v1_${otherPubkey}_state';
             final otherJournal =
                 ContentBlocklistRepository.moderationJournalKey(otherPubkey);
+            final otherLegacyImport =
+                AccountPreferenceStore.legacyImportStorageKey(otherPubkey);
             final savedSoundsKey = SavedSoundsService.accountStorageKey(
               deletedPubkey,
             );
             await prefs.setString(savedSoundsKey, '[]');
-            for (final key in [...deletedKeys, otherKey, otherJournal]) {
+            for (final key in [
+              ...deletedKeys,
+              otherKey,
+              otherJournal,
+              otherLegacyImport,
+            ]) {
               await prefs.setString(key, '{}');
             }
             await prefs.setBool(
@@ -1580,7 +1655,12 @@ void main() {
               isIdentityChange: true,
               userPubkey: deletedPubkey,
             );
-            for (final key in [...deletedKeys, otherKey, otherJournal]) {
+            for (final key in [
+              ...deletedKeys,
+              otherKey,
+              otherJournal,
+              otherLegacyImport,
+            ]) {
               expect(prefs.containsKey(key), isTrue);
             }
             if (forget) {
@@ -1600,6 +1680,7 @@ void main() {
             }
             expect(prefs.containsKey(otherKey), isTrue);
             expect(prefs.containsKey(otherJournal), isTrue);
+            expect(prefs.containsKey(otherLegacyImport), isTrue);
             expect(prefs.containsKey(savedSoundsKey), forget);
             expect(
               prefs.containsKey(

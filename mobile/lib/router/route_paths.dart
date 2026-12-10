@@ -157,6 +157,10 @@ abstract final class RoutePaths {
       '$collabRoomBase/$roomId/part';
   static String conversationForId(String id) => '$inbox/conversation/$id';
 
+  /// The members of the group conversation [id].
+  static String groupMembersForId(String id) =>
+      '${conversationForId(id)}/members';
+
   /// A curated list at the web's address, `/list/{pubkey}/{listId}`. With
   /// [play], the list opens playing the video at that position in the list.
   static String curatedListByAuthorFor({
@@ -288,8 +292,10 @@ abstract final class ExploreQueryParameters {
 /// They live here because the deep-link services may import this file and
 /// nothing else in `router/`.
 abstract final class AuthQueryParameters {
+  static const attempt = 'attempt';
   static const selectedPubkey = 'selectedPubkey';
   static const email = 'email';
+  static const recovery = 'recovery';
   static const error = 'error';
   static const token = 'token';
   static const deviceCode = 'deviceCode';

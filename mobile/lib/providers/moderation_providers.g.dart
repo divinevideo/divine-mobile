@@ -565,14 +565,8 @@ abstract class _$BlocklistVersion extends $Notifier<int> {
 /// Both sync methods have internal guards (`_mutualMuteSyncStarted`,
 /// `_blockListSyncStarted`) so duplicate calls are no-ops.
 ///
-/// It also flushes a mute-list publish that was withheld because the read
-/// preceding it was inconclusive (#6750). A block is kept local rather than
-/// published over a list we could not read, so something has to retry it: a
-/// later block republishes the whole list anyway, and this covers the user who
-/// blocked once while relays were unhealthy and has not blocked since. The
-/// signal is the app returning to the foreground — "we might be healthy
-/// again". A restart is covered inside the repository instead, which
-/// reconciles its persisted blocks against the list the relay serves back.
+/// Refreshes the own mute list at startup, on foreground return, and on
+/// relay reconnect. A settled read also flushes locally pending edits (#6750).
 
 @ProviderFor(blocklistSyncBridge)
 final blocklistSyncBridgeProvider = BlocklistSyncBridgeProvider._();
@@ -588,14 +582,8 @@ final blocklistSyncBridgeProvider = BlocklistSyncBridgeProvider._();
 /// Both sync methods have internal guards (`_mutualMuteSyncStarted`,
 /// `_blockListSyncStarted`) so duplicate calls are no-ops.
 ///
-/// It also flushes a mute-list publish that was withheld because the read
-/// preceding it was inconclusive (#6750). A block is kept local rather than
-/// published over a list we could not read, so something has to retry it: a
-/// later block republishes the whole list anyway, and this covers the user who
-/// blocked once while relays were unhealthy and has not blocked since. The
-/// signal is the app returning to the foreground — "we might be healthy
-/// again". A restart is covered inside the repository instead, which
-/// reconciles its persisted blocks against the list the relay serves back.
+/// Refreshes the own mute list at startup, on foreground return, and on
+/// relay reconnect. A settled read also flushes locally pending edits (#6750).
 
 final class BlocklistSyncBridgeProvider
     extends $FunctionalProvider<void, void, void>
@@ -611,14 +599,8 @@ final class BlocklistSyncBridgeProvider
   /// Both sync methods have internal guards (`_mutualMuteSyncStarted`,
   /// `_blockListSyncStarted`) so duplicate calls are no-ops.
   ///
-  /// It also flushes a mute-list publish that was withheld because the read
-  /// preceding it was inconclusive (#6750). A block is kept local rather than
-  /// published over a list we could not read, so something has to retry it: a
-  /// later block republishes the whole list anyway, and this covers the user who
-  /// blocked once while relays were unhealthy and has not blocked since. The
-  /// signal is the app returning to the foreground — "we might be healthy
-  /// again". A restart is covered inside the repository instead, which
-  /// reconciles its persisted blocks against the list the relay serves back.
+  /// Refreshes the own mute list at startup, on foreground return, and on
+  /// relay reconnect. A settled read also flushes locally pending edits (#6750).
   BlocklistSyncBridgeProvider._()
     : super(
         from: null,
@@ -653,7 +635,7 @@ final class BlocklistSyncBridgeProvider
 }
 
 String _$blocklistSyncBridgeHash() =>
-    r'd3a6eab4d241d541b9ebdbedf4cd48d94f7465c6';
+    r'f257f4c0f2ebe5a9bc41a32c9cf867bac00f2e9f';
 
 /// Republishes the contact list when a block contradicts the published
 /// follow list.
@@ -662,7 +644,7 @@ String _$blocklistSyncBridgeHash() =>
 /// but blocking never runs through follow/unfollow and nothing republishes
 /// kind 3 on a schedule — so without a trigger the contradiction would sit
 /// on relays until the user's next unrelated follow, possibly never (#6903).
-/// Three triggers cover it:
+/// These triggers cover it:
 ///
 /// - a fresh block, via [ContentBlocklistRepository.changes];
 /// - the follow list arriving, via `followingStream`. This is the one that
@@ -671,7 +653,8 @@ String _$blocklistSyncBridgeHash() =>
 ///   predate this code.
 /// - [FollowRepository.initialized], for the launch where the relay list
 ///   matches LocalStorage: the merge emits nothing then, so the two stream
-///   triggers would both miss a contradiction that was already on disk.
+///   triggers would both miss a contradiction that was already on disk;
+/// - own mute-list reconciliation, which confirms cached blocks for publishing.
 ///
 /// Every trigger is gated on [FollowRepository.isInitialized]. Until the
 /// relay query lands, `followingStream` carries the LocalStorage snapshot,
@@ -691,7 +674,7 @@ final blockedFollowReconcilerProvider = BlockedFollowReconcilerProvider._();
 /// but blocking never runs through follow/unfollow and nothing republishes
 /// kind 3 on a schedule — so without a trigger the contradiction would sit
 /// on relays until the user's next unrelated follow, possibly never (#6903).
-/// Three triggers cover it:
+/// These triggers cover it:
 ///
 /// - a fresh block, via [ContentBlocklistRepository.changes];
 /// - the follow list arriving, via `followingStream`. This is the one that
@@ -700,7 +683,8 @@ final blockedFollowReconcilerProvider = BlockedFollowReconcilerProvider._();
 ///   predate this code.
 /// - [FollowRepository.initialized], for the launch where the relay list
 ///   matches LocalStorage: the merge emits nothing then, so the two stream
-///   triggers would both miss a contradiction that was already on disk.
+///   triggers would both miss a contradiction that was already on disk;
+/// - own mute-list reconciliation, which confirms cached blocks for publishing.
 ///
 /// Every trigger is gated on [FollowRepository.isInitialized]. Until the
 /// relay query lands, `followingStream` carries the LocalStorage snapshot,
@@ -720,7 +704,7 @@ final class BlockedFollowReconcilerProvider
   /// but blocking never runs through follow/unfollow and nothing republishes
   /// kind 3 on a schedule — so without a trigger the contradiction would sit
   /// on relays until the user's next unrelated follow, possibly never (#6903).
-  /// Three triggers cover it:
+  /// These triggers cover it:
   ///
   /// - a fresh block, via [ContentBlocklistRepository.changes];
   /// - the follow list arriving, via `followingStream`. This is the one that
@@ -729,7 +713,8 @@ final class BlockedFollowReconcilerProvider
   ///   predate this code.
   /// - [FollowRepository.initialized], for the launch where the relay list
   ///   matches LocalStorage: the merge emits nothing then, so the two stream
-  ///   triggers would both miss a contradiction that was already on disk.
+  ///   triggers would both miss a contradiction that was already on disk;
+  /// - own mute-list reconciliation, which confirms cached blocks for publishing.
   ///
   /// Every trigger is gated on [FollowRepository.isInitialized]. Until the
   /// relay query lands, `followingStream` carries the LocalStorage snapshot,
@@ -772,7 +757,7 @@ final class BlockedFollowReconcilerProvider
 }
 
 String _$blockedFollowReconcilerHash() =>
-    r'af58676ec54283963bada75f25e01826f3134c55';
+    r'0c03c1fe1240ed48f97011cb4ad2a0fe53a0c027';
 
 /// Keeps the commenters an account auto-hides on its videos in step with its
 /// blocks (#5044).
@@ -780,13 +765,16 @@ String _$blockedFollowReconcilerHash() =>
 /// Blocking someone hides their comments on all of the blocker's videos for
 /// every Divine viewer, through the per-account NIP-78 list of
 /// [CommentModerationRepository]. A block adds them and a fresh unblock
-/// removes them. Once the session can sign, blocks the list is missing — made
-/// before it existed, or while it could not be published — are added too.
-/// An unblock that could not be published is kept per account and removed at
-/// the next block, unblock, session start or return to the app, also after a
-/// restart. Nothing
-/// else removes an entry, so a device still loading its blocks never strips
-/// one another device added.
+/// removes them, as does an unblock the account's own mute list shows was
+/// made on another device. Once the session can sign, blocks the list is
+/// missing — made before it existed, or while it could not be published — are
+/// added too, but only once the own mute list carries them or while they are
+/// still waiting to publish here, so a block lifted elsewhere is not re-added
+/// (#10812). An unblock that could not be published is kept per account and
+/// removed at the next block, unblock, own mute list reconciliation, session
+/// start or return to the app, also after a restart. Nothing else removes an
+/// entry, so a device still loading its blocks never strips one another
+/// device added.
 ///
 /// Activated by `AppShellSideEffects`.
 
@@ -800,13 +788,16 @@ final blockedCommenterReconcilerProvider =
 /// Blocking someone hides their comments on all of the blocker's videos for
 /// every Divine viewer, through the per-account NIP-78 list of
 /// [CommentModerationRepository]. A block adds them and a fresh unblock
-/// removes them. Once the session can sign, blocks the list is missing — made
-/// before it existed, or while it could not be published — are added too.
-/// An unblock that could not be published is kept per account and removed at
-/// the next block, unblock, session start or return to the app, also after a
-/// restart. Nothing
-/// else removes an entry, so a device still loading its blocks never strips
-/// one another device added.
+/// removes them, as does an unblock the account's own mute list shows was
+/// made on another device. Once the session can sign, blocks the list is
+/// missing — made before it existed, or while it could not be published — are
+/// added too, but only once the own mute list carries them or while they are
+/// still waiting to publish here, so a block lifted elsewhere is not re-added
+/// (#10812). An unblock that could not be published is kept per account and
+/// removed at the next block, unblock, own mute list reconciliation, session
+/// start or return to the app, also after a restart. Nothing else removes an
+/// entry, so a device still loading its blocks never strips one another
+/// device added.
 ///
 /// Activated by `AppShellSideEffects`.
 
@@ -819,13 +810,16 @@ final class BlockedCommenterReconcilerProvider
   /// Blocking someone hides their comments on all of the blocker's videos for
   /// every Divine viewer, through the per-account NIP-78 list of
   /// [CommentModerationRepository]. A block adds them and a fresh unblock
-  /// removes them. Once the session can sign, blocks the list is missing — made
-  /// before it existed, or while it could not be published — are added too.
-  /// An unblock that could not be published is kept per account and removed at
-  /// the next block, unblock, session start or return to the app, also after a
-  /// restart. Nothing
-  /// else removes an entry, so a device still loading its blocks never strips
-  /// one another device added.
+  /// removes them, as does an unblock the account's own mute list shows was
+  /// made on another device. Once the session can sign, blocks the list is
+  /// missing — made before it existed, or while it could not be published — are
+  /// added too, but only once the own mute list carries them or while they are
+  /// still waiting to publish here, so a block lifted elsewhere is not re-added
+  /// (#10812). An unblock that could not be published is kept per account and
+  /// removed at the next block, unblock, own mute list reconciliation, session
+  /// start or return to the app, also after a restart. Nothing else removes an
+  /// entry, so a device still loading its blocks never strips one another
+  /// device added.
   ///
   /// Activated by `AppShellSideEffects`.
   BlockedCommenterReconcilerProvider._()
@@ -862,4 +856,4 @@ final class BlockedCommenterReconcilerProvider
 }
 
 String _$blockedCommenterReconcilerHash() =>
-    r'04681a0793fcda156eff8e6b963fcc16ecbcbcbe';
+    r'025ab0f09914e5ad39810f27d9abc4663b7d7d79';

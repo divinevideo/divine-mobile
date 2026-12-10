@@ -50,6 +50,8 @@ import 'package:openvine/screens/badges/badges_screen.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
+import 'package:openvine/services/auth/registered_key_conflict_store.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/og_viner_cache_service.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
@@ -227,6 +229,10 @@ class _FakeCacheDao implements CacheDao {
 }
 
 class MockAuthService extends Mock implements AuthService {
+  @override
+  Stream<AccountActivationReceipt?> get accountActivationChanges =>
+      const Stream.empty();
+
   MockAuthService({
     this.isAnonymousValue = false,
     bool hasExpiredOAuthSessionValue = false,
@@ -497,6 +503,7 @@ void main() {
           Nip05VerificationStatus.verified,
       SupporterApiClient? supporterClient,
       SupporterRepository? supporterRepository,
+      RegisteredKeyConflict? registeredKeyConflict,
     }) {
       // Pass authService when the test needs the same instance across pumps —
       // e.g. to read tryRefreshCallCount after the header has been unmounted.
@@ -647,6 +654,9 @@ void main() {
               blocklistRepository,
             ),
           currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          registeredKeyConflictProvider.overrideWithValue(
+            registeredKeyConflict,
+          ),
         ],
         child: MaterialApp(
           localizationsDelegates: [
@@ -4003,6 +4013,60 @@ void main() {
         expect(find.text(enL10n.profileSecureYourAccount), findsOneWidget);
         // 1 action — badge shows "1"
         expect(find.text('1'), findsOneWidget);
+      });
+
+      testWidgets('replaces Secure action with registered-key recovery', (
+        tester,
+      ) async {
+        final mockGoRouter = MockGoRouter();
+        when(() => mockGoRouter.push<void>(any())).thenAnswer((_) async {});
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            userIdHex: testUserHex,
+            isOwnProfile: true,
+            profile: createTestProfile(displayName: 'Test User'),
+            isAnonymous: true,
+            registeredKeyConflict: const RegisteredKeyConflict(
+              pubkeyHex: testUserHex,
+            ),
+            goRouter: mockGoRouter,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(enL10n.profileSecureYourAccount), findsNothing);
+        expect(find.text(enL10n.authSignInButton), findsOneWidget);
+
+        await tester.tap(find.text(enL10n.authSignInButton));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(ProfileActionsSheetContent),
+            matching: find.text(enL10n.authSignInTitle),
+          ),
+          findsNWidgets(2),
+        );
+        expect(
+          find.text(enL10n.authRegisteredKeyRecoveryDescription),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ProfileActionsSheetContent),
+            matching: find.widgetWithText(
+              DivineButton,
+              enL10n.authSignInButton,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockGoRouter.push<void>(
+            '/welcome/login-options?recovery=true',
+          ),
+        ).called(1);
       });
 
       testWidgets(

@@ -666,11 +666,11 @@ class _FilterOverlayControls extends StatelessWidget {
 /// sets how long it grows in at the start of its window and dies away at the
 /// end, for every effect that can fade (see [EditorEffectType.canFade]).
 /// Duplicate places the copy right after it in the list, overlapping until
-/// moved, except for a flashing effect, which may not overlap another; split
-/// cuts it at the playhead, the tail becoming a new effect whose animation
-/// starts over there, the head keeping the fade in and the tail the fade out.
-/// An intro or outro has no split: each half would play the whole reveal or
-/// cover again.
+/// moved, except for an effect that reads earlier frames, which may not
+/// overlap another; split cuts it at the playhead, the tail becoming a new
+/// effect whose animation starts over there, the head keeping the fade in and
+/// the tail the fade out. An intro or outro has no split: each half would play
+/// the whole reveal or cover again.
 class _EffectOverlayControls extends StatelessWidget {
   const _EffectOverlayControls({required this.item});
 
@@ -765,8 +765,8 @@ class _EffectOverlayControls extends StatelessWidget {
     final effects = editor.stateManager.videoEffectEntries;
     final index = effects.indexWhere((e) => e.id == item.id);
     if (index < 0) return;
-    // The copy would lie on top of the original: flash along with it, or
-    // read the same earlier frames, which only one effect may.
+    // The copy would lie on top of the original and read the same earlier
+    // frames, which only one effect may.
     if (effects[index].type.exclusiveGroup case final group?) {
       showExclusiveEffectNotDuplicatedSnackBar(context, group);
       return;

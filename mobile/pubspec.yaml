@@ -230,6 +230,7 @@ dependencies:
   sqflite: ^2.3.3+1
   path_provider: ^2.1.4
   flutter_secure_storage: ^9.0.0
+  flutter_secure_storage_platform_interface: ^1.1.2
   local_auth: ^3.0.2
 
   # Crypto (needed for Nostr)
@@ -443,7 +444,7 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  pro_video_editor: ^2.60.0
+  pro_video_editor: ^2.61.0
   # 14.32.0: strokes drawn for a time range and an onion skin (#11762).
   pro_image_editor: ^14.32.0
   stream_transform: ^2.1.1
@@ -507,6 +508,7 @@ dev_dependencies:
   connectivity_plus_platform_interface: ^2.1.0
   package_info_plus_platform_interface: ^3.2.1
   path_provider_platform_interface: ^2.1.2
+  flutter_secure_storage_windows: ^3.1.2
   plugin_platform_interface: ^2.1.8
   shared_preferences_platform_interface: ^2.4.1
   test: ^1.31.0

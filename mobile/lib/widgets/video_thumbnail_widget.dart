@@ -14,6 +14,7 @@ import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/utils/blossom_blob_hash.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
+import 'package:openvine/widgets/thumbnail_color_clouds.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -105,7 +106,7 @@ class _VideoThumbnailWidgetState extends State<VideoThumbnailWidget> {
       fit: StackFit.expand,
       children: [
         if (useColorClouds)
-          _ThumbnailColorClouds(videoId: widget.video.id)
+          ThumbnailColorClouds(seed: widget.video.id)
         else
           BlurhashDisplay(
             blurhash: blurhash,
@@ -178,39 +179,6 @@ class _VideoThumbnailWidgetState extends State<VideoThumbnailWidget> {
     }
 
     return AspectRatio(aspectRatio: clampedAspectRatio, child: content);
-  }
-}
-
-/// Soft, low-brightness colors for dark thumbnails without a video BlurHash.
-class _ThumbnailColorClouds extends StatelessWidget {
-  const _ThumbnailColorClouds({required this.videoId});
-
-  final String videoId;
-
-  @override
-  Widget build(BuildContext context) {
-    // A video keeps the same palette when it reappears in another grid.
-    final seed = videoId.codeUnits.fold<int>(0, (sum, unit) => sum + unit);
-    const palettes = VineTheme.darkThumbnailPlaceholderPalettes;
-    final palette = palettes[seed % palettes.length];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: palette.tintCenter,
-          radius: 1,
-          colors: [palette.tint, palette.base],
-        ),
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: palette.glowCenter,
-            radius: 0.9,
-            colors: [palette.glow, palette.glow.withValues(alpha: 0)],
-          ),
-        ),
-      ),
-    );
   }
 }
 

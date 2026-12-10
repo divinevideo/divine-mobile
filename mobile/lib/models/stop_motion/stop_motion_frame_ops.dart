@@ -160,6 +160,21 @@ abstract class StopMotionFrameOps {
   static Duration totalDuration(List<StopMotionClipFrame> frames) =>
       frames.fold(Duration.zero, (sum, frame) => sum + frame.duration);
 
+  /// The still on screen [position] into [frames]: the one whose hold
+  /// [position] falls in, or the last still at or past their end. `null` when
+  /// there are no stills.
+  static StopMotionClipFrame? frameAt(
+    List<StopMotionClipFrame> frames,
+    Duration position,
+  ) {
+    var end = Duration.zero;
+    for (final frame in frames) {
+      end += frame.duration;
+      if (position < end) return frame;
+    }
+    return frames.lastOrNull;
+  }
+
   /// Index at which stills captured with the playhead at [position] should be
   /// inserted into [frames], so they land at that timeline position rather than
   /// at the end.

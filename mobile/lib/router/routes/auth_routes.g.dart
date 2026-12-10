@@ -99,6 +99,7 @@ mixin $LoginOptionsRouteData on GoRouteData {
       LoginOptionsRouteData(
         email: state.uri.queryParameters['email'],
         error: state.uri.queryParameters['error'],
+        recovery: state.uri.queryParameters['recovery'],
       );
 
   LoginOptionsRouteData get _self => this as LoginOptionsRouteData;
@@ -109,6 +110,7 @@ mixin $LoginOptionsRouteData on GoRouteData {
     queryParams: {
       if (_self.email != null) 'email': _self.email,
       if (_self.error != null) 'error': _self.error,
+      if (_self.recovery != null) 'recovery': _self.recovery,
     },
   );
 
@@ -279,6 +281,7 @@ RouteBase get $emailVerificationRouteData => GoRouteData.$route(
 mixin $EmailVerificationRouteData on GoRouteData {
   static EmailVerificationRouteData _fromState(GoRouterState state) =>
       EmailVerificationRouteData(
+        attempt: state.uri.queryParameters['attempt'],
         token: state.uri.queryParameters['token'],
         deviceCode: state.uri.queryParameters['deviceCode'],
         verifier: state.uri.queryParameters['verifier'],
@@ -292,6 +295,7 @@ mixin $EmailVerificationRouteData on GoRouteData {
   String get location => GoRouteData.$location(
     '/verify-email',
     queryParams: {
+      if (_self.attempt != null) 'attempt': _self.attempt,
       if (_self.token != null) 'token': _self.token,
       if (_self.deviceCode != null) 'deviceCode': _self.deviceCode,
       if (_self.verifier != null) 'verifier': _self.verifier,

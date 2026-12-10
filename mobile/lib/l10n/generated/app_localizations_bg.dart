@@ -3774,6 +3774,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get authSignInDifferentAccount => 'Влез с друг акаунт';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Този ключ вече е свързан с акаунт в Divine. Влез с имейла си, за да го възстановиш.';
+
+  @override
   String get authUseAnotherAccount => 'Използвай друг профил';
 
   @override
@@ -6782,6 +6786,50 @@ class AppLocalizationsBg extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Сподели видео';
 
   @override
+  String get inboxFilePreviewFile => 'Изпрати файл';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Изпрати снимка';
+
+  @override
+  String get inboxFilePreviewVideo => 'Изпрати видео';
+
+  @override
+  String get inboxFilePreviewAudio => 'Изпрати аудиосъобщение';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Гласово съобщение';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Пусни гласовото съобщение';
+
+  @override
+  String get inboxVoiceMessagePause => 'Спри гласовото съобщение на пауза';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Гласовото съобщение се зарежда';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Позиция в гласовото съобщение';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position от $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Гласовото съобщение не се зареди. Докосни пускане, за да опиташ пак.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Това гласово съобщение вече не е налично.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Това гласово съобщение не може да се пусне тук.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Покана за сътрудник';
 
   @override
@@ -7033,17 +7081,6 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'Непрочетен, разговор с $displayName';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count души',
-      one: '$count човек',
-    );
-    return '$name и още $_temp0';
   }
 
   @override
@@ -9604,10 +9641,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Превключване на мрежата';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Превключване на призрачна рамка';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Клиповете ти са синхронизирани с този звук. Изтрий ги, за да избереш друг.';
 
@@ -9734,6 +9767,23 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Призрачна рамка';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Изкл.';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Последно заснемане';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Виж къде е свършило последното заснемане и продължи точно оттам.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Начало на лупа';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Виж първия кадър на видеото си и завърши на него за плавен луп.';
 
   @override
   String get videoRecorderRailGridLabel => 'Мрежа';
@@ -10610,14 +10660,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Разбъркай';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Само един мигащ ефект наведнъж. Прекаленото мигане може да навреди на чувствителни хора, затова тук заменихме другия.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Само един мигащ ефект наведнъж. Прекаленото мигане може да навреди на чувствителни хора.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12578,10 +12620,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Куб';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'На по-малко от секунда от друга светкавица, затова тук се показва като преливане. Прекаленото мигане може да навреди на чувствителни хора.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>
@@ -17733,6 +17771,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Напусни групата';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Членове на групата';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Да напуснеш групата?';

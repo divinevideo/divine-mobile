@@ -82,8 +82,8 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
   ///
   /// This reads the repository's block predicate rather than [isBlocked]:
   /// a mute imported from another client severs nothing, so `MyFollowingBloc`
-  /// still lists the account and `blockedPubkeysForAccount` still publishes
-  /// the follow. Widening it here would hide the `Unfollow` row for an
+  /// still lists the account and `publishableBlockedPubkeysForAccount` still
+  /// publishes the follow. Widening it here would hide the `Unfollow` row for an
   /// account the viewer does follow -- the same disagreement this getter
   /// exists to prevent, with the sign flipped.
   bool get isFollowing =>

@@ -19,6 +19,7 @@ import 'package:openvine/features/confirmation/confirmation_access_providers.dar
 import 'package:openvine/features/creator_highlights/creator_highlights_repository.dart';
 import 'package:openvine/features/hashtag_follows/data/shared_preferences_hashtag_subscription_store.dart';
 import 'package:openvine/models/known_account.dart';
+import 'package:openvine/models/legacy_content_filter_preferences.dart';
 import 'package:openvine/notifications/services/announcement_store.dart';
 import 'package:openvine/repositories/email_confirmation_repository.dart';
 import 'package:openvine/services/account_label_service.dart';
@@ -30,7 +31,6 @@ import 'package:openvine/services/auth/following_prefetch_marker.dart';
 import 'package:openvine/services/auth/pending_account_cleanup.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/content_deletion_service.dart';
-import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/content_reporting_service.dart';
 import 'package:openvine/services/creator_sync/prefs_sync_state_store.dart';
 import 'package:openvine/services/curated_list_service.dart';
@@ -297,9 +297,9 @@ class UserDataCleanupService {
     // Per-category filter choices. The migration flag travels with the
     // preferences it guards: clearing one without the other leaves the next
     // account with an empty map instead of the defaults.
-    ContentFilterService.filterPrefsStorageKey,
-    ContentFilterService.filterMigratedStorageKey,
-    ContentFilterService.legacyAdultContentPreferenceStorageKey,
+    LegacyContentFilterPreferences.storageKey,
+    LegacyContentFilterPreferences.migrationStorageKey,
+    LegacyContentFilterPreferences.adultPreferenceStorageKey,
     // Feed filters. showDivineHostedOnly defaults to ON, so inheriting a
     // relaxed value would leave the incoming account less protected than a
     // fresh one.
@@ -335,11 +335,11 @@ class UserDataCleanupService {
   static bool hasRetainedUserSpecificDataAfterReset(SharedPreferences prefs) {
     return _userSpecificKeysIn(prefs).any((key) {
       if (!prefs.containsKey(key)) return false;
-      return key != ContentFilterService.filterMigratedStorageKey ||
+      return key != LegacyContentFilterPreferences.migrationStorageKey ||
           prefs.get(key) != true ||
-          prefs.containsKey(ContentFilterService.filterPrefsStorageKey) ||
+          prefs.containsKey(LegacyContentFilterPreferences.storageKey) ||
           prefs.containsKey(
-            ContentFilterService.legacyAdultContentPreferenceStorageKey,
+            LegacyContentFilterPreferences.adultPreferenceStorageKey,
           );
     });
   }
@@ -356,6 +356,7 @@ class UserDataCleanupService {
   /// families during identity changes because their scope prevents cross-user
   /// leakage. Targeted destructive removal uses each owner's key helper.
   static const List<String> identityChangePrefixes = [
+    AccountPreferenceStore.legacyImportStoragePrefix,
     ContentBlocklistRepository.moderationJournalPrefix,
     ClassicsWarmup.storagePrefix,
     FindPeopleDismissalStore.storagePrefix,
@@ -546,6 +547,9 @@ class UserDataCleanupService {
     if (!await CuratedListRelayEvidence.removeOwner(_prefs, userPubkey)) {
       throw const CuratedListRecoveryException();
     }
+    for (final key in ContentBlocklistRepository.localAccountKeys(userPubkey)) {
+      await remove(key);
+    }
     await remove(ClassicsWarmup.storageKey(userPubkey));
     await remove(SavedSoundsService.accountStorageKey(userPubkey));
     await remove(
@@ -587,6 +591,7 @@ class UserDataCleanupService {
     );
     await remove(ContentBlocklistRepository.moderationJournalKey(userPubkey));
     await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
+    await remove(AccountPreferenceStore.legacyImportStorageKey(userPubkey));
     await remove(
       AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
     );
@@ -885,6 +890,11 @@ class UserDataCleanupService {
       await remove(ClassicsWarmup.storageKey(userPubkey));
     }
     if (deleteUserData && userPubkey != null && userPubkey.isNotEmpty) {
+      for (final key in ContentBlocklistRepository.localAccountKeys(
+        userPubkey,
+      )) {
+        await remove(key);
+      }
       await remove(PrefsCuratedListStore.pendingDefaultDeletionKey(userPubkey));
       await remove(SavedSoundsService.accountStorageKey(userPubkey));
       for (final kind in SyncItemKind.values) {
@@ -941,6 +951,10 @@ class UserDataCleanupService {
       );
       await remove(ContentBlocklistRepository.moderationJournalKey(userPubkey));
       await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
+      await remove(
+        AccountPreferenceStore.legacyImportStorageKey(userPubkey),
+        diagnosticKey: AccountPreferenceStore.legacyImportStoragePrefix,
+      );
       await remove(
         AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
       );

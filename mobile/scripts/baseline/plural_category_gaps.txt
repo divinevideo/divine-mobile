@@ -51,8 +51,6 @@ ar/devOptionsClipRecoveryVisible/drafts:1/few
 ar/devOptionsClipRecoveryVisible/drafts:1/many
 ar/devOptionsClipRecoveryVisible/drafts:1/two
 ar/devOptionsClipRecoveryVisible/drafts:1/zero
-ar/inboxGroupConversationTitle/count:1/many
-ar/inboxGroupConversationTitle/count:1/zero
 ar/libraryArchiveKeepCategoryTitle/count:1/few
 ar/libraryArchiveKeepCategoryTitle/count:1/many
 ar/libraryArchiveKeepCategoryTitle/count:1/zero
@@ -147,7 +145,6 @@ es/devOptionsClipRecoveryVisible/clips:1/many # declined: other is acceptable fo
 es/devOptionsClipRecoveryVisible/drafts:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/exploreLoadNewVideosLabel/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/exploreNewVideosCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-es/inboxGroupConversationTitle/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/libraryArchiveKeepCategoryTitle/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/libraryClipsArchived/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/libraryClipsDeletedCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
@@ -190,7 +187,6 @@ es/videoPublishCollaboratorInviteWarning/count:1/many # declined: other is accep
 es/videoRecorderLibraryOpenLabel/clipCount:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/videoRecorderLibraryOpenStopMotionLabel/frameCount:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/videoRecorderStopMotionShotsLeft/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-fil/inboxGroupConversationTitle/count:1/one
 fil/profilePinLimitReached/count:1/one
 fil/videoEditorStopMotionFramesCount/count:1/one
 fil/videoRecorderLibraryOpenStopMotionLabel/frameCount:1/one
@@ -208,7 +204,6 @@ fr/devOptionsClipRecoveryVisible/clips:1/many # declined: other is acceptable fo
 fr/devOptionsClipRecoveryVisible/drafts:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/exploreLoadNewVideosLabel/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/exploreNewVideosCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-fr/inboxGroupConversationTitle/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/libraryArchiveKeepCategoryTitle/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/libraryClipsArchived/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/libraryClipsDeletedCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
@@ -266,7 +261,6 @@ it/devOptionsClipRecoveryVisible/clips:1/many # declined: other is acceptable fo
 it/devOptionsClipRecoveryVisible/drafts:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/exploreLoadNewVideosLabel/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/exploreNewVideosCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-it/inboxGroupConversationTitle/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/libraryArchiveKeepCategoryTitle/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/libraryClipsArchived/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/libraryClipsDeletedCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
@@ -358,7 +352,6 @@ pt/devOptionsClipRecoveryVisible/clips:1/many # declined: other is acceptable fo
 pt/devOptionsClipRecoveryVisible/drafts:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/exploreLoadNewVideosLabel/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/exploreNewVideosCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-pt/inboxGroupConversationTitle/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/libraryArchiveKeepCategoryTitle/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/libraryClipsArchived/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/libraryClipsDeletedCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
@@ -427,9 +420,7 @@ ro/videoEditorStopMotionFramesCount/count:1/few
 ro/videoEditorVoiceOverRecordingsCount/count:1/few
 ro/videoFeedLoopCountLine/count:1/few
 ro/videoRecorderLibraryOpenLabel/clipCount:1/few
-sv/inboxGroupConversationTitle/count:1/one # intentional: current wording is count-invariant; review grammar if the copy changes.
 te/notificationsTabBadges/count:1/one # intentional: tab name stays plural; the parenthesized count does not inflect it.
-tr/inboxGroupConversationTitle/count:1/one
 tr/libraryGridSizeColumns/count:1/one
 tr/profilePinLimitReached/count:1/one
 tr/searchUserVideoCount/count:1/one
@@ -438,4 +429,3 @@ tr/videoEditorStopMotionFramesCount/count:1/one
 tr/videoMetadataScheduleTooFar/days:1/one
 tr/videoMetadataScheduleTooSoon/minutes:1/one
 tr/videoRecorderStopMotionShotsLeft/count:1/one
-ur/inboxGroupConversationTitle/count:1/one # intentional: current wording is count-invariant; review grammar if the copy changes.

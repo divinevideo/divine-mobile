@@ -20,8 +20,6 @@ import 'package:openvine/blocs/video_editor/style_clipboard/style_clipboard_cubi
 import 'package:openvine/blocs/video_editor/text_wrap_hint/text_wrap_hint_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
@@ -131,10 +129,6 @@ void main() {
       return ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
-          if (largeScreenLayout)
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(true),
         ],
         child: VideoEditorScope(
           editorKey: editorKey,
@@ -420,20 +414,6 @@ void main() {
         // The timeline fills the column instead of leaving it empty above.
         expect(timeline(tester).top, equals(12));
         expect(timeline(tester).bottom, equals(834));
-      });
-
-      testWidgets('keeps the timeline below the preview with the flag off', (
-        tester,
-      ) async {
-        setWindow(tester, const Size(1194, 834));
-        await tester.pumpWidget(
-          buildWidget(isLoading: true, clipBlocOverride: clipBlocWithClip()),
-        );
-
-        expect(
-          timeline(tester).top,
-          greaterThanOrEqualTo(preview(tester).bottom),
-        );
       });
 
       testWidgets('ends the editor at a status bar column', (tester) async {

@@ -1767,6 +1767,7 @@
     "description": "Short returning-user welcome-screen action label for creating a new account."
   },
   "authSignInDifferentAccount": "使用已有账号登录",
+  "authRegisteredKeyRecoveryDescription": "此密钥已关联到一个 Divine 账号。使用你的邮箱登录以恢复账号。",
   "authUseAnotherAccount": "使用其他账号",
   "@authUseAnotherAccount": {
     "description": "Returning-user welcome-screen action label for signing in with a different existing account."
@@ -3008,6 +3009,8 @@
   },
   "inboxRemoveConfirmConfirm": "删除",
   "inboxActionLeaveGroup": "退出群聊",
+  "inboxGroupMemberNamesSeparator": "、",
+  "inboxGroupMembers": "群成员",
   "inboxLeaveGroupConfirmTitle": "退出群聊？",
   "inboxLeaveGroupConfirmBody": "它会从你的收件箱中移除，新消息也不会让它回来。在群里再发一条消息即可重新加入。其他人不会收到通知。",
   "inboxLeaveGroupConfirmConfirm": "退出",
@@ -3075,6 +3078,19 @@
     "description": "Shown on the inviter's own outgoing collaborator invite card in their DM with the collaborator. Replaces Accept/Ignore which are recipient-only actions."
   },
   "inboxSharedVideoPreview": "分享了一个视频",
+  "inboxFilePreviewFile": "发送了一个文件",
+  "inboxFilePreviewPhoto": "发送了一张照片",
+  "inboxFilePreviewVideo": "发送了一个视频",
+  "inboxFilePreviewAudio": "发送了一条音频消息",
+  "inboxVoiceMessageLabel": "语音消息",
+  "inboxVoiceMessagePlay": "播放语音消息",
+  "inboxVoiceMessagePause": "暂停语音消息",
+  "inboxVoiceMessageLoading": "正在加载语音消息",
+  "inboxVoiceMessagePosition": "语音消息播放位置",
+  "inboxVoiceMessagePositionValue": "{position} / {duration}",
+  "inboxVoiceMessageFailed": "无法加载这条语音消息。点按播放重试。",
+  "inboxVoiceMessageGone": "这条语音消息已不可用。",
+  "inboxVoiceMessageUnplayable": "这条语音消息无法在此播放。",
   "inboxConversationCollabInvitePreview": "合作邀请",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."
@@ -3354,7 +3370,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} 和其他 {count, plural, other{{count} 人}}",
   "inboxConversationTileLongPressHint": "显示会话操作",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -4755,7 +4770,6 @@
     }
   },
   "videoRecorderToggleGridLabel": "切换网格",
-  "videoRecorderToggleGhostFrameLabel": "切换洋葱皮",
   "videoRecorderSoundLockedHint": "你的片段已与这个声音同步。删除片段即可选择其他声音。",
   "videoRecorderClipDeletedMessage": "片段已移入回收站",
   "videoRecorderClipUndoLabel": "撤销",
@@ -4830,6 +4844,11 @@
   "videoRecorderRailAspectRatioLabel": "宽高比",
   "videoRecorderRailTimerLabel": "倒计时",
   "videoRecorderRailGhostFrameLabel": "洋葱皮",
+  "videoRecorderGhostFrameOff": "关闭",
+  "videoRecorderGhostFrameLastTake": "上一个镜头",
+  "videoRecorderGhostFrameLastTakeDescription": "查看上一个镜头结束的位置，从那里接着拍。",
+  "videoRecorderGhostFrameLoopStart": "循环起点",
+  "videoRecorderGhostFrameLoopStartDescription": "查看视频的第一帧，在这一帧结束，循环就能无缝衔接。",
   "videoRecorderRailGridLabel": "网格",
   "videoRecorderRailDualCameraLabel": "双摄像头",
   "videoRecorderRailShowOptionsLabel": "显示相机选项",
@@ -5117,8 +5136,6 @@
   "videoEditorDropsFrostLabel": "磨砂",
   "videoEditorDropsFringesLabel": "色边",
   "videoEditorDropsShuffle": "随机排列",
-  "videoEditorEffectsFlashingReplaced": "一次只能用一个闪烁效果。闪烁太多可能会伤害对闪光敏感的人，所以我们在这里替换了另一个。",
-  "videoEditorEffectsFlashingNotDuplicated": "一次只能用一个闪烁效果。闪烁太多可能会伤害对闪光敏感的人。",
   "videoEditorEffectsTimeReplaced": "时光效果和数据融化一次只能用一个。两个叠在一起，导出后会和预览不一样，所以我们在这里替换了另一个。",
   "videoEditorEffectsTimeNotDuplicated": "时光效果和数据融化一次只能用一个。两个叠在一起，导出后会和预览不一样。",
   "videoEditorEffectsOnBeat": "卡点",
@@ -5879,7 +5896,6 @@
   "videoEditorTransitionDiagonalWipe": "斜向擦除",
   "videoEditorTransitionFlip": "翻转",
   "videoEditorTransitionCube": "立方体",
-  "videoEditorTransitionFlashTooClose": "与另一个闪光相隔不到一秒，所以这里会以叠化播放。闪烁太多可能会伤害对闪光敏感的人。",
   "@videoEditorTransitionWipe": {
     "description": "Transition option where the next clip is progressively revealed over the current one."
   },

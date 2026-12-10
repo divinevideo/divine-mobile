@@ -7,6 +7,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
@@ -19,20 +20,32 @@ import 'package:openvine/router/app_router.dart';
 import 'package:openvine/router/providers/route_normalization_provider.dart';
 import 'package:openvine/screens/auth/email_verification_screen.dart';
 import 'package:openvine/screens/auth/secure_account_screen.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
+import 'package:openvine/services/auth/registered_key_conflict_store.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 import '../../helpers/autofill_context_mock.dart';
+import '../../helpers/committed_list_account.dart';
 import '../../helpers/test_provider_overrides.dart';
+
+class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
 
 class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
 
-class _MockAuthService extends Mock implements AuthService {}
+class _MockAuthService extends Mock implements AuthService {
+  @override
+  Stream<AccountActivationReceipt?> get accountActivationChanges =>
+      const Stream.empty();
+}
 
 class _MockPendingVerificationService extends Mock
     implements PendingVerificationService {}
+
+class _MockRegisteredKeyConflictStore extends Mock
+    implements RegisteredKeyConflictStore {}
 
 class _MockEmailVerificationCubit extends MockCubit<EmailVerificationState>
     implements EmailVerificationCubit {}
@@ -47,12 +60,14 @@ void main() {
     late _MockKeycastOAuth mockOAuth;
     late _MockAuthService mockAuthService;
     late _MockPendingVerificationService mockPendingVerification;
+    late _MockRegisteredKeyConflictStore mockRegisteredKeyConflictStore;
     late StreamController<AuthState> authStateController;
 
-    setUp(() {
+    setUp(() async {
       mockOAuth = _MockKeycastOAuth();
       mockAuthService = _MockAuthService();
       mockPendingVerification = _MockPendingVerificationService();
+      mockRegisteredKeyConflictStore = _MockRegisteredKeyConflictStore();
       authStateController = StreamController<AuthState>.broadcast();
 
       // Default stubs
@@ -70,7 +85,11 @@ void main() {
       when(
         () => mockAuthService.authStateStream,
       ).thenAnswer((_) => authStateController.stream);
-      when(() => mockPendingVerification.clear()).thenAnswer((_) async {});
+      await stubCommittedListAccount(
+        auth: mockAuthService,
+        preferences: await SharedPreferences.getInstance(),
+        replaceLiveAccount: true,
+      );
     });
 
     tearDown(() async {
@@ -87,6 +106,9 @@ void main() {
           ...getStandardTestOverrides(),
           oauthClientProvider.overrideWithValue(mockOAuth),
           authServiceProvider.overrideWithValue(mockAuthService),
+          registeredKeyConflictStoreProvider.overrideWithValue(
+            mockRegisteredKeyConflictStore,
+          ),
         ],
         child: BlocProvider<EmailVerificationCubit>(
           create: (_) => EmailVerificationCubit(
@@ -316,7 +338,13 @@ void main() {
       });
     });
 
+    void stubPendingAttemptLookup() {
+      when(() => mockPendingVerification.loadAttempt(any()))
+          .thenAnswer((_) => mockPendingVerification.load());
+    }
+
     group('Registration Flow', () {
+      setUp(stubPendingAttemptLookup);
       testWidgets(
         'verification-required registration reaches shared PIN and resend flow '
         'without routing credentials',
@@ -354,27 +382,35 @@ void main() {
               'test-verifier',
             ),
           );
+          final records = <String, String>{};
+          final storage = _MockSecureStorage();
+          when(() => storage.read(key: any(named: 'key'))).thenAnswer(
+            (call) async => records[call.namedArguments[#key]! as String],
+          );
           when(
-            () => mockPendingVerification.save(
-              deviceCode: any(named: 'deviceCode'),
-              verifier: any(named: 'verifier'),
-              email: any(named: 'email'),
-              ownerPublicKeyHex: any(named: 'ownerPublicKeyHex'),
+            () => storage.write(
+              key: any(named: 'key'),
+              value: any(named: 'value'),
             ),
-          ).thenAnswer((_) async {});
-          when(() => mockPendingVerification.load()).thenAnswer(
-            (_) async => PendingVerification(
-              deviceCode: 'test-device-code',
-              verifier: 'test-verifier',
-              email: 'test@example.com',
-              createdAt: DateTime.now(),
-              ownerPublicKeyHex: automaticOwnerPublicKeyHex,
-            ),
+          ).thenAnswer((call) async {
+            records[call.namedArguments[#key]! as String] =
+                call.namedArguments[#value]! as String;
+          });
+          when(() => storage.delete(key: any(named: 'key')))
+              .thenAnswer((call) async {
+                records.remove(call.namedArguments[#key]! as String);
+              });
+          final pendingService = PendingVerificationService(
+            storage,
+            await SharedPreferences.getInstance(),
+            storageQueue: PendingVerificationStorageQueue(),
+            newRecordKey: () => 'pending_verification_record_test',
           );
 
           final router = GoRouter(
             initialLocation: '/welcome',
             routes: [
+              GoRoute(path: '/', builder: (_, _) => const Scaffold()),
               GoRoute(
                 path: '/welcome',
                 builder: (_, _) => const SecureAccountScreen(),
@@ -384,6 +420,7 @@ void main() {
                 builder: (_, state) {
                   final params = state.uri.queryParameters;
                   return EmailVerificationScreen(
+                    attemptId: params['attempt'],
                     deviceCode: params['deviceCode'],
                     verifier: params['verifier'],
                     email: params['email'],
@@ -401,7 +438,7 @@ void main() {
                 oauthClientProvider.overrideWithValue(mockOAuth),
                 authServiceProvider.overrideWithValue(mockAuthService),
                 pendingVerificationServiceProvider.overrideWithValue(
-                  mockPendingVerification,
+                  pendingService,
                 ),
                 goRouterProvider.overrideWithValue(router),
               ],
@@ -449,17 +486,13 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
 
-          verify(
-            () => mockPendingVerification.save(
-              deviceCode: 'test-device-code',
-              verifier: 'test-verifier',
-              email: 'test@example.com',
-              ownerPublicKeyHex: automaticOwnerPublicKeyHex,
-            ),
-          ).called(1);
+          expect(
+            (await pendingService.load())?.ownerPublicKeyHex,
+            automaticOwnerPublicKeyHex,
+          );
           final location = router.routeInformationProvider.value.uri.toString();
           expect(location, startsWith('/verify-email?'));
-          expect(location, contains('restored=true'));
+          expect(location, isNot(contains('restored=true')));
           expect(location, isNot(contains('test-device-code')));
           expect(location, isNot(contains('test-verifier')));
           final normalizationLogs = LogCaptureService()
@@ -486,11 +519,16 @@ void main() {
           expect(find.text('Continue to App'), findsNothing);
           expect(autofillRecorder.didFinishAutofillContext, isTrue);
 
+          // Closing this fresh, owner-bound registration retains PIN resume.
+          await tester.tap(_divineIcon(DivineIconName.x));
+          await tester.pumpAndSettle();
+          expect((await pendingService.load())?.deviceCode, 'test-device-code');
           clearInteractions(verificationCubit);
           router.go('/welcome');
           await tester.pumpAndSettle();
           final coldStartLocation = pendingEmailVerificationStartupLocation(
             pending: PendingVerification(
+              attemptId: 'pending_verification_record_test',
               deviceCode: 'test-device-code',
               verifier: 'test-verifier',
               email: 'test@example.com',
@@ -518,6 +556,9 @@ void main() {
               newlyRegistered: false,
             ),
           ).called(1);
+          await tester.tap(_divineIcon(DivineIconName.x));
+          await tester.pumpAndSettle();
+          expect(await pendingService.load(), isNull);
         },
       );
 
@@ -671,12 +712,24 @@ void main() {
     });
 
     group('Key conflict recovery', () {
+      setUp(() {
+        when(
+          () => mockRegisteredKeyConflictStore.record(
+            expectedPubkeyHex: any(named: 'expectedPubkeyHex'),
+            expectedActivation: any(named: 'expectedActivation'),
+          ),
+        ).thenReturn(null);
+      });
+
       Future<GoRouter> pumpConflict(
         WidgetTester tester, {
         String errorCode = 'CONFLICT',
         String errorDescription =
             'This Nostr key is already registered. '
             'Please log in instead or use a different key.',
+        bool useRealStore = false,
+        Future<(HeadlessRegisterResult, String)>? registrationResponse,
+        PendingVerificationService? pendingVerification,
       }) async {
         await setRegistrationTestSurface(tester);
         when(
@@ -686,15 +739,16 @@ void main() {
             nsec: any(named: 'nsec'),
             scope: any(named: 'scope'),
           ),
-        ).thenAnswer(
-          (_) async => (
+        ).thenAnswer((_) async {
+          if (registrationResponse != null) return registrationResponse;
+          return (
             HeadlessRegisterResult.error(
               errorDescription,
               code: errorCode,
             ),
             'test-verifier',
-          ),
-        );
+          );
+        });
 
         final router = GoRouter(
           initialLocation: '/welcome',
@@ -712,6 +766,10 @@ void main() {
               path: '/support-center',
               builder: (_, _) => const Text('support-center-stub'),
             ),
+            GoRoute(
+              path: EmailVerificationScreen.path,
+              builder: (_, _) => const Text('verification-stub'),
+            ),
           ],
         );
 
@@ -721,6 +779,14 @@ void main() {
               ...getStandardTestOverrides(),
               oauthClientProvider.overrideWithValue(mockOAuth),
               authServiceProvider.overrideWithValue(mockAuthService),
+              if (pendingVerification != null)
+                pendingVerificationServiceProvider.overrideWithValue(
+                  pendingVerification,
+                ),
+              if (!useRealStore)
+                registeredKeyConflictStoreProvider.overrideWithValue(
+                  mockRegisteredKeyConflictStore,
+                ),
             ],
             child: MaterialApp.router(
               localizationsDelegates: appLocalizationsDelegates,
@@ -804,6 +870,161 @@ void main() {
           expect(emailField.enabled, isTrue);
           // The raw server sentence never reaches the user.
           expect(find.textContaining('Nostr key'), findsNothing);
+          final expectedActivation =
+              mockAuthService.committedAccountActivationReceipt;
+          verify(
+            () => mockRegisteredKeyConflictStore.record(
+              expectedPubkeyHex: automaticOwnerPublicKeyHex,
+              expectedActivation: expectedActivation,
+            ),
+          ).called(1);
+        },
+      );
+
+      testWidgets(
+        'disposing during staging preserves another tab pending verification',
+        (tester) async {
+          const closingAttempt = 'pending_verification_record_closing_form';
+          final records = <String, String>{};
+          final staged = Completer<void>();
+          final release = Completer<void>();
+          addTearDown(() {
+            if (!release.isCompleted) release.complete();
+          });
+          final storage = _MockSecureStorage();
+          when(() => storage.read(key: any(named: 'key'))).thenAnswer(
+            (call) async => records[call.namedArguments[#key]! as String],
+          );
+          when(() => storage.delete(key: any(named: 'key')))
+              .thenAnswer((call) async {
+                records.remove(call.namedArguments[#key]! as String);
+              });
+          when(
+            () => storage.write(
+              key: any(named: 'key'),
+              value: any(named: 'value'),
+            ),
+          ).thenAnswer((call) async {
+            final key = call.namedArguments[#key]! as String;
+            final value = call.namedArguments[#value]! as String;
+            if (key == closingAttempt) {
+              staged.complete();
+              await release.future;
+            }
+            records[key] = value;
+          });
+          final preferences = await SharedPreferences.getInstance();
+          final closingForm = PendingVerificationService(
+            storage,
+            preferences,
+            storageQueue: PendingVerificationStorageQueue(),
+            newRecordKey: () => closingAttempt,
+          );
+          final otherTab = PendingVerificationService(
+            storage,
+            preferences,
+            storageQueue: PendingVerificationStorageQueue(),
+          );
+          final router = await pumpConflict(
+            tester,
+            pendingVerification: closingForm,
+            registrationResponse: Future.value((
+              HeadlessRegisterResult(
+                success: true,
+                pubkey: automaticOwnerPublicKeyHex,
+                verificationRequired: true,
+                deviceCode: 'closing-form-device',
+                email: 'existing@example.com',
+              ),
+              'closing-form-verifier',
+            )),
+          );
+          addTearDown(router.dispose);
+          expect(staged.isCompleted, isTrue);
+          router.go('/support-center');
+          await tester.pumpAndSettle();
+          expect(find.byType(SecureAccountScreen), findsNothing);
+          expect(
+            mockAuthService.committedAccountActivationReceipt!.isCurrent,
+            isTrue,
+          );
+          final successor = (await otherTab.save(
+            deviceCode: 'newer-tab-device',
+            verifier: 'newer-tab-verifier',
+            email: 'newer@example.com',
+            ownerPublicKeyHex: automaticOwnerPublicKeyHex,
+          ))!;
+          release.complete();
+          await tester.pumpAndSettle();
+
+          expect((await otherTab.load())?.attemptId, successor.attemptId);
+          expect(
+            (await otherTab.loadAttempt(successor.attemptId!))?.deviceCode,
+            'newer-tab-device',
+          );
+          expect(records[successor.attemptId], contains('newer-tab-verifier'));
+          expect(await closingForm.loadAttempt(closingAttempt), isNull);
+          expect(records, isNot(contains(closingAttempt)));
+        },
+      );
+
+      testWidgets(
+        'a disposed form still learns a current server key conflict',
+        (
+          tester,
+        ) async {
+          final response = Completer<(HeadlessRegisterResult, String)>();
+          final router = await pumpConflict(
+            tester,
+            useRealStore: true,
+            registrationResponse: response.future,
+          );
+          addTearDown(router.dispose);
+          final container = ProviderScope.containerOf(
+            tester.element(find.byType(SecureAccountScreen)),
+          );
+          final conflictStore = container.read(
+            registeredKeyConflictStoreProvider,
+          );
+          router.go('/support-center');
+          await tester.pumpAndSettle();
+          expect(find.byType(SecureAccountScreen), findsNothing);
+          expect(
+            mockAuthService.committedAccountActivationReceipt!.isCurrent,
+            isTrue,
+          );
+          response.complete((
+            HeadlessRegisterResult.error(
+              'Already registered',
+              code: 'CONFLICT',
+            ),
+            'fixture-verifier',
+          ));
+          await tester.pumpAndSettle();
+          expect(conflictStore.current?.pubkeyHex, automaticOwnerPublicKeyHex);
+        },
+      );
+
+      testWidgets(
+        'email reuse offers recovery without recording a key conflict',
+        (
+          tester,
+        ) async {
+          await pumpConflict(tester, errorCode: 'EMAIL_ALREADY_EXISTS');
+          expect(
+            find.text(
+              lookupAppLocalizations(
+                const Locale('en'),
+              ).authSecureAccountAlreadyRegistered,
+            ),
+            findsOneWidget,
+          );
+          verifyNever(
+            () => mockRegisteredKeyConflictStore.record(
+              expectedPubkeyHex: any(named: 'expectedPubkeyHex'),
+              expectedActivation: any(named: 'expectedActivation'),
+            ),
+          );
         },
       );
 
@@ -824,6 +1045,141 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Email already registered'), findsNothing);
+      });
+
+      testWidgets('records into the provider read by later entry points', (
+        tester,
+      ) async {
+        await pumpConflict(tester, useRealStore: true);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(SecureAccountScreen)),
+        );
+
+        expect(
+          container.read(registeredKeyConflictProvider)?.pubkeyHex,
+          automaticOwnerPublicKeyHex,
+        );
+      });
+
+      testWidgets('ignores a conflict from before same-key reactivation', (
+        tester,
+      ) async {
+        final response = Completer<(HeadlessRegisterResult, String)>();
+        await pumpConflict(
+          tester,
+          useRealStore: true,
+          registrationResponse: response.future,
+        );
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(SecureAccountScreen)),
+        );
+        final store = container.read(registeredKeyConflictStoreProvider);
+        final firstActivation =
+            mockAuthService.committedAccountActivationReceipt!;
+        expect(firstActivation.isCurrent, isTrue);
+        verify(
+          () => mockOAuth.headlessRegister(
+            email: 'existing@example.com',
+            password: any(named: 'password'),
+            nsec: any(named: 'nsec'),
+            scope: any(named: 'scope'),
+          ),
+        ).called(1);
+
+        when(() => mockAuthService.isAuthenticated).thenReturn(false);
+        when(() => mockAuthService.authState)
+            .thenReturn(AuthState.unauthenticated);
+        authStateController.add(AuthState.unauthenticated);
+        await tester.pump();
+        expect(firstActivation.isCurrent, isFalse);
+
+        when(() => mockAuthService.isAuthenticated).thenReturn(true);
+        when(() => mockAuthService.authState)
+            .thenReturn(AuthState.authenticated);
+        final nextActivation = await tester.runAsync(
+          () async => stubCommittedListAccount(
+            auth: mockAuthService,
+            preferences: await SharedPreferences.getInstance(),
+            replaceLiveAccount: true,
+          ),
+        );
+        expect(nextActivation, isNotNull);
+        expect(nextActivation!.isCurrent, isTrue);
+        expect(identical(firstActivation, nextActivation), isFalse);
+        expect(
+          mockAuthService.currentPublicKeyHex,
+          automaticOwnerPublicKeyHex,
+        );
+        authStateController.add(AuthState.authenticated);
+        await tester.pump();
+
+        response.complete((
+          HeadlessRegisterResult.error('Already registered', code: 'CONFLICT'),
+          'test-verifier',
+        ));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(store.current, isNull);
+        expect(container.read(registeredKeyConflictProvider), isNull);
+      });
+
+      testWidgets('does not navigate when activation retires during save', (
+        tester,
+      ) async {
+        final saveEntered = Completer<void>();
+        final saveFinished = Completer<PendingVerification?>();
+        bool Function()? saveIsCurrent;
+        when(
+          () => mockPendingVerification.save(
+            deviceCode: any(named: 'deviceCode'),
+            verifier: any(named: 'verifier'),
+            email: any(named: 'email'),
+            ownerPublicKeyHex: any(named: 'ownerPublicKeyHex'),
+            isCurrentActivation: any(named: 'isCurrentActivation'),
+          ),
+        ).thenAnswer((invocation) {
+          saveIsCurrent =
+              invocation.namedArguments[#isCurrentActivation]
+                  as bool Function()?;
+          saveEntered.complete();
+          return saveFinished.future;
+        });
+        final router = await pumpConflict(
+          tester,
+          pendingVerification: mockPendingVerification,
+          registrationResponse: Future.value((
+            HeadlessRegisterResult(
+              success: true,
+              pubkey: automaticOwnerPublicKeyHex,
+              verificationRequired: true,
+              deviceCode: 'held-device-code',
+              email: 'existing@example.com',
+            ),
+            'held-verifier',
+          )),
+        );
+        expect(saveEntered.isCompleted, isTrue);
+        expect(saveIsCurrent, isNotNull);
+        expect(saveIsCurrent!(), isTrue);
+        final activation = mockAuthService.committedAccountActivationReceipt!;
+        expect(activation.isCurrent, isTrue);
+        await tester.runAsync(() async {
+          await AccountActivationCoordinator.forPreferences(
+            await SharedPreferences.getInstance(),
+          ).begin(
+            ownerPubkey: automaticOwnerPublicKeyHex,
+            replaceLiveAccount: true,
+            isCurrent: () => true,
+          );
+        });
+        expect(activation.isCurrent, isFalse);
+        expect(saveIsCurrent!(), isFalse);
+        expect(mockAuthService.authState, AuthState.authenticated);
+        saveFinished.complete();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(router.routeInformationProvider.value.uri.path, '/welcome');
       });
 
       testWidgets('editing the email clears the conflict for a fresh retry', (

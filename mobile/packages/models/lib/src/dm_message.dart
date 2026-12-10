@@ -174,13 +174,13 @@ class DmFileMetadata extends Equatable {
     required this.encryptionAlgorithm,
     required this.decryptionKey,
     required this.decryptionNonce,
-    required this.fileHash,
+    required String? fileHash,
     this.originalFileHash,
     this.fileSize,
     this.dimensions,
     this.blurhash,
     this.thumbnailUrl,
-  });
+  }) : encryptedFileHash = fileHash;
 
   /// MIME type of a versioned Divine video editing project.
   static const editableDraftMimeType = 'application/vnd.divine.video-draft';
@@ -197,8 +197,13 @@ class DmFileMetadata extends Equatable {
   /// Hex-encoded nonce/IV for decryption.
   final String decryptionNonce;
 
-  /// SHA-256 hex hash of the encrypted file (for integrity verification).
-  final String fileHash;
+  /// The encrypted file hash for callers that validate it as a hex string.
+  /// An omitted hash is represented as an empty string for those callers.
+  String get fileHash => encryptedFileHash ?? '';
+
+  /// SHA-256 hex hash of the encrypted file, or null when it was omitted.
+  /// A file without this hash is still authenticated by AES-GCM.
+  final String? encryptedFileHash;
 
   /// SHA-256 hex hash of the original file before encryption.
   final String? originalFileHash;
@@ -233,7 +238,7 @@ class DmFileMetadata extends Equatable {
     encryptionAlgorithm,
     decryptionKey,
     decryptionNonce,
-    fileHash,
+    encryptedFileHash,
     originalFileHash,
     fileSize,
     dimensions,

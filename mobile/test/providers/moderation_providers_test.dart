@@ -12,6 +12,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/relay_type.dart';
+import 'package:nostr_sdk/subscription.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
@@ -52,7 +54,39 @@ void main() {
       final client = _Client();
       final relay = StreamController<Event>.broadcast(sync: true);
       addTearDown(relay.close);
-      when(() => client.subscribe(any())).thenAnswer((_) => relay.stream);
+      final muteAt100 = Event(
+        owner,
+        10000,
+        [
+          ['p', peer],
+        ],
+        '',
+        createdAt: 100,
+      );
+      void Function(StoredEventsEnd)? finishStored;
+      when(
+        () => client.subscribe(
+          any(),
+          relayTypes: RelayType.network,
+          onStoredEventsStart: any(named: 'onStoredEventsStart'),
+          onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+        ),
+      ).thenAnswer((call) {
+        finishStored =
+            call.namedArguments[#onStoredEventsEnd]
+                as void Function(StoredEventsEnd)?;
+        return relay.stream;
+      });
+      when(
+        () => client.readCurrentVersion(
+          kind: 30000,
+          pubkey: owner,
+          dTag: 'block',
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
+      when(
+        () => client.readCurrentVersion(kind: 10000, pubkey: owner),
+      ).thenAnswer((_) async => CurrentVersionFound(muteAt100));
       ProviderContainer open() => ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
@@ -70,18 +104,10 @@ void main() {
         ticket: later,
         updatedAt: 200,
       );
-      relay.add(
-        Event(
-          owner,
-          10000,
-          [
-            ['p', peer],
-          ],
-          '',
-          createdAt: 100,
-        ),
-      );
+      relay.add(muteAt100);
+      finishStored!(const StoredEventsEnd(deliveredEventCount: 1));
       await pumpEventQueue();
+      expect(policy.hasReconciledOwnListForAccount(owner), isTrue);
       expect(
         (await dao.handoffFor(
           ownerPubkey: owner,

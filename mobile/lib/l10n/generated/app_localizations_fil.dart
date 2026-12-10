@@ -3739,6 +3739,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Mag-sign in gamit ang ibang account';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Naka-link na ang key na ito sa isang Divine account. Mag-sign in gamit ang email mo para ma-recover ito.';
+
+  @override
   String get authUseAnotherAccount => 'Gumamit ng ibang account';
 
   @override
@@ -6759,6 +6763,50 @@ class AppLocalizationsFil extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Nagbahagi ng video';
 
   @override
+  String get inboxFilePreviewFile => 'Nagpadala ng file';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Nagpadala ng larawan';
+
+  @override
+  String get inboxFilePreviewVideo => 'Nagpadala ng video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Nagpadala ng audio message';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Voice message';
+
+  @override
+  String get inboxVoiceMessagePlay => 'I-play ang voice message';
+
+  @override
+  String get inboxVoiceMessagePause => 'I-pause ang voice message';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Nilo-load ang voice message';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Posisyon sa voice message';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position ng $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Hindi na-load ang voice message na ito. I-tap ang play para subukan ulit.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Hindi na available ang voice message na ito.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Hindi mape-play dito ang voice message na ito.';
+
+  @override
   String get inboxConversationCollabInvitePreview =>
       'Imbitasyon bilang collaborator';
 
@@ -7013,16 +7061,6 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'Hindi pa nababasa, Usapan kay $displayName';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count pa',
-    );
-    return '$name at $_temp0';
   }
 
   @override
@@ -9589,9 +9627,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'I-toggle ang grid';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'I-toggle ang ghost frame';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Naka-sync ang mga clip mo sa sound na ito. I-delete mo sila para pumili ng iba.';
 
@@ -9717,6 +9752,23 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Ghost frame';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Off';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Huling shot';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Tingnan kung saan natapos ang huling shot mo, at ituloy mula roon.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Simula ng loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Tingnan ang unang frame ng video mo, at doon tapusin para seamless ang loop.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grid';
@@ -10590,14 +10642,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'I-shuffle';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Isang kumikislap na effect lang sa isang pagkakataon. Puwedeng makasama ang sobrang pagkislap sa mga taong sensitibo rito, kaya pinalitan namin ang isa pa dito.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Isang kumikislap na effect lang sa isang pagkakataon. Puwedeng makasama ang sobrang pagkislap sa mga taong sensitibo rito.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12567,10 +12611,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cube';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Wala pang isang segundo mula sa isa pang flash, kaya dissolve ang lalabas dito. Puwedeng makasama ang sobrang pagkislap sa mga taong sensitibo rito.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>
@@ -17729,6 +17769,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Umalis sa group';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Mga miyembro ng group';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Umalis sa group?';

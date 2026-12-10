@@ -1767,6 +1767,7 @@
     "description": "Short returning-user welcome-screen action label for creating a new account."
   },
   "authSignInDifferentAccount": "Đăng nhập bằng tài khoản hiện có",
+  "authRegisteredKeyRecoveryDescription": "Khóa này đã được liên kết với một tài khoản Divine. Đăng nhập bằng email của bạn để khôi phục tài khoản.",
   "authUseAnotherAccount": "Dùng tài khoản khác",
   "@authUseAnotherAccount": {
     "description": "Returning-user welcome-screen action label for signing in with a different existing account."
@@ -3008,6 +3009,8 @@
   },
   "inboxRemoveConfirmConfirm": "Xóa",
   "inboxActionLeaveGroup": "Rời nhóm",
+  "inboxGroupMemberNamesSeparator": ", ",
+  "inboxGroupMembers": "Thành viên nhóm",
   "inboxLeaveGroupConfirmTitle": "Rời nhóm?",
   "inboxLeaveGroupConfirmBody": "Nhóm sẽ biến mất khỏi hộp thư đến và tin nhắn mới sẽ không đưa nhóm trở lại. Hãy viết lại vào nhóm để tham gia lại. Những người khác sẽ không được thông báo.",
   "inboxLeaveGroupConfirmConfirm": "Rời",
@@ -3075,6 +3078,19 @@
     "description": "Shown on the inviter's own outgoing collaborator invite card in their DM with the collaborator. Replaces Accept/Ignore which are recipient-only actions."
   },
   "inboxSharedVideoPreview": "Đã chia sẻ một video",
+  "inboxFilePreviewFile": "Đã gửi một tệp",
+  "inboxFilePreviewPhoto": "Đã gửi một ảnh",
+  "inboxFilePreviewVideo": "Đã gửi một video",
+  "inboxFilePreviewAudio": "Đã gửi một tin nhắn âm thanh",
+  "inboxVoiceMessageLabel": "Tin nhắn thoại",
+  "inboxVoiceMessagePlay": "Phát tin nhắn thoại",
+  "inboxVoiceMessagePause": "Tạm dừng tin nhắn thoại",
+  "inboxVoiceMessageLoading": "Đang tải tin nhắn thoại",
+  "inboxVoiceMessagePosition": "Vị trí trong tin nhắn thoại",
+  "inboxVoiceMessagePositionValue": "{position} trên {duration}",
+  "inboxVoiceMessageFailed": "Không tải được tin nhắn thoại này. Nhấn phát để thử lại.",
+  "inboxVoiceMessageGone": "Tin nhắn thoại này không còn khả dụng.",
+  "inboxVoiceMessageUnplayable": "Không thể phát tin nhắn thoại này ở đây.",
   "inboxConversationCollabInvitePreview": "Lời mời cộng tác",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."
@@ -3354,7 +3370,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} và {count, plural, other{{count} người khác}}",
   "inboxConversationTileLongPressHint": "Hiện thao tác với cuộc trò chuyện",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -4755,7 +4770,6 @@
     }
   },
   "videoRecorderToggleGridLabel": "Bật/tắt lưới",
-  "videoRecorderToggleGhostFrameLabel": "Bật/tắt khung ma",
   "videoRecorderSoundLockedHint": "Các clip của bạn đã được đồng bộ với âm thanh này. Hãy xóa chúng để chọn âm thanh khác.",
   "videoRecorderClipDeletedMessage": "Đã chuyển clip vào thùng rác",
   "videoRecorderClipUndoLabel": "Hoàn tác",
@@ -4830,6 +4844,11 @@
   "videoRecorderRailAspectRatioLabel": "Tỷ lệ khung hình",
   "videoRecorderRailTimerLabel": "Hẹn giờ",
   "videoRecorderRailGhostFrameLabel": "Khung ma",
+  "videoRecorderGhostFrameOff": "Tắt",
+  "videoRecorderGhostFrameLastTake": "Cảnh quay cuối",
+  "videoRecorderGhostFrameLastTakeDescription": "Xem cảnh quay cuối kết thúc ở đâu và quay tiếp ngay từ đó.",
+  "videoRecorderGhostFrameLoopStart": "Điểm bắt đầu loop",
+  "videoRecorderGhostFrameLoopStartDescription": "Xem khung hình đầu tiên của video và kết thúc ở đó để loop liền mạch.",
   "videoRecorderRailGridLabel": "Lưới",
   "videoRecorderRailDualCameraLabel": "Camera kép",
   "videoRecorderRailShowOptionsLabel": "Hiện tùy chọn camera",
@@ -5117,8 +5136,6 @@
   "videoEditorDropsFrostLabel": "Mờ sương",
   "videoEditorDropsFringesLabel": "Viền màu",
   "videoEditorDropsShuffle": "Xáo trộn",
-  "videoEditorEffectsFlashingReplaced": "Mỗi lúc chỉ một hiệu ứng nhấp nháy. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm, nên chúng mình đã thay hiệu ứng kia ở đây.",
-  "videoEditorEffectsFlashingNotDuplicated": "Mỗi lúc chỉ một hiệu ứng nhấp nháy. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm.",
   "videoEditorEffectsTimeReplaced": "Mỗi lúc chỉ một hiệu ứng Thời gian hoặc Datamosh. Dùng hai cùng lúc sẽ trông khác sau khi xuất, nên chúng mình đã thay hiệu ứng kia ở đây.",
   "videoEditorEffectsTimeNotDuplicated": "Mỗi lúc chỉ một hiệu ứng Thời gian hoặc Datamosh. Dùng hai cùng lúc sẽ trông khác sau khi xuất.",
   "videoEditorEffectsOnBeat": "Theo nhịp",
@@ -5879,7 +5896,6 @@
   "videoEditorTransitionDiagonalWipe": "Quét chéo",
   "videoEditorTransitionFlip": "Lật",
   "videoEditorTransitionCube": "Khối lập phương",
-  "videoEditorTransitionFlashTooClose": "Cách một lần lóe sáng khác chưa đến một giây, nên ở đây sẽ phát dạng hòa tan. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm.",
   "@videoEditorTransitionWipe": {
     "description": "Transition option where the next clip is progressively revealed over the current one."
   },

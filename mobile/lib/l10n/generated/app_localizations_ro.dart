@@ -3838,6 +3838,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get authSignInDifferentAccount => 'Autentifică-te cu un alt cont';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Această cheie este deja asociată unui cont Divine. Conectează-te cu adresa ta de e-mail pentru a-l recupera.';
+
+  @override
   String get authUseAnotherAccount => 'Folosește alt cont';
 
   @override
@@ -6893,6 +6897,50 @@ class AppLocalizationsRo extends AppLocalizations {
   String get inboxSharedVideoPreview => 'A distribuit un videoclip';
 
   @override
+  String get inboxFilePreviewFile => 'A trimis un fișier';
+
+  @override
+  String get inboxFilePreviewPhoto => 'A trimis o fotografie';
+
+  @override
+  String get inboxFilePreviewVideo => 'A trimis un videoclip';
+
+  @override
+  String get inboxFilePreviewAudio => 'A trimis un mesaj audio';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Mesaj vocal';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Redă mesajul vocal';
+
+  @override
+  String get inboxVoiceMessagePause => 'Pune mesajul vocal pe pauză';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Se încarcă mesajul vocal';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Poziția în mesajul vocal';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position din $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Mesajul vocal nu s-a putut încărca. Atinge redarea ca să încerci din nou.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Acest mesaj vocal nu mai este disponibil.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Acest mesaj vocal nu poate fi redat aici.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Invitație de colaborare';
 
   @override
@@ -7146,18 +7194,6 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'Necitită, conversație cu $displayName';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'încă $count de persoane',
-      few: 'încă $count persoane',
-      one: 'încă $count persoană',
-    );
-    return '$name și $_temp0';
   }
 
   @override
@@ -9732,10 +9768,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Activează/dezactivează grila';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Activează/dezactivează cadrul fantomă';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Clipurile tale sunt sincronizate cu acest sunet. Șterge-le ca să alegi altul.';
 
@@ -9865,6 +9897,23 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Cadru fantomă';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Dezactivat';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Ultima filmare';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Vezi unde s-a terminat ultima filmare și continuă exact de acolo.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Începutul buclei';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Vezi primul cadru al videoclipului și termină pe el pentru o buclă fără cusur.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grilă';
@@ -10743,14 +10792,6 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Amestecă';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Un singur efect intermitent odată. Prea multe clipiri pot face rău persoanelor sensibile, așa că l-am înlocuit aici pe celălalt.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Un singur efect intermitent odată. Prea multe clipiri pot face rău persoanelor sensibile.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12718,10 +12759,6 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cub';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'La mai puțin de o secundă de alt bliț, așa că aici apare ca disolvare. Prea multe clipiri pot face rău persoanelor sensibile.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Editează tranziția';
@@ -17922,6 +17959,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Părăsește grupul';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Membrii grupului';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Părăsești grupul?';

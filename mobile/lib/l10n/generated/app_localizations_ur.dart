@@ -3725,6 +3725,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get authSignInDifferentAccount => 'موجودہ اکاؤنٹ سے سائن ان کریں';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'یہ کلید پہلے ہی ایک Divine اکاؤنٹ سے منسلک ہے۔ اسے بازیافت کرنے کے لیے اپنے ای میل سے سائن ان کریں۔';
+
+  @override
   String get authUseAnotherAccount => 'دوسرا اکاؤنٹ استعمال کریں';
 
   @override
@@ -6728,6 +6732,48 @@ class AppLocalizationsUr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'ایک ویڈیو شیئر کی';
 
   @override
+  String get inboxFilePreviewFile => 'ایک فائل بھیجی';
+
+  @override
+  String get inboxFilePreviewPhoto => 'ایک تصویر بھیجی';
+
+  @override
+  String get inboxFilePreviewVideo => 'ایک ویڈیو بھیجی';
+
+  @override
+  String get inboxFilePreviewAudio => 'ایک آڈیو پیغام بھیجا';
+
+  @override
+  String get inboxVoiceMessageLabel => 'صوتی پیغام';
+
+  @override
+  String get inboxVoiceMessagePlay => 'صوتی پیغام چلائیں';
+
+  @override
+  String get inboxVoiceMessagePause => 'صوتی پیغام روکیں';
+
+  @override
+  String get inboxVoiceMessageLoading => 'صوتی پیغام لوڈ ہو رہا ہے';
+
+  @override
+  String get inboxVoiceMessagePosition => 'صوتی پیغام میں مقام';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$duration میں سے $position';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'یہ صوتی پیغام لوڈ نہیں ہو سکا۔ دوبارہ کوشش کے لیے چلائیں پر ٹیپ کریں۔';
+
+  @override
+  String get inboxVoiceMessageGone => 'یہ صوتی پیغام اب دستیاب نہیں ہے۔';
+
+  @override
+  String get inboxVoiceMessageUnplayable => 'یہ صوتی پیغام یہاں نہیں چل سکتا۔';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'شریک کار دعوت';
 
   @override
@@ -6978,16 +7024,6 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'غیر پڑھی ہوئی، $displayName کی گفتگو';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count دیگر',
-    );
-    return '$name اور $_temp0';
   }
 
   @override
@@ -9525,9 +9561,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'گرڈ ٹوگل کریں';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'گھوسٹ فریم ٹوگل کریں';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'آپ کے کلپس اس آواز کے ساتھ ہم آہنگ ہیں۔ دوسری آواز چننے کے لیے انہیں حذف کریں۔';
 
@@ -9652,6 +9685,23 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'گھوسٹ فریم';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'بند';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'آخری شاٹ';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'دیکھیں کہ آپ کا آخری شاٹ کہاں ختم ہوا، اور وہیں سے جاری رکھیں۔';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'لوپ کا آغاز';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'اپنی ویڈیو کا پہلا فریم دیکھیں اور اسی پر ختم کریں تاکہ لوپ بغیر رکاوٹ چلے۔';
 
   @override
   String get videoRecorderRailGridLabel => 'گرڈ';
@@ -10521,14 +10571,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'ملائیں';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'ایک وقت میں صرف ایک ٹمٹماتا ایفیکٹ۔ زیادہ ٹمٹماہٹ حساس لوگوں کو نقصان پہنچا سکتی ہے، اس لیے ہم نے یہاں دوسرے کو بدل دیا۔';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'ایک وقت میں صرف ایک ٹمٹماتا ایفیکٹ۔ زیادہ ٹمٹماہٹ حساس لوگوں کو نقصان پہنچا سکتی ہے۔';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12478,10 +12520,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'مکعب';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'دوسرے فلیش سے ایک سیکنڈ سے کم فاصلے پر ہے، اس لیے یہاں ڈیزالو کے طور پر چلے گا۔ زیادہ ٹمٹماہٹ حساس لوگوں کو نقصان پہنچا سکتی ہے۔';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>
@@ -17579,6 +17617,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'گروپ چھوڑیں';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => '، ';
+
+  @override
+  String get inboxGroupMembers => 'گروپ کے ارکان';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'گروپ چھوڑیں؟';

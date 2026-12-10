@@ -1107,15 +1107,35 @@ void main() {
       (tester) async {
         await pumpHost(tester);
         final original = currentAuthService.committedAccountActivationReceipt!;
+        Future<String>? outgoingRefreshAdmission;
+        var admitted = false;
         await driveSwap(
           swapAccount(
             deviceScope: deviceScope,
             controller: controller,
             currentAuthService: currentAuthService,
             account: account,
-            signIn: (_, _) async => throw _FakeSignInException(),
+            signIn: (_, _) async {
+              outgoingRefreshAdmission = SecureKeycastStorage()
+                  .runRefreshCredentialTransaction(
+                    leavingHex,
+                    () async {
+                      admitted = true;
+                      return 'resumed';
+                    },
+                  );
+              await SecureKeycastStorage.withCredentialTransaction(
+                () async {},
+              );
+              expectSync(admitted, isFalse);
+              throw _FakeSignInException();
+            },
           ),
           expected: throwsA(isA<_FakeSignInException>()),
+        );
+        expect(
+          await tester.runAsync(() => outgoingRefreshAdmission!),
+          'resumed',
         );
         final restored = currentAuthService.committedAccountActivationReceipt!;
         expect(original.isCurrent, isFalse);

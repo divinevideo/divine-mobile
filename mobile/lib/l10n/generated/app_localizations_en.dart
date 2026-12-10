@@ -3785,6 +3785,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authSignInDifferentAccount => 'Sign in with an existing account';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'This key is already linked to a Divine account. Sign in with your email to recover it.';
+
+  @override
   String get authUseAnotherAccount => 'Use another account';
 
   @override
@@ -6803,6 +6807,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Shared a video';
 
   @override
+  String get inboxFilePreviewFile => 'Sent a file';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Sent a photo';
+
+  @override
+  String get inboxFilePreviewVideo => 'Sent a video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Sent an audio message';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Voice message';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Play voice message';
+
+  @override
+  String get inboxVoiceMessagePause => 'Pause voice message';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Loading voice message';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Position in voice message';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position of $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Couldn\'t load this voice message. Tap play to try again.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'This voice message is no longer available.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'This voice message can\'t be played here.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Collaborator invite';
 
   @override
@@ -7053,17 +7101,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'Unread, $displayName conversation';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count others',
-      one: '$count other',
-    );
-    return '$name and $_temp0';
   }
 
   @override
@@ -9614,9 +9651,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Toggle grid';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Toggle ghost frame';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Your clips are synced to this sound. Delete them to pick another one.';
 
@@ -9741,6 +9775,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Ghost frame';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Off';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Last shot';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'See where your last shot ended, and pick up right there.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Loop start';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'See your video\'s first frame, and end on it for a seamless loop.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grid';
@@ -10610,14 +10661,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Shuffle';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it, so we swapped out the other one here.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12569,10 +12612,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cube';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Within a second of another flash, so it plays as a dissolve here. Too much flashing can hurt people who are sensitive to it.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Edit transition';
@@ -17669,6 +17708,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Leave group';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Group members';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Leave group?';

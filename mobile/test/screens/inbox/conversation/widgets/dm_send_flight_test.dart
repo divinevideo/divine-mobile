@@ -3,6 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 
 void main() {
@@ -23,6 +24,8 @@ void main() {
       bool reduceMotion = false,
     }) => tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,
@@ -185,6 +188,8 @@ void main() {
 
     Future<void> pumpThread(WidgetTester tester) => tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: DmSendFlightScope(
           key: scopeKey,
           child: Align(
@@ -262,6 +267,8 @@ void main() {
     testWidgets('lays its child out as without it', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: DmSendFlightScope(
             child: Align(
               alignment: Alignment.bottomRight,
@@ -283,6 +290,8 @@ void main() {
     testWidgets('just shows its child without a scope above', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: DmSendFlightTarget(flightKey: 'video', child: Text('bubble')),
         ),
       );
@@ -297,6 +306,8 @@ void main() {
       final scopeKey = GlobalKey<DmSendFlightScopeState>();
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: DmSendFlightScope(
             key: scopeKey,
             child: const Column(

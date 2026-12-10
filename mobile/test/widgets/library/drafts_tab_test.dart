@@ -27,6 +27,7 @@ import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/services/video_dm_outbox.dart';
 import 'package:openvine/widgets/library/drafts_tab.dart';
 import 'package:openvine/widgets/library/empty_library_state.dart';
+import 'package:openvine/widgets/video_clip/video_clip_hero.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -747,6 +748,15 @@ void main() {
       await tester.pumpWidget(buildWidget(draft: createDraft(title: '')));
 
       expect(find.text(en.draftUntitled), findsOneWidget);
+    });
+
+    testWidgets('fills the leading tile with the video placeholder when the '
+        'draft has no thumbnail', (tester) async {
+      await tester.pumpWidget(buildWidget(draft: createDraft()));
+
+      final placeholder = find.byType(VideoClipThumbnailPlaceholder);
+      expect(placeholder, findsOneWidget);
+      expect(tester.getSize(placeholder), const Size.square(40));
     });
 
     testWidgets('shows in-progress badge for autosaved draft', (tester) async {

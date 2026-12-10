@@ -235,6 +235,40 @@ void main() {
       }
     }
 
+    for (final scenario in [
+      (maximum: null, hints: <String>[], boundary: false, capped: false),
+      (maximum: 10, hints: <String>[], boundary: false, capped: false),
+      (maximum: 2, hints: <String>[], boundary: false, capped: true),
+      (maximum: null, hints: ['finish'], boundary: true, capped: false),
+      (maximum: null, hints: ['finish', 'more'], boundary: false, capped: true),
+    ]) {
+      test(
+        'boundary evidence max=${scenario.maximum} hints=${scenario.hints}',
+        () async {
+          final relay = await addRelay(
+            'wss://relay.example',
+            maxLimit: scenario.maximum,
+          );
+          final outcome = await startQuery([
+            {
+              'kinds': [1],
+              'limit': 5,
+            },
+          ]);
+          await sendEventsAt(relay, [100, 100]);
+          await relay.deliver(['EOSE', _queryId, scenario.hints]);
+          final result = await outcome.future;
+          expect(result.relays.single.boundaryComplete, scenario.boundary);
+          expect(result.possiblyCapped, scenario.capped);
+          expect(
+            result.confirmedExhaustive,
+            scenario.hints.contains('finish') &&
+                !scenario.hints.contains('more'),
+          );
+        },
+      );
+    }
+
     group('endedBy', () {
       test('is complete when every relay sends EOSE', () async {
         final first = await addRelay('wss://first.example');
@@ -1146,8 +1180,8 @@ void main() {
         final result = await outcome.future;
         expect(
           result.possiblyCapped,
-          isFalse,
-          reason: 'finish still says the relay sent all it would without AUTH',
+          isTrue,
+          reason: 'auth explicitly says matching events may still be withheld',
         );
         expect(
           result.confirmedExhaustive,
@@ -1156,7 +1190,53 @@ void main() {
               'auth says more matching events may follow a NIP-42 '
               'handshake',
         );
+        final next = nextPagedReadStep(
+          cursor: null,
+          since: null,
+          relays: result.relays,
+          previousRelays: const [],
+          sentTo: [relay.url],
+          firstSentTo: [relay.url],
+          settled: true,
+          confirmedExhaustive: result.confirmedExhaustive,
+          possiblyCapped: result.possiblyCapped,
+          cappedWithoutEvents: result.cappedWithoutEvents,
+        );
+        expect(
+          next,
+          isA<EndPagedRead>().having(
+            (step) => step.isComplete,
+            'isComplete',
+            isFalse,
+          ),
+          reason:
+              'An auth restriction can withhold newer rows. Paging below '
+              'the returned event could never recover those rows.',
+        );
       });
+
+      for (final hints in [
+        <String>['auth'],
+        <String>['auth', 'finish'],
+      ]) {
+        test('an empty auth-hinted answer stays incomplete without a challenge '
+            '$hints', () async {
+          final relay = await addRelay('wss://relay.example');
+          final outcome = await startQuery([
+            {
+              'kinds': [1985],
+              'limit': 500,
+            },
+          ]);
+          await relay.deliver(['EOSE', _queryId, hints]);
+          final result = await outcome.future;
+          expect(result.endedBy, QueryEnd.complete);
+          expect(result.confirmedExhaustive, isFalse);
+          expect(result.possiblyCapped, isTrue);
+          expect(result.cappedWithoutEvents, contains(relay.url));
+          expect(result.authRestrictedRelays, contains(relay.url));
+        });
+      }
 
       test('a third element that is not a list is ignored', () async {
         final relay = await addRelay('wss://relay.example');
@@ -1751,7 +1831,7 @@ void main() {
       });
 
       test('come with the outcome reportQueryDeadline returns', () async {
-        final relay = await addRelay('wss://streams.example');
+        final relay = await addRelay('wss://streams.example', maxLimit: 10);
         await startQuery([
           {
             'kinds': [1],
@@ -1761,6 +1841,11 @@ void main() {
         await sendEventsAt(relay, [103, 102]);
 
         final atDeadline = nostr.relayPool.reportQueryDeadline(_queryId);
+        expect(
+          atDeadline?.relays.single.boundaryComplete,
+          isFalse,
+          reason: 'an advertised cap without EOSE is no completed boundary',
+        );
         nostr.relayPool.unsubscribe(_queryId);
 
         expect(atDeadline?.relays, [

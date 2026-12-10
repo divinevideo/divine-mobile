@@ -4,8 +4,6 @@
 
 import 'dart:typed_data';
 
-import 'package:cryptography/cryptography.dart'
-    show SecretBoxAuthenticationError;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/nip17/file_encryption.dart';
 

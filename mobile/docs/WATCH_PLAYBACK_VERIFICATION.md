@@ -9,10 +9,11 @@ uses the existing failure path. No feed or moderation contract changes.
 
 ## Automated native coverage
 
-`RunnerTests/DivineWatchPlayerTests.swift` generates H.264 clips with
-`AVAssetWriter` in the simulator's temporary directory. It deletes them after each
-test and uses synthetic identifiers. No network, accounts, or bundled media
-fixtures are required. The tests cover both legacy sizes, a non-square raster
+`RunnerTests/DivineWatchPlayerTests.swift` plays black H.264 clips that are
+committed as base64 in the same file (see [Committed test clips](#committed-test-clips)).
+Each test writes its clips to the simulator's temporary directory, deletes them
+afterwards, and uses synthetic identifiers. No network, accounts, or app bundle
+resources are required. The tests cover both legacy sizes, a non-square raster
 whose pixel aspect ratio restores square presentation, missing files, exhaustion,
 looping, pause/resume, pause while loading, stop, and replacing an in-flight load.
 
@@ -112,36 +113,28 @@ Mode, mixing with other audio, and wrist-down behavior still require an iPhone
 and Watch with a build from the supported Xcode toolchain. A maintainer with that
 pair should verify these before treating hardware behavior as validated.
 
-## Generated-asset readiness
+## Committed test clips
 
-The native CI run at `e99a5fde01a0a8733ee9392130d146e19bb4e213` failed while
-creating a fixture at the per-frame `isReadyForMoreMediaData` wait rather than
-at a playback assertion. The log reported an eight-second poll timeout without
-the writer's state, frame, or underlying error; it cannot establish why the
-writer was not ready. Twenty local diagnostic iterations did not reproduce the timeout, but did
-observe valid backpressure with writer status `writing` and no error.
+The tests used to encode their clips with `AVAssetWriter` while they ran. In the
+simulator that encoder runs inside the test process. On the freshly booted CI
+simulator, the first clip of a run took from about a second to over two minutes,
+and twice the writer stopped making progress until its 120-second watchdog
+failed the test: once after nine of 15 frames, and once while finishing the
+file. On a local simulator that xcodebuild had just booted, the first test took
+19 seconds; once the simulator had settled, 1.5 seconds.
 
-The fixture now follows AVFoundation's pull-source contract:
-`requestMediaDataWhenReady(on:using:)` drains frames on a dedicated serial queue,
-yields when the input is not ready, and finishes after all 15 frames. Encoder
-speed is no longer graded by a per-frame wall-clock deadline on the main actor.
-Startup, allocation, append, terminal writer status, and completion failures
-throw diagnostics containing the stage, frame, and writer status, plus the
-underlying AVFoundation error when the writer reports one. The two setup
-checks before writing name the fixture dimensions; an error from creating the
-writer is passed through as AVFoundation reports it. A write still unfinished
-120 seconds after it started fails with the same diagnostic, rather than
-holding the run until the CI job limit, as long as the writer queue is free to
-run that check. Existing fallback and playback assertions remain intact;
-there is no timeout increase, skipped test, or retry.
+The clips are now committed. There are five black H.264 clips in MP4, each 15
+frames at 30 fps and under 2 KB: 128×128, 160×160, 854×480, 1280×720, and an
+854×480 clip whose 480:854 pixel aspect ratio presents it square. They are what
+the old writer produced, so the playback assertions and their eight-second
+deadline are unchanged.
 
-With that producer, the isolated native suite passes all 67 tests. A separate
-20-iteration diagnostic run of all seven player cases passes 140 executions
-without changing the test or timeout configuration used by CI. Both runs use
-local Xcode 26.2; a fresh hosted RunnerTests run on the CI toolchain remains
-required. The complete Watch source build also passes.
-
-This producer supersedes the global 60-second deadline introduced in
-`702f345de6a783bf7f0dc33e5051d132447b9bb6`. The playback assertion helper keeps
-its prior eight-second deadline. Fixture backpressure is coordinated by the
-writer's readiness callbacks rather than by relaxing playback assertions.
+To regenerate a clip, encode it on macOS with the removed `WatchPlayerClipWriter`
+settings, which are in
+`git show b289e4b759:mobile/ios/RunnerTests/DivineWatchPlayerTests.swift`: an
+MP4 `AVAssetWriter` with `AVVideoCodecType.h264`, the clip's width and height,
+and for the anamorphic clip an `AVVideoPixelAspectRatioKey` whose horizontal
+spacing is the height and vertical spacing the width. Append 15 zero-filled
+32BGRA pixel buffers at `CMTime(value: frame, timescale: 30)`. Then replace the
+matching constant in `WatchPlayerClips` with the output of
+`base64 -b 76 clip.mp4`, indented to match.

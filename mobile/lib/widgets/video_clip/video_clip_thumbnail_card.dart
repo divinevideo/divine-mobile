@@ -233,12 +233,12 @@ class _Thumbnail extends StatelessWidget {
                       MediaQuery.devicePixelRatioOf(context) /
                       2)
                   .round(),
-          placeholder: const VideoClipThumbnailPlaceholder(),
+          placeholder: VideoClipThumbnailPlaceholder(seed: clip.id),
         ),
       );
     }
 
-    return const VideoClipThumbnailPlaceholder();
+    return VideoClipThumbnailPlaceholder(seed: clip.id);
   }
 }
 

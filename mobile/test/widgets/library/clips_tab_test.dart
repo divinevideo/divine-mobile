@@ -144,22 +144,20 @@ void main() {
       );
     }
 
-    /// The clips tab with the large-screen layouts on or off, in a window
-    /// the caller sized.
-    Widget wideWidget({required bool largeScreenLayout}) =>
-        largeScreenLayoutApp(
-          enabled: largeScreenLayout,
-          theme: VineTheme.theme,
-          home: Scaffold(
-            body: BlocProvider<ClipsLibraryBloc>.value(
-              value: mockBloc,
-              child: const ClipsTab(
-                showRecordButton: false,
-                backgroundColor: VineTheme.surfaceBackground,
-              ),
-            ),
+    /// The clips tab under the app's adaptive layout scope, in a window the
+    /// caller sized.
+    Widget wideWidget() => largeScreenLayoutApp(
+      theme: VineTheme.theme,
+      home: Scaffold(
+        body: BlocProvider<ClipsLibraryBloc>.value(
+          value: mockBloc,
+          child: const ClipsTab(
+            showRecordButton: false,
+            backgroundColor: VineTheme.surfaceBackground,
           ),
-        );
+        ),
+      ),
+    );
 
     group('renders', () {
       testWidgets('the clips of the scope it stands for', (tester) async {
@@ -496,7 +494,7 @@ void main() {
         );
         setTestWindowSize(tester, 1000);
 
-        await tester.pumpWidget(wideWidget(largeScreenLayout: true));
+        await tester.pumpWidget(wideWidget());
 
         // The default 3 plus 2 for the two breakpoints 1000 px crosses, less
         // four 4px gutters.
@@ -835,7 +833,7 @@ void main() {
           ),
         );
         setTestWindowSize(tester, 1000);
-        await tester.pumpWidget(wideWidget(largeScreenLayout: true));
+        await tester.pumpWidget(wideWidget());
 
         // The window shows 3 + 2 columns. Pinching them to 7, the most it
         // allows, stores 5, the most a phone shows.
@@ -869,7 +867,7 @@ void main() {
             addTearDown(updates.close);
             whenListen(mockBloc, updates.stream, initialState: initialState);
             setTestWindowSize(tester, 550);
-            await tester.pumpWidget(wideWidget(largeScreenLayout: true));
+            await tester.pumpWidget(wideWidget());
 
             final tile = find.byType(VideoClipThumbnailCard).first;
             expect(tester.getSize(tile).width, closeTo((550 - 8) / 3, 0.5));

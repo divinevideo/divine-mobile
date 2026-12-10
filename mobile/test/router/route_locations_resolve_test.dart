@@ -136,6 +136,7 @@ final _locations = <String, List<String>>{
   ],
   'followersForPubkey': [RoutePaths.followersForPubkey(_pubkeyHex)],
   'followingForPubkey': [RoutePaths.followingForPubkey(_pubkeyHex)],
+  'groupMembersForId': [RoutePaths.groupMembersForId(_conversationId)],
   'hashtagForTag': [RoutePaths.hashtagForTag('music')],
   // Without an index this returns `notifications`, excluded below.
   'notificationsForIndex': [RoutePaths.notificationsForIndex(1)],

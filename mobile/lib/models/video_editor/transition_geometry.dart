@@ -3,15 +3,11 @@
 // ABOUTME: timeline. Shared by the render pipeline, seam preview, picker and the
 // ABOUTME: timeline header so all of them agree on the same budget.
 
-import 'dart:math' as math;
-
-import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
-import 'package:openvine/extensions/animation_curve_easing.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show AnimationCurve, ClipTransition, ClipTransitionType;
+    show ClipTransition, ClipTransitionType;
 import 'package:unified_logger/unified_logger.dart';
 
 const _logName = 'TransitionGeometry';
@@ -23,15 +19,6 @@ bool _isDip(ClipTransitionType type) => type.isDip;
 /// is removed from the total. Dips (fadeToBlack/White) fade out then in
 /// without overlapping, so the duration is unchanged.
 bool _shortensTimeline(ClipTransitionType type) => type.isOverlap;
-
-/// The shortest time between two flash transitions on the exported video, as
-/// it loops.
-///
-/// Three flashes in one second is the most WCAG 2.3.1 allows. A flashing video
-/// effect flashes up to twice a second on its own clock, so flash transitions
-/// keep to one a second and leave it the other two; on the beat,
-/// `videoEffectsOnOutput` drops the beats that would still crowd a second.
-const minimumFlashTransitionGap = Duration(seconds: 1);
 
 /// Whether a transition of [type] plays both clips at once, which is what
 /// shortens the timeline (see [TransitionTimelineMap]).
@@ -91,34 +78,20 @@ Duration transitionDurationForConsumed(
 /// transitions — and, on a single clip that is both first and last, so its head
 /// and tail together leave a middle body.
 ///
-/// A flash transition (a flash or a light leak) within
-/// [minimumFlashTransitionGap] of an earlier one on the exported video, or of
-/// the first one as the video loops, becomes a dissolve of the same length, so
-/// the timeline stays as it is.
-///
 /// Returns `null` for any boundary (internal or wrap) with no room. Keyed by
 /// clip id rather than index so it stays correct even if the render pipeline
 /// reorders clips.
 Map<String, ClipTransition?> clampTransitions(List<DivineVideoClip> clips) =>
-    _clampAndSpace(clips).transitions;
+    _clamp(clips);
 
-/// Transitions keyed like [clampTransitions], and where the flash transitions
-/// among them start to flash on the exported video before its loop point.
-typedef _Clamped = ({
-  Map<String, ClipTransition?> transitions,
-  List<Duration> flashes,
-});
-
-/// [clampTransitions], with the flashes it keeps.
-///
-/// [logClamps] off keeps a shrunk transition out of the log, for callers that
-/// evaluate many trial layouts per frame.
-_Clamped _clampAndSpace(
+/// [clampTransitions]. [logClamps] off keeps a shrunk transition out of the
+/// log, for callers that evaluate many trial layouts per frame.
+Map<String, ClipTransition?> _clamp(
   List<DivineVideoClip> clips, {
   bool logClamps = true,
 }) {
   final n = clips.length;
-  if (n == 0) return (transitions: const {}, flashes: const []);
+  if (n == 0) return const {};
 
   // Per-boundary requested per-side consumption. demand[i] is the internal
   // boundary between clip i and clip i+1 (clip i's outgoing transition); the
@@ -176,32 +149,29 @@ _Clamped _clampAndSpace(
     scale: scale[n - 1] < scale[0] ? scale[n - 1] : scale[0],
     log: logClamps,
   );
-  return _withSpacedFlashes(clips, clamped);
+  return clamped;
 }
 
-/// One flash transition on the exported video: the clip it follows and where
-/// in its blend the flash starts.
-typedef _FlashMoment = ({String clipId, Duration at});
-
-/// Where the flash transitions in [transitions] (keyed like
-/// [clampTransitions]) flash on the exported video, in order, and how long
-/// that video is: its playback minus every overlap blend, the loop-restart
-/// wrap's included.
+/// Whether the exported video of [clips] shows a flash transition (see
+/// [ClipTransitionType.flashes]): one [clampTransitions] keeps, whose blend
+/// starts before the export loops.
 ///
-/// An internal blend ends at its boundary on the output, and the flash starts
-/// [_flashAt] into it. A loop-restart wrap moves the head of the first clip
-/// into the blend that ends the video, so everything before that blend starts
-/// the wrap's length earlier than on the editor timeline.
-({List<_FlashMoment> moments, Duration outputDuration}) _flashMoments(
-  List<DivineVideoClip> clips,
-  Map<String, ClipTransition?> transitions,
-) {
-  if (clips.isEmpty) return (moments: const [], outputDuration: Duration.zero);
+/// Such a flash is authored, so until the flash check on the render decides,
+/// it needs the Flashing Lights warning as a flashing effect does. One with no
+/// room, or past where the export stops, never shows and does not count.
+bool showsFlashTransition(List<DivineVideoClip> clips) {
+  if (clips.isEmpty) return false;
+  final transitions = _clamp(clips, logClamps: false);
+  if (!transitions.values.any((t) => t?.type.flashes ?? false)) return false;
+
+  // As in [TransitionTimelineMap.fromClips]: the loop-restart wrap moves the
+  // first clip's head to the loop point, which pulls every interior blend
+  // earlier by its length.
   final wrap = transitions[clips.last.id];
   final wrapBlend = wrap != null && _shortensTimeline(wrap.type)
       ? wrap.duration
       : Duration.zero;
-  final moments = <_FlashMoment>[];
+  final blendStarts = <Duration>[];
   var boundary = Duration.zero;
   var removed = wrapBlend;
   for (var i = 0; i < clips.length - 1; i++) {
@@ -209,78 +179,16 @@ typedef _FlashMoment = ({String clipId, Duration at});
     final transition = transitions[clips[i].id];
     if (transition == null || !_shortensTimeline(transition.type)) continue;
     if (transition.type.flashes) {
-      moments.add((
-        clipId: clips[i].id,
-        at: boundary - removed - transition.duration + _flashAt(transition),
-      ));
+      blendStarts.add(boundary - removed - transition.duration);
     }
     removed += transition.duration;
   }
   final outputDuration = boundary + clips.last.playbackDuration - removed;
   if (wrap != null && wrap.type.flashes) {
-    moments.add((
-      clipId: clips.last.id,
-      at: outputDuration - wrap.duration + _flashAt(wrap),
-    ));
+    blendStarts.add(outputDuration - wrap.duration);
   }
-  return (moments: moments, outputDuration: outputDuration);
-}
-
-/// How strongly a frame has turned white where a flash starts, for a flashing
-/// video effect and a flash transition alike, so the flashes of both are
-/// counted from the same moment. A light leak transition is counted from where
-/// its light reaches this share of its peak.
-const flashOnsetStrength = 0.25;
-
-/// How far into its blend [transition]'s flash starts: where its curve has
-/// eased the progress far enough for the flash to reach [flashOnsetStrength].
-///
-/// The renderers brighten a flash by `(1 - |2p - 1|)^4` of eased progress
-/// `p`, and a light leak's light by `sin²(πp)`, so both peak where the curve
-/// reaches one half, the midpoint only on a curve symmetric about it, and
-/// start before that.
-Duration _flashAt(ClipTransition transition) =>
-    transition.duration *
-    _flashOnsetShares[(transition.type, transition.curve)]!;
-
-/// The eased progress at which a flashing transition of [type] reaches
-/// [flashOnsetStrength].
-double _flashOnsetProgress(ClipTransitionType type) => switch (type) {
-  ClipTransitionType.lightLeak =>
-    math.asin(math.sqrt(flashOnsetStrength)) / math.pi,
-  _ => math.pow(flashOnsetStrength, 1 / 4) / 2,
-};
-
-/// Where each flashing type's flash starts on each curve, as a share of the
-/// blend.
-final Map<(ClipTransitionType, AnimationCurve), double> _flashOnsetShares = {
-  for (final type in ClipTransitionType.values.where((type) => type.flashes))
-    for (final curve in AnimationCurve.values)
-      (type, curve): _firstShareReaching(curve, _flashOnsetProgress(type)),
-};
-
-/// The first share of a transition at which [curve] has eased its progress to
-/// [target]. A bounce or elastic curve can get there more than once.
-double _firstShareReaching(AnimationCurve curve, double target) {
-  const steps = 1024;
-  var below = 0.0;
-  for (var step = 1; step <= steps; step++) {
-    var above = step / steps;
-    if (curve.ease(above) < target) {
-      below = above;
-      continue;
-    }
-    for (var i = 0; i < 40; i++) {
-      final middle = (below + above) / 2;
-      if (curve.ease(middle) < target) {
-        below = middle;
-      } else {
-        above = middle;
-      }
-    }
-    return above;
-  }
-  return 1;
+  final loopPoint = _loopPoint(outputDuration);
+  return blendStarts.any((start) => start < loopPoint);
 }
 
 /// Where an exported video [outputDuration] long ends and starts over: capped
@@ -289,48 +197,6 @@ Duration _loopPoint(Duration outputDuration) =>
     outputDuration < VideoEditorConstants.maxDuration
     ? outputDuration
     : VideoEditorConstants.maxDuration;
-
-/// [transitions] with every flash transition that the looping export would
-/// show within [minimumFlashTransitionGap] of another turned into a dissolve,
-/// keeping the earliest, and where the kept ones start to flash. One that
-/// falls past the loop point never shows and stays as it is.
-_Clamped _withSpacedFlashes(
-  List<DivineVideoClip> clips,
-  Map<String, ClipTransition?> transitions,
-) {
-  final (:moments, :outputDuration) = _flashMoments(clips, transitions);
-  if (moments.isEmpty) return (transitions: transitions, flashes: const []);
-  final loopPoint = _loopPoint(outputDuration);
-  final kept = <Duration>[];
-  final dissolved = <String>{};
-  for (final moment in moments) {
-    if (moment.at >= loopPoint) continue;
-    // A flash also repeats a loop later, so it must clear the first kept
-    // flash of the next pass, and itself on a video under the gap.
-    final clearsPrevious =
-        kept.isEmpty || moment.at - kept.last >= minimumFlashTransitionGap;
-    final clearsNextPass =
-        (kept.isEmpty ? moment.at : kept.first) + loopPoint - moment.at >=
-        minimumFlashTransitionGap;
-    if (clearsPrevious && clearsNextPass) {
-      kept.add(moment.at);
-    } else {
-      dissolved.add(moment.clipId);
-    }
-  }
-  // No log here: this runs from build methods and selectors many times a
-  // frame, and each seam render logs the type it draws.
-  if (dissolved.isEmpty) return (transitions: transitions, flashes: kept);
-  return (
-    transitions: {
-      for (final entry in transitions.entries)
-        entry.key: dissolved.contains(entry.key)
-            ? entry.value?.copyWith(type: ClipTransitionType.dissolve)
-            : entry.value,
-    },
-    flashes: kept,
-  );
-}
 
 /// Clamps [transition]'s duration to the room its boundary keeps after [scale]
 /// is applied to the requested per-side [demand], logging when it shrinks
@@ -565,8 +431,8 @@ class _Blend {
 /// clamp guarantees adjacent blend regions never touch, so the mapping is
 /// strictly monotonic and invertible.
 ///
-/// Two maps built from clips that place time and flash transitions alike are
-/// equal when both stop where the export stops or both run
+/// Two maps built from clips that place time alike are equal when both stop
+/// where the export stops or both run
 /// [throughAllClips], so a consumer can tell a clip edit that changed nothing
 /// on the output from one that did.
 ///
@@ -582,7 +448,6 @@ class TransitionTimelineMap {
     this._blends, {
     required this.editorDuration,
     required this.outputDuration,
-    required this.flashes,
     bool stopsWhereExportStops = true,
   }) : _stopsWhereExportStops = stopsWhereExportStops;
 
@@ -594,10 +459,7 @@ class TransitionTimelineMap {
     List<DivineVideoClip> clips, {
     bool logClamps = true,
   }) {
-    final (transitions: clamped, :flashes) = _clampAndSpace(
-      clips,
-      logClamps: logClamps,
-    );
+    final clamped = _clamp(clips, logClamps: logClamps);
     var editorTotal = Duration.zero;
     for (final clip in clips) {
       editorTotal += clip.playbackDuration;
@@ -628,7 +490,6 @@ class TransitionTimelineMap {
       blends,
       editorDuration: editorTotal,
       outputDuration: editorTotal - removed,
-      flashes: List.unmodifiable(flashes),
     );
   }
 
@@ -655,25 +516,15 @@ class TransitionTimelineMap {
   ///
   /// The editor's player plays every clip, also past
   /// [VideoEditorConstants.maxDuration], so effects previewed on it run there
-  /// too, and the creator sees them over footage they have yet to trim. Its
-  /// [flashes] stay the export's: a flash transition past that cap does not
-  /// count.
+  /// too, and the creator sees them over footage they have yet to trim.
   TransitionTimelineMap get throughAllClips => TransitionTimelineMap._(
     _blends,
     editorDuration: editorDuration,
     outputDuration: outputDuration,
-    flashes: flashes,
     stopsWhereExportStops: false,
   );
 
   final bool _stopsWhereExportStops;
-
-  /// Where flash transitions start to flash on the exported video, in order,
-  /// after [clampTransitions] has spaced them; one past where the export
-  /// loops never shows in it and is left out, also on a map
-  /// [throughAllClips]. Flashing video effects count these too, so the
-  /// exported video stays within three flashes a second.
-  final List<Duration> flashes;
 
   final List<_Blend> _blends;
 
@@ -683,8 +534,7 @@ class TransitionTimelineMap {
         other.editorDuration != editorDuration ||
         other.outputDuration != outputDuration ||
         other._stopsWhereExportStops != _stopsWhereExportStops ||
-        other._blends.length != _blends.length ||
-        !const ListEquality<Duration>().equals(other.flashes, flashes)) {
+        other._blends.length != _blends.length) {
       return false;
     }
     for (var i = 0; i < _blends.length; i++) {
@@ -699,7 +549,6 @@ class TransitionTimelineMap {
     outputDuration,
     _stopsWhereExportStops,
     Object.hashAll(_blends),
-    Object.hashAll(flashes),
   );
 
   /// Editor times at which the editor-to-output clock changes speed.

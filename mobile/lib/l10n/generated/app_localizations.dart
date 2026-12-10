@@ -6167,6 +6167,12 @@ abstract class AppLocalizations {
   /// **'Sign in with an existing account'**
   String get authSignInDifferentAccount;
 
+  /// Shown in Settings and the profile action sheet after Keycast reports that the current Nostr key already belongs to a registered Divine account. The action opens email sign-in and forgot-password recovery.
+  ///
+  /// In en, this message translates to:
+  /// **'This key is already linked to a Divine account. Sign in with your email to recover it.'**
+  String get authRegisteredKeyRecoveryDescription;
+
   /// Returning-user welcome-screen action label for signing in with a different existing account.
   ///
   /// In en, this message translates to:
@@ -11321,6 +11327,84 @@ abstract class AppLocalizations {
   /// **'Shared a video'**
   String get inboxSharedVideoPreview;
 
+  /// Inbox row summary when the latest message in a conversation is an encrypted file that is not a photo, a video or audio. May follow the sender's name and a colon in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent a file'**
+  String get inboxFilePreviewFile;
+
+  /// Inbox row summary when the latest message in a conversation is a photo sent as an encrypted file. May follow the sender's name and a colon in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent a photo'**
+  String get inboxFilePreviewPhoto;
+
+  /// Inbox row summary when the latest message in a conversation is a video sent privately as an encrypted file. Not inboxSharedVideoPreview, which is a link to a published video. May follow the sender's name and a colon in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent a video'**
+  String get inboxFilePreviewVideo;
+
+  /// Inbox row summary when the latest message in a conversation is an audio file, such as a voice message recorded in another app. May follow the sender's name and a colon in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent an audio message'**
+  String get inboxFilePreviewAudio;
+
+  /// Caption on a voice message bubble in a direct-message conversation, shown before it is played when its length is not known. Also names the bubble for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice message'**
+  String get inboxVoiceMessageLabel;
+
+  /// Screen-reader label of the button that plays a voice message in a conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Play voice message'**
+  String get inboxVoiceMessagePlay;
+
+  /// Screen-reader label of the button that pauses the voice message that is playing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause voice message'**
+  String get inboxVoiceMessagePause;
+
+  /// Screen-reader label shown in place of the play button while a voice message downloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading voice message'**
+  String get inboxVoiceMessageLoading;
+
+  /// Screen-reader label of the bar that shows, and moves, the playback position within a voice message.
+  ///
+  /// In en, this message translates to:
+  /// **'Position in voice message'**
+  String get inboxVoiceMessagePosition;
+
+  /// What a screen reader announces as the playback position of a voice message: how far it has played, then its whole length, each as minutes and seconds such as 0:05.
+  ///
+  /// In en, this message translates to:
+  /// **'{position} of {duration}'**
+  String inboxVoiceMessagePositionValue(String position, String duration);
+
+  /// Shown under a voice message that could not be downloaded this time. The play button stays, and tapping it tries again.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this voice message. Tap play to try again.'**
+  String get inboxVoiceMessageFailed;
+
+  /// Shown under a voice message whose sender deleted it, or that was removed with its conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'This voice message is no longer available.'**
+  String get inboxVoiceMessageGone;
+
+  /// Shown under a voice message that failed its checks or is in an audio format this device cannot play. Trying again would not help.
+  ///
+  /// In en, this message translates to:
+  /// **'This voice message can\'t be played here.'**
+  String get inboxVoiceMessageUnplayable;
+
   /// Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine.
   ///
   /// In en, this message translates to:
@@ -11734,12 +11818,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unread, {displayName} conversation'**
   String inboxConversationTileLabelUnread(String displayName);
-
-  /// Names a group DM thread that carries no NIP-17 `subject` tag, from the first other participant plus how many participants remain beyond them. Example: 'Alice and 2 others'. A room that DOES carry a subject renders that instead, untranslated, because a participant chose it.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} and {count, plural, =1{{count} other} other{{count} others}}'**
-  String inboxGroupConversationTitle(String name, int count);
 
   /// Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove).
   ///
@@ -15903,12 +15981,6 @@ abstract class AppLocalizations {
   /// **'Toggle grid'**
   String get videoRecorderToggleGridLabel;
 
-  /// No description provided for @videoRecorderToggleGhostFrameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Toggle ghost frame'**
-  String get videoRecorderToggleGhostFrameLabel;
-
   /// Snackbar when the capture sound chip is tapped after the first clip. Clips are recorded in sync with the picked sound, so it can only change once they are deleted.
   ///
   /// In en, this message translates to:
@@ -16077,11 +16149,41 @@ abstract class AppLocalizations {
   /// **'Timer'**
   String get videoRecorderRailTimerLabel;
 
-  /// Short visible name of the control that overlays the last clip faintly on the viewfinder, shown next to its icon while the recorder's control rail is unfolded.
+  /// Short name of the ghost-frame control, which lays a frame faintly over the viewfinder: shown next to its icon while the recorder's control rail is unfolded, spoken as the control's name, and the title of the menu it opens.
   ///
   /// In en, this message translates to:
   /// **'Ghost frame'**
   String get videoRecorderRailGhostFrameLabel;
+
+  /// Option in the recorder's ghost-frame menu that lays no frame over the viewfinder. Also what a screen reader announces as the ghost control's value while it is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get videoRecorderGhostFrameOff;
+
+  /// Option in the recorder's ghost-frame menu that lays the end of the last recorded clip (or the last stop-motion still) faintly over the viewfinder. Also the ghost control's spoken value while it is picked.
+  ///
+  /// In en, this message translates to:
+  /// **'Last shot'**
+  String get videoRecorderGhostFrameLastTake;
+
+  /// Line under the 'Last shot' option in the recorder's ghost-frame menu: the overlay shows where the previous shot ended, so the next one can continue from that exact spot.
+  ///
+  /// In en, this message translates to:
+  /// **'See where your last shot ended, and pick up right there.'**
+  String get videoRecorderGhostFrameLastTakeDescription;
+
+  /// Option in the recorder's ghost-frame menu that lays the first frame of the video (or the first stop-motion still) faintly over the viewfinder. Also the ghost control's spoken value while it is picked.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop start'**
+  String get videoRecorderGhostFrameLoopStart;
+
+  /// Line under the 'Loop start' option in the recorder's ghost-frame menu: the overlay shows the video's first frame, so the last shot can end on it and the video loops without a jump.
+  ///
+  /// In en, this message translates to:
+  /// **'See your video\'s first frame, and end on it for a seamless loop.'**
+  String get videoRecorderGhostFrameLoopStartDescription;
 
   /// Short visible name of the rule-of-thirds grid control, shown next to its icon while the recorder's control rail is unfolded.
   ///
@@ -16653,7 +16755,7 @@ abstract class AppLocalizations {
   /// **'Old Film'**
   String get videoEditorEffectOldFilm;
 
-  /// Name of a video effect: the picture flashes white twice a second, like a strobe light.
+  /// Name of a video effect: the picture flashes white, like a strobe light, as often as its tempo is set, up to eight times a second.
   ///
   /// In en, this message translates to:
   /// **'Strobe'**
@@ -17714,18 +17816,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shuffle'**
   String get videoEditorDropsShuffle;
-
-  /// Snack bar after a flashing video effect (strobe, negative flash) replaced another flashing effect where the two overlapped on the timeline. Explains, without technical terms, that overlapping flashes can harm people with photosensitivity.
-  ///
-  /// In en, this message translates to:
-  /// **'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it, so we swapped out the other one here.'**
-  String get videoEditorEffectsFlashingReplaced;
-
-  /// Snack bar when the user tries to duplicate a flashing video effect (strobe, negative flash): the copy would flash on top of the original, so it is not duplicated. Same reason as videoEditorEffectsFlashingReplaced.
-  ///
-  /// In en, this message translates to:
-  /// **'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it.'**
-  String get videoEditorEffectsFlashingNotDuplicated;
 
   /// Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp, clone trail, tape rewind) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime.
   ///
@@ -21243,12 +21333,6 @@ abstract class AppLocalizations {
   /// **'Cube'**
   String get videoEditorTransitionCube;
 
-  /// Hint under the transition options when the 'Flash' or 'Light leak' transition is picked but is less than a second from another such transition, so the video shows a plain dissolve there instead. Keep the second sentence consistent with videoEditorEffectsFlashingNotDuplicated.
-  ///
-  /// In en, this message translates to:
-  /// **'Within a second of another flash, so it plays as a dissolve here. Too much flashing can hurt people who are sensitive to it.'**
-  String get videoEditorTransitionFlashTooClose;
-
   /// Accessibility label for the button between two clips that opens the transition picker.
   ///
   /// In en, this message translates to:
@@ -23374,7 +23458,7 @@ abstract class AppLocalizations {
   /// **'Select all that apply'**
   String get videoMetadataContentWarningSelectAllThatApply;
 
-  /// Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) from the editor.
+  /// Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) or a flash transition from the editor.
   ///
   /// In en, this message translates to:
   /// **'Stays on: your video has a flashing effect'**
@@ -29397,6 +29481,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Leave group'**
   String get inboxActionLeaveGroup;
+
+  /// Goes between the members' names in an untitled group conversation's title, which lists them: 'Alice, Bob, Carol'. Use the separator this language puts between items of a list, including any space after it. A group that carries a NIP-17 subject shows that instead.
+  ///
+  /// In en, this message translates to:
+  /// **', '**
+  String get inboxGroupMemberNamesSeparator;
+
+  /// Title of the screen that lists the people in a group conversation, and the row in a group conversation's options menu that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Group members'**
+  String get inboxGroupMembers;
 
   /// Title of the confirmation shown before leaving a group conversation.
   ///

@@ -18,6 +18,7 @@ import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
+import 'package:openvine/models/video_recorder/ghost_frame_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
@@ -1399,14 +1400,28 @@ void main() {
       );
     });
 
-    group('VideoRecorderShowLastClipOverlayToggled', () {
+    group('VideoRecorderGhostFrameModeSet', () {
       setUp(stubRecorderDefaults);
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
-        'toggles showLastClipOverlay',
+        'sets the ghost frame mode',
         build: buildBloc,
+        act: (bloc) => bloc.add(
+          const VideoRecorderGhostFrameModeSet(GhostFrameMode.loopStart),
+        ),
+        expect: () => const [
+          VideoRecorderBlocState(ghostFrameMode: GhostFrameMode.loopStart),
+        ],
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'turns the ghost off',
+        build: buildBloc,
+        seed: () => const VideoRecorderBlocState(
+          ghostFrameMode: GhostFrameMode.lastTake,
+        ),
         act: (bloc) =>
-            bloc.add(const VideoRecorderShowLastClipOverlayToggled()),
-        expect: () => const [VideoRecorderBlocState(showLastClipOverlay: true)],
+            bloc.add(const VideoRecorderGhostFrameModeSet(GhostFrameMode.off)),
+        expect: () => const [VideoRecorderBlocState()],
       );
     });
 

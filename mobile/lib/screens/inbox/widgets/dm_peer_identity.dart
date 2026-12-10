@@ -2,12 +2,16 @@
 // ABOUTME: Vanished first, so a row and the sheet it opens cannot name two
 // ABOUTME: different accounts.
 
-import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:models/models.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/official_accounts_providers.dart';
+import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/screens/inbox/dm_file_preview_text.dart';
 import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 
 /// The peer's name when it resolves without a profile lookup.
@@ -48,10 +52,16 @@ DmPeerLabels dmPeerLabels(BuildContext context) => DmPeerLabels(
   formerModeration: context.l10n.dmFormerModerationAccountName,
   retiredConversationClosed: context.l10n.dmRetiredThreadClosedTitle,
   noteToSelf: context.l10n.dmNoteToSelfName,
+  filePreviews: {
+    for (final kind in DmFilePreview.values)
+      kind: dmFilePreviewText(context.l10n, kind),
+  },
 );
 
 /// The conversation's own title: [dmPeerDisplayName] for a 1:1, and for a group
-/// the NIP-17 `subject` when the room carries one, else `"<peer> and N others"`.
+/// the NIP-17 `subject` when the room carries one, else its members' names in
+/// a list: "Alice, Bob, Carol". The row clips the list at its end, so however
+/// long it is, the names that fit show.
 ///
 /// Thin `BuildContext` wrapper over [dmConversationTitle]; the precedence lives
 /// there so `ConversationListBloc` can index rows by the string they render
@@ -60,28 +70,66 @@ DmPeerLabels dmPeerLabels(BuildContext context) => DmPeerLabels(
 /// [peerName] is what [dmPeerDisplayName] resolved for the member
 /// [dmConversationNamedPeer] names the conversation for, which for an untitled
 /// group is a member the viewer has not hidden whenever one exists (#10150).
-/// It is passed in rather than resolved here because a 1:1 name needs a
-/// profile lookup this function has no business performing. The "N others"
-/// count still includes hidden members: they remain in the room.
+/// It leads the list, so a room is never led by a moderation key (#10151).
+/// [otherMemberNames] follow it: the room's other members, as
+/// [watchDmGroupOtherMemberNames] resolves them.
 String dmConversationDisplayTitle(
   BuildContext context, {
-  required List<String> participantPubkeys,
-  required String currentUserPubkey,
   required bool isGroup,
   required String peerName,
+  List<String> otherMemberNames = const [],
   String? subject,
 }) => dmConversationTitle(
   isGroup: isGroup,
   subject: subject,
   peerName: peerName,
-  groupFallbackName: context.l10n.inboxGroupConversationTitle(
+  groupFallbackName: [
     peerName,
-    dmGroupOtherCount(
-      participantPubkeys: participantPubkeys,
-      currentUserPubkey: currentUserPubkey,
-    ),
-  ),
+    ...otherMemberNames,
+  ].join(context.l10n.inboxGroupMemberNamesSeparator),
 );
+
+/// The names an untitled group lists after [namedPubkey], in the room's
+/// order: every other member of [peerPubkeys] the viewer does not hide.
+///
+/// Each is resolved the way a one-to-one row resolves its peer
+/// ([dmPeerDisplayName]), so a vanished account reads "Deleted account" and a
+/// retired moderation key its neutral label (#9963). Divine's own moderation
+/// account is left out: anyone can list it in a room they start, and a room is
+/// never named for it (#10151). A member whose profile is still resolving is
+/// left out until it arrives rather than shown with a generated name.
+///
+/// [watch] is how the providers are read: `ref.watch` in a build, `ref.read`
+/// in a callback that needs the names once. [profileOf] is the profile source
+/// the surface already names its leading member from, so every name in the
+/// title comes from the same place; [fetchUserProfileProvider] when null.
+List<String> watchDmGroupOtherMemberNames(
+  BuildContext context,
+  T Function<T>(ProviderListenable<T> provider) watch, {
+  required List<String> peerPubkeys,
+  required String namedPubkey,
+  required bool Function(String pubkey) isHidden,
+  ProviderListenable<AsyncValue<UserProfile?>> Function(String pubkey)?
+  profileOf,
+}) {
+  final presentationOf = watch(moderationPresentationResolverProvider);
+  return [
+    for (final pubkey in peerPubkeys)
+      if (pubkey != namedPubkey &&
+          !isHidden(pubkey) &&
+          presentationOf(pubkey) != ModerationPresentation.official)
+        dmPeerDisplayName(
+          context,
+          pubkeyHex: pubkey,
+          isVanished: watch(profileVanishedProvider(pubkey)),
+          moderation: presentationOf(pubkey),
+          profile: watch(
+            profileOf?.call(pubkey) ?? fetchUserProfileProvider(pubkey),
+          ).asData?.value,
+          isResolving: watch(profileIdentityResolvingProvider(pubkey)),
+        ),
+  ].where((name) => name.isNotEmpty).toList();
+}
 
 /// The full chain: vanished, then [displayNameOverride], then moderation, then
 /// [profile], then the generated fallback.
@@ -154,32 +202,6 @@ String dmPeerDisplayName(
       ? const ModerationAvatar()
       : null,
 );
-
-/// Avatar artwork for the inbox rows, request preview and empty thread card.
-///
-/// A group has its own icon, regardless of which member supplied its title.
-({String? imageUrl, Widget? contentOverride}) dmConversationAvatar(
-  BuildContext context, {
-  required bool isGroup,
-  required bool isVanished,
-  required ModerationPresentation moderation,
-  String? pictureUrl,
-}) {
-  if (isGroup) {
-    return (
-      imageUrl: null,
-      contentOverride: DivineIcon(
-        icon: DivineIconName.users,
-        color: context.vineColors.primaryText,
-      ),
-    );
-  }
-  return dmPeerAvatar(
-    isVanished: isVanished,
-    moderation: moderation,
-    pictureUrl: pictureUrl,
-  );
-}
 
 /// The handle or NIP-05 line a DM peer surface shows under the name, resolved
 /// the same way [dmPeerDisplayName] resolves the name above it.

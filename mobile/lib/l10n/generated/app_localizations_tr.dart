@@ -3660,6 +3660,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get authSignInDifferentAccount => 'Farklı bir hesapla giriş yap';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Bu anahtar zaten bir Divine hesabına bağlı. Hesabını kurtarmak için e-postanla giriş yap.';
+
+  @override
   String get authUseAnotherAccount => 'Başka bir hesap kullan';
 
   @override
@@ -6657,6 +6661,49 @@ class AppLocalizationsTr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Bir video paylaştı';
 
   @override
+  String get inboxFilePreviewFile => 'Bir dosya gönderdi';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Bir fotoğraf gönderdi';
+
+  @override
+  String get inboxFilePreviewVideo => 'Bir video gönderdi';
+
+  @override
+  String get inboxFilePreviewAudio => 'Bir sesli mesaj gönderdi';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Sesli mesaj';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Sesli mesajı oynat';
+
+  @override
+  String get inboxVoiceMessagePause => 'Sesli mesajı duraklat';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Sesli mesaj yükleniyor';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Sesli mesajdaki konum';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position / $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Bu sesli mesaj yüklenemedi. Tekrar denemek için oynata dokun.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Bu sesli mesaj artık kullanılamıyor.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Bu sesli mesaj burada oynatılamıyor.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'İşbirliği daveti';
 
   @override
@@ -6908,16 +6955,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'Okunmamış, $displayName ile sohbet';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count kişi daha',
-    );
-    return '$name ve $_temp0';
   }
 
   @override
@@ -9441,9 +9478,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Izgarayı değiştir';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Hayalet kareyi değiştir';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Kliplerin bu sesle senkronize. Başka bir ses seçmek için onları sil.';
 
@@ -9568,6 +9602,23 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Hayalet kare';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Kapalı';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Son çekim';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Son çekimin nerede bittiğini gör ve tam oradan devam et.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Döngü başı';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Videonun ilk karesini gör, kesintisiz bir döngü için onunla bitir.';
 
   @override
   String get videoRecorderRailGridLabel => 'Izgara';
@@ -10437,14 +10488,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Karıştır';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Aynı anda tek bir yanıp sönen efekt. Fazla yanıp sönme hassas kişilere zarar verebilir, bu yüzden buradaki diğerini değiştirdik.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Aynı anda tek bir yanıp sönen efekt. Fazla yanıp sönme hassas kişilere zarar verebilir.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12390,10 +12433,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Küp';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Başka bir flaşa bir saniyeden yakın, bu yüzden burada erime olarak oynatılır. Fazla yanıp sönme hassas kişilere zarar verebilir.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Geçişi düzenle';
@@ -17489,6 +17528,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Gruptan çık';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Grup üyeleri';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Gruptan çıkılsın mı?';

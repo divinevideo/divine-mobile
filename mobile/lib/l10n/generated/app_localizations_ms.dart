@@ -3709,6 +3709,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get authSignInDifferentAccount => 'Log masuk dengan akaun sedia ada';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Kunci ini sudah dipautkan kepada akaun Divine. Log masuk dengan e-mel anda untuk memulihkannya.';
+
+  @override
   String get authUseAnotherAccount => 'Guna akaun lain';
 
   @override
@@ -6720,6 +6724,49 @@ class AppLocalizationsMs extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Berkongsi video';
 
   @override
+  String get inboxFilePreviewFile => 'Menghantar fail';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Menghantar foto';
+
+  @override
+  String get inboxFilePreviewVideo => 'Menghantar video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Menghantar mesej audio';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Mesej suara';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Mainkan mesej suara';
+
+  @override
+  String get inboxVoiceMessagePause => 'Jeda mesej suara';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Memuatkan mesej suara';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Kedudukan dalam mesej suara';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position daripada $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Mesej suara ini tidak dapat dimuatkan. Ketik main untuk cuba semula.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Mesej suara ini tidak lagi tersedia.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Mesej suara ini tidak boleh dimainkan di sini.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Jemputan kolaborator';
 
   @override
@@ -6974,16 +7021,6 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'Belum dibaca, perbualan $displayName';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count orang lain',
-    );
-    return '$name dan $_temp0';
   }
 
   @override
@@ -9525,9 +9562,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Togol grid';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Togol bingkai hantu';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Klip anda diselaraskan dengan bunyi ini. Padam klip untuk memilih bunyi lain.';
 
@@ -9652,6 +9686,23 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Bingkai hantu';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Mati';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Rakaman terakhir';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Lihat di mana rakaman terakhir anda berakhir dan sambung tepat dari situ.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Mula loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Lihat bingkai pertama video anda dan tamatkan di situ untuk loop yang lancar.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grid';
@@ -10522,14 +10573,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Kocok';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Satu kesan berkelip pada satu masa. Kelipan berlebihan boleh memudaratkan orang yang sensitif, jadi kami menggantikan yang satu lagi di sini.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Satu kesan berkelip pada satu masa. Kelipan berlebihan boleh memudaratkan orang yang sensitif.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12484,10 +12527,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kiub';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Kurang daripada sesaat dari kilat lain, jadi di sini ia dimainkan sebagai larut. Kelipan berlebihan boleh memudaratkan orang yang sensitif.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sunting peralihan';
@@ -17562,6 +17601,12 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Keluar kumpulan';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Ahli kumpulan';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Keluar kumpulan?';

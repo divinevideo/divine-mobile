@@ -67,6 +67,8 @@ final class CommentVoteCountsFetchRequested extends CommentReactionsEvent {
   const CommentVoteCountsFetchRequested(
     this.commentIds, {
     this.addressableIdsByCommentId = const {},
+    this.initialUpvoteCounts = const {},
+    this.initialDownvoteCounts = const {},
   });
 
   /// The set of comment IDs to fetch vote counts for.
@@ -80,6 +82,16 @@ final class CommentVoteCountsFetchRequested extends CommentReactionsEvent {
   /// read as zero/unvoted for every revision after the first (#6124). Empty
   /// for threads of plain Kind 1111 comments.
   final Map<String, String> addressableIdsByCommentId;
+
+  /// Server-counted upvotes already carried on REST comments (`include=votes`).
+  ///
+  /// When both [initialUpvoteCounts] and [initialDownvoteCounts] contain an id,
+  /// the bloc seeds those totals immediately and skips the relay vote-count
+  /// query for that id.
+  final Map<String, int> initialUpvoteCounts;
+
+  /// Server-counted downvotes already carried on REST comments (`include=votes`).
+  final Map<String, int> initialDownvoteCounts;
 }
 
 /// Block a user from comments (updates Kind 10000 mute list / NIP-51).

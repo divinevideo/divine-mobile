@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -19,6 +20,7 @@ import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:openvine/utils/validators.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
@@ -30,6 +32,8 @@ class _MockEmailConfirmationRepository extends Mock
 
 class _MockPendingVerificationService extends Mock
     implements PendingVerificationService {}
+
+class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
 
 class _FakeKeycastSession extends Fake implements KeycastSession {}
 
@@ -90,11 +94,13 @@ void main() {
       KeycastOAuth? oauthClient,
       EmailConfirmationRepository? emailConfirmationRepository,
       SharedPreferences? sharedPreferences,
+      PendingVerificationService? pendingVerificationService,
     }) {
       return DivineAuthCubit(
         oauthClient: oauthClient ?? mockOAuth,
         authService: mockAuthService,
-        pendingVerificationService: mockPendingVerification,
+        pendingVerificationService:
+            pendingVerificationService ?? mockPendingVerification,
         emailConfirmationRepository: emailConfirmationRepository,
         sharedPreferences: sharedPreferences,
         appVersion: appVersion,
@@ -1259,8 +1265,17 @@ void main() {
                 deviceCode: any(named: 'deviceCode'),
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
 
             final cubit = buildCubit()
               ..initialize()
@@ -1326,8 +1341,17 @@ void main() {
                 deviceCode: any(named: 'deviceCode'),
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
 
             final cubit = buildCubit(appVersion: '1.2.3')
               ..initialize()
@@ -1433,6 +1457,7 @@ void main() {
                 deviceCode: any(named: 'deviceCode'),
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
             );
           },
@@ -1522,8 +1547,17 @@ void main() {
                 deviceCode: any(named: 'deviceCode'),
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
           },
           build: buildCubit,
           seed: () => const DivineAuthFormState(
@@ -1538,6 +1572,7 @@ void main() {
               isSubmitting: true,
             ),
             const DivineAuthEmailVerification(
+              attemptId: 'pending_verification_record_test',
               email: testEmail,
               deviceCode: testDeviceCode,
               verifier: testVerifier,
@@ -1549,6 +1584,7 @@ void main() {
                 deviceCode: testDeviceCode,
                 verifier: testVerifier,
                 email: testEmail,
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
             ).called(1);
           },
@@ -1582,8 +1618,17 @@ void main() {
                 deviceCode: any(named: 'deviceCode'),
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
           },
           build: buildCubit,
           seed: () => const DivineAuthFormState(
@@ -1606,6 +1651,7 @@ void main() {
                 deviceCode: testDeviceCode,
                 verifier: testVerifier,
                 email: testEmail,
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
             ).called(1);
           },
@@ -2115,6 +2161,85 @@ void main() {
         );
 
         test(
+          'a closed signup cannot retire a newer saved verification',
+          () async {
+            final originalStore = SharedPreferencesStorePlatform.instance;
+            addTearDown(() {
+              SharedPreferences.resetStatic();
+              SharedPreferencesStorePlatform.instance = originalStore;
+            });
+            SharedPreferences.setMockInitialValues({});
+            final preferences = await SharedPreferences.getInstance();
+            final storage = _MockFlutterSecureStorage();
+            final records = <String, String>{};
+            when(() => storage.read(key: any(named: 'key'))).thenAnswer(
+              (call) async => records[call.namedArguments[#key]! as String],
+            );
+            when(
+              () => storage.write(
+                key: any(named: 'key'),
+                value: any(named: 'value'),
+              ),
+            ).thenAnswer((call) async {
+              records[call.namedArguments[#key]! as String] =
+                  call.namedArguments[#value]! as String;
+            });
+            when(() => storage.delete(key: any(named: 'key'))).thenAnswer(
+              (call) async => records.remove(
+                call.namedArguments[#key]! as String,
+              ),
+            );
+            final pending = PendingVerificationService(
+              storage,
+              preferences,
+              storageQueue: PendingVerificationStorageQueue(),
+            );
+            final entered = Completer<void>();
+            final registered = Completer<(HeadlessRegisterResult, String)>();
+            when(
+              () => mockOAuth.headlessRegister(
+                email: any(named: 'email'),
+                password: any(named: 'password'),
+                scope: any(named: 'scope'),
+                marketingConsent: any(named: 'marketingConsent'),
+                instantAccess: any(named: 'instantAccess'),
+              ),
+            ).thenAnswer((_) {
+              entered.complete();
+              return registered.future;
+            });
+            final cubit = buildCubit(pendingVerificationService: pending)
+              ..initialize()
+              ..updateEmail(testEmail)
+              ..updatePassword(testPassword);
+            final submitting = cubit.submit();
+            await entered.future;
+            await cubit.close();
+            final newer = (await pending.save(
+              deviceCode: 'newer-device',
+              verifier: 'newer-verifier',
+              email: 'newer@example.com',
+            ))!;
+
+            registered.complete((
+              HeadlessRegisterResult(
+                success: true,
+                pubkey: 'test-pubkey',
+                verificationRequired: true,
+                deviceCode: testDeviceCode,
+                email: testEmail,
+              ),
+              testVerifier,
+            ));
+            await submitting;
+
+            expect((await pending.load())?.attemptId, newer.attemptId);
+            expect((await pending.load())?.deviceCode, 'newer-device');
+            expect(records, contains(newer.attemptId));
+          },
+        );
+
+        test(
           'closing mid-sign-up reports no error to the bloc observer',
           () async {
             // The sign-up path emits DivineAuthEmailVerification after two
@@ -2136,8 +2261,17 @@ void main() {
                 deviceCode: any(named: 'deviceCode'),
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
+                isCurrentActivation: any(named: 'isCurrentActivation'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
 
             final observed = <Object>[];
             final previousObserver = Bloc.observer;
@@ -2520,7 +2654,10 @@ void main() {
           deviceCode: testDeviceCode,
           verifier: testVerifier,
         );
-        expect(state.props, equals([testEmail, testDeviceCode, testVerifier]));
+        expect(
+          state.props,
+          equals([testEmail, testDeviceCode, testVerifier, null]),
+        );
       });
 
       test('two states with same values are equal', () {

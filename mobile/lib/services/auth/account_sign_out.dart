@@ -167,38 +167,42 @@ extension _AccountSignOut on AuthService {
     );
     state.ticket = ticket;
     try {
-      await coordinator.runGuardedStorage(ticket, () async {
-        void ensureCurrent() => coordinator.ensureCurrent(ticket);
-        final credentials = await _verifiedSignOutCredentials(
-          owner,
-          ensureCurrent,
-          verifiedBunkerUrl: verifiedBunkerUrl,
-        );
-        await _signOutNative(
-          deleteKeys: deleteKeys,
-          abortOnKeyDeletionFailure: abortOnKeyDeletionFailure,
-          deleteLocalUserData: deleteLocalUserData,
-          credentials: credentials,
-          ensureCurrent: ensureCurrent,
-        );
-        await _verifySignOutCredentialAbsence(
-          ensureCurrent,
-          deletedOwner: deleteKeys ? owner : null,
-        );
-        final login = await _captureSignOutLoginSnapshot(
-          owner,
-          deleteKeys,
-          ensureCurrent,
-        );
-        if (login != null) {
-          _completedSignOutProofs[ticket] = _CompletedSignOutProof(
-            login: login,
-            deletedKeys: deleteKeys,
-            deletedLocalUserData: deleteLocalUserData,
-            recoveryAnchor: !deleteKeys ? leavingNpub : null,
+      await coordinator.runGuardedStorage(
+        ticket,
+        () => _signerStore.runCredentialTransaction(() async {
+          void ensureCurrent() => coordinator.ensureCurrent(ticket);
+          await _returnForeignOAuthSession(owner, ensureCurrent);
+          final credentials = await _verifiedSignOutCredentials(
+            owner,
+            ensureCurrent,
+            verifiedBunkerUrl: verifiedBunkerUrl,
           );
-        }
-      });
+          await _signOutNative(
+            deleteKeys: deleteKeys,
+            abortOnKeyDeletionFailure: abortOnKeyDeletionFailure,
+            deleteLocalUserData: deleteLocalUserData,
+            credentials: credentials,
+            ensureCurrent: ensureCurrent,
+          );
+          await _verifySignOutCredentialAbsence(
+            ensureCurrent,
+            deletedOwner: deleteKeys ? owner : null,
+          );
+          final login = await _captureSignOutLoginSnapshot(
+            owner,
+            deleteKeys,
+            ensureCurrent,
+          );
+          if (login != null) {
+            _completedSignOutProofs[ticket] = _CompletedSignOutProof(
+              login: login,
+              deletedKeys: deleteKeys,
+              deletedLocalUserData: deleteLocalUserData,
+              recoveryAnchor: !deleteKeys ? leavingNpub : null,
+            );
+          }
+        }),
+      );
       await coordinator.runGuardedStorage(ticket, () async {
         await prefs.reload();
         coordinator.ensureCurrent(ticket);
@@ -341,9 +345,11 @@ extension _AccountSignOut on AuthService {
     }
     final credentials = await coordinator.runOwnerlessSignOutStorage(
       reservation,
-      () => _verifiedSignOutCredentials(
-        null,
-        () => coordinator.ensureOwnerlessSignOutCurrent(reservation),
+      () => _signerStore.runCredentialTransaction(
+        () => _verifiedSignOutCredentials(
+          null,
+          () => coordinator.ensureOwnerlessSignOutCurrent(reservation),
+        ),
       ),
     );
     // Do not hold the storage queue across arbitrary outgoing callbacks. A
@@ -351,14 +357,16 @@ extension _AccountSignOut on AuthService {
     await _runBeforeSessionTeardownCallbacks();
     await coordinator.runOwnerlessSignOutStorage(
       reservation,
-      () => _signOutNative(
-        deleteKeys: deleteKeys,
-        abortOnKeyDeletionFailure: abortOnKeyDeletionFailure,
-        deleteLocalUserData: deleteLocalUserData,
-        runTeardownCallbacks: false,
-        credentials: credentials,
-        ensureCurrent: () =>
-            coordinator.ensureOwnerlessSignOutCurrent(reservation),
+      () => _signerStore.runCredentialTransaction(
+        () => _signOutNative(
+          deleteKeys: deleteKeys,
+          abortOnKeyDeletionFailure: abortOnKeyDeletionFailure,
+          deleteLocalUserData: deleteLocalUserData,
+          runTeardownCallbacks: false,
+          credentials: credentials,
+          ensureCurrent: () =>
+              coordinator.ensureOwnerlessSignOutCurrent(reservation),
+        ),
       ),
     );
     await coordinator.runOwnerlessSignOutStorage(reservation, () async {
@@ -478,6 +486,28 @@ extension _AccountSignOut on AuthService {
         'Sign out cannot attribute retained Amber credentials',
       );
     }
+  }
+
+  /// Moves a Keycast session that another Divine Login account on this device
+  /// left in the shared slots back into that account's archive.
+  ///
+  /// Without this, [_verifiedSignOutCredentials] refuses the session on every
+  /// attempt and [owner] can never sign out, switch away or be removed.
+  Future<void> _returnForeignOAuthSession(
+    String owner,
+    void Function() ensureCurrent,
+  ) async {
+    final oauthAccounts = {
+      for (final account in await _knownAccounts.getKnownAccounts())
+        if (account.authSource == AuthenticationSource.divineOAuth)
+          account.pubkeyHex,
+    };
+    ensureCurrent();
+    await _signerStore.returnForeignOAuthSession(
+      activeOwner: owner,
+      isOAuthAccount: oauthAccounts.contains,
+      ensureCurrent: ensureCurrent,
+    );
   }
 
   Future<Map<String, String?>> _verifiedSignOutCredentials(

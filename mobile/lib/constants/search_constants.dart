@@ -21,6 +21,14 @@ const minSearchQueryLength = 2;
 /// keystroke.
 const searchProfileResolveChunkSize = 50;
 
+/// Maximum pubkeys per cache-only profile read in a local search pass.
+///
+/// Cached reads stay on the device, so they can be much larger than
+/// [searchProfileResolveChunkSize]. They are still chunked because each one
+/// is a single `WHERE pubkey IN (...)` query, and a long follow list would
+/// otherwise bind more variables than SQLite allows in one statement.
+const searchCachedProfileReadChunkSize = 500;
+
 /// Outer timeout the user-search bloc applies to the entire progressive
 /// stream. When it fires, the bloc still emits the accumulated results
 /// but marks every source still in [SearchSourcePending] as

@@ -3778,6 +3778,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get authSignInDifferentAccount => 'Accedi con un account diverso';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Questa chiave è già collegata a un account Divine. Accedi con la tua email per recuperarlo.';
+
+  @override
   String get authUseAnotherAccount => 'Usa un altro account';
 
   @override
@@ -6802,6 +6806,50 @@ class AppLocalizationsIt extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Ha condiviso un video';
 
   @override
+  String get inboxFilePreviewFile => 'Ha inviato un file';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Ha inviato una foto';
+
+  @override
+  String get inboxFilePreviewVideo => 'Ha inviato un video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Ha inviato un messaggio audio';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Messaggio vocale';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Riproduci messaggio vocale';
+
+  @override
+  String get inboxVoiceMessagePause => 'Metti in pausa il messaggio vocale';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Caricamento del messaggio vocale';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Posizione nel messaggio vocale';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position di $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Impossibile caricare questo messaggio vocale. Tocca riproduci per riprovare.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Questo messaggio vocale non è più disponibile.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Questo messaggio vocale non può essere riprodotto qui.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Invito a collaborare';
 
   @override
@@ -7058,17 +7106,6 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'Non letta, conversazione con $displayName';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count altre persone',
-      one: '$count altra persona',
-    );
-    return '$name e $_temp0';
   }
 
   @override
@@ -9640,10 +9677,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Mostra/nascondi griglia';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Mostra/nascondi fotogramma fantasma';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Le tue clip sono sincronizzate con questo suono. Eliminale per sceglierne un altro.';
 
@@ -9772,6 +9805,23 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Fotogramma fantasma';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Disattivato';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Ultima ripresa';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Guarda dove è finita la tua ultima ripresa e riprendi proprio da lì.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Inizio del loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Guarda il primo fotogramma del tuo video e chiudi lì per un loop senza stacchi.';
 
   @override
   String get videoRecorderRailGridLabel => 'Griglia';
@@ -10648,14 +10698,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Mescola';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Un solo effetto lampeggiante alla volta. Troppi lampeggiamenti possono fare male alle persone sensibili, quindi qui abbiamo sostituito l\'altro.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Un solo effetto lampeggiante alla volta. Troppi lampeggiamenti possono fare male alle persone sensibili.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12621,10 +12663,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cubo';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'A meno di un secondo da un altro lampo, quindi qui diventa una dissolvenza incrociata. Troppi lampeggiamenti possono fare male alle persone sensibili.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Modifica transizione';
@@ -17818,6 +17856,12 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Esci dal gruppo';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Membri del gruppo';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Uscire dal gruppo?';

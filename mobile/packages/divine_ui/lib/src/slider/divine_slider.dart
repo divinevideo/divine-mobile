@@ -26,6 +26,7 @@ class DivineSlider extends StatelessWidget {
     this.thumbColor,
     this.semanticLabel,
     this.semanticValue,
+    this.allowedInteraction,
     super.key,
   }) : assert(min <= max, 'min must be <= max'),
        assert(divisions == null || divisions > 0, 'divisions must be > 0'),
@@ -93,6 +94,15 @@ class DivineSlider extends StatelessWidget {
   /// strength; pass this for a value that is a count or has a unit.
   final String Function(double value)? semanticValue;
 
+  /// Which touches move the value. Defaults to the Material default: a tap
+  /// anywhere on the track moves the value there as the finger goes down,
+  /// and a slide moves it on.
+  ///
+  /// Pass [SliderInteraction.slideOnly] where a touch may turn out to be a
+  /// long press or a scroll that begins on the slider: the value then moves
+  /// only with a slide.
+  final SliderInteraction? allowedInteraction;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
@@ -120,6 +130,7 @@ class DivineSlider extends StatelessWidget {
         // visible bubble under ShowValueIndicator.never.
         label: semanticLabel,
         semanticFormatterCallback: semanticValue,
+        allowedInteraction: allowedInteraction,
         onChanged: onChanged,
         onChangeEnd: onChangeEnd,
       ),

@@ -1767,6 +1767,7 @@
     "description": "Short returning-user welcome-screen action label for creating a new account."
   },
   "authSignInDifferentAccount": "Log masuk dengan akaun sedia ada",
+  "authRegisteredKeyRecoveryDescription": "Kunci ini sudah dipautkan kepada akaun Divine. Log masuk dengan e-mel anda untuk memulihkannya.",
   "authUseAnotherAccount": "Guna akaun lain",
   "@authUseAnotherAccount": {
     "description": "Returning-user welcome-screen action label for signing in with a different existing account."
@@ -3008,6 +3009,8 @@
   },
   "inboxRemoveConfirmConfirm": "Alih Keluar",
   "inboxActionLeaveGroup": "Keluar kumpulan",
+  "inboxGroupMemberNamesSeparator": ", ",
+  "inboxGroupMembers": "Ahli kumpulan",
   "inboxLeaveGroupConfirmTitle": "Keluar kumpulan?",
   "inboxLeaveGroupConfirmBody": "Ia hilang daripada peti masuk anda, dan mesej baharu tidak akan membawanya kembali. Tulis dalam kumpulan itu lagi untuk menyertainya semula. Ahli lain tidak dimaklumkan.",
   "inboxLeaveGroupConfirmConfirm": "Keluar",
@@ -3075,6 +3078,19 @@
     "description": "Shown on the inviter's own outgoing collaborator invite card in their DM with the collaborator. Replaces Accept/Ignore which are recipient-only actions."
   },
   "inboxSharedVideoPreview": "Berkongsi video",
+  "inboxFilePreviewFile": "Menghantar fail",
+  "inboxFilePreviewPhoto": "Menghantar foto",
+  "inboxFilePreviewVideo": "Menghantar video",
+  "inboxFilePreviewAudio": "Menghantar mesej audio",
+  "inboxVoiceMessageLabel": "Mesej suara",
+  "inboxVoiceMessagePlay": "Mainkan mesej suara",
+  "inboxVoiceMessagePause": "Jeda mesej suara",
+  "inboxVoiceMessageLoading": "Memuatkan mesej suara",
+  "inboxVoiceMessagePosition": "Kedudukan dalam mesej suara",
+  "inboxVoiceMessagePositionValue": "{position} daripada {duration}",
+  "inboxVoiceMessageFailed": "Mesej suara ini tidak dapat dimuatkan. Ketik main untuk cuba semula.",
+  "inboxVoiceMessageGone": "Mesej suara ini tidak lagi tersedia.",
+  "inboxVoiceMessageUnplayable": "Mesej suara ini tidak boleh dimainkan di sini.",
   "inboxConversationCollabInvitePreview": "Jemputan kolaborator",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."
@@ -3354,7 +3370,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} dan {count, plural, other{{count} orang lain}}",
   "inboxConversationTileLongPressHint": "Tunjuk tindakan perbualan",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -4755,7 +4770,6 @@
     }
   },
   "videoRecorderToggleGridLabel": "Togol grid",
-  "videoRecorderToggleGhostFrameLabel": "Togol bingkai hantu",
   "videoRecorderSoundLockedHint": "Klip anda diselaraskan dengan bunyi ini. Padam klip untuk memilih bunyi lain.",
   "videoRecorderClipDeletedMessage": "Klip dialihkan ke tong sampah",
   "videoRecorderClipUndoLabel": "Buat Asal",
@@ -4830,6 +4844,11 @@
   "videoRecorderRailAspectRatioLabel": "Nisbah aspek",
   "videoRecorderRailTimerLabel": "Pemasa",
   "videoRecorderRailGhostFrameLabel": "Bingkai hantu",
+  "videoRecorderGhostFrameOff": "Mati",
+  "videoRecorderGhostFrameLastTake": "Rakaman terakhir",
+  "videoRecorderGhostFrameLastTakeDescription": "Lihat di mana rakaman terakhir anda berakhir dan sambung tepat dari situ.",
+  "videoRecorderGhostFrameLoopStart": "Mula loop",
+  "videoRecorderGhostFrameLoopStartDescription": "Lihat bingkai pertama video anda dan tamatkan di situ untuk loop yang lancar.",
   "videoRecorderRailGridLabel": "Grid",
   "videoRecorderRailDualCameraLabel": "Dwi kamera",
   "videoRecorderRailShowOptionsLabel": "Tunjukkan pilihan kamera",
@@ -5117,8 +5136,6 @@
   "videoEditorDropsFrostLabel": "Kabur",
   "videoEditorDropsFringesLabel": "Pinggir warna",
   "videoEditorDropsShuffle": "Kocok",
-  "videoEditorEffectsFlashingReplaced": "Satu kesan berkelip pada satu masa. Kelipan berlebihan boleh memudaratkan orang yang sensitif, jadi kami menggantikan yang satu lagi di sini.",
-  "videoEditorEffectsFlashingNotDuplicated": "Satu kesan berkelip pada satu masa. Kelipan berlebihan boleh memudaratkan orang yang sensitif.",
   "videoEditorEffectsTimeReplaced": "Satu kesan Masa atau Datamosh pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport, jadi kami menggantikan yang satu lagi di sini.",
   "videoEditorEffectsTimeNotDuplicated": "Satu kesan Masa atau Datamosh pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport.",
   "videoEditorEffectsOnBeat": "Ikut rentak",
@@ -5879,7 +5896,6 @@
   "videoEditorTransitionDiagonalWipe": "Sapu pepenjuru",
   "videoEditorTransitionFlip": "Balik",
   "videoEditorTransitionCube": "Kiub",
-  "videoEditorTransitionFlashTooClose": "Kurang daripada sesaat dari kilat lain, jadi di sini ia dimainkan sebagai larut. Kelipan berlebihan boleh memudaratkan orang yang sensitif.",
   "@videoEditorTransitionWipe": {
     "description": "Transition option where the next clip is progressively revealed over the current one."
   },

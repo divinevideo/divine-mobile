@@ -3687,6 +3687,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get authSignInDifferentAccount => 'Đăng nhập bằng tài khoản hiện có';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Khóa này đã được liên kết với một tài khoản Divine. Đăng nhập bằng email của bạn để khôi phục tài khoản.';
+
+  @override
   String get authUseAnotherAccount => 'Dùng tài khoản khác';
 
   @override
@@ -6678,6 +6682,49 @@ class AppLocalizationsVi extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Đã chia sẻ một video';
 
   @override
+  String get inboxFilePreviewFile => 'Đã gửi một tệp';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Đã gửi một ảnh';
+
+  @override
+  String get inboxFilePreviewVideo => 'Đã gửi một video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Đã gửi một tin nhắn âm thanh';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Tin nhắn thoại';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Phát tin nhắn thoại';
+
+  @override
+  String get inboxVoiceMessagePause => 'Tạm dừng tin nhắn thoại';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Đang tải tin nhắn thoại';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Vị trí trong tin nhắn thoại';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position trên $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Không tải được tin nhắn thoại này. Nhấn phát để thử lại.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Tin nhắn thoại này không còn khả dụng.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Không thể phát tin nhắn thoại này ở đây.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Lời mời cộng tác';
 
   @override
@@ -6929,16 +6976,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'Chưa đọc, cuộc trò chuyện với $displayName';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count người khác',
-    );
-    return '$name và $_temp0';
   }
 
   @override
@@ -9474,9 +9511,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Bật/tắt lưới';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Bật/tắt khung ma';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Các clip của bạn đã được đồng bộ với âm thanh này. Hãy xóa chúng để chọn âm thanh khác.';
 
@@ -9601,6 +9635,23 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Khung ma';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Tắt';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Cảnh quay cuối';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Xem cảnh quay cuối kết thúc ở đâu và quay tiếp ngay từ đó.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Điểm bắt đầu loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Xem khung hình đầu tiên của video và kết thúc ở đó để loop liền mạch.';
 
   @override
   String get videoRecorderRailGridLabel => 'Lưới';
@@ -10472,14 +10523,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Xáo trộn';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Mỗi lúc chỉ một hiệu ứng nhấp nháy. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm, nên chúng mình đã thay hiệu ứng kia ở đây.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Mỗi lúc chỉ một hiệu ứng nhấp nháy. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12424,10 +12467,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Khối lập phương';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Cách một lần lóe sáng khác chưa đến một giây, nên ở đây sẽ phát dạng hòa tan. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sửa chuyển cảnh';
@@ -17504,6 +17543,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Rời nhóm';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Thành viên nhóm';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Rời nhóm?';

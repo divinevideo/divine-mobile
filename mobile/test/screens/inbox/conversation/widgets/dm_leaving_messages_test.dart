@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_leaving_messages.dart';
 
 const double _rowHeight = 50;
@@ -20,6 +21,8 @@ final DmMessage _oldest = _message('oldest', 1);
 
 Widget _thread(List<DmMessage> messages, {bool reduceMotion = false}) =>
     MaterialApp(
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: MediaQuery(
         data: MediaQueryData(disableAnimations: reduceMotion),
         child: DmLeavingMessages(

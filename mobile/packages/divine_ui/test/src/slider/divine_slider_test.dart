@@ -20,6 +20,7 @@ void main() {
       Color activeColor = VineTheme.primary,
       Color inactiveColor = VineTheme.onSurfaceDisabled,
       Color thumbColor = VineTheme.onSurface,
+      SliderInteraction? allowedInteraction,
     }) {
       return MaterialApp(
         home: Scaffold(
@@ -39,6 +40,7 @@ void main() {
                 activeColor: activeColor,
                 inactiveColor: inactiveColor,
                 thumbColor: thumbColor,
+                allowedInteraction: allowedInteraction,
               ),
             ),
           ),
@@ -243,6 +245,33 @@ void main() {
 
         expect(endedValue, isNotNull);
         expect(endedValue, inInclusiveRange(0, 100));
+      });
+
+      testWidgets('leaves the value where it is on a tap, and moves it with '
+          'a slide, when only sliding is allowed', (tester) async {
+        final values = <double>[];
+        await tester.pumpWidget(
+          buildSlider(
+            onChanged: values.add,
+            allowedInteraction: SliderInteraction.slideOnly,
+          ),
+        );
+        final slider = tester.getRect(find.byType(Slider));
+
+        await tester.tapAt(
+          Offset(slider.left + slider.width * 0.9, slider.center.dy),
+        );
+        await tester.pump();
+
+        // Whatever it reports for the touch, it is the value it had.
+        expect(values, everyElement(equals(0.5)));
+        values.clear();
+
+        await tester.drag(find.byType(Slider), const Offset(60, 0));
+        await tester.pump();
+
+        expect(values, isNotEmpty);
+        expect(values.last, greaterThan(0.5));
       });
 
       testWidgets('does not call onChanged when disabled', (tester) async {

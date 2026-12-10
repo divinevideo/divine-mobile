@@ -3510,6 +3510,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authSignInDifferentAccount => '다른 계정으로 로그인';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      '이 키는 이미 Divine 계정에 연결되어 있어요. 계정을 복구하려면 이메일로 로그인하세요.';
+
+  @override
   String get authUseAnotherAccount => '다른 계정 사용';
 
   @override
@@ -6387,6 +6391,47 @@ class AppLocalizationsKo extends AppLocalizations {
   String get inboxSharedVideoPreview => '동영상을 공유했어요';
 
   @override
+  String get inboxFilePreviewFile => '파일을 보냈어요';
+
+  @override
+  String get inboxFilePreviewPhoto => '사진을 보냈어요';
+
+  @override
+  String get inboxFilePreviewVideo => '동영상을 보냈어요';
+
+  @override
+  String get inboxFilePreviewAudio => '오디오 메시지를 보냈어요';
+
+  @override
+  String get inboxVoiceMessageLabel => '음성 메시지';
+
+  @override
+  String get inboxVoiceMessagePlay => '음성 메시지 재생';
+
+  @override
+  String get inboxVoiceMessagePause => '음성 메시지 일시정지';
+
+  @override
+  String get inboxVoiceMessageLoading => '음성 메시지 불러오는 중';
+
+  @override
+  String get inboxVoiceMessagePosition => '음성 메시지 재생 위치';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$duration 중 $position';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed => '음성 메시지를 불러오지 못했어요. 재생을 눌러 다시 시도해 주세요.';
+
+  @override
+  String get inboxVoiceMessageGone => '이 음성 메시지는 더 이상 이용할 수 없어요.';
+
+  @override
+  String get inboxVoiceMessageUnplayable => '이 음성 메시지는 여기서 재생할 수 없어요.';
+
+  @override
   String get inboxConversationCollabInvitePreview => '콜라보 초대';
 
   @override
@@ -6633,16 +6678,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return '안 읽음, $displayName님과의 대화';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count명',
-    );
-    return '$name 외 $_temp0';
   }
 
   @override
@@ -9075,9 +9110,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoRecorderToggleGridLabel => '그리드 전환';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => '고스트 프레임 전환';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       '클립이 이 사운드에 맞춰져 있어요. 다른 사운드를 고르려면 클립을 삭제하세요.';
 
@@ -9199,6 +9231,23 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => '고스트 프레임';
+
+  @override
+  String get videoRecorderGhostFrameOff => '끔';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => '마지막 촬영';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      '마지막 촬영이 끝난 지점을 보고 바로 거기서 이어서 찍어요.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => '루프 시작';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      '영상의 첫 프레임을 보고 거기서 끝내면 루프가 자연스럽게 이어져요.';
 
   @override
   String get videoRecorderRailGridLabel => '그리드';
@@ -10056,14 +10105,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => '섞기';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      '깜빡이는 효과는 한 번에 하나만 쓸 수 있어요. 깜빡임이 너무 많으면 민감한 사람에게 해로울 수 있어서 여기서는 다른 효과를 바꿨어요.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      '깜빡이는 효과는 한 번에 하나만 쓸 수 있어요. 깜빡임이 너무 많으면 민감한 사람에게 해로울 수 있어요.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -11930,10 +11971,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => '큐브';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      '다른 플래시와 1초 이내라서 여기서는 디졸브로 재생돼요. 깜빡임이 너무 많으면 민감한 사람에게 해로울 수 있어요.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => '전환 편집';
@@ -16789,6 +16826,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => '그룹 나가기';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => '그룹 멤버';
 
   @override
   String get inboxLeaveGroupConfirmTitle => '그룹에서 나갈까요?';

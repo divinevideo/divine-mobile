@@ -1767,6 +1767,7 @@
     "description": "Short returning-user welcome-screen action label for creating a new account."
   },
   "authSignInDifferentAccount": "موجودہ اکاؤنٹ سے سائن ان کریں",
+  "authRegisteredKeyRecoveryDescription": "یہ کلید پہلے ہی ایک Divine اکاؤنٹ سے منسلک ہے۔ اسے بازیافت کرنے کے لیے اپنے ای میل سے سائن ان کریں۔",
   "authUseAnotherAccount": "دوسرا اکاؤنٹ استعمال کریں",
   "@authUseAnotherAccount": {
     "description": "Returning-user welcome-screen action label for signing in with a different existing account."
@@ -3008,6 +3009,8 @@
   },
   "inboxRemoveConfirmConfirm": "ہٹائیں",
   "inboxActionLeaveGroup": "گروپ چھوڑیں",
+  "inboxGroupMemberNamesSeparator": "، ",
+  "inboxGroupMembers": "گروپ کے ارکان",
   "inboxLeaveGroupConfirmTitle": "گروپ چھوڑیں؟",
   "inboxLeaveGroupConfirmBody": "یہ آپ کے ان باکس سے ہٹ جائے گا، اور نئے پیغامات اسے واپس نہیں لائیں گے۔ دوبارہ شامل ہونے کے لیے اس میں پھر سے لکھیں۔ دوسروں کو اطلاع نہیں دی جاتی۔",
   "inboxLeaveGroupConfirmConfirm": "چھوڑیں",
@@ -3075,6 +3078,19 @@
     "description": "Shown on the inviter's own outgoing collaborator invite card in their DM with the collaborator. Replaces Accept/Ignore which are recipient-only actions."
   },
   "inboxSharedVideoPreview": "ایک ویڈیو شیئر کی",
+  "inboxFilePreviewFile": "ایک فائل بھیجی",
+  "inboxFilePreviewPhoto": "ایک تصویر بھیجی",
+  "inboxFilePreviewVideo": "ایک ویڈیو بھیجی",
+  "inboxFilePreviewAudio": "ایک آڈیو پیغام بھیجا",
+  "inboxVoiceMessageLabel": "صوتی پیغام",
+  "inboxVoiceMessagePlay": "صوتی پیغام چلائیں",
+  "inboxVoiceMessagePause": "صوتی پیغام روکیں",
+  "inboxVoiceMessageLoading": "صوتی پیغام لوڈ ہو رہا ہے",
+  "inboxVoiceMessagePosition": "صوتی پیغام میں مقام",
+  "inboxVoiceMessagePositionValue": "{duration} میں سے {position}",
+  "inboxVoiceMessageFailed": "یہ صوتی پیغام لوڈ نہیں ہو سکا۔ دوبارہ کوشش کے لیے چلائیں پر ٹیپ کریں۔",
+  "inboxVoiceMessageGone": "یہ صوتی پیغام اب دستیاب نہیں ہے۔",
+  "inboxVoiceMessageUnplayable": "یہ صوتی پیغام یہاں نہیں چل سکتا۔",
   "inboxConversationCollabInvitePreview": "شریک کار دعوت",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."
@@ -3354,7 +3370,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} اور {count, plural, other{{count} دیگر}}",
   "inboxConversationTileLongPressHint": "گفتگو کارروائیاں دکھائیں",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -4755,7 +4770,6 @@
     }
   },
   "videoRecorderToggleGridLabel": "گرڈ ٹوگل کریں",
-  "videoRecorderToggleGhostFrameLabel": "گھوسٹ فریم ٹوگل کریں",
   "videoRecorderSoundLockedHint": "آپ کے کلپس اس آواز کے ساتھ ہم آہنگ ہیں۔ دوسری آواز چننے کے لیے انہیں حذف کریں۔",
   "videoRecorderClipDeletedMessage": "کلپ ٹریش میں منتقل ہو گئی",
   "videoRecorderClipUndoLabel": "واپس کریں",
@@ -4830,6 +4844,11 @@
   "videoRecorderRailAspectRatioLabel": "ایسپیکٹ ریشو",
   "videoRecorderRailTimerLabel": "ٹائمر",
   "videoRecorderRailGhostFrameLabel": "گھوسٹ فریم",
+  "videoRecorderGhostFrameOff": "بند",
+  "videoRecorderGhostFrameLastTake": "آخری شاٹ",
+  "videoRecorderGhostFrameLastTakeDescription": "دیکھیں کہ آپ کا آخری شاٹ کہاں ختم ہوا، اور وہیں سے جاری رکھیں۔",
+  "videoRecorderGhostFrameLoopStart": "لوپ کا آغاز",
+  "videoRecorderGhostFrameLoopStartDescription": "اپنی ویڈیو کا پہلا فریم دیکھیں اور اسی پر ختم کریں تاکہ لوپ بغیر رکاوٹ چلے۔",
   "videoRecorderRailGridLabel": "گرڈ",
   "videoRecorderRailDualCameraLabel": "ڈوئل کیمرہ",
   "videoRecorderRailShowOptionsLabel": "کیمرہ کے اختیارات دکھائیں",
@@ -5117,8 +5136,6 @@
   "videoEditorDropsFrostLabel": "دھندلا شیشہ",
   "videoEditorDropsFringesLabel": "رنگین کنارے",
   "videoEditorDropsShuffle": "ملائیں",
-  "videoEditorEffectsFlashingReplaced": "ایک وقت میں صرف ایک ٹمٹماتا ایفیکٹ۔ زیادہ ٹمٹماہٹ حساس لوگوں کو نقصان پہنچا سکتی ہے، اس لیے ہم نے یہاں دوسرے کو بدل دیا۔",
-  "videoEditorEffectsFlashingNotDuplicated": "ایک وقت میں صرف ایک ٹمٹماتا ایفیکٹ۔ زیادہ ٹمٹماہٹ حساس لوگوں کو نقصان پہنچا سکتی ہے۔",
   "videoEditorEffectsTimeReplaced": "ایک وقت میں صرف ایک وقت والا ایفیکٹ یا ڈیٹاموش۔ دو ایک ساتھ ایکسپورٹ کے بعد مختلف دکھائی دیں گے، اس لیے ہم نے یہاں دوسرے کو بدل دیا۔",
   "videoEditorEffectsTimeNotDuplicated": "ایک وقت میں صرف ایک وقت والا ایفیکٹ یا ڈیٹاموش۔ دو ایک ساتھ ایکسپورٹ کے بعد مختلف دکھائی دیں گے۔",
   "videoEditorEffectsOnBeat": "بیٹ کے ساتھ",
@@ -5879,7 +5896,6 @@
   "videoEditorTransitionDiagonalWipe": "ترچھا وائپ",
   "videoEditorTransitionFlip": "پلٹنا",
   "videoEditorTransitionCube": "مکعب",
-  "videoEditorTransitionFlashTooClose": "دوسرے فلیش سے ایک سیکنڈ سے کم فاصلے پر ہے، اس لیے یہاں ڈیزالو کے طور پر چلے گا۔ زیادہ ٹمٹماہٹ حساس لوگوں کو نقصان پہنچا سکتی ہے۔",
   "@videoEditorTransitionWipe": {
     "description": "Transition option where the next clip is progressively revealed over the current one."
   },

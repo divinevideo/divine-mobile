@@ -421,6 +421,59 @@ void main() {
         );
       });
 
+      test(
+        'signs a backdrop used only by a draft before checking it',
+        () async {
+          const key = ClipChromaKey(key: ChromaKey.greenScreen());
+          final offered = <String>[];
+          final device = checkedDevice(
+            signPhotos: (paths) async {
+              offered.addAll(paths);
+              statuses['draft-backdrop'] = ClipProvenanceStatus.verified;
+              return const {};
+            },
+            sign: (_) async => const {},
+          );
+          final backdrop = device.write('draft-backdrop.jpg', const [7]);
+          statuses['draft-backdrop'] = ClipProvenanceStatus.noCredentials;
+          await device.drafts.saveDraft(
+            DivineVideoDraft.create(
+              id: 'draft-only',
+              clips: [
+                _clip(device, 'draft-take').copyWith(
+                  captureChromaKey: key.withImageBackground(backdrop.path),
+                ),
+              ],
+              title: '',
+              description: '',
+              hashtags: const {},
+              selectedApproach: 'native',
+            ),
+          );
+
+          final collection = await device.backup.collect();
+
+          expect(offered, equals([backdrop.path]));
+          expect(collection.leftOutDrafts, isEmpty);
+          final record = collection.contents.records.singleWhere(
+            (record) =>
+                record[LibraryBackupRecord.type] ==
+                LibraryBackupRecord.draftType,
+          );
+          final json =
+              record[LibraryBackupRecord.draft]! as Map<String, dynamic>;
+          final clip = (json['clips'] as List).single as Map;
+          expect(
+            (clip['captureChromaKey'] as Map)['backgroundImage'],
+            equals('draft-backdrop.jpg'),
+          );
+          expect(
+            collection.contents.files.map((file) => file.archivePath),
+            contains('draft-backdrop.jpg'),
+          );
+        },
+      );
+
       test('takes a green-screen photo without credentials out of its '
           'key', () async {
         const key = ClipChromaKey(key: ChromaKey.greenScreen());
@@ -449,6 +502,56 @@ void main() {
         expect(
           [for (final file in collection.contents.files) file.archivePath],
           isNot(contains('backdrop.jpg')),
+        );
+      });
+
+      test('leaves out a clip whose green-screen photo signing could not '
+          'reach yet', () async {
+        const key = ClipChromaKey(key: ChromaKey.greenScreen());
+        final device = checkedDevice(
+          signPhotos: (paths) async => paths.toSet(),
+          sign: (_) async => const {},
+        );
+        final backdrop = device.write('backdrop.jpg', const [9]);
+        await device.clips.saveClip(
+          _clip(
+            device,
+            'keyed',
+          ).copyWith(chromaKey: key.withImageBackground(backdrop.path)),
+        );
+        statuses['backdrop'] = ClipProvenanceStatus.noCredentials;
+
+        final collection = await device.backup.collect();
+
+        expect(collection.contents.clipCount, isZero);
+        expect(
+          [for (final clip in collection.leftOut) (clip.clip.id, clip.reason)],
+          equals([('keyed', LibraryBackupLeftOutReason.signingUnavailable)]),
+        );
+      });
+
+      test('leaves out a clip whose green-screen photo was offered when '
+          'photo signing failed outright', () async {
+        const key = ClipChromaKey(key: ChromaKey.greenScreen());
+        final device = checkedDevice(
+          signPhotos: (_) async => throw const SocketException('offline'),
+          sign: (_) async => const {},
+        );
+        final backdrop = device.write('backdrop.jpg', const [9]);
+        await device.clips.saveClip(
+          _clip(
+            device,
+            'keyed',
+          ).copyWith(chromaKey: key.withImageBackground(backdrop.path)),
+        );
+        statuses['backdrop'] = ClipProvenanceStatus.noCredentials;
+
+        final collection = await device.backup.collect();
+
+        expect(collection.contents.clipCount, isZero);
+        expect(
+          [for (final clip in collection.leftOut) (clip.clip.id, clip.reason)],
+          equals([('keyed', LibraryBackupLeftOutReason.signingUnavailable)]),
         );
       });
 
@@ -639,6 +742,47 @@ void main() {
                 (entry.draft.id, entry.reason),
             ],
             equals([('draft-open', LibraryBackupLeftOutReason.notVerified)]),
+          );
+        });
+
+        test('leaves out a draft whose laid-over clip fills its key with a '
+            'photo signing could not reach yet', () async {
+          const key = ClipChromaKey(key: ChromaKey.greenScreen());
+          final device = checkedDevice(
+            signPhotos: (paths) async => paths.toSet(),
+            sign: (_) async => const {},
+          );
+          final backdrop = device.write('backdrop.jpg', const [9]);
+          statuses['backdrop'] = ClipProvenanceStatus.noCredentials;
+
+          final collection = await collectDraft(
+            device,
+            draft(device).copyWith(
+              editorStateHistory: {
+                'history': [
+                  {
+                    'layers': [
+                      DetachedClipLayerData(
+                        clip: _clip(device, 'overlay'),
+                        layerId: 'layer-1',
+                        chromaKey: key.withImageBackground(backdrop.path),
+                      ).toMeta(),
+                    ],
+                  },
+                ],
+              },
+            ),
+          );
+
+          expect(collection.contents.draftCount, isZero);
+          expect(
+            [
+              for (final entry in collection.leftOutDrafts)
+                (entry.draft.id, entry.reason),
+            ],
+            equals([
+              ('draft-open', LibraryBackupLeftOutReason.signingUnavailable),
+            ]),
           );
         });
 
@@ -1184,6 +1328,38 @@ void main() {
             isEmpty,
           );
         });
+
+        test(
+          'refuses an unproven capture backdrop without losing footage',
+          () async {
+            await checkOnRestore();
+            statuses['unproven-capture'] = ClipProvenanceStatus.noCredentials;
+            const key = ClipChromaKey(key: ChromaKey.greenScreen());
+            final backdrop = deviceA.write('unproven-capture.jpg', const [8]);
+            await deviceA.clips.saveClip(
+              _clip(deviceA, 'captured').copyWith(
+                captureChromaKey: key.withImageBackground(backdrop.path),
+              ),
+            );
+
+            final result = await transfer();
+
+            expect(result.restoredClips, equals(1));
+            final clip = (await deviceB.clips.getClipById('captured'))!;
+            expect(clip.captureChromaKey, isNotNull);
+            expect(clip.captureChromaKey!.backgroundImagePath, isNull);
+            expect(
+              File(clip.video!.file!.path).readAsBytesSync(),
+              equals([1, 2, 3, 4]),
+            );
+            expect(checkedPaths, contains(endsWith('unproven-capture.jpg')));
+            expect(
+              _filesOn(deviceB)
+                  .where((file) => file.contains('unproven-capture')),
+              isEmpty,
+            );
+          },
+        );
 
         test('brings back a clip whose video verifies', () async {
           await checkOnRestore();
@@ -1916,6 +2092,67 @@ void main() {
     });
 
     group('deleteStaleStaging', () {
+      test('preserves directories sharing only the staging prefix', () async {
+        final keep = Directory(
+          p.join(
+            deviceA.documents.path,
+            '${LibraryBackupService.stagingDirectoryPrefix}saved-footage',
+          ),
+        )..createSync();
+        final footage = File(p.join(keep.path, 'take.mp4'))
+          ..writeAsBytesSync([1, 2]);
+
+        await deviceA.backup.deleteStaleStaging();
+
+        expect(footage.readAsBytesSync(), equals([1, 2]));
+      });
+
+      test(
+        'startup clears interrupted staging without a ready signer',
+        () async {
+          final stale = Directory(deviceA.backup.newStagingPath())
+            ..createSync();
+          File(p.join(stale.path, 'partial.mp4')).writeAsBytesSync([8]);
+          final clip = _clip(deviceA, 'kept');
+          await deviceA.clips.saveClip(clip);
+          final outside = Directory.systemTemp.createTempSync('backup_keep_');
+          addTearDown(() => outside.deleteSync(recursive: true));
+          final outsideFile = File(p.join(outside.path, 'keep.mp4'))
+            ..writeAsBytesSync([3]);
+          final link = Link(deviceA.backup.newStagingPath())
+            ..createSync(outside.path);
+          final file = File(deviceA.backup.newStagingPath())
+            ..writeAsBytesSync([4]);
+          final lookalike = Directory('${deviceA.backup.newStagingPath()}-keep')
+            ..createSync();
+
+          await LibraryBackupService.deleteInterruptedStaging(
+            documentsPath: deviceA.documents.path,
+          );
+
+          expect(stale.existsSync(), isFalse);
+          expect(link.existsSync(), isTrue);
+          expect(outsideFile.readAsBytesSync(), equals([3]));
+          expect(file.readAsBytesSync(), equals([4]));
+          expect(lookalike.existsSync(), isTrue);
+          expect(
+            (await deviceA.clips.getClipById('kept'))!.id,
+            equals(clip.id),
+          );
+          expect(
+            File(clip.video!.file!.path).readAsBytesSync(),
+            equals([1, 2, 3, 4]),
+          );
+          // Repeated launches and an absent documents directory are harmless.
+          await LibraryBackupService.deleteInterruptedStaging(
+            documentsPath: deviceA.documents.path,
+          );
+          await LibraryBackupService.deleteInterruptedStaging(
+            documentsPath: p.join(deviceA.documents.path, 'absent'),
+          );
+        },
+      );
+
       test('removes staging directories only', () async {
         final stale = Directory(deviceA.backup.newStagingPath())
           ..createSync(recursive: true);

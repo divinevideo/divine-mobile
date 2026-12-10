@@ -2893,6 +2893,10 @@
     "description": "Short returning-user welcome-screen action label for creating a new account."
   },
   "authSignInDifferentAccount": "Sign in with an existing account",
+  "authRegisteredKeyRecoveryDescription": "This key is already linked to a Divine account. Sign in with your email to recover it.",
+  "@authRegisteredKeyRecoveryDescription": {
+    "description": "Shown in Settings and the profile action sheet after Keycast reports that the current Nostr key already belongs to a registered Divine account. The action opens email sign-in and forgot-password recovery."
+  },
   "authUseAnotherAccount": "Use another account",
   "@authUseAnotherAccount": {
     "description": "Returning-user welcome-screen action label for signing in with a different existing account."
@@ -4933,6 +4937,62 @@
   "@inboxSharedVideoPreview": {
     "description": "Inbox row summary for a shared video. Any personal note follows on the next line."
   },
+  "inboxFilePreviewFile": "Sent a file",
+  "@inboxFilePreviewFile": {
+    "description": "Inbox row summary when the latest message in a conversation is an encrypted file that is not a photo, a video or audio. May follow the sender's name and a colon in a group."
+  },
+  "inboxFilePreviewPhoto": "Sent a photo",
+  "@inboxFilePreviewPhoto": {
+    "description": "Inbox row summary when the latest message in a conversation is a photo sent as an encrypted file. May follow the sender's name and a colon in a group."
+  },
+  "inboxFilePreviewVideo": "Sent a video",
+  "@inboxFilePreviewVideo": {
+    "description": "Inbox row summary when the latest message in a conversation is a video sent privately as an encrypted file. Not inboxSharedVideoPreview, which is a link to a published video. May follow the sender's name and a colon in a group."
+  },
+  "inboxFilePreviewAudio": "Sent an audio message",
+  "@inboxFilePreviewAudio": {
+    "description": "Inbox row summary when the latest message in a conversation is an audio file, such as a voice message recorded in another app. May follow the sender's name and a colon in a group."
+  },
+  "inboxVoiceMessageLabel": "Voice message",
+  "@inboxVoiceMessageLabel": {
+    "description": "Caption on a voice message bubble in a direct-message conversation, shown before it is played when its length is not known. Also names the bubble for screen readers."
+  },
+  "inboxVoiceMessagePlay": "Play voice message",
+  "@inboxVoiceMessagePlay": {
+    "description": "Screen-reader label of the button that plays a voice message in a conversation."
+  },
+  "inboxVoiceMessagePause": "Pause voice message",
+  "@inboxVoiceMessagePause": {
+    "description": "Screen-reader label of the button that pauses the voice message that is playing."
+  },
+  "inboxVoiceMessageLoading": "Loading voice message",
+  "@inboxVoiceMessageLoading": {
+    "description": "Screen-reader label shown in place of the play button while a voice message downloads."
+  },
+  "inboxVoiceMessagePosition": "Position in voice message",
+  "@inboxVoiceMessagePosition": {
+    "description": "Screen-reader label of the bar that shows, and moves, the playback position within a voice message."
+  },
+  "inboxVoiceMessagePositionValue": "{position} of {duration}",
+  "@inboxVoiceMessagePositionValue": {
+    "description": "What a screen reader announces as the playback position of a voice message: how far it has played, then its whole length, each as minutes and seconds such as 0:05.",
+    "placeholders": {
+      "position": {"type": "String", "example": "0:05"},
+      "duration": {"type": "String", "example": "0:12"}
+    }
+  },
+  "inboxVoiceMessageFailed": "Couldn't load this voice message. Tap play to try again.",
+  "@inboxVoiceMessageFailed": {
+    "description": "Shown under a voice message that could not be downloaded this time. The play button stays, and tapping it tries again."
+  },
+  "inboxVoiceMessageGone": "This voice message is no longer available.",
+  "@inboxVoiceMessageGone": {
+    "description": "Shown under a voice message whose sender deleted it, or that was removed with its conversation."
+  },
+  "inboxVoiceMessageUnplayable": "This voice message can't be played here.",
+  "@inboxVoiceMessageUnplayable": {
+    "description": "Shown under a voice message that failed its checks or is in an audio format this device cannot play. Trying again would not help."
+  },
   "inboxConversationCollabInvitePreview": "Collaborator invite",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."
@@ -5292,18 +5352,6 @@
       "displayName": {
         "type": "String",
         "example": "Alice"
-      }
-    }
-  },
-  "inboxGroupConversationTitle": "{name} and {count, plural, =1{{count} other} other{{count} others}}",
-  "@inboxGroupConversationTitle": {
-    "description": "Names a group DM thread that carries no NIP-17 `subject` tag, from the first other participant plus how many participants remain beyond them. Example: 'Alice and 2 others'. A room that DOES carry a subject renders that instead, untranslated, because a participant chose it.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
       }
     }
   },
@@ -7224,7 +7272,6 @@
     }
   },
   "videoRecorderToggleGridLabel": "Toggle grid",
-  "videoRecorderToggleGhostFrameLabel": "Toggle ghost frame",
   "videoRecorderSoundLockedHint": "Your clips are synced to this sound. Delete them to pick another one.",
   "@videoRecorderSoundLockedHint": {
     "description": "Snackbar when the capture sound chip is tapped after the first clip. Clips are recorded in sync with the picked sound, so it can only change once they are deleted."
@@ -7346,7 +7393,27 @@
   },
   "videoRecorderRailGhostFrameLabel": "Ghost frame",
   "@videoRecorderRailGhostFrameLabel": {
-    "description": "Short visible name of the control that overlays the last clip faintly on the viewfinder, shown next to its icon while the recorder's control rail is unfolded."
+    "description": "Short name of the ghost-frame control, which lays a frame faintly over the viewfinder: shown next to its icon while the recorder's control rail is unfolded, spoken as the control's name, and the title of the menu it opens."
+  },
+  "videoRecorderGhostFrameOff": "Off",
+  "@videoRecorderGhostFrameOff": {
+    "description": "Option in the recorder's ghost-frame menu that lays no frame over the viewfinder. Also what a screen reader announces as the ghost control's value while it is off."
+  },
+  "videoRecorderGhostFrameLastTake": "Last shot",
+  "@videoRecorderGhostFrameLastTake": {
+    "description": "Option in the recorder's ghost-frame menu that lays the end of the last recorded clip (or the last stop-motion still) faintly over the viewfinder. Also the ghost control's spoken value while it is picked."
+  },
+  "videoRecorderGhostFrameLastTakeDescription": "See where your last shot ended, and pick up right there.",
+  "@videoRecorderGhostFrameLastTakeDescription": {
+    "description": "Line under the 'Last shot' option in the recorder's ghost-frame menu: the overlay shows where the previous shot ended, so the next one can continue from that exact spot."
+  },
+  "videoRecorderGhostFrameLoopStart": "Loop start",
+  "@videoRecorderGhostFrameLoopStart": {
+    "description": "Option in the recorder's ghost-frame menu that lays the first frame of the video (or the first stop-motion still) faintly over the viewfinder. Also the ghost control's spoken value while it is picked."
+  },
+  "videoRecorderGhostFrameLoopStartDescription": "See your video's first frame, and end on it for a seamless loop.",
+  "@videoRecorderGhostFrameLoopStartDescription": {
+    "description": "Line under the 'Loop start' option in the recorder's ghost-frame menu: the overlay shows the video's first frame, so the last shot can end on it and the video loops without a jump."
   },
   "videoRecorderRailGridLabel": "Grid",
   "@videoRecorderRailGridLabel": {
@@ -7703,7 +7770,7 @@
   },
   "videoEditorEffectStrobe": "Strobe",
   "@videoEditorEffectStrobe": {
-    "description": "Name of a video effect: the picture flashes white twice a second, like a strobe light."
+    "description": "Name of a video effect: the picture flashes white, like a strobe light, as often as its tempo is set, up to eight times a second."
   },
   "videoEditorEffectNegativeFlash": "Negative Flash",
   "@videoEditorEffectNegativeFlash": {
@@ -8440,14 +8507,6 @@
   "videoEditorDropsShuffle": "Shuffle",
   "@videoEditorDropsShuffle": {
     "description": "Button in the Drops effect settings that gives the drops a new random arrangement and new paths."
-  },
-  "videoEditorEffectsFlashingReplaced": "One flashing effect at a time. Too much flashing can hurt people who are sensitive to it, so we swapped out the other one here.",
-  "@videoEditorEffectsFlashingReplaced": {
-    "description": "Snack bar after a flashing video effect (strobe, negative flash) replaced another flashing effect where the two overlapped on the timeline. Explains, without technical terms, that overlapping flashes can harm people with photosensitivity."
-  },
-  "videoEditorEffectsFlashingNotDuplicated": "One flashing effect at a time. Too much flashing can hurt people who are sensitive to it.",
-  "@videoEditorEffectsFlashingNotDuplicated": {
-    "description": "Snack bar when the user tries to duplicate a flashing video effect (strobe, negative flash): the copy would flash on top of the original, so it is not duplicated. Same reason as videoEditorEffectsFlashingReplaced."
   },
   "videoEditorEffectsTimeReplaced": "One Time effect or Datamosh at a time. Two together would look different once exported, so we swapped out the other one here.",
   "@videoEditorEffectsTimeReplaced": {
@@ -10360,10 +10419,6 @@
   "@videoEditorTransitionCube": {
     "description": "Transition option: the picture turns in 3D like the side of a cube, bringing the next clip in as the next side."
   },
-  "videoEditorTransitionFlashTooClose": "Within a second of another flash, so it plays as a dissolve here. Too much flashing can hurt people who are sensitive to it.",
-  "@videoEditorTransitionFlashTooClose": {
-    "description": "Hint under the transition options when the 'Flash' or 'Light leak' transition is picked but is less than a second from another such transition, so the video shows a plain dissolve there instead. Keep the second sentence consistent with videoEditorEffectsFlashingNotDuplicated."
-  },
   "videoEditorTransitionButtonSemanticLabel": "Edit transition",
   "@videoEditorTransitionButtonSemanticLabel": {
     "description": "Accessibility label for the button between two clips that opens the transition picker."
@@ -11854,7 +11909,7 @@
   "videoMetadataContentWarningSelectAllThatApply": "Select all that apply",
   "videoMetadataContentWarningRequiredByEffect": "Stays on: your video has a flashing effect",
   "@videoMetadataContentWarningRequiredByEffect": {
-    "description": "Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) from the editor."
+    "description": "Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) or a flash transition from the editor."
   },
   "videoMetadataContentWarningRequiredByFlashing": "Stays on: your video flashes rapidly",
   "@videoMetadataContentWarningRequiredByFlashing": {
@@ -15294,6 +15349,14 @@
   "inboxActionLeaveGroup": "Leave group",
   "@inboxActionLeaveGroup": {
     "description": "Long-press action on a GROUP conversation in the inbox, in place of 'Remove conversation'. Leaves the group on this device only: it leaves the inbox, and the others' new messages do not bring it back until the user writes in it again. Nothing is sent to the other members."
+  },
+  "inboxGroupMemberNamesSeparator": ", ",
+  "@inboxGroupMemberNamesSeparator": {
+    "description": "Goes between the members' names in an untitled group conversation's title, which lists them: 'Alice, Bob, Carol'. Use the separator this language puts between items of a list, including any space after it. A group that carries a NIP-17 subject shows that instead."
+  },
+  "inboxGroupMembers": "Group members",
+  "@inboxGroupMembers": {
+    "description": "Title of the screen that lists the people in a group conversation, and the row in a group conversation's options menu that opens it."
   },
   "inboxLeaveGroupConfirmTitle": "Leave group?",
   "@inboxLeaveGroupConfirmTitle": {

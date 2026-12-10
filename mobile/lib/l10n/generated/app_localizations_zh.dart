@@ -3499,6 +3499,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authSignInDifferentAccount => '使用已有账号登录';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      '此密钥已关联到一个 Divine 账号。使用你的邮箱登录以恢复账号。';
+
+  @override
   String get authUseAnotherAccount => '使用其他账号';
 
   @override
@@ -6324,6 +6328,47 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inboxSharedVideoPreview => '分享了一个视频';
 
   @override
+  String get inboxFilePreviewFile => '发送了一个文件';
+
+  @override
+  String get inboxFilePreviewPhoto => '发送了一张照片';
+
+  @override
+  String get inboxFilePreviewVideo => '发送了一个视频';
+
+  @override
+  String get inboxFilePreviewAudio => '发送了一条音频消息';
+
+  @override
+  String get inboxVoiceMessageLabel => '语音消息';
+
+  @override
+  String get inboxVoiceMessagePlay => '播放语音消息';
+
+  @override
+  String get inboxVoiceMessagePause => '暂停语音消息';
+
+  @override
+  String get inboxVoiceMessageLoading => '正在加载语音消息';
+
+  @override
+  String get inboxVoiceMessagePosition => '语音消息播放位置';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position / $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed => '无法加载这条语音消息。点按播放重试。';
+
+  @override
+  String get inboxVoiceMessageGone => '这条语音消息已不可用。';
+
+  @override
+  String get inboxVoiceMessageUnplayable => '这条语音消息无法在此播放。';
+
+  @override
   String get inboxConversationCollabInvitePreview => '合作邀请';
 
   @override
@@ -6569,16 +6614,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return '未读，与 $displayName 的会话';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 人',
-    );
-    return '$name 和其他 $_temp0';
   }
 
   @override
@@ -8968,9 +9003,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderToggleGridLabel => '切换网格';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => '切换洋葱皮';
-
-  @override
   String get videoRecorderSoundLockedHint => '你的片段已与这个声音同步。删除片段即可选择其他声音。';
 
   @override
@@ -9090,6 +9122,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => '洋葱皮';
+
+  @override
+  String get videoRecorderGhostFrameOff => '关闭';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => '上一个镜头';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      '查看上一个镜头结束的位置，从那里接着拍。';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => '循环起点';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      '查看视频的第一帧，在这一帧结束，循环就能无缝衔接。';
 
   @override
   String get videoRecorderRailGridLabel => '网格';
@@ -9941,14 +9990,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => '随机排列';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      '一次只能用一个闪烁效果。闪烁太多可能会伤害对闪光敏感的人，所以我们在这里替换了另一个。';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      '一次只能用一个闪烁效果。闪烁太多可能会伤害对闪光敏感的人。';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -11785,10 +11826,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => '立方体';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      '与另一个闪光相隔不到一秒，所以这里会以叠化播放。闪烁太多可能会伤害对闪光敏感的人。';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => '编辑转场';
@@ -16566,6 +16603,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => '退出群聊';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => '、';
+
+  @override
+  String get inboxGroupMembers => '群成员';
 
   @override
   String get inboxLeaveGroupConfirmTitle => '退出群聊？';

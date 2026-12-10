@@ -3644,6 +3644,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get authSignInDifferentAccount => 'በተለየ መለያ ይግቡ';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'ይህ ቁልፍ አስቀድሞ ከDivine መለያ ጋር ተገናኝቷል። መለያውን ለመመለስ በኢሜይልዎ ይግቡ።';
+
+  @override
   String get authUseAnotherAccount => 'ሌላ መለያ ተጠቀም';
 
   @override
@@ -6564,6 +6568,48 @@ class AppLocalizationsAm extends AppLocalizations {
   String get inboxSharedVideoPreview => 'ቪዲዮ አጋርቷል';
 
   @override
+  String get inboxFilePreviewFile => 'ፋይል ተልኳል';
+
+  @override
+  String get inboxFilePreviewPhoto => 'ፎቶ ተልኳል';
+
+  @override
+  String get inboxFilePreviewVideo => 'ቪዲዮ ተልኳል';
+
+  @override
+  String get inboxFilePreviewAudio => 'የድምፅ መልእክት ተልኳል';
+
+  @override
+  String get inboxVoiceMessageLabel => 'የድምፅ መልእክት';
+
+  @override
+  String get inboxVoiceMessagePlay => 'የድምፅ መልእክቱን አጫውት';
+
+  @override
+  String get inboxVoiceMessagePause => 'የድምፅ መልእክቱን ለአፍታ አቁም';
+
+  @override
+  String get inboxVoiceMessageLoading => 'የድምፅ መልእክት በመጫን ላይ';
+
+  @override
+  String get inboxVoiceMessagePosition => 'በድምፅ መልእክቱ ውስጥ ያለ ቦታ';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position ከ$duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'ይህን የድምፅ መልእክት መጫን አልተቻለም። እንደገና ለመሞከር አጫውትን ይንኩ።';
+
+  @override
+  String get inboxVoiceMessageGone => 'ይህ የድምፅ መልእክት ከአሁን በኋላ አይገኝም።';
+
+  @override
+  String get inboxVoiceMessageUnplayable => 'ይህ የድምፅ መልእክት እዚህ ሊጫወት አይችልም።';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'የተባባሪ ግብዣ';
 
   @override
@@ -6812,17 +6858,6 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String inboxConversationTileLabelUnread(String displayName) {
     return 'ያልተነበበ፣ የ$displayName ውይይት';
-  }
-
-  @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count ሌሎች',
-      one: '$count ሌላ',
-    );
-    return '$name እና $_temp0';
   }
 
   @override
@@ -9300,9 +9335,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'ፍርግርግ ቀያይር';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'የGhost ፍሬም ሁኔታ ቀይር';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'ክሊፖችዎ ከዚህ ድምፅ ጋር ተመሳስለዋል። ሌላ ድምፅ ለመምረጥ ክሊፖቹን ይሰርዙ።';
 
@@ -9427,6 +9459,23 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Ghost ፍሬም';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'ጠፍቷል';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'የመጨረሻ ቀረጻ';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'የመጨረሻው ቀረጻ የት እንዳበቃ ያሳያል፤ ከዚያው ለመቀጠል።';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'የሉፕ መጀመሪያ';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'የቪዲዮውን የመጀመሪያ ፍሬም ያሳያል፤ እዚያ ላይ በመጨረስ ሉፑ ያለ ክፍተት ይቀጥላል።';
 
   @override
   String get videoRecorderRailGridLabel => 'ፍርግርግ';
@@ -10292,14 +10341,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'አደባልቅ';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'አንድ ብልጭ ድርግም የሚል ኢፌክት በአንድ ጊዜ። ብዙ ብልጭታ ለሚነኩ ሰዎች ሊጎዳ ይችላል፣ ስለዚህ ሌላውን እዚህ ተክተነዋል።';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'አንድ ብልጭ ድርግም የሚል ኢፌክት በአንድ ጊዜ። ብዙ ብልጭታ ለሚነኩ ሰዎች ሊጎዳ ይችላል።';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12201,10 +12242,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'ኩብ';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'ከሌላ ብልጭታ አንድ ሰከንድ ውስጥ ስለሆነ እዚህ እንደ መሟሟት ይጫወታል። ብዙ ብልጭታ ለሚነኩ ሰዎች ሊጎዳ ይችላል።';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'ሽግግርን አርትዕ';
@@ -17177,6 +17214,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'ከቡድኑ መውጣት';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'የቡድን አባላት';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'ከቡድኑ ይውጡ?';

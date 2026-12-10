@@ -12,6 +12,8 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/follow_list_search/follow_list_search_bloc.dart';
 import 'package:profile_repository/profile_repository.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
 class _Errors extends BlocObserver {
   final captured = <Object>[];
   @override
@@ -59,6 +61,13 @@ UserProfile _profile({
   );
 }
 
+/// Nothing is cached on this device, so every name comes from the network.
+void _stubEmptyCache(_MockProfileRepository repository) {
+  when(
+    () => repository.getCachedProfiles(pubkeys: any(named: 'pubkeys')),
+  ).thenAnswer((_) async => const <UserProfile>[]);
+}
+
 void main() {
   setUpAll(() {
     registerFallbackValue(FollowListKind.followers);
@@ -71,7 +80,8 @@ void main() {
     setUp(() {
       profileRepository = _MockProfileRepository();
       followRepository = _MockFollowRepository();
-      // Default: the API answers nothing, so every assertion below is about
+      _stubEmptyCache(profileRepository);
+      // Default: the API cannot answer, so every assertion below is about
       // on-device matching unless it stubs this differently.
       when(
         () => followRepository.searchFollowList(
@@ -79,7 +89,7 @@ void main() {
           query: any(named: 'query'),
           kind: any(named: 'kind'),
         ),
-      ).thenAnswer((_) async => const <String>{});
+      ).thenAnswer((_) async => null);
       when(
         () => profileRepository.fetchBatchProfiles(
           pubkeys: any(named: 'pubkeys'),
@@ -375,7 +385,7 @@ void main() {
               query: 'ali',
               kind: FollowListKind.followers,
             ),
-          ).thenAnswer((_) async => const {_alicePubkey});
+          ).thenAnswer((_) async => const [_alicePubkey]);
 
           final bloc = createBloc();
           bloc.add(const FollowListSearchQueryChanged('ali', _allPubkeys));
@@ -392,18 +402,18 @@ void main() {
     );
 
     test(
-      'unions API matches with on-device matches',
+      'lists the API matches first, then the ones only this device knows',
       () {
         fakeAsync((clock) {
-          // The API knows Carol but not Bob; on-device only knows Bob's name.
+          // The API knows Carol but not Bob; this device has Bob's name.
           when(
-            () => profileRepository.fetchBatchProfiles(
+            () => profileRepository.getCachedProfiles(
               pubkeys: any(named: 'pubkeys'),
             ),
           ).thenAnswer(
-            (_) async => {
-              _bobPubkey: _profile(pubkey: _bobPubkey, displayName: 'Zeta Bob'),
-            },
+            (_) async => [
+              _profile(pubkey: _bobPubkey, displayName: 'Zeta Bob'),
+            ],
           );
           when(
             () => followRepository.searchFollowList(
@@ -411,7 +421,7 @@ void main() {
               query: 'zeta',
               kind: FollowListKind.followers,
             ),
-          ).thenAnswer((_) async => const {_carolPubkey});
+          ).thenAnswer((_) async => const [_carolPubkey]);
 
           final bloc = createBloc();
           bloc.add(const FollowListSearchQueryChanged('zeta', _allPubkeys));
@@ -420,8 +430,8 @@ void main() {
           clock.flushMicrotasks();
 
           expect(bloc.state.visibleFrom(_allPubkeys), [
-            _bobPubkey,
             _carolPubkey,
+            _bobPubkey,
           ]);
 
           unawaited(bloc.close());
@@ -445,7 +455,7 @@ void main() {
               query: 'ali',
               kind: FollowListKind.followers,
             ),
-          ).thenAnswer((_) async => const {_alicePubkey});
+          ).thenAnswer((_) async => const [_alicePubkey]);
 
           final bloc = createBloc();
 
@@ -575,7 +585,7 @@ void main() {
           clock.elapse(_pastDebounce);
           clock.flushMicrotasks();
 
-          expect(bloc.state.searchTerms[_alicePubkey], contains('alice'));
+          expect(bloc.state.searchTerms[_alicePubkey]?.name, 'alice');
           expect(bloc.state.visibleFrom(_allPubkeys), [_alicePubkey]);
           verify(
             () => profileRepository.fetchBatchProfiles(
@@ -610,10 +620,11 @@ void main() {
           bloc.add(const FollowListSearchQueryChanged('ali', _allPubkeys));
           clock.elapse(_pastDebounce);
           clock.flushMicrotasks();
-          expect(bloc.state.searchTerms[_alicePubkey], contains('zed'));
+          expect(bloc.state.searchTerms[_alicePubkey]?.name, 'zed');
           expect(bloc.state.visibleFrom(_allPubkeys), isEmpty);
 
           final replacement = _MockProfileRepository();
+          _stubEmptyCache(replacement);
           when(
             () =>
                 replacement.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')),
@@ -681,6 +692,7 @@ void main() {
           expect(secondOldFetchStarted.isCompleted, isTrue);
 
           final replacement = _MockProfileRepository();
+          _stubEmptyCache(replacement);
           when(
             () =>
                 replacement.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')),
@@ -703,7 +715,7 @@ void main() {
           clock.elapse(_pastDebounce);
           clock.flushMicrotasks();
 
-          expect(bloc.state.searchTerms[_alicePubkey], equals('alice'));
+          expect(bloc.state.searchTerms[_alicePubkey]?.name, 'alice');
           expect(bloc.state.searchTerms, isNot(contains(stalePubkey)));
 
           unawaited(bloc.close());
@@ -728,7 +740,7 @@ void main() {
               query: 'ali',
               kind: FollowListKind.followers,
             ),
-          ).thenAnswer((_) async => const {_alicePubkey});
+          ).thenAnswer((_) async => const [_alicePubkey]);
 
           final coldStart = FollowListSearchBloc(
             followRepository: followRepository,
@@ -781,6 +793,421 @@ void main() {
 
           expect(bloc.state.isActive, isFalse);
           expect(bloc.state.visibleFrom(_allPubkeys), _allPubkeys);
+
+          unawaited(bloc.close());
+          clock.flushMicrotasks();
+        });
+      },
+    );
+
+    test(
+      'keeps a row already shown in place when a later name matches',
+      () {
+        fakeAsync((clock) {
+          final listFirst = testPubkeyFromSeed(1);
+          final listSecond = testPubkeyFromSeed(2);
+          final pubkeys = [listFirst, listSecond];
+          // The second row's name is on this device; the first row's has to
+          // come from the network.
+          when(
+            () => profileRepository.getCachedProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          ).thenAnswer(
+            (_) async => [
+              _profile(pubkey: listSecond, displayName: 'Quinzel B'),
+            ],
+          );
+          final network = Completer<Map<String, UserProfile>>();
+          when(
+            () => profileRepository.fetchBatchProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          ).thenAnswer((_) => network.future);
+
+          final bloc = createBloc();
+          bloc.add(FollowListSearchQueryChanged('quinzel', pubkeys));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+          expect(bloc.state.visibleFrom(pubkeys), [listSecond]);
+
+          network.complete({
+            listFirst: _profile(pubkey: listFirst, displayName: 'Quinzel A'),
+          });
+          clock.flushMicrotasks();
+
+          // Inserting the late match above it would push down the row the
+          // user is already looking at.
+          expect(bloc.state.visibleFrom(pubkeys), [listSecond, listFirst]);
+
+          unawaited(bloc.close());
+          clock.flushMicrotasks();
+        });
+      },
+    );
+
+    test(
+      'keeps the whole list until the API answers, then shows its order',
+      () {
+        fakeAsync((clock) {
+          final listFirst = testPubkeyFromSeed(1);
+          final listSecond = testPubkeyFromSeed(2);
+          final pubkeys = [listFirst, listSecond];
+          final api = Completer<List<String>>();
+          when(
+            () => followRepository.searchFollowList(
+              pubkey: _subjectPubkey,
+              query: 'quinzel',
+              kind: FollowListKind.followers,
+            ),
+          ).thenAnswer((_) => api.future);
+
+          final bloc = createBloc();
+          bloc.add(FollowListSearchQueryChanged('quinzel', pubkeys));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+          expect(bloc.state.visibleFrom(pubkeys), pubkeys);
+          expect(bloc.state.isSearching, isTrue);
+
+          api.complete([listSecond, listFirst]);
+          clock.flushMicrotasks();
+
+          expect(bloc.state.visibleFrom(pubkeys), [listSecond, listFirst]);
+          expect(bloc.state.isSearching, isFalse);
+
+          unawaited(bloc.close());
+          clock.flushMicrotasks();
+        });
+      },
+    );
+
+    test(
+      'starts a new query over in list order',
+      () {
+        fakeAsync((clock) {
+          final listFirst = testPubkeyFromSeed(1);
+          final listSecond = testPubkeyFromSeed(2);
+          final pubkeys = [listFirst, listSecond];
+          when(
+            () => profileRepository.getCachedProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          ).thenAnswer(
+            (_) async => [
+              _profile(pubkey: listSecond, displayName: 'Quinzel B'),
+            ],
+          );
+          when(
+            () => profileRepository.fetchBatchProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          ).thenAnswer(
+            (_) async => {
+              listFirst: _profile(pubkey: listFirst, displayName: 'Quinzel A'),
+            },
+          );
+
+          final bloc = createBloc();
+          bloc.add(FollowListSearchQueryChanged('quinzel', pubkeys));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+          expect(bloc.state.visibleFrom(pubkeys), [listSecond, listFirst]);
+
+          bloc.add(FollowListSearchQueryChanged('quinz', pubkeys));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+
+          expect(bloc.state.visibleFrom(pubkeys), [listFirst, listSecond]);
+
+          unawaited(bloc.close());
+          clock.flushMicrotasks();
+        });
+      },
+    );
+
+    test(
+      'waits for names from the network when the API cannot answer',
+      () {
+        fakeAsync((clock) {
+          final network = Completer<Map<String, UserProfile>>();
+          when(
+            () => profileRepository.fetchBatchProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          ).thenAnswer((_) => network.future);
+          final api = Completer<List<String>?>();
+          when(
+            () => followRepository.searchFollowList(
+              pubkey: any(named: 'pubkey'),
+              query: any(named: 'query'),
+              kind: any(named: 'kind'),
+            ),
+          ).thenAnswer((_) => api.future);
+
+          final bloc = createBloc();
+          bloc.add(const FollowListSearchQueryChanged('zzz', _allPubkeys));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+          expect(bloc.state.isSearching, isTrue);
+
+          api.complete(null);
+          clock.flushMicrotasks();
+          expect(bloc.state.remoteSearch, FollowListRemoteSearch.none);
+          expect(bloc.state.isSearching, isTrue);
+
+          network.complete(const {});
+          clock.flushMicrotasks();
+          expect(bloc.state.isSearching, isFalse);
+
+          unawaited(bloc.close());
+          clock.flushMicrotasks();
+        });
+      },
+    );
+
+    test(
+      'requests no names from the network once the API has answered',
+      () {
+        fakeAsync((clock) {
+          final api = Completer<List<String>?>();
+          when(
+            () => followRepository.searchFollowList(
+              pubkey: any(named: 'pubkey'),
+              query: any(named: 'query'),
+              kind: any(named: 'kind'),
+            ),
+          ).thenAnswer((_) => api.future);
+
+          final bloc = createBloc();
+          bloc.add(const FollowListSearchQueryChanged('zzz', _allPubkeys));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+          expect(bloc.state.isSearching, isTrue);
+
+          api.complete(const []);
+          clock.flushMicrotasks();
+
+          expect(bloc.state.nameLookup, FollowListNameLookup.done);
+          expect(bloc.state.isSearching, isFalse);
+          verifyNever(
+            () => profileRepository.fetchBatchProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          );
+
+          unawaited(bloc.close());
+          clock.flushMicrotasks();
+        });
+      },
+    );
+
+    test(
+      'still reads the names cached on this device after the API answered',
+      () {
+        fakeAsync((clock) {
+          final cache = Completer<List<UserProfile>>();
+          when(
+            () => profileRepository.getCachedProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          ).thenAnswer((_) => cache.future);
+          when(
+            () => followRepository.searchFollowList(
+              pubkey: any(named: 'pubkey'),
+              query: any(named: 'query'),
+              kind: any(named: 'kind'),
+            ),
+          ).thenAnswer((_) async => const []);
+
+          final bloc = createBloc();
+          bloc.add(const FollowListSearchQueryChanged('zzz', _allPubkeys));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+
+          expect(bloc.state.remoteSearch, FollowListRemoteSearch.answered);
+          expect(bloc.state.isSearching, isTrue);
+
+          cache.complete(const []);
+          clock.flushMicrotasks();
+          expect(bloc.state.isSearching, isFalse);
+
+          unawaited(bloc.close());
+          clock.flushMicrotasks();
+        });
+      },
+    );
+
+    test(
+      'does not wait again on names that did not come back the first time',
+      () {
+        fakeAsync((clock) {
+          var calls = 0;
+          final retry = Completer<Map<String, UserProfile>>();
+          when(
+            () => profileRepository.fetchBatchProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          ).thenAnswer((_) {
+            if (calls++ == 0) {
+              return Future.value(const <String, UserProfile>{});
+            }
+            return retry.future;
+          });
+          // Without an API answer, only the name lookups decide when the
+          // search is over.
+          when(
+            () => followRepository.searchFollowList(
+              pubkey: any(named: 'pubkey'),
+              query: any(named: 'query'),
+              kind: any(named: 'kind'),
+            ),
+          ).thenAnswer((_) async => null);
+
+          final bloc = createBloc();
+          bloc.add(const FollowListSearchQueryChanged('zzz', _allPubkeys));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+          expect(bloc.state.query, 'zzz');
+          expect(bloc.state.isSearching, isFalse);
+
+          bloc.add(const FollowListSearchQueryChanged('zzzz', _allPubkeys));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+
+          // The names are requested again, but the answer does not wait on
+          // accounts that publish no profile.
+          expect(calls, 2);
+          expect(bloc.state.query, 'zzzz');
+          expect(bloc.state.isSearching, isFalse);
+
+          retry.complete(const {});
+          unawaited(bloc.close());
+          clock.flushMicrotasks();
+        });
+      },
+    );
+
+    test(
+      'lists the strongest matches first, then in list order',
+      () {
+        fakeAsync((clock) {
+          final wordPrefix = testPubkeyFromSeed(1);
+          final handleOnly = testPubkeyFromSeed(2);
+          final nameContains = testPubkeyFromSeed(3);
+          final namePrefix = testPubkeyFromSeed(4);
+          final pubkeys = [wordPrefix, handleOnly, nameContains, namePrefix];
+          when(
+            () => profileRepository.getCachedProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          ).thenAnswer(
+            (_) async => [
+              _profile(pubkey: wordPrefix, displayName: 'Zakone divine'),
+              _profile(
+                pubkey: handleOnly,
+                displayName: 'Fan',
+                nip05: '_@divinefan.divine.video',
+              ),
+              _profile(pubkey: nameContains, displayName: 'Thedivineone'),
+              _profile(pubkey: namePrefix, displayName: 'Divine HQ'),
+            ],
+          );
+
+          final bloc = createBloc();
+          bloc.add(FollowListSearchQueryChanged('divine', pubkeys));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+
+          expect(bloc.state.visibleFrom(pubkeys), [
+            namePrefix,
+            wordPrefix,
+            nameContains,
+            handleOnly,
+          ]);
+
+          unawaited(bloc.close());
+          clock.flushMicrotasks();
+        });
+      },
+    );
+
+    test(
+      'shows an API match even when the name on this device does not match',
+      () {
+        fakeAsync((clock) {
+          // The profile was renamed since this device cached it.
+          final renamed = testPubkeyFromSeed(1);
+          when(
+            () => profileRepository.getCachedProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          ).thenAnswer(
+            (_) async => [_profile(pubkey: renamed, displayName: 'Old name')],
+          );
+          when(
+            () => followRepository.searchFollowList(
+              pubkey: _subjectPubkey,
+              query: 'quinzel',
+              kind: FollowListKind.followers,
+            ),
+          ).thenAnswer((_) async => [renamed]);
+
+          final bloc = createBloc();
+          bloc.add(FollowListSearchQueryChanged('quinzel', [renamed]));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+
+          expect(bloc.state.visibleFrom([renamed]), [renamed]);
+
+          unawaited(bloc.close());
+          clock.flushMicrotasks();
+        });
+      },
+    );
+
+    test(
+      'keeps the last results on screen until the next query is ready',
+      () {
+        fakeAsync((clock) {
+          final listFirst = testPubkeyFromSeed(1);
+          final listSecond = testPubkeyFromSeed(2);
+          final pubkeys = [listFirst, listSecond];
+          when(
+            () => profileRepository.getCachedProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          ).thenAnswer(
+            (_) async => [
+              _profile(pubkey: listFirst, displayName: 'Quinzel A'),
+              _profile(pubkey: listSecond, displayName: 'Quinzel B'),
+            ],
+          );
+          final api = Completer<List<String>?>();
+          when(
+            () => followRepository.searchFollowList(
+              pubkey: _subjectPubkey,
+              query: 'quinzel b',
+              kind: FollowListKind.followers,
+            ),
+          ).thenAnswer((_) => api.future);
+
+          final bloc = createBloc();
+          bloc.add(FollowListSearchQueryChanged('quinzel', pubkeys));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+          expect(bloc.state.visibleFrom(pubkeys), pubkeys);
+          expect(bloc.state.isSearching, isFalse);
+
+          bloc.add(FollowListSearchQueryChanged('quinzel b', pubkeys));
+          clock.elapse(_pastDebounce);
+          clock.flushMicrotasks();
+          expect(bloc.state.isSearching, isTrue);
+          expect(bloc.state.visibleFrom(pubkeys), pubkeys);
+
+          api.complete(const []);
+          clock.flushMicrotasks();
+
+          expect(bloc.state.visibleFrom(pubkeys), [listSecond]);
 
           unawaited(bloc.close());
           clock.flushMicrotasks();

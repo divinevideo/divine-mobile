@@ -190,8 +190,8 @@ void main() {
         expect(find.text(l10n.videoEditorEffectsOnBeatNoSound), findsOneWidget);
       });
 
-      testWidgets('uses fixed negative hits on the beat and restores length '
-          'when it is turned off', (tester) async {
+      testWidgets('hides the length of a negative flash on the beat and keeps '
+          'it for when the beat is turned off', (tester) async {
         await pumpPanel(
           tester,
           const EditorEffectType.builtIn(VideoEffectType.negativeFlash),

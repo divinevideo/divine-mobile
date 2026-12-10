@@ -1367,4 +1367,129 @@ void main() {
       },
     );
   });
+
+  group('REST author fallback identity', () {
+    testWidgets(
+      'displays REST authorName and authorAvatar without skeletonizing while '
+      'the profile has not resolved',
+      (tester) async {
+        final mocks = buildMocks();
+        final comment = CommentBuilder()
+            .withAuthorPubkey(_testHexPubkey)
+            .withRootEventId(_testRootEventId)
+            .withRootAuthorPubkey(_testRootAuthorPubkey)
+            .withContent('Hello world')
+            .build()
+            .copyWith(
+              authorName: 'Rest Display Name',
+              authorAvatar: 'https://example.com/rest-avatar.jpg',
+            );
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            comment.content,
+            composerBloc: mocks.composer,
+            reactionsBloc: mocks.reactions,
+            comment: comment,
+            overrides: [
+              _signedOutSession,
+              userProfileReactiveProvider(
+                _testHexPubkey,
+              ).overrideWith((ref) => const Stream<UserProfile?>.empty()),
+            ],
+          ),
+        );
+
+        final skeletonizer = tester.widget<IdentitySkeletonizer>(
+          find.byType(IdentitySkeletonizer),
+        );
+        expect(skeletonizer.isLoading, isFalse);
+        expect(find.text('Rest Display Name'), findsOneWidget);
+
+        final avatar = tester.widget<UserAvatar>(find.byType(UserAvatar));
+        expect(avatar.imageUrl, equals('https://example.com/rest-avatar.jpg'));
+      },
+    );
+    testWidgets('resolved profile without picture replaces REST avatar', (
+      tester,
+    ) async {
+      final mocks = buildMocks();
+      final comment = CommentBuilder()
+          .withAuthorPubkey(_testHexPubkey)
+          .withRootEventId(_testRootEventId)
+          .withRootAuthorPubkey(_testRootAuthorPubkey)
+          .withContent('Hello')
+          .build()
+          .copyWith(
+            authorName: 'Old Name',
+            authorAvatar: 'https://example.com/removed-avatar.jpg',
+          );
+      final profile = UserProfile(
+        pubkey: _testHexPubkey,
+        displayName: 'Current Name',
+        rawData: const {},
+        createdAt: DateTime.utc(2026, 12, 10),
+        eventId: 'e' * 64,
+      );
+      await tester.pumpWidget(
+        buildTestWidget(
+          comment.content,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+          comment: comment,
+          overrides: [
+            _signedOutSession,
+            userProfileReactiveProvider(_testHexPubkey)
+                .overrideWith((ref) => Stream.value(profile)),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Current Name'), findsOneWidget);
+      expect(
+        tester.widget<UserAvatar>(find.byType(UserAvatar)).imageUrl,
+        isNull,
+        reason: 'A loaded newer profile with no picture means the author removed it',
+      );
+    });
+    testWidgets('REST fallback names use existing display sanitization', (
+      tester,
+    ) async {
+      final mocks = buildMocks();
+      const rawName = 'A\u0301\u0302\u0303\u0304';
+      final comment = CommentBuilder()
+          .withAuthorPubkey(_testHexPubkey)
+          .withRootEventId(_testRootEventId)
+          .withRootAuthorPubkey(_testRootAuthorPubkey)
+          .withContent('Hello')
+          .build()
+          .copyWith(authorName: rawName);
+      await tester.pumpWidget(
+        buildTestWidget(
+          comment.content,
+          composerBloc: mocks.composer,
+          reactionsBloc: mocks.reactions,
+          comment: comment,
+          overrides: [
+            _signedOutSession,
+            userProfileReactiveProvider(_testHexPubkey)
+                .overrideWith((ref) => const Stream<UserProfile?>.empty()),
+          ],
+        ),
+      );
+      final safeName = UserProfile.sanitizeDisplayName(rawName);
+      expect(find.text(safeName), findsOneWidget);
+      final label = lookupAppLocalizations(const Locale('en'))
+          .commentAuthorAvatarSemanticLabel(safeName);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label == label &&
+              widget.properties.button == true,
+        ),
+        findsNWidgets(2),
+      );
+    });
+  });
 }

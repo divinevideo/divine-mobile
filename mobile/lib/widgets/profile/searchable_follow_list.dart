@@ -47,11 +47,19 @@ class SearchableFollowList extends StatefulWidget {
 class _SearchableFollowListState extends State<SearchableFollowList> {
   final _controller = TextEditingController();
   late List<String> _visiblePubkeys;
+  late Map<String, int> _indexByPubkey;
 
   @override
   void initState() {
     super.initState();
-    _visiblePubkeys = widget.pubkeys;
+    _setVisiblePubkeys(widget.pubkeys);
+  }
+
+  void _setVisiblePubkeys(List<String> pubkeys) {
+    _visiblePubkeys = pubkeys;
+    _indexByPubkey = {
+      for (var i = 0; i < pubkeys.length; i++) pubkeys[i]: i,
+    };
   }
 
   @override
@@ -61,8 +69,8 @@ class _SearchableFollowListState extends State<SearchableFollowList> {
     // names for the list it was handed with the query, so without this the new
     // rows could only ever match their generated fallback name.
     if (!listEquals(oldWidget.pubkeys, widget.pubkeys)) {
-      _visiblePubkeys = context.read<FollowListSearchBloc>().state.visibleFrom(
-        widget.pubkeys,
+      _setVisiblePubkeys(
+        context.read<FollowListSearchBloc>().state.visibleFrom(widget.pubkeys),
       );
       if (_controller.text.isNotEmpty) {
         _onQueryChanged(_controller.text);
@@ -85,17 +93,25 @@ class _SearchableFollowListState extends State<SearchableFollowList> {
   void _syncVisiblePubkeys(FollowListSearchState state) {
     final visible = state.visibleFrom(widget.pubkeys);
     if (listEquals(visible, _visiblePubkeys)) return;
-    setState(() {
-      _visiblePubkeys = visible;
-    });
-    if (state.query.isNotEmpty && visible.isEmpty) {
-      announceDetached(
-        context,
-        context.l10n.searchNoResultsFound(state.query),
-        description: 'announce empty follow search',
-        logName: 'SearchableFollowList',
-      );
-    }
+    setState(() => _setVisiblePubkeys(visible));
+  }
+
+  /// Whether [state] puts the no-results copy on screen.
+  ///
+  /// Only a finished search may say so: while names or the API's answer are
+  /// still loading, an empty list is not an answer yet.
+  bool _showsNoMatches(FollowListSearchState state) =>
+      state.isActive &&
+      !state.isSearching &&
+      state.visibleFrom(widget.pubkeys).isEmpty;
+
+  void _announceNoMatches(FollowListSearchState state) {
+    announceDetached(
+      context,
+      context.l10n.searchNoResultsFound(state.query),
+      description: 'announce empty follow search',
+      logName: 'SearchableFollowList',
+    );
   }
 
   @override
@@ -118,28 +134,70 @@ class _SearchableFollowListState extends State<SearchableFollowList> {
           ),
         ),
         Expanded(
-          child: BlocConsumer<FollowListSearchBloc, FollowListSearchState>(
-            listener: (context, state) => _syncVisiblePubkeys(state),
-            builder: (context, state) {
-              return RefreshIndicator(
-                color: VineTheme.onPrimary,
-                backgroundColor: VineTheme.vineGreen,
-                onRefresh: widget.onRefresh,
-                // Wraps the no-match case too: a stale list is exactly when a
-                // user reaches for pull-to-refresh, and losing the gesture
-                // there would strand them until they clear the field.
-                child: _visiblePubkeys.isEmpty
-                    ? _NoMatches(query: state.query)
-                    : ListView.builder(
-                        itemCount: _visiblePubkeys.length,
-                        itemBuilder: (context, index) => widget.itemBuilder(
-                          context,
-                          _visiblePubkeys[index],
-                          index,
-                        ),
-                      ),
-              );
-            },
+          child: Stack(
+            children: [
+              BlocListener<FollowListSearchBloc, FollowListSearchState>(
+                listenWhen: (previous, current) =>
+                    !_showsNoMatches(previous) && _showsNoMatches(current),
+                listener: (context, state) => _announceNoMatches(state),
+                child: BlocConsumer<FollowListSearchBloc, FollowListSearchState>(
+                  listener: (context, state) => _syncVisiblePubkeys(state),
+                  builder: (context, state) {
+                    return RefreshIndicator(
+                      color: VineTheme.onPrimary,
+                      backgroundColor: VineTheme.vineGreen,
+                      onRefresh: widget.onRefresh,
+                      // Wraps the empty cases too: a stale list is exactly when
+                      // a user reaches for pull-to-refresh, and losing the
+                      // gesture there would strand them until they clear the
+                      // field.
+                      child: _visiblePubkeys.isNotEmpty
+                          ? ListView.builder(
+                              itemCount: _visiblePubkeys.length,
+                              // Keyed by pubkey so a row that moves keeps its
+                              // element, and with it the profile it has loaded.
+                              findChildIndexCallback: (key) =>
+                                  key is ValueKey<String>
+                                  ? _indexByPubkey[key.value]
+                                  : null,
+                              itemBuilder: (context, index) {
+                                final pubkey = _visiblePubkeys[index];
+                                return KeyedSubtree(
+                                  key: ValueKey(pubkey),
+                                  child: widget.itemBuilder(
+                                    context,
+                                    pubkey,
+                                    index,
+                                  ),
+                                );
+                              },
+                            )
+                          : _EmptyResults(
+                              // The bar along the top already shows a running
+                              // search.
+                              child: state.isSearching
+                                  ? null
+                                  : Text(
+                                      context.l10n.searchNoResultsFound(
+                                        state.query,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      style: VineTheme.bodyMediumFont(
+                                        color: context.vineColors.secondaryText,
+                                      ),
+                                    ),
+                            ),
+                    );
+                  },
+                ),
+              ),
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: _SearchProgress(),
+              ),
+            ],
           ),
         ),
       ],
@@ -147,10 +205,35 @@ class _SearchableFollowListState extends State<SearchableFollowList> {
   }
 }
 
-class _NoMatches extends StatelessWidget {
-  const _NoMatches({required this.query});
+/// A thin bar along the top of the list while a search is still running.
+///
+/// Drawn over the list rather than above it, so the rows do not shift when it
+/// appears.
+class _SearchProgress extends StatelessWidget {
+  const _SearchProgress();
 
-  final String query;
+  @override
+  Widget build(BuildContext context) {
+    final isSearching = context.select(
+      (FollowListSearchBloc bloc) =>
+          bloc.state.isActive && bloc.state.isSearching,
+    );
+    if (!isSearching) return const SizedBox.shrink();
+    return DivineLinearProgressIndicator(
+      minHeight: 2,
+      semanticsLabel: context.l10n.searchPeopleLoadingLabel,
+    );
+  }
+}
+
+/// Centers [child] in the space where results would be.
+///
+/// Holds the no-results copy once a search has finished, and nothing while it
+/// is still running.
+class _EmptyResults extends StatelessWidget {
+  const _EmptyResults({this.child});
+
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
@@ -162,16 +245,7 @@ class _NoMatches extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: constraints.maxHeight),
           child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                context.l10n.searchNoResultsFound(query),
-                textAlign: TextAlign.center,
-                style: VineTheme.bodyMediumFont(
-                  color: context.vineColors.secondaryText,
-                ),
-              ),
-            ),
+            child: Padding(padding: const EdgeInsets.all(24), child: child),
           ),
         ),
       ),

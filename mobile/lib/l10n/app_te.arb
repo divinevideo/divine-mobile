@@ -2096,6 +2096,7 @@
     "description": "Short returning-user welcome-screen action label for creating a new account."
   },
   "authSignInDifferentAccount": "ఇప్పటికే ఉన్న ఖాతాతో సైన్ ఇన్ చేయండి",
+  "authRegisteredKeyRecoveryDescription": "ఈ కీ ఇప్పటికే ఒక Divine ఖాతాకు లింక్ అయింది. దాన్ని పునరుద్ధరించడానికి మీ ఈమెయిల్‌తో సైన్ ఇన్ చేయండి.",
   "authUseAnotherAccount": "మరొక ఖాతాను ఉపయోగించండి",
   "@authUseAnotherAccount": {
     "description": "Returning-user welcome-screen action label for signing in with a different existing account."
@@ -3505,6 +3506,8 @@
   },
   "inboxRemoveConfirmConfirm": "తీసివేయి",
   "inboxActionLeaveGroup": "గ్రూప్ నుండి నిష్క్రమించండి",
+  "inboxGroupMemberNamesSeparator": ", ",
+  "inboxGroupMembers": "గ్రూప్ సభ్యులు",
   "inboxLeaveGroupConfirmTitle": "గ్రూప్ నుండి నిష్క్రమించాలా?",
   "inboxLeaveGroupConfirmBody": "ఇది మీ ఇన్‌బాక్స్ నుండి తొలగిపోతుంది, కొత్త సందేశాలు దీన్ని తిరిగి తీసుకురావు. మళ్లీ చేరడానికి ఇందులో మళ్లీ రాయండి. ఇతరులకు తెలియజేయబడదు.",
   "inboxLeaveGroupConfirmConfirm": "నిష్క్రమించు",
@@ -3572,6 +3575,19 @@
     "description": "Shown on the inviter's own outgoing collaborator invite card in their DM with the collaborator. Replaces Accept/Ignore which are recipient-only actions."
   },
   "inboxSharedVideoPreview": "వీడియోను పంచుకున్నారు",
+  "inboxFilePreviewFile": "ఫైల్‌ను పంపారు",
+  "inboxFilePreviewPhoto": "ఫోటోను పంపారు",
+  "inboxFilePreviewVideo": "వీడియోను పంపారు",
+  "inboxFilePreviewAudio": "ఆడియో సందేశాన్ని పంపారు",
+  "inboxVoiceMessageLabel": "వాయిస్ సందేశం",
+  "inboxVoiceMessagePlay": "వాయిస్ సందేశాన్ని ప్లే చేయండి",
+  "inboxVoiceMessagePause": "వాయిస్ సందేశాన్ని పాజ్ చేయండి",
+  "inboxVoiceMessageLoading": "వాయిస్ సందేశం లోడ్ అవుతోంది",
+  "inboxVoiceMessagePosition": "వాయిస్ సందేశంలో స్థానం",
+  "inboxVoiceMessagePositionValue": "{duration}లో {position}",
+  "inboxVoiceMessageFailed": "ఈ వాయిస్ సందేశాన్ని లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించడానికి ప్లే నొక్కండి.",
+  "inboxVoiceMessageGone": "ఈ వాయిస్ సందేశం ఇక అందుబాటులో లేదు.",
+  "inboxVoiceMessageUnplayable": "ఈ వాయిస్ సందేశాన్ని ఇక్కడ ప్లే చేయలేరు.",
   "inboxConversationCollabInvitePreview": "సహకారి ఆహ్వానం",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."
@@ -3872,18 +3888,6 @@
       "displayName": {
         "type": "String",
         "example": "Alice"
-      }
-    }
-  },
-  "inboxGroupConversationTitle": "{name}మరియు {count, plural, =1{{count}ఇతర} other{{count}ఇతరులు}}",
-  "@inboxGroupConversationTitle": {
-    "description": "Names a group DM thread that carries no NIP-17 `subject` tag, from the first other participant plus how many participants remain beyond them. Example: 'Alice and 2 others'. A room that DOES carry a subject renders that instead, untranslated, because a participant chose it.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
       }
     }
   },
@@ -5497,7 +5501,6 @@
     }
   },
   "videoRecorderToggleGridLabel": "టోగుల్ గ్రిడ్",
-  "videoRecorderToggleGhostFrameLabel": "గోస్ట్ ఫ్రేమ్‌ని టోగుల్ చేయండి",
   "videoRecorderSoundLockedHint": "మీ క్లిప్‌లు ఈ శబ్దంతో సింక్ అయ్యాయి. వేరే శబ్దాన్ని ఎంచుకోవడానికి వాటిని తొలగించండి.",
   "videoRecorderClipDeletedMessage": "క్లిప్ ట్రాష్‌కి తరలించబడింది",
   "videoRecorderClipUndoLabel": "అన్డు",
@@ -5587,6 +5590,11 @@
   "videoRecorderRailAspectRatioLabel": "కారక నిష్పత్తి",
   "videoRecorderRailTimerLabel": "టైమర్",
   "videoRecorderRailGhostFrameLabel": "గోస్ట్ ఫ్రేమ్",
+  "videoRecorderGhostFrameOff": "ఆఫ్",
+  "videoRecorderGhostFrameLastTake": "చివరి షాట్",
+  "videoRecorderGhostFrameLastTakeDescription": "మీ చివరి షాట్ ఎక్కడ ముగిసిందో చూసి, సరిగ్గా అక్కడి నుంచే కొనసాగించండి.",
+  "videoRecorderGhostFrameLoopStart": "లూప్ ప్రారంభం",
+  "videoRecorderGhostFrameLoopStartDescription": "మీ వీడియో మొదటి ఫ్రేమ్‌ను చూసి, అక్కడే ముగించండి, లూప్ సాఫీగా కలుస్తుంది.",
   "videoRecorderRailGridLabel": "గ్రిడ్",
   "videoRecorderRailDualCameraLabel": "డ్యూయల్ కెమెరా",
   "videoRecorderRailShowOptionsLabel": "కెమెరా ఎంపికలను చూపించు",
@@ -5904,8 +5912,6 @@
   "videoEditorDropsFrostLabel": "మసక గాజు",
   "videoEditorDropsFringesLabel": "రంగు అంచులు",
   "videoEditorDropsShuffle": "కలపండి",
-  "videoEditorEffectsFlashingReplaced": "ఒకసారి ఒక మెరిసే ఎఫెక్ట్ మాత్రమే. ఎక్కువ మెరుపులు సున్నితమైన వారికి హాని చేయవచ్చు, అందుకే ఇక్కడ మరొకదాన్ని మార్చాం.",
-  "videoEditorEffectsFlashingNotDuplicated": "ఒకసారి ఒక మెరిసే ఎఫెక్ట్ మాత్రమే. ఎక్కువ మెరుపులు సున్నితమైన వారికి హాని చేయవచ్చు.",
   "videoEditorEffectsTimeReplaced": "ఒకసారి ఒక సమయం ఎఫెక్ట్ లేదా డేటామోష్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి, అందుకే ఇక్కడ మరొకదాన్ని మార్చాం.",
   "videoEditorEffectsTimeNotDuplicated": "ఒకసారి ఒక సమయం ఎఫెక్ట్ లేదా డేటామోష్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి.",
   "videoEditorEffectsOnBeat": "బీట్‌కు అనుగుణంగా",
@@ -6675,7 +6681,6 @@
   "videoEditorTransitionDiagonalWipe": "వికర్ణ తుడవడం",
   "videoEditorTransitionFlip": "తిరగేయు",
   "videoEditorTransitionCube": "క్యూబ్",
-  "videoEditorTransitionFlashTooClose": "మరో ఫ్లాష్‌కు ఒక సెకను లోపే ఉంది, కాబట్టి ఇక్కడ ఇది రద్దుగా ప్లే అవుతుంది. ఎక్కువ మెరుపులు సున్నితమైన వారికి హాని చేయవచ్చు.",
   "@videoEditorTransitionWipe": {
     "description": "Transition option where the next clip is progressively revealed over the current one."
   },

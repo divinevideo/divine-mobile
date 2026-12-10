@@ -18,8 +18,8 @@ import 'package:openvine/providers/db_cipher_key_provider.dart';
 import 'package:openvine/providers/documents_path_provider.dart';
 import 'package:openvine/providers/feed_mode_persistence_provider.dart';
 import 'package:openvine/providers/install_source_provider.dart';
-import 'package:openvine/providers/large_screen_orientation_provider.dart';
 import 'package:openvine/providers/log_message_batcher_provider.dart';
+import 'package:openvine/providers/pending_verification_storage_queue_provider.dart';
 import 'package:openvine/providers/player_cache_budget_provider.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -29,6 +29,7 @@ import 'package:openvine/services/account_state_write_barrier.dart';
 import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/database_corruption_service.dart';
 import 'package:openvine/services/feed_mode_persistence.dart';
+import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/startup_performance_service.dart';
 import 'package:openvine/utils/log_message_batcher.dart';
@@ -77,12 +78,14 @@ class DeviceScope {
     this.databaseCorruptionService,
     this.installSource = InstallSource.sideload,
     this.shorebirdAvailable = false,
-    this.ignoresOrientationLockOnLargeScreens = false,
     this.playerCacheBudgetBytes = kDefaultCacheMaxSizeBytes,
     this.accountOverrides = const [],
     AccountStateWriteBarrier? accountStateWrites,
+    PendingVerificationStorageQueue? pendingVerificationStorageQueue,
     PerformanceMonitoringService? performanceMonitoring,
   }) : accountStateWrites = accountStateWrites ?? AccountStateWriteBarrier(),
+       pendingVerificationStorageQueue =
+           pendingVerificationStorageQueue ?? PendingVerificationStorageQueue(),
        performanceMonitoring =
            performanceMonitoring ?? PerformanceMonitoringService();
 
@@ -99,6 +102,9 @@ class DeviceScope {
 
   /// Retains local journal drains from disposed account containers.
   final AccountStateWriteBarrier accountStateWrites;
+
+  /// One native pending-verification keyspace survives all account containers.
+  final PendingVerificationStorageQueue pendingVerificationStorageQueue;
 
   /// Pending Home writes must share ownership across routes and account swaps.
   final FeedModePersistenceRegistry feedModePersistence;
@@ -164,10 +170,6 @@ class DeviceScope {
   /// check constructs; `false` for a plain `flutter build` or `flutter run`.
   final bool shorebirdAvailable;
 
-  /// Whether the platform ignores the app's portrait lock on large displays,
-  /// asked once at startup; see [ignoresOrientationLockOnLargeScreensProvider].
-  final bool ignoresOrientationLockOnLargeScreens;
-
   /// The byte budget the Android player cache was created with at launch;
   /// see [playerCacheBudgetBytesProvider].
   final int playerCacheBudgetBytes;
@@ -184,6 +186,9 @@ class DeviceScope {
     databaseProvider.overrideWithValue(database),
     sharedPreferencesProvider.overrideWithValue(sharedPreferences),
     accountStateWriteBarrierProvider.overrideWithValue(accountStateWrites),
+    pendingVerificationStorageQueueProvider.overrideWithValue(
+      pendingVerificationStorageQueue,
+    ),
     feedModePersistenceRegistryProvider.overrideWithValue(feedModePersistence),
     announcementSessionsProvider.overrideWithValue(announcementSessions),
     appVersionProvider.overrideWithValue(appVersion),
@@ -194,9 +199,6 @@ class DeviceScope {
     ),
     installSourceProvider.overrideWithValue(installSource),
     shorebirdAvailableProvider.overrideWithValue(shorebirdAvailable),
-    ignoresOrientationLockOnLargeScreensProvider.overrideWithValue(
-      ignoresOrientationLockOnLargeScreens,
-    ),
     playerCacheBudgetBytesProvider.overrideWithValue(playerCacheBudgetBytes),
     startupPerformanceServiceProvider.overrideWithValue(startupPerformance),
     performanceMonitoringServiceProvider.overrideWithValue(

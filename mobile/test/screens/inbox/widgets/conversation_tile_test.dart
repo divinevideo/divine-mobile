@@ -17,6 +17,7 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/inbox/widgets/conversation_tile.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -114,6 +115,46 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(UserAvatar), findsOneWidget);
+      });
+
+      testWidgets('a group row draws its members, not the viewer, in the '
+          'group avatar', (tester) async {
+        const secondPeer =
+            'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+        final group = DmConversation(
+          id: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+          participantPubkeys: const [currentPubkey, otherPubkey, secondPeer],
+          isGroup: true,
+          createdAt: nowUnix,
+        );
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              for (final pubkey in const [otherPubkey, secondPeer])
+                fetchUserProfileProvider(
+                  pubkey,
+                ).overrideWith((ref) async => null),
+            ],
+            home: Scaffold(
+              body: ConversationTile(
+                conversation: group,
+                currentUserPubkey: currentPubkey,
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<GroupConversationAvatar>(
+                find.byType(GroupConversationAvatar),
+              )
+              .memberPubkeys,
+          equals(const [otherPubkey, secondPeer]),
+        );
       });
 
       testWidgets('names a note to yourself "Me", not with your own name', (
@@ -263,6 +304,78 @@ void main() {
           tester.widget<DivineIcon>(heartFinder).color,
           VineTheme.vineGreen,
         );
+      });
+
+      group('file message preview', () {
+        final spanish = lookupAppLocalizations(const Locale('es'));
+
+        Future<void> pumpTile(WidgetTester tester, String storedPreview) async {
+          await tester.pumpWidget(
+            testMaterialApp(
+              locale: const Locale('es'),
+              additionalOverrides: [
+                fetchUserProfileProvider(otherPubkey).overrideWith(
+                  (ref) async => createTestProfile(displayName: 'Alice'),
+                ),
+              ],
+              home: Scaffold(
+                body: ConversationTile(
+                  conversation: createTestConversation(
+                    lastMessageContent: storedPreview,
+                    lastMessageTimestamp: nowUnix,
+                  ),
+                  currentUserPubkey: currentPubkey,
+                  onTap: () {},
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        for (final (kind, words) in [
+          (DmFilePreview.file, spanish.inboxFilePreviewFile),
+          (DmFilePreview.photo, spanish.inboxFilePreviewPhoto),
+          (DmFilePreview.video, spanish.inboxFilePreviewVideo),
+          (DmFilePreview.audio, spanish.inboxFilePreviewAudio),
+        ]) {
+          testWidgets('writes the ${kind.name} preview in the app language', (
+            tester,
+          ) async {
+            await pumpTile(tester, kind.token);
+
+            expect(
+              find.textContaining(words, findRichText: true),
+              findsOneWidget,
+            );
+            expect(
+              find.textContaining(kind.token, findRichText: true),
+              findsNothing,
+            );
+          });
+        }
+
+        testWidgets('shows literal text that matches an old file preview', (
+          tester,
+        ) async {
+          await pumpTile(tester, 'Sent a photo');
+
+          expect(
+            find.textContaining('Sent a photo', findRichText: true),
+            findsOne,
+          );
+        });
+
+        testWidgets("leaves a message's own words as they are", (
+          tester,
+        ) async {
+          await pumpTile(tester, 'nos vemos a las ocho');
+
+          expect(
+            find.textContaining('nos vemos a las ocho', findRichText: true),
+            findsOneWidget,
+          );
+        });
       });
 
       testWidgets('renders last message content', (tester) async {
@@ -1442,13 +1555,10 @@ void main() {
           );
           await tester.pumpAndSettle();
 
+          // Named for the other member alone: the moderation account is
+          // neither the room's name nor one of the names listed.
           expect(
-            find.text(
-              l10n.inboxGroupConversationTitle(
-                UserProfile.defaultDisplayNameFor(otherPubkey),
-                1,
-              ),
-            ),
+            find.text(UserProfile.defaultDisplayNameFor(otherPubkey)),
             findsOneWidget,
           );
           expect(find.textContaining(l10n.inboxSupportRowTitle), findsNothing);
@@ -2167,9 +2277,6 @@ void main() {
       });
 
       group('names the row', () {
-        String titleFor(String name) =>
-            l10n.inboxGroupConversationTitle(name, 1);
-
         testWidgets('for a member the viewer has not blocked', (tester) async {
           final blocklist = await blocklistBlocking(tester, [otherPubkey]);
 
@@ -2179,7 +2286,8 @@ void main() {
             blocklist: blocklist,
           );
 
-          expect(find.text(titleFor('Bob')), findsOneWidget);
+          // The blocked member is not listed either.
+          expect(find.text('Bob'), findsOneWidget);
           expect(find.textContaining('Alice'), findsNothing);
         });
 
@@ -2200,7 +2308,8 @@ void main() {
             blocklist: blocklist,
           );
 
-          expect(find.text(titleFor('Bob')), findsOneWidget);
+          // The blocked member is not listed either.
+          expect(find.text('Bob'), findsOneWidget);
           expect(find.textContaining('Alice'), findsNothing);
         });
 
@@ -2218,8 +2327,8 @@ void main() {
             blocklist: blocklist,
           );
 
-          expect(find.text(titleFor('Alice')), findsOneWidget);
-          expect(find.textContaining('Bob and'), findsNothing);
+          expect(find.text('Alice'), findsOneWidget);
+          expect(find.text('Alice, Bob'), findsNothing);
         });
 
         testWidgets('for the first member again once they are unblocked', (
@@ -2231,7 +2340,7 @@ void main() {
             conversationWith(lastSender: memberPubkey),
             blocklist: blocklist,
           );
-          expect(find.text(titleFor('Bob')), findsOneWidget);
+          expect(find.text('Bob'), findsOneWidget);
 
           await tester.runAsync(() => blocklist.unblockUser(otherPubkey));
           ProviderScope.containerOf(
@@ -2239,8 +2348,7 @@ void main() {
           ).read(blocklistVersionProvider.notifier).increment();
           await tester.pumpAndSettle();
 
-          expect(find.text(titleFor('Alice')), findsOneWidget);
-          expect(find.textContaining('Bob and'), findsNothing);
+          expect(find.text('Alice, Bob'), findsOneWidget);
         });
 
         testWidgets('for the peer of a one-to-one the viewer blocked', (

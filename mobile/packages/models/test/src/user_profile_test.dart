@@ -1384,6 +1384,31 @@ void main() {
         expect(profile.divineUsername, equals('charlie'));
       });
 
+      test('recognizes a subdomain written with capitals, lowercased', () {
+        final profile = UserProfile(
+          pubkey: testPubkey,
+          rawData: const {},
+          createdAt: testCreatedAt,
+          eventId: testEventId,
+          nip05: '_@QuinzelTV.divine.video',
+        );
+
+        expect(profile.divineUsername, equals('quinzeltv'));
+        expect(profile.shortDisplayNip05, equals('@quinzeltv'));
+      });
+
+      test('recognizes a legacy identifier written with capitals', () {
+        final profile = UserProfile(
+          pubkey: testPubkey,
+          rawData: const {},
+          createdAt: testCreatedAt,
+          eventId: testEventId,
+          nip05: 'Dave@Divine.Video',
+        );
+
+        expect(profile.divineUsername, equals('dave'));
+      });
+
       test('returns null for non-divine NIP-05', () {
         final profile = UserProfile(
           pubkey: testPubkey,
