@@ -1226,7 +1226,7 @@ void main() {
         );
         await repository.syncMyFollowers();
         final request = indexer.request;
-        expect((request[2] as Map<String, dynamic>)['limit'], 5000);
+        expect((request[2] as Map<String, dynamic>)['limit'], 500);
         expect(dao.rows[owner], {stale: 50, first: 100});
         expect(dao.replacements, 0);
         expect((await MyFollowersSyncState().read(owner)).full, isNull);
@@ -1289,12 +1289,12 @@ void main() {
             url,
             status,
             first,
-            count: 5000,
+            count: 500,
             maxLimit: null,
           ),
         );
         await repository.syncMyFollowers();
-        expect(dao.rows[owner], hasLength(5001));
+        expect(dao.rows[owner], hasLength(501));
         expect(dao.rows[owner]![stale], 50);
         expect(dao.replacements, 0);
         expect((await MyFollowersSyncState().read(owner)).full, isNull);

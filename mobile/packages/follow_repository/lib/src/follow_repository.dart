@@ -2061,6 +2061,12 @@ class FollowRepository {
           isComplete = true;
           completer.complete(followerPubkeys.length);
         }
+      } else if (messageType == 'CLOSED') {
+        // The indexer refused or ended the request; no EOSE follows, so stop
+        // waiting with what arrived rather than running into the timeout.
+        if (!completer.isCompleted) {
+          completer.complete(followerPubkeys.length);
+        }
       }
     };
 
@@ -2529,6 +2535,15 @@ class FollowRepository {
     );
   }
 
+  /// The most follower contact lists asked of one indexer.
+  ///
+  /// The indexers cap a request at 500: `purplepag.es` refuses anything larger
+  /// with `CLOSED` ("limit too high") and returned no followers at all while
+  /// the app asked for 5000, and `relay.nos.social` advertises the same cap
+  /// over NIP-11 (both checked 2026-12-10). The REST list is the complete
+  /// source; the indexers add followers it misses.
+  static const _indexerFollowerLimit = 500;
+
   /// Query a single indexer relay for kind 3 events mentioning pubkey.
   ///
   /// Returns each follower with the event's `created_at`, so [_newestFirst]
@@ -2565,6 +2580,14 @@ class FollowRepository {
         if (!completer.isCompleted) {
           completer.complete(List<_FollowerRef>.of(followers));
         }
+      } else if (messageType == 'CLOSED') {
+        // The indexer refused or ended the request; no EOSE follows, so stop
+        // waiting with what arrived rather than running into the timeout.
+        // What arrived cannot prove anyone absent.
+        if (!completer.isCompleted) {
+          failed = true;
+          completer.complete(List<_FollowerRef>.of(followers));
+        }
       }
     };
 
@@ -2572,7 +2595,7 @@ class FollowRepository {
       final filter = <String, dynamic>{
         'kinds': <int>[EventKind.contactList],
         '#p': <String>[pubkey],
-        'limit': 5000,
+        'limit': _indexerFollowerLimit,
       };
       relay.pendingMessages.add(<dynamic>['REQ', subscriptionId, filter]);
 
@@ -2619,7 +2642,11 @@ class FollowRepository {
         anySourceFailed:
             failed ||
             relayInfo == null ||
-            result.length >= min(5000, advertisedLimit ?? 5000),
+            result.length >=
+                min(
+                  _indexerFollowerLimit,
+                  advertisedLimit ?? _indexerFollowerLimit,
+                ),
       );
     } catch (e) {
       Log.warning(
@@ -3575,6 +3602,12 @@ class FollowRepository {
           );
         }
       } else if (messageType == 'EOSE') {
+        if (!completer.isCompleted) {
+          completer.complete(bestEvent);
+        }
+      } else if (messageType == 'CLOSED') {
+        // The indexer refused or ended the request; no EOSE follows, so stop
+        // waiting with what arrived rather than running into the timeout.
         if (!completer.isCompleted) {
           completer.complete(bestEvent);
         }

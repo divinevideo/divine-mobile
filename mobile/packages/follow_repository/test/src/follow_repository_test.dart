@@ -6731,6 +6731,34 @@ void main() {
           },
         );
 
+        test(
+          'stops waiting when an indexer closes the count request',
+          () async {
+            final api = _MockFunnelcakeApiClient();
+            when(() => api.isAvailable).thenReturn(false);
+            repository = FollowRepository(
+              nostrClient: mockNostrClient,
+              isCacheInitialized: () => cacheIsInitialized,
+              getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+              cacheUserEvent: cachedUserEvents.add,
+              funnelcakeApiClient: api,
+              indexerRelayUrls: const [indexerUrl],
+              indexerOperationTimeout: const Duration(seconds: 2),
+              relayFactory: fakeRelayFactory(
+                responses: const [
+                  ['CLOSED', 'sub1', 'error: shutting down'],
+                ],
+              ),
+            );
+
+            final stats = await repository
+                .getFollowerStats(testTargetPubkey)
+                .timeout(const Duration(milliseconds: 200));
+
+            expect(stats, FollowerStats.zero);
+          },
+        );
+
         test('bounds CLOSE and disconnect after a count response', () async {
           repository = FollowRepository(
             nostrClient: mockNostrClient,
@@ -7187,6 +7215,68 @@ void main() {
           expect(followers, [followerPubkey1]);
         });
 
+        test('stops waiting when an indexer closes the request', () async {
+          when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+            (_) async => [],
+          );
+          repository = FollowRepository(
+            nostrClient: mockNostrClient,
+            isCacheInitialized: () => cacheIsInitialized,
+            getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+            cacheUserEvent: cachedUserEvents.add,
+            indexerRelayUrls: const [indexerUrl],
+            indexerOperationTimeout: const Duration(seconds: 2),
+            // A refusal such as purplepag.es's "limit too high": CLOSED, and
+            // no EOSE after it.
+            relayFactory: fakeRelayFactory(
+              responses: const [
+                [
+                  'EVENT',
+                  'sub1',
+                  {'pubkey': followerPubkey1},
+                ],
+                ['CLOSED', 'sub1', 'blocked: limit too high'],
+              ],
+            ),
+          );
+
+          final followers = await repository
+              .getFollowers(testTargetPubkey)
+              .timeout(const Duration(milliseconds: 200));
+
+          expect(followers, [followerPubkey1]);
+        });
+
+        test('asks an indexer for no more followers than it allows', () async {
+          late _FakeRelay relay;
+          when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+            (_) async => [],
+          );
+          repository = FollowRepository(
+            nostrClient: mockNostrClient,
+            isCacheInitialized: () => cacheIsInitialized,
+            getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+            cacheUserEvent: cachedUserEvents.add,
+            indexerRelayUrls: const [indexerUrl],
+            indexerOperationTimeout: const Duration(milliseconds: 20),
+            relayFactory: (url, status) {
+              return relay = _FakeRelay(url, status)
+                ..fakeResponses = const [
+                  ['EOSE', 'sub1'],
+                ];
+            },
+          );
+
+          await repository
+              .getFollowers(testTargetPubkey)
+              .timeout(const Duration(milliseconds: 200));
+
+          final request = relay.sentMessages.firstWhere(
+            (message) => message.first == 'REQ',
+          );
+          expect((request[2] as Map<String, dynamic>)['limit'], 500);
+        });
+
         test('uses an opaque id for the follower-list request', () async {
           late _FakeRelay relay;
           when(() => mockNostrClient.queryEvents(any())).thenAnswer(
@@ -7507,6 +7597,58 @@ void main() {
               repository.isFollowing(testTargetPubkey2),
               isTrue,
             );
+          },
+        );
+
+        test(
+          'stops waiting when the indexer closes the contact-list request',
+          () async {
+            final signedList = Event(
+              owner,
+              EventKind.contactList,
+              [
+                ['p', testTargetPubkey],
+              ],
+              '',
+              createdAt: 1000000,
+            )..sign(privateKey);
+            when(
+              () => mockNostrClient.subscribe(
+                any(),
+                subscriptionId: any(named: 'subscriptionId'),
+                tempRelays: any(named: 'tempRelays'),
+                targetRelays: any(named: 'targetRelays'),
+                relayTypes: any(named: 'relayTypes'),
+                sendAfterAuth: any(named: 'sendAfterAuth'),
+                onEose: any(named: 'onEose'),
+              ),
+            ).thenAnswer((_) => const Stream<Event>.empty());
+            repository = FollowRepository(
+              nostrClient: mockNostrClient,
+              isCacheInitialized: () => cacheIsInitialized,
+              getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+              cacheUserEvent: cachedUserEvents.add,
+              indexerRelayUrls: const [indexerUrl],
+              indexerOperationTimeout: const Duration(seconds: 2),
+              relayFactory: fakeRelayFactory(
+                responses: [
+                  ['EVENT', 'sub1', signedList.toJson()],
+                  ['CLOSED', 'sub1', 'error: shutting down'],
+                ],
+              ),
+              queryContactList:
+                  ({
+                    required eventStream,
+                    required pubkey,
+                    fallbackTimeoutSeconds = 10,
+                  }) async => null,
+            );
+
+            await repository.initialize().timeout(
+              const Duration(milliseconds: 500),
+            );
+
+            expect(repository.isFollowing(testTargetPubkey), isTrue);
           },
         );
 
