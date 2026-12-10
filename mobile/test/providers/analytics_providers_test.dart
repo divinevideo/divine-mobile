@@ -3,8 +3,11 @@
 import 'package:analytics/analytics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/recording_consumption_analytics.dart';
 
@@ -20,6 +23,7 @@ class _RecordingFirebaseSink extends FirebaseAnalyticsEventSink {
 
 class _RecordingSink implements AnalyticsEventSink {
   final userIds = <String?>[];
+  final eventNames = <String>[];
 
   @override
   Future<void> setUserId(String? userId) async => userIds.add(userId);
@@ -28,7 +32,7 @@ class _RecordingSink implements AnalyticsEventSink {
   Future<void> logEvent({
     required String name,
     required Map<String, Object> parameters,
-  }) async {}
+  }) async => eventNames.add(name);
 
   @override
   Future<void> logScreenView({
@@ -96,6 +100,38 @@ void main() {
 
       expect(sink.userIds, isEmpty);
       expect(crashIds, isEmpty);
+    });
+  });
+
+  group('authAnalyticsTrackerProvider', () {
+    test('checks the stored preference before sending to the sink', () async {
+      SharedPreferences.setMockInitialValues({'analytics_enabled': false});
+      addTearDown(() => SharedPreferences.setMockInitialValues({}));
+      final preferences = await SharedPreferences.getInstance();
+      final sink = _RecordingSink();
+      final container = ProviderContainer(
+        overrides: [
+          analyticsEventSinkProvider.overrideWithValue(sink),
+          sharedPreferencesProvider.overrideWithValue(preferences),
+        ],
+      );
+      addTearDown(container.dispose);
+      final tracker = container.read(authAnalyticsTrackerProvider);
+
+      tracker.recordStarted(
+        method: AuthAnalyticsMethod.email,
+        flow: AuthAnalyticsFlow.signIn,
+      );
+      await pumpEventQueue();
+      expect(sink.eventNames, isEmpty);
+
+      await preferences.setBool('analytics_enabled', true);
+      tracker.recordStarted(
+        method: AuthAnalyticsMethod.email,
+        flow: AuthAnalyticsFlow.signIn,
+      );
+      await pumpEventQueue();
+      expect(sink.eventNames, ['auth_method_started']);
     });
   });
 

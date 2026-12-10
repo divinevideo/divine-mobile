@@ -15,6 +15,21 @@ import 'package:unified_logger/unified_logger.dart';
 
 typedef SupporterAnalyticsSink = FutureOr<void> Function(String event);
 
+enum _SupporterPurchaseOutcome {
+  succeeded('supporter_subscribe_succeeded'),
+  cancelled('supporter_subscribe_cancelled'),
+  failed('supporter_subscribe_failed');
+
+  const _SupporterPurchaseOutcome(this.eventName);
+
+  final String eventName;
+
+  static _SupporterPurchaseOutcome fromError(Object error) =>
+      error is PurchaseFailedException && error.responseCode == 'cancelled'
+      ? cancelled
+      : failed;
+}
+
 class SupporterCubit extends Cubit<SupporterState> {
   /// Creates a [SupporterCubit].
   ///
@@ -47,7 +62,9 @@ class SupporterCubit extends Cubit<SupporterState> {
   void start({bool loadStore = true}) {
     _entitlementSub ??= _repository.changes.listen(
       (entitlement) {
-        if (entitlement.isSupporter) _finishPurchaseAnalytics(succeeded: true);
+        if (entitlement.isSupporter) {
+          _finishPurchaseAnalytics(_SupporterPurchaseOutcome.succeeded);
+        }
         _emit(
           state.copyWith(
             awaitingPurchaseConfirmation:
@@ -170,7 +187,9 @@ class SupporterCubit extends Cubit<SupporterState> {
     try {
       final entitlement = await _repository.purchase(productId);
       if (isClosed) return;
-      if (entitlement.isSupporter) _finishPurchaseAnalytics(succeeded: true);
+      if (entitlement.isSupporter) {
+        _finishPurchaseAnalytics(_SupporterPurchaseOutcome.succeeded);
+      }
       // Canonical updates may arrive before the store future completes.
       if (!entitlement.isSupporter && !state.awaitingPurchaseConfirmation) {
         return;
@@ -186,7 +205,7 @@ class SupporterCubit extends Cubit<SupporterState> {
         ),
       );
     } on EntitlementException catch (e) {
-      _finishPurchaseAnalytics(succeeded: false);
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.fromError(e));
       _emit(
         state.copyWith(
           awaitingPurchaseConfirmation: false,
@@ -195,12 +214,12 @@ class SupporterCubit extends Cubit<SupporterState> {
         ),
       );
     } on SupporterApiException catch (error) {
-      _finishPurchaseAnalytics(succeeded: false);
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.failed);
       _emitApiFailure(error);
     } on Object catch (error, stackTrace) {
       // A failure outside the typed contract must still end checkout, or the
       // plan buttons stay disabled behind the progress indicator.
-      _finishPurchaseAnalytics(succeeded: false);
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.failed);
       addError(
         Reportable(error, context: SupporterReportableSites.subscribe),
         stackTrace,
@@ -253,13 +272,9 @@ class SupporterCubit extends Cubit<SupporterState> {
     }
   }
 
-  void _finishPurchaseAnalytics({required bool succeeded}) {
+  void _finishPurchaseAnalytics(_SupporterPurchaseOutcome outcome) {
     if (!state.awaitingPurchaseConfirmation) return;
-    _recordEvent(
-      succeeded
-          ? 'supporter_subscribe_succeeded'
-          : 'supporter_subscribe_failed',
-    );
+    _recordEvent(outcome.eventName);
   }
 
   void _recordEvent(String event) => unawaited(_sendEvent(event));
@@ -296,7 +311,7 @@ class SupporterCubit extends Cubit<SupporterState> {
   void _handleSettledPurchase(SupporterEntitlement entitlement) {
     if (isClosed || !state.awaitingPurchaseConfirmation) return;
     if (entitlement.isSupporter) {
-      _finishPurchaseAnalytics(succeeded: true);
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.succeeded);
       _emit(
         state.copyWith(
           awaitingPurchaseConfirmation: false,
@@ -308,7 +323,7 @@ class SupporterCubit extends Cubit<SupporterState> {
       );
       return;
     }
-    _finishPurchaseAnalytics(succeeded: false);
+    _finishPurchaseAnalytics(_SupporterPurchaseOutcome.failed);
     // The store already completed this purchase: report that Divine could not
     // confirm it, not a generic failure that invites buying again.
     _emit(
@@ -324,7 +339,7 @@ class SupporterCubit extends Cubit<SupporterState> {
 
   void _handleEntitlementError(Object error, StackTrace stackTrace) {
     if (isClosed) return;
-    _finishPurchaseAnalytics(succeeded: false);
+    _finishPurchaseAnalytics(_SupporterPurchaseOutcome.fromError(error));
     if (error is SupporterApiException) {
       _emitApiFailure(error);
     } else if (error is EntitlementException) {

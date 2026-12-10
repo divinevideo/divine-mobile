@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -253,11 +255,21 @@ class _KeyImportScreenState extends ConsumerState<KeyImportScreen> {
       _isImporting = true;
     });
 
+    final analyticsTracker = ref.read(authAnalyticsTrackerProvider);
+    final isBunker = NostrRemoteSignerInfo.isBunkerUrl(keyText);
+    final method = isBunker
+        ? AuthAnalyticsMethod.nostrBunker
+        : AuthAnalyticsMethod.nostrKey;
+    analyticsTracker.recordStarted(
+      method: method,
+      flow: AuthAnalyticsFlow.signIn,
+    );
+
     try {
       final authService = ref.read(authServiceProvider);
       final AuthResult result;
 
-      if (NostrRemoteSignerInfo.isBunkerUrl(keyText)) {
+      if (isBunker) {
         // Handle bunker URL (NIP-46 remote signing)
         result = await authService.connectWithBunker(keyText);
       } else if (Nip49.isEncryptedKey(keyText)) {
@@ -271,6 +283,12 @@ class _KeyImportScreenState extends ConsumerState<KeyImportScreen> {
       } else {
         result = await authService.importFromHex(keyText);
       }
+
+      analyticsTracker.recordNostrSignInResult(
+        method: method,
+        success: result.success,
+        failureReason: result.failureReason,
+      );
 
       if (result.success && mounted) {
         // Clear the text fields for security

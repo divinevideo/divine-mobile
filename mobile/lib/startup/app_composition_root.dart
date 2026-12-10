@@ -27,6 +27,7 @@ import 'package:openvine/l10n/email_verification_error_l10n.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/account_sync_lifecycle_provider.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/creator_sync_provider.dart';
@@ -167,6 +168,7 @@ class AppCompositionRoot extends ConsumerWidget {
               create: (_) => EmailVerificationCubit(
                 oauthClient: oauthClient,
                 authService: authService,
+                analyticsTracker: ref.read(authAnalyticsTrackerProvider),
               ),
             ),
             BlocProvider(

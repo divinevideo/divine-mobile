@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
@@ -417,9 +419,20 @@ class _NostrConnectScreenState extends ConsumerState<NostrConnectScreen> {
     });
 
     // Authenticate with bunker URL
+    final analyticsTracker = ref.read(authAnalyticsTrackerProvider);
+    analyticsTracker.recordStarted(
+      method: AuthAnalyticsMethod.nostrBunker,
+      flow: AuthAnalyticsFlow.signIn,
+    );
     try {
       final authService = ref.read(authServiceProvider);
       final authResult = await authService.connectWithBunker(result);
+
+      analyticsTracker.recordNostrSignInResult(
+        method: AuthAnalyticsMethod.nostrBunker,
+        success: authResult.success,
+        failureReason: authResult.failureReason,
+      );
 
       if (!mounted) return;
 
@@ -433,12 +446,24 @@ class _NostrConnectScreenState extends ConsumerState<NostrConnectScreen> {
         });
       }
     } on UserDataCleanupException {
+      analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.nostrBunker,
+        flow: AuthAnalyticsFlow.signIn,
+        outcome: AuthAnalyticsOutcome.failure,
+        failureReason: AuthFailureReason.accountCleanupFailed,
+      );
       if (!mounted) return;
       setState(() {
         _sessionState = NostrConnectState.error;
         _authFailureReason = AuthFailureReason.accountCleanupFailed;
       });
     } catch (e) {
+      analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.nostrBunker,
+        flow: AuthAnalyticsFlow.signIn,
+        outcome: AuthAnalyticsOutcome.failure,
+        failureReason: AuthAnalyticsFailureReason.unexpected,
+      );
       Log.error(
         'Nostr Connect session failed: $e',
         name: 'NostrConnectScreen',

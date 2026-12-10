@@ -271,6 +271,36 @@ The parameter values, deduplication, and the BigQuery engagement report are in
 contract, including how revisions and consent changes are measured, is in
 [mobile/docs/MARKETING_CAMPAIGNS.md](../mobile/docs/MARKETING_CAMPAIGNS.md).
 
+## Auth Method Funnel
+
+Recorded through `AuthAnalyticsTracker` (`mobile/lib/observability/auth_analytics_tracker.dart`)
+and the existing Firebase analytics sink and consent gate. Parameters use
+bounded enum tokens. The tracker checks the app-level analytics preference before sending.
+
+| Event | Parameters | Boundary |
+| --- | --- | --- |
+| `auth_method_started` | `method`, `flow` | User initiates an auth attempt (after client-side form validation for email) |
+| `auth_method_completed` | `method`, `flow`, `outcome`, optional `newly_registered` (`1` or `0`), optional `failure_reason` | Attempt succeeds, pauses for verification (`verification_required`), is cancelled by the user, or fails |
+
+- `method`: `google`, `apple`, `email`, `anonymous`, `nostr_amber`, `nostr_nip07`, `nostr_bunker`, or `nostr_key`
+- `flow`: `sign_up`, `sign_in`, or `social` (Google/Apple sign-in creates or links accounts on the server)
+- `outcome`: `success`, `cancelled`, `failure`, or `verification_required`
+
+Email registration and social sign-in can report a verification pause followed by a session activation result. Email verification for an existing account is outside this funnel.
+
+## Supporter Checkout
+
+Recorded by `SupporterCubit` (`mobile/lib/blocs/supporter/supporter_cubit.dart`):
+
+- `supporter_subscribe_tapped`: user tapped a supporter plan button
+- `supporter_subscribe_succeeded`: canonical server entitlement confirmed active
+- `supporter_subscribe_cancelled`: user dismissed the store payment sheet (`PurchaseFailedException` with `responseCode == 'cancelled'`)
+- `supporter_subscribe_failed`: non-cancellation store, API, or verification failure
+- `supporter_restore_tapped` / `supporter_restore_completed` / `supporter_restore_failed`
+
+The combined rollout, retention, onboarding, feed latency, and supporter
+BigQuery report lives in [analytics/experience_review_impact.md](analytics/experience_review_impact.md).
+
 ## Post-Publish Experiment
 
 The existing profile destination and published-video confirmation remain the
@@ -314,6 +344,10 @@ does not make them queryable as dimensions retroactively.
    `source`, `outcome` and `searched` (for `sound_selected`) if the sound
    picker should break down in GA4 reports. BigQuery reads the raw event
    parameters without them.
+4. Create event-scoped custom dimensions `method`, `flow`, `outcome`,
+   `newly_registered`, and `failure_reason` for `auth_method_started` /
+   `auth_method_completed` if breakdowns are needed in the GA4 UI. BigQuery
+   reads raw event parameters without them.
 
 The GA4 reporting identity setting does not gate the BigQuery `user_id` field;
 use BigQuery as the campaign source of truth.
