@@ -166,8 +166,8 @@ class BadgeRecipientViewData {
   /// coordinate.
   ///
   /// Null when acceptance was not resolved for this recipient, which happens
-  /// past the recipient-check limit. Everyone awarded the badge is still
-  /// listed; only the status is unknown.
+  /// past the recipient-check limit. The recipient stays in the list; only the
+  /// status is unknown.
   final bool? isAccepted;
 }
 
@@ -187,6 +187,8 @@ class BadgeDetailData {
   /// Null when no definition event for [coordinate] could be found.
   final Nip58BadgeDefinition? definition;
 
+  /// The awarded recipients when the viewer is the issuer. Otherwise at most
+  /// the viewer's own entry, and empty for guests.
   final List<BadgeRecipientViewData> recipients;
 
   /// Whether the current user issued this badge and may award or edit it.
@@ -1920,10 +1922,12 @@ class BadgeRepository {
 
   /// Loads the badge page for the current viewer.
   ///
-  /// Guests receive only its authenticated definition, which can be null.
-  /// Signed-in visitors receive their own award and acceptance, never the
-  /// issuer roster. The issuer receives all recipients with at most 50
-  /// acceptance checks, plus their own status when they awarded themselves.
+  /// Only awards published by the badge's own issuer count, so a third party
+  /// cannot inject awardees. Guests receive only its authenticated definition,
+  /// which can be null. Signed-in visitors receive their own award and
+  /// acceptance, never the issuer roster. The issuer receives the recipients of
+  /// up to 200 awards, with at most 50 acceptance checks, plus their own status
+  /// when they awarded themselves.
   Future<BadgeDetailData> loadViewerDetail(BadgeCoordinate coordinate) async {
     final viewerPubkey = _currentPubkey();
     final viewerOnly = viewerPubkey != coordinate.pubkey;

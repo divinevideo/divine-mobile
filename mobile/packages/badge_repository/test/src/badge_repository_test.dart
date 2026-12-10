@@ -6400,7 +6400,7 @@ void main() {
         identifier: 'scene-stealer',
       );
 
-      test('resolves definition, awardees, and viewer acceptance', () async {
+      test("resolves the definition and the visitor's own award", () async {
         _stubQueries(nostrClient, {
           'definition:${coordinate.value}': [
             _signed(
