@@ -335,16 +335,16 @@ their own part of one split-screen video
   signals; it does not send them yet (#11819)
 - The marker is the rumor tag `["signals", "typing"]`: tag name `signals`, one
   string per signal. It sits inside the encrypted rumor of a kind 14 or kind 15
-  NIP-17 message, so relays never see it. It tells the peer's client that this
-  account shares typing, so the peer's client can send typing back. Divine
-  writes only `typing`. Divine does not advertise `read`: read receipts wait
-  for #7989
+  NIP-17 message, so relays never see it. Today it says that this account
+  handles typing signals and has them switched on; this build receives typing
+  and does not send it yet (#11819). Divine writes only `typing`. Divine does
+  not advertise `read`: read receipts wait for #7989
 - A message carries the marker only while the user shares typing. It never
-  does when the account is a protected minor, when any recipient is a
-  moderation or official account, when the message is only to the account
-  itself, or when the send is idempotent (`idempotencyKey` set, as for
-  moderation reports and sound requests). The NIP-04 fallback copy never
-  carries it
+  does when the account is a protected minor or signs through Amber, a NIP-46
+  bunker or NIP-07, when any recipient is a moderation or official account,
+  when the message is only to the account itself, or when the send is
+  idempotent (`idempotencyKey` set, as for moderation reports and sound
+  requests). The NIP-04 fallback copy never carries it
 - The marker is decided once per rumor, before the size check, so every copy of
   one send is identical: a group send's one shared rumor carries it for every
   recipient or for none. The rumor id covers its tags, so a retry or replay
@@ -360,17 +360,18 @@ their own part of one split-screen video
   `21059` ephemeral gift wrap. Relays do not store ephemeral kinds, so a signal
   reaches only clients subscribed when it is sent
 - Divine subscribes to kind 21059 wraps tagged to the account (a `p` filter,
-  `since` five minutes back) on the account's inbox relays, or the default
-  relays when the account advertises none, as for the live DM read, and only
-  while an accepted one-to-one chat is open: exactly one peer, not a note to
-  self, the account has sent in the chat or follows the peer, the peer is not
-  blocked or muted (an unknown block list counts as blocked), the peer is not a
-  moderation or official account, the account is not a protected minor, and
-  typing is on. The subscription closes when any of these stops holding or the
-  chat closes
-- The subscription id is derived from the account alone, never the peer, because
-  relays see subscription ids and a peer in it would tell them which chat is
-  open. Open chats share one subscription that closes with the last of them
+  `since` five minutes back) on the default relay pool plus the account's own
+  inbox relays when it advertises them, and only while an accepted one-to-one
+  chat is open: exactly one peer, not a note to self, the account has sent in
+  the chat or follows the peer, the peer is not blocked or muted (an unknown
+  block list counts as blocked), the peer is not a moderation or official
+  account, the account is not a protected minor and does not sign through
+  Amber, a NIP-46 bunker or NIP-07, and typing is on. The subscription closes
+  when any of these stops holding or the chat closes
+- The subscription's id and filter name only the account, never the peer. Open
+  chats share one subscription that closes with the last of them
+- Each open chat limits how many wraps it opens and skips a wrap it has
+  already opened, also after the chat is reopened
 - A signal is accepted only if all of these hold:
   - the wrap is kind 21059 and its signature verifies
   - the seal is kind 13 and its signature verifies, and the seal's pubkey
@@ -386,10 +387,18 @@ their own part of one split-screen video
   newer one restarts the 30 seconds, and a message from the peer clears it
 - Signals are never stored: not in the message tables, the processed gift wrap
   ledger, the pending wrap queue or the Nostr event cache, and they never raise
-  a notification. Kind 21059 wraps are not cached locally
+  a notification. Kind 21059 wraps are not cached locally or copied to the
+  relay pool's cache relay
+- Accounts signed in with Amber, a NIP-46 bunker or NIP-07 get no typing
+  indicators at all, as protected minors get none: those signers can ask the
+  person to approve each request. The setting, its search result and the
+  indicator are hidden, no signal is read and no message carries the marker
 - The preference is the pubkey-scoped boolean
   `dm_share_typing_<lowercase owner pubkey hex>` in `SharedPreferences`,
   removed when the account's data is deleted
+- The choice is stored on each device, while the marker goes out with the
+  account's messages to every peer: turning typing off on one device changes
+  what peers see only once that device sends its next message
 - divine-web support is tracked in divinevideo/divine-web#854
 
 ## Event Subscription Requirements
