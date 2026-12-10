@@ -39,7 +39,11 @@ extension DraftContentWarnings on DivineVideoDraft {
         [finalRenderedClip, ...clips],
         layers: activeEditorHistoryLayers(editorStateHistory),
       ),
-      ...transitionContentWarningsFor(clips),
+      ...transitionContentWarningsFor(
+        clips,
+        maxOutputDuration:
+            maxOutputDuration ?? VideoEditorConstants.maxDuration,
+      ),
       ...measured,
     };
   }
@@ -77,16 +81,20 @@ Set<ContentLabel> bakedEffectContentWarningsFor(
 
 /// The content warnings the flash transitions between [clips] make mandatory
 /// while no current flash check decides: flashing lights when the exported
-/// video shows one (see [showsFlashTransition]), as a flashing effect does.
+/// video, which stops at [maxOutputDuration], shows one (see
+/// [showsFlashTransition]), as a flashing effect does.
 ///
 /// A frames-only stop-motion clip is rendered to a video before the export,
 /// which can lengthen it and move every flash after it, so the timeline of
 /// [clips] cannot tell where those flashes land. With one, any flash
 /// transition counts.
-Set<ContentLabel> transitionContentWarningsFor(List<DivineVideoClip> clips) {
+Set<ContentLabel> transitionContentWarningsFor(
+  List<DivineVideoClip> clips, {
+  Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+}) {
   final shows = clips.any((clip) => clip.isStopMotion)
       ? clips.any((clip) => clip.transition?.type.flashes ?? false)
-      : showsFlashTransition(clips);
+      : showsFlashTransition(clips, maxOutputDuration: maxOutputDuration);
   return shows ? const {ContentLabel.flashingLights} : const {};
 }
 

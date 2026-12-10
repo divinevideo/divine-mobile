@@ -3,6 +3,7 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:models/models.dart' show AudioEvent, InspiredByInfo;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
@@ -293,23 +294,32 @@ class VideoEditorProviderState {
 
   /// Content warnings the edit makes mandatory until [finalRenderedClip]
   /// holds a current flash check: [effectContentWarnings], plus flashing
-  /// lights while the export of [clips] shows a flash transition (see
-  /// [transitionContentWarningsFor]). The clips live in the clip manager, not
-  /// in this state.
-  Set<ContentLabel> editContentWarnings(List<DivineVideoClip> clips) =>
-      hasCurrentFlashCheck(finalRenderedClip)
+  /// lights while the export of [clips], which stops at [maxOutputDuration],
+  /// shows a flash transition (see [transitionContentWarningsFor]). The clips
+  /// and where the export stops live in the clip manager, not in this state.
+  Set<ContentLabel> editContentWarnings(
+    List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  }) => hasCurrentFlashCheck(finalRenderedClip)
       ? const {}
-      : {...effectContentWarnings, ...transitionContentWarningsFor(clips)};
+      : {
+          ...effectContentWarnings,
+          ...transitionContentWarningsFor(
+            clips,
+            maxOutputDuration: maxOutputDuration,
+          ),
+        };
 
-  /// The content warnings a video made of [clips] is published with: the
-  /// creator's [contentWarnings], [requiredContentWarnings] and
-  /// [editContentWarnings].
+  /// The content warnings a video made of [clips], stopping at
+  /// [maxOutputDuration], is published with: the creator's
+  /// [contentWarnings], [requiredContentWarnings] and [editContentWarnings].
   Set<ContentLabel> effectiveContentWarningsWith(
-    List<DivineVideoClip> clips,
-  ) => {
+    List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  }) => {
     ...contentWarnings,
     ...requiredContentWarnings,
-    ...editContentWarnings(clips),
+    ...editContentWarnings(clips, maxOutputDuration: maxOutputDuration),
   };
 
   /// Content warnings the measurement of [finalRenderedClip] makes

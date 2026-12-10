@@ -353,6 +353,34 @@ void main() {
         expect(state.editContentWarnings(clips), isEmpty);
         expect(state.effectiveContentWarningsWith(clips), isEmpty);
       });
+
+      test('requires flashing lights for a flash a 60s recording shows past '
+          '6.3 s', () {
+        // The flash's blend starts at 6.8 s, inside the minute.
+        final lateFlash = [
+          clips.first.copyWith(duration: const Duration(seconds: 7)),
+          clips.last,
+        ];
+        final state = VideoEditorProviderState(
+          finalRenderedClip: render(null),
+        );
+
+        expect(state.editContentWarnings(lateFlash), isEmpty);
+        expect(
+          state.editContentWarnings(
+            lateFlash,
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+          {ContentLabel.flashingLights},
+        );
+        expect(
+          state.effectiveContentWarningsWith(
+            lateFlash,
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+          {ContentLabel.flashingLights},
+        );
+      });
     });
   });
 }

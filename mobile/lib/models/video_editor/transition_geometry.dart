@@ -154,12 +154,16 @@ Map<String, ClipTransition?> _clamp(
 
 /// Whether the exported video of [clips] shows a flash transition (see
 /// [ClipTransitionType.flashes]): one [clampTransitions] keeps, whose blend
-/// starts before the export loops.
+/// starts before the export loops at [maxOutputDuration], one video's
+/// [VideoEditorConstants.maxDuration] or a 60s recording's minute.
 ///
 /// Such a flash is authored, so until the flash check on the render decides,
 /// it needs the Flashing Lights warning as a flashing effect does. One with no
 /// room, or past where the export stops, never shows and does not count.
-bool showsFlashTransition(List<DivineVideoClip> clips) {
+bool showsFlashTransition(
+  List<DivineVideoClip> clips, {
+  Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+}) {
   if (clips.isEmpty) return false;
   final transitions = _clamp(clips, logClamps: false);
   if (!transitions.values.any((t) => t?.type.flashes ?? false)) return false;
@@ -187,10 +191,7 @@ bool showsFlashTransition(List<DivineVideoClip> clips) {
   if (wrap != null && wrap.type.flashes) {
     blendStarts.add(outputDuration - wrap.duration);
   }
-  final loopPoint = _loopPoint(
-    outputDuration,
-    VideoEditorConstants.maxDuration,
-  );
+  final loopPoint = _loopPoint(outputDuration, maxOutputDuration);
   return blendStarts.any((start) => start < loopPoint);
 }
 

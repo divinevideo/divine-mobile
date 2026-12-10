@@ -394,7 +394,10 @@ class VideoEditorRenderService {
                   parameters?.capturedLayers.map((item) => item.layer) ??
                   const [],
             ) ||
-            showsFlashTransition(renderClips),
+            showsFlashTransition(
+              renderClips,
+              maxOutputDuration: maxOutputDuration,
+            ),
         stickerRegions: stickerRegionsFor(
           capturedLayers: parameters?.capturedLayers ?? const [],
           bodySize: parameters?.bodySize,
