@@ -17446,6 +17446,229 @@ void main() {
         },
       );
 
+      group('the popular fallback', () {
+        final blockedVideo = _createVideoStats(
+          id: 'blocked-video',
+          pubkey: 'blocked-pubkey',
+          dTag: 'blocked-dtag',
+          videoUrl: 'https://example.com/blocked.mp4',
+          createdAt: 1700000500,
+        );
+        final otherVideo = _createVideoStats(
+          id: 'other-video',
+          pubkey: 'other-pubkey',
+          dTag: 'other-dtag',
+          videoUrl: 'https://example.com/other.mp4',
+          createdAt: 1700000400,
+        );
+        final noneSeen = SeenVideoLookup(
+          wasSeenRecently: (id, {within = const Duration(hours: 24)}) => false,
+        );
+
+        setUp(() {
+          when(
+            () => mockFunnelcakeClient.getRecommendations(
+              seed: any(named: 'seed'),
+              seedVideoId: any(named: 'seedVideoId'),
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+              fallback: any(named: 'fallback'),
+              category: any(named: 'category'),
+              preferredLanguages: any(named: 'preferredLanguages'),
+              viewerCountry: any(named: 'viewerCountry'),
+            ),
+          ).thenThrow(
+            const FunnelcakeTimeoutException(
+              'https://api.divine.video/api/users/user-pubkey/recommendations',
+            ),
+          );
+        });
+
+        void answerFirstPageBlocked() {
+          when(
+            () => mockFunnelcakeClient.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer(
+            (invocation) async => invocation.namedArguments[#before] == null
+                ? [blockedVideo]
+                : [otherVideo],
+          );
+        }
+
+        test('reads on past a first page all by blocked authors', () async {
+          answerFirstPageBlocked();
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            blockFilter: {'blocked-pubkey'}.contains,
+            seenVideoLookup: noneSeen,
+          );
+
+          final page = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+
+          expect(page.videos.map((v) => v.id), equals(['other-video']));
+          expect(page.hasMore, isTrue);
+        });
+
+        test(
+          'reads on past an all-blocked page without a seen filter',
+          () async {
+            answerFirstPageBlocked();
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              funnelcakeApiClient: mockFunnelcakeClient,
+              blockFilter: {'blocked-pubkey'}.contains,
+            );
+
+            final page = await repo.getRecommendedVideos(
+              userPubkey: 'user-pubkey',
+              limit: 10,
+            );
+
+            expect(page.videos.map((v) => v.id), equals(['other-video']));
+            expect(page.hasMore, isTrue);
+          },
+        );
+
+        test('reads on past an all-blocked first page read again', () async {
+          answerFirstPageBlocked();
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            blockFilter: {'blocked-pubkey'}.contains,
+            seenVideoLookup: noneSeen,
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'user-pubkey', limit: 10);
+          final again = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+
+          expect(again.videos.map((v) => v.id), equals(['other-video']));
+          expect(again.hasMore, isTrue);
+        });
+
+        test('reads on past an all-blocked later page from its oldest '
+            'video', () async {
+          final firstVideo = _createVideoStats(
+            id: 'first-video',
+            pubkey: 'first-pubkey',
+            dTag: 'first-dtag',
+            videoUrl: 'https://example.com/first.mp4',
+            createdAt: 1700000600,
+          );
+          when(
+            () => mockFunnelcakeClient.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((invocation) async {
+            final before = invocation.namedArguments[#before] as int?;
+            if (before == null) return [firstVideo];
+            // Funnelcake's before bound is exclusive.
+            return before > 1700000500 ? [blockedVideo] : [otherVideo];
+          });
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            blockFilter: {'blocked-pubkey'}.contains,
+            seenVideoLookup: noneSeen,
+          );
+
+          final first = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+          final next = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+            cursor: first.paginationCursor,
+          );
+
+          expect(first.videos.map((v) => v.id), equals(['first-video']));
+          expect(next.videos.map((v) => v.id), equals(['other-video']));
+          expect(next.hasMore, isTrue);
+        });
+
+        test(
+          'reads on past an all-blocked page from a relay without search',
+          () async {
+            final blockedEvent = _createVideoEvent(
+              id: 'blocked-event',
+              pubkey: 'blocked-pubkey',
+              videoUrl: 'https://example.com/blocked.mp4',
+              createdAt: 1700000500,
+            );
+            final otherEvent = _createVideoEvent(
+              id: 'other-event',
+              pubkey: 'other-pubkey',
+              videoUrl: 'https://example.com/other.mp4',
+              createdAt: 1700000400,
+            );
+            when(
+              () => mockNostrClient.queryEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+              ),
+            ).thenAnswer((invocation) async {
+              final filter =
+                  (invocation.positionalArguments[0] as List<Filter>).single;
+              // The relay does not support NIP-50 search.
+              if (filter.search != null) return [];
+              return filter.until == null ? [blockedEvent] : [otherEvent];
+            });
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              blockFilter: {'blocked-pubkey'}.contains,
+              seenVideoLookup: noneSeen,
+            );
+
+            final page = await repo.getRecommendedVideos(
+              userPubkey: 'user-pubkey',
+              limit: 10,
+            );
+
+            expect(page.videos.map((v) => v.id), equals(['other-event']));
+            expect(page.hasMore, isTrue);
+          },
+        );
+
+        test('serves its first page from the session cache', () async {
+          when(
+            () => mockFunnelcakeClient.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((_) async => [otherVideo]);
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            seenVideoLookup: noneSeen,
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'user-pubkey', limit: 10);
+          final again = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+
+          expect(again.videos.map((v) => v.id), equals(['other-video']));
+          expect(again.hasMore, isTrue);
+          verify(
+            () => mockFunnelcakeClient.getWatchingVideos(limit: 10),
+          ).called(1);
+        });
+      });
+
       test(
         'attaches fallback continuation cursor when server marks '
         'recommendations page terminal',
