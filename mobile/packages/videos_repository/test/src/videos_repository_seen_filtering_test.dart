@@ -1912,6 +1912,46 @@ void main() {
       );
 
       test(
+        'a next page leaves out an author blocked while it read on',
+        () async {
+          final blocked = <String>{};
+          final topUp = Completer<RecommendationsResponse>();
+          responses['c1'] = [
+            () async => response([
+              for (var i = 0; i < 9; i++) _stats('seen-next-$i'),
+              _stats('blocked-mid-read'),
+            ], nextCursor: 'c2'),
+          ];
+          responses['c2'] = [() => topUp.future];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            blockFilter: blocked.contains,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          await pumpEventQueue();
+          expect(requestedLimits['c2'], hasLength(1));
+          blocked.add('pubkey-blocked-mid-read');
+          topUp.complete(restOfPage(5));
+          final result = await nextPage;
+
+          expect(
+            result.videos.map((v) => v.id),
+            equals([for (var i = 0; i < 5; i++) 'fresh-rest-$i']),
+          );
+        },
+      );
+
+      test(
         'requests the next page again when reading the rest of the page '
         'fails after the request took it',
         () async {

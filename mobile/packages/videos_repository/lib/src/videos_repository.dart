@@ -5421,8 +5421,10 @@ class VideosRepository {
       hasMore = currentResponse.hasMore;
     }
 
+    // A batch read before a later one was filtered when it arrived. Someone
+    // blocked or a video deleted while the walk waited is left out now.
     final result = HomeFeedResult(
-      videos: _withoutSeenVideos(videos),
+      videos: _withoutSeenVideos(_withoutHiddenVideos(videos)),
       paginationCursor: nextCursor,
       hasMore: hasMore,
       recommendationPageCount: pageCount,
