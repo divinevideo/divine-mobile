@@ -146,10 +146,13 @@ Policy version 2 requires:
    existing bounds; no subsequent author or page is requested for the released
    cohort. Reacquiring demand requires a new request/proof epoch. Healthy ordinary
    EOSE or admitted live traffic resets reconnect backoff independently of preview
-   completeness. A preview deadline requests recovery once per unchanged epoch;
-   healthy in-flight reads and completed author proofs remain valid while the
-   cohort finishes. Each history walk retains its own page/time limits, and failed
-   reads use the retry queue. Every rebuilt tail uses a fresh subscription identity.
+   completeness only after all known refusing relays show accepted current coverage
+   or leave the configured cohort. Healthy traffic from other relays does not reset
+   persistent-refusal backoff. A preview deadline requests recovery once per
+   unchanged epoch; healthy in-flight reads and completed author proofs remain
+   valid while the cohort finishes. Each history walk retains its own page/time
+   limits, and failed reads use the retry queue. Every rebuilt tail uses a fresh
+   subscription identity.
    Followed labelers additionally need an observable, account-bound confirmed
    membership snapshot; optimistic changes cannot remove warning trust. A dropped
    or reconciling tail hides media immediately, including after a late stale EOSE.
