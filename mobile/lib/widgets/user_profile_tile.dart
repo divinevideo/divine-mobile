@@ -19,6 +19,7 @@ import 'package:openvine/widgets/unfollow_confirmation_sheet.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/user_indicator_line.dart';
 import 'package:openvine/widgets/vanished_account_identity.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 /// A tile widget for displaying user profile information in lists.
 ///
@@ -101,12 +102,13 @@ class UserProfileTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profileValue = ref.watch(userProfileReactiveProvider(pubkey));
-    final profile = profileValue.value;
-    // The first read is asynchronous. Until it lands the row has no name, and
-    // the generated one would show for a frame before the real one replaces
-    // it, so the row stays blank instead.
-    final isLoadingProfile = !profileValue.hasValue && profileValue.isLoading;
+    final profile = ref.watch(userProfileReactiveProvider(pubkey)).value;
+    // On a cache miss the reactive stream emits null while the fresh fetch is
+    // still running, so null alone does not mean the account has no profile.
+    // Until the lookup settles the name is a skeleton instead of a generated
+    // name that the real one then replaces.
+    final isLoadingProfile =
+        profile == null && ref.watch(profileIdentityResolvingProvider(pubkey));
     // The picker that feeds the badge screens resolves this; so must the rows
     // it hands off to, or awarding a badge to a deleted account shows their old
     // name on the screen that confirms it (#8421 adjacent).
@@ -122,6 +124,11 @@ class UserProfileTile extends ConsumerWidget {
           profile?.bestDisplayName ??
           (isLoadingProfile ? '' : UserProfile.defaultDisplayNameFor(pubkey)),
     );
+    // What the skeleton is drawn from while the name loads, and what shows if
+    // the profile never arrives and the skeleton gives up.
+    final visualDisplayName = displayName.isEmpty
+        ? UserProfile.defaultDisplayNameFor(pubkey)
+        : displayName;
 
     // Dropped for a vanished account for the same reason as the name, and
     // nulling it also skips the NIP-05 verification lookup — there is nothing
@@ -161,7 +168,7 @@ class UserProfileTile extends ConsumerWidget {
 
     return Semantics(
       identifier: 'user_profile_tile_$pubkey',
-      label: displayName,
+      label: isLoadingProfile ? context.l10n.commonLoading : displayName,
       container: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -177,32 +184,50 @@ class UserProfileTile extends ConsumerWidget {
                   pictureUrl: profile?.picture,
                 ),
                 name: displayName,
+                // Seeded by pubkey, so the figure shown while the profile and
+                // its picture load keeps its colour until the picture fades in.
                 placeholderSeed: pubkey,
                 size: 48,
-                contentOverride: isLoadingProfile && !isVanished
-                    ? ColoredBox(color: context.vineColors.skeleton)
-                    : null,
-                loadingContent: ColoredBox(
-                  color: context.vineColors.skeleton,
-                ),
               ),
               const SizedBox(width: 12),
 
-              // Name and unique identifier
+              // Name and unique identifier, switched together so the handle
+              // does not appear before the name it belongs to.
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayName,
-                      style: VineTheme.titleSmallFont(
-                        color: context.vineColors.onSurface,
+                child: IdentitySkeletonizer(
+                  isLoading: isLoadingProfile,
+                  excludeSemantics: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        visualDisplayName,
+                        style: VineTheme.titleSmallFont(
+                          color: context.vineColors.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (indicators.hasContent && !isLoadingProfile) indicators,
-                  ],
+                      if (isLoadingProfile)
+                        // A bone where the second line goes, so the name does
+                        // not move up when it arrives. Nothing once the
+                        // skeleton gives up on a profile that never comes.
+                        Skeleton.replace(
+                          // Drawn as a bone, never as text: a text bone takes
+                          // the line height of the real second line.
+                          replacement: Text(
+                            visualDisplayName,
+                            style: VineTheme.bodySmallFont(
+                              color: context.vineColors.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                          ),
+                          child: const SizedBox.shrink(),
+                        )
+                      else if (indicators.hasContent)
+                        indicators,
+                    ],
+                  ),
                 ),
               ),
 
