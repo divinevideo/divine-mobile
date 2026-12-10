@@ -49,24 +49,31 @@ void main() {
       testWidgets('the localized typing line as a live region', (
         tester,
       ) async {
+        // Disposed in `finally`, not `addTearDown`: flutter_test checks for a
+        // live handle before tear-downs run.
         final semantics = tester.ensureSemantics();
-        whenListen(
-          bloc,
-          const Stream<ConversationTypingState>.empty(),
-          initialState: typing,
-        );
+        try {
+          whenListen(
+            bloc,
+            const Stream<ConversationTypingState>.empty(),
+            initialState: typing,
+          );
 
-        await tester.pumpWidget(buildSubject());
+          await tester.pumpWidget(buildSubject());
 
-        expect(find.text(l10n.dmConversationTyping), findsOneWidget);
-        expect(
-          tester.getSemantics(find.bySemanticsLabel(l10n.dmConversationTyping)),
-          isSemantics(
-            label: l10n.dmConversationTyping,
-            isLiveRegion: true,
-          ),
-        );
-        semantics.dispose();
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+          expect(
+            tester.getSemantics(
+              find.bySemanticsLabel(l10n.dmConversationTyping),
+            ),
+            isSemantics(
+              label: l10n.dmConversationTyping,
+              isLiveRegion: true,
+            ),
+          );
+        } finally {
+          semantics.dispose();
+        }
       });
 
       testWidgets('nothing until the peer starts typing', (tester) async {
