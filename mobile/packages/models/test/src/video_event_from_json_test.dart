@@ -285,5 +285,19 @@ void main() {
       expect(restored.rawTags, isEmpty);
       expect(restored.isRepost, isFalse);
     });
+
+    test(
+      'strips stale whitespace-only contentWarningLabels even without a '
+      'content-warning rawTag',
+      () {
+        final json = _fullVideo().toJson()
+          ..['rawTags'] = const <String, String>{}
+          ..['contentWarningLabels'] = const ['  ', '', 'nudity'];
+
+        final restored = VideoEvent.fromJson(json);
+
+        expect(restored.contentWarningLabels, equals(['nudity']));
+      },
+    );
   });
 }

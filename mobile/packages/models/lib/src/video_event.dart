@@ -332,17 +332,16 @@ class VideoEvent {
           (key, value) => MapEntry(key, value.toString()),
         ) ??
         const <String, String>{};
-    final cachedWarningLabels = stringList(json['contentWarningLabels']);
+    final cachedWarningLabels = stringList(
+      json['contentWarningLabels'],
+    ).where((label) => label.trim().isNotEmpty);
     final cachedWarningReason = rawTags['content-warning'];
     // Older snapshots kept the raw tag but omitted a bare warning from the
     // parsed labels, or saved a whitespace-only reason as an unknown label.
     final contentWarningLabels =
         cachedWarningReason != null && cachedWarningReason.trim().isEmpty
-        ? {
-            ...cachedWarningLabels.where((label) => label.trim().isNotEmpty),
-            genericContentWarningLabel,
-          }.toList()
-        : cachedWarningLabels;
+        ? {...cachedWarningLabels, genericContentWarningLabel}.toList()
+        : cachedWarningLabels.toList();
     final persistedAddressableDTag = json['addressableDTag'] as String?;
     final rawDTag = rawTags['d'];
     return VideoEvent(

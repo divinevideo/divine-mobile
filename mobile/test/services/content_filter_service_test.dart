@@ -1359,5 +1359,29 @@ void main() {
         );
       });
     });
+
+    group('blank warning labels', () {
+      test('namesNoCategory ignores empty and whitespace-only values', () {
+        expect(ContentLabel.namesNoCategory(const []), isFalse);
+        expect(ContentLabel.namesNoCategory(const ['', '   ']), isFalse);
+        expect(
+          ContentLabel.namesNoCategory(const ['  ', 'custom-warning']),
+          isTrue,
+        );
+        expect(ContentLabel.namesNoCategory(const ['  ', 'nudity']), isFalse);
+      });
+
+      test(
+        'getPreferenceForLabels returns show for blank-only labels',
+        () async {
+          await service.initialize();
+
+          expect(
+            service.getPreferenceForLabels(const ['', '   ']),
+            equals(ContentFilterPreference.show),
+          );
+        },
+      );
+    });
   });
 }
