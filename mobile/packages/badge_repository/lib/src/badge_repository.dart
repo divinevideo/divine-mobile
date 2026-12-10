@@ -2021,6 +2021,9 @@ class BadgeRepository {
     final latestByPubkey = await _profileBadgesByPubkeyChunked(
       memo,
       candidatePubkeys,
+      // A cached list must not mark someone for blocking when relays are
+      // silent.
+      useCache: false,
     );
 
     return Set.unmodifiable({
@@ -2422,6 +2425,7 @@ class BadgeRepository {
     _DashboardLookupMemo memo,
     Iterable<String> pubkeys, {
     List<String>? tempRelays,
+    bool useCache = true,
   }) async {
     final unique = pubkeys.toSet().toList(growable: false);
     final result = <String, Nip58ProfileBadges?>{};
@@ -2435,8 +2439,11 @@ class BadgeRepository {
       final chunk = unique.sublist(start, end);
       final badgesByPubkey = await memo.profileBadgeChunk(
         chunk,
-        (missing) =>
-            _latestProfileBadgesForAuthors(missing, tempRelays: tempRelays),
+        (missing) => _latestProfileBadgesForAuthors(
+          missing,
+          tempRelays: tempRelays,
+          useCache: useCache,
+        ),
       );
       for (final pubkey in chunk) {
         result[pubkey] = badgesByPubkey[pubkey];
@@ -2817,11 +2824,12 @@ class BadgeRepository {
 
   Future<Map<String, Nip58ProfileBadges?>> _latestProfileBadgesForAuthors(
     List<String> pubkeys, {
+    required bool useCache,
     List<String>? tempRelays,
   }) async {
     if (pubkeys.isEmpty) return const {};
     final pubkeySet = pubkeys.toSet();
-    final results = await _nostrClient.queryEvents([
+    final filters = [
       Filter(
         authors: pubkeys,
         kinds: [EventKind.profileBadges],
@@ -2833,10 +2841,15 @@ class BadgeRepository {
         d: ['profile_badges'],
         limit: pubkeys.length * _profileBadgeEventsPerAuthorLimit,
       ),
-    ], tempRelays: tempRelays);
+    ];
+    // NostrClient answers only single-filter queries from its local cache.
+    final results = await Future.wait([
+      for (final query in useCache ? filters.map((f) => [f]) : [filters])
+        _nostrClient.queryEvents(query, tempRelays: tempRelays),
+    ]);
 
     final byPubkey = <String, List<Event>>{};
-    for (final event in results) {
+    for (final event in results.expand((events) => events)) {
       if (!pubkeySet.contains(event.pubkey)) continue;
       byPubkey.putIfAbsent(event.pubkey, () => []).add(event);
     }

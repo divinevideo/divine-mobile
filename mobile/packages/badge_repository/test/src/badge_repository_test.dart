@@ -6543,6 +6543,54 @@ void main() {
         expect(calls['profileLegacyBatch:${recipients.join(',')}'], 1);
       });
 
+      test('reads each profile badge list kind as its own query', () async {
+        // NostrClient answers only single-filter queries from its local cache,
+        // so a combined read would lose acceptance when the relays are silent.
+        final own = BadgeCoordinate(
+          pubkey: _pubkey(1),
+          identifier: 'community',
+        );
+        final award = _awardEvent(
+          id: _eventId(70),
+          issuerPubkey: own.pubkey,
+          definitionCoordinate: own.value,
+          recipients: [_pubkey(2), _pubkey(3)],
+        );
+        final tags = [
+          ['a', own.value],
+          ['e', award.id],
+        ];
+        _stubQueries(nostrClient, {
+          'awardsFor:${own.value}': [award],
+          'profileCurrentBatch:${_pubkey(2)},${_pubkey(3)}': [
+            _profileBadgesEvent(
+              id: _eventId(71),
+              pubkey: _pubkey(2),
+              tags: tags,
+            ),
+          ],
+          'profileLegacyBatch:${_pubkey(2)},${_pubkey(3)}': [
+            _profileBadgesEvent(
+              id: _eventId(72),
+              pubkey: _pubkey(3),
+              kind: EventKind.badgeSet,
+              tags: [
+                ['d', 'profile_badges'],
+                ...tags,
+              ],
+            ),
+          ],
+        });
+
+        final detail = await repository.loadViewerDetail(own);
+
+        expect(detail.recipients.map((r) => r.isAccepted), [true, true]);
+        final reads = verify(
+          () => nostrClient.queryEvents(captureAny()),
+        ).captured.cast<List<Filter>>();
+        expect(reads, everyElement(hasLength(1)));
+      });
+
       test('marks the viewer among the recipients', () async {
         // The confirmation copy differs for your own award, and the UI should
         // not have to look up the signed-in pubkey to find that out.
