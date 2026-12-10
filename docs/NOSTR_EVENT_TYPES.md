@@ -396,8 +396,11 @@ their own part of one split-screen video
   the active signal clears it
 - Signals are never stored: not in the message tables, the processed gift wrap
   ledger, the pending wrap queue or the Nostr event cache, and they never raise
-  a notification. Rejections do not log the wrap ID or sender. Received kind
-  21059 wraps are not cached locally or copied to the relay pool's cache relay
+  a notification. The typing read's own rejections do not log the wrap ID or
+  sender; the relay pool's shared checks, which run for every kind, still log
+  the public ID of an event whose id or signature is invalid or that falls
+  outside the subscription's filter. Received kind 21059 wraps are not cached
+  locally or copied to the relay pool's cache relay
 - Accounts signed in with Amber, a NIP-46 bunker or NIP-07 get no typing
   indicators at all, as protected minors get none: those signers can ask the
   person to approve each request. The setting, its search result and the
