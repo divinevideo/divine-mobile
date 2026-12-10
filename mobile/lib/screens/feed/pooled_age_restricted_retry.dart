@@ -140,7 +140,9 @@ Future<void> retryAgeRestrictedPooledVideo({
           if (context.mounted) _showVideoUnavailable(context);
           return;
         }
-        playbackStatusCubit.report(video.id, PlaybackStatus.ready);
+        playbackStatusCubit
+          ..markViewerAuthAuthorized(video.id)
+          ..report(video.id, PlaybackStatus.ready);
       case ViewerAuthSignerUnreachable():
         // A remote signer timed out — distinct from a verify failure, since the
         // remedy is checking the connection rather than re-verifying.
@@ -233,7 +235,9 @@ Future<void> autoRetryAgeRestrictedPooledVideo({
           playbackStatusCubit.report(video.id, PlaybackStatus.unavailable);
           return;
         }
-        playbackStatusCubit.report(video.id, PlaybackStatus.ready);
+        playbackStatusCubit
+          ..markViewerAuthAuthorized(video.id)
+          ..report(video.id, PlaybackStatus.ready);
       case ViewerAuthSignerUnreachable():
       case ViewerAuthBlockedByPreference():
       case ViewerAuthUnavailable():

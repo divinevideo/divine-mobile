@@ -1616,7 +1616,7 @@ class __OverlayState extends ConsumerState<_Overlay> {
     );
     final isServerAgeRestricted = context.select(
       (VideoPlaybackStatusCubit cubit) =>
-          cubit.state.hasAutoRetryAttempted(video.id),
+          cubit.state.hasViewerAuthAuthorized(video.id),
     );
 
     // A pin carried from another video must not hide its warning/NSFW badge or
@@ -2178,7 +2178,7 @@ class _FeedItemOverlayActions extends ConsumerWidget {
     );
     final isServerAgeRestricted = context.select(
       (VideoPlaybackStatusCubit cubit) =>
-          cubit.state.hasAutoRetryAttempted(video.id),
+          cubit.state.hasViewerAuthAuthorized(video.id),
     );
     // Rendered at full opacity; the scroll-driven fade is applied by the
     // enclosing ValueListenableBuilder so this subtree stays stable across
