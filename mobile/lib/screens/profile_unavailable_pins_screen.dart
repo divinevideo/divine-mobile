@@ -1,4 +1,4 @@
-// ABOUTME: Owner-only recovery page for unresolved pinned profile videos.
+// ABOUTME: Owner-only recovery page for unavailable pinned profile videos.
 // ABOUTME: Lets creators remove stale coordinates without loading the videos.
 
 import 'package:divine_ui/divine_ui.dart';
