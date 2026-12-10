@@ -2345,6 +2345,48 @@ void main() {
         expect(cubit.state.videos.map((v) => v.id), ['a']);
       });
 
+      test(
+        'reloading a removed then restored pin looks up its new revision',
+        () async {
+          final original = _video('x', createdAt: 2000, dTag: 'x');
+          final edited = original.copyWith(id: 'x-v2', eventCreatedAt: 2500);
+          final a = _video('a', createdAt: 3000, dTag: 'a');
+          final pins = [_coordinate('x')];
+          var cachedPins = pins;
+          when(
+            () => h.pins.readCached(_author),
+          ).thenAnswer((_) async => cachedPins);
+          when(() => h.pins.fetch(_author)).thenAnswer((_) async => pins);
+          h.stubAuthorFeedSequence([
+            _result([a, original], hasMore: false),
+            _result([a], hasMore: false),
+          ]);
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['x', 'a']);
+
+          cachedPins = [];
+          cubit.add(const ProfileFeedPinsReloadRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['a']);
+
+          when(
+            () => h.repo.resolveVideosByAddressableIds(
+              pins,
+              cacheResults: true,
+              includeFeedShape: false,
+            ),
+          ).thenAnswer((_) async => (videos: [edited], complete: true));
+          cachedPins = pins;
+          cubit.add(const ProfileFeedPinsReloadRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['x-v2', 'a']);
+        },
+      );
+
       test('the pin check stays pending until the lookup answers', () async {
         final lookup = Completer<({List<VideoEvent> videos, bool complete})>();
         when(

@@ -942,7 +942,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       }
       return;
     }
-    _pinnedCoordinates = coordinates;
+    _adoptPinCoordinates(coordinates);
     _pinListRead = !event.provisional;
     emit(
       state.copyWith(
@@ -952,6 +952,16 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       ),
     );
     await _resolveMissingPinnedVideos(emit);
+  }
+
+  void _adoptPinCoordinates(List<String> coordinates) {
+    // A removed pin must resolve its current revision if it is added again.
+    for (final coordinate in _pinnedCoordinates) {
+      if (!coordinates.contains(coordinate)) {
+        _resolvedPinnedVideos.remove(coordinate);
+      }
+    }
+    _pinnedCoordinates = coordinates;
   }
 
   Future<void> _onPinsReloadRequested(
@@ -1149,7 +1159,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       return;
     }
 
-    _pinnedCoordinates = coordinates;
+    _adoptPinCoordinates(coordinates);
     _pinListRead = true;
     _resolvedPinnedVideos.remove(coordinate);
     emit(
@@ -1249,7 +1259,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       return;
     }
 
-    _pinnedCoordinates = coordinates;
+    _adoptPinCoordinates(coordinates);
     _pinListRead = true;
     if (coordinates.contains(coordinate)) {
       // The tile the owner long-pressed is in the window, but keeping a copy
