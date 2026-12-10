@@ -799,8 +799,8 @@ class NostrClient {
   /// **Caching strategy:**
   /// - Regular events: Optimistic cache before send, rollback on failure
   /// - Replaceable events (0, 3, 10000-39999): Cache on success only
-  /// - Ephemeral gift wraps (21059): never cached
   ///   (upsert deletes old record, so rollback would lose data)
+  /// - Ephemeral gift wraps (21059): never cached
   /// - Deletion events (Kind 5): Removes target events from cache on success
   ///   and keeps the request itself, so a NIP-09 reader finds it before a
   ///   relay serves it back
