@@ -189,8 +189,8 @@ void main() {
         WidgetTester tester,
         Stream<UserProfile?> profiles, {
         required bool resolving,
-        RecentUserProfiles? recent,
         bool isVanished = false,
+        RecentUserProfiles? recent,
       }) async {
         await tester.pumpWidget(
           testMaterialApp(
@@ -274,33 +274,6 @@ void main() {
         },
       );
 
-      testWidgets(
-        'names a deleted account without a skeleton while it is looked up',
-        (tester) async {
-          final profiles = StreamController<UserProfile?>();
-          addTearDown(profiles.close);
-          await pumpWithProfiles(
-            tester,
-            profiles.stream,
-            resolving: true,
-            isVanished: true,
-          );
-          profiles.add(null);
-          await tester.pump();
-
-          final l10n = lookupAppLocalizations(const Locale('en'));
-          expect(
-            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
-            isFalse,
-          );
-          expect(find.text(l10n.profileDeletedAccountName), findsOneWidget);
-          expect(
-            tester.getSemantics(find.byType(UserProfileTile)).label,
-            isNot(contains(l10n.commonLoading)),
-          );
-        },
-      );
-
       testWidgets("shows the account's generated figure as its avatar", (
         tester,
       ) async {
@@ -366,6 +339,38 @@ void main() {
           findsOneWidget,
         );
       });
+
+      testWidgets(
+        'renders a vanished account immediately while profile resolution runs',
+        (tester) async {
+          final profiles = StreamController<UserProfile?>();
+          addTearDown(profiles.close);
+          await pumpWithProfiles(
+            tester,
+            profiles.stream,
+            resolving: true,
+            isVanished: true,
+          );
+          profiles.add(null);
+          await tester.pump();
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          expect(find.text(l10n.profileDeletedAccountName), findsOneWidget);
+          expect(
+            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
+            isFalse,
+          );
+          expect(
+            tester.getSemantics(find.byType(UserProfileTile)).label,
+            contains(l10n.profileDeletedAccountName),
+          );
+          expect(
+            tester.getSemantics(find.byType(UserProfileTile)).label,
+            isNot(contains(l10n.commonLoading)),
+          );
+          expect(find.byType(UserIndicatorLine), findsNothing);
+        },
+      );
     });
 
     group('follow button', () {

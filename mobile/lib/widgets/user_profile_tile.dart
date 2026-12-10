@@ -103,18 +103,18 @@ class UserProfileTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // A row that comes back on screen draws the profile it showed last while
-    // its provider reads it again.
-    final profile = ref.watchUserProfileOrRecent(pubkey);
     // The picker that feeds the badge screens resolves this; so must the rows
     // it hands off to, or awarding a badge to a deleted account shows their old
     // name on the screen that confirms it (#8421 adjacent).
     final isVanished = ref.watch(profileVanishedProvider(pubkey));
+    // A row that comes back on screen draws the profile it showed last while
+    // its provider reads it again.
+    final profile = ref.watchUserProfileOrRecent(pubkey);
     // On a cache miss the reactive stream emits null while the fresh fetch is
     // still running, so null alone does not mean the account has no profile.
     // Until the lookup settles the name is a skeleton instead of a generated
-    // name that the real one then replaces. A deleted account is named at
-    // once, whatever the lookup finds.
+    // name that the real one then replaces. A vanished account already has a
+    // final presentation ("Deleted account"), so skip the resolving lookup.
     final isLoadingProfile =
         !isVanished &&
         profile == null &&

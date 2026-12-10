@@ -1130,7 +1130,7 @@ class FollowRepository {
   static final _earlySnapshots = Expando<bool>('early follower list');
 
   /// A follower list built from the REST followers alone, marked so that it
-  /// is neither cached nor allowed to drop followers already on screen.
+  /// is neither cached nor allowed to shrink or reorder a list on screen.
   static FollowersSnapshot _earlyFollowersSnapshot(
     _OrderedFollowers partial,
     int count,
@@ -1156,13 +1156,16 @@ class FollowRepository {
   static String _followersPayload(FollowersSnapshot snapshot) =>
       _isEarly(snapshot) ? '' : snapshot.toJson();
 
-  /// Keeps an early list from dropping followers already on screen.
+  /// Keeps an early list from shrinking or reordering a list on screen.
   ///
   /// A cached list holds the followers the relays found last time, and the
   /// REST followers alone often lack some of them. Replacing it with the
-  /// early list would remove those rows until the merge arrives, so the early
-  /// list keeps them after its own followers. The merge replaces both.
-  /// [shown] is a list the caller already emitted.
+  /// early list would remove those rows, and move the rest, until the merge
+  /// arrives. So the early list adds only the followers the shown list does
+  /// not have, above it, and leaves the shown rows where they are. The
+  /// service lists followers newest first, so the added ones start the dated
+  /// prefix. The merge replaces both. [shown] is a list the caller already
+  /// emitted.
   static Stream<CacheResult<FollowersSnapshot>> _keepingShownFollowers(
     Stream<CacheResult<FollowersSnapshot>> results, {
     FollowersSnapshot? shown,
@@ -1172,15 +1175,15 @@ class FollowRepository {
       final snapshot = result.data;
       final kept = onScreen;
       if (result.isLive && _isEarly(snapshot) && kept != null) {
-        final listed = snapshot.pubkeys.toSet();
+        final listed = kept.pubkeys.toSet();
+        final added = snapshot.pubkeys
+            .where((pubkey) => !listed.contains(pubkey))
+            .toList();
         return CacheResult.live(
           FollowersSnapshot(
-            pubkeys: List.unmodifiable([
-              ...snapshot.pubkeys,
-              ...kept.pubkeys.where((pubkey) => !listed.contains(pubkey)),
-            ]),
+            pubkeys: List.unmodifiable([...added, ...kept.pubkeys]),
             count: snapshot.count,
-            datedCount: snapshot.datedCount,
+            datedCount: added.length + kept.datedCount,
           ),
         );
       }
@@ -1501,8 +1504,9 @@ class FollowRepository {
   /// Cache-backed stream of another user's followers.
   ///
   /// Serves [watchFollowersSnapshots] under [CacheSync.watchStream]: each
-  /// network result is live, and the merge is cached; the early REST list is
-  /// not, and it keeps the cached followers it would otherwise drop.
+  /// network result is live, and only the merge is cached. The early REST
+  /// list adds its new followers above a cached list rather than replacing
+  /// it; see [_keepingShownFollowers].
   /// When [forceRefresh] is true, bypasses the cache and fetches live.
   Stream<CacheResult<FollowersSnapshot>> watchOthersFollowersCached(
     String pubkey, {
