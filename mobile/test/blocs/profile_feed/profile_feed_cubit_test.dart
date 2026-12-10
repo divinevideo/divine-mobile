@@ -26,6 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/screen_load_recorder.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -1751,7 +1752,8 @@ void main() {
 
           expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
           expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
-          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+          // Nobody has read the list yet, so the check is not finished.
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.incomplete);
           verifyNever(
             () => h.repo.resolveVideosByAddressableIds(
               any(),
@@ -1893,6 +1895,152 @@ void main() {
 
           expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
           expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+        });
+
+        test('stand in only until a retry signal reads the list when the '
+            'relays could not', () async {
+          stubApi([
+            (coordinates: [_coordinate('old')], videos: [old]),
+            null,
+          ]);
+          when(() => h.pins.fetch(_author)).thenAnswer((_) async => null);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.incomplete);
+
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old'), _coordinate('a')]);
+          h.retryTriggers.add(null);
+          await pumpEventQueue();
+
+          verify(() => h.pins.fetch(_author)).called(2);
+          expect(cubit.state.pinnedCoordinates, [
+            _coordinate('old'),
+            _coordinate('a'),
+          ]);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+        });
+
+        test('do not replace an empty list the relays sent when a failed '
+            'feed is retried', () async {
+          h.stubAuthorFeedThrows(Exception('unreachable'));
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          expect(cubit.state.status, ProfileFeedStatus.failure);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+
+          when(() => h.pins.fetch(_author)).thenAnswer((_) async => null);
+          stubApi([
+            (coordinates: [_coordinate('old')], videos: [old]),
+          ]);
+          h.stubAuthorFeed(feed);
+          cubit.add(const ProfileFeedRetryRequested());
+          await pumpEventQueue();
+
+          // Once on the cold load, once on the retry.
+          verify(() => h.repo.getPinnedVideos(_author)).called(2);
+          expect(cubit.state.pinnedCoordinates, isEmpty);
+          expect(cubit.state.videos.map((v) => v.id), ['a']);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+        });
+
+        test('ignore a coordinate of another author', () async {
+          final foreign = _coordinate('theirs', pubkey: testPubkeyFromSeed(7));
+          stubApi([
+            (coordinates: [foreign, _coordinate('old')], videos: [old]),
+          ]);
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) => Completer<List<String>?>().future);
+
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+
+          expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
+          verifyNever(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(that: contains(foreign)),
+              cacheResults: any(named: 'cacheResults'),
+              includeFeedShape: false,
+            ),
+          );
+        });
+
+        test('keep a newer revision when an older one comes from the relays '
+            'later', () async {
+          final newer = _video('old-v2', createdAt: 20, dTag: 'old');
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          final lookup =
+              Completer<({List<VideoEvent> videos, bool complete})>();
+          when(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(),
+              cacheResults: true,
+              includeFeedShape: false,
+            ),
+          ).thenAnswer((_) => lookup.future);
+          final apiAnswer =
+              Completer<
+                ({List<String> coordinates, List<VideoEvent> videos})?
+              >();
+          when(
+            () => h.repo.getPinnedVideos(_author),
+          ).thenAnswer((_) => apiAnswer.future);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+
+          apiAnswer.complete((
+            coordinates: [_coordinate('old')],
+            videos: [newer],
+          ));
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['old-v2', 'a']);
+
+          lookup.complete((videos: [old], complete: true));
+          await pumpEventQueue();
+
+          expect(cubit.state.videos.map((v) => v.id), ['old-v2', 'a']);
+        });
+
+        test('clear a pin whose video arrives while a release is in '
+            'flight', () async {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old'), _coordinate('gone')]);
+          final release = Completer<List<String>?>();
+          when(
+            () => h.pins.releaseDeleted(any()),
+          ).thenAnswer((_) => release.future);
+          final apiAnswer =
+              Completer<
+                ({List<String> coordinates, List<VideoEvent> videos})?
+              >();
+          when(
+            () => h.repo.getPinnedVideos(_author),
+          ).thenAnswer((_) => apiAnswer.future);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.unavailablePinnedCoordinates, [
+            _coordinate('old'),
+            _coordinate('gone'),
+          ]);
+
+          apiAnswer.complete((
+            coordinates: [_coordinate('old'), _coordinate('gone')],
+            videos: [old],
+          ));
+          await pumpEventQueue();
+          release.complete([_coordinate('old')]);
+          await pumpEventQueue();
+
+          expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
+          expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
         });
       });
 

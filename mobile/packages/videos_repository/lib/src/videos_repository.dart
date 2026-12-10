@@ -2480,7 +2480,8 @@ class VideosRepository {
   /// in full.
   ///
   /// Only while `complete` is true does a video missing from `videos` mean
-  /// that neither the relays nor Funnelcake hold one this viewer may see. A
+  /// that the relays hold none this viewer may see; the Funnelcake fallback
+  /// can fill a gap but its miss proves nothing either way. A
   /// relay that ran out of time, closed the read, dropped or was never
   /// reached may still hold it: a profile pin missing from an incomplete
   /// answer is not gone, only not found yet. [cacheResults] and
