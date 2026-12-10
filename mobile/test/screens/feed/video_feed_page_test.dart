@@ -1807,7 +1807,7 @@ void main() {
           httpClient: MockClient(
             (_) async => http.Response(
               jsonEncode({
-                'policy_version': 1,
+                'policy_version': 2,
                 'suggestions': empty
                     ? <Object>[]
                     : [

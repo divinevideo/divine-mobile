@@ -12,6 +12,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/nip05/nip05_validor.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/constants/nostr_event_kinds.dart';
 import 'package:openvine/services/account_preference_store.dart';
@@ -24,7 +25,52 @@ import 'package:unified_logger/unified_logger.dart';
 import '../helpers/test_pubkeys.dart';
 import 'support/fake_account_state.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  @override
+  Future<QueryResult> readEvents(
+    List<Filter> filters, {
+    String? subscriptionId,
+    List<String>? tempRelays,
+    List<int> relayTypes = const [],
+    bool sendAfterAuth = false,
+    bool useCache = true,
+    bool useQueryPool = true,
+    Duration timeout = const Duration(seconds: 5),
+    bool requireAllRelaysSettled = false,
+    Duration? silentRelayTimeout,
+    int? maxCollectedEvents,
+    int? maxCollectedBytes,
+    bool preserveAllPageEvents = false,
+  }) async {
+    final old = await queryEventsDetailed(
+      filters,
+      requireAllRelaysSettled: requireAllRelaysSettled,
+    );
+    final capped = old.events.length >= (filters.single.limit ?? 500);
+    return QueryResult(
+      relays: [
+        if (old.events.isNotEmpty)
+          QueryRelaySummary(
+            url: 'wss://relay.example',
+            oldestCreatedAt: old.events
+                .map((e) => e.createdAt)
+                .reduce((a, b) => a < b ? a : b),
+            capped: capped,
+          ),
+      ],
+      sentTo: old.noRelays ? const [] : const ['wss://relay.example'],
+      confirmedExhaustive: !old.noRelays && !old.timedOut && !capped,
+      possiblyCapped: capped,
+      events: old.events,
+      endedBy: old.noRelays
+          ? QueryEnd.noRelay
+          : old.timedOut
+          ? QueryEnd.deadline
+          : QueryEnd.complete,
+      answeredNetworkRelayCount: old.noRelays ? 0 : 1,
+    );
+  }
+}
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -93,6 +139,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     mockPrefs = await SharedPreferences.getInstance();
     mockNostrClient = _MockNostrClient();
+    when(() => mockNostrClient.relayStatuses).thenReturn(const {});
     mockAuthService = _MockAuthService();
     when(() => mockNostrClient.connectedRelayCount).thenReturn(0);
     when(
@@ -116,6 +163,9 @@ void main() {
         any(),
         subscriptionId: any(named: 'subscriptionId'),
         onEose: any(named: 'onEose'),
+        onStoredEventsStart: any(named: 'onStoredEventsStart'),
+        onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+        onCoverageChanged: any(named: 'onCoverageChanged'),
       ),
     ).thenAnswer((_) => defaultTail.stream);
     service = ModerationLabelService(
@@ -158,6 +208,14 @@ void main() {
     );
 
     test('uses the injected moderation pubkey resolver', () async {
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+      );
       final service = buildService(
         canQueryRelays: true,
         pubkeyResolver: ModerationPubkeyResolver(
@@ -1062,6 +1120,9 @@ void main() {
               any(),
               subscriptionId: any(named: 'subscriptionId'),
               onEose: any(named: 'onEose'),
+              onStoredEventsStart: any(named: 'onStoredEventsStart'),
+              onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+              onCoverageChanged: any(named: 'onCoverageChanged'),
             ),
           ).thenAnswer((call) {
             tails.addAll(
@@ -1149,6 +1210,9 @@ void main() {
               any(),
               subscriptionId: any(named: 'subscriptionId'),
               onEose: any(named: 'onEose'),
+              onStoredEventsStart: any(named: 'onStoredEventsStart'),
+              onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+              onCoverageChanged: any(named: 'onCoverageChanged'),
             ),
           ).thenAnswer((invocation) {
             final filters =
@@ -2443,6 +2507,9 @@ void main() {
     test(
       'all followed labelers share one live relay subscription',
       () async {
+        // This assertion exercises the preview-specific live-only profile;
+        // ordinary moderation retains its bounded recent stored replay.
+        service.previewChanges.listen((_) {});
         stubCompletedBackfill();
         final tails = <StreamController<Event>>[];
         var activeListeners = 0;
@@ -2451,6 +2518,9 @@ void main() {
             any(),
             subscriptionId: any(named: 'subscriptionId'),
             onEose: any(named: 'onEose'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) {
           late final StreamController<Event> tail;
@@ -2471,12 +2541,10 @@ void main() {
           '2222222222222222222222222222222222222222222222222222222222222222',
           '3333333333333333333333333333333333333333333333333333333333333333',
         ];
-        final beforeLoad = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         await service.setFollowingModerationEnabled(
           true,
           followedPubkeys: followed,
         );
-        final afterLoad = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
         expect(activeListeners, 1);
         final captured = verify(
@@ -2484,21 +2552,21 @@ void main() {
             captureAny(),
             subscriptionId: any(named: 'subscriptionId'),
             onEose: any(named: 'onEose'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).captured;
         expect(captured, hasLength(1));
         final filter = (captured.single as List<Filter>).single;
         expect(filter.authors, unorderedEquals(followed));
         expect(filter.kinds, [NostrEventKinds.label]);
-        // The whole point of the watermark: the tail resumes from the oldest
-        // per-labeler boundary rather than re-requesting the stored window.
-        // Nothing asserted `since` before, so dropping it from the filter left
-        // every test in the suite green.
-        expect(filter.since, isNotNull);
-        final tolerance =
-            ModerationLabelService.defaultTailReplayTolerance.inSeconds;
-        expect(filter.since, greaterThanOrEqualTo(beforeLoad - tolerance));
-        expect(filter.since, lessThanOrEqualTo(afterLoad - tolerance));
+        // Keep reconnect replay bounded without excluding a signed label
+        // that reaches the relay late: NIP-01 limit:0 skips stored events,
+        // while the retained request admits all later arrivals. A separate
+        // post-EOSE history walk supplies completeness, never this empty EOSE.
+        expect(filter.since, isNull);
+        expect(filter.limit, 0);
       },
     );
 
@@ -2511,6 +2579,9 @@ void main() {
           any(),
           subscriptionId: any(named: 'subscriptionId'),
           onEose: any(named: 'onEose'),
+          onStoredEventsStart: any(named: 'onStoredEventsStart'),
+          onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).thenAnswer((_) {
         late final StreamController<Event> tail;
@@ -2540,6 +2611,9 @@ void main() {
           captureAny(),
           subscriptionId: any(named: 'subscriptionId'),
           onEose: any(named: 'onEose'),
+          onStoredEventsStart: any(named: 'onStoredEventsStart'),
+          onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).captured;
       final lastFilter = (captured.last as List<Filter>).single;
@@ -2592,6 +2666,9 @@ void main() {
             any(),
             subscriptionId: any(named: 'subscriptionId'),
             onEose: any(named: 'onEose'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) => tail.stream);
 
@@ -2624,6 +2701,9 @@ void main() {
             any(),
             subscriptionId: any(named: 'subscriptionId'),
             onEose: any(named: 'onEose'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) => tail.stream);
 
@@ -2651,6 +2731,9 @@ void main() {
             any(),
             subscriptionId: any(named: 'subscriptionId'),
             onEose: any(named: 'onEose'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) => tail.stream);
 
@@ -2687,39 +2770,43 @@ void main() {
       },
     );
 
-    test('an event older than the bounded replay window is ignored', () async {
-      stubCompletedBackfill();
-      final tail = StreamController<Event>.broadcast();
-      addTearDown(() async {
-        service.dispose();
-        await tail.close();
-      });
-      when(
-        () => mockNostrClient.subscribe(
-          any(),
-          subscriptionId: any(named: 'subscriptionId'),
-          onEose: any(named: 'onEose'),
-        ),
-      ).thenAnswer((_) => tail.stream);
+    test(
+      'a backdated live warning remains active beyond the dedup window',
+      () async {
+        stubCompletedBackfill();
+        final tail = StreamController<Event>.broadcast();
+        addTearDown(() async {
+          service.dispose();
+          await tail.close();
+        });
+        when(
+          () => mockNostrClient.subscribe(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+            onEose: any(named: 'onEose'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
+          ),
+        ).thenAnswer((_) => tail.stream);
 
-      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      final outsideWindow =
-          ModerationLabelService.defaultTailReplayTolerance.inSeconds + 1;
-      await service.subscribeToLabeler(service.divineModerationPubkeyHex);
-      tail.add(
-        _FakeLabelEvent(
-          pubkey: service.divineModerationPubkeyHex,
-          id: 'newest_evt',
-          createdAt: now,
-          tags: [
-            ['L', 'content-warning'],
-            ['l', 'nudity', 'content-warning'],
-            ['e', 'newest_target'],
-          ],
-        ),
-      );
-      tail.add(
-        _FakeLabelEvent(
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        final outsideWindow =
+            ModerationLabelService.defaultTailReplayTolerance.inSeconds + 1;
+        await service.subscribeToLabeler(service.divineModerationPubkeyHex);
+        tail.add(
+          _FakeLabelEvent(
+            pubkey: service.divineModerationPubkeyHex,
+            id: 'newest_evt',
+            createdAt: now,
+            tags: [
+              ['L', 'content-warning'],
+              ['l', 'nudity', 'content-warning'],
+              ['e', 'newest_target'],
+            ],
+          ),
+        );
+        final backdated = _FakeLabelEvent(
           pubkey: service.divineModerationPubkeyHex,
           id: 'outside_window_evt',
           createdAt: now - outsideWindow,
@@ -2728,13 +2815,21 @@ void main() {
             ['l', 'nudity', 'content-warning'],
             ['e', 'outside_window_target'],
           ],
-        ),
-      );
-      await pumpEventQueue();
+        );
+        // Deduplication may prune old ids; a late warning must still apply,
+        // and its repeated delivery must not accumulate warning rows.
+        tail
+          ..add(backdated)
+          ..add(backdated);
+        await pumpEventQueue();
 
-      expect(service.getContentWarnings('newest_target'), hasLength(1));
-      expect(service.getContentWarnings('outside_window_target'), isEmpty);
-    });
+        expect(service.getContentWarnings('newest_target'), hasLength(1));
+        expect(
+          service.getContentWarnings('outside_window_target'),
+          hasLength(1),
+        );
+      },
+    );
 
     test(
       'removing a labeler cancels its live tail so later labels do not land',
@@ -2752,6 +2847,9 @@ void main() {
             any(),
             subscriptionId: any(named: 'subscriptionId'),
             onEose: any(named: 'onEose'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) => tail.stream);
 
@@ -2793,6 +2891,9 @@ void main() {
             any(),
             subscriptionId: any(named: 'subscriptionId'),
             onEose: any(named: 'onEose'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) {
           calls++;
@@ -2851,6 +2952,9 @@ void main() {
             any(),
             subscriptionId: any(named: 'subscriptionId'),
             onEose: any(named: 'onEose'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) {
           calls++;
@@ -2901,6 +3005,9 @@ void main() {
           any(),
           subscriptionId: any(named: 'subscriptionId'),
           onEose: any(named: 'onEose'),
+          onStoredEventsStart: any(named: 'onStoredEventsStart'),
+          onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).thenAnswer((_) => tail.stream);
 
@@ -2943,6 +3050,9 @@ void main() {
             any(),
             subscriptionId: any(named: 'subscriptionId'),
             onEose: any(named: 'onEose'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) => tail.stream);
 
@@ -2990,6 +3100,17 @@ void main() {
   // moderation-key refresh still waiting on its lookup saves the labeler
   // subscriptions directly, and must not write the next account's keys.
   group('account switch (#8313)', () {
+    setUp(() {
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+      );
+    });
+
     ModerationLabelService outgoingWithLookup(Nip05PubkeyLookup lookup) =>
         ModerationLabelService(
           nostrClient: mockNostrClient,

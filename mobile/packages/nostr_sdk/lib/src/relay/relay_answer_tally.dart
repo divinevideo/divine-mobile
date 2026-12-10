@@ -91,7 +91,9 @@ class RelayAnswerTally {
   }) {
     if (relay.relayStatus.relayType == RelayType.cache) return false;
     if (outsideFilter > 0 || rejected > 0) return true;
-    if (hints.contains(moreHint)) return true;
+    // AUTH can hide matching rows even in an empty answer without a
+    // challenge. Settlement is not evidence that the stored result is whole.
+    if (hints.contains('auth') || hints.contains(moreHint)) return true;
     if (hints.contains(finishHint)) return false;
     final maxLimit = relay.info?.maxLimit;
     for (var i = 0; i < filters.length; i++) {
@@ -107,4 +109,12 @@ class RelayAnswerTally {
     }
     return false;
   }
+
+  /// Explicit exhaustion, independent of requested or advertised upper limits.
+  bool get hasExhaustiveFinish =>
+      hints.contains(finishHint) &&
+      !hints.contains(moreHint) &&
+      !hints.contains('auth') &&
+      outsideFilter == 0 &&
+      rejected == 0;
 }

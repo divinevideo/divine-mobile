@@ -2,6 +2,9 @@
 // ABOUTME: Every read keeps the events that arrived even when it stopped early.
 
 import '../event.dart';
+import 'query_relay_summary.dart';
+
+export 'query_relay_summary.dart';
 
 /// How a one-shot relay read ended.
 ///
@@ -77,6 +80,10 @@ class QueryResult {
     this.possiblyCapped = false,
     this.hasCapEvidence = false,
     this.confirmedExhaustive = false,
+    this.relays = const [],
+    this.cappedWithoutEvents = const [],
+    this.authRestrictedRelays = const [],
+    this.sentTo,
   });
 
   /// Events that had arrived by the time the read ended.
@@ -159,6 +166,21 @@ class QueryResult {
   /// `auth`, answered outside the read's filters, or sent a frame the pool
   /// rejected, has not confirmed it.
   final bool confirmedExhaustive;
+
+  /// Each network relay's matching-event and cap evidence.
+  final List<QueryRelaySummary> relays;
+
+  /// Relays possibly capped without a matching event to page from.
+  final List<String> cappedWithoutEvents;
+
+  /// Non-cache relays whose NIP-67 answer declared authorization restrictions,
+  /// including empty answers that have no per-event relay summary. This does
+  /// not imply the read was exhaustive or remove any independent cap evidence.
+  final List<String> authRestrictedRelays;
+
+  /// Relays that took the REQ, or null when the caller ended the read before
+  /// settlement established the complete fan-out.
+  final List<String>? sentTo;
 
   /// `true` only when every relay in the read finished on its own before the
   /// deadline — see [QueryEnd.complete].

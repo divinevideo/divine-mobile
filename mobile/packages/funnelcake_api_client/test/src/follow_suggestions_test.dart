@@ -17,8 +17,24 @@ const _previewVideoId =
 
 void main() {
   group('FunnelcakeApiClient.getFollowSuggestions', () {
+    test('requests the content-filtered preview policy', () async {
+      final client = FunnelcakeApiClient(
+        baseUrl: 'https://example.test',
+        httpClient: MockClient((request) async {
+          expect(request.url.queryParameters['policy_version'], '2');
+          return http.Response(
+            jsonEncode({'policy_version': 2, 'suggestions': <Object>[]}),
+            200,
+          );
+        }),
+      );
+      final page = await client.getFollowSuggestions(pubkey: _ownerPubkey);
+      expect(page.suggestions, isEmpty);
+      client.dispose();
+    });
+
     test('rejects responses without the current discovery policy', () async {
-      for (final policy in [null, 0, 2, '1']) {
+      for (final policy in [null, 0, 1, 3, '2']) {
         final client = FunnelcakeApiClient(
           baseUrl: 'https://example.test',
           httpClient: MockClient(
@@ -80,7 +96,7 @@ void main() {
             requested = request.url;
             return http.Response(
               jsonEncode({
-                'policy_version': 1,
+                'policy_version': 2,
                 'suggestions': [
                   {
                     'pubkey': _creatorPubkey,
@@ -88,6 +104,12 @@ void main() {
                     'reason': 'personalized',
                     'is_classic': false,
                     'video_preview': {
+                      'labels_complete': true,
+                      'sha256': _previewVideoId,
+                      'kind': 34236,
+                      'd_tag': 'synthetic-preview',
+                      'content_warning_labels': <String>[],
+                      'moderation_labels': <String>[],
                       'id': _previewVideoId,
                       'thumbnail_url': 'https://media.example.test/thumb.jpg',
                     },
@@ -139,7 +161,7 @@ void main() {
               throw http.ClientException('connection interrupted');
             }
             return http.Response(
-              '{"policy_version": 1, "suggestions": []}',
+              '{"policy_version": 2, "suggestions": []}',
               200,
             );
           }),
@@ -159,6 +181,7 @@ void main() {
         expect(signed.first.queryParameters, {
           'limit': '50',
           'content_safety': 'strict',
+          'policy_version': '2',
           'cursor': 'opaque +/?=',
         });
         expect(requests.map((request) => request.method), ['GET', 'GET']);
@@ -183,7 +206,7 @@ void main() {
             httpClient: MockClient((_) async {
               requests++;
               return http.Response(
-                '{"policy_version": 1, "suggestions": []}',
+                '{"policy_version": 2, "suggestions": []}',
                 200,
               );
             }),
@@ -224,7 +247,7 @@ void main() {
           httpClient: MockClient((_) async {
             requests++;
             return http.Response(
-              '{"policy_version": 1, "suggestions": []}',
+              '{"policy_version": 2, "suggestions": []}',
               200,
             );
           }),
@@ -254,7 +277,7 @@ void main() {
         timeout: Duration.zero,
         httpClient: MockClient((_) async {
           requests++;
-          return http.Response('{"policy_version": 1, "suggestions": []}', 200);
+          return http.Response('{"policy_version": 2, "suggestions": []}', 200);
         }),
       );
       await expectLater(
@@ -279,7 +302,7 @@ void main() {
           requests++;
           return requests == 1
               ? http.Response('{}', 503)
-              : http.Response('{"policy_version": 1, "suggestions": []}', 200);
+              : http.Response('{"policy_version": 2, "suggestions": []}', 200);
         }),
       );
       await expectLater(
@@ -308,7 +331,7 @@ void main() {
               throw http.ClientException('connection interrupted');
             }
             return http.Response(
-              '{"policy_version": 1, "suggestions": []}',
+              '{"policy_version": 2, "suggestions": []}',
               200,
             );
           }),

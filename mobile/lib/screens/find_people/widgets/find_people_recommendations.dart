@@ -16,11 +16,9 @@ import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/find_people_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
-import 'package:openvine/router/routes/video_routes.dart';
-import 'package:openvine/widgets/blurhash_display.dart';
+import 'package:openvine/screens/find_people/widgets/find_people_creator_preview.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/user_avatar.dart';
-import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:text_sanitizer/text_sanitizer.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -435,7 +433,7 @@ class _CreatorCardState extends State<_CreatorCard> {
     final previewStack = Stack(
       fit: StackFit.expand,
       children: [
-        _CreatorPreview(
+        FindPeopleCreatorPreview(
           suggestion: suggestion,
           name: name,
           onProfile: openProfile,
@@ -567,84 +565,6 @@ class _CreatorCardState extends State<_CreatorCard> {
                           },
                   ),
                 ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Image-only preview. The explicit video route performs any video lookup
-/// after a tap; rendering this widget never creates a decoder or video event.
-class _CreatorPreview extends StatelessWidget {
-  const _CreatorPreview({
-    required this.suggestion,
-    required this.name,
-    required this.onProfile,
-  });
-
-  final FollowSuggestion suggestion;
-  final String name;
-  final VoidCallback onProfile;
-
-  @override
-  Widget build(BuildContext context) {
-    final preview = suggestion.videoPreview;
-    if (preview == null) {
-      return ColoredBox(
-        color: context.vineColors.surfaceContainerHigh,
-        child: Center(
-          child: UserAvatar(
-            imageUrl: suggestion.profile.picture,
-            name: name,
-            size: 64,
-            placeholderSeed: suggestion.pubkey,
-            semanticLabel: name,
-            onTap: onProfile,
-          ),
-        ),
-      );
-    }
-    return Semantics(
-      button: true,
-      label: context.l10n.videoPlayerPlayVideo,
-      child: InkWell(
-        key: ValueKey('creator-preview:${suggestion.pubkey}'),
-        onTap: () => unawaited(
-          VideoDetailRouteData(
-            id: preview.id,
-            author: suggestion.pubkey,
-          ).push<void>(context),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            BlurhashDisplay(blurhash: preview.blurhash),
-            PassiveAuthThumbnailImage(
-              url: preview.thumbnailUrl,
-              videoId: preview.id,
-              alignment: Alignment.center,
-              errorWidget: (_, _, _) =>
-                  BlurhashDisplay(blurhash: preview.blurhash),
-            ),
-            const Center(
-              child: SizedBox.square(
-                dimension: 48,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: VineTheme.scrim56,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: DivineIcon(
-                      icon: DivineIconName.play,
-                      color: VineTheme.whiteText,
-                      size: 32,
-                    ),
-                  ),
-                ),
               ),
             ),
           ],
