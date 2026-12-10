@@ -1208,17 +1208,11 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           nowSeconds: () => now,
         );
         final fromPeer = <int>[];
-        final fromCarol = <int>[];
         final subPeer = receiver
             .watch(peerPubkey: _peer)
             .whereType<int>()
             .listen(fromPeer.add);
-        final subCarol = receiver
-            .watch(peerPubkey: _carol)
-            .whereType<int>()
-            .listen(fromCarol.add);
         addTearDown(subPeer.cancel);
-        addTearDown(subCarol.cancel);
         await pumpEventQueue();
 
         final peerAt = now - 5;
@@ -1228,8 +1222,16 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           'peer signal was never shown',
         );
 
-        // Carol sends a signal with an older created_at than peer's: must still
-        // be accepted because memory is per peer.
+        // A chat copies what the receiver remembers when it opens, so Carol's
+        // opens only now: one memory for every peer would turn her older
+        // signal away as not newer than the peer's.
+        final fromCarol = <int>[];
+        final subCarol = receiver
+            .watch(peerPubkey: _carol)
+            .whereType<int>()
+            .listen(fromCarol.add);
+        addTearDown(subCarol.cancel);
+        await pumpEventQueue();
         final carolAt = peerAt - 10;
         wraps.add(await _wrap(createdAt: carolAt, sealSecret: _carolSecret));
         await pumpUntil(
