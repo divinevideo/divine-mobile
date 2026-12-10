@@ -5031,11 +5031,12 @@ class VideosRepository {
           pageKey(recommendationCursor),
         );
         // Videos seen since the read are left out, as for the cached first
-        // page. If none is left, the page is read again so the walk can go
-        // on from its cursor.
+        // page. If that leaves none, the page is read again so the walk can
+        // go on from its cursor; a read that found nothing is final.
         if (readAhead != null) {
-          final unseen = _withoutSeenVideosInResult(await readAhead);
-          if (unseen.videos.isNotEmpty) return unseen;
+          final page = await readAhead;
+          final unseen = _withoutSeenVideosInResult(page);
+          if (unseen.videos.isNotEmpty || page.videos.isEmpty) return unseen;
         }
         return readPage(
           recommendationCursor,

@@ -1668,6 +1668,37 @@ void main() {
       );
 
       test(
+        'does not read the next page again when the read ahead found nothing',
+        () async {
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [
+            () async => RecommendationsResponse(
+              videos: [for (var i = 0; i < 3; i++) _stats('seen-rest-$i')],
+              source: 'personalized',
+            ),
+          ];
+          when(
+            () => mockFunnelcake.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((_) async => [_stats('popular-unseen')]);
+          final repo = buildRepository();
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          await pumpEventQueue();
+          final result = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+
+          expect(requestedLimits['c1'], equals([50]));
+          expect(result.videos.map((v) => v.id), equals(['popular-unseen']));
+        },
+      );
+
+      test(
         'a discovery first page does not join a For You first page that '
         'returns early',
         () async {
