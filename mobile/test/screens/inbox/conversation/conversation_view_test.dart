@@ -116,6 +116,16 @@ class _AuthorHidingVideoEventService extends MockVideoEventService {
   bool shouldHideVideo(VideoEvent video) => video.pubkey == hiddenAuthor;
 }
 
+/// Knows the video [deletedVideoId] was deleted, as a deletion tombstone does.
+class _DeletedVideoEventService extends VisibleTestVideoEventService {
+  _DeletedVideoEventService(this.deletedVideoId);
+
+  final String deletedVideoId;
+
+  @override
+  bool isVideoEventKnownDeleted(VideoEvent video) => video.id == deletedVideoId;
+}
+
 /// Gallery picker stand-in: the real `ImagePicker` needs a platform plugin no
 /// test binding provides.
 class _FakeImagePicker extends ImagePicker {
@@ -6683,6 +6693,78 @@ void main() {
             tester,
             message: message,
             videoEventService: _AuthorHidingVideoEventService(hiddenCreator),
+          );
+          await tester.tap(find.text(l10n.shareSheetSaveVideo));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.descendant(
+              of: find.byType(SnackBar),
+              matching: find.text(l10n.notificationsVideoUnavailable),
+            ),
+            findsOneWidget,
+          );
+          verifyNever(
+            () => mockWatermarkDownloadService.downloadWithWatermark(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          );
+          verifyNever(
+            () => mockWatermarkDownloadService.downloadOriginal(
+              video: any(named: 'video'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          );
+        });
+      });
+
+      group('a video known to be deleted', () {
+        final message = sharedVideoMessage(senderPubkey: otherPubkey);
+        final video = VideoEventBuilder(
+          id: stableId,
+          pubkey: otherPubkey,
+        ).build();
+
+        setUp(() {
+          when(
+            () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+              '34236:$otherPubkey:$stableId',
+            ),
+          ).thenAnswer((_) async => video);
+          when(
+            () => mockWatermarkDownloadService.downloadWithWatermark(
+              video: video,
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).thenAnswer(
+            (_) async => const WatermarkDownloadSuccess('/tmp/watermarked.mp4'),
+          );
+        });
+
+        testWidgets('saves it while no deletion is known', (tester) async {
+          await openSaveAction(tester, message: message);
+          await tester.tap(find.text(l10n.shareSheetSaveVideo));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => mockWatermarkDownloadService.downloadWithWatermark(
+              video: video,
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).called(1);
+        });
+
+        testWidgets('reports it unavailable instead of saving it', (
+          tester,
+        ) async {
+          await openSaveAction(
+            tester,
+            message: message,
+            videoEventService: _DeletedVideoEventService(video.id),
           );
           await tester.tap(find.text(l10n.shareSheetSaveVideo));
           await tester.pumpAndSettle();
