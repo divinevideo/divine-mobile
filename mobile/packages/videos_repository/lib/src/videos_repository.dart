@@ -5358,11 +5358,14 @@ class VideosRepository {
         seenVideoKeys: seenVideoKeys,
       );
 
-      final unseenCount = videos.where((video) => !_wasSeen(video)).length;
+      // A block or deletion may have arrived while a later batch was loading.
+      // Count only visible videos so a hidden one cannot satisfy the target.
+      final visible = _withoutHiddenVideos(videos);
+      final unseenCount = visible.where((video) => !_wasSeen(video)).length;
       if (videos.isEmpty ||
           _seenVideoLookup == null ||
           unseenCount >= minUnseen ||
-          // Nothing was seen: a short page is all the server has right now.
+          // Nothing was filtered: a short page is all the server has now.
           unseenCount == videos.length ||
           candidatesRead >= candidateBudget ||
           pageCount >= maxSeenOnlyFeedPages ||

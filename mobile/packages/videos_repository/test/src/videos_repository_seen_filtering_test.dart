@@ -1912,7 +1912,7 @@ void main() {
       );
 
       test(
-        'a next page leaves out an author blocked while it read on',
+        'a next page reads on to replace a video blocked during top-up',
         () async {
           final blocked = <String>{};
           final topUp = Completer<RecommendationsResponse>();
@@ -1923,6 +1923,9 @@ void main() {
             ], nextCursor: 'c2'),
           ];
           responses['c2'] = [() => topUp.future];
+          responses['c3'] = [
+            () async => response([_stats('fresh-later')], nextCursor: 'c4'),
+          ];
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
@@ -1941,13 +1944,21 @@ void main() {
           await pumpEventQueue();
           expect(requestedLimits['c2'], hasLength(1));
           blocked.add('pubkey-blocked-mid-read');
-          topUp.complete(restOfPage(5));
+          topUp.complete(
+            response([
+              for (var i = 0; i < 4; i++) _stats('fresh-rest-$i'),
+            ], nextCursor: 'c3'),
+          );
           final result = await nextPage;
 
           expect(
             result.videos.map((v) => v.id),
-            equals([for (var i = 0; i < 5; i++) 'fresh-rest-$i']),
+            equals([
+              for (var i = 0; i < 4; i++) 'fresh-rest-$i',
+              'fresh-later',
+            ]),
           );
+          expect(result.paginationCursor, equals('c4'));
         },
       );
 
