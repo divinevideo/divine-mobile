@@ -3691,7 +3691,7 @@ void main() {
         );
       }
 
-      test('returns the matching followers from the API', () async {
+      test('returns the matching followers in the API order', () async {
         when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
         when(
           () => mockFunnelcakeClient.getFollowers(
@@ -3700,8 +3700,8 @@ void main() {
           ),
         ).thenAnswer(
           (_) async => const PaginatedPubkeys(
-            pubkeys: [testTargetPubkey],
-            total: 1,
+            pubkeys: [testTargetPubkey3, testTargetPubkey, testTargetPubkey2],
+            total: 3,
             appliedQuery: 'ali',
           ),
         );
@@ -3713,7 +3713,10 @@ void main() {
               kind: FollowListKind.followers,
             );
 
-        expect(result, equals({testTargetPubkey}));
+        expect(
+          result,
+          equals([testTargetPubkey3, testTargetPubkey, testTargetPubkey2]),
+        );
       });
 
       test('queries the following endpoint for the following kind', () async {
@@ -3738,7 +3741,7 @@ void main() {
               kind: FollowListKind.following,
             );
 
-        expect(result, equals({testTargetPubkey}));
+        expect(result, equals([testTargetPubkey]));
         verifyNever(
           () => mockFunnelcakeClient.getFollowers(
             pubkey: any(named: 'pubkey'),
@@ -3772,24 +3775,55 @@ void main() {
         ).called(1);
       });
 
-      test('returns empty without calling the API for a blank query', () async {
-        when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
-
-        final result = await buildRepository(client: mockFunnelcakeClient)
-            .searchFollowList(
+      test(
+        'returns an empty set when the API searched and found no one',
+        () async {
+          // An answer without matches, unlike the null of a search that could
+          // not run: the caller can stop waiting for other sources.
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getFollowers(
               pubkey: testCurrentUserPubkey,
-              query: '   ',
-              kind: FollowListKind.followers,
-            );
+              query: 'zzz',
+            ),
+          ).thenAnswer(
+            (_) async =>
+                const PaginatedPubkeys(pubkeys: [], appliedQuery: 'zzz'),
+          );
 
-        expect(result, isEmpty);
-        verifyNever(
-          () => mockFunnelcakeClient.getFollowers(
-            pubkey: any(named: 'pubkey'),
-            query: any(named: 'query'),
-          ),
-        );
-      });
+          final result = await buildRepository(client: mockFunnelcakeClient)
+              .searchFollowList(
+                pubkey: testCurrentUserPubkey,
+                query: 'zzz',
+                kind: FollowListKind.followers,
+              );
+
+          expect(result, isNotNull);
+          expect(result, isEmpty);
+        },
+      );
+
+      test(
+        'gives no answer without calling the API for a blank query',
+        () async {
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+
+          final result = await buildRepository(client: mockFunnelcakeClient)
+              .searchFollowList(
+                pubkey: testCurrentUserPubkey,
+                query: '   ',
+                kind: FollowListKind.followers,
+              );
+
+          expect(result, isNull);
+          verifyNever(
+            () => mockFunnelcakeClient.getFollowers(
+              pubkey: any(named: 'pubkey'),
+              query: any(named: 'query'),
+            ),
+          );
+        },
+      );
 
       test(
         'ignores a page from a server that did not apply the filter',
@@ -3817,7 +3851,7 @@ void main() {
                 kind: FollowListKind.followers,
               );
 
-          expect(result, isEmpty);
+          expect(result, isNull);
         },
       );
 
@@ -3843,44 +3877,47 @@ void main() {
               kind: FollowListKind.followers,
             );
 
-        expect(result, isEmpty);
+        expect(result, isNull);
       });
 
-      test('returns empty when no API client is configured', () async {
+      test('gives no answer when no API client is configured', () async {
         final result = await buildRepository().searchFollowList(
           pubkey: testCurrentUserPubkey,
           query: 'ali',
           kind: FollowListKind.followers,
         );
 
-        expect(result, isEmpty);
+        expect(result, isNull);
       });
 
-      test('swallows API errors so the caller can fall back', () async {
-        // A deployment without the `q` parameter answers 404 here; the caller
-        // still has its local filter, so this must not throw.
-        when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
-        when(
-          () => mockFunnelcakeClient.getFollowers(
-            pubkey: any(named: 'pubkey'),
-            query: any(named: 'query'),
-          ),
-        ).thenThrow(
-          FunnelcakeNotFoundException(
-            resource: 'Followers',
-            url: 'https://example.com/api/users/x/followers',
-          ),
-        );
+      test(
+        'swallows API errors and gives no answer so the caller can fall back',
+        () async {
+          // A deployment without the `q` parameter answers 404 here; the caller
+          // still has its local filter, so this must not throw.
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getFollowers(
+              pubkey: any(named: 'pubkey'),
+              query: any(named: 'query'),
+            ),
+          ).thenThrow(
+            FunnelcakeNotFoundException(
+              resource: 'Followers',
+              url: 'https://example.com/api/users/x/followers',
+            ),
+          );
 
-        final result = await buildRepository(client: mockFunnelcakeClient)
-            .searchFollowList(
-              pubkey: testCurrentUserPubkey,
-              query: 'ali',
-              kind: FollowListKind.followers,
-            );
+          final result = await buildRepository(client: mockFunnelcakeClient)
+              .searchFollowList(
+                pubkey: testCurrentUserPubkey,
+                query: 'ali',
+                kind: FollowListKind.followers,
+              );
 
-        expect(result, isEmpty);
-      });
+          expect(result, isNull);
+        },
+      );
     });
 
     group('getFollowersFromApi', () {

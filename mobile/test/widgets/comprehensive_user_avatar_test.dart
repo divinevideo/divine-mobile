@@ -443,6 +443,43 @@ void main() {
         );
         expect(image.placeholder, isNotNull);
       });
+
+      testWidgets('shows the loading content, if given, while loading', (
+        tester,
+      ) async {
+        const testImageUrl = 'https://example.com/avatar.jpg';
+        const loading = ColoredBox(color: VineTheme.transparent);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  UserAvatar(imageUrl: testImageUrl, name: 'Without'),
+                  UserAvatar(
+                    imageUrl: testImageUrl,
+                    name: 'With',
+                    loadingContent: loading,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        Widget loadingWidgetOf(int index) {
+          final finder = find.byType(VineCachedImage).at(index);
+          return tester.widget<VineCachedImage>(finder).placeholder!(
+            tester.element(finder),
+            testImageUrl,
+          );
+        }
+
+        expect(loadingWidgetOf(0), isNot(same(loading)));
+        expect(loadingWidgetOf(1), same(loading));
+      });
     });
 
     group('Tap Interactions', () {

@@ -282,7 +282,7 @@ void main() {
             query: 'alice',
             kind: FollowListKind.followers,
           ),
-        ).thenAnswer((_) async => {});
+        ).thenAnswer((_) async => const []);
         await pumpScreen(
           tester,
           rankingOverride: ownFollowListRankingSignalsLoaderProvider

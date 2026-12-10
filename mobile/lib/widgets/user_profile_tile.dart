@@ -101,7 +101,12 @@ class UserProfileTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(userProfileReactiveProvider(pubkey)).value;
+    final profileValue = ref.watch(userProfileReactiveProvider(pubkey));
+    final profile = profileValue.value;
+    // The first read is asynchronous. Until it lands the row has no name, and
+    // the generated one would show for a frame before the real one replaces
+    // it, so the row stays blank instead.
+    final isLoadingProfile = !profileValue.hasValue && profileValue.isLoading;
     // The picker that feeds the badge screens resolves this; so must the rows
     // it hands off to, or awarding a badge to a deleted account shows their old
     // name on the screen that confirms it (#8421 adjacent).
@@ -114,7 +119,8 @@ class UserProfileTile extends ConsumerWidget {
       context,
       isVanished: isVanished,
       fallbackName:
-          profile?.bestDisplayName ?? UserProfile.defaultDisplayNameFor(pubkey),
+          profile?.bestDisplayName ??
+          (isLoadingProfile ? '' : UserProfile.defaultDisplayNameFor(pubkey)),
     );
 
     // Dropped for a vanished account for the same reason as the name, and
@@ -173,6 +179,12 @@ class UserProfileTile extends ConsumerWidget {
                 name: displayName,
                 placeholderSeed: pubkey,
                 size: 48,
+                contentOverride: isLoadingProfile && !isVanished
+                    ? ColoredBox(color: context.vineColors.skeleton)
+                    : null,
+                loadingContent: ColoredBox(
+                  color: context.vineColors.skeleton,
+                ),
               ),
               const SizedBox(width: 12),
 
@@ -189,7 +201,7 @@ class UserProfileTile extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (indicators.hasContent) indicators,
+                    if (indicators.hasContent && !isLoadingProfile) indicators,
                   ],
                 ),
               ),

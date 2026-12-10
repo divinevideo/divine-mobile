@@ -1430,16 +1430,18 @@ class FollowRepository {
 
   /// Server-side name search within [pubkey]'s follower or following list.
   ///
-  /// Returns the subset of that list whose profile name, display name, or
-  /// NIP-05 matches [query] — the work a client would otherwise do by pulling
-  /// every profile down to the device.
+  /// Returns the members of that list whose name, display name, or shown
+  /// NIP-05 matches [query], best match first — the work a client would
+  /// otherwise do by pulling every profile down to the device.
   ///
-  /// Returns an **empty set** when the search cannot be answered: no
-  /// Funnelcake client, a blank query, an API error, or a deployment whose
-  /// follow endpoints do not understand `q` yet. Callers must read that as
-  /// "no remote matches", never as "no matches" — the API only indexes kind-3
-  /// events seen on the Divine relay, so its answer is a supplement to local
-  /// matching, not a replacement for it.
+  /// Returns `null` when the search cannot be answered: no Funnelcake client,
+  /// a blank query, an API error, or a deployment whose follow endpoints do
+  /// not understand `q` yet. An empty list is an answer: the API searched the
+  /// list and nothing matched.
+  ///
+  /// Even an answer means "no remote matches", never "no matches" — the API
+  /// only indexes kind-3 events seen on the Divine relay, so a list member it
+  /// does not know can still match on a name this device has.
   ///
   /// The unsupported-deployment case is the dangerous one and is why the
   /// response's echoed filter is checked rather than assumed: an older server
@@ -1448,15 +1450,15 @@ class FollowRepository {
   ///
   /// Capped at one page: a filter UI does not page its own results, and the
   /// server clamps `limit` to 100 regardless.
-  Future<Set<String>> searchFollowList({
+  Future<List<String>?> searchFollowList({
     required String pubkey,
     required String query,
     required FollowListKind kind,
   }) async {
     final trimmed = query.trim();
-    if (pubkey.isEmpty || trimmed.isEmpty) return const {};
+    if (pubkey.isEmpty || trimmed.isEmpty) return null;
     if (_funnelcakeApiClient == null || !_funnelcakeApiClient.isAvailable) {
-      return const {};
+      return null;
     }
 
     try {
@@ -1478,9 +1480,9 @@ class FollowRepository {
           name: 'FollowRepository',
           category: LogCategory.system,
         );
-        return const {};
+        return null;
       }
-      return page.pubkeys.toSet();
+      return page.pubkeys;
     } on FunnelcakeException catch (e) {
       // Expected while the `q` parameter is rolling out, and on any network
       // blip. The caller still has its local filter.
@@ -1489,7 +1491,7 @@ class FollowRepository {
         name: 'FollowRepository',
         category: LogCategory.system,
       );
-      return const {};
+      return null;
     }
   }
 

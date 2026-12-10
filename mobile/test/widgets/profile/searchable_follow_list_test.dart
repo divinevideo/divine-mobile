@@ -1,5 +1,7 @@
 // ABOUTME: Widget tests for SearchableFollowList.
-// ABOUTME: Covers the search field, the filtered rows and the no-match copy.
+// ABOUTME: Covers the search, filtered rows, progress bar and no-match copy.
+
+import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,6 +14,8 @@ import 'package:openvine/blocs/follow_list_search/follow_list_search_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/profile/searchable_follow_list.dart';
 import 'package:profile_repository/profile_repository.dart';
+
+import '../../helpers/test_pubkeys.dart';
 
 class _MockProfileRepository extends Mock implements ProfileRepository {}
 
@@ -57,7 +61,12 @@ void main() {
           query: any(named: 'query'),
           kind: any(named: 'kind'),
         ),
-      ).thenAnswer((_) async => const <String>{});
+      ).thenAnswer((_) async => null);
+      when(
+        () => profileRepository.getCachedProfiles(
+          pubkeys: any(named: 'pubkeys'),
+        ),
+      ).thenAnswer((_) async => const <UserProfile>[]);
       when(
         () => profileRepository.fetchBatchProfiles(
           pubkeys: any(named: 'pubkeys'),
@@ -214,5 +223,156 @@ void main() {
       expect(find.text(_bobPubkey), findsOneWidget);
       expect(find.text(_alicePubkey), findsNothing);
     });
+
+    testWidgets(
+      'shows a progress bar over the list until the API answers, then the '
+      'no-results copy',
+      (tester) async {
+        final api = Completer<List<String>?>();
+        when(
+          () => followRepository.searchFollowList(
+            pubkey: any(named: 'pubkey'),
+            query: any(named: 'query'),
+            kind: any(named: 'kind'),
+          ),
+        ).thenAnswer((_) => api.future);
+        // Names from the network never arrive: an API answer must be enough.
+        when(
+          () => profileRepository.fetchBatchProfiles(
+            pubkeys: any(named: 'pubkeys'),
+          ),
+        ).thenAnswer((_) => Completer<Map<String, UserProfile>>().future);
+        await tester.pumpWidget(buildTestWidget());
+
+        await tester.enterText(find.byType(TextField), 'zzz');
+        await tester.pump(_pastDebounce);
+        await tester.pump();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.byType(DivineLinearProgressIndicator), findsOneWidget);
+        // The rows stay until the answer is in.
+        expect(find.text(_alicePubkey), findsOneWidget);
+        expect(find.text(l10n.searchNoResultsFound('zzz')), findsNothing);
+        expect(tester.takeAnnouncements(), isEmpty);
+
+        api.complete(const []);
+        await tester.pump();
+
+        expect(find.byType(DivineLinearProgressIndicator), findsNothing);
+        expect(find.text(_alicePubkey), findsNothing);
+        expect(find.text(l10n.searchNoResultsFound('zzz')), findsOneWidget);
+        expect(
+          tester.takeAnnouncements().map(
+            (announcement) => announcement.message,
+          ),
+          equals([l10n.searchNoResultsFound('zzz')]),
+        );
+      },
+    );
+
+    testWidgets('keeps the state of a row that moves up in the results', (
+      tester,
+    ) async {
+      final initStates = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: VineTheme.theme,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: BlocProvider(
+              create: (_) => FollowListSearchBloc(
+                followRepository: followRepository,
+                subjectPubkey: _alicePubkey,
+                listKind: FollowListKind.followers,
+                profileRepository: profileRepository,
+              ),
+              child: SearchableFollowList(
+                pubkeys: _allPubkeys,
+                onRefresh: () async {},
+                itemBuilder: (context, pubkey, index) => _InitStateRecorder(
+                  pubkey: pubkey,
+                  initStates: initStates,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(initStates, _allPubkeys);
+
+      await tester.enterText(find.byType(TextField), 'bob');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+
+      // Bob moved from the second row to the first. Without the key his row
+      // would be built afresh there, and lose what it had loaded.
+      expect(find.text(_bobPubkey), findsOneWidget);
+      expect(find.text(_alicePubkey), findsNothing);
+      expect(initStates, _allPubkeys);
+    });
+
+    testWidgets('keeps a shown row in place when a later match arrives', (
+      tester,
+    ) async {
+      final listFirst = testPubkeyFromSeed(1);
+      final listSecond = testPubkeyFromSeed(2);
+      when(
+        () => profileRepository.getCachedProfiles(
+          pubkeys: any(named: 'pubkeys'),
+        ),
+      ).thenAnswer(
+        (_) async => [_profile(pubkey: listSecond, displayName: 'Quinzel B')],
+      );
+      final network = Completer<Map<String, UserProfile>>();
+      when(
+        () => profileRepository.fetchBatchProfiles(
+          pubkeys: any(named: 'pubkeys'),
+        ),
+      ).thenAnswer((_) => network.future);
+      await tester.pumpWidget(
+        buildTestWidget(pubkeys: [listFirst, listSecond]),
+      );
+
+      await tester.enterText(find.byType(TextField), 'quinzel');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(find.text(listFirst), findsNothing);
+      final shownAt = tester.getTopLeft(find.text(listSecond));
+
+      network.complete({
+        listFirst: _profile(pubkey: listFirst, displayName: 'Quinzel A'),
+      });
+      await tester.pump();
+
+      expect(find.text(listFirst), findsOneWidget);
+      expect(tester.getTopLeft(find.text(listSecond)), shownAt);
+      expect(
+        tester.getTopLeft(find.text(listFirst)).dy,
+        greaterThan(shownAt.dy),
+      );
+    });
   });
+}
+
+/// Records each pubkey whose row state is created.
+class _InitStateRecorder extends StatefulWidget {
+  const _InitStateRecorder({required this.pubkey, required this.initStates});
+
+  final String pubkey;
+  final List<String> initStates;
+
+  @override
+  State<_InitStateRecorder> createState() => _InitStateRecorderState();
+}
+
+class _InitStateRecorderState extends State<_InitStateRecorder> {
+  @override
+  void initState() {
+    super.initState();
+    widget.initStates.add(widget.pubkey);
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(widget.pubkey);
 }
