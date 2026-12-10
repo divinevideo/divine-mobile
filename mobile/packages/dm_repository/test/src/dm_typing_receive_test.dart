@@ -486,6 +486,16 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           );
         });
 
+        test('a rumor claiming the peer under a third party seal', () {
+          return expectRejected(
+            (now) => _wrap(
+              createdAt: now - 5,
+              sealSecret: _carolSecret,
+              rumorAuthor: _peer,
+            ),
+          );
+        });
+
         test('a rumor of another kind', () {
           return expectRejected(
             (now) => _wrap(
