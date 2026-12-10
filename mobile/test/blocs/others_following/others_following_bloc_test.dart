@@ -196,6 +196,34 @@ void main() {
       );
 
       blocTest<OthersFollowingBloc, OthersFollowingState>(
+        'stops refreshing when a fresh cache entry ends the stream',
+        setUp: () {
+          // A cache-first read of an entry within its TTL: the cached value
+          // is the only emission, and no network fetch follows.
+          when(
+            () => mockFollowRepository.watchOthersFollowingCached(
+              any(),
+              forceRefresh: any(named: 'forceRefresh'),
+            ),
+          ).thenAnswer(
+            (_) => Stream.value(
+              CacheResult.cached(
+                FollowingSnapshot(pubkeys: [validPubkey('cached')], count: 1),
+              ),
+            ),
+          );
+        },
+        build: createBloc,
+        act: (bloc) =>
+            bloc.add(OthersFollowingListLoadRequested(validPubkey('target'))),
+        verify: (bloc) {
+          expect(bloc.state.status, OthersFollowingStatus.success);
+          expect(bloc.state.followingPubkeys, [validPubkey('cached')]);
+          expect(bloc.state.isRefreshing, isFalse);
+        },
+      );
+
+      blocTest<OthersFollowingBloc, OthersFollowingState>(
         'keeps cached data when refresh errors after cached emission',
         setUp: () {
           when(
