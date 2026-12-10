@@ -1,15 +1,27 @@
 // ABOUTME: Verifies the per-account "share typing indicators" choice: off by
 // ABOUTME: default, kept per account, case-insensitive and restored on failure.
 
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import '../helpers/test_pubkeys.dart';
 
 class _MockPreferences extends Mock implements SharedPreferences {}
+
+/// A platform store that turns every write down, as a full disk does.
+class _RefusingStore extends InMemorySharedPreferencesStore {
+  _RefusingStore() : super.empty();
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async =>
+      false;
+}
 
 void main() {
   group(DmTypingPreferenceService, () {
@@ -142,6 +154,62 @@ void main() {
           expect(service.sharesTyping, isTrue);
         },
       );
+
+      // SharedPreferences writes its cache before the platform answers, so a
+      // refused save leaves the cache on the refused value until it is put
+      // back. The typing policy reads that cache.
+      test('leaves the preferences cache on the stored choice after a '
+          'refused save', () async {
+        final original = SharedPreferencesStorePlatform.instance;
+        SharedPreferences.resetStatic();
+        SharedPreferencesStorePlatform.instance = _RefusingStore();
+        addTearDown(() {
+          SharedPreferences.resetStatic();
+          SharedPreferencesStorePlatform.instance = original;
+        });
+        final refusing = await SharedPreferences.getInstance();
+        final service = DmTypingPreferenceService(refusing, account: first);
+        addTearDown(service.dispose);
+
+        await expectLater(
+          service.setSharesTyping(true),
+          throwsA(isA<DmTypingPreferenceSaveException>()),
+        );
+
+        expect(DmTypingPreferenceService.isShared(refusing, first), isFalse);
+      });
+
+      test('keeps a newer pending choice when an older save is '
+          'refused', () async {
+        final pending = _MockPreferences();
+        final saves = <Completer<bool>>[];
+        when(() => pending.getBool(any())).thenReturn(null);
+        when(() => pending.setBool(any(), any())).thenAnswer((_) {
+          // The three choices below stay pending; any later write succeeds.
+          if (saves.length == 3) return Future.value(true);
+          final save = Completer<bool>();
+          saves.add(save);
+          return save.future;
+        });
+        final service = DmTypingPreferenceService(pending, account: first);
+        addTearDown(service.dispose);
+
+        final oldest = service.setSharesTyping(true);
+        final middle = service.setSharesTyping(false);
+        final newest = service.setSharesTyping(true);
+        saves[0].complete(false);
+        await expectLater(
+          oldest,
+          throwsA(isA<DmTypingPreferenceSaveException>()),
+        );
+
+        expect(service.sharesTyping, isTrue);
+
+        saves[1].complete(true);
+        saves[2].complete(true);
+        await Future.wait([middle, newest]);
+        expect(service.sharesTyping, isTrue);
+      });
     });
   });
 }
