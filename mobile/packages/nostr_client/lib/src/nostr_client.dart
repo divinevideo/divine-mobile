@@ -300,10 +300,17 @@ class NostrClient {
     }
   }
 
+  /// Whether [event] is kept out of the local event cache on every path:
+  /// subscription, query and publish. A kind-21059 wrap carries a typing
+  /// signal, which is never stored.
+  static bool _neverCached(Event event) =>
+      event.kind == EventKind.ephemeralGiftWrap;
+
   /// Helper to cache an event with default expiry.
   ///
   /// Caching failures do not affect the send operation's success.
   void _cacheEvent(Event event) {
+    if (_neverCached(event)) return;
     _writeCacheInBackground(
       'cache sent event',
       () => _nostrEventsDao?.upsertEvent(event),
@@ -498,12 +505,12 @@ class NostrClient {
   /// Whether the auto-cache must skip [event]: an ephemeral gift wrap, or an
   /// event a Kind 5 already removed.
   ///
-  /// A kind-21059 wrap carries a typing signal that must never be stored.
+  /// An ephemeral gift wrap is one of the events [_neverCached] names.
   /// Without the tombstone check the subscription callback re-inserts a
   /// deleted event the moment any relay redelivers it, undoing the purge and
   /// re-serving the clip from the local store on the next launch.
   bool _shouldSkipAutoCache(Event event) {
-    if (event.kind == EventKind.ephemeralGiftWrap) return true;
+    if (_neverCached(event)) return true;
     // The key carries the deletion author, so this only matches when the
     // event's own pubkey signed the deletion that named it.
     if (_tombstonedEventKeys.contains(
@@ -792,6 +799,7 @@ class NostrClient {
   /// **Caching strategy:**
   /// - Regular events: Optimistic cache before send, rollback on failure
   /// - Replaceable events (0, 3, 10000-39999): Cache on success only
+  /// - Ephemeral gift wraps (21059): never cached
   ///   (upsert deletes old record, so rollback would lose data)
   /// - Deletion events (Kind 5): Removes target events from cache on success
   ///   and keeps the request itself, so a NIP-09 reader finds it before a
@@ -1055,7 +1063,8 @@ class NostrClient {
   /// If [useCache] is `true` and cache is available, checks local cache first.
   /// Then queries via WebSocket and merges results.
   ///
-  /// Results from websocket are cached for future queries.
+  /// Results from websocket are cached for future queries, except ephemeral
+  /// gift wraps (kind 21059).
   ///
   /// Calling this on a disposed client is a no-op that returns an empty
   /// list. If the client is disposed while a call is in flight, the
@@ -1913,10 +1922,13 @@ class NostrClient {
     final websocketEvents = _eventsMatchingAnyFilter(network.events, filters);
 
     // Cache websocket results (fire-and-forget)
-    if (websocketEvents.isNotEmpty) {
+    final cacheable = websocketEvents
+        .where((event) => !_neverCached(event))
+        .toList();
+    if (cacheable.isNotEmpty) {
       _writeCacheInBackground(
         'cache query results',
-        () => _nostrEventsDao?.upsertEventsBatch(websocketEvents),
+        () => _nostrEventsDao?.upsertEventsBatch(cacheable),
       );
     }
 
@@ -2005,7 +2017,8 @@ class NostrClient {
   /// If [useCache] is `true` and cache is available, checks local cache first.
   /// Then queries via WebSocket and merges results.
   ///
-  /// Results from websocket are cached for future queries.
+  /// Results from websocket are cached for future queries, except ephemeral
+  /// gift wraps (kind 21059).
   ///
   /// A read that stops before it finishes — [timeout] elapsing, a relay
   /// closing the subscription, or a socket dropping — still returns whatever
@@ -2304,7 +2317,8 @@ class NostrClient {
   /// If [useCache] is `true` and cache is available, checks local cache first.
   /// Falls back to WebSocket query if cache miss.
   ///
-  /// Results from websocket are cached for future queries.
+  /// Results from websocket are cached for future queries, except ephemeral
+  /// gift wraps (kind 21059).
   Future<Event?> fetchEventById(
     String eventId, {
     String? relayUrl,

@@ -405,8 +405,9 @@ their own part of one split-screen video
   a notification. The typing read's own rejections do not log the wrap ID or
   sender; the relay pool's shared checks, which run for every kind, still log
   the public ID of an event whose id or signature is invalid or that falls
-  outside the subscription's filter. Received kind 21059 wraps are not cached
-  locally or copied to the relay pool's cache relay
+  outside the subscription's filter. A kind 21059 wrap is never written to the
+  local event cache, whether it arrives on a subscription, comes back from a
+  query or is published, and is not copied to the relay pool's cache relay
 - Accounts signed in with Amber, a NIP-46 bunker or NIP-07 get no typing
   indicators at all, as protected minors get none: those signers can ask the
   person to approve each request. The setting, its search result and the
