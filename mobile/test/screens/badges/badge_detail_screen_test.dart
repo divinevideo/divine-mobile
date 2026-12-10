@@ -581,6 +581,34 @@ void main() {
       expect(find.text(l10n.badgeDetailAwardAction), findsNothing);
     });
 
+    testWidgets('a pending accept does not reload the holders', (
+      tester,
+    ) async {
+      final accepting = Completer<void>();
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(
+          definition: _definition(),
+          isOwner: false,
+          viewerAward: BadgeAwardViewData(award: _award()),
+        ),
+      );
+      when(
+        () => repository.acceptAward(any()),
+      ).thenAnswer((_) => accepting.future);
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(l10n.badgesActionAccept));
+      await tester.pump();
+      await tester.pump();
+      verify(() => repository.acceptAward(any())).called(1);
+      verify(() => repository.loadAcceptedHolders(any())).called(1);
+
+      accepting.complete();
+      await tester.pumpAndSettle();
+      verify(() => repository.loadAcceptedHolders(any())).called(1);
+    });
+
     testWidgets('offers removing to a recipient who already accepted', (
       tester,
     ) async {
