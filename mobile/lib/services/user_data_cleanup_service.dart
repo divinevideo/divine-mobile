@@ -41,6 +41,7 @@ import 'package:openvine/services/curated_lists/curated_list_relay_evidence.dart
 import 'package:openvine/services/curated_lists/curated_list_session_coordinator.dart';
 import 'package:openvine/services/curated_lists/prefs_curated_list_store.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
+import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/find_people_dismissal_store.dart';
@@ -568,6 +569,7 @@ class UserDataCleanupService {
     await remove(MinorAccountReviewStatusStore.storageKey(userPubkey));
     await remove(MessagesPreferenceService.storageKey(userPubkey));
     await remove(DmVideoBlurPreferenceService.storageKey(userPubkey));
+    await remove(DmTypingPreferenceService.storageKey(userPubkey));
     await remove(EmailConfirmationRepository.storageKey(userPubkey));
     for (final key in AccountStateRepository.localAccountKeys(
       _prefs,

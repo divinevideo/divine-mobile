@@ -25,6 +25,7 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart'
     show LatestAddressableEvents, NostrClient;
 import 'package:nostr_sdk/event.dart' as nostr;
+import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 import 'package:nostr_sdk/nostr_sdk.dart'
     show EventVerifyIsolate, NativeEventVerifyWorker;
 import 'package:openvine/config/app_config.dart';
@@ -72,6 +73,7 @@ import 'package:openvine/services/curated_lists/curated_list_default_signed_inte
 import 'package:openvine/services/curated_lists/curated_list_draft_archive.dart';
 import 'package:openvine/services/curated_lists/curated_list_session_coordinator.dart';
 import 'package:openvine/services/dm_notify_http_client.dart';
+import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:openvine/services/hive_box_opener.dart';
 import 'package:openvine/services/immediate_completion_helper.dart';
 import 'package:openvine/services/notification_preferences_service.dart';
@@ -1351,6 +1353,26 @@ final Provider<BehaviorSubject<DmTicketFeed>> dmTicketHashFeedProvider =
       return feed;
     });
 
+/// What the DM repository asks the app before it adds or reads typing
+/// signals (#11817).
+///
+/// Sharing is read from the stored choice of the account the repository
+/// names, at the moment of use. Restriction is read through the container, as
+/// the notify wiring does, so a rebuild never leaves it reading a retired Ref.
+final dmTypingPolicyProvider = Provider<DmTypingPolicy>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  final container = ref.container;
+  return DmTypingPolicy(
+    sharesTyping: (owner) => DmTypingPreferenceService.isShared(prefs, owner),
+    isOfficialAccount: (pubkey) =>
+        isModerationAccount(pubkey) ||
+        kPinnedOfficialAccounts.any(
+          (account) => pubkeysEqual(account.pubkeyHex, pubkey),
+        ),
+    isRestricted: () => container.read(isDmRestrictedProvider),
+  );
+});
+
 @Riverpod(keepAlive: true)
 DmRepository dmRepository(Ref ref) {
   final nostrService = ref.watch(nostrServiceProvider);
@@ -1390,6 +1412,7 @@ DmRepository dmRepository(Ref ref) {
       isRestricted: () => container.read(isDmRestrictedProvider),
     ),
     notifyRequestsDao: db.dmNotifyRequestsDao,
+    typingPolicy: ref.watch(dmTypingPolicyProvider),
     // Off until other NIP-17 clients are checked to ignore the hidden
     // handoff rumor. Unknown until the flags load, so queued handoffs wait
     // rather than being dropped as switched off.

@@ -10,6 +10,8 @@ import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
@@ -18,6 +20,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_key_manager/nostr_key_manager.dart';
 import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart' as nostr_filter;
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:nostr_sdk/subscription.dart';
@@ -39,6 +42,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:openvine/services/notification_preferences_service.dart';
 import 'package:openvine/services/push_notification_service.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -129,6 +133,9 @@ class _RegistrationRelay extends Fake implements PushNotificationService {
     return acknowledgement?.future ?? true;
   }
 }
+
+/// Stands in for the protected-minor DM restriction, so a test can lift it.
+final _dmRestricted = StateProvider<bool>((_) => false);
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -240,6 +247,9 @@ class _TestNostrSession extends NostrSession {
   NostrSessionReadiness build() => _readiness;
 }
 
+const _followedStrangerPubkey =
+    '1111111111111111111111111111111111111111111111111111111111111111';
+
 const _ordinaryPeerPubkey =
     'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
 
@@ -347,9 +357,11 @@ void main() {
       FollowRepository? followRepository,
       NotificationPreferencesService? ticketPreferences,
       bool restricted = false,
+      List<Override> extraOverrides = const [],
     }) {
       return ProviderContainer(
         overrides: [
+          ...extraOverrides,
           accountDmStateProvider.overrideWithValue(null),
           if (ticketPreferences != null) ...[
             notificationPreferencesServiceProvider.overrideWithValue(
@@ -463,6 +475,149 @@ void main() {
         container.read(dmReactionsRepositoryProvider).hasSelfWrapRelayResolver,
         isTrue,
       );
+    });
+
+    group('typing policy (#11817)', () {
+      late _FollowListHarness following;
+
+      setUp(() async {
+        following = _FollowListHarness(const []);
+        addTearDown(following.close);
+        // The block list is bound to this account, so the audience is known.
+        await prefs.setString('blocklist_active_pubkey', testPubkey);
+        // The account advertises no DM inbox, so reads use the default pool.
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+            useCache: any(named: 'useCache'),
+            tempRelays: any(named: 'tempRelays'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+            silentRelayTimeout: any(named: 'silentRelayTimeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: const <Event>[],
+            noRelays: false,
+            timedOut: false,
+          ),
+        );
+        await database.conversationsDao.upsertConversation(
+          id: DmRepository.computeConversationId([
+            testPubkey,
+            _ordinaryPeerPubkey,
+          ]),
+          participantPubkeys: '["$testPubkey","$_ordinaryPeerPubkey"]',
+          isGroup: false,
+          createdAt: 100,
+          currentUserHasSent: true,
+          ownerPubkey: testPubkey,
+        );
+      });
+
+      Future<void> openChat(ProviderContainer container) async {
+        final repository = container.read(dmRepositoryProvider);
+        addTearDown(repository.stopListening);
+        final subscription = repository
+            .watchTypingSignals(peerPubkey: _ordinaryPeerPubkey)
+            .listen((_) {});
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+      }
+
+      Matcher readsTypingSignals() => predicate<List<nostr_filter.Filter>>(
+        (filters) => filters.any(
+          (f) => f.kinds?.contains(EventKind.ephemeralGiftWrap) ?? false,
+        ),
+        'a filter list reading kind 21059',
+      );
+
+      test('the repository reads typing signals when the account shares '
+          'typing, and not before', () async {
+        final typingRequests = <String>[];
+        when(
+          () => mockNostrClient.subscribe(
+            any(that: readsTypingSignals()),
+            subscriptionId: any(named: 'subscriptionId'),
+            tempRelays: any(named: 'tempRelays'),
+          ),
+        ).thenAnswer((invocation) {
+          typingRequests.add(
+            invocation.namedArguments[#subscriptionId] as String,
+          );
+          return StreamController<Event>().stream;
+        });
+        final container = createContainer(
+          readiness: NostrSessionReadiness.nostrReady(
+            pubkey: testPubkey,
+            client: mockNostrClient,
+          ),
+          followRepository: following.follows,
+          extraOverrides: [isDmRestrictedProvider.overrideWithValue(false)],
+        );
+        addTearDown(container.dispose);
+        await openChat(container);
+        expect(typingRequests, isEmpty);
+
+        await container
+            .read(dmTypingPreferenceServiceProvider)!
+            .setSharesTyping(true);
+        // The window is sampled when the audience changes.
+        following.emit(const [_followedStrangerPubkey]);
+        await pumpEventQueue();
+
+        expect(
+          typingRequests,
+          equals([dmTypingSubscriptionId(testPubkey, _ordinaryPeerPubkey)]),
+        );
+      });
+
+      test('a protected minor sharing typing gets no read until the '
+          'restriction lifts', () async {
+        final typingRequests = <String>[];
+        when(
+          () => mockNostrClient.subscribe(
+            any(that: readsTypingSignals()),
+            subscriptionId: any(named: 'subscriptionId'),
+            tempRelays: any(named: 'tempRelays'),
+          ),
+        ).thenAnswer((invocation) {
+          typingRequests.add(
+            invocation.namedArguments[#subscriptionId] as String,
+          );
+          return StreamController<Event>().stream;
+        });
+        await prefs.setBool(
+          DmTypingPreferenceService.storageKey(testPubkey),
+          true,
+        );
+        final container = createContainer(
+          readiness: NostrSessionReadiness.nostrReady(
+            pubkey: testPubkey,
+            client: mockNostrClient,
+          ),
+          followRepository: following.follows,
+          extraOverrides: [
+            isDmRestrictedProvider.overrideWith(
+              (ref) => ref.watch(_dmRestricted),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(_dmRestricted.notifier).state = true;
+        await openChat(container);
+        expect(typingRequests, isEmpty);
+
+        container.read(_dmRestricted.notifier).state = false;
+        following.emit(const [_followedStrangerPubkey]);
+        await pumpEventQueue();
+
+        expect(
+          typingRequests,
+          equals([dmTypingSubscriptionId(testPubkey, _ordinaryPeerPubkey)]),
+        );
+      });
     });
 
     test(

@@ -6,8 +6,10 @@ import 'package:openvine/models/nostr_signature_verification_policy.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/listenable_provider_bridge.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
+import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/audio_sharing_preference_service.dart';
+import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/front_camera_mirror_preference_service.dart';
 import 'package:openvine/services/hold_to_record_preference_service.dart';
@@ -147,3 +149,41 @@ class LanguagePreferenceVersionNotifier
 final messagesPreferenceServiceProvider = Provider<MessagesPreferenceService>(
   (ref) => MessagesPreferenceService(ref.watch(sharedPreferencesProvider)),
 );
+
+/// The signed-in account's choice to share typing indicators in direct
+/// messages, or null when no account is signed in.
+///
+/// Rebuilt when the account changes, so each account reads its own choice.
+final dmTypingPreferenceServiceProvider = Provider<DmTypingPreferenceService?>((
+  ref,
+) {
+  final account = ref.watch(currentAccountIdProvider);
+  if (account == null || account.isEmpty) return null;
+  final service = DmTypingPreferenceService(
+    ref.watch(sharedPreferencesProvider),
+    account: account,
+  );
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+/// Whether the signed-in account shares typing indicators in direct
+/// messages. False when no account is signed in.
+final dmShareTypingProvider = NotifierProvider<DmShareTyping, bool>(
+  DmShareTyping.new,
+);
+
+/// Publishes [DmTypingPreferenceService.sharesTyping] as it changes.
+class DmShareTyping extends Notifier<bool> {
+  @override
+  bool build() {
+    final service = ref.watch(dmTypingPreferenceServiceProvider);
+    if (service == null) return false;
+    listenForProviderLifetime(
+      ref,
+      service,
+      () => state = service.sharesTyping,
+    );
+    return service.sharesTyping;
+  }
+}
