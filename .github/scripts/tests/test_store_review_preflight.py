@@ -523,6 +523,21 @@ class StoreReviewTest(unittest.TestCase):
         store_review.screen(other_num, snap, token, dry=False)
         self.assertFalse(other_num['actions'])
 
+    def test_advisory_does_not_waive_initial_mac_app_store_confirmation(self):
+        self.macos_plist({'ITSAppUsesNonExemptEncryption': False})
+        action = self.macos_action(self.commit())
+        snapshot = {'macos': {'versions': [], 'builds': []}}
+        plan = {'actions': [action], 'errors': [], 'reasons': []}
+
+        store_review.screen(plan, snapshot, '', dry=False, mode='advisory')
+
+        self.assertEqual(plan['actions'], [])
+        self.assertIn('initial Mac App Store release', plan['errors'][0])
+        token = plan['errors'][0].split('approve_store_review=')[1].split('`')[0]
+        approved = {'actions': [action], 'errors': [], 'reasons': []}
+        store_review.screen(approved, snapshot, token, dry=False, mode='advisory')
+        self.assertEqual(approved['actions'], [action])
+
     def test_macos_live_legacy_version_without_provenance_fails_closed_without_token(self):
         self.macos_plist({'ITSAppUsesNonExemptEncryption': False})
         candidate = self.commit()

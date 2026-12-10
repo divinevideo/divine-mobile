@@ -296,7 +296,8 @@ def check_candidate(action, snapshot, approvals, *, mode='strict'):
         raise ProviderError(f'{label}: {error}') from None
     if not findings:
         return None, f'{label}: none of the watched store review paths changed.'
-    if mode == 'advisory':
+    # The initial Mac App Store checklist applies before there is a baseline.
+    if mode == 'advisory' and baseline_key is not None:
         return None, f'{label}: advisory review checklist (hard checks passed). {" ".join(findings)}'
     digest = hashlib.sha256(json.dumps([
         platform,
@@ -325,6 +326,7 @@ def screen(plan, snapshot, approval, *, dry, confirmed=None, mode='strict'):
     regressions, missing provenance, non-ancestor baselines, and unreadable
     plists) still block submission, while path-based review checklists are
     reported in `plan['reasons']` without halting automated store submissions.
+    The initial Mac App Store checklist still requires explicit confirmation.
     """
     confirmed = confirmed or {}
     accepted = {}
