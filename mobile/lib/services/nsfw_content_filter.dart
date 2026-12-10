@@ -111,3 +111,30 @@ createContentFilterHideReason(
       contentFilterService: contentFilterService,
       isOwner: contentOwnerMatches(video.pubkey, viewerPubkey?.call()),
     );
+
+/// Creates a function that applies the viewer's content preferences to one
+/// video, as the feeds do: null when they hide it, otherwise the video
+/// carrying the labels its warning overlay names.
+///
+/// For surfaces that load videos outside [VideosRepository] and
+/// `VideoEventService.filterVideoList`.
+VideoEvent? Function(VideoEvent video) createContentPreferenceApplier(
+  ContentFilterService contentFilterService, {
+  ModerationLabelService? moderationLabelService,
+  String? Function()? viewerPubkey,
+}) => (video) {
+  final decision = _decide(
+    video,
+    contentFilterService,
+    moderationLabelService,
+    viewerPubkey,
+  );
+  if (decision.preference == ContentFilterPreference.hide) return null;
+  final warnLabels = decision.warnLabels;
+  if (warnLabels.isEmpty) {
+    return video.warnLabels.isEmpty
+        ? video
+        : video.copyWith(warnLabels: const <String>[]);
+  }
+  return video.copyWith(warnLabels: warnLabels);
+};

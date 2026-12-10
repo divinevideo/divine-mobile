@@ -782,5 +782,51 @@ void main() {
         );
       });
     });
+
+    group('createContentPreferenceApplier', () {
+      test('drops a video the preferences hide', () {
+        final apply = createContentPreferenceApplier(contentFilterService);
+
+        expect(apply(_createVideo(contentWarningLabels: ['nudity'])), isNull);
+        expect(apply(_createVideo(moderationLabels: ['porn'])), isNull);
+      });
+
+      test('keeps a warned video with its warning labels', () async {
+        await ageService.setAdultContentVerified(true);
+        await contentFilterService.setPreference(
+          ContentLabel.nudity,
+          ContentFilterPreference.warn,
+        );
+        final apply = createContentPreferenceApplier(contentFilterService);
+
+        expect(
+          apply(_createVideo(contentWarningLabels: ['nudity']))?.warnLabels,
+          ['nudity'],
+        );
+      });
+
+      test('clears warning labels the preferences no longer apply', () async {
+        final apply = createContentPreferenceApplier(contentFilterService);
+        final unlabeled = _createVideo();
+
+        expect(apply(unlabeled), same(unlabeled));
+        expect(
+          apply(unlabeled.copyWith(warnLabels: ['nudity']))?.warnLabels,
+          isEmpty,
+        );
+      });
+
+      test('treats the viewer as the owner when their key matches', () {
+        final apply = createContentPreferenceApplier(
+          contentFilterService,
+          viewerPubkey: () => _testPubkey,
+        );
+
+        expect(
+          apply(_createVideo(contentWarningLabels: ['profanity']))?.warnLabels,
+          ['profanity'],
+        );
+      });
+    });
   });
 }

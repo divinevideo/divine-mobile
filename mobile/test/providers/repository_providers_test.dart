@@ -30,6 +30,7 @@ import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/nip02/contact_list.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -46,9 +47,12 @@ import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
+import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/connection_status_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:rsvp_repository/rsvp_repository.dart' show RsvpRepository;
@@ -104,6 +108,11 @@ class _MockIdentityEventsDao extends Mock implements IdentityEventsDao {}
 class _MockVanishedProfilesDao extends Mock implements VanishedProfilesDao {}
 
 class _MockProfileReader extends Mock implements ProfileReader {}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
+
+class _MockModerationLabelService extends Mock
+    implements ModerationLabelService {}
 
 class _TestNostrSession extends NostrSession {
   _TestNostrSession(this._readiness);
@@ -233,6 +242,104 @@ void main() {
       );
       expect(filter(author, rootAuthorPubkey: owner), isTrue);
     });
+  });
+
+  group('categoriesRepositoryProvider', () {
+    test(
+      "applies the viewer's content preferences to category videos",
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        final age = AgeVerificationService(
+          preferences: preferences,
+          currentPubkeyHex: () => pubkey,
+        );
+        await age.initialize();
+        final filters = ContentFilterService(ageVerificationService: age);
+        addTearDown(filters.dispose);
+        await filters.initialize();
+        final api = _MockFunnelcakeApiClient();
+        VideoStats stats(String id, {List<String> labels = const []}) =>
+            VideoStats(
+              id: id,
+              pubkey: 'b' * 64,
+              createdAt: DateTime(2026),
+              kind: 34236,
+              dTag: id,
+              title: id,
+              thumbnail: 'https://cdn.divine.video/$id.jpg',
+              videoUrl: 'https://cdn.divine.video/$id.mp4',
+              reactions: 0,
+              comments: 0,
+              reposts: 0,
+              engagementScore: 0,
+              contentWarningLabels: labels,
+            );
+        when(
+          () => api.getVideosByCategory(
+            category: 'music',
+            before: any(named: 'before'),
+            sort: any(named: 'sort'),
+            platform: any(named: 'platform'),
+          ),
+        ).thenAnswer(
+          (_) async => [
+            stats('labeled', labels: const ['nudity']),
+            stats('plain'),
+          ],
+        );
+        final moderation = _MockModerationLabelService();
+        when(() => moderation.getContentWarnings(any())).thenReturn([]);
+        when(
+          () => moderation.getContentWarningsByAddressableId(any()),
+        ).thenReturn([]);
+        when(() => moderation.getContentWarningsByHash(any())).thenReturn([]);
+        when(() => moderation.getLabelsForPubkey(any())).thenReturn([]);
+        final blocks = _MockBlocklistRepository();
+        when(() => blocks.currentState).thenReturn(
+          const ContentPolicyState(
+            currentUserPubkey: pubkey,
+            mutedPubkeys: {},
+            blockedPubkeys: {},
+            pubkeysBlockingUs: {},
+            pubkeysMutingUs: {},
+          ),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            funnelcakeApiClientProvider.overrideWithValue(api),
+            contentFilterServiceProvider.overrideWithValue(filters),
+            moderationLabelServiceProvider.overrideWithValue(moderation),
+            contentBlocklistRepositoryProvider.overrideWithValue(blocks),
+            contentPolicyEngineProvider.overrideWithValue(
+              ContentPolicyEngine.defaultRules(),
+            ),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                const NostrSessionReadiness.identityKnown(pubkey: pubkey),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final repository = container.read(categoriesRepositoryProvider);
+
+        final unverified = await repository.getVideosForCategory(
+          category: 'music',
+        );
+        expect(unverified.videos.map((video) => video.id), ['plain']);
+
+        expect(await age.setAdultContentVerified(true), isTrue);
+        await filters.setPreference(
+          ContentLabel.nudity,
+          ContentFilterPreference.warn,
+        );
+        final warned = await repository.getVideosForCategory(category: 'music');
+
+        expect(warned.videos.map((video) => video.id), ['labeled', 'plain']);
+        expect(warned.videos.first.warnLabels, ['nudity']);
+      },
+    );
   });
 
   group('rsvpRepositoryProvider', () {

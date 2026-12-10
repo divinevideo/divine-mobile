@@ -671,6 +671,14 @@ CategoriesRepository categoriesRepository(Ref ref) {
   return CategoriesRepository(
     funnelcakeApiClient: funnelcakeClient,
     blockFilter: createBlockedAuthorFilter(ref),
+    // Applied on every page and snapshot read, so it follows the viewer's
+    // current preferences without rebuilding the repository's caches.
+    contentFilter: createContentPreferenceApplier(
+      ref.watch(contentFilterServiceProvider),
+      moderationLabelService: ref.watch(moderationLabelServiceProvider),
+      viewerPubkey: () =>
+          ref.mounted ? ref.read(nostrSessionProvider).signedInPubkey : null,
+    ),
   );
 }
 

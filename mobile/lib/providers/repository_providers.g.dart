@@ -447,7 +447,7 @@ final class CategoriesRepositoryProvider
 }
 
 String _$categoriesRepositoryHash() =>
-    r'674c9dc3ed951c7bf04466dcd424d0195de4273b';
+    r'cb09b4ceea9e37796fb968abf83aa91189d2575c';
 
 /// Provider for ProfileRepository instance
 ///

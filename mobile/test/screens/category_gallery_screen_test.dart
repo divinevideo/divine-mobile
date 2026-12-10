@@ -29,6 +29,11 @@ class _MockCategoriesRepository extends Mock implements CategoriesRepository {}
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
 
+class _TestContentFilterVersion extends ContentFilterVersion {
+  @override
+  int build() => 0;
+}
+
 void main() {
   Widget buildSubject({
     required VideoCategory category,
@@ -650,10 +655,74 @@ void main() {
           ogDivinerEligibilityProvider.overrideWith(
             (ref, pubkey) async => false,
           ),
+          contentFilterVersionProvider.overrideWith(
+            _TestContentFilterVersion.new,
+          ),
         ],
       );
       addTearDown(container.dispose);
     });
+
+    for (final (change, bump) in <(String, void Function())>[
+      (
+        'content preferences',
+        () => container.read(contentFilterVersionProvider.notifier).increment(),
+      ),
+      (
+        'age verification',
+        () => container
+            .read(adultContentVerificationVersionProvider.notifier)
+            .increment(),
+      ),
+    ]) {
+      testWidgets('a change of $change drops what it hides and reloads', (
+        tester,
+      ) async {
+        final reload = Completer<CategoryVideosPage>();
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: CategoryGalleryScreen(category: category),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Blocked Video'), findsOneWidget);
+        expect(find.text('Allowed Video'), findsOneWidget);
+
+        when(
+          () => categoriesRepository.applyViewerFilters(any()),
+        ).thenReturn([allowedVideo]);
+        when(
+          () => categoriesRepository.getVideosForCategory(
+            category: 'animals',
+            before: any(named: 'before'),
+            sort: any(named: 'sort'),
+            platform: any(named: 'platform'),
+          ),
+        ).thenAnswer((_) => reload.future);
+        bump();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Blocked Video'), findsNothing);
+        expect(find.text('Allowed Video'), findsOneWidget);
+
+        reload.complete(
+          CategoryVideosPage(
+            videos: [blockedVideo, allowedVideo],
+            hasMore: false,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Blocked Video'), findsOneWidget);
+      });
+    }
 
     testWidgets('removes blocked videos when blocklistVersion increments', (
       tester,
