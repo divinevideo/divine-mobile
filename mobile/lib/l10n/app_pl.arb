@@ -7056,5 +7056,9 @@
   "libraryBackupNotABackup": "Ten plik nie jest kopią z Divine.",
   "libraryBackupNewerVersion": "Ta kopia pochodzi z nowszej wersji Divine. Zaktualizuj aplikację i spróbuj ponownie.",
   "libraryBackupDamaged": "Ta kopia jest uszkodzona. Nic nie zostało przywrócone.",
-  "libraryBackupStorageFailed": "Nie udało się odczytać ani zapisać pliku. Sprawdź, czy jest dość miejsca, i spróbuj ponownie."
+  "libraryBackupStorageFailed": "Nie udało się odczytać ani zapisać pliku. Sprawdź, czy jest dość miejsca, i spróbuj ponownie.",
+  "contentFiltersWebManagedNsfwMessage": "Ustawienia treści NSFW są zarządzane na divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Ten film ma ograniczenie wiekowe. Zarządzaj ustawieniami treści dla dorosłych na divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine nie toleruje obraźliwych treści ani nadużywających użytkowników."
 }

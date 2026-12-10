@@ -1,7 +1,11 @@
 // ABOUTME: Service for managing age verification status across app sessions
 // ABOUTME: Stores verification status per account in SharedPreferences
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/services/account_preference_store.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/age_verification_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -9,20 +13,32 @@ import 'package:unified_logger/unified_logger.dart';
 class AgeVerificationService {
   AgeVerificationService({
     required SharedPreferences preferences,
+    AccountPreferenceStore? accountPreferences,
     bool Function()? isProtectedMinor,
     String? Function()? currentPubkeyHex,
     Future<void> Function()? onAdultMediaAccessRevoked,
     VoidCallback? onAdultContentVerificationChanged,
   }) : _preferences = preferences,
+       _accountPreferences = accountPreferences,
        _isProtectedMinor = isProtectedMinor ?? _notProtected,
        _currentPubkeyHex = currentPubkeyHex ?? _noPubkey,
        _onAdultMediaAccessRevoked = onAdultMediaAccessRevoked,
-       _onAdultContentVerificationChanged = onAdultContentVerificationChanged;
+       _onAdultContentVerificationChanged = onAdultContentVerificationChanged {
+    _lastEffectiveAdultVerified = isAdultContentVerified;
+    _accountSubscription = _accountPreferences?.changes.listen(
+      (_) => _handleAccountPreferencesChanged(),
+      onDone: _handleAccountPreferencesChanged,
+    );
+  }
 
   static bool _notProtected() => false;
   static String? _noPubkey() => null;
 
   final SharedPreferences _preferences;
+  final AccountPreferenceStore? _accountPreferences;
+  StreamSubscription<void>? _accountSubscription;
+  bool _disposed = false;
+  bool _lastEffectiveAdultVerified = false;
 
   /// Whether the current account is a protected minor. When true, adult content
   /// is force-locked off and the self-attestation bypass is unavailable (#175).
@@ -65,8 +81,36 @@ class AgeVerificationService {
 
   DateTime? get verificationDate => _readDate(_verificationDateKey);
 
-  bool get isAdultContentVerified =>
-      !_isProtectedMinor() && _readBool(_adultContentVerifiedKey);
+  bool get isAdultContentVerified {
+    if (_isProtectedMinor()) return false;
+    final pubkey = _currentPubkeyHex();
+    if (pubkey == null || pubkey.isEmpty) return false;
+    if (_accountPreferences != null && _accountPreferences.isBound) {
+      final synced = _accountPreferences.read(_adultContentVerifiedKey);
+      if (synced is bool) return synced;
+      if (usesWebOnlyNsfwControls) return false;
+    } else if (usesWebOnlyNsfwControls) {
+      return false;
+    }
+    return _readBool(_adultContentVerifiedKey);
+  }
+
+  void _handleAccountPreferencesChanged() {
+    if (_disposed) return;
+    final current = isAdultContentVerified;
+    if (current == _lastEffectiveAdultVerified) return;
+    final wasVerified = _lastEffectiveAdultVerified;
+    _lastEffectiveAdultVerified = current;
+    _onAdultContentVerificationChanged?.call();
+    if (wasVerified && !current) {
+      unawaited(_notifyAdultMediaAccessRevoked());
+    }
+  }
+
+  void dispose() {
+    _disposed = true;
+    unawaited(_accountSubscription?.cancel());
+  }
 
   DateTime? get adultContentVerificationDate =>
       _readDate(_adultContentVerificationDateKey);
@@ -132,6 +176,14 @@ class AgeVerificationService {
   }
 
   Future<bool> setAdultContentVerified(bool verified) async {
+    if (usesWebOnlyNsfwControls) {
+      Log.warning(
+        'Adult content verification is managed on the web for this storefront',
+        name: 'AgeVerificationService',
+        category: LogCategory.system,
+      );
+      return false;
+    }
     if (verified && _isProtectedMinor()) {
       Log.warning(
         'Blocked adult-content verification for a protected minor',
@@ -147,6 +199,10 @@ class AgeVerificationService {
         dateBase: _adultContentVerificationDateKey,
       );
       if (!written) return false;
+      if (_accountPreferences != null && _accountPreferences.isBound) {
+        await _accountPreferences.write(_adultContentVerifiedKey, verified);
+      }
+      _lastEffectiveAdultVerified = isAdultContentVerified;
       _onAdultContentVerificationChanged?.call();
       if (!verified) {
         await _notifyAdultMediaAccessRevoked();
@@ -222,6 +278,9 @@ class AgeVerificationService {
     if (await checkAdultContentVerification()) {
       return true;
     }
+
+    // Apple Guideline 1.2: enabling/disabling NSFW access is web-only.
+    if (usesWebOnlyNsfwControls) return false;
 
     if (!context.mounted) return false;
 

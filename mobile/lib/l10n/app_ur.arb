@@ -8301,5 +8301,9 @@
   "libraryBackupNotABackup": "یہ فائل Divine کا بیک اپ نہیں ہے۔",
   "libraryBackupNewerVersion": "یہ بیک اپ Divine کے نئے ورژن کا ہے۔ ایپ اپ ڈیٹ کریں اور دوبارہ کوشش کریں۔",
   "libraryBackupDamaged": "یہ بیک اپ خراب ہے۔ کچھ بھی بحال نہیں ہوا۔",
-  "libraryBackupStorageFailed": "فائل پڑھی یا لکھی نہیں جا سکی۔ چیک کریں کہ کافی جگہ موجود ہے اور دوبارہ کوشش کریں۔"
+  "libraryBackupStorageFailed": "فائل پڑھی یا لکھی نہیں جا سکی۔ چیک کریں کہ کافی جگہ موجود ہے اور دوبارہ کوشش کریں۔",
+  "contentFiltersWebManagedNsfwMessage": "NSFW مواد کی ترتیبات divine.video پر منظم کی جاتی ہیں۔",
+  "videoErrorAgeRestrictedWebOnlyBody": "یہ ویڈیو عمر کی حد کے تحت ہے۔ بالغوں کے مواد کی ترتیبات divine.video پر منظم کریں۔",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine قابل اعتراض مواد یا بدسلوکی کرنے والے صارفین کے لیے کوئی رواداری نہیں رکھتا۔"
 }

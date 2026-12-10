@@ -7109,5 +7109,9 @@
   "libraryBackupNotABackup": "ይህ ፋይል የDivine ምትኬ አይደለም።",
   "libraryBackupNewerVersion": "ይህ ምትኬ ከአዲስ የDivine ስሪት የመጣ ነው። መተግበሪያውን ያዘምኑና እንደገና ይሞክሩ።",
   "libraryBackupDamaged": "ይህ ምትኬ ተበላሽቷል። ምንም ነገር አልተመለሰም።",
-  "libraryBackupStorageFailed": "ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።"
+  "libraryBackupStorageFailed": "ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።",
+  "contentFiltersWebManagedNsfwMessage": "የNSFW ይዘት ቅንብሮች በdivine.video ላይ ይተዳደራሉ።",
+  "videoErrorAgeRestrictedWebOnlyBody": "ይህ ቪዲዮ በዕድሜ የተገደበ ነው። የአዋቂዎች ይዘት ቅንብሮችን በdivine.video ላይ ያስተዳድሩ።",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine ለተቃውሞ የሚዳርግ ይዘት ወይም ተሳዳቢ ተጠቃሚዎች ምንም ትዕግሥት የለውም።"
 }

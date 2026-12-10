@@ -601,7 +601,11 @@ void main() {
 
     test('unregistered device and permission fields are refused', () async {
       await expectLater(
-        store.write('adult_content_verified', true),
+        store.write('age_verified', true),
+        throwsArgumentError,
+      );
+      await expectLater(
+        store.write('adult_content_verified', 'yes'),
         throwsArgumentError,
       );
       await expectLater(

@@ -18900,4 +18900,19 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Die Datei konnte nicht gelesen oder geschrieben werden. Prüf, ob genug Speicher frei ist, und versuch es nochmal.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW-Inhaltseinstellungen werden auf divine.video verwaltet.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Dieses Video ist altersbeschränkt. Verwalte Einstellungen für Inhalte für Erwachsene auf divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine toleriert weder anstößige Inhalte noch missbräuchliche Nutzer.';
 }

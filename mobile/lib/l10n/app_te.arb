@@ -9910,5 +9910,9 @@
   "libraryBackupNotABackup": "ఈ ఫైల్ Divine బ్యాకప్ కాదు.",
   "libraryBackupNewerVersion": "ఈ బ్యాకప్ Divine యొక్క కొత్త వెర్షన్ నుండి వచ్చింది. యాప్‌ను అప్‌డేట్ చేసి మళ్లీ ప్రయత్నించండి.",
   "libraryBackupDamaged": "ఈ బ్యాకప్ పాడైంది. ఏమీ పునరుద్ధరించబడలేదు.",
-  "libraryBackupStorageFailed": "ఫైల్‌ను చదవడం లేదా రాయడం సాధ్యం కాలేదు. తగినంత స్థలం ఉందో లేదో తనిఖీ చేసి మళ్లీ ప్రయత్నించండి."
+  "libraryBackupStorageFailed": "ఫైల్‌ను చదవడం లేదా రాయడం సాధ్యం కాలేదు. తగినంత స్థలం ఉందో లేదో తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
+  "contentFiltersWebManagedNsfwMessage": "NSFW కంటెంట్ సెట్టింగ్‌లు divine.video లో నిర్వహించబడతాయి.",
+  "videoErrorAgeRestrictedWebOnlyBody": "ఈ వీడియో వయోపరిమితి కలిగినది. వయోజన కంటెంట్ సెట్టింగ్‌లను divine.video లో నిర్వహించండి.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " అభ్యంతరకరమైన కంటెంట్ లేదా దుర్వినియోగ వినియోగదారుల పట్ల Divine కు ఎటువంటి సహనం లేదు."
 }

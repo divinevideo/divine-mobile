@@ -20,6 +20,7 @@ enum SettingsSearchRequirement {
   credentials,
   directMessages,
   newPosts,
+  inAppAdultControls,
 }
 
 /// Stable descriptors for controls and destinations in Settings.
@@ -70,7 +71,7 @@ enum SettingsSearchItem {
   nostrSettingsSignatureVerification(SettingsSearchRequirement.always),
   privacySettingsShareUsage(SettingsSearchRequirement.always),
   settingsContentSafetyTitle(SettingsSearchRequirement.always),
-  safetySettingsAgeConfirmation(SettingsSearchRequirement.always),
+  safetySettingsAgeConfirmation(SettingsSearchRequirement.inAppAdultControls),
   safetySettingsShowDivineHostedOnly(SettingsSearchRequirement.always),
   safetySettingsShowVerifiedOnly(SettingsSearchRequirement.always),
   safetySettingsPeopleIFollow(SettingsSearchRequirement.always),

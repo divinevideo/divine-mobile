@@ -10,6 +10,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/legacy_content_filter_preferences.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/age_verification_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -358,6 +359,17 @@ class ContentFilterService extends ChangeNotifier {
           category: LogCategory.system,
         );
       }
+      return;
+    }
+
+    // Apple Guideline 1.2: adult/NSFW preferences cannot be enabled or disabled
+    // in-app on Apple storefronts; they are synced from divine.video.
+    if (usesWebOnlyNsfwControls && adultCategories.contains(label)) {
+      Log.warning(
+        'Cannot change adult category $label in-app on this storefront',
+        name: 'ContentFilterService',
+        category: LogCategory.system,
+      );
       return;
     }
 

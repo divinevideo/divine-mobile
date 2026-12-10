@@ -7056,5 +7056,9 @@
   "libraryBackupNotABackup": "このファイルはDivineのバックアップではありません。",
   "libraryBackupNewerVersion": "このバックアップは新しいバージョンのDivineで作成されました。アプリをアップデートして、もう一度お試しください。",
   "libraryBackupDamaged": "このバックアップは破損しています。何も復元されていません。",
-  "libraryBackupStorageFailed": "ファイルを読み書きできませんでした。空き容量を確認して、もう一度お試しください。"
+  "libraryBackupStorageFailed": "ファイルを読み書きできませんでした。空き容量を確認して、もう一度お試しください。",
+  "contentFiltersWebManagedNsfwMessage": "NSFWコンテンツ設定はdivine.videoで管理されます。",
+  "videoErrorAgeRestrictedWebOnlyBody": "この動画には年齢制限があります。成人向けコンテンツ設定はdivine.videoで管理してください。",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divineは不適切なコンテンツや悪質なユーザーを一切容認しません。"
 }

@@ -18,6 +18,7 @@ import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/constants/text_scale_limits.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/og_diviner_eligibility_provider.dart';
@@ -29,6 +30,7 @@ import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/utils/string_utils.dart';
@@ -121,6 +123,8 @@ class VideoOverlayActions extends ConsumerWidget {
     this.topOffset = 8.0,
     this.onInteracted,
     this.showSoundRowPlaceholder = false,
+    this.effectiveBadgeLabels,
+    this.isServerAgeRestricted = false,
   }) : previewData = null;
 
   const VideoOverlayActions.preview({
@@ -140,6 +144,8 @@ class VideoOverlayActions extends ConsumerWidget {
     this.topOffset = 8.0,
     this.onInteracted,
     this.showSoundRowPlaceholder = false,
+    this.effectiveBadgeLabels,
+    this.isServerAgeRestricted = false,
   }) : video = null;
 
   final Widget? subtitleLayer;
@@ -156,6 +162,8 @@ class VideoOverlayActions extends ConsumerWidget {
   /// When true, users can preview how their video will appear to other users
   /// before publishing.
   final bool isPreviewMode;
+  final List<String>? effectiveBadgeLabels;
+  final bool isServerAgeRestricted;
 
   /// Set of curated list IDs this video is from (for list attribution display).
   final Set<String>? listSources;
@@ -391,6 +399,24 @@ class VideoOverlayActions extends ConsumerWidget {
     // A grid tile's flying picture draws the scrims under its copy of the
     // controls, growing them out of the tile's own.
     final inFlight = VideoTileFlightCopy.isIn(context);
+    final badgeLabels = video == null
+        ? const <String>[]
+        : <String>{
+            ...video.contentWarningLabels,
+            ...video.warnLabels,
+            ...video.moderationLabels,
+            if (hasNsfwHashtag(video.hashtags)) ContentLabel.nudity.value,
+            ...?effectiveBadgeLabels,
+          }.toList();
+    final isNsfw = isServerAgeRestricted || hasNsfwLabels(badgeLabels);
+    final showContentWarningBadge =
+        video != null &&
+        (isNsfw ||
+            (video.hasContentWarning &&
+                !shouldShowContentWarningOverlay(
+                  contentWarningLabels: video.contentWarningLabels,
+                  warnLabels: video.warnLabels,
+                )));
     return Stack(
       children: [
         // Top gradient overlay — sits behind the (transparent) app
@@ -462,13 +488,10 @@ class VideoOverlayActions extends ConsumerWidget {
               ),
             ),
           ),
-        // Content warning badge below back button area
-        if (video != null &&
-            video.hasContentWarning &&
-            !shouldShowContentWarningOverlay(
-              contentWarningLabels: video.contentWarningLabels,
-              warnLabels: video.warnLabels,
-            ))
+        // Content warning / persistent NSFW badge below back button area.
+        // NSFW videos remain visibly tagged as NSFW even after revealing a
+        // warning overlay or when the viewer's filter is set to Show.
+        if (showContentWarningBadge)
           PositionedDirectional(
             top: safeAreaTop + topOffset + 56,
             start: 16,
@@ -476,10 +499,13 @@ class VideoOverlayActions extends ConsumerWidget {
               onTap: () => _showContentWarningDetails(
                 context,
                 ref,
-                video.contentWarningLabels,
+                badgeLabels,
                 isActive,
               ),
-              child: _ContentWarningBadge(labels: video.contentWarningLabels),
+              child: _ContentWarningBadge(
+                labels: badgeLabels,
+                isNsfw: isNsfw,
+              ),
             ),
           ),
         // Author info and video description overlay at the bottom start.
@@ -1205,14 +1231,27 @@ class VideoRepostHeader extends ConsumerWidget {
   }
 }
 
-/// Small badge shown on videos that have NIP-32 content-warning self-labels.
+/// Small badge shown on videos that have NIP-32 content-warning or NSFW labels.
 class _ContentWarningBadge extends StatelessWidget {
-  const _ContentWarningBadge({required this.labels});
+  const _ContentWarningBadge({
+    required this.labels,
+    this.isNsfw = false,
+  });
 
   final List<String> labels;
+  final bool isNsfw;
 
   @override
   Widget build(BuildContext context) {
+    const labelStyle = TextStyle(
+      color: VineTheme.contentWarningAmber,
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+    );
+    final detailText = labels.length == 1
+        ? _humanize(context, labels.first)
+        : context.l10n.contentWarningLabel;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -1232,16 +1271,17 @@ class _ContentWarningBadge extends StatelessWidget {
             size: 14,
           ),
           const SizedBox(width: 4),
-          Text(
-            labels.length == 1
-                ? _humanize(context, labels.first)
-                : context.l10n.contentWarningLabel,
-            style: const TextStyle(
-              color: VineTheme.contentWarningAmber,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+          if (isNsfw) ...[
+            Text(
+              context.l10n.contentWarningNsfwBadge,
+              style: labelStyle.copyWith(fontWeight: FontWeight.w700),
             ),
-          ),
+            if (labels.length == 1) ...[
+              const Text(' · ', style: labelStyle),
+              Text(detailText, style: labelStyle),
+            ],
+          ] else
+            Text(detailText, style: labelStyle),
         ],
       ),
     );
@@ -1380,34 +1420,47 @@ class _ContentWarningDetailsSheet extends StatelessWidget {
             const SizedBox(height: 8),
             Divider(color: context.vineColors.outline),
             const SizedBox(height: 8),
-            // Manage content filters button
-            SizedBox(
-              width: double.infinity,
-              child: TextButton.icon(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  runDetached(
-                    context.push(RoutePaths.contentFilters),
-                    'open content filters',
-                    logName: 'VideoFeedItem',
-                    category: LogCategory.ui,
-                  );
-                },
-                icon: DivineIcon(
-                  icon: DivineIconName.slidersHorizontal,
-                  size: 18,
-                  color: context.vineColors.accentPositive,
+            // Manage content filters button (or web-only note for NSFW on Apple
+            // storefronts).
+            if (usesWebOnlyNsfwControls &&
+                (labels.isEmpty || labels.every(isNsfwContentLabel)))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  context.l10n.contentFiltersWebManagedNsfwMessage,
+                  style: VineTheme.bodySmallFont(
+                    color: context.vineColors.secondaryText,
+                  ).copyWith(fontSize: 13),
                 ),
-                label: Text(
-                  context.l10n.contentWarningManageFilters,
-                  style: TextStyle(
+              )
+            else
+              SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    runDetached(
+                      context.push(RoutePaths.contentFilters),
+                      'open content filters',
+                      logName: 'VideoFeedItem',
+                      category: LogCategory.ui,
+                    );
+                  },
+                  icon: DivineIcon(
+                    icon: DivineIconName.slidersHorizontal,
+                    size: 18,
                     color: context.vineColors.accentPositive,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                  ),
+                  label: Text(
+                    context.l10n.contentWarningManageFilters,
+                    style: TextStyle(
+                      color: context.vineColors.accentPositive,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),

@@ -6,6 +6,7 @@ import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/media_viewer_auth_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Service for intercepting unauthorized media requests and handling authentication flow
@@ -175,6 +176,12 @@ class MediaAuthInterceptor {
           url: url,
           serverUrl: serverUrl,
         );
+      }
+
+      // Apple Guideline 1.2: never prompt in-app to enable NSFW on Apple
+      // storefronts; adult access must be configured on divine.video.
+      if (usesWebOnlyNsfwControls) {
+        return const ViewerAuthUnavailable();
       }
 
       // Default: ask each time - show verification dialog

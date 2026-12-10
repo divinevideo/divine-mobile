@@ -45,6 +45,7 @@ class VideoPlaybackStatusState extends Equatable {
     Set<String>? verifyingIds,
     Set<String>? autoRetryAttemptedIds,
     Set<String>? authRetryExhaustedIds,
+    Set<String>? viewerAuthAuthorizedIds,
   }) : _statuses = statuses == null
            ? LinkedHashMap<String, PlaybackStatus>()
            : LinkedHashMap<String, PlaybackStatus>.from(statuses),
@@ -56,7 +57,10 @@ class VideoPlaybackStatusState extends Equatable {
            : Set<String>.from(autoRetryAttemptedIds),
        _authRetryExhaustedIds = authRetryExhaustedIds == null
            ? <String>{}
-           : Set<String>.from(authRetryExhaustedIds);
+           : Set<String>.from(authRetryExhaustedIds),
+       _viewerAuthAuthorizedIds = viewerAuthAuthorizedIds == null
+           ? <String>{}
+           : Set<String>.from(viewerAuthAuthorizedIds);
 
   static const int _defaultMaxEntries = 100;
 
@@ -78,6 +82,9 @@ class VideoPlaybackStatusState extends Equatable {
   /// session. They render as unavailable and the automatic retry skips them.
   final Set<String> _authRetryExhaustedIds;
 
+  /// Event IDs that unlocked playback via viewer adult-media auth (401 retry).
+  final Set<String> _viewerAuthAuthorizedIds;
+
   /// Returns the status for [eventId], or [PlaybackStatus.ready] when no
   /// status has been recorded.
   PlaybackStatus statusFor(String eventId) =>
@@ -95,6 +102,10 @@ class VideoPlaybackStatusState extends Equatable {
   /// Whether a signed retry for [eventId] got a 401 or 404.
   bool hasAuthRetryExhausted(String eventId) =>
       _authRetryExhaustedIds.contains(eventId);
+
+  /// Whether [eventId] unlocked playback via viewer adult-media auth.
+  bool hasViewerAuthAuthorized(String eventId) =>
+      _viewerAuthAuthorizedIds.contains(eventId);
 
   /// The status overlays render for [eventId]. An age gate whose signed retry
   /// already got a 401 or 404 renders as [PlaybackStatus.unavailable], because
@@ -125,6 +136,7 @@ class VideoPlaybackStatusState extends Equatable {
       verifyingIds: _verifyingIds,
       autoRetryAttemptedIds: _autoRetryAttemptedIds,
       authRetryExhaustedIds: _authRetryExhaustedIds,
+      viewerAuthAuthorizedIds: _viewerAuthAuthorizedIds,
     );
   }
 
@@ -142,6 +154,7 @@ class VideoPlaybackStatusState extends Equatable {
       verifyingIds: next,
       autoRetryAttemptedIds: _autoRetryAttemptedIds,
       authRetryExhaustedIds: _authRetryExhaustedIds,
+      viewerAuthAuthorizedIds: _viewerAuthAuthorizedIds,
     );
   }
 
@@ -154,6 +167,7 @@ class VideoPlaybackStatusState extends Equatable {
       verifyingIds: _verifyingIds,
       autoRetryAttemptedIds: next,
       authRetryExhaustedIds: _authRetryExhaustedIds,
+      viewerAuthAuthorizedIds: _viewerAuthAuthorizedIds,
     );
   }
 
@@ -166,6 +180,20 @@ class VideoPlaybackStatusState extends Equatable {
       verifyingIds: _verifyingIds,
       autoRetryAttemptedIds: _autoRetryAttemptedIds,
       authRetryExhaustedIds: next,
+      viewerAuthAuthorizedIds: _viewerAuthAuthorizedIds,
+    );
+  }
+
+  /// Returns a new state marking [eventId] as unlocked via viewer adult auth.
+  VideoPlaybackStatusState withViewerAuthAuthorized(String eventId) {
+    final next = Set<String>.from(_viewerAuthAuthorizedIds)..add(eventId);
+    return VideoPlaybackStatusState(
+      maxEntries: maxEntries,
+      statuses: _statuses,
+      verifyingIds: _verifyingIds,
+      autoRetryAttemptedIds: _autoRetryAttemptedIds,
+      authRetryExhaustedIds: _authRetryExhaustedIds,
+      viewerAuthAuthorizedIds: next,
     );
   }
 
@@ -190,6 +218,7 @@ class VideoPlaybackStatusState extends Equatable {
       _verifyingIds,
       _autoRetryAttemptedIds,
       _authRetryExhaustedIds,
+      _viewerAuthAuthorizedIds,
     ];
   }
 }

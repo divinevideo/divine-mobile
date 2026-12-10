@@ -31294,6 +31294,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t read or write the file. Check there\'s enough space and try again.'**
   String get libraryBackupStorageFailed;
+
+  /// Read-only notice shown in Content Filters on Apple storefronts explaining that NSFW access is managed on the website.
+  ///
+  /// In en, this message translates to:
+  /// **'NSFW content settings are managed on divine.video.'**
+  String get contentFiltersWebManagedNsfwMessage;
+
+  /// Overlay message shown on age-restricted videos on Apple storefronts where in-app NSFW toggles are not permitted.
+  ///
+  /// In en, this message translates to:
+  /// **'This video is age-restricted. Manage adult content settings on divine.video.'**
+  String get videoErrorAgeRestrictedWebOnlyBody;
+
+  /// Short visible tag displayed on NSFW videos and their warning overlays.
+  ///
+  /// In en, this message translates to:
+  /// **'NSFW'**
+  String get contentWarningNsfwBadge;
+
+  /// Sentence appended to the onboarding Terms/EULA notice stating zero tolerance for objectionable content or abusive users.
+  ///
+  /// In en, this message translates to:
+  /// **' Divine has no tolerance for objectionable content or abusive users.'**
+  String get authTermsZeroToleranceNotice;
 }
 
 class _AppLocalizationsDelegate

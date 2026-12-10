@@ -7056,5 +7056,9 @@
   "libraryBackupNotABackup": "Bu dosya bir Divine yedeği değil.",
   "libraryBackupNewerVersion": "Bu yedek, Divine'ın daha yeni bir sürümünden. Uygulamayı güncelle ve tekrar dene.",
   "libraryBackupDamaged": "Bu yedek bozuk. Hiçbir şey geri yüklenmedi.",
-  "libraryBackupStorageFailed": "Dosya okunamadı veya yazılamadı. Yeterli alan olup olmadığını kontrol et ve tekrar dene."
+  "libraryBackupStorageFailed": "Dosya okunamadı veya yazılamadı. Yeterli alan olup olmadığını kontrol et ve tekrar dene.",
+  "contentFiltersWebManagedNsfwMessage": "NSFW içerik ayarları divine.video üzerinden yönetilir.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Bu video yaş kısıtlamalıdır. Yetişkin içeriği ayarlarını divine.video üzerinden yönetin.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine, sakıncalı içeriğe veya kötüye kullanan kullanıcılara kesinlikle tolerans göstermez."
 }

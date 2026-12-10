@@ -6093,5 +6093,9 @@
   "libraryBackupNotABackup": "Hindi Divine backup ang file na ito.",
   "libraryBackupNewerVersion": "Galing ang backup na ito sa mas bagong bersyon ng Divine. I-update ang app at subukan ulit.",
   "libraryBackupDamaged": "Sira ang backup na ito. Walang na-restore.",
-  "libraryBackupStorageFailed": "Hindi mabasa o maisulat ang file. Tingnan kung may sapat na space at subukan ulit."
+  "libraryBackupStorageFailed": "Hindi mabasa o maisulat ang file. Tingnan kung may sapat na space at subukan ulit.",
+  "contentFiltersWebManagedNsfwMessage": "Pinamamahalaan ang mga setting ng NSFW content sa divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Ang video na ito ay may limitasyon sa edad. Pamahalaan ang mga setting ng pang-adultong content sa divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Walang toleransiya ang Divine sa hindi katanggap-tanggap na content o mapang-abusong user."
 }

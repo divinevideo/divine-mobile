@@ -16,6 +16,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -101,13 +102,17 @@ class ContentFiltersView extends StatelessWidget {
                   bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
                 ),
                 children: [
-                  if (!state.isAgeVerified) const _AgeGateBanner(),
-                  _CategoryGroup(
-                    title: context.l10n.contentFiltersAdultContent,
-                    labels: _adultLabels,
-                    state: state,
-                    onChanged: cubit.setPreference,
-                  ),
+                  if (!state.isAgeVerified && !usesWebOnlyNsfwControls)
+                    const _AgeGateBanner(),
+                  if (usesWebOnlyNsfwControls)
+                    const _WebManagedNsfwNotice()
+                  else
+                    _CategoryGroup(
+                      title: context.l10n.contentFiltersAdultContent,
+                      labels: _adultLabels,
+                      state: state,
+                      onChanged: cubit.setPreference,
+                    ),
                   _CategoryGroup(
                     title: context.l10n.contentFiltersSubstances,
                     labels: _substanceLabels,
@@ -126,6 +131,46 @@ class ContentFiltersView extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _WebManagedNsfwNotice extends StatelessWidget {
+  const _WebManagedNsfwNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DivineSectionHeader(context.l10n.contentFiltersAdultContent),
+        Container(
+          margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: context.vineColors.card,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: context.vineColors.disabled, width: 0.5),
+          ),
+          child: Row(
+            children: [
+              DivineIcon(
+                icon: DivineIconName.lockSimple,
+                color: context.vineColors.onSurfaceMuted,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  context.l10n.contentFiltersWebManagedNsfwMessage,
+                  style: VineTheme.bodySmallFont(
+                    color: context.vineColors.secondaryText,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

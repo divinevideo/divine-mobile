@@ -7056,5 +7056,9 @@
   "libraryBackupNotABackup": "File ini bukan cadangan Divine.",
   "libraryBackupNewerVersion": "Cadangan ini dari versi Divine yang lebih baru. Perbarui aplikasinya dan coba lagi.",
   "libraryBackupDamaged": "Cadangan ini rusak. Tidak ada yang dipulihkan.",
-  "libraryBackupStorageFailed": "File tidak bisa dibaca atau ditulis. Pastikan ruang penyimpanan cukup dan coba lagi."
+  "libraryBackupStorageFailed": "File tidak bisa dibaca atau ditulis. Pastikan ruang penyimpanan cukup dan coba lagi.",
+  "contentFiltersWebManagedNsfwMessage": "Pengaturan konten NSFW dikelola di divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Video ini dibatasi usia. Kelola pengaturan konten dewasa di divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine tidak menoleransi konten yang tidak pantas atau pengguna yang menyalahgunakan layanan."
 }

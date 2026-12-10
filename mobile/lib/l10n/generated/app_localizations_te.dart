@@ -19078,4 +19078,19 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'ఫైల్‌ను చదవడం లేదా రాయడం సాధ్యం కాలేదు. తగినంత స్థలం ఉందో లేదో తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW కంటెంట్ సెట్టింగ్‌లు divine.video లో నిర్వహించబడతాయి.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'ఈ వీడియో వయోపరిమితి కలిగినది. వయోజన కంటెంట్ సెట్టింగ్‌లను divine.video లో నిర్వహించండి.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' అభ్యంతరకరమైన కంటెంట్ లేదా దుర్వినియోగ వినియోగదారుల పట్ల Divine కు ఎటువంటి సహనం లేదు.';
 }

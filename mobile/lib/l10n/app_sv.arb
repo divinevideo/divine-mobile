@@ -7056,5 +7056,9 @@
   "libraryBackupNotABackup": "Den här filen är ingen säkerhetskopia från Divine.",
   "libraryBackupNewerVersion": "Den här säkerhetskopian kommer från en nyare version av Divine. Uppdatera appen och försök igen.",
   "libraryBackupDamaged": "Den här säkerhetskopian är skadad. Inget återställdes.",
-  "libraryBackupStorageFailed": "Det gick inte att läsa eller skriva filen. Kontrollera att det finns tillräckligt med utrymme och försök igen."
+  "libraryBackupStorageFailed": "Det gick inte att läsa eller skriva filen. Kontrollera att det finns tillräckligt med utrymme och försök igen.",
+  "contentFiltersWebManagedNsfwMessage": "Inställningar för NSFW-innehåll hanteras på divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Den här videon är åldersbegränsad. Hantera inställningar för vuxeninnehåll på divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine har nolltolerans mot stötande innehåll och kränkande användare."
 }
