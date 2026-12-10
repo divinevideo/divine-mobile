@@ -5428,7 +5428,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} و{count, plural, =1{شخص آخر} =2{شخصان آخران} few{{count} أشخاص آخرين} other{{count} شخصًا آخر}}",
   "inboxConversationTileLongPressHint": "عرض إجراءات المحادثة",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -6735,6 +6734,8 @@
   },
   "userRowPosted": "نُشر {time}",
   "inboxActionLeaveGroup": "مغادرة المجموعة",
+  "inboxGroupMemberNamesSeparator": "، ",
+  "inboxGroupMembers": "أعضاء المجموعة",
   "inboxLeaveGroupConfirmTitle": "مغادرة المجموعة؟",
   "inboxLeaveGroupConfirmBody": "ستختفي من صندوق الوارد، ولن تعيدها الرسائل الجديدة. للانضمام مجددًا تكفي الكتابة فيها. لا يُرسَل أي إشعار.",
   "inboxLeaveGroupConfirmConfirm": "مغادرة",

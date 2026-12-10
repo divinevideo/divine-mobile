@@ -6,6 +6,7 @@ export 'dm_video_preview_scope.dart';
 export 'empty_conversation.dart';
 export 'encrypted_video_card.dart';
 export 'full_reaction_emoji_picker_sheet.dart';
+export 'group_options_sheet.dart';
 export 'message_actions_sheet.dart';
 export 'message_bubble.dart';
 export 'message_input_bar.dart';

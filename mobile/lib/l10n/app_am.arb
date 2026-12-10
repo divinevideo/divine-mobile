@@ -5515,7 +5515,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} እና {count, plural, =1{{count} ሌላ} other{{count} ሌሎች}}",
   "inboxConversationTileLongPressHint": "የውይይት እርምጃዎችን አሳይ",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -6788,6 +6787,8 @@
   },
   "userRowPosted": "የተለጠፈው {time}",
   "inboxActionLeaveGroup": "ከቡድኑ መውጣት",
+  "inboxGroupMemberNamesSeparator": ", ",
+  "inboxGroupMembers": "የቡድን አባላት",
   "inboxLeaveGroupConfirmTitle": "ከቡድኑ ይውጡ?",
   "inboxLeaveGroupConfirmBody": "ከመልእክት ሳጥንዎ ይወገዳል፣ አዲስ መልእክቶችም አይመልሱትም። እንደገና ለመቀላቀል በውስጡ ይጻፉ። ሌሎቹ አይነገራቸውም።",
   "inboxLeaveGroupConfirmConfirm": "ይውጡ",

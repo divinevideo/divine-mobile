@@ -7042,17 +7042,6 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count души',
-      one: '$count човек',
-    );
-    return '$name и още $_temp0';
-  }
-
-  @override
   String get inboxConversationTileLongPressHint =>
       'Покажи действията за разговора';
 
@@ -17740,6 +17729,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Напусни групата';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Членове на групата';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Да напуснеш групата?';

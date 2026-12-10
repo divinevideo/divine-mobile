@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/moderation_presentation.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 
 /// Profile card shown when a conversation has no messages yet.
@@ -23,6 +24,7 @@ class EmptyConversation extends StatelessWidget {
     this.nip05,
     this.onViewProfile,
     this.isGroup = false,
+    this.memberPubkeys = const [],
     this.mayBeIncomplete = false,
     this.isIdentityResolving = false,
     super.key,
@@ -47,6 +49,10 @@ class EmptyConversation extends StatelessWidget {
   /// when passed.
   final bool isGroup;
 
+  /// The group's members, viewer excluded, drawn in its avatar when
+  /// [isGroup].
+  final List<String> memberPubkeys;
+
   /// Whether DM history recovery might still owe this thread messages.
   ///
   /// `watchMessages` is a local DB projection, so a thread whose gift wraps
@@ -62,9 +68,7 @@ class EmptyConversation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avatar = dmConversationAvatar(
-      context,
-      isGroup: isGroup,
+    final avatar = dmPeerAvatar(
       isVanished: false,
       moderation: moderation,
       pictureUrl: imageUrl,
@@ -79,13 +83,18 @@ class EmptyConversation extends StatelessWidget {
             child: IdentitySkeletonizer(
               isLoading: isIdentityResolving,
               excludeSemantics: true,
-              child: UserAvatar(
-                imageUrl: avatar.imageUrl,
-                name: displayName,
-                placeholderSeed: pubkey,
-                size: 96,
-                contentOverride: avatar.contentOverride,
-              ),
+              child: isGroup
+                  ? GroupConversationAvatar(
+                      memberPubkeys: memberPubkeys,
+                      size: 96,
+                    )
+                  : UserAvatar(
+                      imageUrl: avatar.imageUrl,
+                      name: displayName,
+                      placeholderSeed: pubkey,
+                      size: 96,
+                      contentOverride: avatar.contentOverride,
+                    ),
             ),
           ),
           const SizedBox(height: 32),

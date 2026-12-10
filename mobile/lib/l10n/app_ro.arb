@@ -5428,7 +5428,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} și {count, plural, =1{încă {count} persoană} few{încă {count} persoane} other{încă {count} de persoane}}",
   "inboxConversationTileLongPressHint": "Arată acțiunile pentru conversație",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -6735,6 +6734,8 @@
   },
   "userRowPosted": "Publicat {time}",
   "inboxActionLeaveGroup": "Părăsește grupul",
+  "inboxGroupMemberNamesSeparator": ", ",
+  "inboxGroupMembers": "Membrii grupului",
   "inboxLeaveGroupConfirmTitle": "Părăsești grupul?",
   "inboxLeaveGroupConfirmBody": "Dispare din inbox, iar mesajele noi nu îl mai aduc înapoi. Scrie din nou în grup ca să revii. Nu se trimite nicio notificare.",
   "inboxLeaveGroupConfirmConfirm": "Părăsește",

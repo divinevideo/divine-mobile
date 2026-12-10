@@ -7160,19 +7160,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count innych osób',
-      many: '$count innych osób',
-      few: '$count inne osoby',
-      one: '$count inna osoba',
-    );
-    return '$name i $_temp0';
-  }
-
-  @override
   String get inboxConversationTileLongPressHint => 'Pokaż akcje rozmowy';
 
   @override
@@ -17951,6 +17938,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'Opuść grupę';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Członkowie grupy';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Opuścić grupę?';

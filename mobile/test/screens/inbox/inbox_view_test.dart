@@ -2562,18 +2562,17 @@ void main() {
           );
         });
 
-        testWidgets('names an untitled room for who is in it', (tester) async {
-          final l10n = lookupAppLocalizations(const Locale('en'));
+        testWidgets("names an untitled room with its members' names", (
+          tester,
+        ) async {
           await openSheet(tester, groupConversation());
 
           expect(
             find.text(
-              l10n.inboxGroupConversationTitle(
-                UserProfile.defaultDisplayNameFor(peerA),
-                1,
-              ),
+              '${UserProfile.defaultDisplayNameFor(peerA)}, '
+              '${UserProfile.defaultDisplayNameFor(peerB)}',
             ),
-            findsWidgets,
+            findsOneWidget,
           );
         });
 

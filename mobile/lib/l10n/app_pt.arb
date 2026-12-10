@@ -5428,7 +5428,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} e mais {count, plural, =1{{count} pessoa} other{{count} pessoas}}",
   "inboxConversationTileLongPressHint": "Mostrar ações da conversa",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -6735,6 +6734,8 @@
   },
   "userRowPosted": "Publicado {time}",
   "inboxActionLeaveGroup": "Sair do grupo",
+  "inboxGroupMemberNamesSeparator": ", ",
+  "inboxGroupMembers": "Membros do grupo",
   "inboxLeaveGroupConfirmTitle": "Sair do grupo?",
   "inboxLeaveGroupConfirmBody": "Ele some da sua caixa de entrada, e novas mensagens não vão trazê-lo de volta. Escreva no grupo de novo para voltar. Ninguém mais é avisado.",
   "inboxLeaveGroupConfirmConfirm": "Sair",

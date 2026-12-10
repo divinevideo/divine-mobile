@@ -8,6 +8,7 @@ part of 'messaging_routes.dart';
 
 List<RouteBase> get $appRoutes => [
   $conversationRouteData,
+  $groupMembersRouteData,
   $messageRequestsRouteData,
   $requestPreviewRouteData,
 ];
@@ -33,6 +34,43 @@ mixin $ConversationRouteData on GoRouteData {
   String get location => GoRouteData.$location(
     '/inbox/conversation/${Uri.encodeComponent(_self.id)}',
     queryParams: {if (_self.messageId != null) 'messageId': _self.messageId},
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location, extra: _self.$extra);
+
+  @override
+  Future<T?> push<T>(BuildContext context) =>
+      context.push<T>(location, extra: _self.$extra);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location, extra: _self.$extra);
+
+  @override
+  void replace(BuildContext context) =>
+      context.replace(location, extra: _self.$extra);
+}
+
+RouteBase get $groupMembersRouteData => GoRouteData.$route(
+  path: '/inbox/conversation/:id/members',
+  name: 'groupMembers',
+  hasOverriddenOnExit: false,
+  factory: $GroupMembersRouteData._fromState,
+);
+
+mixin $GroupMembersRouteData on GoRouteData {
+  static GroupMembersRouteData _fromState(GoRouterState state) =>
+      GroupMembersRouteData(
+        id: state.pathParameters['id']!,
+        $extra: state.extra as Object?,
+      );
+
+  GroupMembersRouteData get _self => this as GroupMembersRouteData;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/inbox/conversation/${Uri.encodeComponent(_self.id)}/members',
   );
 
   @override

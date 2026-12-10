@@ -11741,12 +11741,6 @@ abstract class AppLocalizations {
   /// **'Unread, {displayName} conversation'**
   String inboxConversationTileLabelUnread(String displayName);
 
-  /// Names a group DM thread that carries no NIP-17 `subject` tag, from the first other participant plus how many participants remain beyond them. Example: 'Alice and 2 others'. A room that DOES carry a subject renders that instead, untranslated, because a participant chose it.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} and {count, plural, =1{{count} other} other{{count} others}}'**
-  String inboxGroupConversationTitle(String name, int count);
-
   /// Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove).
   ///
   /// In en, this message translates to:
@@ -29409,6 +29403,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Leave group'**
   String get inboxActionLeaveGroup;
+
+  /// Goes between the members' names in an untitled group conversation's title, which lists them: 'Alice, Bob, Carol'. Use the separator this language puts between items of a list, including any space after it. A group that carries a NIP-17 subject shows that instead.
+  ///
+  /// In en, this message translates to:
+  /// **', '**
+  String get inboxGroupMemberNamesSeparator;
+
+  /// Title of the screen that lists the people in a group conversation, and the row in a group conversation's options menu that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Group members'**
+  String get inboxGroupMembers;
 
   /// Title of the confirmation shown before leaving a group conversation.
   ///

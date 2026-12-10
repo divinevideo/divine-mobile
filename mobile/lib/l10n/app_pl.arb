@@ -5428,7 +5428,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} i {count, plural, =1{{count} inna osoba} few{{count} inne osoby} many{{count} innych osób} other{{count} innych osób}}",
   "inboxConversationTileLongPressHint": "Pokaż akcje rozmowy",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -6735,6 +6734,8 @@
   },
   "userRowPosted": "Opublikowano {time}",
   "inboxActionLeaveGroup": "Opuść grupę",
+  "inboxGroupMemberNamesSeparator": ", ",
+  "inboxGroupMembers": "Członkowie grupy",
   "inboxLeaveGroupConfirmTitle": "Opuścić grupę?",
   "inboxLeaveGroupConfirmBody": "Zniknie z Twojej skrzynki odbiorczej, a nowe wiadomości jej nie przywrócą. Napisz w niej ponownie, aby wrócić. Pozostali nie dostaną powiadomienia.",
   "inboxLeaveGroupConfirmConfirm": "Opuść",

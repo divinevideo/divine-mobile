@@ -25,6 +25,7 @@ import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/collaborator_invite_card.dart';
 import 'package:openvine/screens/inbox/inbox_page.dart';
 import 'package:openvine/screens/inbox/message_requests/request_preview_view.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/stats_visibility_preferences.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -837,20 +838,17 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text(
-            l10n.inboxGroupConversationTitle(
-              UserProfile.defaultDisplayNameFor(otherPubkey),
-              1,
-            ),
-          ),
+          find.text(UserProfile.defaultDisplayNameFor(otherPubkey)),
           findsWidgets,
         );
         // The member list names every member, the moderation account's kind-0
-        // name included (#10018); the room itself is not named for it.
+        // name included (#10018); the room's title does not list it.
         expect(
-          find.textContaining(
-            l10n.inboxGroupConversationTitle(l10n.inboxSupportRowTitle, 1),
-          ),
+          find.textContaining(', ${l10n.inboxSupportRowTitle}'),
+          findsNothing,
+        );
+        expect(
+          find.textContaining('${l10n.inboxSupportRowTitle}, '),
           findsNothing,
         );
         expect(
@@ -910,16 +908,11 @@ void main() {
         await tester.pumpWidget(subject);
         await tester.pumpAndSettle();
 
-        expect(
-          find.text(l10n.inboxGroupConversationTitle('Bob', 1)),
-          findsWidgets,
-        );
-        // The blocked member is still listed below, marked (#10018); the room
-        // is not named for them.
-        expect(
-          find.text(l10n.inboxGroupConversationTitle('Alice', 1)),
-          findsNothing,
-        );
+        // Named for Bob alone: the blocked member is still listed below,
+        // marked (#10018), but the room's title does not list them.
+        expect(find.text('Bob'), findsWidgets);
+        expect(find.textContaining('Alice, '), findsNothing);
+        expect(find.textContaining(', Alice'), findsNothing);
       });
 
       testWidgets('an ordinary request keeps the overture framing', (
@@ -1747,26 +1740,25 @@ void main() {
       }
 
       group('renders', () {
-        testWidgets('the room avatar instead of a member photo', (
-          tester,
-        ) async {
+        testWidgets('the room avatar of its members instead of one member '
+            'photo', (tester) async {
           await tester.pumpWidget(buildGroupSubject());
           await tester.pump();
           await tester.pump();
 
-          final header = tester.widget<UserAvatar>(
-            find.byType(UserAvatar).first,
-          );
-          expect(header.imageUrl, isNull);
           expect(
-            find.descendant(
-              of: find.byType(UserAvatar).first,
-              matching: find.byWidgetPredicate(
-                (widget) =>
-                    widget is DivineIcon && widget.icon == DivineIconName.users,
-              ),
+            tester
+                .widget<GroupConversationAvatar>(
+                  find.byType(GroupConversationAvatar),
+                )
+                .memberPubkeys,
+            equals([alice, bob]),
+          );
+          expect(
+            find.byWidgetPredicate(
+              (widget) => widget is UserAvatar && widget.size == 96,
             ),
-            findsOneWidget,
+            findsNothing,
           );
         });
 
@@ -1816,7 +1808,7 @@ void main() {
           expect(
             find.text(
               l10n.messageRequestWantsToMessageYou(
-                l10n.inboxGroupConversationTitle('Alice', 1),
+                'Alice, Bob',
                 l10n.messageRequestMessageCount(3),
               ),
             ),

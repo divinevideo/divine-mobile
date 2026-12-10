@@ -985,6 +985,17 @@ class VineTheme {
     color: color,
   );
 
+  /// Label tiny: Inter 600 10/16/0 — the overflow count ("+2") in the
+  /// tiles of a group conversation's avatar, where a two-character label
+  /// has to fit an 18pt square.
+  static TextStyle labelTinyFont({Color? color}) => _interStyle(
+    fontSize: 10,
+    fontWeight: FontWeight.w600,
+    height: 16 / 10,
+    letterSpacing: 0,
+    color: color,
+  );
+
   /// Caption pill: Chivo Mono 300 16/24/0.5 — used by the inline subtitle
   /// pill above the author row in the home / fullscreen video overlays.
   /// Intentionally mono per the Figma captions block, distinct from the

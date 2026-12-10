@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/empty_conversation.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
@@ -328,10 +329,7 @@ void main() {
           'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
       const firstMemberNip05 = 'first@example.com';
 
-      Finder groupAvatarFinder() => find.byWidgetPredicate(
-        (widget) => widget is DivineIcon && widget.icon == DivineIconName.users,
-        description: 'group avatar',
-      );
+      Finder groupAvatarFinder() => find.byType(GroupConversationAvatar);
 
       Future<void> pumpCard(WidgetTester tester, EmptyConversation card) {
         return tester.pumpWidget(
@@ -356,13 +354,8 @@ void main() {
           ),
         );
 
-        expect(
-          find.descendant(
-            of: find.byType(UserAvatar),
-            matching: groupAvatarFinder(),
-          ),
-          findsOneWidget,
-        );
+        expect(groupAvatarFinder(), findsOneWidget);
+        expect(find.byType(UserAvatar), findsNothing);
         expect(find.text('Weekend trip'), findsOneWidget);
       });
 

@@ -6819,17 +6819,6 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count ሌሎች',
-      one: '$count ሌላ',
-    );
-    return '$name እና $_temp0';
-  }
-
-  @override
   String get inboxConversationTileLongPressHint => 'የውይይት እርምጃዎችን አሳይ';
 
   @override
@@ -17183,6 +17172,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'ከቡድኑ መውጣት';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'የቡድን አባላት';
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'ከቡድኑ ይውጡ?';

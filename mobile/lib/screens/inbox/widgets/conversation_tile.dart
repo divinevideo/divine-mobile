@@ -20,6 +20,7 @@ import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/inbox/dm_file_preview_text.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_name_builder.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/utils/string_utils.dart';
@@ -134,10 +135,17 @@ class ConversationTile extends ConsumerWidget {
     // `namedPubkey` alone would hide that anyone else is in it.
     final displayName = dmConversationDisplayTitle(
       context,
-      participantPubkeys: conversation.participantPubkeys,
-      currentUserPubkey: currentUserPubkey,
       isGroup: conversation.isGroup,
       peerName: peerName,
+      otherMemberNames: conversation.isGroup
+          ? watchDmGroupOtherMemberNames(
+              context,
+              ref.watch,
+              peerPubkeys: peers,
+              namedPubkey: namedPubkey,
+              isHidden: blocklist.shouldFilterFromDms,
+            )
+          : const [],
       subject: conversation.subject,
     );
     // Derived from the room title, not the peer name: a titled group resolves
@@ -153,9 +161,7 @@ class ConversationTile extends ConsumerWidget {
 
     // The name above and the artwork here resolve through the same pair of
     // helpers so a row cannot name a peer one way and picture it another.
-    final avatar = dmConversationAvatar(
-      context,
-      isGroup: conversation.isGroup,
+    final avatar = dmPeerAvatar(
       isVanished: isDeleted,
       moderation: moderation,
       pictureUrl: profileAsync.maybeWhen(
@@ -223,13 +229,15 @@ class ConversationTile extends ConsumerWidget {
                   excludeSemantics: true,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: UserAvatar(
-                      imageUrl: avatar.imageUrl,
-                      name: visualDisplayName,
-                      placeholderSeed: namedPubkey,
-                      size: 40,
-                      contentOverride: avatar.contentOverride,
-                    ),
+                    child: conversation.isGroup
+                        ? GroupConversationAvatar(memberPubkeys: peers)
+                        : UserAvatar(
+                            imageUrl: avatar.imageUrl,
+                            name: visualDisplayName,
+                            placeholderSeed: namedPubkey,
+                            size: 40,
+                            contentOverride: avatar.contentOverride,
+                          ),
                   ),
                 ),
                 const SizedBox(width: 20),

@@ -28,6 +28,7 @@ import 'package:models/models.dart';
 import 'package:models/models.dart' as models show AspectRatio;
 import 'package:openvine/blocs/dm/conversation/collaborator_invite_actions_cubit.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
+import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubit.dart';
 import 'package:openvine/blocs/dm/reactions/conversation_reactions_cubit.dart';
 import 'package:openvine/blocs/dm/restore_status/dm_restore_status_cubit.dart';
 import 'package:openvine/config/official_accounts.dart';
@@ -41,12 +42,14 @@ import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/short_link_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/watermark_download_provider.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_view.dart';
 import 'package:openvine/screens/inbox/conversation/dm_clip_picker.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/services/auth_service.dart' show AuthState;
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
@@ -58,7 +61,6 @@ import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_content.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/user_avatar.dart';
-import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:profile_repository/profile_repository.dart';
@@ -88,6 +90,9 @@ class _MockConversationReactionsCubit
 
 class _MockDmRestoreStatusCubit extends MockCubit<DmRestoreStatusState>
     implements DmRestoreStatusCubit {}
+
+class _MockConversationActionsCubit extends MockCubit<ConversationActionsState>
+    implements ConversationActionsCubit {}
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
@@ -126,6 +131,9 @@ class _MockAuthService extends MockAuthService {
   String? get currentPublicKeyHex => _pubkey;
 }
 
+const _conversationId =
+    'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+
 void main() {
   const currentPubkey =
       'aabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccdd';
@@ -149,6 +157,7 @@ void main() {
     late _MockCollaboratorInviteActionsCubit mockInviteActionsCubit;
     late _MockConversationReactionsCubit mockReactionsCubit;
     late _MockDmRestoreStatusCubit mockRestoreStatusCubit;
+    late _MockConversationActionsCubit mockActionsCubit;
     late _MockVideosRepository mockVideosRepository;
     late _MockWatermarkDownloadService mockWatermarkDownloadService;
     late MockNostrClient mockNostrClient;
@@ -188,6 +197,7 @@ void main() {
       mockInviteActionsCubit = _MockCollaboratorInviteActionsCubit();
       mockReactionsCubit = _MockConversationReactionsCubit();
       mockRestoreStatusCubit = _MockDmRestoreStatusCubit();
+      mockActionsCubit = _MockConversationActionsCubit();
       // Default: recovery finished, so the empty state stays unqualified.
       whenListen(
         mockRestoreStatusCubit,
@@ -229,6 +239,10 @@ void main() {
         ),
       ).thenAnswer((_) async => null);
     });
+
+    void stubNobodyHiddenFromDms() {
+      when(() => mockBlocklist.shouldFilterFromDms(any())).thenReturn(false);
+    }
 
     Widget buildSubject({
       ConversationState? state,
@@ -326,9 +340,13 @@ void main() {
               value: mockReactionsCubit,
               child: BlocProvider<DmRestoreStatusCubit>.value(
                 value: mockRestoreStatusCubit,
-                child: ConversationView(
-                  participantPubkeys: counterparties ?? [counterparty],
-                  subject: subject,
+                child: BlocProvider<ConversationActionsCubit>.value(
+                  value: mockActionsCubit,
+                  child: ConversationView(
+                    conversationId: _conversationId,
+                    participantPubkeys: counterparties ?? [counterparty],
+                    subject: subject,
+                  ),
                 ),
               ),
             ),
@@ -340,12 +358,27 @@ void main() {
           : MockGoRouterProvider(goRouter: goRouter, child: app);
     }
 
-    // Same rule as the inbox action sheet, one screen in: Report and Block
-    // take one account, and on a group `otherPubkey` is whichever counterparty
-    // sorted first — so the sheet would name the thread and act on a stranger.
+    // A group has no single account for the one-to-one sheet to act on, so
+    // it gets its own: its members and Leave (#11938).
     group('options sheet on a group thread', () {
       const secondPeer =
           'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+      const groupPeers = [otherPubkey, secondPeer];
+
+      late MockGoRouter goRouter;
+
+      setUp(() {
+        goRouter = MockGoRouter();
+        when(goRouter.canPop).thenReturn(true);
+        when(goRouter.pop).thenReturn(null);
+        when(
+          () => goRouter.push<void>(any(), extra: any(named: 'extra')),
+        ).thenAnswer((_) async {});
+      });
+
+      // The empty thread behind the sheet draws the group avatar, which asks
+      // the blocklist whether each member's face may show.
+      setUp(stubNobodyHiddenFromDms);
 
       Future<void> openOptions(
         WidgetTester tester, {
@@ -354,6 +387,7 @@ void main() {
         await tester.pumpWidget(
           buildSubject(
             counterparties: counterparties,
+            goRouter: goRouter,
             state: const ConversationState(
               status: ConversationStatus.loaded,
             ),
@@ -367,13 +401,15 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      testWidgets('offers no Report or Block', (tester) async {
+      testWidgets('offers Group members and Leave group, and nothing that '
+          'acts on one member', (tester) async {
         final l10n = lookupAppLocalizations(const Locale('en'));
-        await openOptions(
-          tester,
-          counterparties: const [otherPubkey, secondPeer],
-        );
+        await openOptions(tester, counterparties: groupPeers);
 
+        expect(find.byType(GroupOptionsSheet), findsOneWidget);
+        expect(find.text(l10n.inboxGroupMembers), findsOneWidget);
+        expect(find.text(l10n.inboxActionLeaveGroup), findsOneWidget);
+        expect(find.byType(MoreSheetContent), findsNothing);
         expect(find.text(l10n.profileCopyPublicKey), findsNothing);
         expect(
           find.textContaining(l10n.profileBlockDisplayName('')),
@@ -385,10 +421,85 @@ void main() {
         );
       });
 
-      testWidgets('a 1:1 thread still offers both', (tester) async {
+      testWidgets('Group members opens the member list', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await openOptions(tester, counterparties: groupPeers);
+
+        await tester.tap(find.text(l10n.inboxGroupMembers));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => goRouter.push<void>(
+            RoutePaths.groupMembersForId(_conversationId),
+            extra: groupPeers,
+          ),
+        ).called(1);
+      });
+
+      testWidgets('Leave group asks first and leaves nothing on Cancel', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await openOptions(tester, counterparties: groupPeers);
+
+        await tester.tap(find.text(l10n.inboxActionLeaveGroup));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.inboxLeaveGroupConfirmTitle), findsOneWidget);
+        await tester.tap(find.text(l10n.commonCancel));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(GroupOptionsSheet), findsNothing);
+        verifyNever(() => mockActionsCubit.removeConversation(any()));
+      });
+
+      testWidgets('confirming Leave group leaves this group and closes it', (
+        tester,
+      ) async {
+        when(
+          () => mockActionsCubit.removeConversation(any()),
+        ).thenAnswer((_) async => RemoveConversationOutcome.removed);
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await openOptions(tester, counterparties: groupPeers);
+
+        await tester.tap(find.text(l10n.inboxActionLeaveGroup));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.inboxLeaveGroupConfirmConfirm));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockActionsCubit.removeConversation(_conversationId),
+        ).called(1);
+        verify(goRouter.pop).called(1);
+        expect(find.text(l10n.inboxLeftGroup), findsOneWidget);
+      });
+
+      testWidgets('a failed leave says so and keeps the thread open', (
+        tester,
+      ) async {
+        when(
+          () => mockActionsCubit.removeConversation(any()),
+        ).thenAnswer((_) async => RemoveConversationOutcome.failed);
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await openOptions(tester, counterparties: groupPeers);
+
+        await tester.tap(find.text(l10n.inboxActionLeaveGroup));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.inboxLeaveGroupConfirmConfirm));
+        await tester.pumpAndSettle();
+
+        verifyNever(goRouter.pop);
+        expect(find.text(l10n.commonSomethingWentWrong), findsOneWidget);
+      });
+
+      testWidgets('a 1:1 thread keeps its own sheet, with Report and Block', (
+        tester,
+      ) async {
         final l10n = lookupAppLocalizations(const Locale('en'));
         await openOptions(tester, counterparties: const [otherPubkey]);
 
+        expect(find.byType(MoreSheetContent), findsOneWidget);
+        expect(find.byType(GroupOptionsSheet), findsNothing);
         expect(
           find.textContaining(l10n.profileBlockDisplayName('')),
           findsOneWidget,
@@ -793,14 +904,16 @@ void main() {
           'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
       const groupThread = [otherPubkey, secondPeer];
       const firstMemberNip05 = 'patrolb@example.com';
-      final roomTitle = l10n.inboxGroupConversationTitle('Patrol B', 1);
+      final roomTitle =
+          'Patrol B, ${UserProfile.defaultDisplayNameFor(secondPeer)}';
       final firstMemberProfilePath = OtherProfileScreen.pathForNpub(
         NostrKeyUtils.encodePubKey(otherPubkey),
       );
-      final groupAvatar = find.byWidgetPredicate(
-        (widget) => widget is DivineIcon && widget.icon == DivineIconName.users,
-        description: 'group avatar',
-      );
+      final groupAvatar = find.byType(GroupConversationAvatar);
+
+      // The group avatar draws every member, and asks the blocklist whether
+      // each one's face may show.
+      setUp(stubNobodyHiddenFromDms);
 
       UserProfile firstMember({
         String pubkey = otherPubkey,
@@ -876,10 +989,8 @@ void main() {
         expect(
           inAppBar(
             find.text(
-              l10n.inboxGroupConversationTitle(
-                l10n.profileDeletedAccountName,
-                1,
-              ),
+              '${l10n.profileDeletedAccountName}, '
+              '${UserProfile.defaultDisplayNameFor(secondPeer)}',
             ),
           ),
           findsOneWidget,
@@ -920,8 +1031,12 @@ void main() {
         );
       });
 
-      testWidgets('tapping the room title opens no profile', (tester) async {
+      testWidgets('tapping the room title opens its members, not a '
+          'profile', (tester) async {
         final goRouter = stubbedGoRouter();
+        when(
+          () => goRouter.push<void>(any(), extra: any(named: 'extra')),
+        ).thenAnswer((_) async {});
         await tester.pumpWidget(
           buildSubject(
             counterparties: groupThread,
@@ -935,10 +1050,16 @@ void main() {
         await tester.tap(inAppBar(find.text(roomTitle)));
         await tester.pump();
 
-        verifyNever(() => goRouter.push<void>(any()));
+        verify(
+          () => goRouter.push<void>(
+            RoutePaths.groupMembersForId(_conversationId),
+            extra: groupThread,
+          ),
+        ).called(1);
+        verifyNever(() => goRouter.push<void>(firstMemberProfilePath));
       });
 
-      testWidgets('exposes the room title to assistive tech as plain text', (
+      testWidgets('exposes the room title to assistive tech as a control', (
         tester,
       ) async {
         final semantics = tester.ensureSemantics();
@@ -953,7 +1074,7 @@ void main() {
 
         expect(
           tester.getSemantics(inAppBar(find.text(roomTitle))),
-          isSemantics(label: roomTitle, hasTapAction: false, isButton: false),
+          isSemantics(label: roomTitle, hasTapAction: true),
         );
         semantics.dispose();
       });
@@ -974,6 +1095,10 @@ void main() {
 
         expect(inEmptyState(find.text(roomTitle)), findsOneWidget);
         expect(inEmptyState(groupAvatar), findsOneWidget);
+        expect(
+          tester.widget<GroupConversationAvatar>(groupAvatar).memberPubkeys,
+          equals(groupThread),
+        );
       });
 
       testWidgets('shows none of the card for its first member when there '
@@ -997,8 +1122,15 @@ void main() {
         );
         // Neither under the room title in the app bar nor on the card.
         expect(find.text(firstMemberNip05), findsNothing);
-        // Their photo would load through this.
-        expect(inEmptyState(find.byType(VineCachedImage)), findsNothing);
+        // Their photo is one tile of the room's avatar, never the card's own.
+        expect(
+          inEmptyState(
+            find.byWidgetPredicate(
+              (widget) => widget is UserAvatar && widget.size == 96,
+            ),
+          ),
+          findsNothing,
+        );
       });
 
       group('first-member lookups', () {
@@ -1716,13 +1848,10 @@ void main() {
         );
         await tester.pump();
 
+        // Named for the other member alone: the moderation account is
+        // neither the room's name nor one of the names listed.
         expect(
-          find.text(
-            l10n.inboxGroupConversationTitle(
-              UserProfile.defaultDisplayNameFor(otherPubkey),
-              1,
-            ),
-          ),
+          find.text(UserProfile.defaultDisplayNameFor(otherPubkey)),
           findsWidgets,
         );
         expect(find.textContaining(l10n.inboxSupportRowTitle), findsNothing);
@@ -3115,10 +3244,8 @@ void main() {
           await tester.pump();
           await tester.pump();
 
-          expect(
-            inAppBar(l10n.inboxGroupConversationTitle('Bob', 1)),
-            findsOneWidget,
-          );
+          // The hidden member is not listed either.
+          expect(inAppBar('Bob'), findsOneWidget);
           expect(find.textContaining('Alice'), findsNothing);
         });
 
@@ -3132,11 +3259,8 @@ void main() {
           await tester.pump();
           await tester.pump();
 
-          expect(
-            inAppBar(l10n.inboxGroupConversationTitle('Alice', 1)),
-            findsOneWidget,
-          );
-          expect(find.textContaining('Bob and'), findsNothing);
+          expect(inAppBar('Alice'), findsOneWidget);
+          expect(inAppBar('Alice, Bob'), findsNothing);
         });
 
         testWidgets('for the first member again once they are unblocked', (
@@ -3148,10 +3272,7 @@ void main() {
           await tester.pumpWidget(aliceAndBob());
           await tester.pump();
           await tester.pump();
-          expect(
-            inAppBar(l10n.inboxGroupConversationTitle('Bob', 1)),
-            findsOneWidget,
-          );
+          expect(inAppBar('Bob'), findsOneWidget);
 
           hidden = {};
           when(() => mockBlocklist.isBlocked(otherPubkey)).thenReturn(false);
@@ -3161,10 +3282,7 @@ void main() {
           await tester.pump();
           await tester.pump();
 
-          expect(
-            inAppBar(l10n.inboxGroupConversationTitle('Alice', 1)),
-            findsOneWidget,
-          );
+          expect(inAppBar('Alice, Bob'), findsOneWidget);
         });
       });
     });
@@ -5328,6 +5446,7 @@ void main() {
                     child: BlocProvider<DmRestoreStatusCubit>.value(
                       value: mockRestoreStatusCubit,
                       child: const ConversationView(
+                        conversationId: _conversationId,
                         participantPubkeys: [otherPubkey],
                       ),
                     ),
@@ -5468,6 +5587,7 @@ void main() {
                     child: BlocProvider<DmRestoreStatusCubit>.value(
                       value: mockRestoreStatusCubit,
                       child: const ConversationView(
+                        conversationId: _conversationId,
                         participantPubkeys: [otherPubkey],
                       ),
                     ),
@@ -5535,6 +5655,7 @@ void main() {
                     child: BlocProvider<DmRestoreStatusCubit>.value(
                       value: mockRestoreStatusCubit,
                       child: const ConversationView(
+                        conversationId: _conversationId,
                         participantPubkeys: [otherPubkey],
                       ),
                     ),
@@ -5680,6 +5801,7 @@ void main() {
                     child: BlocProvider<DmRestoreStatusCubit>.value(
                       value: mockRestoreStatusCubit,
                       child: const ConversationView(
+                        conversationId: _conversationId,
                         participantPubkeys: [otherPubkey],
                       ),
                     ),
@@ -5801,6 +5923,7 @@ void main() {
                     child: BlocProvider<DmRestoreStatusCubit>.value(
                       value: mockRestoreStatusCubit,
                       child: const ConversationView(
+                        conversationId: _conversationId,
                         participantPubkeys: [otherPubkey],
                       ),
                     ),
@@ -5879,6 +6002,7 @@ void main() {
                     child: BlocProvider<DmRestoreStatusCubit>.value(
                       value: mockRestoreStatusCubit,
                       child: const ConversationView(
+                        conversationId: _conversationId,
                         participantPubkeys: [otherPubkey],
                       ),
                     ),
@@ -5940,6 +6064,7 @@ void main() {
                     child: BlocProvider<DmRestoreStatusCubit>.value(
                       value: mockRestoreStatusCubit,
                       child: const ConversationView(
+                        conversationId: _conversationId,
                         participantPubkeys: [otherPubkey],
                       ),
                     ),

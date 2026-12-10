@@ -5,6 +5,7 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/screens/inbox/widgets/conversation_action_tile.dart';
 
 /// Actions available from the conversation long-press sheet.
 enum ConversationAction {
@@ -89,113 +90,62 @@ class ConversationActionsSheet {
           children: [
             for (final action in actions)
               switch (action) {
-                ConversationAction.markRead => _ActionTile(
-                  icon: DivineIconName.checks,
-                  label: context.l10n.inboxThreadMarkRead,
-                  result: action,
-                ),
-                ConversationAction.dismiss => _ActionTile(
-                  icon: DivineIconName.eyeSlash,
-                  label: isDismissed
-                      ? context.l10n.inboxRequestRestore
-                      : context.l10n.inboxRequestDismiss,
-                  result: action,
-                ),
-                ConversationAction.report => _ActionTile(
-                  icon: DivineIconName.flag,
-                  label: isVanished
-                      ? context.l10n.inboxActionReportVanishedAccount
-                      : context.l10n.inboxActionReport(displayName),
-                  showDivider: action != actions.last,
-                  result: action,
-                ),
-                ConversationAction.block => _ActionTile(
-                  icon: DivineIconName.eyeSlash,
-                  label: switch ((isBlocked, isVanished)) {
-                    (true, true) =>
-                      context.l10n.inboxActionUnblockVanishedAccount,
-                    (true, false) => context.l10n.inboxActionUnblock(
-                      displayName,
-                    ),
-                    (false, true) =>
-                      context.l10n.inboxActionBlockVanishedAccount,
-                    (false, false) => context.l10n.inboxActionBlock(
-                      displayName,
-                    ),
-                  },
-                  isDestructive: !isBlocked,
-                  showDivider: action != actions.last,
-                  result: action,
-                ),
-                ConversationAction.remove => _ActionTile(
-                  icon: isGroup ? DivineIconName.signOut : DivineIconName.trash,
-                  label: isGroup
-                      ? context.l10n.inboxActionLeaveGroup
-                      : context.l10n.inboxActionRemove,
-                  isDestructive: true,
-                  showDivider: action != actions.last,
-                  result: action,
-                ),
+                ConversationAction.markRead =>
+                  ConversationActionTile<ConversationAction>(
+                    icon: DivineIconName.checks,
+                    label: context.l10n.inboxThreadMarkRead,
+                    result: action,
+                  ),
+                ConversationAction.dismiss =>
+                  ConversationActionTile<ConversationAction>(
+                    icon: DivineIconName.eyeSlash,
+                    label: isDismissed
+                        ? context.l10n.inboxRequestRestore
+                        : context.l10n.inboxRequestDismiss,
+                    result: action,
+                  ),
+                ConversationAction.report =>
+                  ConversationActionTile<ConversationAction>(
+                    icon: DivineIconName.flag,
+                    label: isVanished
+                        ? context.l10n.inboxActionReportVanishedAccount
+                        : context.l10n.inboxActionReport(displayName),
+                    showDivider: action != actions.last,
+                    result: action,
+                  ),
+                ConversationAction.block =>
+                  ConversationActionTile<ConversationAction>(
+                    icon: DivineIconName.eyeSlash,
+                    label: switch ((isBlocked, isVanished)) {
+                      (true, true) =>
+                        context.l10n.inboxActionUnblockVanishedAccount,
+                      (true, false) => context.l10n.inboxActionUnblock(
+                        displayName,
+                      ),
+                      (false, true) =>
+                        context.l10n.inboxActionBlockVanishedAccount,
+                      (false, false) => context.l10n.inboxActionBlock(
+                        displayName,
+                      ),
+                    },
+                    isDestructive: !isBlocked,
+                    showDivider: action != actions.last,
+                    result: action,
+                  ),
+                ConversationAction.remove =>
+                  ConversationActionTile<ConversationAction>(
+                    icon: isGroup
+                        ? DivineIconName.signOut
+                        : DivineIconName.trash,
+                    label: isGroup
+                        ? context.l10n.inboxActionLeaveGroup
+                        : context.l10n.inboxActionRemove,
+                    isDestructive: true,
+                    showDivider: action != actions.last,
+                    result: action,
+                  ),
               },
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ActionTile extends StatelessWidget {
-  const _ActionTile({
-    required this.icon,
-    required this.label,
-    required this.result,
-    this.isDestructive = false,
-    this.showDivider = true,
-  });
-
-  final DivineIconName icon;
-  final String label;
-  final ConversationAction result;
-  final bool isDestructive;
-  final bool showDivider;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = isDestructive
-        ? VineTheme.error
-        : context.vineColors.onSurface;
-
-    return Semantics(
-      button: true,
-      label: label,
-      child: GestureDetector(
-        onTap: () => Navigator.of(context).pop(result),
-        behavior: HitTestBehavior.opaque,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: showDivider
-                ? Border(
-                    bottom: BorderSide(
-                      color: context.vineColors.outlineDisabled,
-                    ),
-                  )
-                : null,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            child: Row(
-              spacing: 16,
-              children: [
-                DivineIcon(icon: icon, color: color),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: VineTheme.titleMediumFont(color: color),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

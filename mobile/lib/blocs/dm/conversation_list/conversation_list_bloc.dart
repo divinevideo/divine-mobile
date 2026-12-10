@@ -365,13 +365,23 @@ class ConversationListBloc
         // carries counterparties the chunked resolver has not reached yet, and
         // re-firing for those would loop on every recompute.
         if (state.searchQuery.length >= minSearchQueryLength) {
-          final known = state.conversations.map((c) => c.id).toSet();
-          final hasNewUnresolved = pin.inbox.any(
+          final known = [
+            ...state.conversations,
+            ...state.blockedConversations,
+          ].map((c) => c.id).toSet();
+          final hasNewUnresolved = [...pin.inbox, ...visibleBlocked].any(
             (c) =>
                 !known.contains(c.id) &&
-                !state.profileNames.containsKey(
-                  _namedParticipant(c, userPubkey),
-                ),
+                (!state.profileNames.containsKey(
+                      _namedParticipant(c, userPubkey),
+                    ) ||
+                    c.isGroup &&
+                        dmConversationPeerPubkeys(
+                          participantPubkeys: c.participantPubkeys,
+                          currentUserPubkey: userPubkey,
+                        ).any(
+                          (pubkey) => !state.profileNames.containsKey(pubkey),
+                        )),
           );
           if (hasNewUnresolved) {
             addIfOpen(const _ConversationListProfileResolutionRequested());
@@ -543,11 +553,19 @@ class ConversationListBloc
     // searchable by the generated "Adjective Animal N" fallback while the row
     // rendered the real kind-0 name. Searching for the name on screen found
     // nothing.
-    final unresolved = [...state.conversations, ...state.blockedConversations]
-        .map((c) => _namedParticipant(c, userPubkey))
-        .where((pk) => !profileNames.containsKey(pk))
-        .toSet()
-        .toList();
+    //
+    // A group's row lists every member, so search resolves them all, after
+    // each row's named member: those are what a row leads with.
+    final searched = [...state.conversations, ...state.blockedConversations];
+    final unresolved = [
+      ...searched.map((c) => _namedParticipant(c, userPubkey)),
+      for (final c in searched)
+        if (c.isGroup)
+          ...dmConversationPeerPubkeys(
+            participantPubkeys: c.participantPubkeys,
+            currentUserPubkey: userPubkey,
+          ),
+    ].where((pk) => !profileNames.containsKey(pk)).toSet().toList();
 
     // Resolve in bounded chunks, most-recent first (state.conversations is
     // recency-sorted), re-emitting after each so results refine progressively.
@@ -565,14 +583,22 @@ class ConversationListBloc
         // generated fallback names instead. Not Reportable.
         addError(error, stackTrace);
       }
+      // An arriving-row lookup can outlive its query or repository, so reject
+      // responses that no longer belong to the active search.
+      if (emit.isDone ||
+          state.searchQuery != query ||
+          !identical(profileRepository, _profileRepository)) {
+        return;
+      }
+      // Another handler may have resolved names while this batch was pending.
       profileNames = {
-        ...profileNames,
+        ...state.profileNames,
         for (final pubkey in chunk)
-          pubkey:
-              fetched[pubkey]?.bestDisplayName ??
-              UserProfile.defaultDisplayNameFor(pubkey),
+          if (!state.profileNames.containsKey(pubkey))
+            pubkey:
+                fetched[pubkey]?.bestDisplayName ??
+                UserProfile.defaultDisplayNameFor(pubkey),
       };
-      if (emit.isDone) return;
       emit(
         state.copyWith(
           profileNames: profileNames,
@@ -935,41 +961,43 @@ class ConversationListBloc
       // Match what the row RENDERS, which for a titled group is its NIP-17
       // subject and not any participant's name (#8204's rule, one layer out).
       // `groupFallbackName` is the peer name on purpose: an untitled group
-      // renders "<peer> and N others", so the peer name is the only part of it
-      // worth matching — "others" is not a search term, and the count is not
-      // one the viewer typed.
+      // renders its members' names in a list, and each name is matched on its
+      // own below — the separator is not a search term.
       final name = dmConversationTitle(
         isGroup: c.isGroup,
         subject: c.subject,
         peerName: peerName,
         groupFallbackName: peerName,
       ).toLowerCase();
-      final hasSubject = c.isGroup && c.subject?.trim().isNotEmpty == true;
-      // A titled room is also found by its members' names, but never by a
-      // hidden one's: nothing on the row names them.
-      final knownMemberNames = hasSubject
-          ? c.participantPubkeys
-                .where((pubkey) => !isHidden(pubkey))
-                .map(
-                  (pubkey) => (
-                    pubkey: pubkey,
-                    name: profileNames[pubkey],
-                  ),
-                )
-                .where(
-                  (entry) =>
-                      entry.name != null &&
-                      entry.name !=
-                          UserProfile.defaultDisplayNameFor(
-                            entry.pubkey,
-                          ),
-                )
-                .map((entry) => entry.name!.toLowerCase())
-          : [peerName.toLowerCase()];
       final peers = dmConversationPeerPubkeys(
         participantPubkeys: c.participantPubkeys,
         currentUserPubkey: userPubkey,
       );
+      // Reuse displayed identities for member-name matches, waiting for
+      // lookup settlement before indexing generated names.
+      final knownMemberNames = c.isGroup
+          ? peers
+                .where(
+                  (pubkey) =>
+                      !isHidden(pubkey) &&
+                      _moderationPresentation(pubkey) !=
+                          ModerationPresentation.official &&
+                      (profileNames.containsKey(pubkey) ||
+                          vanishedPubkeys.contains(pubkey) ||
+                          _moderationPresentation(pubkey) ==
+                              ModerationPresentation.former),
+                )
+                .map(
+                  (pubkey) => _peerName(
+                    pubkey,
+                    moderation: _moderationPresentation(pubkey),
+                    profileNames: profileNames,
+                    vanishedPubkeys: vanishedPubkeys,
+                    peerLabels: peerLabels,
+                    isNoteToSelf: false,
+                  ).toLowerCase(),
+                )
+          : [peerName.toLowerCase()];
       // Any member, as the row decides it: a room that includes a retired key
       // is closed wherever that member sorts (#10151).
       final isClosed = peers.any(_retiredModerationAccount);

@@ -8,6 +8,7 @@ import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
+import 'package:openvine/screens/inbox/group_members/group_members_page.dart';
 import 'package:openvine/screens/inbox/message_requests/message_requests_page.dart';
 import 'package:openvine/screens/inbox/message_requests/request_preview_page.dart';
 
@@ -83,6 +84,13 @@ void main() {
         );
       });
 
+      test('group members sit under their conversation', () {
+        expect(
+          const GroupMembersRouteData(id: _conversationId).location,
+          equals(RoutePaths.groupMembersForId(_conversationId)),
+        );
+      });
+
       test('a request preview sits under the message requests inbox', () {
         expect(
           const RequestPreviewRouteData(id: _conversationId).location,
@@ -130,6 +138,49 @@ void main() {
                 _peer,
               ])
               .having((s) => s.subject, 'subject', isNull),
+        );
+      });
+
+      testWidgets('group members read the counterparty list', (tester) async {
+        await captureContext(tester);
+
+        final screen = build(
+          GroupMembersPage.routeName,
+          GroupMembersPage.pathForId(_conversationId),
+          extra: const [_peer],
+        );
+
+        expect(
+          screen,
+          isA<GroupMembersPage>()
+              .having(
+                (s) => s.conversationId,
+                'conversationId',
+                _conversationId,
+              )
+              .having((s) => s.participantPubkeys, 'participantPubkeys', [
+                _peer,
+              ]),
+        );
+      });
+
+      testWidgets('group members opened from a link resolve their members', (
+        tester,
+      ) async {
+        await captureContext(tester);
+
+        final screen = build(
+          GroupMembersPage.routeName,
+          GroupMembersPage.pathForId(_conversationId),
+        );
+
+        expect(
+          screen,
+          isA<GroupMembersPage>().having(
+            (s) => s.participantPubkeys,
+            'participantPubkeys',
+            isEmpty,
+          ),
         );
       });
 
