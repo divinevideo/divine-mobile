@@ -106,9 +106,11 @@ class _TypingReq {
 final String _ownerSecret = '1' * 64;
 final String _peerSecret = '3' * 64;
 final String _carolSecret = '4' * 64;
+final String _daveSecret = '5' * 64;
 final String _owner = getPublicKey(_ownerSecret);
 final String _peer = getPublicKey(_peerSecret);
 final String _carol = getPublicKey(_carolSecret);
+final String _dave = getPublicKey(_daveSecret);
 
 const _inboxRelay = 'wss://inbox.example';
 const _settleTimeout = Duration(seconds: 20);
@@ -126,8 +128,9 @@ DmWrapAudience _audience({
   Set<String> hidden = const {},
 }) => (hidden: hidden, followed: followed, supportPubkey: null);
 
-/// A real NIP-59 wrap to the owner. [rumorAuthor] claims a rumor author
-/// other than the seal signer; [wrapKind] overrides the ephemeral kind.
+/// A real NIP-59 wrap to [recipient], the owner unless given. [rumorAuthor]
+/// claims a rumor author other than the seal signer; [wrapKind] overrides the
+/// ephemeral kind.
 Future<Event> _wrap({
   required int createdAt,
   String sealSecret = '',
@@ -135,7 +138,9 @@ Future<Event> _wrap({
   int rumorKind = dmTypingRumorKind,
   List<List<String>>? tags,
   int wrapKind = EventKind.ephemeralGiftWrap,
+  String? recipient,
 }) async {
+  final to = recipient ?? _owner;
   final secret = sealSecret.isEmpty ? _peerSecret : sealSecret;
   final sealer = getPublicKey(secret);
   final rumor = Event(
@@ -143,7 +148,7 @@ Future<Event> _wrap({
     rumorKind,
     tags ??
         [
-          ['p', _owner],
+          ['p', to],
         ],
     '',
     createdAt: createdAt,
@@ -154,7 +159,7 @@ Future<Event> _wrap({
     [],
     await NIP44V2.encrypt(
       jsonEncode(rumor.toJson()..remove('sig')),
-      NIP44V2.shareSecret(secret, _owner),
+      NIP44V2.shareSecret(secret, to),
     ),
     createdAt: createdAt,
   )..sign(secret);
@@ -163,11 +168,11 @@ Future<Event> _wrap({
     getPublicKey(ephemeral),
     wrapKind,
     [
-      ['p', _owner],
+      ['p', to],
     ],
     await NIP44V2.encrypt(
       jsonEncode(seal.toJson()),
-      NIP44V2.shareSecret(ephemeral, _owner),
+      NIP44V2.shareSecret(ephemeral, to),
     ),
     createdAt: createdAt,
   )..sign(ephemeral);
@@ -308,7 +313,8 @@ void main() {
           signer: withSigner ? signer : null,
           verifyIsolateSpawner: () async => verifier,
           typingPolicy: DmTypingPolicy(
-            sharesTyping: (owner) => owner == _owner && sharesTyping,
+            sharesTyping: (owner) =>
+                (owner == _owner || owner == _dave) && sharesTyping,
             isOfficialAccount: officials.contains,
             isRestricted: () => restricted,
           ),
@@ -468,6 +474,92 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
             typingReqs.single.filter.kinds,
             equals([EventKind.ephemeralGiftWrap]),
           );
+        });
+      });
+
+      group('across listens', () {
+        /// Accepts a signal, closes the chat and opens it again. Returns the
+        /// accepted wrap and the signals the reopened chat receives.
+        Future<(Event, List<int>)> acceptThenReopen(DmRepository repo) async {
+          final first = <int>[];
+          final firstWindow = repo
+              .watchTypingSignals(peerPubkey: _peer)
+              .listen(first.add);
+          await waitFor(() => typingReqs.isNotEmpty);
+          final at = _now() - 30;
+          final wrap = await _wrap(createdAt: at);
+          typingReqs.last.controller.add(wrap);
+          await waitFor(() => first.contains(at));
+          await firstWindow.cancel();
+
+          final reopened = listen(repo);
+          await waitFor(() => typingReqs.length == 2);
+          return (wrap, reopened);
+        }
+
+        test('a wrap resent after the chat reopens is not opened or shown '
+            'again', () async {
+          final (wrap, received) = await acceptThenReopen(repository());
+
+          await deliver(wrap);
+          final later = _now() - 5;
+          await deliverAccepted(received, later);
+
+          expect(signer.timesOpened(wrap), equals(1));
+          expect(received, equals([later]));
+        });
+
+        test('a signal wrapped again after the chat reopens is not shown '
+            'again', () async {
+          final (wrap, received) = await acceptThenReopen(repository());
+          final again = await _wrap(createdAt: _now() - 30);
+
+          await deliver(again);
+          final later = _now() - 5;
+          await deliverAccepted(received, later);
+
+          expect(signer.timesOpened(again), equals(1));
+          expect(received, equals([later]));
+        });
+
+        test('two listeners of one chat both see a signal', () async {
+          final repo = repository();
+          final first = listen(repo);
+          final second = listen(repo);
+          await waitFor(() => typingReqs.isNotEmpty);
+          await pumpEventQueue();
+          final at = _now() - 5;
+
+          typingReqs.single.controller.add(await _wrap(createdAt: at));
+          await waitFor(() => first.contains(at) && second.contains(at));
+
+          expect(first, equals([at]));
+          expect(second, equals([at]));
+        });
+
+        test('another account signing in starts from nothing', () async {
+          final repo = repository();
+          final received = listen(repo);
+          await waitFor(() => typingReqs.isNotEmpty);
+          final at = _now() - 30;
+          await deliverAccepted(received, at);
+
+          repo.setCredentials(
+            userPubkey: _dave,
+            signer: LocalNostrSigner(_daveSecret),
+            messageService: _MockNip17MessageService(),
+          );
+          await waitFor(
+            () =>
+                typingReqs.last.subscriptionId == dmTypingSubscriptionId(_dave),
+          );
+          // The same moment the peer typed for the first account.
+          typingReqs.last.controller.add(
+            await _wrap(createdAt: at, recipient: _dave),
+          );
+          await waitFor(() => received.length == 2);
+
+          expect(received, equals([at, at]));
         });
       });
 

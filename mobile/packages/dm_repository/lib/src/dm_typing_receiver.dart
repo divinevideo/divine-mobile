@@ -29,7 +29,9 @@ typedef _TypingWindow = ({String ownerHex, String peer, NostrSigner signer});
 /// Opens the typing read for an open 1:1 chat and validates what it hears.
 ///
 /// Each open chat opens at most [dmTypingDecryptBurst] wraps in a row, then
-/// one more each [dmTypingDecryptRefill], and never opens a wrap twice.
+/// one more each [dmTypingDecryptRefill], and never opens a wrap twice. What
+/// a chat accepted and opened is kept in memory for the signed-in account, so
+/// a signal is not shown again when the chat is reopened.
 ///
 /// Nothing here writes: typing wraps never reach the processed-wrap ledger,
 /// the pending-wrap queue, message rows or notifications. The DM inbox REQ is
@@ -71,6 +73,20 @@ class DmTypingReceiver {
 
   static int _localNowSeconds() => DmClock.now().nowSeconds;
 
+  /// The account [_memories] belong to; they are dropped when it changes.
+  String? _memoryOwner;
+
+  /// What each chat's typing read remembers across listens, by peer.
+  final Map<String, _TypingMemory> _memories = {};
+
+  _TypingMemory _rememberedFor(_TypingWindow window) {
+    if (_memoryOwner != window.ownerHex) {
+      _memories.clear();
+      _memoryOwner = window.ownerHex;
+    }
+    return _memories.putIfAbsent(window.peer, _TypingMemory.new);
+  }
+
   /// Emits the rumor `created_at` (unix seconds) of each typing signal
   /// accepted from [peerPubkey].
   ///
@@ -79,17 +95,15 @@ class DmTypingReceiver {
   /// sampled each time the conversation or the audience changes.
   Stream<int> watch({required String peerPubkey}) {
     final peer = peerPubkey.toLowerCase();
-    return Rx.defer(() {
-      final memory = _TypingMemory();
-      return _watchSession()
+    return Rx.defer(
+      () => _watchSession()
           .switchMap((session) => _windows(session, peer))
           .distinct()
           .switchMap(
-            (window) => window == null
-                ? const Stream<int>.empty()
-                : _signals(window, memory),
-          );
-    });
+            (window) =>
+                window == null ? const Stream<int>.empty() : _signals(window),
+          ),
+    );
   }
 
   Stream<_TypingWindow?> _windows(DmTypingSession? session, String peer) {
@@ -123,7 +137,11 @@ class DmTypingReceiver {
         !_policy.isOfficialAccount(peer);
   }
 
-  Stream<int> _signals(_TypingWindow window, _TypingMemory memory) {
+  Stream<int> _signals(_TypingWindow window) {
+    // Each window works on its own copy, so two listeners of one chat both
+    // see a signal, and writes what it learns back for the next window.
+    final remembered = _rememberedFor(window);
+    final memory = _TypingMemory.copyOf(remembered);
     final budget = _DecryptBudget(_nowSeconds());
     final nostr = Nostr(window.signer, [], _noRelay);
     return Stream.fromFuture(_inboxRelays())
@@ -148,12 +166,16 @@ class DmTypingReceiver {
             return const Stream<int?>.empty();
           }
           memory.markOpened(wrap.id, now);
+          remembered.markOpened(wrap.id, now);
           return Stream.fromFuture(
             _accept(nostr, window, wrap, lastAccepted: memory.lastAccepted),
           );
         })
         .whereType<int>()
-        .doOnData(memory.accept)
+        .doOnData((createdAt) {
+          memory.accept(createdAt);
+          remembered.accept(createdAt);
+        })
         .handleError((Object error) {
           Log.warning(
             'Typing signal read for ${pubkeyForLogs(window.peer)} failed: '
@@ -209,11 +231,17 @@ class DmTypingReceiver {
 /// What a typing read remembers: the newest signal it accepted and the wraps
 /// it opened in the last [dmTypingMaxAge], so a repeat is never opened again.
 final class _TypingMemory {
+  _TypingMemory() : _openedAt = {};
+
+  _TypingMemory.copyOf(_TypingMemory other)
+    : lastAccepted = other.lastAccepted,
+      _openedAt = Map.of(other._openedAt);
+
   /// The rumor `created_at` of the newest accepted signal.
   int? lastAccepted;
 
   /// Local unix seconds each wrap was opened at, keyed by lowercase wrap id.
-  final Map<String, int> _openedAt = {};
+  final Map<String, int> _openedAt;
 
   bool hasOpened(String wrapId, int nowSeconds) {
     _forgetOlderThanMaxAge(nowSeconds);
