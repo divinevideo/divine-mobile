@@ -678,6 +678,29 @@ void main() {
           isNull,
         );
       });
+
+      // The seal carries the encrypted rumor, so it is the larger layer: a
+      // limit the rumor fits leaves the seal's own check to reject it.
+      test('a seal over the receive limit when its rumor fits', () async {
+        final unsealed = rumor();
+        final valid = await wrap(rumorEvent: unsealed);
+        expect(
+          await GiftWrapUtil.openGiftWrap(recipientNostr, valid),
+          isNotNull,
+        );
+        final rumorBytes = utf8
+            .encode(jsonEncode(unsealed.toJson()..remove('sig')))
+            .length;
+
+        expect(
+          await GiftWrapUtil.openGiftWrap(
+            recipientNostr,
+            valid,
+            maxPlaintextSize: rumorBytes,
+          ),
+          isNull,
+        );
+      });
     });
 
     group('rumor author differs from the seal signer', () {
