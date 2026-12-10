@@ -2307,6 +2307,38 @@ class AppLocalizationsMs extends AppLocalizations {
   String get seriesShelfEmpty => 'Belum ada siri';
 
   @override
+  String get exploreTabSeries => 'Siri';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Belum ada siri';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Apabila pencipta mula menyiarkan episod, siri mereka akan muncul di sini.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Siri tidak dapat dimuatkan';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Cuba lagi';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Memuatkan siri';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Episod $episode, seterusnya';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.';
 

@@ -47,6 +47,7 @@ String labelForExploreTabName(
     shellTitle ? l10n.navExploreForYou : l10n.exploreTabForYou,
   exploreListsTabName =>
     shellTitle ? l10n.navExploreLists : l10n.exploreTabLists,
+  exploreSeriesTabName => l10n.exploreTabSeries,
   exploreChallengesTabName => l10n.challengeTitle,
   exploreBadgesTabName => l10n.badgesTitle,
   exploreAppsTabName => l10n.exploreTabIntegratedApps,

@@ -2373,6 +2373,38 @@ class AppLocalizationsFr extends AppLocalizations {
   String get seriesShelfEmpty => 'Pas encore de séries';
 
   @override
+  String get exploreTabSeries => 'Séries';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Pas encore de séries';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Quand les créateurs commenceront à publier des épisodes, leurs séries apparaîtront ici.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Impossible de charger les séries';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Vérifie ta connexion et réessaie.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Réessayer';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Chargement des séries';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Épisode $episode, à suivre';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status : $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Impossible de créer ta série. Vérifie ta connexion et réessaie.';
 

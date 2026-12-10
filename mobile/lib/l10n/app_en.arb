@@ -1667,7 +1667,7 @@
   },
   "videoSeriesEpisodeBadge": "Ep {episode}",
   "@videoSeriesEpisodeBadge": {
-    "description": "On the thumbnail of a video in a series' grid: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.",
+    "description": "On the thumbnail of a video in a series' grid, and on an episode's cover in a series' row on Explore's Series tab: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.",
     "placeholders": {
       "episode": {
         "type": "String"
@@ -1830,6 +1830,55 @@
   "seriesShelfEmpty": "No series yet",
   "@seriesShelfEmpty": {
     "description": "Shown on the screen of every series a creator made when they have made none."
+  },
+  "exploreTabSeries": "Series",
+  "@exploreTabSeries": {
+    "description": "Explore tab listing video series from every creator: a series is a set of videos a creator posts as numbered episodes."
+  },
+  "seriesDiscoveryEmptyTitle": "No series yet",
+  "@seriesDiscoveryEmptyTitle": {
+    "description": "Heading on Explore's Series tab when no creator has made a series yet."
+  },
+  "seriesDiscoveryEmptyBody": "When creators start posting episodes, their series show up here.",
+  "@seriesDiscoveryEmptyBody": {
+    "description": "Under the heading on Explore's Series tab when no creator has made a series yet."
+  },
+  "seriesDiscoveryErrorTitle": "Couldn't load series",
+  "@seriesDiscoveryErrorTitle": {
+    "description": "Heading on Explore's Series tab when the series could not be loaded."
+  },
+  "seriesDiscoveryErrorBody": "Check your connection and try again.",
+  "@seriesDiscoveryErrorBody": {
+    "description": "Under the heading on Explore's Series tab when the series could not be loaded."
+  },
+  "seriesDiscoveryRetry": "Try again",
+  "@seriesDiscoveryRetry": {
+    "description": "Button that loads Explore's Series tab again after it failed to load."
+  },
+  "seriesDiscoveryLoadingLabel": "Loading series",
+  "@seriesDiscoveryLoadingLabel": {
+    "description": "Screen reader label of the placeholder rows shown while Explore's Series tab loads."
+  },
+  "seriesDiscoveryEpisodeUpNext": "Episode {episode}, up next",
+  "@seriesDiscoveryEpisodeUpNext": {
+    "description": "Screen reader label of the first episode the viewer has not watched yet, in a series' row on Explore's Series tab; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
+  "@seriesDiscoveryEpisodeWithTitle": {
+    "description": "Screen reader label of an episode in a series' row on Explore's Series tab: its number and whether it was watched, such as 'Episode 2, watched', then its title.",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
   },
   "videoSeriesNotCreated": "Couldn't create your series. Check your connection and try again.",
   "@videoSeriesNotCreated": {

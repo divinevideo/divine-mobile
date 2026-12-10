@@ -2344,6 +2344,39 @@ class AppLocalizationsNl extends AppLocalizations {
   String get seriesShelfEmpty => 'Nog geen series';
 
   @override
+  String get exploreTabSeries => 'Series';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Nog geen series';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Zodra makers afleveringen gaan posten, verschijnen hun series hier.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Series konden niet worden geladen';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'Controleer je verbinding en probeer het opnieuw.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Opnieuw proberen';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Series laden';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Aflevering $episode, hierna';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Je serie kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.';
 

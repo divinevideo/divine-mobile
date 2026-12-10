@@ -14,6 +14,66 @@ enum PublicListKind {
   final int value;
 }
 
+/// Which video lists list discovery returns, by whether they are a series:
+/// a kind-30005 list marked `["series", "true"]`.
+enum PublicListSeriesFilter {
+  /// Only series.
+  only('only'),
+
+  /// Only video lists that are not series.
+  exclude('exclude');
+
+  const PublicListSeriesFilter(this.value);
+
+  /// The `series` query value.
+  final String value;
+}
+
+/// One video previewed on a video-list card.
+///
+/// An ordinary video list previews its first videos that have a thumbnail,
+/// whoever made them. A series previews its first episodes by the list's
+/// owner, in series order, thumbnail or not.
+@immutable
+class PublicListPreview {
+  /// Creates a [PublicListPreview].
+  const PublicListPreview({
+    required this.id,
+    required this.pubkey,
+    this.title = '',
+    this.thumbnail = '',
+  });
+
+  /// Parses one entry of a card's `previews`, or returns `null` when it
+  /// names no video or no author.
+  static PublicListPreview? tryParse(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final id = json['id'];
+    final pubkey = json['pubkey'];
+    if (id is! String || id.isEmpty || pubkey is! String || pubkey.isEmpty) {
+      return null;
+    }
+    return PublicListPreview(
+      id: id,
+      pubkey: pubkey,
+      title: json['title'] as String? ?? '',
+      thumbnail: json['thumbnail'] as String? ?? '',
+    );
+  }
+
+  /// The video's event id.
+  final String id;
+
+  /// The video author's hex pubkey, which need not be the list owner's.
+  final String pubkey;
+
+  /// The video's title, empty when it has none or the server sends none.
+  final String title;
+
+  /// The video's thumbnail URL, empty when it has none.
+  final String thumbnail;
+}
+
 /// One public NIP-51 list as FunnelCake's list index summarizes it, the shape
 /// `GET /api/v2/search/lists` returns.
 ///
@@ -35,6 +95,8 @@ class PublicListCard {
     this.loopSum = 0,
     this.members = const [],
     this.thumbnails = const [],
+    this.previews = const [],
+    this.isSeries,
   });
 
   /// Parses one card of a list search answer.
@@ -60,6 +122,11 @@ class PublicListCard {
       loopSum: _count(json['loop_sum']),
       members: _strings(json['members']),
       thumbnails: _strings(json['thumbnails']),
+      previews: _previews(json['previews']),
+      isSeries: switch (json['is_series']) {
+        final bool isSeries => isSeries,
+        _ => null,
+      },
       updatedAt: _timestamp(json['updated_at']),
     );
   }
@@ -104,6 +171,14 @@ class PublicListCard {
   /// cannot be applied to them.
   final List<String> thumbnails;
 
+  /// The leading videos of a video list, in tag order; see
+  /// [PublicListPreview]. Empty for a people list.
+  final List<PublicListPreview> previews;
+
+  /// Whether the list is a video series, or `null` when the server does not
+  /// say, as servers from before series discovery do not.
+  final bool? isSeries;
+
   /// When the list revision this card was built from was published.
   final DateTime updatedAt;
 
@@ -112,6 +187,10 @@ class PublicListCard {
   static List<String> _strings(Object? value) => value is List
       ? List.unmodifiable(value.whereType<String>())
       : const <String>[];
+
+  static List<PublicListPreview> _previews(Object? value) => value is List
+      ? List.unmodifiable(value.map(PublicListPreview.tryParse).nonNulls)
+      : const <PublicListPreview>[];
 
   // Production sends Unix seconds; the API schema documents an ISO date.
   static DateTime _timestamp(Object? value) {

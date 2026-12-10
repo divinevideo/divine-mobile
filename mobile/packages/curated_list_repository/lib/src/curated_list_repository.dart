@@ -12,6 +12,7 @@ import 'package:curated_list_repository/src/curated_list_converter.dart';
 import 'package:curated_list_repository/src/curated_list_search_result.dart';
 import 'package:curated_list_repository/src/curated_list_thumbnail_resolver.dart';
 import 'package:curated_list_repository/src/curated_list_video.dart';
+import 'package:curated_list_repository/src/discovered_series.dart';
 import 'package:curated_list_repository/src/lists_holding_video.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
@@ -66,6 +67,9 @@ const kCuratedListSearchIndexLimit = 50;
 /// Most list events each relay is asked for per name of the video, when
 /// reading the lists that hold a video.
 const kListsHoldingVideoLimit = 50;
+
+/// Most series one page of series discovery asks for.
+const kSeriesDiscoveryPageSize = 20;
 
 /// How long a series read from relays is served from the cache.
 ///
@@ -478,23 +482,38 @@ class CuratedListRepository {
   ///
   /// Either way, empty lists and lists by blocked authors or by
   /// [excludeAuthor] are left out, and each list gets up to [maxThumbnails]
-  /// thumbnails.
+  /// thumbnails. With [excludeSeries], so are video series, which
+  /// [discoverSeries] lists instead: the index is asked to leave them out,
+  /// and a series it or the relays still return is dropped.
   Stream<List<CuratedListSearchResult>> discoverLists({
     required int limit,
     String? excludeAuthor,
     int maxThumbnails = 5,
+    bool excludeSeries = false,
   }) async* {
     final summaries = await _discoverListIndex(
       limit: limit,
       excludeAuthor: excludeAuthor,
+      excludeSeries: excludeSeries,
     );
     if (summaries != null) {
-      yield* _completeIndexResults(summaries, maxThumbnails: maxThumbnails);
+      final results = _completeIndexResults(
+        summaries,
+        maxThumbnails: maxThumbnails,
+      );
+      yield* excludeSeries
+          ? results.map(
+              (page) => List<CuratedListSearchResult>.unmodifiable(
+                page.where((result) => !result.list.isSeries),
+              ),
+            )
+          : results;
       return;
     }
 
     final lists = (await _discoverListsFromRelays())
         .where((list) => list.pubkey != excludeAuthor)
+        .where((list) => !excludeSeries || !list.isSeries)
         .take(limit)
         .toList();
     yield List.unmodifiable(lists.map(CuratedListSearchResult.new));
@@ -545,6 +564,7 @@ class CuratedListRepository {
   Future<List<CuratedListSearchResult>?> _discoverListIndex({
     required int limit,
     required String? excludeAuthor,
+    required bool excludeSeries,
   }) async {
     if (!_funnelcakeApiClient.isAvailable) return null;
     final ListSearchResponse page;
@@ -553,14 +573,132 @@ class CuratedListRepository {
           .discoverLists(
             kind: PublicListKind.videos,
             limit: min(limit, FunnelcakeApiClient.maxListSearchLimit),
+            series: excludeSeries ? PublicListSeriesFilter.exclude : null,
           )
           .timeout(kCuratedListSearchIndexTimeout);
     } on Exception {
       return null;
     }
     return _summariesFrom(
-      page.cards.where((card) => card.pubkey != excludeAuthor),
+      page.cards.where(
+        (card) =>
+            card.pubkey != excludeAuthor &&
+            !(excludeSeries && (card.isSeries ?? false)),
+      ),
     );
+  }
+
+  /// One page of the public video series every creator made, from
+  /// FunnelCake's list index, the series with the newest episode first.
+  /// [cursor] is the [SeriesDiscoveryPage.nextCursor] of the page before.
+  ///
+  /// Emits the index's page first, each series with the leading episodes the
+  /// index previews. Then, when the page holds any series, it emits the page
+  /// again with every series the relays returned completed from its own
+  /// event ([DiscoveredSeries.isComplete]), which gives its exact episode
+  /// count and where each episode sits in the list. A series whose newest
+  /// revision is private, empty or no longer a series drops out then.
+  ///
+  /// A card counts as a series only when the index says it is one. A server
+  /// from before series discovery does not say, so its cards are all left
+  /// out: the series marker is not a tag relays can filter on, so the relays
+  /// cannot stand in. Series by blocked authors are left out too, and so are
+  /// previewed videos by anyone but the series' creator, which are not
+  /// episodes.
+  ///
+  /// Throws [PublicCuratedListReadUnavailableException] when the index is not
+  /// configured, and the API client's exception when the index read fails.
+  Stream<SeriesDiscoveryPage> discoverSeries({
+    String? cursor,
+    int limit = kSeriesDiscoveryPageSize,
+  }) async* {
+    if (!_funnelcakeApiClient.isAvailable) {
+      throw const PublicCuratedListReadUnavailableException();
+    }
+    final page = await _funnelcakeApiClient.discoverLists(
+      kind: PublicListKind.videos,
+      limit: limit,
+      cursor: cursor,
+      series: PublicListSeriesFilter.only,
+    );
+    final series = <String, DiscoveredSeries>{};
+    for (final card in page.cards) {
+      if (card.kind != _curatedListKind || card.isSeries != true) continue;
+      if (card.itemCount <= 0 || _isBlocked(card.pubkey)) continue;
+      final found = _seriesFrom(card);
+      series.putIfAbsent(found.list.authorScopedId, () => found);
+    }
+    yield SeriesDiscoveryPage(
+      series: List.unmodifiable(series.values),
+      nextCursor: page.nextCursor,
+    );
+    if (series.isEmpty) return;
+
+    final completed = {
+      for (final result in await _completeFromRelays([
+        for (final found in series.values)
+          CuratedListSearchResult.summary(
+            list: found.list,
+            itemCount: found.episodeCount,
+          ),
+      ]))
+        result.list.authorScopedId: result,
+    };
+    yield SeriesDiscoveryPage(
+      series: List.unmodifiable(
+        series.values
+            .map((found) => _completedSeries(found, completed))
+            .nonNulls,
+      ),
+      nextCursor: page.nextCursor,
+    );
+  }
+
+  /// [card] as a series summary, previewing only its creator's videos.
+  static DiscoveredSeries _seriesFrom(PublicListCard card) {
+    final owner = card.pubkey.toLowerCase();
+    final episodes = card.previews.where(
+      (preview) => preview.pubkey.toLowerCase() == owner,
+    );
+    return DiscoveredSeries(
+      list: CuratedList(
+        id: card.dTag,
+        name: card.title.isNotEmpty
+            ? card.title
+            : CuratedListConverter.untitledListName,
+        pubkey: card.pubkey,
+        videoEventIds: const [],
+        description: card.description.isNotEmpty ? card.description : null,
+        createdAt: card.updatedAt,
+        updatedAt: card.updatedAt,
+      ),
+      episodeCount: card.itemCount,
+      episodes: List.unmodifiable([
+        for (final (index, preview) in episodes.indexed)
+          DiscoveredSeriesEpisode(
+            number: index + 1,
+            videoId: preview.id,
+            title: preview.title,
+            thumbnailUrl: preview.thumbnail.isEmpty ? null : preview.thumbnail,
+          ),
+      ]),
+    );
+  }
+
+  /// [found] as the relays left it in [completed]: completed from its own
+  /// event, kept as a summary when the relays did not return a newer
+  /// revision, or null when its newest revision is no longer a public series
+  /// with episodes.
+  static DiscoveredSeries? _completedSeries(
+    DiscoveredSeries found,
+    Map<String, CuratedListSearchResult> completed,
+  ) {
+    final result = completed[found.list.authorScopedId];
+    if (result == null) return null;
+    if (!result.isComplete) return found;
+    final list = result.list;
+    if (!list.isSeries || list.seriesEpisodes.isEmpty) return null;
+    return found.completedWith(list);
   }
 
   /// The newest public video lists with videos on relays, newest first.
