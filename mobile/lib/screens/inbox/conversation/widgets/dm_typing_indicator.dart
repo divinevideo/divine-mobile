@@ -38,7 +38,10 @@ class DmTypingIndicatorSlot extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (participantPubkeys.length != 1) return const SizedBox.shrink();
+    if (participantPubkeys.length != 1 ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return const SizedBox.shrink();
+    }
     final peerPubkey = participantPubkeys.single;
     final ownerPubkey = ref.watch(
       nostrSessionProvider.select((session) => session.signedInPubkey),
@@ -56,6 +59,7 @@ class DmTypingIndicatorSlot extends ConsumerWidget {
 
     return BlocProvider<ConversationTypingBloc>(
       key: ValueKey((
+        conversationId,
         peerPubkey,
         dmRepository,
         ownerPubkey,
@@ -73,7 +77,7 @@ class DmTypingIndicatorSlot extends ConsumerWidget {
 }
 
 /// "Typing…" with three pulsing dots while the peer is typing; nothing
-/// otherwise, so the composer below it does not move.
+/// otherwise.
 class DmTypingIndicator extends StatelessWidget {
   /// Reads [ConversationTypingBloc] from the tree.
   const DmTypingIndicator({super.key});

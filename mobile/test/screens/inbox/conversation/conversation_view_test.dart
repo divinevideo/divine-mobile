@@ -7949,6 +7949,32 @@ void main() {
         verifySignalsRead(1);
       });
 
+      testWidgets(
+        'releases the typing read while another page covers the chat',
+        (
+          tester,
+        ) async {
+          await pumpOneToOne(tester);
+          expect(signals.hasListener, isTrue);
+
+          final navigator = Navigator.of(
+            tester.element(find.byType(ConversationView)),
+          );
+          navigator.push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('Other page')),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(signals.hasListener, isFalse);
+
+          navigator.pop();
+          await tester.pumpAndSettle();
+          expect(signals.hasListener, isTrue);
+          verifySignalsRead(2);
+        },
+      );
+
       testWidgets('takes no space until the peer types', (tester) async {
         final slot = find.byType(DmTypingIndicatorSlot);
         await tester.pumpWidget(buildTypingSubject());
