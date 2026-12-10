@@ -95,6 +95,9 @@ class DivineTextField extends StatelessWidget {
   final int? maxLength;
 
   /// Whether the text field is enabled.
+  ///
+  /// A disabled field draws its label, hint, affixes and input text in
+  /// [VineThemeColors.disabled]; helper text keeps its muted color.
   final bool? enabled;
 
   /// Whether to enable autocorrect.
@@ -223,6 +226,13 @@ class DivineTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    // The explicit label, hint and affix styles replace Material's disabled
+    // styling, so a disabled field has to pass the disabled color itself.
+    final fieldEnabled = enabled ?? true;
+    final labelColor = fieldEnabled ? colors.onSurfaceVariant : colors.disabled;
+    final mutedColor = fieldEnabled ? colors.onSurfaceMuted : colors.disabled;
+
     return TextField(
       controller: controller,
       focusNode: focusNode,
@@ -247,6 +257,8 @@ class DivineTextField extends StatelessWidget {
       contentInsertionConfiguration: contentInsertionConfiguration,
       onTap: onTap,
       onEditingComplete: onEditingComplete,
+      // Color only, so the input keeps the enabled field's metrics.
+      style: fieldEnabled ? null : TextStyle(color: colors.disabled),
       decoration: InputDecoration(
         labelText: labelText,
         hintText: hintText,
@@ -255,20 +267,12 @@ class DivineTextField extends StatelessWidget {
         suffixIcon: suffixIcon,
         prefixText: prefixText,
         suffixText: suffixText,
-        prefixStyle: VineTheme.bodyLargeFont(
-          color: context.vineColors.onSurfaceMuted,
-        ),
-        suffixStyle: VineTheme.bodyLargeFont(
-          color: context.vineColors.onSurfaceMuted,
-        ),
-        labelStyle: VineTheme.bodyLargeFont(
-          color: context.vineColors.onSurfaceVariant,
-        ),
-        hintStyle: VineTheme.bodyLargeFont(
-          color: context.vineColors.onSurfaceMuted,
-        ),
+        prefixStyle: VineTheme.bodyLargeFont(color: mutedColor),
+        suffixStyle: VineTheme.bodyLargeFont(color: mutedColor),
+        labelStyle: VineTheme.bodyLargeFont(color: labelColor),
+        hintStyle: VineTheme.bodyLargeFont(color: mutedColor),
         helperStyle: VineTheme.labelSmallFont(
-          color: context.vineColors.onSurfaceMuted,
+          color: colors.onSurfaceMuted,
         ),
         // The fill takes its shape from the border's outer path, and every
         // state needs it — InputBorder.none paints a plain rectangle, so a
@@ -277,9 +281,7 @@ class DivineTextField extends StatelessWidget {
         enabledBorder: filled ? _fillBorder : InputBorder.none,
         focusedBorder: filled ? _fillBorder : InputBorder.none,
         filled: filled,
-        fillColor: filled
-            ? (fillColor ?? context.vineColors.containerLow)
-            : null,
+        fillColor: filled ? (fillColor ?? colors.containerLow) : null,
         contentPadding: contentPadding,
         floatingLabelStyle: WidgetStateTextStyle.resolveWith((states) {
           // Why: the resolver reads `controller?.text` synchronously on each
@@ -288,12 +290,14 @@ class DivineTextField extends StatelessWidget {
           // its text changes, so the read happens at the right moment.
           final isFilled =
               primaryWhenFilled && (controller?.text.isNotEmpty ?? false);
-          return VineTheme.labelSmallFont(
-            color: states.contains(WidgetState.focused) || isFilled
-                ? VineTheme.primary
-                : context.vineColors.onSurfaceVariant,
-          ).copyWith(
-            // The TextField scale the floating-label by a factor of 0.75.
+          // Disabled wins: a disabled field never shows the accent.
+          final color = states.contains(WidgetState.disabled)
+              ? colors.disabled
+              : states.contains(WidgetState.focused) || isFilled
+              ? VineTheme.primary
+              : colors.onSurfaceVariant;
+          return VineTheme.labelSmallFont(color: color).copyWith(
+            // The TextField scales the floating label by a factor of 0.75.
             fontSize: 11 / 0.75,
           );
         }),
