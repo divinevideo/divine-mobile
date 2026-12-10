@@ -1,6 +1,8 @@
 // ABOUTME: Tests GroupConversationAvatar: how many members it draws, where,
 // ABOUTME: the overflow count, and whose picture a tile may show.
 
+import 'dart:async';
+
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,6 +37,8 @@ void main() {
     Widget buildSubject(
       List<String> memberPubkeys, {
       Set<String> vanished = const {},
+      Set<String> withoutPicture = const {},
+      Set<String> loading = const {},
     }) => testMaterialApp(
       additionalOverrides: [
         contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
@@ -42,13 +46,17 @@ void main() {
           profileVanishedProvider(pubkey).overrideWithValue(true),
         for (final pubkey in memberPubkeys)
           fetchUserProfileProvider(pubkey).overrideWith(
-            (ref) async => UserProfile(
-              pubkey: pubkey,
-              picture: pictureOf(pubkey),
-              rawData: const {},
-              createdAt: DateTime(2026),
-              eventId: 'c' * 64,
-            ),
+            (ref) async => loading.contains(pubkey)
+                ? Completer<UserProfile?>().future
+                : UserProfile(
+                    pubkey: pubkey,
+                    picture: withoutPicture.contains(pubkey)
+                        ? null
+                        : pictureOf(pubkey),
+                    rawData: const {},
+                    createdAt: DateTime(2026),
+                    eventId: 'c' * 64,
+                  ),
           ),
       ],
       home: Center(
@@ -97,14 +105,18 @@ void main() {
         expect(find.text('+3'), findsOneWidget);
       });
 
-      testWidgets('two members on the diagonal', (tester) async {
+      testWidgets('two members overlapping on the diagonal, the first '
+          'larger', (tester) async {
         await tester.pumpWidget(buildSubject(members.take(2).toList()));
         await tester.pumpAndSettle();
 
-        expect(tiles(tester), hasLength(2));
-        // 40pt grid of 18pt tiles 4pt apart.
+        expect(
+          tiles(tester).map((tile) => (tile.placeholderSeed, tile.size)),
+          equals([(members[0], 24.0), (members[1], 20.0)]),
+        );
+        // The smaller one sits 4pt inside the larger one's corner.
         expect(tileOffset(tester, 0), equals(Offset.zero));
-        expect(tileOffset(tester, 1), equals(const Offset(22, 22)));
+        expect(tileOffset(tester, 1), equals(const Offset(20, 20)));
       });
 
       testWidgets('three members leave the last tile empty', (tester) async {
@@ -136,6 +148,58 @@ void main() {
       });
     });
 
+    group('chooses which of two members leads', () {
+      List<(String?, double)> pair(WidgetTester tester) => [
+        for (final tile in tiles(tester)) (tile.placeholderSeed, tile.size),
+      ];
+
+      testWidgets('the second, when only the second has a picture', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(members.take(2).toList(), withoutPicture: {members[0]}),
+        );
+        await tester.pumpAndSettle();
+
+        expect(pair(tester), equals([(members[1], 24.0), (members[0], 20.0)]));
+        expect(tiles(tester).first.imageUrl, pictureOf(members[1]));
+      });
+
+      testWidgets("the second, when the first one's picture is withheld", (
+        tester,
+      ) async {
+        when(() => blocklist.shouldFilterFromDms(members[0])).thenReturn(true);
+        await tester.pumpWidget(buildSubject(members.take(2).toList()));
+        await tester.pumpAndSettle();
+
+        expect(pair(tester).first, equals((members[1], 24.0)));
+      });
+
+      testWidgets('the first, when neither has a picture', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            members.take(2).toList(),
+            withoutPicture: members.take(2).toSet(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(pair(tester).first, equals((members[0], 24.0)));
+      });
+
+      testWidgets('the first, while its profile is still loading', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(members.take(2).toList(), loading: {members[0]}),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(pair(tester).first, equals((members[0], 24.0)));
+      });
+    });
+
     group('withholds a picture', () {
       testWidgets('of a member the viewer hides', (tester) async {
         when(() => blocklist.shouldFilterFromDms(members[1])).thenReturn(true);
@@ -155,8 +219,11 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          tiles(tester).map((tile) => tile.imageUrl),
-          equals([null, pictureOf(members[1])]),
+          {
+            for (final tile in tiles(tester))
+              tile.placeholderSeed: tile.imageUrl,
+          },
+          equals({members[0]: null, members[1]: pictureOf(members[1])}),
         );
       });
 
@@ -169,8 +236,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final moderationTile = tiles(tester).first;
-        expect(moderationTile.placeholderSeed, kModerationPubkeyHex);
+        final moderationTile = tiles(tester).singleWhere(
+          (tile) => tile.placeholderSeed == kModerationPubkeyHex,
+        );
         expect(moderationTile.imageUrl, isNull);
         expect(moderationTile.contentOverride, isNull);
       });
