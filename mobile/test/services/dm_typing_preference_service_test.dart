@@ -105,14 +105,19 @@ void main() {
       test('keeps the latest of two quick choices', () async {
         final service = DmTypingPreferenceService(prefs, account: first);
 
+        // The second choice differs from the first, so a service that kept
+        // the first of two quick choices fails here.
         await Future.wait([
           service.setSharesTyping(true),
           service.setSharesTyping(false),
-          service.setSharesTyping(true),
         ]);
 
-        expect(service.sharesTyping, isTrue);
-        expect(DmTypingPreferenceService.isShared(prefs, first), isTrue);
+        expect(service.sharesTyping, isFalse);
+        // Stored rather than never written, which would also read as off.
+        expect(
+          prefs.getBool(DmTypingPreferenceService.storageKey(first)),
+          isFalse,
+        );
       });
 
       test('reports a refused save and keeps the old choice', () async {
