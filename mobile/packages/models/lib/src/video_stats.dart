@@ -4,6 +4,7 @@
 
 import 'package:meta/meta.dart';
 import 'package:models/src/caption_text_track.dart';
+import 'package:models/src/content_warning_tag.dart';
 import 'package:models/src/engagement_count_parser.dart';
 import 'package:models/src/video_attribution.dart';
 import 'package:models/src/video_event.dart';
@@ -243,7 +244,14 @@ class VideoStats {
           final normalizedTag = tag.map((value) => value.toString()).toList();
           if (normalizedTag.isEmpty) continue;
           eventTags.add(normalizedTag);
-          if (normalizedTag.length < 2) continue;
+          if (normalizedTag.length < 2) {
+            // NIP-36 lets a content-warning tag omit its reason.
+            if (normalizedTag[0] == 'content-warning' &&
+                !contentWarningLabels.contains(genericContentWarningLabel)) {
+              contentWarningLabels.add(genericContentWarningLabel);
+            }
+            continue;
+          }
           final tagName = normalizedTag[0];
           final tagValue = normalizedTag[1];
 
@@ -304,10 +312,11 @@ class VideoStats {
               nonCaptionRefs.add(tagValue);
             }
           }
-          if (tagName == 'content-warning' &&
-              tagValue.isNotEmpty &&
-              !contentWarningLabels.contains(tagValue)) {
-            contentWarningLabels.add(tagValue);
+          if (tagName == 'content-warning') {
+            final label = contentWarningTagLabel(tagValue);
+            if (!contentWarningLabels.contains(label)) {
+              contentWarningLabels.add(label);
+            }
           }
           if (tagName == 'l' &&
               tag.length >= 3 &&

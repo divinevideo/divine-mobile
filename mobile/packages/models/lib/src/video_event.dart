@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:meta/meta.dart';
 import 'package:models/src/caption_text_track.dart';
+import 'package:models/src/content_warning_tag.dart';
 import 'package:models/src/nip71_video_kinds.dart';
 import 'package:models/src/sound_credit.dart';
 import 'package:models/src/video_attribution.dart';
@@ -718,9 +719,10 @@ class VideoEvent {
           }
         case 'content-warning':
           // NIP-36 content-warning tag
-          // Format: ['content-warning', '<reason>']
-          if (tagValue.isNotEmpty && !contentWarningLabels.contains(tagValue)) {
-            contentWarningLabels.add(tagValue);
+          // Format: ['content-warning', '<optional reason>']
+          final label = contentWarningTagLabel(tagValue);
+          if (!contentWarningLabels.contains(label)) {
+            contentWarningLabels.add(label);
           }
         case 'l':
           // NIP-32 label tag — only collect content-warning namespace
