@@ -345,6 +345,55 @@ void main() {
         expect(bloc.state.slowMotionFrameRate, equals(60));
         expect(bloc.state.chosenSlowMotionFrameRate, equals(60));
       });
+
+      test('keeps the speed in effect when normal speed is refused', () async {
+        final bloc = buildBloc();
+        addTearDown(bloc.close);
+        bloc.add(const VideoRecorderSlowMotionFrameRateSelected(60));
+        await pumpEventQueue();
+        expect(bloc.state.slowMotionFrameRate, equals(60));
+        when(
+          () => camera.setSlowMotionFrameRate(any()),
+        ).thenAnswer((_) async => false);
+
+        bloc.add(const VideoRecorderSlowMotionFrameRateSelected(null));
+        await pumpEventQueue();
+
+        verify(() => camera.setSlowMotionFrameRate(null)).called(1);
+        expect(bloc.state.slowMotionFrameRate, equals(60));
+        expect(bloc.state.chosenSlowMotionFrameRate, equals(60));
+      });
+
+      test('applies a choice made while a refused rate was pending', () async {
+        final rebuild = Completer<void>();
+        when(() => camera.setSlowMotionFrameRate(any())).thenAnswer((
+          invocation,
+        ) async {
+          final rate = invocation.positionalArguments.first as int?;
+          if (rate == 60) {
+            await rebuild.future;
+            return false;
+          }
+          slowRate = rate;
+          return true;
+        });
+        final bloc = buildBloc();
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderSlowMotionFrameRateSelected(60));
+        await pumpEventQueue();
+        bloc.add(const VideoRecorderSlowMotionFrameRateSelected(120));
+        await pumpEventQueue();
+        rebuild.complete();
+        await pumpEventQueue();
+
+        verifyInOrder([
+          () => camera.setSlowMotionFrameRate(60),
+          () => camera.setSlowMotionFrameRate(120),
+        ]);
+        expect(bloc.state.slowMotionFrameRate, equals(120));
+        expect(bloc.state.chosenSlowMotionFrameRate, equals(120));
+      });
     });
 
     group(VideoRecorderCameraSettingsReset, () {

@@ -2887,11 +2887,12 @@ class VideoRecorderBloc
           return;
         }
         if (!await _setSlowMotionFrameRate(emit, wanted)) {
+          if (emit.isDone) return;
+          // The creator chose again meanwhile: apply that choice next.
+          if (state.chosenSlowMotionFrameRate != chosen) continue;
           // The settings page shows the choice: put it back to what the
-          // camera records, unless the creator chose again meanwhile.
-          if (wanted != null &&
-              !emit.isDone &&
-              state.chosenSlowMotionFrameRate == wanted) {
+          // camera records when it refused the choice itself.
+          if (wanted == chosen) {
             final actual = slowMotion.slowMotionFrameRate;
             emit(
               state.copyWith(
