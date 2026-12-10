@@ -337,6 +337,20 @@ class AppLocalizationsNl extends AppLocalizations {
       'We konden dit niet opslaan. Gebruiksgegevens blijven voorlopig uit.';
 
   @override
+  String get privacySettingsMessagesSection => 'Berichten';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Typindicatoren';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Zie wanneer iemand aan het typen is naar jou. Zodra een update Divine dit laat delen, zien zij ook wanneer jij typt.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'We konden dit niet opslaan. De typindicatoren blijven zoals ze waren.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRATIES';
 
   @override

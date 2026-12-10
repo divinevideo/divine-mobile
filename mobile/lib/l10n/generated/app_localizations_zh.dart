@@ -296,6 +296,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get privacySettingsSaveFailed => '没能保存。使用数据暂时保持关闭。';
 
   @override
+  String get privacySettingsMessagesSection => '消息';
+
+  @override
+  String get privacySettingsTypingIndicators => '输入状态提示';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      '看到有人正在给你输入消息。待后续更新让 Divine 能分享这项功能后，对方也会看到你正在输入。';
+
+  @override
+  String get privacySettingsTypingSaveFailed => '没能保存。输入状态提示保持原样。';
+
+  @override
   String get generalSettingsSectionIntegrations => '集成';
 
   @override

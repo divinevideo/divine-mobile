@@ -326,6 +326,20 @@ class AppLocalizationsSv extends AppLocalizations {
       'Vi kunde inte spara det. Användningsdata är avstängt tills vidare.';
 
   @override
+  String get privacySettingsMessagesSection => 'Meddelanden';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Skrivindikatorer';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Se när någon skriver till dig. När en uppdatering låter Divine dela det ser de också när du skriver.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Vi kunde inte spara det. Skrivindikatorerna är kvar som de var.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRATIONER';
 
   @override

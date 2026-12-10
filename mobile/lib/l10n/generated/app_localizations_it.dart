@@ -342,6 +342,20 @@ class AppLocalizationsIt extends AppLocalizations {
       'Non siamo riusciti a salvare. I dati di utilizzo restano disattivati per ora.';
 
   @override
+  String get privacySettingsMessagesSection => 'Messaggi';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Indicatori di digitazione';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Vedi quando qualcuno ti sta scrivendo. Quando un aggiornamento permetterà a Divine di condividerlo, anche gli altri vedranno quando stai scrivendo tu.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Non siamo riusciti a salvare. Gli indicatori di digitazione restano come prima.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRAZIONI';
 
   @override

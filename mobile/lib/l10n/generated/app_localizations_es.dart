@@ -339,6 +339,20 @@ class AppLocalizationsEs extends AppLocalizations {
       'No pudimos guardar eso. Los datos de uso quedan desactivados por ahora.';
 
   @override
+  String get privacySettingsMessagesSection => 'Mensajes';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Indicadores de escritura';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Mirá cuándo alguien te está escribiendo. Cuando una actualización permita que Divine lo comparta, los demás también van a ver cuándo estás escribiendo vos.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'No pudimos guardar eso. Los indicadores de escritura quedan como estaban.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRACIONES';
 
   @override

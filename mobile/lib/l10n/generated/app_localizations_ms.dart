@@ -307,6 +307,20 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kami tidak dapat menyimpannya. Data penggunaan kekal dimatikan buat masa ini.';
 
   @override
+  String get privacySettingsMessagesSection => 'Mesej';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Penunjuk menaip';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Lihat apabila seseorang sedang menaip kepada anda. Setelah kemas kini membolehkan Divine berkongsinya, mereka juga akan nampak apabila anda sedang menaip.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Kami tidak dapat menyimpannya. Penunjuk menaip kekal seperti sebelumnya.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRASI';
 
   @override

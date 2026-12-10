@@ -308,6 +308,20 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi namin ito na-save. Naka-off muna ang usage data.';
 
   @override
+  String get privacySettingsMessagesSection => 'Mga Mensahe';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Typing indicators';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Makita kapag may nagta-type sa iyo. Kapag pinayagan na ng isang update ang Divine na i-share ito, makikita rin nila kapag nagta-type ka.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Hindi namin ito na-save. Mananatili ang typing indicators sa dati.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'MGA INTEGRATION';
 
   @override

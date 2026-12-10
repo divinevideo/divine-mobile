@@ -9,6 +9,8 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/utils/nostr_apps_platform_support.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
@@ -61,6 +63,11 @@ settingsSearchRequirementProvider = Provider.autoDispose
         ),
         SettingsSearchRequirement.inAppAdultControls =>
           !usesWebOnlyNsfwControls,
+        // Mirrors the Messages section of Privacy & safety, which needs a
+        // signed-in account and is hidden for a DM-restricted one.
+        SettingsSearchRequirement.typingIndicators =>
+          (ref.watch(currentAccountIdProvider)?.isNotEmpty ?? false) &&
+              !ref.watch(isDmRestrictedProvider),
       };
     });
 

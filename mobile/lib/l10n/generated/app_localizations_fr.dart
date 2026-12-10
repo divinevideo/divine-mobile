@@ -348,6 +348,20 @@ class AppLocalizationsFr extends AppLocalizations {
       'Nous n\'avons pas pu enregistrer ça. Les données d\'usage restent désactivées pour l\'instant.';
 
   @override
+  String get privacySettingsMessagesSection => 'Messages';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Indicateurs de saisie';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Vois quand quelqu\'un t\'écrit. Quand une mise à jour permettra à Divine de le partager, les autres verront aussi quand tu écris.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Nous n\'avons pas pu enregistrer ça. Les indicateurs de saisie restent comme avant.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTÉGRATIONS';
 
   @override

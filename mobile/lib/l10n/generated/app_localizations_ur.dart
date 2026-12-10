@@ -338,6 +338,20 @@ class AppLocalizationsUr extends AppLocalizations {
       'ہم اسے محفوظ نہیں کر سکے۔ استعمال کا ڈیٹا فی الحال بند رہے گا۔';
 
   @override
+  String get privacySettingsMessagesSection => 'پیغامات';
+
+  @override
+  String get privacySettingsTypingIndicators => 'ٹائپنگ انڈیکیٹرز';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'دیکھیں جب کوئی آپ کو ٹائپ کر رہا ہو۔ جب کوئی اپ ڈیٹ Divine کو اسے شیئر کرنے دے گی، تو دوسرے بھی دیکھ سکیں گے کہ آپ کب ٹائپ کر رہے ہیں۔';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'ہم اسے محفوظ نہیں کر سکے۔ ٹائپنگ انڈیکیٹرز پہلے جیسے ہی رہیں گے۔';
+
+  @override
   String get generalSettingsSectionIntegrations => 'انضمام';
 
   @override

@@ -307,6 +307,20 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chúng tôi không lưu được. Dữ liệu sử dụng tạm thời vẫn tắt.';
 
   @override
+  String get privacySettingsMessagesSection => 'Tin nhắn';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Chỉ báo đang nhập';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Xem khi có ai đang nhập tin nhắn cho bạn. Khi một bản cập nhật cho phép Divine chia sẻ điều này, họ cũng sẽ thấy khi bạn đang nhập.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Chúng tôi không lưu được. Chỉ báo đang nhập vẫn giữ nguyên như trước.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'TÍCH HỢP';
 
   @override

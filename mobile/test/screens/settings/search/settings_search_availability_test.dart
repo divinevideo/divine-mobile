@@ -9,6 +9,8 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/screens/settings/search/settings_search_availability.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -62,6 +64,9 @@ void main() {
                 settingsSearchRequirementProvider(
                   SettingsSearchRequirement.directMessages,
                 ).overrideWithValue(false),
+                settingsSearchRequirementProvider(
+                  SettingsSearchRequirement.typingIndicators,
+                ).overrideWithValue(false),
                 isDeveloperModeEnabledProvider.overrideWithValue(false),
                 for (final flag in [
                   FeatureFlag.blueskyPublishing,
@@ -94,6 +99,7 @@ void main() {
               SettingsSearchRequirement.advancedRelays,
               SettingsSearchRequirement.directMessages,
               SettingsSearchRequirement.newPosts,
+              SettingsSearchRequirement.typingIndicators,
             ]) {
               expect(available, isNot(contains(hidden)));
             }
@@ -107,6 +113,9 @@ void main() {
               ),
               settingsSearchRequirementProvider(
                 SettingsSearchRequirement.directMessages,
+              ).overrideWithValue(false),
+              settingsSearchRequirementProvider(
+                SettingsSearchRequirement.typingIndicators,
               ).overrideWithValue(false),
               isDeveloperModeEnabledProvider.overrideWithValue(true),
               isFeatureEnabledProvider(FeatureFlag.blueskyPublishing)
@@ -190,6 +199,35 @@ void main() {
             offered,
           );
         });
+      }
+    });
+
+    group('typing indicators', () {
+      final account = testPubkeyFromSeed(1);
+      for (final (signedInAccount, restricted, offered) in [
+        (account, false, true),
+        (null, false, false),
+        ('', false, false),
+        (account, true, false),
+      ]) {
+        test(
+          'is ${offered ? '' : 'not '}offered for account '
+          '${signedInAccount == null
+              ? 'none'
+              : signedInAccount.isEmpty
+              ? 'empty'
+              : 'signed in'}'
+          '${restricted ? ' that is DM-restricted' : ''}',
+          () {
+            expect(
+              _requirementHolds(SettingsSearchRequirement.typingIndicators, [
+                currentAccountIdProvider.overrideWithValue(signedInAccount),
+                isDmRestrictedProvider.overrideWithValue(restricted),
+              ]),
+              offered,
+            );
+          },
+        );
       }
     });
   });
