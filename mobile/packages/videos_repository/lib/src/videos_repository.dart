@@ -2959,11 +2959,13 @@ class VideosRepository {
   /// - The video has no playable URL
   /// - The video is expired (NIP-40)
   /// - The video fails content filtering
+  /// - The video is a reply kept out of feeds, unless [includeReplyOnly]
   VideoEvent? _tryParseAndFilter(
     Event event, {
     bool permissive = false,
     bool ignoreBlockFilter = false,
     bool includeFeedShape = true,
+    bool includeReplyOnly = false,
     void Function(VideoEvent video)? onContentFiltered,
   }) {
     // Skip events that aren't valid video kinds
@@ -2971,7 +2973,7 @@ class VideosRepository {
         ? NIP71VideoKinds.isAcceptableVideoKind(event.kind)
         : NIP71VideoKinds.isVideoKind(event.kind);
     if (!isSupported) return null;
-    if (_isReplyOnlyVideoEvent(event)) return null;
+    if (!includeReplyOnly && _isReplyOnlyVideoEvent(event)) return null;
 
     // Block filter - check pubkey before parsing for efficiency
     if (!ignoreBlockFilter && (_blockFilter?.call(event.pubkey) ?? false)) {
@@ -5460,11 +5462,17 @@ class VideosRepository {
       permissive: permissive,
       ignoreBlockFilter: true,
       includeFeedShape: false,
+      includeReplyOnly: true,
       onContentFiltered: onContentFiltered,
     );
     return video;
   }
 
+  /// Parses the newest of [events] a route can open.
+  ///
+  /// A video reply posted without "Also share to my feed" stays out of feeds,
+  /// but a route names that one video: a notification about the reply or a
+  /// link to it must open it, not end on the error state.
   VideoEvent? _parseFirstRouteVideo(
     List<Event> events, {
     void Function(VideoEvent video)? onContentFiltered,
@@ -5478,6 +5486,7 @@ class VideosRepository {
         permissive: true,
         ignoreBlockFilter: true,
         includeFeedShape: false,
+        includeReplyOnly: true,
         onContentFiltered: onContentFiltered,
       );
       if (video != null) return video;
