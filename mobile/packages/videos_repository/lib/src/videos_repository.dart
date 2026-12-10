@@ -5488,7 +5488,8 @@ class VideosRepository {
 
   /// [result] without the videos by authors the viewer has blocked and the
   /// videos known deleted, keeping its pagination and attribution. A page
-  /// read earlier is filtered again before it is shown.
+  /// read earlier is filtered again before it is shown. Deletions are left
+  /// out here too because not every caller drops them itself.
   HomeFeedResult _withoutHiddenVideosInResult(HomeFeedResult result) {
     final visible = [
       for (final video in result.videos)

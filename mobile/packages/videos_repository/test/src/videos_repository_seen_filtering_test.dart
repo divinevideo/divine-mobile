@@ -1788,6 +1788,36 @@ void main() {
       );
 
       test(
+        'the cached first page leaves out videos deleted since it was read',
+        () async {
+          final deleted = <String>{};
+          responses[null] = [
+            () async => response([
+              _stats('kept'),
+              _stats('deleted-later'),
+            ], nextCursor: 'c1'),
+          ];
+          responses['c1'] = [() => Completer<RecommendationsResponse>().future];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            deletedFilter: (video) => deleted.contains(video.id),
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          deleted.add('deleted-later');
+          final cached = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+          );
+
+          expect(cached.videos.map((v) => v.id), equals(['kept']));
+          expect(requestedLimits[null], hasLength(1));
+        },
+      );
+
+      test(
         'fetches a first page that returned early again for a caller that '
         'reads on',
         () async {
