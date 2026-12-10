@@ -482,9 +482,7 @@ class VideosRepository {
       maxHiddenPerPage: hideSeen ? maxSeenOnlyFeedPages * 100 : null,
       transform: (stats) => _transformVideoStats(stats, sortByCreatedAt: false),
       isVisible: (video) =>
-          !(_blockFilter?.call(video.pubkey) ?? false) &&
-          !(_deletedFilter?.call(video) ?? false) &&
-          !(hideSeen && _wasSeen(video)),
+          !_isBlockedOrDeleted(video) && !(hideSeen && _wasSeen(video)),
     );
   }
 
@@ -2980,8 +2978,7 @@ class VideosRepository {
 
       final video = stats.toVideoEvent();
 
-      if (_blockFilter?.call(video.pubkey) ?? false) continue;
-      if (_deletedFilter?.call(video) ?? false) continue;
+      if (_isBlockedOrDeleted(video)) continue;
 
       // Skip videos without a playable URL. List reads can still repair
       // missing media without treating a policy refusal as a missing answer.
@@ -3265,8 +3262,7 @@ class VideosRepository {
   }) {
     final out = <VideoEvent>[];
     for (final video in videos) {
-      if (_blockFilter?.call(video.pubkey) ?? false) continue;
-      if (_deletedFilter?.call(video) ?? false) continue;
+      if (_isBlockedOrDeleted(video)) continue;
       if (!_hasAllowedTransportScheme(video)) continue;
       final processed = _applyContentPreferences(
         video,
@@ -4927,18 +4923,14 @@ class VideosRepository {
       final cached = _inMemoryFeedCache?.get(cacheKey);
       if (cached != null) {
         await _seenVideoLookup?.ensureInitialized();
-        // The page was filtered when it was read. Videos seen, blocked or
-        // deleted since then are left out now.
-        final unseen = _withoutSeenVideosInResult(
-          _withoutHiddenVideosInResult(cached),
-        );
-        // Once every cached video has been seen, fetch rather than replay it.
+        final visible = _filterSavedRecommendationPage(cached);
+        // Fetch again if the cached page no longer has a visible video.
         // A first page that returned early serves only callers that return
         // early too.
-        if (unseen.videos.isNotEmpty &&
+        if (visible.videos.isNotEmpty &&
             (readsFirstPageRestInBackground ||
                 _firstPagesReturnedEarly[cached] != true)) {
-          return unseen;
+          return visible;
         }
       }
     }
@@ -5043,10 +5035,10 @@ class VideosRepository {
         if (readAhead != null) {
           try {
             final page = await readAhead;
-            final unseen = _withoutSeenVideosInResult(
-              _withoutHiddenVideosInResult(page),
-            );
-            if (unseen.videos.isNotEmpty || page.videos.isEmpty) return unseen;
+            final visible = _filterSavedRecommendationPage(page);
+            if (visible.videos.isNotEmpty || page.videos.isEmpty) {
+              return visible;
+            }
           } on FunnelcakeException {
             // The read failed after this request took it, so this request
             // sends its own, as when the failure landed before.
@@ -5269,10 +5261,8 @@ class VideosRepository {
         seenVideoKeys: seenVideoKeys,
       );
 
-      // Without a seen filter one page is enough, unless the block or
-      // deletion filter emptied it.
+      // Keep walking when the current filters remove the whole page.
       if (collected.isNotEmpty ||
-          (_seenVideoLookup == null && visible.length == popular.length) ||
           pageCount >= maxSeenOnlyFeedPages ||
           nextUntil == null) {
         break;
@@ -5360,8 +5350,9 @@ class VideosRepository {
 
       // A block or deletion may have arrived while a later batch was loading.
       // Count only visible videos so a hidden one cannot satisfy the target.
-      final visible = _withoutHiddenVideos(videos);
-      final unseenCount = visible.where((video) => !_wasSeen(video)).length;
+      final unseenCount = videos
+          .where((video) => !_isBlockedOrDeleted(video) && !_wasSeen(video))
+          .length;
       if (videos.isEmpty ||
           _seenVideoLookup == null ||
           unseenCount >= minUnseen ||
@@ -5478,30 +5469,10 @@ class VideosRepository {
         retainAllWhenAllSeen: false,
       );
 
-  /// [result] without the videos the viewer has already seen, keeping its
-  /// pagination and attribution.
-  HomeFeedResult _withoutSeenVideosInResult(HomeFeedResult result) {
-    final unseen = _withoutSeenVideos(result.videos);
-    if (unseen.length == result.videos.length) return result;
-    return HomeFeedResult(
-      videos: unseen,
-      videoListSources: result.videoListSources,
-      listOnlyVideoIds: result.listOnlyVideoIds,
-      consumedItemCount: result.consumedItemCount,
-      nextCursor: result.nextCursor,
-      paginationCursor: result.paginationCursor,
-      hasMore: result.hasMore,
-      recommendationPageCount: result.recommendationPageCount,
-      followingPageCount: result.followingPageCount,
-    );
-  }
-
-  /// [result] without the videos by authors the viewer has blocked and the
-  /// videos known deleted, keeping its pagination and attribution. A page
-  /// read earlier is filtered again before it is shown. Deletions are left
-  /// out here too because not every caller drops them itself.
-  HomeFeedResult _withoutHiddenVideosInResult(HomeFeedResult result) {
-    final visible = _withoutHiddenVideos(result.videos);
+  /// Rechecks a saved page for blocks, deletions and recently seen videos,
+  /// retaining its pagination and attribution.
+  HomeFeedResult _filterSavedRecommendationPage(HomeFeedResult result) {
+    final visible = _withoutSeenVideos(_withoutHiddenVideos(result.videos));
     return visible.length == result.videos.length
         ? result
         : result.withVideos(visible);
@@ -5510,10 +5481,12 @@ class VideosRepository {
   /// [videos] without those by blocked authors and those known deleted.
   List<VideoEvent> _withoutHiddenVideos(List<VideoEvent> videos) => [
     for (final video in videos)
-      if (!(_blockFilter?.call(video.pubkey) ?? false) &&
-          !(_deletedFilter?.call(video) ?? false))
-        video,
+      if (!_isBlockedOrDeleted(video)) video,
   ];
+
+  bool _isBlockedOrDeleted(VideoEvent video) =>
+      (_blockFilter?.call(video.pubkey) ?? false) ||
+      (_deletedFilter?.call(video) ?? false);
 
   /// Fetches personalized video recommendations.
   ///
