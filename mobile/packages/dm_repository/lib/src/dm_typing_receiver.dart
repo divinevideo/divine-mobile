@@ -1,10 +1,13 @@
 // ABOUTME: Receives ephemeral typing signals for one open 1:1 chat: a
 // ABOUTME: kind-21059 REQ open only while the chat is eligible, never stored.
 
+import 'dart:math' as math;
+
 import 'package:dm_repository/src/dm_clock.dart';
 import 'package:dm_repository/src/dm_subscription_ids.dart';
 import 'package:dm_repository/src/dm_typing_signals.dart';
 import 'package:dm_repository/src/dm_wrap_lookup.dart';
+import 'package:meta/meta.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
@@ -25,6 +28,9 @@ typedef _TypingWindow = ({String ownerHex, String peer, NostrSigner signer});
 
 /// Opens the typing read for an open 1:1 chat and validates what it hears.
 ///
+/// Each open chat opens at most [dmTypingDecryptBurst] wraps in a row, then
+/// one more each [dmTypingDecryptRefill], and never opens a wrap twice.
+///
 /// Nothing here writes: typing wraps never reach the processed-wrap ledger,
 /// the pending-wrap queue, message rows or notifications. The DM inbox REQ is
 /// untouched; this read is a separate subscription with its own id.
@@ -42,13 +48,15 @@ class DmTypingReceiver {
     required Stream<DmWrapAudience?> Function(String owner) watchAudience,
     required Future<List<String>?> Function() inboxRelays,
     required Future<GiftWrapPartVerifier?> Function() verifyPart,
+    @visibleForTesting int Function() nowSeconds = _localNowSeconds,
   }) : _nostrClient = nostrClient,
        _policy = policy,
        _watchSession = watchSession,
        _watchHasSent = watchHasSent,
        _watchAudience = watchAudience,
        _inboxRelays = inboxRelays,
-       _verifyPart = verifyPart;
+       _verifyPart = verifyPart,
+       _nowSeconds = nowSeconds;
 
   final NostrClient _nostrClient;
   final DmTypingPolicy _policy;
@@ -57,6 +65,11 @@ class DmTypingReceiver {
   final Stream<DmWrapAudience?> Function(String owner) _watchAudience;
   final Future<List<String>?> Function() _inboxRelays;
   final Future<GiftWrapPartVerifier?> Function() _verifyPart;
+
+  /// The local clock in unix seconds, injectable so tests can move it.
+  final int Function() _nowSeconds;
+
+  static int _localNowSeconds() => DmClock.now().nowSeconds;
 
   /// Emits the rumor `created_at` (unix seconds) of each typing signal
   /// accepted from [peerPubkey].
@@ -67,18 +80,14 @@ class DmTypingReceiver {
   Stream<int> watch({required String peerPubkey}) {
     final peer = peerPubkey.toLowerCase();
     return Rx.defer(() {
-      int? lastAccepted;
+      final memory = _TypingMemory();
       return _watchSession()
           .switchMap((session) => _windows(session, peer))
           .distinct()
           .switchMap(
             (window) => window == null
                 ? const Stream<int>.empty()
-                : _signals(
-                    window,
-                    lastAccepted: () => lastAccepted,
-                    onAccepted: (at) => lastAccepted = at,
-                  ),
+                : _signals(window, memory),
           );
     });
   }
@@ -114,11 +123,8 @@ class DmTypingReceiver {
         !_policy.isOfficialAccount(peer);
   }
 
-  Stream<int> _signals(
-    _TypingWindow window, {
-    required int? Function() lastAccepted,
-    required void Function(int at) onAccepted,
-  }) {
+  Stream<int> _signals(_TypingWindow window, _TypingMemory memory) {
+    final budget = _DecryptBudget(_nowSeconds());
     final nostr = Nostr(window.signer, [], _noRelay);
     return Stream.fromFuture(_inboxRelays())
         .asyncExpand(
@@ -127,7 +133,7 @@ class DmTypingReceiver {
               nostr_filter.Filter(
                 kinds: const [EventKind.ephemeralGiftWrap],
                 p: [window.ownerHex],
-                since: DmClock.now().nowSeconds - dmTypingMaxAge.inSeconds,
+                since: _nowSeconds() - dmTypingMaxAge.inSeconds,
               ),
             ],
             subscriptionId: dmTypingSubscriptionId(window.ownerHex),
@@ -135,13 +141,19 @@ class DmTypingReceiver {
           ),
         )
         .where((event) => event.kind == EventKind.ephemeralGiftWrap)
-        .exhaustMap(
-          (wrap) => Stream.fromFuture(
-            _accept(nostr, window, wrap, lastAccepted: lastAccepted()),
-          ),
-        )
+        .exhaustMap((wrap) {
+          final now = _nowSeconds();
+          // A wrap already opened, or one over the budget, is not opened.
+          if (memory.hasOpened(wrap.id, now) || !budget.take(now)) {
+            return const Stream<int?>.empty();
+          }
+          memory.markOpened(wrap.id, now);
+          return Stream.fromFuture(
+            _accept(nostr, window, wrap, lastAccepted: memory.lastAccepted),
+          );
+        })
         .whereType<int>()
-        .doOnData(onAccepted)
+        .doOnData(memory.accept)
         .handleError((Object error) {
           Log.warning(
             'Typing signal read for ${pubkeyForLogs(window.peer)} failed: '
@@ -173,7 +185,7 @@ class DmTypingReceiver {
       rumorJson: opened.rumorJson,
       ownerPubkey: window.ownerHex,
       peerPubkey: window.peer,
-      nowSeconds: DmClock.now().nowSeconds,
+      nowSeconds: _nowSeconds(),
       lastAcceptedAtSeconds: lastAccepted,
     );
     if (rejection != null) {
@@ -192,4 +204,59 @@ class DmTypingReceiver {
   static Never _noRelay(String url) =>
       throw UnimplementedError('Relay not needed for decryption');
   // coverage:ignore-end
+}
+
+/// What a typing read remembers: the newest signal it accepted and the wraps
+/// it opened in the last [dmTypingMaxAge], so a repeat is never opened again.
+final class _TypingMemory {
+  /// The rumor `created_at` of the newest accepted signal.
+  int? lastAccepted;
+
+  /// Local unix seconds each wrap was opened at, keyed by lowercase wrap id.
+  final Map<String, int> _openedAt = {};
+
+  bool hasOpened(String wrapId, int nowSeconds) {
+    _forgetOlderThanMaxAge(nowSeconds);
+    return _openedAt.containsKey(wrapId.toLowerCase());
+  }
+
+  void markOpened(String wrapId, int nowSeconds) {
+    _forgetOlderThanMaxAge(nowSeconds);
+    _openedAt[wrapId.toLowerCase()] = nowSeconds;
+  }
+
+  void accept(int createdAt) {
+    final last = lastAccepted;
+    if (last == null || createdAt > last) lastAccepted = createdAt;
+  }
+
+  void _forgetOlderThanMaxAge(int nowSeconds) => _openedAt.removeWhere(
+    (_, openedAt) => openedAt < nowSeconds - dmTypingMaxAge.inSeconds,
+  );
+}
+
+/// How many typing wraps one open window may still open: a burst of
+/// [dmTypingDecryptBurst], then one more each [dmTypingDecryptRefill].
+final class _DecryptBudget {
+  _DecryptBudget(this._refilledAt);
+
+  int _tokens = dmTypingDecryptBurst;
+
+  /// Local unix seconds the tokens were last topped up to.
+  int _refilledAt;
+
+  /// Spends one open if any is left at [nowSeconds].
+  bool take(int nowSeconds) {
+    // A clock set back restarts the wait rather than stalling it.
+    if (nowSeconds < _refilledAt) _refilledAt = nowSeconds;
+    final interval = dmTypingDecryptRefill.inSeconds;
+    final earned = (nowSeconds - _refilledAt) ~/ interval;
+    if (earned > 0) {
+      _tokens = math.min(dmTypingDecryptBurst, _tokens + earned);
+      _refilledAt += earned * interval;
+    }
+    if (_tokens == 0) return false;
+    _tokens--;
+    return true;
+  }
 }

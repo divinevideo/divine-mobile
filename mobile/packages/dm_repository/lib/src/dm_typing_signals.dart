@@ -20,6 +20,14 @@ const Duration dmTypingMaxFutureSkew = Duration(seconds: 60);
 /// How long the typing indicator shows after an accepted signal.
 const Duration dmTypingIndicatorDuration = Duration(seconds: 30);
 
+/// How many typing wraps one open chat opens in a row before it waits for
+/// [dmTypingDecryptRefill].
+const int dmTypingDecryptBurst = 3;
+
+/// How long one open chat waits before it opens one more typing wrap, once
+/// [dmTypingDecryptBurst] is spent. Wraps over that budget are not opened.
+const Duration dmTypingDecryptRefill = Duration(seconds: 2);
+
 /// Injected decisions that gate the typing marker.
 ///
 /// The DM package cannot reach app state, so the app supplies the answers.

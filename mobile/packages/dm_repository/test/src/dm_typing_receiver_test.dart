@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:db_client/db_client.dart' hide Filter;
 import 'package:dm_repository/dm_repository.dart';
+import 'package:dm_repository/src/dm_typing_receiver.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -734,6 +735,134 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
 
           expect(typingReqs.single.cancelled, isTrue);
         });
+      });
+    });
+  });
+
+  group(DmTypingReceiver, () {
+    group('opening wraps', () {
+      late _MockNostrClient client;
+      late StreamController<Event> wraps;
+      late _CountingSigner signer;
+      late int now;
+
+      setUp(() {
+        client = _MockNostrClient();
+        wraps = StreamController<Event>.broadcast();
+        signer = _CountingSigner(LocalNostrSigner(_ownerSecret));
+        now = _now();
+        when(
+          () => client.subscribe(
+            any(that: _isTypingRead),
+            subscriptionId: any(named: 'subscriptionId'),
+            tempRelays: any(named: 'tempRelays'),
+          ),
+        ).thenAnswer((_) => wraps.stream);
+      });
+
+      tearDown(() => wraps.close());
+
+      /// Listens to the peer's typing signals on a clock the test moves.
+      Future<List<int>> listen() async {
+        final receiver = DmTypingReceiver(
+          nostrClient: client,
+          policy: DmTypingPolicy(
+            sharesTyping: (_) => true,
+            isOfficialAccount: (_) => false,
+            isRestricted: () => false,
+          ),
+          watchSession: () => Stream.value((owner: _owner, signer: signer)),
+          watchHasSent: (_, _) => Stream.value(true),
+          watchAudience: (_) => Stream.value(_audience(followed: {_peer})),
+          inboxRelays: () async => null,
+          verifyPart: () async => null,
+          nowSeconds: () => now,
+        );
+        final received = <int>[];
+        final subscription = receiver
+            .watch(peerPubkey: _peer)
+            .listen(received.add);
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+        expect(wraps.hasListener, isTrue);
+        return received;
+      }
+
+      /// Sends [wrap] and lets it be handled.
+      Future<void> deliver(Event wrap) async {
+        wraps.add(wrap);
+        await pumpEventQueue();
+      }
+
+      /// Sends a valid signal stamped [at] and waits until it is shown.
+      Future<Event> deliverShown(List<int> received, int at) async {
+        final wrap = await _wrap(createdAt: at);
+        wraps.add(wrap);
+        final deadline = DateTime.now().add(_settleTimeout);
+        while (!received.contains(at)) {
+          if (DateTime.now().isAfter(deadline)) fail('$at was never shown');
+          await pumpEventQueue();
+        }
+        return wrap;
+      }
+
+      test('opens three wraps at once, then one more every two '
+          'seconds', () async {
+        final received = await listen();
+        final base = now - 60;
+        for (var i = 0; i < dmTypingDecryptBurst; i++) {
+          await deliverShown(received, base + i);
+        }
+
+        final overBudget = await _wrap(createdAt: base + 10);
+        await deliver(overBudget);
+        now += dmTypingDecryptRefill.inSeconds - 1;
+        final stillOver = await _wrap(createdAt: base + 11);
+        await deliver(stillOver);
+        expect(signer.timesOpened(overBudget), equals(0));
+        expect(signer.timesOpened(stillOver), equals(0));
+
+        // The budget refilled by one: a genuine signal is shown again.
+        now += 1;
+        await deliverShown(received, base + 12);
+        final afterRefill = await _wrap(createdAt: base + 13);
+        await deliver(afterRefill);
+
+        expect(signer.timesOpened(afterRefill), equals(0));
+        expect(received, equals([base, base + 1, base + 2, base + 12]));
+      });
+
+      test('keeps refilling when the clock is set back', () async {
+        final received = await listen();
+        final start = now;
+        for (var i = 0; i < dmTypingDecryptBurst; i++) {
+          await deliverShown(received, start - 60 + i);
+        }
+
+        now = start - 10 + dmTypingDecryptRefill.inSeconds;
+        final early = await _wrap(createdAt: start - 50);
+        await deliver(early);
+        expect(signer.timesOpened(early), equals(0));
+
+        // Two seconds after the clock went back, one more wrap is opened.
+        now += dmTypingDecryptRefill.inSeconds;
+        await deliverShown(received, start - 40);
+      });
+
+      test('opens a wrap delivered again only once, and the repeats spend '
+          'no budget', () async {
+        final received = await listen();
+        final wrap = await deliverShown(received, now - 30);
+
+        for (var i = 0; i < dmTypingDecryptBurst; i++) {
+          await deliver(wrap);
+        }
+        expect(signer.timesOpened(wrap), equals(1));
+
+        // The two opens left in the burst are still there.
+        await deliverShown(received, now - 20);
+        await deliverShown(received, now - 10);
+        expect(received, equals([now - 30, now - 20, now - 10]));
       });
     });
   });
