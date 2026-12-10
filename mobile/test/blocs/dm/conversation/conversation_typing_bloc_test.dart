@@ -90,6 +90,7 @@ void main() {
           final states = <ConversationTypingState>[];
           final subscription = bloc.stream.listen(states.add);
           bloc.add(const ConversationTypingStarted());
+          messages.add(const []);
           async.flushMicrotasks();
 
           signals.add(1700000000);
@@ -114,6 +115,7 @@ void main() {
           final states = <ConversationTypingState>[];
           final subscription = bloc.stream.listen(states.add);
           bloc.add(const ConversationTypingStarted());
+          messages.add(const []);
           async.flushMicrotasks();
 
           signals.add(1700000000);
@@ -198,6 +200,70 @@ void main() {
             earlier,
             messageFrom(peerPubkey, createdAt: 1700000000),
           ]);
+        },
+        expect: () => [typing, notTyping],
+      );
+
+      blocTest<ConversationTypingBloc, ConversationTypingState>(
+        'a signal not after the newest peer message in the chat never shows',
+        build: buildBloc,
+        act: (bloc) async {
+          bloc.add(const ConversationTypingStarted());
+          messages.add([messageFrom(peerPubkey, createdAt: 1700000100)]);
+          await pumpEventQueue();
+
+          signals
+            ..add(1700000050)
+            ..add(1700000100);
+          await pumpEventQueue();
+          expect(bloc.state, equals(notTyping));
+
+          // Positive control: a signal after that message shows.
+          signals.add(1700000101);
+        },
+        expect: () => [typing],
+      );
+
+      blocTest<ConversationTypingBloc, ConversationTypingState>(
+        'a signal older than the peer message that cleared it does not bring '
+        'it back',
+        build: buildBloc,
+        act: (bloc) async {
+          bloc.add(const ConversationTypingStarted());
+          messages.add(const []);
+          await pumpEventQueue();
+          signals.add(1700000000);
+          await pumpEventQueue();
+          messages.add([messageFrom(peerPubkey, createdAt: 1700000010)]);
+          await pumpEventQueue();
+
+          // Newer than the last signal, so the repository passes it, but
+          // sent before the message that answered it.
+          signals.add(1700000005);
+          await pumpEventQueue();
+          expect(bloc.state, equals(notTyping));
+
+          // Positive control: a signal after the message shows again.
+          signals.add(1700000020);
+        },
+        expect: () => [typing, notTyping, typing],
+      );
+
+      blocTest<ConversationTypingBloc, ConversationTypingState>(
+        "the owner's own messages do not raise the floor",
+        build: buildBloc,
+        act: (bloc) async {
+          final own = messageFrom(ownerPubkey, createdAt: 1700000100);
+          bloc.add(const ConversationTypingStarted());
+          messages.add([own]);
+          await pumpEventQueue();
+          signals.add(1700000050);
+          await pumpEventQueue();
+
+          // Positive control: a peer message does raise it.
+          messages.add([own, messageFrom(peerPubkey, createdAt: 1700000200)]);
+          await pumpEventQueue();
+          signals.add(1700000150);
         },
         expect: () => [typing, notTyping],
       );

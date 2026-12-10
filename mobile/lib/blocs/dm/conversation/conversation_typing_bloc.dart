@@ -39,9 +39,26 @@ class ConversationTypingBloc
     ConversationTypingStarted event,
     Emitter<ConversationTypingState> emit,
   ) {
-    // One read shared by both branches: each listen opens a relay request.
+    final peerMessages = _dmRepository
+        .watchMessages(_conversationId)
+        .scan<_PeerMessages>(_scanPeerMessages, const _PeerMessages.initial())
+        .share();
+    // The newest peer message seen. The arrival branch below reports a read
+    // failure, so this copy drops it rather than report it twice.
+    final newestPeerMessageAt = peerMessages
+        .map((messages) => messages.newest)
+        .handleError((Object _) {});
+    // A signal not after the peer's newest message was sent before it, so
+    // it no longer means they are typing. Until the thread has loaded no
+    // signal can be checked, and none passes. One read is shared by both
+    // branches below: each listen opens a relay request.
     final signals = _dmRepository
         .watchTypingSignals(peerPubkey: _peerPubkey)
+        .withLatestFrom(
+          newestPeerMessageAt,
+          (signalAt, newest) => newest == null || signalAt > newest,
+        )
+        .where((isAfterNewestMessage) => isAfterNewestMessage)
         .share();
     // A debounce rather than a switchMap'd timer: switchMap waits for the old
     // timer's cancel future, which completes on the root zone, so a
@@ -54,9 +71,7 @@ class ConversationTypingBloc
           // The first branch carries the same error; report it once.
           .handleError((Object _) {}),
     ]);
-    final peerMessageArrived = _dmRepository
-        .watchMessages(_conversationId)
-        .scan<_PeerMessages>(_scanPeerMessages, const _PeerMessages.initial())
+    final peerMessageArrived = peerMessages
         .where((messages) => messages.arrived)
         .map((_) => false);
 
@@ -87,12 +102,14 @@ class ConversationTypingBloc
       (message) => pubkeysEqual(message.senderPubkey, _peerPubkey),
     );
     final ids = {...seen.ids, for (final message in fromPeer) message.id};
+    final newest = fromPeer
+        .map((message) => message.createdAt)
+        .fold<int?>(seen.newest, _max);
     if (index == 0) {
       return _PeerMessages(
         ids: ids,
-        newestAtOpen: fromPeer.isEmpty
-            ? null
-            : fromPeer.map((message) => message.createdAt).reduce(_max),
+        newestAtOpen: newest,
+        newest: newest,
         arrived: false,
       );
     }
@@ -105,11 +122,12 @@ class ConversationTypingBloc
     return _PeerMessages(
       ids: ids,
       newestAtOpen: newestAtOpen,
+      newest: newest,
       arrived: arrived,
     );
   }
 
-  static int _max(int a, int b) => a > b ? a : b;
+  static int _max(int? a, int b) => a == null || b > a ? b : a;
 }
 
 /// The peer messages a [ConversationTypingBloc] has seen, as its scan folds
@@ -118,16 +136,21 @@ class _PeerMessages {
   const _PeerMessages({
     required this.ids,
     required this.newestAtOpen,
+    required this.newest,
     required this.arrived,
   });
 
   const _PeerMessages.initial()
     : ids = const {},
       newestAtOpen = null,
+      newest = null,
       arrived = false;
 
   final Set<String> ids;
   final int? newestAtOpen;
+
+  /// The newest `createdAt` of any peer message seen so far.
+  final int? newest;
 
   /// Whether the latest list brought a new message from the peer.
   final bool arrived;
