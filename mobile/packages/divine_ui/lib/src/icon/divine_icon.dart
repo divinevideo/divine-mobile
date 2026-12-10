@@ -210,9 +210,6 @@ enum DivineIconName {
   musicNotesSimple('music_notes_simple'),
   paintBrush('paint_brush'),
   paintBucket('paint_bucket'),
-
-  /// A paper clip on a slant: attaching something to a message.
-  paperclip('paperclip'),
   paperPlane('paper_plane'),
   paperPlaneRight('paper_plane_right'),
   paperPlaneTilt('paper_plane_tilt'),
@@ -336,9 +333,6 @@ enum DivineIconName {
   userPlus('userPlus'),
   users('users'),
   videoCamera('video_camera'),
-
-  /// A video camera drawn in outline: recording a video.
-  videoCameraOutline('video_camera_outline'),
 
   /// A video with a half-drawn progress bar: an unfinished draft.
   videoDraft('video_draft'),
