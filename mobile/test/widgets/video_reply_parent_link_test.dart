@@ -26,6 +26,7 @@ import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/go_router.dart';
 import '../helpers/stored_relay_events.dart';
+import '../helpers/test_pubkeys.dart';
 
 void main() {
   const parentId =
@@ -82,8 +83,7 @@ void main() {
 
   group(VideoReplyParentLink, () {
     group('renders', () {
-      const parentAuthor =
-          'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+      final parentAuthor = testPubkeyFromSeed(1);
       const parentTitle = 'Parent title';
       final titledLabel = lookupAppLocalizations(
         const Locale('en'),
