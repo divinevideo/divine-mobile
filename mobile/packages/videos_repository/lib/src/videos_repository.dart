@@ -4862,6 +4862,10 @@ class VideosRepository {
   ///   keeps the current recommendation session seed, so session-start
   ///   revalidation refetches the first page without reshuffling the
   ///   session.
+  /// - [readFirstPageRestInBackground]: Pass `false` where more videos load
+  ///   only on scroll, so a short first page would stay short. The first page
+  ///   then reads on until half of it is unseen, and a short first page left
+  ///   in the cache by an early return is fetched again.
   Future<HomeFeedResult> getRecommendedVideos({
     required String? userPubkey,
     int limit = _defaultLimit,
@@ -4872,6 +4876,7 @@ class VideosRepository {
     bool revalidate = false,
     List<String> preferredLanguages = const [],
     String? viewerCountry,
+    bool readFirstPageRestInBackground = true,
   }) => _recommendedVideos(
     userPubkey: userPubkey,
     limit: limit,
@@ -4883,7 +4888,7 @@ class VideosRepository {
     preferredLanguages: preferredLanguages,
     viewerCountry: viewerCountry,
     useFirstPageCache: true,
-    readsFirstPageRestInBackground: true,
+    readsFirstPageRestInBackground: readFirstPageRestInBackground,
   );
 
   /// Loads a For You page; [useFirstPageCache] gates both reading and writing
@@ -4922,7 +4927,13 @@ class VideosRepository {
         await _seenVideoLookup?.ensureInitialized();
         final unseen = _withoutSeenVideosInResult(cached);
         // Once every cached video has been seen, fetch rather than replay it.
-        if (unseen.videos.isNotEmpty) return unseen;
+        // A first page that returned early serves only callers that return
+        // early too.
+        if (unseen.videos.isNotEmpty &&
+            (readsFirstPageRestInBackground ||
+                _firstPagesReturnedEarly[cached] != true)) {
+          return unseen;
+        }
       }
     }
 
@@ -5138,6 +5149,9 @@ class VideosRepository {
     return request;
   }
 
+  /// First pages that returned before half of them was unseen.
+  final _firstPagesReturnedEarly = Expando<bool>('firstPageReturnedEarly');
+
   /// The rest of a first page of For You, read in the background, and the
   /// request for the next page it answers. Only the latest read is kept.
   ({_RecommendationPageKey key, Future<HomeFeedResult> page})?
@@ -5314,6 +5328,7 @@ class VideosRepository {
     // [limit] long, in fewer and larger requests.
     final minUnseen = max(1, limit ~/ 2);
     final candidateBudget = maxSeenOnlyFeedPages * limit;
+    var returnedEarly = false;
 
     while (true) {
       candidatesRead += currentResponse.videos.length;
@@ -5349,6 +5364,7 @@ class VideosRepository {
             remainingBudget: candidateBudget,
           ),
         );
+        returnedEarly = true;
         break;
       }
 
@@ -5388,12 +5404,14 @@ class VideosRepository {
       hasMore = currentResponse.hasMore;
     }
 
-    return HomeFeedResult(
+    final result = HomeFeedResult(
       videos: _withoutSeenVideos(videos),
       paginationCursor: nextCursor,
       hasMore: hasMore,
       recommendationPageCount: pageCount,
     );
+    if (returnedEarly) _firstPagesReturnedEarly[result] = true;
+    return result;
   }
 
   /// Sizes the next recommendations page so that, at the share of candidates

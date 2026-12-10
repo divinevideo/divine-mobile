@@ -1503,14 +1503,16 @@ void main() {
         });
       });
 
-      VideosRepository buildRepository() => VideosRepository(
-        nostrClient: mockNostr,
-        funnelcakeApiClient: mockFunnelcake,
-        seenVideoLookup: SeenVideoLookup(
-          wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
-              id.startsWith('seen-') || seenIds.contains(id),
-        ),
-      );
+      VideosRepository buildRepository({InMemoryFeedCache? cache}) =>
+          VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            inMemoryFeedCache: cache,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-') || seenIds.contains(id),
+            ),
+          );
 
       RecommendationsResponse response(
         List<VideoStats> videos, {
@@ -1693,6 +1695,60 @@ void main() {
               for (var i = 0; i < 5; i++) 'fresh-rest-$i',
             ]),
           );
+          expect(requestedLimits[null], equals([10, 10]));
+        },
+      );
+
+      test(
+        'reads on until half of it is unseen when asked not to read the rest '
+        'in the background',
+        () async {
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [() async => restOfPage(5)];
+          final repo = buildRepository();
+
+          final result = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            readFirstPageRestInBackground: false,
+          );
+
+          expect(
+            result.videos.map((v) => v.id),
+            equals([
+              'fresh-first',
+              for (var i = 0; i < 5; i++) 'fresh-rest-$i',
+            ]),
+          );
+          expect(result.paginationCursor, equals('c2'));
+          expect(result.recommendationPageCount, equals(2));
+        },
+      );
+
+      test(
+        'fetches a first page that returned early again for a caller that '
+        'reads on',
+        () async {
+          responses[null] = [mostlySeenFirstPage, mostlySeenFirstPage];
+          responses['c1'] = [
+            () async => restOfPage(5),
+            () async => restOfPage(5),
+          ];
+          final repo = buildRepository(cache: InMemoryFeedCache());
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          final cachedEarly = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+          );
+          final readOn = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            readFirstPageRestInBackground: false,
+          );
+
+          expect(cachedEarly.videos.map((v) => v.id), equals(['fresh-first']));
+          expect(readOn.videos, hasLength(6));
           expect(requestedLimits[null], equals([10, 10]));
         },
       );
