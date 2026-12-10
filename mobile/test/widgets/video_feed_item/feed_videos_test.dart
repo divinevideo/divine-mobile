@@ -1457,9 +1457,6 @@ void main() {
         ],
       );
       InfiniteVideoFeed feed() => tester.widget(find.byType(InfiniteVideoFeed));
-      expect(feed().bunnyPlaybackSelector, isNull);
-      await flags.setFlag(FeatureFlag.bunnyPlayback, true);
-      await tester.pump();
       final selector = feed().bunnyPlaybackSelector;
       expect(selector, isNotNull);
       await flags.setFlag(FeatureFlag.debugTools, false);
@@ -1472,6 +1469,9 @@ void main() {
       await flags.setFlag(FeatureFlag.bunnyPlayback, false);
       await tester.pump();
       expect(feed().bunnyPlaybackSelector, isNull);
+      await flags.setFlag(FeatureFlag.bunnyPlayback, true);
+      await tester.pump();
+      expect(feed().bunnyPlaybackSelector, isNotNull);
     });
 
     testWidgets('Bunny exposes configured paths only while opted in', (

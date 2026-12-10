@@ -76,7 +76,12 @@ class BuildConfiguration {
         // else starts as a room.
         return const bool.fromEnvironment('FF_GROUP_MESSAGES');
       case FeatureFlag.bunnyPlayback:
-        return const bool.fromEnvironment('FF_BUNNY_PLAYBACK');
+        // Enabled by default; server-side bunny_playback_rollout_percent
+        // controls the live cohort (0-100%) and acts as the instant kill switch.
+        return const bool.fromEnvironment(
+          'FF_BUNNY_PLAYBACK',
+          defaultValue: true,
+        );
       case FeatureFlag.b2PlaybackCanary:
       case FeatureFlag.bunnyPlaybackCanary:
         // A device-local developer opt-in, never enabled for an entire build.

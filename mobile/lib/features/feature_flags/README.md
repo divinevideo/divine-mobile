@@ -197,8 +197,10 @@ sources without waiting for DNS.
 
 ### Server-selected Bunny playback
 
-`bunnyPlayback` is an internal flag, off by default. Enable it per device in
-Developer Mode, or use `--dart-define=FF_BUNNY_PLAYBACK=true` in a test build.
+`bunnyPlayback` is an internal flag, enabled by default (override with
+`--dart-define=FF_BUNNY_PLAYBACK=false` or per device in Developer Mode).
+Server-side `bunny_playback_rollout_percent` (`0`–`100`) controls the live
+cohort and acts as the instant kill switch.
 Android and iOS feeds query the canonical media service for each public parent;
 the server controls readiness, market and cohort selection. This includes exact
 original, 720p/480p MP4 and HLS master paths, without changing rendition order.
