@@ -1629,6 +1629,74 @@ void main() {
         },
       );
 
+      test(
+        'reads the next page again when every video read ahead was seen '
+        'since',
+        () async {
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [
+            () async => restOfPage(2),
+            () async => response([
+              for (var i = 0; i < 2; i++) _stats('fresh-rest-$i'),
+            ], nextCursor: 'c2'),
+          ];
+          responses['c2'] = [
+            () async => response([
+              for (var i = 0; i < 5; i++) _stats('fresh-later-$i'),
+            ], nextCursor: 'c3'),
+          ];
+          final repo = buildRepository();
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          await pumpEventQueue();
+          seenIds.addAll(['fresh-rest-0', 'fresh-rest-1']);
+          final result = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+
+          expect(requestedLimits['c1'], equals([50, 10]));
+          expect(
+            result.videos.map((v) => v.id),
+            equals([for (var i = 0; i < 5; i++) 'fresh-later-$i']),
+          );
+          expect(result.paginationCursor, equals('c3'));
+        },
+      );
+
+      test(
+        'a discovery first page does not join a For You first page that '
+        'returns early',
+        () async {
+          responses[null] = [mostlySeenFirstPage, mostlySeenFirstPage];
+          responses['c1'] = [
+            () async => restOfPage(5),
+            () async => restOfPage(5),
+          ];
+          final repo = buildRepository();
+
+          final forYou = repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          final discovery = repo.getVideoDiscoveryPage(
+            userPubkey: 'u',
+            limit: 10,
+          );
+
+          expect(
+            (await forYou).videos.map((v) => v.id),
+            equals(['fresh-first']),
+          );
+          expect(
+            (await discovery).videos.map((v) => v.id),
+            equals([
+              'fresh-first',
+              for (var i = 0; i < 5; i++) 'fresh-rest-$i',
+            ]),
+          );
+          expect(requestedLimits[null], equals([10, 10]));
+        },
+      );
+
       test('reads on while nothing on it is unseen', () async {
         responses[null] = [
           () async => response([

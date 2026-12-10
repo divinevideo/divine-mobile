@@ -5020,9 +5020,11 @@ class VideosRepository {
           pageKey(recommendationCursor),
         );
         // Videos seen since the read are left out, as for the cached first
-        // page.
+        // page. If none is left, the page is read again so the walk can go
+        // on from its cursor.
         if (readAhead != null) {
-          return _withoutSeenVideosInResult(await readAhead);
+          final unseen = _withoutSeenVideosInResult(await readAhead);
+          if (unseen.videos.isNotEmpty) return unseen;
         }
         return readPage(
           recommendationCursor,
@@ -5032,7 +5034,10 @@ class VideosRepository {
       }
 
       result = await (isFirstPage
-          ? _joinRecommendationFirstPage(pageKey(null), fetchPage)
+          ? _joinRecommendationFirstPage((
+              page: pageKey(null),
+              readsRestInBackground: readsFirstPageRestInBackground,
+            ), fetchPage)
           : fetchPage());
     } on FunnelcakeException catch (e) {
       final isInvalidCursor =
@@ -5107,12 +5112,17 @@ class VideosRepository {
   ///
   /// Home asks for the first page again while its start-up read of that page
   /// is still running: the cached window it serves first has no cursor. Both
-  /// would send the same request, so the second joins the first.
+  /// would send the same request, so the second joins the first. A first page
+  /// that returns early and one that reads on build different results, so
+  /// only requests with the same walk join.
   final _pendingRecommendationFirstPages =
-      <_RecommendationPageKey, Future<HomeFeedResult>>{};
+      <
+        ({_RecommendationPageKey page, bool readsRestInBackground}),
+        Future<HomeFeedResult>
+      >{};
 
   Future<HomeFeedResult> _joinRecommendationFirstPage(
-    _RecommendationPageKey key,
+    ({_RecommendationPageKey page, bool readsRestInBackground}) key,
     Future<HomeFeedResult> Function() fetch,
   ) {
     final pending = _pendingRecommendationFirstPages[key];
