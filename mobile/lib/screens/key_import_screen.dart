@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -253,6 +255,15 @@ class _KeyImportScreenState extends ConsumerState<KeyImportScreen> {
       _isImporting = true;
     });
 
+    final analyticsTracker = ref.read(authAnalyticsTrackerProvider);
+    final method = NostrRemoteSignerInfo.isBunkerUrl(keyText)
+        ? AuthAnalyticsMethod.nostrBunker
+        : AuthAnalyticsMethod.nostrKey;
+    analyticsTracker.recordStarted(
+      method: method,
+      flow: AuthAnalyticsFlow.signIn,
+    );
+
     try {
       final authService = ref.read(authServiceProvider);
       final AuthResult result;
@@ -270,6 +281,22 @@ class _KeyImportScreenState extends ConsumerState<KeyImportScreen> {
         result = await authService.importFromNsec(keyText);
       } else {
         result = await authService.importFromHex(keyText);
+      }
+
+      if (result.success) {
+        analyticsTracker.recordCompleted(
+          method: method,
+          flow: AuthAnalyticsFlow.signIn,
+          outcome: AuthAnalyticsOutcome.success,
+          newlyRegistered: false,
+        );
+      } else {
+        analyticsTracker.recordCompleted(
+          method: method,
+          flow: AuthAnalyticsFlow.signIn,
+          outcome: AuthAnalyticsOutcome.failure,
+          failureReason: result.failureReason?.name ?? 'import_failed',
+        );
       }
 
       if (result.success && mounted) {

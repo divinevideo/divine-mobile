@@ -5,6 +5,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/repositories/email_confirmation_repository.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/classics_warmup.dart';
@@ -35,6 +36,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
     SharedPreferences? sharedPreferences,
     bool requirePasswordConfirmation = false,
     String? appVersion,
+    AuthAnalyticsTracker analyticsTracker = const AuthAnalyticsTracker.noop(),
   }) : _oauthClient = oauthClient,
        _emailConfirmationRepository = emailConfirmationRepository,
        _sharedPreferences = sharedPreferences,
@@ -43,6 +45,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
        _validationMessages = validationMessages,
        _requirePasswordConfirmation = requirePasswordConfirmation,
        _appVersion = appVersion,
+       _analyticsTracker = analyticsTracker,
        super(const DivineAuthInitial());
 
   final KeycastOAuth _oauthClient;
@@ -55,6 +58,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
   final SharedPreferences? _sharedPreferences;
   final bool _requirePasswordConfirmation;
   final String? _appVersion;
+  final AuthAnalyticsTracker _analyticsTracker;
 
   /// Initialize form with default state (sign up mode)
   void initialize({
@@ -175,6 +179,13 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
     }
 
     // Start submission
+    final flow = current.isSignIn
+        ? AuthAnalyticsFlow.signIn
+        : AuthAnalyticsFlow.signUp;
+    _analyticsTracker.recordStarted(
+      method: AuthAnalyticsMethod.email,
+      flow: flow,
+    );
     emit(
       current.copyWith(
         isSubmitting: true,
@@ -199,6 +210,12 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         'Auth submission error: $e',
         name: 'DivineAuthCubit',
         category: LogCategory.auth,
+      );
+      _analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.email,
+        flow: flow,
+        outcome: AuthAnalyticsOutcome.failure,
+        failureReason: 'unexpected',
       );
       // Auth submission failures dominate (OAuth/network) —
       // matrix-NO. YES-narrowing deferred per #4592 (analogous to
@@ -241,6 +258,12 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         'description=${result.errorDescription}',
         name: 'DivineAuthCubit',
         category: LogCategory.auth,
+      );
+      _analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.email,
+        flow: AuthAnalyticsFlow.signIn,
+        outcome: AuthAnalyticsOutcome.failure,
+        failureReason: reason.name,
       );
 
       final current = state;
@@ -316,6 +339,12 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         name: 'DivineAuthCubit',
         category: LogCategory.auth,
       );
+      _analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.email,
+        flow: AuthAnalyticsFlow.signUp,
+        outcome: AuthAnalyticsOutcome.failure,
+        failureReason: result.failure.name,
+      );
 
       // Convert server error codes to localized messages
       final errorMsg = _getLocalizedRegistrationError(result);
@@ -375,6 +404,12 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
       );
       if (pending?.attemptId == null) return;
 
+      _analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.email,
+        flow: AuthAnalyticsFlow.signUp,
+        outcome: AuthAnalyticsOutcome.verificationRequired,
+      );
+
       // Emit email verification state
       emitIfOpen(
         DivineAuthEmailVerification(
@@ -403,6 +438,9 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
     required (String, EmailConfirmation)? confirmation,
     bool newlyRegistered = false,
   }) async {
+    final flow = newlyRegistered
+        ? AuthAnalyticsFlow.signUp
+        : AuthAnalyticsFlow.signIn;
     try {
       Log.info(
         'Exchanging code for tokens',
@@ -439,6 +477,12 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         name: 'DivineAuthCubit',
         category: LogCategory.auth,
       );
+      _analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.email,
+        flow: flow,
+        outcome: AuthAnalyticsOutcome.success,
+        newlyRegistered: newlyRegistered,
+      );
 
       // Same close-mid-flight race as skipWithAnonymousAccount: the sign-in
       // above flips AuthService to `authenticated` before returning, which
@@ -446,6 +490,12 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
       emitIfOpen(const DivineAuthSuccess());
     } on UserDataCleanupException catch (error, stackTrace) {
       addError(error, stackTrace);
+      _analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.email,
+        flow: flow,
+        outcome: AuthAnalyticsOutcome.failure,
+        failureReason: SignInFailureReason.accountCleanupFailed.name,
+      );
       final current = state;
       if (current is DivineAuthFormState) {
         emitIfOpen(
@@ -461,6 +511,12 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         name: 'DivineAuthCubit',
         category: LogCategory.auth,
       );
+      _analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.email,
+        flow: flow,
+        outcome: AuthAnalyticsOutcome.failure,
+        failureReason: 'oauth_exchange_failed',
+      );
       // OAuth token exchange — matrix-NO (Auth/session + API/domain).
       addError(e, stackTrace);
 
@@ -475,6 +531,12 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         'Error exchanging code: $e',
         name: 'DivineAuthCubit',
         category: LogCategory.auth,
+      );
+      _analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.email,
+        flow: flow,
+        outcome: AuthAnalyticsOutcome.failure,
+        failureReason: 'exchange_unexpected',
       );
       // Anything not Invite/OAuth — storage, signing, identity, network.
       // Matrix-NO; YES-narrowing deferred per #4592.
@@ -533,6 +595,10 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
     if (current is! DivineAuthFormState) return;
     if (current.isSubmitting || current.isSkipping) return;
 
+    _analyticsTracker.recordStarted(
+      method: AuthAnalyticsMethod.anonymous,
+      flow: AuthAnalyticsFlow.signUp,
+    );
     emit(
       current.copyWith(
         isSkipping: true,
@@ -549,6 +615,12 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         name: 'DivineAuthCubit',
         category: LogCategory.auth,
       );
+      _analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.anonymous,
+        flow: AuthAnalyticsFlow.signUp,
+        outcome: AuthAnalyticsOutcome.success,
+        newlyRegistered: true,
+      );
 
       // Account creation flips AuthService to `authenticated` before it
       // returns, which reroutes off the create-account screen and closes
@@ -557,6 +629,12 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
       emitIfOpen(const DivineAuthSuccess());
     } on UserDataCleanupException catch (error, stackTrace) {
       addError(error, stackTrace);
+      _analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.anonymous,
+        flow: AuthAnalyticsFlow.signUp,
+        outcome: AuthAnalyticsOutcome.failure,
+        failureReason: SignInFailureReason.accountCleanupFailed.name,
+      );
       final currentState = state;
       if (currentState is DivineAuthFormState) {
         emitIfOpen(
@@ -571,6 +649,12 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         'Anonymous account creation failed: $e',
         name: 'DivineAuthCubit',
         category: LogCategory.auth,
+      );
+      _analyticsTracker.recordCompleted(
+        method: AuthAnalyticsMethod.anonymous,
+        flow: AuthAnalyticsFlow.signUp,
+        outcome: AuthAnalyticsOutcome.failure,
+        failureReason: 'anonymous_creation_failed',
       );
       // Key generation, storage, identity creation — matrix-NO
       // (Network/IO + signer). YES-narrowing deferred per #4592.

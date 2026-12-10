@@ -3,11 +3,13 @@
 
 import 'dart:async';
 
+import 'package:analytics/analytics.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -26,6 +28,31 @@ class _MockPendingAuthAttempt extends Mock implements PendingAuthAttempt {}
 class _FakeMailboxChallenge extends Fake implements SocialMailboxChallenge {
   @override
   SocialProvider get provider => SocialProvider.google;
+}
+
+class _RecordingAnalyticsSink implements AnalyticsEventSink {
+  final List<Map<String, Object>> events = [];
+
+  @override
+  Future<void> logEvent({
+    required String name,
+    required Map<String, Object> parameters,
+  }) async {
+    events.add({
+      'name': name,
+      'parameters': Map<String, Object>.from(parameters),
+    });
+  }
+
+  @override
+  Future<void> logScreenView({
+    required String screenName,
+    String? screenClass,
+    Map<String, Object>? parameters,
+  }) async {}
+
+  @override
+  Future<void> setUserId(String? userId) async {}
 }
 
 void main() {
@@ -888,6 +915,130 @@ void main() {
 
       test('describes the paused sign-in by its provider only', () {
         expect(step.toString(), 'SocialMailboxStep(google)');
+      });
+    });
+
+    group('auth analytics', () {
+      test('records started and success with newly_registered flag', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => repository.signIn(
+            SocialProvider.google,
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).thenAnswer(
+          (_) async => const SocialSignInResult(session, created: true),
+        );
+        final cubit = SocialSignInCubit(
+          repository: repository,
+          authService: authService,
+          displayOrder: const [SocialProvider.google],
+          analyticsTracker: AuthAnalyticsTracker(analytics: sink),
+        );
+        addTearDown(cubit.close);
+
+        await cubit.signIn(SocialProvider.google);
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'google', 'flow': 'social'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'google',
+              'flow': 'social',
+              'outcome': 'success',
+              'newly_registered': 1,
+            },
+          },
+        ]);
+      });
+
+      test('records cancelled when provider sheet is dismissed', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => repository.signIn(
+            SocialProvider.apple,
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).thenThrow(
+          const SocialIdentityException(
+            SocialProvider.apple,
+            SocialIdentityFailure.cancelled,
+          ),
+        );
+        final cubit = SocialSignInCubit(
+          repository: repository,
+          authService: authService,
+          displayOrder: const [SocialProvider.apple],
+          analyticsTracker: AuthAnalyticsTracker(analytics: sink),
+        );
+        addTearDown(cubit.close);
+
+        await cubit.signIn(SocialProvider.apple);
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'apple', 'flow': 'social'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'apple',
+              'flow': 'social',
+              'outcome': 'cancelled',
+            },
+          },
+        ]);
+      });
+
+      test('records verification_required and failure reason', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => repository.signIn(
+            SocialProvider.google,
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).thenThrow(SocialMailboxCodeRequired(_FakeMailboxChallenge()));
+        final cubit = SocialSignInCubit(
+          repository: repository,
+          authService: authService,
+          displayOrder: const [SocialProvider.google],
+          analyticsTracker: AuthAnalyticsTracker(analytics: sink),
+        );
+        addTearDown(cubit.close);
+
+        await cubit.signIn(SocialProvider.google);
+        cubit.cancelMailboxCode();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'google', 'flow': 'social'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'google',
+              'flow': 'social',
+              'outcome': 'verification_required',
+            },
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'google',
+              'flow': 'social',
+              'outcome': 'cancelled',
+            },
+          },
+        ]);
       });
     });
   });

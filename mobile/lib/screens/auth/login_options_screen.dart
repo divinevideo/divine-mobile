@@ -18,6 +18,8 @@ import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_result.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/email_confirmation_providers.dart';
 import 'package:openvine/router/route_paths.dart';
@@ -69,6 +71,7 @@ class LoginOptionsScreen extends ConsumerWidget {
             pendingVerificationService: pendingVerificationService,
             validationMessages: AuthValidationMessages.fromL10n(l10n),
             emailConfirmationRepository: emailConfirmationRepository,
+            analyticsTracker: ref.watch(authAnalyticsTrackerProvider),
           )..initialize(
             isSignIn: true,
             initialEmail: initialEmail,
@@ -268,10 +271,31 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
   }
 
   Future<void> _connectWithNip07() async {
+    final analyticsTracker = ref.read(authAnalyticsTrackerProvider);
+    analyticsTracker.recordStarted(
+      method: AuthAnalyticsMethod.nostrNip07,
+      flow: AuthAnalyticsFlow.signIn,
+    );
     setState(() => _isConnectingNip07 = true);
     try {
       final authService = ref.read(authServiceProvider);
       final result = await authService.connectWithNip07();
+
+      if (result.success) {
+        analyticsTracker.recordCompleted(
+          method: AuthAnalyticsMethod.nostrNip07,
+          flow: AuthAnalyticsFlow.signIn,
+          outcome: AuthAnalyticsOutcome.success,
+          newlyRegistered: false,
+        );
+      } else {
+        analyticsTracker.recordCompleted(
+          method: AuthAnalyticsMethod.nostrNip07,
+          flow: AuthAnalyticsFlow.signIn,
+          outcome: AuthAnalyticsOutcome.failure,
+          failureReason: result.failureReason?.name ?? 'nip07_failed',
+        );
+      }
 
       if (!mounted) return;
 
@@ -299,6 +323,11 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
   }
 
   Future<void> _connectWithAmber() async {
+    final analyticsTracker = ref.read(authAnalyticsTrackerProvider);
+    analyticsTracker.recordStarted(
+      method: AuthAnalyticsMethod.nostrAmber,
+      flow: AuthAnalyticsFlow.signIn,
+    );
     // Locks the screen from the tap, so a provider sign-in cannot start while
     // the install check runs and then be retired by Amber's own sign-in.
     setState(() => _isConnectingAmber = true);
@@ -307,6 +336,12 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
       final isInstalled =
           await AndroidPlugin.existAndroidNostrSigner() ?? false;
       if (!isInstalled) {
+        analyticsTracker.recordCompleted(
+          method: AuthAnalyticsMethod.nostrAmber,
+          flow: AuthAnalyticsFlow.signIn,
+          outcome: AuthAnalyticsOutcome.failure,
+          failureReason: 'amber_not_installed',
+        );
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -319,6 +354,22 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
 
       final authService = ref.read(authServiceProvider);
       final result = await authService.connectWithAmber();
+
+      if (result.success) {
+        analyticsTracker.recordCompleted(
+          method: AuthAnalyticsMethod.nostrAmber,
+          flow: AuthAnalyticsFlow.signIn,
+          outcome: AuthAnalyticsOutcome.success,
+          newlyRegistered: false,
+        );
+      } else {
+        analyticsTracker.recordCompleted(
+          method: AuthAnalyticsMethod.nostrAmber,
+          flow: AuthAnalyticsFlow.signIn,
+          outcome: AuthAnalyticsOutcome.failure,
+          failureReason: result.failureReason?.name ?? 'amber_failed',
+        );
+      }
 
       if (!mounted) return;
 

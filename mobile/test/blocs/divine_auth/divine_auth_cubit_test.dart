@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:analytics/analytics.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -13,6 +14,7 @@ import 'package:http/testing.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/repositories/email_confirmation_repository.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/classics_warmup.dart';
@@ -36,6 +38,31 @@ class _MockPendingVerificationService extends Mock
 class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
 
 class _FakeKeycastSession extends Fake implements KeycastSession {}
+
+class _RecordingAnalyticsSink implements AnalyticsEventSink {
+  final List<Map<String, Object>> events = [];
+
+  @override
+  Future<void> logEvent({
+    required String name,
+    required Map<String, Object> parameters,
+  }) async {
+    events.add({
+      'name': name,
+      'parameters': Map<String, Object>.from(parameters),
+    });
+  }
+
+  @override
+  Future<void> logScreenView({
+    required String screenName,
+    String? screenClass,
+    Map<String, Object>? parameters,
+  }) async {}
+
+  @override
+  Future<void> setUserId(String? userId) async {}
+}
 
 /// Captures errors routed through [Bloc.observer] so a test can assert that a
 /// flow reported none.
@@ -95,6 +122,7 @@ void main() {
       EmailConfirmationRepository? emailConfirmationRepository,
       SharedPreferences? sharedPreferences,
       PendingVerificationService? pendingVerificationService,
+      AuthAnalyticsTracker analyticsTracker = const AuthAnalyticsTracker.noop(),
     }) {
       return DivineAuthCubit(
         oauthClient: oauthClient ?? mockOAuth,
@@ -105,6 +133,7 @@ void main() {
         sharedPreferences: sharedPreferences,
         appVersion: appVersion,
         validationMessages: AuthValidationMessages.englishDefaults,
+        analyticsTracker: analyticsTracker,
       );
     }
 
@@ -2672,6 +2701,158 @@ void main() {
           verifier: testVerifier,
         );
         expect(a, equals(b));
+      });
+    });
+
+    group('auth analytics', () {
+      test('records email sign-in started and failure reason', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockOAuth.headlessLogin(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessLoginResult.error(
+              'Network error',
+              code: 'network_error',
+            ),
+            testVerifier,
+          ),
+        );
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(analytics: sink),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize(isSignIn: true)
+          ..updateEmail(testEmail)
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'email', 'flow': 'sign_in'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'email',
+              'flow': 'sign_in',
+              'outcome': 'failure',
+              'failure_reason': 'network',
+            },
+          },
+        ]);
+      });
+
+      test(
+        'records email sign-up started and verification_required',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          when(
+            () => mockOAuth.headlessRegister(
+              email: testEmail,
+              password: testPassword,
+              scope: any(named: 'scope'),
+              marketingConsent: any(named: 'marketingConsent'),
+              appVersion: any(named: 'appVersion'),
+              instantAccess: any(named: 'instantAccess'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              HeadlessRegisterResult(
+                success: true,
+                pubkey: '',
+                deviceCode: testDeviceCode,
+                verificationRequired: true,
+              ),
+              testVerifier,
+            ),
+          );
+          when(
+            () => mockPendingVerification.save(
+              deviceCode: any(named: 'deviceCode'),
+              verifier: any(named: 'verifier'),
+              email: any(named: 'email'),
+              isCurrentActivation: any(named: 'isCurrentActivation'),
+            ),
+          ).thenAnswer(
+            (_) async => PendingVerification(
+              attemptId: 'attempt-1',
+              deviceCode: testDeviceCode,
+              verifier: testVerifier,
+              email: testEmail,
+              createdAt: DateTime(2026),
+            ),
+          );
+
+          final cubit = buildCubit(
+            analyticsTracker: AuthAnalyticsTracker(analytics: sink),
+          );
+          addTearDown(cubit.close);
+          cubit
+            ..initialize()
+            ..updateEmail(testEmail)
+            ..updatePassword(testPassword);
+
+          await cubit.submit();
+          await pumpEventQueue();
+
+          expect(sink.events, [
+            {
+              'name': 'auth_method_started',
+              'parameters': {'method': 'email', 'flow': 'sign_up'},
+            },
+            {
+              'name': 'auth_method_completed',
+              'parameters': {
+                'method': 'email',
+                'flow': 'sign_up',
+                'outcome': 'verification_required',
+              },
+            },
+          ]);
+        },
+      );
+
+      test('records anonymous sign-up started and success', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockAuthService.createAnonymousAccount(),
+        ).thenAnswer((_) async {});
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(analytics: sink),
+        );
+        addTearDown(cubit.close);
+        cubit.initialize();
+
+        await cubit.skipWithAnonymousAccount();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'anonymous', 'flow': 'sign_up'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'anonymous',
+              'flow': 'sign_up',
+              'outcome': 'success',
+              'newly_registered': 1,
+            },
+          },
+        ]);
       });
     });
   });

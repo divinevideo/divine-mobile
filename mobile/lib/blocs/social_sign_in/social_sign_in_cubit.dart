@@ -5,6 +5,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -38,9 +39,11 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     required SocialSignInRepository repository,
     required AuthService authService,
     required List<SocialProvider> displayOrder,
+    AuthAnalyticsTracker analyticsTracker = const AuthAnalyticsTracker.noop(),
   }) : _repository = repository,
        _authService = authService,
        _displayOrder = displayOrder,
+       _analyticsTracker = analyticsTracker,
        super(
          SocialSignInState(
            availableProviders: _offeredBy(repository, displayOrder),
@@ -74,6 +77,13 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   final List<SocialProvider> _displayOrder;
   final SocialSignInRepository _repository;
   final AuthService _authService;
+  final AuthAnalyticsTracker _analyticsTracker;
+
+  static AuthAnalyticsMethod _methodFor(SocialProvider provider) =>
+      switch (provider) {
+        SocialProvider.google => AuthAnalyticsMethod.google,
+        SocialProvider.apple => AuthAnalyticsMethod.apple,
+      };
 
   /// Digits in the code Keycast emails.
   static const mailboxCodeLength = 6;
@@ -92,6 +102,10 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
 
   Future<void> signIn(SocialProvider provider) async {
     if (state.isBusy || !state.availableProviders.contains(provider)) return;
+    _analyticsTracker.recordStarted(
+      method: _methodFor(provider),
+      flow: AuthAnalyticsFlow.social,
+    );
     emit(
       state.copyWith(
         status: SocialSignInStatus.inProgress,
@@ -117,6 +131,11 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       } on SocialMailboxCodeRequired catch (e) {
         // A newer auth action during the request makes the code useless.
         _ensureCurrent(attempt);
+        _analyticsTracker.recordCompleted(
+          method: _methodFor(provider),
+          flow: AuthAnalyticsFlow.social,
+          outcome: AuthAnalyticsOutcome.verificationRequired,
+        );
         emitIfOpen(
           state.copyWith(
             status: SocialSignInStatus.awaitingMailboxCode,
@@ -205,6 +224,14 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   /// including the answer to a code still being checked.
   void cancelMailboxCode() {
     if (!state.needsMailboxCode) return;
+    final provider = state.mailboxStep?.challenge.provider;
+    if (provider != null) {
+      _analyticsTracker.recordCompleted(
+        method: _methodFor(provider),
+        flow: AuthAnalyticsFlow.social,
+        outcome: AuthAnalyticsOutcome.cancelled,
+      );
+    }
     emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
   }
 
@@ -236,6 +263,12 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       _fail(provider, SocialSignInFailureReason.failed, 'not authenticated');
       return;
     }
+    _analyticsTracker.recordCompleted(
+      method: _methodFor(provider),
+      flow: AuthAnalyticsFlow.social,
+      outcome: AuthAnalyticsOutcome.success,
+      newlyRegistered: result.created,
+    );
     emitIfOpen(state.copyWith(status: SocialSignInStatus.signedIn));
   }
 
@@ -255,6 +288,11 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
             'Sign in with ${provider.name}: cancelled',
             name: 'SocialSignInCubit',
             category: LogCategory.auth,
+          );
+          _analyticsTracker.recordCompleted(
+            method: _methodFor(provider),
+            flow: AuthAnalyticsFlow.social,
+            outcome: AuthAnalyticsOutcome.cancelled,
           );
           emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
         case SocialIdentityFailure.unavailable:
@@ -294,6 +332,12 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       '(${_describe(cause)})',
       name: 'SocialSignInCubit',
       category: LogCategory.auth,
+    );
+    _analyticsTracker.recordCompleted(
+      method: _methodFor(provider),
+      flow: AuthAnalyticsFlow.social,
+      outcome: AuthAnalyticsOutcome.failure,
+      failureReason: reason.name,
     );
     emitIfOpen(
       state.copyWith(status: SocialSignInStatus.failed, failureReason: reason),

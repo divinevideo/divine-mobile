@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/features/consumption_analytics/consumption_analytics_tracker.dart';
 import 'package:openvine/features/creation_analytics/creation_analytics_tracker.dart';
 import 'package:openvine/generated/product_analytics.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -121,6 +122,14 @@ final notificationAnalyticsTrackerProvider =
 
 final creationAnalyticsTrackerProvider = Provider<CreationAnalyticsTracker>(
   (ref) => CreationAnalyticsTracker(
+    analytics: ref.watch(analyticsEventSinkProvider),
+  ),
+);
+
+/// Measures auth method starts and outcomes through the existing Firebase
+/// analytics sink and consent gate.
+final authAnalyticsTrackerProvider = Provider<AuthAnalyticsTracker>(
+  (ref) => AuthAnalyticsTracker(
     analytics: ref.watch(analyticsEventSinkProvider),
   ),
 );
