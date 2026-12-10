@@ -995,6 +995,26 @@ void main() {
         expect(dao.rows[owner], {first: null, second: 100});
       });
 
+      test('keeps the stored followers the REST list lacks', () async {
+        dao.rows[owner] = {second: 100};
+        final results = <CacheResult<FollowersSnapshot>>[];
+        final done = repository
+            .watchMyFollowersCached()
+            .listen(results.add)
+            .asFuture<void>();
+        await pumpEventQueue();
+        expect(results, hasLength(2));
+        expect(results.first.isLive, isFalse);
+        expect(results.first.data.pubkeys, [second]);
+        expect(results.last.isLive, isTrue);
+        expect(results.last.data.pubkeys, [first, second]);
+
+        indexersAnswer.complete();
+        await done;
+
+        expect(results.last.data.pubkeys, [second, first]);
+      });
+
       test('stores what the indexers add after the listener left', () async {
         final early = await repository.watchMyFollowersCached().first;
         expect(early.data.pubkeys, [first]);

@@ -46,6 +46,18 @@ typedef _OrderedFollowers = ({
 
 typedef _CachedFollowerStats = ({FollowerStats stats, DateTime cachedAt});
 
+/// Receives the REST followers while the relay sources are still answering.
+///
+/// [relaysStillAnswering] tells whether showing them is still worth it: it
+/// turns false once every relay source has answered, for example while the
+/// callback waited for the follower count, and the merge is then moments
+/// away.
+typedef _EarlyFollowersCallback =
+    Future<void> Function(
+      _OrderedFollowers partial,
+      bool Function() relaysStillAnswering,
+    );
+
 typedef _FollowerCountObservation = ({
   int count,
   bool isComplete,
@@ -842,7 +854,7 @@ class FollowRepository {
   ///
   /// [onPartial] is passed on to [_fetchOrderedFollowers].
   Future<({List<String> pubkeys, int datedCount})> _fetchMyFollowers({
-    Future<void> Function(_OrderedFollowers partial)? onPartial,
+    _EarlyFollowersCallback? onPartial,
   }) async {
     final pubkey = _nostrClient.publicKey;
     if (pubkey.isEmpty) return (pubkeys: <String>[], datedCount: 0);
@@ -1078,13 +1090,12 @@ class FollowRepository {
         final countFuture = getFollowerCount(pubkey);
         final followers = await _fetchOrderedFollowers(
           pubkey,
-          onPartial: (partial) async => emit(
-            _followersSnapshot(
-              partial.pubkeys,
-              partial.datedCount,
-              await countFuture,
-            ),
-          ),
+          onPartial: (partial, relaysStillAnswering) async {
+            final count = await countFuture;
+            if (relaysStillAnswering()) {
+              emit(_earlyFollowersSnapshot(partial, count));
+            }
+          },
         );
         emit(
           _followersSnapshot(
@@ -1112,6 +1123,71 @@ class FollowRepository {
     count: count,
     datedCount: datedCount,
   );
+
+  /// The follower lists built from the REST followers alone.
+  ///
+  /// Keyed by identity: an early list and the merge can be equal.
+  static final _earlySnapshots = Expando<bool>('early follower list');
+
+  /// A follower list built from the REST followers alone, marked so that it
+  /// is neither cached nor allowed to drop followers already on screen.
+  static FollowersSnapshot _earlyFollowersSnapshot(
+    _OrderedFollowers partial,
+    int count,
+  ) {
+    final snapshot = _followersSnapshot(
+      partial.pubkeys,
+      partial.datedCount,
+      count,
+    );
+    _earlySnapshots[snapshot] = true;
+    return snapshot;
+  }
+
+  static bool _isEarly(FollowersSnapshot snapshot) =>
+      _earlySnapshots[snapshot] ?? false;
+
+  /// The cache payload for a follower list.
+  ///
+  /// An early list is not cached: when its listener leaves before the relays
+  /// answer, the merge is never written, and a cached early list would be
+  /// served as fresh, without the followers only the relays know, until it
+  /// expires. An empty payload tells [CacheSync] to skip the write.
+  static String _followersPayload(FollowersSnapshot snapshot) =>
+      _isEarly(snapshot) ? '' : snapshot.toJson();
+
+  /// Keeps an early list from dropping followers already on screen.
+  ///
+  /// A cached list holds the followers the relays found last time, and the
+  /// REST followers alone often lack some of them. Replacing it with the
+  /// early list would remove those rows until the merge arrives, so the early
+  /// list keeps them after its own followers. The merge replaces both.
+  /// [shown] is a list the caller already emitted.
+  static Stream<CacheResult<FollowersSnapshot>> _keepingShownFollowers(
+    Stream<CacheResult<FollowersSnapshot>> results, {
+    FollowersSnapshot? shown,
+  }) {
+    var onScreen = shown;
+    return results.map((result) {
+      final snapshot = result.data;
+      final kept = onScreen;
+      if (result.isLive && _isEarly(snapshot) && kept != null) {
+        final listed = snapshot.pubkeys.toSet();
+        return CacheResult.live(
+          FollowersSnapshot(
+            pubkeys: List.unmodifiable([
+              ...snapshot.pubkeys,
+              ...kept.pubkeys.where((pubkey) => !listed.contains(pubkey)),
+            ]),
+            count: snapshot.count,
+            datedCount: snapshot.datedCount,
+          ),
+        );
+      }
+      onScreen = snapshot;
+      return result;
+    });
+  }
 
   /// A stream fed by [produce], which ends when [produce] completes.
   ///
@@ -1189,13 +1265,12 @@ class FollowRepository {
   ) async {
     final countFuture = getMyFollowerCount();
     final followers = await _fetchMyFollowers(
-      onPartial: (partial) async => emit(
-        _followersSnapshot(
-          partial.pubkeys,
-          partial.datedCount,
-          await countFuture,
-        ),
-      ),
+      onPartial: (partial, relaysStillAnswering) async {
+        final count = await countFuture;
+        if (relaysStillAnswering()) {
+          emit(_earlyFollowersSnapshot(partial, count));
+        }
+      },
     );
     final count = await countFuture;
     // The list caches are updated by _fetchMyFollowers/getMyFollowerCount;
@@ -1305,6 +1380,7 @@ class FollowRepository {
     final owner = await _nostrClient.resolvePublicKey();
     if (owner == null) throw const _OwnerUnavailableException();
     var deliveredDurable = false;
+    FollowersSnapshot? durable;
     final dao = _myFollowersDao;
     if (dao != null) {
       try {
@@ -1320,13 +1396,12 @@ class FollowRepository {
               persisted?.followers ??
               0;
           deliveredDurable = true;
-          yield CacheResult.cached(
-            FollowersSnapshot(
-              pubkeys: List.unmodifiable(_cachedMyFollowersPubkeys),
-              count: count,
-              datedCount: _cachedMyFollowersDatedCount,
-            ),
+          durable = FollowersSnapshot(
+            pubkeys: List.unmodifiable(_cachedMyFollowersPubkeys),
+            count: count,
+            datedCount: _cachedMyFollowersDatedCount,
           );
+          yield CacheResult.cached(durable);
         }
       } catch (error) {
         Log.warning(
@@ -1340,15 +1415,18 @@ class FollowRepository {
     // `yield*`, not `await for`: a cancelled subscription stops an async*
     // body only at a yield, so an `await for` would keep waiting on the fetch
     // and fail the listener's cancel future with the fetch's late error.
-    yield* CacheSync.watchStream<FollowersSnapshot>(
-          key: _myFollowersCacheKey(owner),
-          source: watchMyFollowersSnapshots,
-          fromJson: FollowersSnapshot.fromJson,
-          toJson: (s) => s.toJson(),
-          ttl: _profileListCacheTtl,
-        )
-        .takeWhile((_) => !_isDisposed && owner == _nostrClient.publicKey)
-        .where((result) => result.isLive || !deliveredDurable);
+    yield* _keepingShownFollowers(
+      CacheSync.watchStream<FollowersSnapshot>(
+            key: _myFollowersCacheKey(owner),
+            source: watchMyFollowersSnapshots,
+            fromJson: FollowersSnapshot.fromJson,
+            toJson: _followersPayload,
+            ttl: _profileListCacheTtl,
+          )
+          .takeWhile((_) => !_isDisposed && owner == _nostrClient.publicKey)
+          .where((result) => result.isLive || !deliveredDurable),
+      shown: durable,
+    );
   }
 
   /// Cache-backed refresh of the current user's repository-owned follows.
@@ -1423,21 +1501,24 @@ class FollowRepository {
   /// Cache-backed stream of another user's followers.
   ///
   /// Serves [watchFollowersSnapshots] under [CacheSync.watchStream]: each
-  /// network result, the early one included, is cached and live.
+  /// network result is live, and the merge is cached; the early REST list is
+  /// not, and it keeps the cached followers it would otherwise drop.
   /// When [forceRefresh] is true, bypasses the cache and fetches live.
   Stream<CacheResult<FollowersSnapshot>> watchOthersFollowersCached(
     String pubkey, {
     bool forceRefresh = false,
   }) {
-    return CacheSync.watchStream<FollowersSnapshot>(
-      key: _othersFollowersCacheKey(pubkey),
-      source: () => watchFollowersSnapshots(pubkey),
-      fromJson: FollowersSnapshot.fromJson,
-      toJson: (s) => s.toJson(),
-      ttl: _profileListCacheTtl,
-      policy: forceRefresh
-          ? CacheFetchPolicy.networkOnly
-          : CacheFetchPolicy.cacheFirst,
+    return _keepingShownFollowers(
+      CacheSync.watchStream<FollowersSnapshot>(
+        key: _othersFollowersCacheKey(pubkey),
+        source: () => watchFollowersSnapshots(pubkey),
+        fromJson: FollowersSnapshot.fromJson,
+        toJson: _followersPayload,
+        ttl: _profileListCacheTtl,
+        policy: forceRefresh
+            ? CacheFetchPolicy.networkOnly
+            : CacheFetchPolicy.cacheFirst,
+      ),
     );
   }
 
@@ -2208,7 +2289,7 @@ class FollowRepository {
   /// still answering; see [_reportRestFollowers].
   Future<_OrderedFollowers> _fetchOrderedFollowers(
     String pubkey, {
-    Future<void> Function(_OrderedFollowers partial)? onPartial,
+    _EarlyFollowersCallback? onPartial,
   }) async {
     if (pubkey.isEmpty) {
       return (
@@ -2291,7 +2372,7 @@ class FollowRepository {
   Future<void> _reportRestFollowers(
     String pubkey,
     List<Future<_FollowerSourceResult>> sources,
-    Future<void> Function(_OrderedFollowers partial) onPartial,
+    _EarlyFollowersCallback onPartial,
   ) async {
     var relaySourcesAnswered = 0;
     for (final source in sources.skip(1)) {
@@ -2310,12 +2391,15 @@ class FollowRepository {
       name: 'FollowRepository',
       category: LogCategory.system,
     );
-    await onPartial((
-      pubkeys: pubkeys,
-      datedCount: pubkeys.length,
-      refs: rest.refs,
-      anySourceFailed: true,
-    ));
+    await onPartial(
+      (
+        pubkeys: pubkeys,
+        datedCount: pubkeys.length,
+        refs: rest.refs,
+        anySourceFailed: true,
+      ),
+      () => relaySourcesAnswered < sources.length - 1,
+    );
   }
 
   /// How far ahead of now a contact list's `created_at` may sit and still be

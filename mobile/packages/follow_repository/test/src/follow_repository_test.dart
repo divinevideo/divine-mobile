@@ -7393,6 +7393,123 @@ void main() {
               ]);
             },
           );
+
+          test(
+            'does not cache the REST followers when the list closes before '
+            'the relays answer',
+            () async {
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer(
+                (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+              );
+              final early = <CacheResult<FollowersSnapshot>>[];
+              final subscription = repository
+                  .watchOthersFollowersCached(testTargetPubkey)
+                  .listen(early.add);
+              await pumpEventQueue();
+              expect(early.single.data.pubkeys, [followerPubkey1]);
+              await subscription.cancel();
+
+              final results = await collect((results) async {
+                await pumpEventQueue();
+                // Nothing fresh was cached, so the list is read again.
+                expect(results.single.isLive, isTrue);
+                indexersAnswer.complete();
+              });
+
+              expect(results.every((result) => result.isLive), isTrue);
+              expect(results.last.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
+
+          test(
+            'keeps the cached followers the REST list lacks until the relays '
+            'answer',
+            () async {
+              await CacheSync.write<FollowersSnapshot>(
+                key: '$testTargetPubkey:others_followers',
+                value: const FollowersSnapshot(
+                  pubkeys: [followerPubkey2, followerPubkey1],
+                  count: 2,
+                  datedCount: 1,
+                ),
+                toJson: (snapshot) => snapshot.toJson(),
+                // Expired, so the list is read again.
+                ttl: const Duration(seconds: -1),
+              );
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer(
+                (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+              );
+
+              final results = await collect((results) async {
+                await pumpEventQueue();
+                expect(results, hasLength(2));
+                expect(results.first.isLive, isFalse);
+                expect(results.last.isLive, isTrue);
+                expect(results.last.data.pubkeys, [
+                  followerPubkey1,
+                  followerPubkey2,
+                ]);
+                expect(results.last.data.datedCount, 1);
+                indexersAnswer.complete();
+              });
+
+              expect(results, hasLength(3));
+              expect(results.last.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
+
+          test(
+            'skips the REST followers when the relays answer while the count '
+            'is still loading',
+            () async {
+              final countAnswer = Completer<SocialCounts>();
+              when(
+                () => api.getSocialCounts(testTargetPubkey),
+              ).thenAnswer((_) => countAnswer.future);
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer(
+                (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+              );
+
+              final results = await collect((results) async {
+                indexersAnswer.complete();
+                await pumpEventQueue();
+                expect(results, isEmpty);
+                countAnswer.complete(
+                  const SocialCounts(
+                    pubkey: testTargetPubkey,
+                    followerCount: 2,
+                    followingCount: 3,
+                  ),
+                );
+              });
+
+              expect(results.single.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
         });
 
         test('stops waiting when an indexer closes the request', () async {
