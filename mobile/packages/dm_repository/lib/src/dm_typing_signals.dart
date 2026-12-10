@@ -11,8 +11,9 @@ const String dmSignalsTypingValue = 'typing';
 /// Rumor kind of an ephemeral typing signal.
 const int dmTypingRumorKind = 23311;
 
-/// How far in the past an accepted typing signal may be dated.
-const Duration dmTypingMaxAge = Duration(seconds: 300);
+/// How far in the past an accepted typing signal may be dated: one minute,
+/// so a signal never shows "Typing…" long after the peer stopped.
+const Duration dmTypingMaxAge = Duration(seconds: 60);
 
 /// How far in the future an accepted typing signal may be dated.
 const Duration dmTypingMaxFutureSkew = Duration(seconds: 60);

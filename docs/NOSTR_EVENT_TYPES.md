@@ -385,7 +385,7 @@ their own part of one split-screen video
     seal's key
   - the rumor is kind 23311 and its author is the open chat's peer
   - the rumor's `p` tags are exactly one, naming the account
-  - the rumor's `created_at` is at most 300 seconds old and at most 60 seconds
+  - the rumor's `created_at` is at most 60 seconds old and at most 60 seconds
     ahead of now
   - it is newer than the last signal accepted from that peer, and newer than
     the peer's newest message in the chat

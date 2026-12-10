@@ -56,7 +56,7 @@ void main() {
       expect(dmSignalsTagName, equals('signals'));
       expect(dmSignalsTypingValue, equals('typing'));
       expect(dmTypingRumorKind, equals(23311));
-      expect(dmTypingMaxAge, equals(const Duration(seconds: 300)));
+      expect(dmTypingMaxAge, equals(const Duration(seconds: 60)));
       expect(dmTypingMaxFutureSkew, equals(const Duration(seconds: 60)));
       expect(dmTypingIndicatorDuration, equals(const Duration(seconds: 30)));
     });
@@ -253,6 +253,17 @@ void main() {
     });
 
     group('age', () {
+      test('accepts a signal 50 seconds old', () {
+        expect(_reject(_rumor(createdAt: _now - 50)), isNull);
+      });
+
+      test('rejects a signal 90 seconds old', () {
+        expect(
+          _reject(_rumor(createdAt: _now - 90)),
+          equals(TypingSignalRejection.tooOld),
+        );
+      });
+
       test('accepts exactly the maximum age', () {
         expect(
           _reject(_rumor(createdAt: _now - dmTypingMaxAge.inSeconds)),

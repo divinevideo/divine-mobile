@@ -638,8 +638,8 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           );
         });
 
-        test('a signal older than five minutes', () {
-          return expectRejected((now) => _wrap(createdAt: now - 400));
+        test('a signal older than a minute', () {
+          return expectRejected((now) => _wrap(createdAt: now - 90));
         });
 
         test('a rumor dated two days back in a fresh wrap', () {
@@ -960,7 +960,7 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
       test('opens three wraps at once, then one more every two '
           'seconds', () async {
         final received = await listen();
-        final base = now - 60;
+        final base = now - 30;
         for (var i = 0; i < dmTypingDecryptBurst; i++) {
           await deliverShown(received, base + i);
         }
@@ -987,17 +987,17 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
         final received = await listen();
         final start = now;
         for (var i = 0; i < dmTypingDecryptBurst; i++) {
-          await deliverShown(received, start - 60 + i);
+          await deliverShown(received, start - 30 + i);
         }
 
         now = start - 10 + dmTypingDecryptRefill.inSeconds;
-        final early = await _wrap(createdAt: start - 50);
+        final early = await _wrap(createdAt: start - 25);
         await deliver(early);
         expect(signer.timesOpened(early), equals(0));
 
         // Two seconds after the clock went back, one more wrap is opened.
         now += dmTypingDecryptRefill.inSeconds;
-        await deliverShown(received, start - 40);
+        await deliverShown(received, start - 20);
       });
 
       test('opens a wrap delivered again only once, and the repeats spend '
