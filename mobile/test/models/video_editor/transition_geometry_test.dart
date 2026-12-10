@@ -988,6 +988,20 @@ void main() {
           isNot(TransitionTimelineMap.fromClips(clips)),
         );
       });
+
+      test('shows a flash past 6.3 s that comes before the minute ends', () {
+        // Its blend starts at 6.8 s: past one video's cap, inside the minute.
+        final clips = [
+          clip('a', ms(7000), transition: flash),
+          clip('b', ms(2000)),
+        ];
+
+        expect(showsFlashTransition(clips), isFalse);
+        expect(
+          showsFlashTransition(clips, maxOutputDuration: minute),
+          isTrue,
+        );
+      });
     });
   });
 }
