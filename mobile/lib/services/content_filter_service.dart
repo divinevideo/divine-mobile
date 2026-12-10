@@ -397,11 +397,16 @@ class ContentFilterService extends ChangeNotifier {
   /// Returns the most restrictive match:
   /// hide > warn > show
   ///
-  /// Returns [ContentFilterPreference.show] if no labels match.
+  /// Labels that all name no category count as nudity
+  /// ([ContentLabel.namesNoCategory]), as in the feeds. Returns
+  /// [ContentFilterPreference.show] when no labels are given.
   ContentFilterPreference getPreferenceForLabels(List<String> labelValues) {
     var mostRestrictive = ContentFilterPreference.show;
+    final values = ContentLabel.namesNoCategory(labelValues)
+        ? [...labelValues, ContentLabel.nudity.value]
+        : labelValues;
 
-    for (final value in labelValues) {
+    for (final value in values) {
       final label = ContentLabel.fromValue(value);
       if (label == null) continue;
 

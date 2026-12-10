@@ -286,6 +286,48 @@ void main() {
       });
     });
 
+    group('creator warnings', () {
+      setUp(() => answerSeries([_series('story', 2)]));
+
+      void answerEpisodes(List<String> coverWarnings) =>
+          when(
+            () => videosRepository.getVideosForList(
+              any(),
+              includeFeedShape: false,
+            ),
+          ).thenAnswer(
+            (_) async => [
+              _episode('story-1').copyWith(contentWarningLabels: coverWarnings),
+              _episode('story-2'),
+            ],
+          );
+
+      testWidgets('shows the cover of an episode with no warning (control)', (
+        tester,
+      ) async {
+        answerEpisodes(const []);
+
+        await pumpShelf(tester);
+        await tester.pump();
+
+        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+      });
+
+      testWidgets(
+        'withholds a cover whose creator warning has a reason Divine has no '
+        'label for',
+        (tester) async {
+          answerEpisodes(const ['flashing images']);
+
+          await pumpShelf(tester);
+          await tester.pump();
+
+          expect(find.byType(SeriesShelfCard), findsOneWidget);
+          expect(find.byType(VideoThumbnailWidget), findsNothing);
+        },
+      );
+    });
+
     group('community warnings', () {
       late _MockCommunityContentLabelService communityLabels;
 

@@ -30,6 +30,7 @@ EffectiveContentFilterDecision resolveEffectiveContentFilterDecision({
   required ContentFilterService contentFilterService,
   required bool isOwner,
 }) {
+  final effective = applyUnrecognizedLabelFallback(sources);
   final warnLabels = <String>[];
   var preference = ContentFilterPreference.show;
 
@@ -58,10 +59,10 @@ EffectiveContentFilterDecision resolveEffectiveContentFilterDecision({
     }
   }
 
-  for (final value in sources.creator) {
+  for (final value in effective.creator) {
     consider(value, creatorApplied: true, warningsEnabled: true);
   }
-  for (final value in sources.trusted) {
+  for (final value in effective.trusted) {
     consider(value, creatorApplied: false, warningsEnabled: true);
   }
   for (final value in moderationLabels) {
@@ -69,6 +70,25 @@ EffectiveContentFilterDecision resolveEffectiveContentFilterDecision({
   }
 
   return (preference: preference, warnLabels: warnLabels);
+}
+
+/// Treats a video whose every creator and trusted warning label names no
+/// [ContentLabel] as nudity ([ContentLabel.namesNoCategory]).
+///
+/// The fallback follows whoever supplied the unrecognized labels, so a
+/// trusted labeler's label still hides the creator's own video. A reason-less
+/// warning is not unrecognized: it is [ContentLabel.other].
+EffectiveContentLabelSources applyUnrecognizedLabelFallback(
+  EffectiveContentLabelSources sources,
+) {
+  if (!ContentLabel.namesNoCategory([...sources.creator, ...sources.trusted])) {
+    return sources;
+  }
+  final nudity = ContentLabel.nudity.value;
+  return (
+    creator: [...sources.creator, if (sources.creator.isNotEmpty) nudity],
+    trusted: [...sources.trusted, if (sources.trusted.isNotEmpty) nudity],
+  );
 }
 
 /// Builds the effective moderation label set for a [VideoEvent].

@@ -2,7 +2,6 @@
 // ABOUTME: Bridges app-level ContentFilterService to repository-level filter.
 
 import 'package:models/models.dart';
-import 'package:openvine/models/content_label.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/effective_content_labels.dart';
 import 'package:openvine/services/moderation_label_service.dart';
@@ -98,22 +97,12 @@ EffectiveContentLabelSources _getContentLabelSources(
   VideoEvent video, {
   ModerationLabelService? moderationLabelService,
 }) {
-  final sources = resolveEffectiveContentLabelSources(
-    video,
-    moderationLabelService: moderationLabelService,
+  // The review list names the nudity fallback, so apply it here as well as in
+  // the decision.
+  return applyUnrecognizedLabelFallback(
+    resolveEffectiveContentLabelSources(
+      video,
+      moderationLabelService: moderationLabelService,
+    ),
   );
-  final labels = [...sources.creator, ...sources.trusted];
-
-  // If content-warning labels exist but none are recognized categories,
-  // treat as nudity (conservative default). The fallback follows whoever
-  // supplied the unrecognized labels, so a trusted labeler's label still hides
-  // the creator's own video.
-  if (labels.isNotEmpty &&
-      labels.every((l) => ContentLabel.fromValue(l) == null)) {
-    return (
-      creator: [...sources.creator, if (sources.creator.isNotEmpty) 'nudity'],
-      trusted: [...sources.trusted, if (sources.trusted.isNotEmpty) 'nudity'],
-    );
-  }
-  return sources;
 }

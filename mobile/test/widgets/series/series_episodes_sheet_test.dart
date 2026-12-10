@@ -43,6 +43,7 @@ VideoEvent _episode(
   String? title,
   String? thumbnailUrl,
   List<String> warnLabels = const [],
+  List<String> contentWarningLabels = const [],
 }) => VideoEvent(
   id: 'ep-$number-event',
   pubkey: _author,
@@ -57,6 +58,7 @@ VideoEvent _episode(
   rawTags: {'d': 'ep-$number'},
   originalLoops: loops,
   warnLabels: warnLabels,
+  contentWarningLabels: contentWarningLabels,
 );
 
 CuratedList _series(int episodes) => CuratedList(
@@ -228,6 +230,26 @@ void main() {
 
         expect(find.byType(VineCachedImage), findsOneWidget);
       });
+
+      testWidgets(
+        'withholds the thumbnail of an episode whose creator warning has a '
+        'reason Divine has no label for',
+        (tester) async {
+          await openSheet(
+            tester,
+            videos: [
+              _episode(1, thumbnailUrl: 'https://example.com/safe.jpg'),
+              _episode(
+                2,
+                thumbnailUrl: 'https://example.com/warned.jpg',
+                contentWarningLabels: const ['flashing images'],
+              ),
+            ],
+          );
+
+          expect(find.byType(VineCachedImage), findsOneWidget);
+        },
+      );
 
       testWidgets(
         'withholds thumbnails when a community warning arrives while open',

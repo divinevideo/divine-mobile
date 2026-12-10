@@ -1874,6 +1874,42 @@ void main() {
           video.id,
       ];
 
+      testWidgets(
+        'withholds the episode strip thumbnail of an episode whose creator '
+        'warning has a reason Divine has no label for',
+        (tester) async {
+          _usePhoneWindow(tester);
+          final warned = part(
+            2,
+          ).copyWith(contentWarningLabels: const ['flashing images']);
+          await tester.pumpWidget(
+            buildSubject(
+              videoIds: references,
+              videoEvents: [
+                _videoEvent(id: noteId),
+                part(1),
+                warned,
+                part(3),
+              ],
+              discoveredList: roadTrip(isSeries: true),
+              initialListIndex: 1,
+              extraOverrides: [
+                isFeatureEnabledProvider(
+                  FeatureFlag.seriesPlayer,
+                ).overrideWithValue(true),
+              ],
+            ),
+          );
+          await tester.pump();
+
+          final isWarned = tester
+              .widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode))
+              .isThumbnailWarned!;
+          expect(isWarned(part(1)), isFalse);
+          expect(isWarned(warned), isTrue);
+        },
+      );
+
       testWidgets('numbers its episodes, keeping a gap for a missing one', (
         tester,
       ) async {

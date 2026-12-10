@@ -675,11 +675,21 @@ void main() {
     });
 
     group('getPreferenceForLabels', () {
-      test('returns show when no labels match', () async {
+      test('treats labels that name no category as nudity (#1854)', () async {
         await service.initialize();
 
         final result = service.getPreferenceForLabels(['unknown-label']);
-        expect(result, equals(ContentFilterPreference.show));
+        expect(result, equals(ContentFilterPreference.hide));
+      });
+
+      test('lets a label it knows decide beside one it does not', () async {
+        await service.initialize();
+
+        final result = service.getPreferenceForLabels([
+          'unknown-label',
+          'flashing-lights',
+        ]);
+        expect(result, equals(ContentFilterPreference.warn));
       });
 
       test('returns show for empty list', () async {

@@ -110,6 +110,12 @@ enum ContentLabel {
     return null;
   }
 
+  /// Whether [values] hold warning labels and none of them names a category.
+  ///
+  /// Such a warning counts as [nudity], a conservative default (#1854).
+  static bool namesNoCategory(Iterable<String> values) =>
+      values.isNotEmpty && values.every((value) => fromValue(value) == null);
+
   /// Parse multiple [ContentLabel]s from a comma-separated string.
   ///
   /// Returns an empty set if [csv] is null or empty.
