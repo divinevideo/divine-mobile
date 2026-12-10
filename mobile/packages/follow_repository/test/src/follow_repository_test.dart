@@ -165,6 +165,16 @@ class _SlowRelay extends _FakeRelay {
   }
 }
 
+/// An indexer whose relay information never arrives.
+class _NoInfoRelay extends _FakeRelay {
+  _NoInfoRelay(super.url, super.relayStatus) {
+    info = null;
+  }
+
+  @override
+  Future<void> getRelayInfo(String url) => Completer<void>().future;
+}
+
 /// Scripts an indexer that honors the limit in the repository's actual REQ.
 class _LimitRespectingFollowerIndexer extends _FakeRelay {
   _LimitRespectingFollowerIndexer(super.url, super.relayStatus);
@@ -7416,6 +7426,85 @@ void main() {
 
           expect(followers, [followerPubkey1]);
         });
+
+        test(
+          'does not wait for relay information after an indexer closes the '
+          'request',
+          () async {
+            late _FakeRelay relay;
+            when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+              (_) async => [],
+            );
+            repository = FollowRepository(
+              nostrClient: mockNostrClient,
+              isCacheInitialized: () => cacheIsInitialized,
+              getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+              cacheUserEvent: cachedUserEvents.add,
+              indexerRelayUrls: const [indexerUrl],
+              indexerOperationTimeout: const Duration(seconds: 2),
+              relayFactory: (url, status) {
+                return relay = _NoInfoRelay(url, status)
+                  ..fakeResponses = const [
+                    [
+                      'EVENT',
+                      'sub1',
+                      {'pubkey': followerPubkey1},
+                    ],
+                    ['CLOSED', 'sub1', 'blocked: limit too high'],
+                  ];
+              },
+            );
+
+            final followers = await repository
+                .getFollowers(testTargetPubkey)
+                .timeout(const Duration(milliseconds: 200));
+
+            expect(followers, [followerPubkey1]);
+            // The relay closed the subscription itself.
+            expect(
+              relay.sentMessages.where((message) => message[0] == 'CLOSE'),
+              isEmpty,
+            );
+          },
+        );
+
+        test(
+          'closes the request when an indexer does not finish in time',
+          () async {
+            late _FakeRelay relay;
+            when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+              (_) async => [],
+            );
+            repository = FollowRepository(
+              nostrClient: mockNostrClient,
+              isCacheInitialized: () => cacheIsInitialized,
+              getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+              cacheUserEvent: cachedUserEvents.add,
+              indexerRelayUrls: const [indexerUrl],
+              indexerOperationTimeout: const Duration(milliseconds: 50),
+              // An EVENT and then nothing: no EOSE, no CLOSED, and the CLOSE
+              // never goes through either.
+              relayFactory: (url, status) {
+                return relay = _FakeRelay(url, status, neverCloses: true)
+                  ..fakeResponses = const [
+                    [
+                      'EVENT',
+                      'sub1',
+                      {'pubkey': followerPubkey1},
+                    ],
+                  ];
+              },
+            );
+
+            final followers = await repository.getFollowers(testTargetPubkey);
+
+            expect(followers, [followerPubkey1]);
+            expect(
+              relay.sentMessages.where((message) => message[0] == 'CLOSE'),
+              hasLength(1),
+            );
+          },
+        );
 
         test('asks an indexer for no more followers than it allows', () async {
           late _FakeRelay relay;

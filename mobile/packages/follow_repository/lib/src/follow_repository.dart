@@ -2666,6 +2666,7 @@ class FollowRepository {
     final completer = Completer<List<_FollowerRef>>();
     final followers = <_FollowerRef>[];
     var failed = false;
+    var closedByRelay = false;
     final subscriptionId = StringUtil.rndSecureNameStr(16);
 
     relay.onMessage = (relay, jsonMsg) async {
@@ -2694,6 +2695,7 @@ class FollowRepository {
         // What arrived cannot prove anyone absent.
         if (!completer.isCompleted) {
           failed = true;
+          closedByRelay = true;
           completer.complete(List<_FollowerRef>.of(followers));
         }
       }
@@ -2726,6 +2728,20 @@ class FollowRepository {
         },
       );
 
+      // A read that already failed cannot prove anyone absent, whatever the
+      // relay allows, so it does not wait for the relay's information. A
+      // subscription the relay closed itself needs no CLOSE either.
+      if (failed) {
+        if (!closedByRelay) {
+          await _awaitIndexerOperation<bool>(
+            relay.send(<dynamic>['CLOSE', subscriptionId]),
+            deadline,
+            onTimeout: () => false,
+          );
+        }
+        return (refs: result, anySourceFailed: true);
+      }
+
       // Connection starts NIP-11 asynchronously. EOSE can beat it, so wait
       // within this operation's existing budget before trusting an uncapped
       // read. Missing information cannot authorize pruning cached followers.
@@ -2748,7 +2764,6 @@ class FollowRepository {
         // Match the SDK's size-cap rule: EOSE at either the requested bound
         // or the relay's advertised smaller bound cannot prove absence.
         anySourceFailed:
-            failed ||
             relayInfo == null ||
             result.length >=
                 min(
