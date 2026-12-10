@@ -264,6 +264,24 @@ void main() {
       },
     );
 
+    testWidgets('a failed first video page shows one retry', (tester) async {
+      final videos = _MockVideosRepository();
+      final pager = _MockBadgeVideoPager();
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(definition: _definition(), isOwner: false),
+      );
+      when(() => repository.loadAcceptedHolders(any()))
+          .thenAnswer((_) async => {_pubkey(3)});
+      when(() => videos.createBadgeVideoPager(any())).thenReturn(pager);
+      when(pager.loadMore).thenThrow(Exception('first page unavailable'));
+      when(() => pager.hasMore).thenReturn(false);
+
+      await tester.pumpWidget(buildSubject(videosRepository: videos));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.feedFailedToLoadVideos), findsOneWidget);
+    });
+
     testWidgets(
       'a failed replacement keeps confirmed holder tiles with retry',
       (tester) async {
