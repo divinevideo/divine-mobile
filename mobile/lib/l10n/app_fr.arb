@@ -6735,6 +6735,7 @@
   },
   "userRowPosted": "Publié {time}",
   "inboxActionLeaveGroup": "Quitter le groupe",
+  "inboxGroupMembers": "Membres du groupe",
   "inboxLeaveGroupConfirmTitle": "Quitter le groupe ?",
   "inboxLeaveGroupConfirmBody": "Il disparaît de ta boîte de réception, et les nouveaux messages ne le feront pas revenir. Écris-y à nouveau pour le rejoindre. Les autres n'en savent rien.",
   "inboxLeaveGroupConfirmConfirm": "Quitter",

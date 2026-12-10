@@ -6735,6 +6735,7 @@
   },
   "userRowPosted": "Geplaatst {time}",
   "inboxActionLeaveGroup": "Groep verlaten",
+  "inboxGroupMembers": "Groepsleden",
   "inboxLeaveGroupConfirmTitle": "Groep verlaten?",
   "inboxLeaveGroupConfirmBody": "Hij verdwijnt uit je inbox en nieuwe berichten brengen hem niet terug. Schrijf er opnieuw in om weer mee te doen. De anderen krijgen geen melding.",
   "inboxLeaveGroupConfirmConfirm": "Verlaten",

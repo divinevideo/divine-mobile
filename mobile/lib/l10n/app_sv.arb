@@ -6735,6 +6735,7 @@
   },
   "userRowPosted": "Publicerat {time}",
   "inboxActionLeaveGroup": "Lämna gruppen",
+  "inboxGroupMembers": "Gruppmedlemmar",
   "inboxLeaveGroupConfirmTitle": "Lämna gruppen?",
   "inboxLeaveGroupConfirmBody": "Den försvinner från din inkorg och nya meddelanden tar inte tillbaka den. Skriv i den igen för att gå med på nytt. De andra får inget besked.",
   "inboxLeaveGroupConfirmConfirm": "Lämna",

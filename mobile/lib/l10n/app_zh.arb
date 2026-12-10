@@ -2996,6 +2996,7 @@
   },
   "inboxRemoveConfirmConfirm": "删除",
   "inboxActionLeaveGroup": "退出群聊",
+  "inboxGroupMembers": "群成员",
   "inboxLeaveGroupConfirmTitle": "退出群聊？",
   "inboxLeaveGroupConfirmBody": "它会从你的收件箱中移除，新消息也不会让它回来。在群里再发一条消息即可重新加入。其他人不会收到通知。",
   "inboxLeaveGroupConfirmConfirm": "退出",

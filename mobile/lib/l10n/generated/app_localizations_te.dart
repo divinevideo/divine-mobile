@@ -17975,6 +17975,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get inboxActionLeaveGroup => 'గ్రూప్ నుండి నిష్క్రమించండి';
 
   @override
+  String get inboxGroupMembers => 'గ్రూప్ సభ్యులు';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'గ్రూప్ నుండి నిష్క్రమించాలా?';
 
   @override

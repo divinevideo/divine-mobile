@@ -6735,6 +6735,7 @@
   },
   "userRowPosted": "نُشر {time}",
   "inboxActionLeaveGroup": "مغادرة المجموعة",
+  "inboxGroupMembers": "أعضاء المجموعة",
   "inboxLeaveGroupConfirmTitle": "مغادرة المجموعة؟",
   "inboxLeaveGroupConfirmBody": "ستختفي من صندوق الوارد، ولن تعيدها الرسائل الجديدة. للانضمام مجددًا تكفي الكتابة فيها. لا يُرسَل أي إشعار.",
   "inboxLeaveGroupConfirmConfirm": "مغادرة",

@@ -17780,6 +17780,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Sair do grupo';
 
   @override
+  String get inboxGroupMembers => 'Membros do grupo';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Sair do grupo?';
 
   @override

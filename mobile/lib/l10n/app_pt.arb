@@ -6735,6 +6735,7 @@
   },
   "userRowPosted": "Publicado {time}",
   "inboxActionLeaveGroup": "Sair do grupo",
+  "inboxGroupMembers": "Membros do grupo",
   "inboxLeaveGroupConfirmTitle": "Sair do grupo?",
   "inboxLeaveGroupConfirmBody": "Ele some da sua caixa de entrada, e novas mensagens não vão trazê-lo de volta. Escreva no grupo de novo para voltar. Ninguém mais é avisado.",
   "inboxLeaveGroupConfirmConfirm": "Sair",

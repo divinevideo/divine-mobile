@@ -15303,6 +15303,10 @@
   "@inboxActionLeaveGroup": {
     "description": "Long-press action on a GROUP conversation in the inbox, in place of 'Remove conversation'. Leaves the group on this device only: it leaves the inbox, and the others' new messages do not bring it back until the user writes in it again. Nothing is sent to the other members."
   },
+  "inboxGroupMembers": "Group members",
+  "@inboxGroupMembers": {
+    "description": "Title of the screen that lists the people in a group conversation, and the row in a group conversation's options menu that opens it."
+  },
   "inboxLeaveGroupConfirmTitle": "Leave group?",
   "@inboxLeaveGroupConfirmTitle": {
     "description": "Title of the confirmation shown before leaving a group conversation."

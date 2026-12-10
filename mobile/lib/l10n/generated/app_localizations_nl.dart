@@ -17682,6 +17682,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Groep verlaten';
 
   @override
+  String get inboxGroupMembers => 'Groepsleden';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Groep verlaten?';
 
   @override

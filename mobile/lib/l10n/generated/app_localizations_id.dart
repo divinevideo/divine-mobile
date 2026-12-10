@@ -17461,6 +17461,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Keluar dari grup';
 
   @override
+  String get inboxGroupMembers => 'Anggota grup';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Keluar dari grup?';
 
   @override

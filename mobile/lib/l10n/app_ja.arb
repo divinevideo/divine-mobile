@@ -6735,6 +6735,7 @@
   },
   "userRowPosted": "{time}に投稿",
   "inboxActionLeaveGroup": "グループから退出",
+  "inboxGroupMembers": "グループのメンバー",
   "inboxLeaveGroupConfirmTitle": "グループから退出しますか？",
   "inboxLeaveGroupConfirmBody": "受信トレイから消え、新しいメッセージが届いても戻りません。もう一度書き込むと再参加できます。ほかのメンバーには通知されません。",
   "inboxLeaveGroupConfirmConfirm": "退出",

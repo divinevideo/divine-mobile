@@ -6735,6 +6735,7 @@
   },
   "userRowPosted": "Gepostet {time}",
   "inboxActionLeaveGroup": "Gruppe verlassen",
+  "inboxGroupMembers": "Gruppenmitglieder",
   "inboxLeaveGroupConfirmTitle": "Gruppe verlassen?",
   "inboxLeaveGroupConfirmBody": "Sie verschwindet aus deinem Posteingang, und neue Nachrichten holen sie nicht zurück. Schreib wieder in die Gruppe, um zurückzukommen. Die anderen erfahren nichts davon.",
   "inboxLeaveGroupConfirmConfirm": "Verlassen",

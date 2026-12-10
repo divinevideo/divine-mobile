@@ -17185,6 +17185,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get inboxActionLeaveGroup => 'ከቡድኑ መውጣት';
 
   @override
+  String get inboxGroupMembers => 'የቡድን አባላት';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'ከቡድኑ ይውጡ?';
 
   @override

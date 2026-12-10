@@ -6735,6 +6735,7 @@
   },
   "userRowPosted": "Opublikowano {time}",
   "inboxActionLeaveGroup": "Opuść grupę",
+  "inboxGroupMembers": "Członkowie grupy",
   "inboxLeaveGroupConfirmTitle": "Opuścić grupę?",
   "inboxLeaveGroupConfirmBody": "Zniknie z Twojej skrzynki odbiorczej, a nowe wiadomości jej nie przywrócą. Napisz w niej ponownie, aby wrócić. Pozostali nie dostaną powiadomienia.",
   "inboxLeaveGroupConfirmConfirm": "Opuść",

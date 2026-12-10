@@ -6788,6 +6788,7 @@
   },
   "userRowPosted": "የተለጠፈው {time}",
   "inboxActionLeaveGroup": "ከቡድኑ መውጣት",
+  "inboxGroupMembers": "የቡድን አባላት",
   "inboxLeaveGroupConfirmTitle": "ከቡድኑ ይውጡ?",
   "inboxLeaveGroupConfirmBody": "ከመልእክት ሳጥንዎ ይወገዳል፣ አዲስ መልእክቶችም አይመልሱትም። እንደገና ለመቀላቀል በውስጡ ይጻፉ። ሌሎቹ አይነገራቸውም።",
   "inboxLeaveGroupConfirmConfirm": "ይውጡ",

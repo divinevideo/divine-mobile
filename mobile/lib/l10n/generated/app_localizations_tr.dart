@@ -17498,6 +17498,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Gruptan çık';
 
   @override
+  String get inboxGroupMembers => 'Grup üyeleri';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Gruptan çıkılsın mı?';
 
   @override

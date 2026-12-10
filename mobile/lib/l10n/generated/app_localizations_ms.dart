@@ -17571,6 +17571,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Keluar kumpulan';
 
   @override
+  String get inboxGroupMembers => 'Ahli kumpulan';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Keluar kumpulan?';
 
   @override

@@ -5772,6 +5772,7 @@
   },
   "userRowPosted": "Na-post {time}",
   "inboxActionLeaveGroup": "Umalis sa group",
+  "inboxGroupMembers": "Mga miyembro ng group",
   "inboxLeaveGroupConfirmTitle": "Umalis sa group?",
   "inboxLeaveGroupConfirmBody": "Mawawala ito sa inbox mo, at hindi na ito ibabalik ng mga bagong message. Mag-message ulit dito para bumalik. Hindi malalaman ng iba.",
   "inboxLeaveGroupConfirmConfirm": "Umalis",

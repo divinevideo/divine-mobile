@@ -17742,6 +17742,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Напусни групата';
 
   @override
+  String get inboxGroupMembers => 'Членове на групата';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Да напуснеш групата?';
 
   @override

@@ -17738,6 +17738,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Umalis sa group';
 
   @override
+  String get inboxGroupMembers => 'Mga miyembro ng group';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Umalis sa group?';
 
   @override

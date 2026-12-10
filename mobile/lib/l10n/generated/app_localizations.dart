@@ -29410,6 +29410,12 @@ abstract class AppLocalizations {
   /// **'Leave group'**
   String get inboxActionLeaveGroup;
 
+  /// Title of the screen that lists the people in a group conversation, and the row in a group conversation's options menu that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Group members'**
+  String get inboxGroupMembers;
+
   /// Title of the confirmation shown before leaving a group conversation.
   ///
   /// In en, this message translates to:

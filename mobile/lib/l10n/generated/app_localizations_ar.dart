@@ -17665,6 +17665,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get inboxActionLeaveGroup => 'مغادرة المجموعة';
 
   @override
+  String get inboxGroupMembers => 'أعضاء المجموعة';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'مغادرة المجموعة؟';
 
   @override

@@ -16573,6 +16573,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inboxActionLeaveGroup => '退出群聊';
 
   @override
+  String get inboxGroupMembers => '群成员';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => '退出群聊？';
 
   @override

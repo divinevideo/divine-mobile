@@ -2996,6 +2996,7 @@
   },
   "inboxRemoveConfirmConfirm": "Alih Keluar",
   "inboxActionLeaveGroup": "Keluar kumpulan",
+  "inboxGroupMembers": "Ahli kumpulan",
   "inboxLeaveGroupConfirmTitle": "Keluar kumpulan?",
   "inboxLeaveGroupConfirmBody": "Ia hilang daripada peti masuk anda, dan mesej baharu tidak akan membawanya kembali. Tulis dalam kumpulan itu lagi untuk menyertainya semula. Ahli lain tidak dimaklumkan.",
   "inboxLeaveGroupConfirmConfirm": "Keluar",

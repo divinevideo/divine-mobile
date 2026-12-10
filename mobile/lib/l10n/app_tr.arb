@@ -6735,6 +6735,7 @@
   },
   "userRowPosted": "{time} paylaşıldı",
   "inboxActionLeaveGroup": "Gruptan çık",
+  "inboxGroupMembers": "Grup üyeleri",
   "inboxLeaveGroupConfirmTitle": "Gruptan çıkılsın mı?",
   "inboxLeaveGroupConfirmBody": "Gelen kutundan kalkar ve yeni mesajlar onu geri getirmez. Yeniden katılmak için gruba tekrar yaz. Diğerlerine haber verilmez.",
   "inboxLeaveGroupConfirmConfirm": "Çık",

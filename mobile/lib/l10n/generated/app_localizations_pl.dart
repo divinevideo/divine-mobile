@@ -17953,6 +17953,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Opuść grupę';
 
   @override
+  String get inboxGroupMembers => 'Członkowie grupy';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Opuścić grupę?';
 
   @override

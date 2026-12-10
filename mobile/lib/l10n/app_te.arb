@@ -3493,6 +3493,7 @@
   },
   "inboxRemoveConfirmConfirm": "తీసివేయి",
   "inboxActionLeaveGroup": "గ్రూప్ నుండి నిష్క్రమించండి",
+  "inboxGroupMembers": "గ్రూప్ సభ్యులు",
   "inboxLeaveGroupConfirmTitle": "గ్రూప్ నుండి నిష్క్రమించాలా?",
   "inboxLeaveGroupConfirmBody": "ఇది మీ ఇన్‌బాక్స్ నుండి తొలగిపోతుంది, కొత్త సందేశాలు దీన్ని తిరిగి తీసుకురావు. మళ్లీ చేరడానికి ఇందులో మళ్లీ రాయండి. ఇతరులకు తెలియజేయబడదు.",
   "inboxLeaveGroupConfirmConfirm": "నిష్క్రమించు",

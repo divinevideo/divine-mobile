@@ -6288,6 +6288,7 @@
   },
   "userRowPosted": "{time} 게시",
   "inboxActionLeaveGroup": "그룹 나가기",
+  "inboxGroupMembers": "그룹 멤버",
   "inboxLeaveGroupConfirmTitle": "그룹에서 나갈까요?",
   "inboxLeaveGroupConfirmBody": "받은 편지함에서 사라지고, 새 메시지가 와도 다시 나타나지 않아요. 다시 들어가려면 그룹에 메시지를 보내세요. 다른 멤버에게는 알리지 않아요.",
   "inboxLeaveGroupConfirmConfirm": "나가기",

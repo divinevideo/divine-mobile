@@ -17513,6 +17513,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Rời nhóm';
 
   @override
+  String get inboxGroupMembers => 'Thành viên nhóm';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Rời nhóm?';
 
   @override

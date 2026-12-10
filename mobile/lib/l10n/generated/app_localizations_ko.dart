@@ -16796,6 +16796,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get inboxActionLeaveGroup => '그룹 나가기';
 
   @override
+  String get inboxGroupMembers => '그룹 멤버';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => '그룹에서 나갈까요?';
 
   @override

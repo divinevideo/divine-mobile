@@ -17930,6 +17930,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Părăsește grupul';
 
   @override
+  String get inboxGroupMembers => 'Membrii grupului';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Părăsești grupul?';
 
   @override

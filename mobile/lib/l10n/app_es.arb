@@ -6735,6 +6735,7 @@
   },
   "userRowPosted": "Publicado {time}",
   "inboxActionLeaveGroup": "Salir del grupo",
+  "inboxGroupMembers": "Miembros del grupo",
   "inboxLeaveGroupConfirmTitle": "¿Salir del grupo?",
   "inboxLeaveGroupConfirmBody": "Desaparece de tu bandeja de entrada y los mensajes nuevos no lo van a traer de vuelta. Escribí de nuevo en el grupo para volver. Nadie más se entera.",
   "inboxLeaveGroupConfirmConfirm": "Salir",

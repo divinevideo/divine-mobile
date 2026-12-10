@@ -17612,6 +17612,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Lämna gruppen';
 
   @override
+  String get inboxGroupMembers => 'Gruppmedlemmar';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Lämna gruppen?';
 
   @override

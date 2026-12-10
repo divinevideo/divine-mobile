@@ -17679,6 +17679,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Leave group';
 
   @override
+  String get inboxGroupMembers => 'Group members';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Leave group?';
 
   @override

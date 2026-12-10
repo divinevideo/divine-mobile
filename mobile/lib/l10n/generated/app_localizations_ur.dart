@@ -17586,6 +17586,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get inboxActionLeaveGroup => 'گروپ چھوڑیں';
 
   @override
+  String get inboxGroupMembers => 'گروپ کے ارکان';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'گروپ چھوڑیں؟';
 
   @override

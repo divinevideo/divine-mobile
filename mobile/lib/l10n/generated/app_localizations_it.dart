@@ -17827,6 +17827,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Esci dal gruppo';
 
   @override
+  String get inboxGroupMembers => 'Membri del gruppo';
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Uscire dal gruppo?';
 
   @override
