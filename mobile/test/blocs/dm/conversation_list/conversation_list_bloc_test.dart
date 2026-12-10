@@ -3850,6 +3850,179 @@ void main() {
         expect(state.visibleConversations.map((c) => c.id), ['room']);
       });
 
+      test('group member search includes a settled generated secondary name '
+          'without indexing a pending one', () async {
+        final profiles = Completer<Map<String, UserProfile>>();
+        final requested = Completer<void>();
+        when(
+          () => mockProfileRepository.fetchBatchProfiles(
+            pubkeys: any(named: 'pubkeys'),
+          ),
+        ).thenAnswer((_) {
+          if (!requested.isCompleted) requested.complete();
+          return profiles.future;
+        });
+        _stubStreams(mockDmRepository, accepted: [room()]);
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(() async {
+          if (!profiles.isCompleted) profiles.complete({});
+          await bloc.close();
+        });
+        await load(bloc);
+
+        final query = UserProfile.defaultDisplayNameFor(_testPubkey3);
+        bloc.add(ConversationListSearchQueryChanged(query));
+        await requested.future.timeout(const Duration(seconds: 5));
+        expect(bloc.state.visibleConversations, isEmpty);
+        expect(bloc.state.profileNames, isNot(contains(_testPubkey3)));
+
+        profiles.complete({
+          _testPubkey2: UserProfile(
+            pubkey: _testPubkey2,
+            displayName: 'Alice',
+            rawData: const {},
+            createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+            eventId: _testConversationId1,
+          ),
+        });
+        final settled = await firstMatch(
+          bloc,
+          (s) => s.profileNames.containsKey(_testPubkey3),
+        );
+        expect(settled.profileNames[_testPubkey3], query);
+        expect(settled.visibleConversations.map((c) => c.id), ['room']);
+      });
+
+      test('group member search drops a cached name when that member vanishes '
+          'and matches the displayed substitute', () async {
+        final vanished = StreamController<Set<String>>();
+        addTearDown(vanished.close);
+        when(
+          () => mockProfileRepository.watchVanishedPubkeys(),
+        ).thenAnswer((_) => vanished.stream);
+        stubNames({_testPubkey2: 'Alice', _testPubkey3: 'Bob'});
+        _stubStreams(mockDmRepository, accepted: [room()]);
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+        await load(bloc);
+
+        final before = await search(
+          bloc,
+          'bob',
+          settled: (s) => s.profileNames[_testPubkey3] == 'Bob',
+        );
+        expect(before.visibleConversations.map((c) => c.id), ['room']);
+
+        vanished.add({_testPubkey3});
+        final after = await firstMatch(
+          bloc,
+          (s) => s.vanishedPubkeys.contains(_testPubkey3),
+        );
+        expect(after.visibleConversations, isEmpty);
+
+        final substituted = await search(
+          bloc,
+          labels.deletedAccount,
+          settled: (s) => s.vanishedPubkeys.contains(_testPubkey3),
+        );
+        expect(substituted.visibleConversations.map((c) => c.id), ['room']);
+      });
+
+      test('group member search excludes an official member profile name '
+          'that the title omits', () async {
+        stubNames({
+          _testPubkey2: 'Alice',
+          kModerationPubkeyHex: 'Support Person',
+        });
+        _stubStreams(
+          mockDmRepository,
+          accepted: [
+            _createConversation(
+              id: 'room',
+              isGroup: true,
+              participantPubkeys: const [
+                _testPubkey1,
+                _testPubkey2,
+                kModerationPubkeyHex,
+              ],
+            ),
+          ],
+        );
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+        await load(bloc);
+
+        final state = await search(
+          bloc,
+          'support person',
+          settled: (s) => s.profileNames.containsKey(kModerationPubkeyHex),
+        );
+        expect(state.visibleConversations, isEmpty);
+      });
+
+      test('group member search excludes the viewer name cached by another '
+          'conversation', () async {
+        stubNames({
+          _testPubkey1: 'Viewer Name',
+          _testPubkey2: 'Alice',
+          _testPubkey3: 'Bob',
+        });
+        _stubStreams(
+          mockDmRepository,
+          accepted: [
+            _createConversation(
+              id: 'self',
+              participantPubkeys: const [_testPubkey1],
+            ),
+            room(),
+          ],
+        );
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+        await load(bloc);
+
+        final state = await search(
+          bloc,
+          'viewer name',
+          settled: (s) => s.profileNames[_testPubkey1] == 'Viewer Name',
+        );
+        expect(state.visibleConversations, isEmpty);
+      });
+
+      test('group member search resolves a newly arrived secondary member '
+          'when the named member is already cached', () async {
+        final accepted = StreamController<List<DmConversation>>();
+        addTearDown(accepted.close);
+        stubNames({_testPubkey2: 'Alice', _testPubkey3: 'Bob'});
+        _stubStreams(mockDmRepository);
+        when(
+          () => mockDmRepository.watchAcceptedConversations(
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) => accepted.stream);
+        final alice = _createConversation(id: 'alice');
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+        accepted.add([alice]);
+        await load(bloc);
+
+        final before = await search(
+          bloc,
+          'bob',
+          settled: (s) => s.profileNames[_testPubkey2] == 'Alice',
+        );
+        expect(before.visibleConversations, isEmpty);
+        expect(before.profileNames, isNot(contains(_testPubkey3)));
+
+        accepted.add([alice, room()]);
+        final after = await firstMatch(
+          bloc,
+          (s) => s.visibleConversations.any((c) => c.id == 'room'),
+        );
+        expect(after.searchQuery, 'bob');
+        expect(after.profileNames[_testPubkey3], 'Bob');
+      });
+
       test('an untitled room is found by the name of the member its row '
           'now shows', () async {
         final blocklist = await blocklistBlocking([_testPubkey2]);
