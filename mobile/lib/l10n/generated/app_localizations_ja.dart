@@ -9281,6 +9281,33 @@ class AppLocalizationsJa extends AppLocalizations {
       '暗いシーンを明るくしますが、映像がカクつくことがあります';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'スローモーション';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => '通常の速さ';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => '半分の速さ';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => '4分の1の速さ';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => '8分の1の速さ';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed・${fps}fps、音声なし';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'オーディオを追加している間は使えません';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => 'マニュアル露出';
 
   @override

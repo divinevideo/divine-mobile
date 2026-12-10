@@ -9826,6 +9826,35 @@ class AppLocalizationsFil extends AppLocalizations {
       'Pinaliliwanag ang madidilim na eksena, pero puwedeng maging putol-putol ang video doon';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Slow motion';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Normal na bilis';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Kalahating bilis';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter =>
+      'Sangkapat na bilis';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Ikawalong bahagi ng bilis';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed sa $fps fps, walang tunog';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Hindi available habang may idinagdag na audio';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Manual exposure';
 

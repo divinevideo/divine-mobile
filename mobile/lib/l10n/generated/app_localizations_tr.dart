@@ -9674,6 +9674,33 @@ class AppLocalizationsTr extends AppLocalizations {
       'Karanlık sahneleri aydınlatır ama video orada takılabilir';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Ağır çekim';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Normal hız';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Yarım hız';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'Çeyrek hız';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => 'Sekizde bir hız';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$fps fps\'de $speed, sessiz';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Ses eklenmişken kullanılamaz';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => 'Manuel pozlama';
 
   @override

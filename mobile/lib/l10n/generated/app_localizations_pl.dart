@@ -9979,6 +9979,34 @@ class AppLocalizationsPl extends AppLocalizations {
       'Rozjaśnia ciemne sceny, ale wideo może się w nich przycinać';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Zwolnione tempo';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Normalna prędkość';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Połowa prędkości';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'Ćwierć prędkości';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Jedna ósma prędkości';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed przy $fps kl./s, bez dźwięku';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Niedostępne, gdy dodano audio';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Ręczna ekspozycja';
 

@@ -9860,6 +9860,35 @@ class AppLocalizationsEs extends AppLocalizations {
       'Ilumina las escenas oscuras, pero el video puede verse entrecortado';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Cámara lenta';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Velocidad normal';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Mitad de velocidad';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter =>
+      'Un cuarto de velocidad';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Un octavo de velocidad';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed a $fps fps, sin sonido';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'No disponible mientras haya audio agregado';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Exposición manual';
 

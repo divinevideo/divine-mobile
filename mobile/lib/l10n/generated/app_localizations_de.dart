@@ -9884,6 +9884,37 @@ class AppLocalizationsDe extends AppLocalizations {
       'Hellt dunkle Szenen auf, das Video kann dort aber ruckeln';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Zeitlupe';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal =>
+      'Normale Geschwindigkeit';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf =>
+      'Halbe Geschwindigkeit';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter =>
+      'Viertel Geschwindigkeit';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Achtel Geschwindigkeit';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed mit $fps fps, ohne Ton';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Nicht verfügbar, solange Audio hinzugefügt ist';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Manuelle Belichtung';
 

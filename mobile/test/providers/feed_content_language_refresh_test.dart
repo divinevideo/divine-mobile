@@ -140,6 +140,9 @@ void main() {
           skipCache: any(named: 'skipCache'),
           preferredLanguages: any(named: 'preferredLanguages'),
           viewerCountry: any(named: 'viewerCountry'),
+          readFirstPageRestInBackground: any(
+            named: 'readFirstPageRestInBackground',
+          ),
         ),
       ).thenAnswer((invocation) {
         requestedLanguages.add(

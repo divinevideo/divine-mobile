@@ -9756,6 +9756,33 @@ class AppLocalizationsUr extends AppLocalizations {
       'اندھیرے مناظر کو روشن کرتا ہے، لیکن وہاں ویڈیو رک رک کر چل سکتی ہے';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'سلو موشن';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'عام رفتار';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'آدھی رفتار';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'چوتھائی رفتار';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => 'آٹھواں حصہ رفتار';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed، $fps fps پر، آواز کے بغیر';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'آڈیو شامل ہونے تک دستیاب نہیں';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => 'دستی ایکسپوژر';
 
   @override

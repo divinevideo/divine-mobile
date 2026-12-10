@@ -46,6 +46,22 @@ const _accountB =
 
 void main() {
   group(ForYouFeed, () {
+    group('first page', () {
+      test(
+        'asks the repository to read on until half of it is unseen',
+        () async {
+          final harness = await _FeedHarness.start(
+            recommend: (viewer, _) async => _page(viewer),
+          );
+          addTearDown(harness.dispose);
+
+          await harness.feedIds();
+
+          expect(harness.readsRestInBackgroundByCursor, equals({null: false}));
+        },
+      );
+    });
+
     group('account changes', () {
       test(
         'rebuilds for the new account after a sign-out and sign-in in one '
@@ -158,6 +174,9 @@ class _FeedHarness {
   late final ProviderSubscription<AsyncValue<VideoFeedState>> _subscription;
   String? _signedIn = _accountA;
 
+  /// What each request passed as `readFirstPageRestInBackground`, by cursor.
+  final readsRestInBackgroundByCursor = <String?, bool>{};
+
   static Future<_FeedHarness> start({
     required Future<HomeFeedResult> Function(String viewer, String? cursor)
     recommend,
@@ -188,13 +207,19 @@ class _FeedHarness {
         skipCache: any(named: 'skipCache'),
         preferredLanguages: any(named: 'preferredLanguages'),
         viewerCountry: any(named: 'viewerCountry'),
+        readFirstPageRestInBackground: any(
+          named: 'readFirstPageRestInBackground',
+        ),
       ),
-    ).thenAnswer(
-      (invocation) => harness._recommend(
+    ).thenAnswer((invocation) {
+      final cursor = invocation.namedArguments[#cursor] as String?;
+      harness.readsRestInBackgroundByCursor[cursor] =
+          invocation.namedArguments[#readFirstPageRestInBackground] as bool;
+      return harness._recommend(
         invocation.namedArguments[#userPubkey] as String,
-        invocation.namedArguments[#cursor] as String?,
-      ),
-    );
+        cursor,
+      );
+    });
     http.Client httpClient() =>
         MockClient((_) async => http.Response('[]', 200));
 

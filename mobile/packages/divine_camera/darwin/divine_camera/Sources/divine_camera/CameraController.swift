@@ -53,6 +53,33 @@ class CameraController: NSObject {
     /// camera, the one that fills the preview and records with sound; the
     /// `secondary*` set is the other camera. A swap exchanges the two sets.
     private var isDualCameraEnabled = false
+    /// Slow motion (see `SlowMotion`): the rate the camera captures at above
+    /// 30 fps, nil at normal speed. A lens switch ends it; Dart asks again
+    /// for a lens that can record it.
+    private var slowMotionFrameRate: Int?
+    /// The session preset slow motion replaced by choosing a format by hand.
+    private var presetBeforeSlowMotion: AVCaptureSession.Preset?
+    /// The main camera before slow motion: a multi-lens camera, whose wide
+    /// lens slow motion may record with instead.
+    private var slowMotionHomeDevice: AVCaptureDevice?
+    /// The size and pixel format a take has at normal speed, which slow
+    /// motion keeps, by device. Read while the preset's format is active.
+    private var normalFormatByDevice: [String: (width: Int32, height: Int32, pixelFormat: FourCharCode)] = [:]
+    /// How many times slower the current take is written (1 at normal
+    /// speed). Set as each take starts; `videoOutputQueue` only.
+    private var recordingSlowdown = 1
+    /// What became of the current slow-motion take's frames.
+    /// `videoOutputQueue` only.
+    private var slowMotionTakeFrames = SlowMotion.TakeFrames()
+    /// When the preview texture last told Flutter about a frame, on capture
+    /// time. A slow-motion camera delivers up to 240 frames a second; the
+    /// screen shows 60.
+    private var lastPreviewNotifyPTS: CMTime?
+    /// Guards `normalFormatByDevice`, read from the main thread, the
+    /// session queue and the video output queue.
+    private let slowMotionLock = NSLock()
+    /// The devices whose slow-motion rates were logged.
+    private var slowMotionLoggedDevices: Set<String> = []
     private var secondaryDevice: AVCaptureDevice?
     private var secondaryInput: AVCaptureDeviceInput?
     private var secondaryOutput: AVCaptureVideoDataOutput?
@@ -2264,7 +2291,13 @@ class CameraController: NSObject {
             }
             
             session.beginConfiguration()
-            
+
+            #if os(iOS)
+            // Slow motion chose the old camera's format by hand: the new one
+            // starts at normal speed, and Dart asks again where it can.
+            self.leaveSlowMotion(session, restoringCamera: false)
+            #endif
+
             // Remove old input
             if let oldInput = self.videoInput {
                 session.removeInput(oldInput)
@@ -2319,30 +2352,9 @@ class CameraController: NSObject {
                     }
                 }
                 
-                // Update orientation and mirroring based on settings
-                if let videoConnection = self.videoOutput?.connection(with: .video) {
-                    Self.applyCaptureOrientation(to: videoConnection)
-                    // Mirror pixels for front camera when mirrorFrontCameraOutput is enabled
-                    let isFront = self.currentLens == .front
-                    if videoConnection.isVideoMirroringSupported {
-                        videoConnection.isVideoMirrored = isFront && self.mirrorFrontCameraOutput
-                    }
-                }
-                if let photoConnection = self.photoOutput?.connection(with: .video) {
-                    Self.applyCaptureOrientation(to: photoConnection)
-                    let isFront = self.currentLens == .front
-                    if photoConnection.isVideoMirroringSupported {
-                        photoConnection.isVideoMirrored = isFront && self.mirrorFrontCameraOutput
-                    }
-                }
-                if self.previewOptimizedActive,
-                    let previewConnection = self.previewOutput?.connection(with: .video) {
-                    Self.applyCaptureOrientation(to: previewConnection)
-                    let isFront = self.currentLens == .front
-                    if previewConnection.isVideoMirroringSupported {
-                        previewConnection.isVideoMirrored = isFront && self.mirrorFrontCameraOutput
-                    }
-                }
+                // Orient the new connections, and mirror the front camera
+                // when mirrorFrontCameraOutput is enabled.
+                self.applyVideoConnectionSettings()
             } catch {
                 // Re-add old input if failed
                 if let oldInput = self.videoInput {
@@ -2447,6 +2459,10 @@ class CameraController: NSObject {
         }
         guard !isRecording, !isFinalizingRecording else {
             completion(nil, "Cannot change dual camera while recording")
+            return
+        }
+        guard !enabled || slowMotionFrameRate == nil else {
+            completion(nil, "Cannot record dual camera in slow motion")
             return
         }
         disableScreenFlash()
@@ -4015,6 +4031,12 @@ class CameraController: NSObject {
         guard let connection = videoOutput?.connection(with: .video) else {
             return requestedStabilizationMode == .off
         }
+        if slowMotionFrameRate != nil {
+            if connection.isVideoStabilizationSupported {
+                connection.preferredVideoStabilizationMode = .off
+            }
+            return false
+        }
         guard connection.isVideoStabilizationSupported else {
             if requestedStabilizationMode != .off {
                 DivineCameraLog.shared.warning(
@@ -4062,8 +4084,9 @@ class CameraController: NSObject {
     private func getAvailableStabilizationModes() -> [String] {
         var modes: [String] = ["off"]
         // Dual capture runs without stabilization; see
-        // applyDualCameraStabilization.
-        guard !isDualCameraEnabled,
+        // applyDualCameraStabilization. Slow motion too: a look-ahead mode
+        // would hold back a second of frames at four times the rate.
+        guard !isDualCameraEnabled, slowMotionFrameRate == nil,
             let connection = videoOutput?.connection(with: .video),
             connection.isVideoStabilizationSupported,
             let device = videoDevice
@@ -4168,8 +4191,32 @@ class CameraController: NSObject {
             return
         }
         
-        self.maxDurationMs = maxDurationMs
+        let slowdown = slowMotionFrameRate.map(SlowMotion.slowdown) ?? 1
+        // A slowed take's limit counts in slowed time: the wall clock runs
+        // `slowdown` times faster.
+        self.maxDurationMs = maxDurationMs.map { $0 / slowdown }
         let recordRequestedAt = Date()
+
+        if slowdown > 1 {
+            // A slowed take records no sound, so it needs no microphone.
+            DivineCameraLog.shared.info(
+                "Slow-motion take at \(slowMotionFrameRate ?? 0) fps, without sound",
+                name: "DivineCamera.Recording"
+            )
+            videoOutputQueue.async { [weak self] in
+                guard let self else { return }
+                self.recordRequestTime = recordRequestedAt
+                self.startRecordingAfterAudioReady(
+                    audioReady: false,
+                    audioChannels: 1,
+                    slowdown: slowdown,
+                    useCache: useCache,
+                    outputDirectory: outputDirectory,
+                    completion: completion
+                )
+            }
+            return
+        }
 
         // Build and start the dedicated audio capture session on first record.
         // The audio session was pre-built in the background ~1s after the
@@ -4260,6 +4307,7 @@ class CameraController: NSObject {
                 self.startRecordingAfterAudioReady(
                     audioReady: audioReady,
                     audioChannels: audioChannels,
+                    slowdown: 1,
                     useCache: useCache,
                     outputDirectory: outputDirectory,
                     completion: completion
@@ -4282,6 +4330,7 @@ class CameraController: NSObject {
     private func startRecordingAfterAudioReady(
         audioReady: Bool,
         audioChannels: Int,
+        slowdown: Int,
         useCache: Bool,
         outputDirectory: String?,
         completion: @escaping (String?) -> Void
@@ -4334,18 +4383,33 @@ class CameraController: NSObject {
             #endif
 
             // Video input settings
+            var compression: [String: Any] = [
+                // A slowed take plays `slowdown` times longer than it was
+                // recorded: per second of the clip, the normal rate.
+                AVVideoAverageBitRateKey: self.videoEncodingBitRate * slowdown,
+                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+            ]
+            if slowdown > 1 {
+                compression[AVVideoExpectedSourceFrameRateKey] =
+                    slowdown * SlowMotion.outputFrameRate
+                // A key frame per second of the slowed clip, as in a normal one.
+                compression[AVVideoMaxKeyFrameIntervalKey] = SlowMotion.outputFrameRate
+                // Frames held back for reordering keep camera buffers from
+                // the camera, which at 240 frames a second runs short.
+                compression[AVVideoAllowFrameReorderingKey] = false
+            }
             let videoSettings: [String: Any] = [
                 AVVideoCodecKey: AVVideoCodecType.h264,
                 AVVideoWidthKey: videoWidth,
                 AVVideoHeightKey: videoHeight,
-                AVVideoCompressionPropertiesKey: [
-                    AVVideoAverageBitRateKey: self.videoEncodingBitRate,
-                    AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-                ],
+                AVVideoCompressionPropertiesKey: compression,
             ]
 
             let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
             videoInput.expectsMediaDataInRealTime = true
+            if slowdown > 1 {
+                videoInput.mediaTimeScale = SlowMotion.mediaTimeScale
+            }
 
             // Create pixel buffer adaptor with the frame dimensions the connection delivers
             let sourcePixelBufferAttributes: [String: Any] = [
@@ -4420,6 +4484,8 @@ class CameraController: NSObject {
             // Opened before isRecording so the first buffer that sees the
             // recording also sees where it begins.
             self.recordingWindow = RecordingWindow(start: self.videoClockNow(), stop: nil)
+            self.recordingSlowdown = slowdown
+            self.slowMotionTakeFrames = SlowMotion.TakeFrames()
             self.isRecording = true
             self.isWriterSessionStarted = false  // Set by the first frame captured inside the window
             self.lastVideoFrameEndPTS = nil
@@ -4642,6 +4708,8 @@ class CameraController: NSObject {
         if hasSession, let endPTS = self.lastVideoFrameEndPTS {
             writer.endSession(atSourceTime: endPTS)
         }
+        let slowedBy = recordingSlowdown
+        let takeFrames = slowMotionTakeFrames
 
         // The second camera's file of a dual-camera take ends on the same
         // frame. Its result joins the main one once both are written.
@@ -4660,12 +4728,14 @@ class CameraController: NSObject {
         self.videoWriterInput?.markAsFinished()
         self.audioWriterInput?.markAsFinished()
 
+        // Why a slowed take could not be slowed; set before finishHandler runs.
+        var retimeFailure: String?
         let finishHandler: () -> Void = { [weak self] in
             guard let self = self else { return }
 
             DispatchQueue.main.async {
                 switch writer.status {
-                case .completed:
+                case .completed where retimeFailure == nil:
                     // Get video dimensions
                     guard let outputURL = self.currentRecordingURL else {
                         completion(nil, "Output URL not available")
@@ -4720,6 +4790,12 @@ class CameraController: NSObject {
                             "Recording completed with audio track (durationMs=\(duration), \(audioStats))",
                             name: "DivineCamera.Recording"
                         )
+                    } else if slowedBy > 1 {
+                        DivineCameraLog.shared.info(
+                            "Slow-motion take completed (durationMs=\(duration), "
+                                + "slowed \(slowedBy)x, \(takeFrames.summary))",
+                            name: "DivineCamera.SlowMotion"
+                        )
                     } else {
                         DivineCameraLog.shared.warning(
                             "Recording completed WITHOUT audio track (durationMs=\(duration), \(audioStats))",
@@ -4755,13 +4831,15 @@ class CameraController: NSObject {
                     Self.discardSecondaryFile(after: secondaryWritten) { secondaryResult }
                     completion(nil, "No content captured")
                 default:
+                    let reason = retimeFailure
+                        ?? writer.error?.localizedDescription
+                        ?? "Unknown error"
                     DivineCameraLog.shared.error(
-                        "Recording failed: "
-                            + "\(writer.error?.localizedDescription ?? "Unknown error")",
+                        "Recording failed: \(reason)",
                         name: "DivineCamera.Recording"
                     )
                     Self.discardSecondaryFile(after: secondaryWritten) { secondaryResult }
-                    completion(nil, "Recording failed: \(writer.error?.localizedDescription ?? "Unknown error")")
+                    completion(nil, "Recording failed: \(reason)")
                 }
 
                 // Cleanup
@@ -4791,7 +4869,18 @@ class CameraController: NSObject {
         }
 
         if hasSession {
-            writer.finishWriting(completionHandler: finishHandler)
+            writer.finishWriting {
+                guard slowedBy > 1, writer.status == .completed else {
+                    finishHandler()
+                    return
+                }
+                // A slowed take was written at its capture rate; slowing it
+                // copies the file, so off the writer's queue and the main one.
+                DispatchQueue.global(qos: .userInitiated).async {
+                    retimeFailure = Self.slowTake(at: writer.outputURL, by: slowedBy)
+                    finishHandler()
+                }
+            }
         } else {
             // finishWriting()'s behavior when startSession(atSourceTime:)
             // was never called is undocumented; cancel outright instead
@@ -5048,6 +5137,8 @@ class CameraController: NSObject {
             "isVideoStabilizationSupported": availableStabilizationModes.count > 1,
             "isDualCameraSupported": isDualCameraSupported,
             "secondaryCamera": secondaryCameraState() as Any,
+            "slowMotionFrameRates": currentSlowMotionFrameRates(),
+            "slowMotionFrameRate": slowMotionFrameRate.map { $0 as Any } ?? NSNull(),
         ]
         return state.merging(pictureSettingsState()) { _, picture in picture }
     }
@@ -5293,6 +5384,22 @@ extension CameraController: FlutterTexture {
 // MARK: - AVCaptureVideoDataOutputSampleBufferDelegate
 
 extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
+    func captureOutput(
+        _ output: AVCaptureOutput,
+        didDrop sampleBuffer: CMSampleBuffer,
+        from connection: AVCaptureConnection
+    ) {
+        // Counted for a slow-motion take's log: at up to 240 frames a
+        // second the camera can run out of buffers or time.
+        guard output == videoOutput, recordingWindow != nil, isWriterSessionStarted else { return }
+        let reason = CMGetAttachment(
+            sampleBuffer,
+            key: kCMSampleBufferAttachmentKey_DroppedFrameReason,
+            attachmentModeOut: nil
+        ) as? String ?? "unknown"
+        slowMotionTakeFrames.droppedByCamera[reason, default: 0] += 1
+    }
+
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard !isPaused, !captureSessionInterrupted else { return }
 
@@ -5355,8 +5462,12 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                     }
                 }
 
+                if isWriterSessionStarted { slowMotionTakeFrames.delivered += 1 }
                 if writer.status == .writing && videoInput.isReadyForMoreMediaData {
-                    adaptor.append(pixelBuffer, withPresentationTime: timestamp)
+                    // A slow-motion take too is written at its capture
+                    // rate: SlowMotion.retime slows the finished file.
+                    let written = adaptor.append(pixelBuffer, withPresentationTime: timestamp)
+                    if written { slowMotionTakeFrames.written += 1 }
                     // Track the frame's END, not its start, so endSession keeps
                     // the last frame's full duration. Capture buffers usually
                     // carry a valid duration; fall back to ~30fps if not.
@@ -5366,6 +5477,8 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                             ? frameDuration
                             : CMTime(value: 1, timescale: 30)
                     lastVideoFrameEndPTS = timestamp + endDuration
+                } else if isWriterSessionStarted {
+                    slowMotionTakeFrames.encoderBusy += 1
                 }
             }
         }
@@ -5624,6 +5737,18 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
             }
         }
 
+        // A slow-motion camera delivers up to 240 frames a second; the screen
+        // shows 60, so the others only replace the buffer.
+        if slowMotionFrameRate != nil, !isFirstFrame, switchCameraCompletion == nil {
+            let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            if let last = lastPreviewNotifyPTS,
+               (time - last).seconds < 1.0 / 60.0,
+               (time - last).seconds >= 0 {
+                return
+            }
+            lastPreviewNotifyPTS = time
+        }
+
         // Notify Flutter on main thread that a new frame is available
         DispatchQueue.main.async { [weak self] in
             guard let self = self, self.textureId >= 0 else { return }
@@ -5645,4 +5770,317 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
 
 extension CameraController: AVCaptureAudioDataOutputSampleBufferDelegate {
     // Audio samples are handled in the captureOutput method above
+}
+
+// MARK: - Slow motion
+
+extension CameraController {
+    /// The slow-motion rates the main camera can capture, lowest first.
+    /// Empty on the Mac and while dual capture runs.
+    private func currentSlowMotionFrameRates() -> [Int] {
+        #if os(iOS)
+        guard !isDualCameraEnabled, let device = slowMotionHomeDevice ?? videoDevice else {
+            return []
+        }
+        return slowMotionOptions(of: device).keys.sorted()
+        #else
+        return []
+        #endif
+    }
+
+    /// Captures at `frameRate` for slow motion, or at normal speed when it
+    /// is nil, by switching the camera's format. Completes with the camera
+    /// state once the camera runs at the new rate.
+    ///
+    /// A multi-lens camera captures fast rates only on its wide lens: slow
+    /// motion then records with that lens alone, and goes back to the
+    /// multi-lens camera when it ends.
+    func setSlowMotionFrameRate(
+        _ frameRate: Int?,
+        completion: @escaping ([String: Any]?, String?) -> Void
+    ) {
+        #if os(iOS)
+        guard !isRecording, !isFinalizingRecording else {
+            completion(nil, "Cannot change slow motion while recording")
+            return
+        }
+        guard frameRate == nil || !isDualCameraEnabled else {
+            completion(nil, "Cannot record slow motion with dual camera")
+            return
+        }
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            let finish: (String?) -> Void = { error in
+                DispatchQueue.main.async {
+                    if let error {
+                        completion(nil, error)
+                    } else {
+                        completion(self.getCameraState(), nil)
+                    }
+                }
+            }
+            guard let session = self.captureSession, let current = self.videoDevice else {
+                finish("Camera not initialized")
+                return
+            }
+            if frameRate == self.slowMotionFrameRate {
+                finish(nil)
+                return
+            }
+            let home = self.slowMotionHomeDevice ?? current
+            // The zoom on screen. A format change resets it, and the lens
+            // counts it from another point.
+            let userZoom = current.videoZoomFactor * self.nativeToUserZoomScale
+            session.beginConfiguration()
+            if let rate = frameRate {
+                guard let option = self.slowMotionOptions(of: home)[rate] else {
+                    session.commitConfiguration()
+                    finish("This camera cannot record slow motion at \(rate) fps")
+                    return
+                }
+                let wasSlowMotion = self.slowMotionFrameRate != nil
+                if !wasSlowMotion {
+                    self.presetBeforeSlowMotion = session.sessionPreset
+                }
+                // The format goes on after the input: adding an input
+                // applies the session preset to its camera.
+                var failure = self.useCamera(option.device, in: session)
+                if failure == nil {
+                    do {
+                        try option.device.lockForConfiguration()
+                        option.device.activeFormat = option.format
+                        let duration = CMTime(value: 1, timescale: CMTimeScale(rate))
+                        option.device.activeVideoMinFrameDuration = duration
+                        option.device.activeVideoMaxFrameDuration = duration
+                        option.device.unlockForConfiguration()
+                    } catch {
+                        failure = "Cannot configure the camera: \(error.localizedDescription)"
+                    }
+                }
+                if let failure {
+                    if !wasSlowMotion {
+                        _ = self.useCamera(home, in: session)
+                        self.restorePreset(in: session)
+                        self.presetBeforeSlowMotion = nil
+                    }
+                    session.commitConfiguration()
+                    if let device = self.videoDevice { self.updateCameraProperties(device: device) }
+                    finish(failure)
+                    return
+                }
+                self.slowMotionFrameRate = rate
+                self.slowMotionHomeDevice = home
+                self.lastPreviewNotifyPTS = nil
+            } else {
+                self.leaveSlowMotion(session, restoringCamera: true)
+            }
+            _ = self.applyVideoStabilization()
+            session.commitConfiguration()
+            guard let device = self.videoDevice else {
+                finish("Camera not initialized")
+                return
+            }
+            self.updateCameraProperties(device: device)
+            self.setUserZoom(userZoom, on: device)
+            let size = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+            DivineCameraLog.shared.info(
+                "Slow motion \(frameRate.map { "at \($0) fps" } ?? "off") "
+                    + "(\(size.width)x\(size.height), \(device.localizedName))",
+                name: "DivineCamera.SlowMotion"
+            )
+            finish(nil)
+        }
+        #else
+        completion(nil, "Slow motion is not supported on this platform")
+        #endif
+    }
+
+    #if os(iOS)
+    /// The camera and format to capture each slow-motion rate with when
+    /// `home` is the main camera, by rate: the size of the normal
+    /// recording, at the rate. `home` itself where it can, else the wide
+    /// lens of a multi-lens `home`.
+    private func slowMotionOptions(
+        of home: AVCaptureDevice
+    ) -> [Int: (device: AVCaptureDevice, format: AVCaptureDevice.Format)] {
+        slowMotionLock.lock()
+        if slowMotionFrameRate == nil || normalFormatByDevice[home.uniqueID] == nil {
+            // At normal speed the preset's format is active: it is what a
+            // normal take records.
+            let description = home.activeFormat.formatDescription
+            let size = CMVideoFormatDescriptionGetDimensions(description)
+            normalFormatByDevice[home.uniqueID] = (
+                width: size.width,
+                height: size.height,
+                pixelFormat: CMFormatDescriptionGetMediaSubType(description)
+            )
+        }
+        let normal = normalFormatByDevice[home.uniqueID]
+        slowMotionLock.unlock()
+        guard let normal else { return [:] }
+
+        var devices = [home]
+        if home.constituentDevices.count > 1 {
+            devices += home.constituentDevices.filter { $0.deviceType == .builtInWideAngleCamera }
+        }
+        var options: [Int: (device: AVCaptureDevice, format: AVCaptureDevice.Format)] = [:]
+        for device in devices {
+            let formats = device.formats
+            let candidates = formats.map { format -> SlowMotion.Candidate in
+                let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+                return SlowMotion.Candidate(
+                    width: size.width,
+                    height: size.height,
+                    pixelFormat: CMFormatDescriptionGetMediaSubType(format.formatDescription),
+                    maxFrameRate: format.videoSupportedFrameRateRanges
+                        .map(\.maxFrameRate).max() ?? 0,
+                    isBinned: format.isVideoBinned
+                )
+            }
+            let chosen = SlowMotion.formatIndices(
+                candidates,
+                width: normal.width,
+                height: normal.height,
+                pixelFormat: normal.pixelFormat
+            )
+            for (rate, index) in chosen where options[rate] == nil {
+                options[rate] = (device, formats[index])
+            }
+        }
+
+        slowMotionLock.lock()
+        let isFirstLookup = slowMotionLoggedDevices.insert(home.uniqueID).inserted
+        slowMotionLock.unlock()
+        if isFirstLookup {
+            let offered = options.keys.sorted()
+                .map { "\($0) fps on \(options[$0]!.device.localizedName)" }
+            DivineCameraLog.shared.info(
+                "Slow-motion rates of \(home.localizedName) at \(normal.width)x\(normal.height): "
+                    + (offered.isEmpty ? "none" : offered.joined(separator: ", ")),
+                name: "DivineCamera.SlowMotion"
+            )
+        }
+        return options
+    }
+
+    /// Makes `device` the main camera. Call inside a session configuration.
+    /// Returns why it could not, keeping the old camera then.
+    private func useCamera(_ device: AVCaptureDevice, in session: AVCaptureSession) -> String? {
+        guard device !== videoDevice else { return nil }
+        let newInput: AVCaptureDeviceInput
+        do {
+            newInput = try AVCaptureDeviceInput(device: device)
+        } catch {
+            return "Cannot open \(device.localizedName): \(error.localizedDescription)"
+        }
+        let oldInput = videoInput
+        if let oldInput { session.removeInput(oldInput) }
+        guard session.canAddInput(newInput) else {
+            if let oldInput, session.canAddInput(oldInput) { session.addInput(oldInput) }
+            return "Cannot record with \(device.localizedName)"
+        }
+        session.addInput(newInput)
+        videoInput = newInput
+        videoDevice = device
+        // A new input makes new connections, at their defaults.
+        applyVideoConnectionSettings()
+        return nil
+    }
+
+    /// Puts the camera back on normal speed after slow motion. Call inside
+    /// a session configuration. `restoringCamera` false keeps the camera
+    /// slow motion used, for a lens switch that replaces it anyway.
+    private func leaveSlowMotion(_ session: AVCaptureSession, restoringCamera: Bool) {
+        guard slowMotionFrameRate != nil else { return }
+        resetFrameDuration(of: videoDevice)
+        if restoringCamera, let home = slowMotionHomeDevice {
+            if let failure = useCamera(home, in: session) {
+                DivineCameraLog.shared.warning(
+                    "Slow motion could not go back to \(home.localizedName): \(failure)",
+                    name: "DivineCamera.SlowMotion"
+                )
+            }
+        }
+        restorePreset(in: session)
+        resetFrameDuration(of: videoDevice)
+        presetBeforeSlowMotion = nil
+        slowMotionHomeDevice = nil
+        slowMotionFrameRate = nil
+        lastPreviewNotifyPTS = nil
+    }
+
+    private func restorePreset(in session: AVCaptureSession) {
+        let preset = presetBeforeSlowMotion.flatMap { $0 == .inputPriority ? nil : $0 }
+            ?? videoQualityPreset
+        if session.canSetSessionPreset(preset) {
+            session.sessionPreset = preset
+        }
+    }
+
+    private func resetFrameDuration(of device: AVCaptureDevice?) {
+        guard let device, (try? device.lockForConfiguration()) != nil else { return }
+        device.activeVideoMinFrameDuration = .invalid
+        device.activeVideoMaxFrameDuration = .invalid
+        device.unlockForConfiguration()
+    }
+
+    /// Zooms `device` to `userZoom` as the zoom control counts it, within
+    /// what the device can.
+    private func setUserZoom(_ userZoom: CGFloat, on device: AVCaptureDevice) {
+        guard (try? device.lockForConfiguration()) != nil else { return }
+        device.videoZoomFactor = min(
+            max(userZoom / nativeToUserZoomScale, device.minAvailableVideoZoomFactor),
+            device.maxAvailableVideoZoomFactor
+        )
+        device.unlockForConfiguration()
+        currentZoom = device.videoZoomFactor * nativeToUserZoomScale
+    }
+    #endif
+
+    /// Slows the take written to `url` `slowdown` times and logs how it
+    /// went. Deletes the file when it could not: at its capture rate the
+    /// take would play at the wrong speed. Returns why it could not.
+    fileprivate static func slowTake(at url: URL, by slowdown: Int) -> String? {
+        let started = Date()
+        let failure = SlowMotion.retime(fileAt: url, slowdown: slowdown)
+        if let failure {
+            DivineCameraLog.shared.error(
+                "Could not slow the take \(slowdown)x: \(failure)",
+                name: "DivineCamera.SlowMotion"
+            )
+            try? FileManager.default.removeItem(at: url)
+        } else {
+            DivineCameraLog.shared.info(
+                "Slowed the take \(slowdown)x in "
+                    + "\(Int(Date().timeIntervalSince(started) * 1000))ms",
+                name: "DivineCamera.SlowMotion"
+            )
+        }
+        return failure
+    }
+
+    /// Orients and mirrors the video, photo and preview connections for the
+    /// main camera.
+    private func applyVideoConnectionSettings() {
+        let mirrored = currentLens == .front && mirrorFrontCameraOutput
+        if let videoConnection = videoOutput?.connection(with: .video) {
+            Self.applyCaptureOrientation(to: videoConnection)
+            if videoConnection.isVideoMirroringSupported {
+                videoConnection.isVideoMirrored = mirrored
+            }
+        }
+        if let photoConnection = photoOutput?.connection(with: .video) {
+            Self.applyCaptureOrientation(to: photoConnection)
+            if photoConnection.isVideoMirroringSupported {
+                photoConnection.isVideoMirrored = mirrored
+            }
+        }
+        if previewOptimizedActive,
+           let previewConnection = previewOutput?.connection(with: .video) {
+            Self.applyCaptureOrientation(to: previewConnection)
+            if previewConnection.isVideoMirroringSupported {
+                previewConnection.isVideoMirrored = mirrored
+            }
+        }
+    }
 }

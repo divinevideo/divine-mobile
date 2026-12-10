@@ -1,4 +1,5 @@
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -338,6 +339,243 @@ void main() {
           final unfocusedStyle = floatingStyle.resolve(<WidgetState>{});
 
           expect(unfocusedStyle.color, VineTheme.onSurfaceVariant);
+        },
+      );
+    });
+
+    group('disabled appearance', () {
+      Widget buildField({required bool? enabled, ThemeData? theme}) {
+        return MaterialApp(
+          theme: theme ?? VineTheme.theme,
+          home: Scaffold(
+            body: DivineTextField(
+              labelText: 'Handle',
+              hintText: 'example.bsky.social',
+              prefixText: '@',
+              suffixText: '.divine.video',
+              filled: true,
+              enabled: enabled,
+            ),
+          ),
+        );
+      }
+
+      InputDecoration decorationOf(WidgetTester tester) =>
+          tester.widget<TextField>(find.byType(TextField)).decoration!;
+
+      Color? paintedColor(WidgetTester tester, String text) => tester
+          .renderObject<RenderParagraph>(find.text(text))
+          .text
+          .style
+          ?.color;
+
+      testWidgets('routes disabled text through the disabled token', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildField(enabled: false));
+
+        final disabled = VineTheme.darkColors.disabled;
+        final decoration = decorationOf(tester);
+        expect(decoration.labelStyle!.color, disabled);
+        expect(decoration.hintStyle!.color, disabled);
+        expect(decoration.prefixStyle!.color, disabled);
+        expect(decoration.suffixStyle!.color, disabled);
+        // Helper text is explanatory, so it stays muted while disabled.
+        expect(
+          decoration.helperStyle!.color,
+          VineTheme.darkColors.onSurfaceMuted,
+        );
+
+        final floatingStyle =
+            decoration.floatingLabelStyle! as WidgetStateTextStyle;
+        expect(
+          floatingStyle.resolve(<WidgetState>{WidgetState.disabled}).color,
+          disabled,
+        );
+
+        // The typed value dims through the same token, not Material's wash.
+        expect(
+          tester.widget<EditableText>(find.byType(EditableText)).style.color,
+          disabled,
+        );
+      });
+
+      testWidgets('routes disabled text through the light-mode token', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildField(enabled: false, theme: VineTheme.lightTheme),
+        );
+
+        final disabled = VineTheme.lightColors.disabled;
+        final decoration = decorationOf(tester);
+        expect(decoration.labelStyle!.color, disabled);
+        expect(decoration.hintStyle!.color, disabled);
+
+        final floatingStyle =
+            decoration.floatingLabelStyle! as WidgetStateTextStyle;
+        expect(
+          floatingStyle.resolve(<WidgetState>{WidgetState.disabled}).color,
+          disabled,
+        );
+
+        expect(
+          tester.widget<EditableText>(find.byType(EditableText)).style.color,
+          disabled,
+        );
+      });
+
+      // Most call sites leave `enabled` unset, so null has to read as enabled.
+      for (final enabled in <bool?>[true, null]) {
+        testWidgets(
+          'leaves the field on its enabled colors when enabled is $enabled',
+          (tester) async {
+            await tester.pumpWidget(buildField(enabled: enabled));
+
+            final decoration = decorationOf(tester);
+            expect(
+              decoration.labelStyle!.color,
+              VineTheme.darkColors.onSurfaceVariant,
+            );
+            expect(
+              decoration.hintStyle!.color,
+              VineTheme.darkColors.onSurfaceMuted,
+            );
+            expect(
+              decoration.prefixStyle!.color,
+              VineTheme.darkColors.onSurfaceMuted,
+            );
+            // No explicit style: Material's own body text color shows through.
+            expect(
+              tester.widget<TextField>(find.byType(TextField)).style,
+              isNull,
+            );
+            expect(
+              tester
+                  .widget<EditableText>(find.byType(EditableText))
+                  .style
+                  .color,
+              VineTheme.darkColors.primaryText,
+            );
+          },
+        );
+      }
+
+      // A disabled field with typed text is the one state where the label,
+      // both affixes and the input all paint, so read the colors the render
+      // tree actually draws rather than the decoration fields.
+      for (final (appearance, theme, colors) in [
+        ('dark', VineTheme.theme, VineTheme.darkColors),
+        ('light', VineTheme.lightTheme, VineTheme.lightColors),
+      ]) {
+        testWidgets(
+          'paints a disabled field with typed text in the $appearance '
+          'disabled color',
+          (tester) async {
+            final controller = TextEditingController(text: 'handle');
+            addTearDown(controller.dispose);
+
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: theme,
+                home: Scaffold(
+                  body: DivineTextField(
+                    controller: controller,
+                    labelText: 'Handle',
+                    prefixText: '@',
+                    suffixText: '.divine.video',
+                    filled: true,
+                    enabled: false,
+                  ),
+                ),
+              ),
+            );
+
+            expect(paintedColor(tester, 'Handle'), colors.disabled);
+            expect(paintedColor(tester, '@'), colors.disabled);
+            expect(paintedColor(tester, '.divine.video'), colors.disabled);
+            final editable = tester.renderObject<RenderEditable>(
+              find.byElementPredicate(
+                (element) =>
+                    element is RenderObjectElement &&
+                    element.renderObject is RenderEditable,
+              ),
+            );
+            expect(editable.text?.style?.color, colors.disabled);
+          },
+        );
+      }
+
+      // An empty field paints its label inline when it has one, and its hint
+      // otherwise, so these are the two states the typed-text case hides.
+      testWidgets('paints the hint of an empty disabled field disabled', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: VineTheme.theme,
+            home: const Scaffold(
+              body: DivineTextField(
+                hintText: 'example.bsky.social',
+                enabled: false,
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          paintedColor(tester, 'example.bsky.social'),
+          VineTheme.darkColors.disabled,
+        );
+      });
+
+      testWidgets(
+        'paints the inline label of an empty disabled field disabled',
+        (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: VineTheme.theme,
+              home: const Scaffold(
+                body: DivineTextField(labelText: 'Handle', enabled: false),
+              ),
+            ),
+          );
+
+          expect(
+            paintedColor(tester, 'Handle'),
+            VineTheme.darkColors.disabled,
+          );
+        },
+      );
+
+      testWidgets(
+        'a disabled field never shows the filled accent on its label',
+        (tester) async {
+          final controller = TextEditingController(text: 'handle');
+          addTearDown(controller.dispose);
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: VineTheme.theme,
+              home: Scaffold(
+                body: DivineTextField(
+                  labelText: 'Handle',
+                  controller: controller,
+                  primaryWhenFilled: true,
+                  enabled: false,
+                ),
+              ),
+            ),
+          );
+
+          final floatingStyle =
+              decorationOf(tester).floatingLabelStyle! as WidgetStateTextStyle;
+          expect(
+            floatingStyle.resolve(<WidgetState>{WidgetState.disabled}).color,
+            VineTheme.darkColors.disabled,
+          );
         },
       );
     });

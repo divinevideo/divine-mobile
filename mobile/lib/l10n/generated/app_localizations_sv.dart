@@ -9757,6 +9757,34 @@ class AppLocalizationsSv extends AppLocalizations {
       'Gör mörka scener ljusare, men videon kan hacka där';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Slowmotion';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Normal hastighet';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Halv hastighet';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'Kvarts hastighet';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Åttondels hastighet';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed i $fps fps, utan ljud';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Inte tillgängligt medan ljud är tillagt';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Manuell exponering';
 

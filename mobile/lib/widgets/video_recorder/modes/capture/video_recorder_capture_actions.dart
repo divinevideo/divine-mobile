@@ -84,6 +84,7 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
         offersCameraSettings: b.state.offersCameraSettings,
         supportsDualCamera: b.state.supportsDualCamera,
         isDualCameraEnabled: b.state.isDualCameraEnabled,
+        isSlowMotionOn: b.state.slowMotionFrameRate != null,
       ),
     );
     final hasClips = ref.watch(clipManagerProvider.select((p) => p.hasClips));
@@ -146,9 +147,11 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
                 )
               : null,
         ),
-      // Dual capture runs without stabilization; the saved mode returns with
-      // one camera.
-      if (state.supportsStabilization && !state.isDualCameraEnabled)
+      // Dual capture and slow motion run without stabilization; the saved
+      // mode returns with one camera at normal speed.
+      if (state.supportsStabilization &&
+          !state.isDualCameraEnabled &&
+          !state.isSlowMotionOn)
         const _StabilizationButton(
           key: ValueKey(SemanticIds.cameraStabilizationButton),
         ),
@@ -383,8 +386,12 @@ class _CameraSettingsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Slow motion lives on the settings page and shows nowhere else in the
+    // viewfinder, so it lights the gear too.
     final isCustomized = context.select(
-      (VideoRecorderBloc b) => b.state.pictureSettings.isCustomized,
+      (VideoRecorderBloc b) =>
+          b.state.pictureSettings.isCustomized ||
+          b.state.slowMotionFrameRate != null,
     );
     return _RailButton(
       icon: .gear,

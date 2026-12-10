@@ -9757,6 +9757,34 @@ class AppLocalizationsMs extends AppLocalizations {
       'Mencerahkan babak gelap, tetapi video mungkin kelihatan tersekat-sekat';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Gerak perlahan';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Kelajuan biasa';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Separuh kelajuan';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'Suku kelajuan';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Satu perlapan kelajuan';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed pada $fps fps, tanpa bunyi';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Tidak tersedia semasa audio ditambah';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Pendedahan manual';
 

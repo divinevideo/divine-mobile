@@ -136,7 +136,8 @@ class DivineCameraPlugin :
         "initializeCamera", "disposeCamera", "switchCamera",
         "startRecording", "stopRecording", "pausePreview", "resumePreview",
         "setFlashMode", "setRemoteRecordControlEnabled",
-        "setVideoStabilizationMode", "setDualCameraEnabled", "setLowLightBoostEnabled",
+        "setVideoStabilizationMode", "setDualCameraEnabled", "setSlowMotionFrameRate",
+        "setLowLightBoostEnabled",
         "setAudioInput"
     )
 
@@ -242,6 +243,10 @@ class DivineCameraPlugin :
             "setDualCameraEnabled" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: false
                 setDualCameraEnabled(enabled, oneShotResult)
+            }
+
+            "setSlowMotionFrameRate" -> {
+                setSlowMotionFrameRate(call.argument<Int>("frameRate"), oneShotResult)
             }
 
             "startRecording" -> {
@@ -499,6 +504,28 @@ class DivineCameraPlugin :
             }
         } catch (e: Exception) {
             result.error("DUAL_CAMERA_EXCEPTION", e.message, null)
+        }
+    }
+
+    private fun setSlowMotionFrameRate(frameRate: Int?, result: Result) {
+        val controller = cameraController
+        if (controller == null) {
+            result.error("NOT_INITIALIZED", "Camera not initialized", null)
+            return
+        }
+        try {
+            // A rebind, like a lens switch: Bluetooth devices can send
+            // spurious play/pause events meanwhile.
+            volumeKeyHandler?.suppressTemporarily(3000)
+            controller.setSlowMotionFrameRate(frameRate) { state, error ->
+                if (error != null) {
+                    result.error("SLOW_MOTION_ERROR", error, null)
+                } else {
+                    result.success(state)
+                }
+            }
+        } catch (e: Exception) {
+            result.error("SLOW_MOTION_EXCEPTION", e.message, null)
         }
     }
 

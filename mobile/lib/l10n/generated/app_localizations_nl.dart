@@ -9804,6 +9804,33 @@ class AppLocalizationsNl extends AppLocalizations {
       'Maakt donkere scènes lichter, maar de video kan daar haperen';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Slow motion';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Normale snelheid';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Halve snelheid';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'Kwart snelheid';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => 'Achtste snelheid';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed met $fps fps, zonder geluid';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Niet beschikbaar zolang er audio is toegevoegd';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Handmatige belichting';
 

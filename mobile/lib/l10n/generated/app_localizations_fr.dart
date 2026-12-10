@@ -9906,6 +9906,34 @@ class AppLocalizationsFr extends AppLocalizations {
       'Éclaircit les scènes sombres, mais la vidéo peut y être saccadée';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Ralenti';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Vitesse normale';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Demi-vitesse';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'Quart de vitesse';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Huitième de vitesse';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed à $fps i/s, sans son';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Indisponible tant que de l\'audio est ajouté';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Exposition manuelle';
 

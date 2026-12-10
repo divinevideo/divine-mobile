@@ -9661,6 +9661,35 @@ class AppLocalizationsId extends AppLocalizations {
       'Mencerahkan adegan gelap, tapi video bisa tampak patah-patah';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Gerak lambat';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Kecepatan normal';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Setengah kecepatan';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter =>
+      'Seperempat kecepatan';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Seperdelapan kecepatan';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed pada $fps fps, tanpa suara';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Tidak tersedia selama ada audio yang ditambahkan';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Eksposur manual';
 

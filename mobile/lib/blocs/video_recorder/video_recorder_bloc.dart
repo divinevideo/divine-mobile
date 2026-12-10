@@ -377,6 +377,11 @@ class VideoRecorderBloc
       // while one runs would only undo it.
       transformer: droppable(),
     );
+    // A choice landing while the session rebuilds only changes what is
+    // wanted: the rebuild in flight applies it next.
+    on<VideoRecorderSlowMotionFrameRateSelected>(
+      _onSlowMotionFrameRateSelected,
+    );
     on<VideoRecorderDualCameraPipChanged>(_onDualCameraPipChanged);
     on<VideoRecorderDualCameraPipShapeToggled>(_onDualCameraPipShapeToggled);
     on<VideoRecorderStopMotionFrameCaptured>(
@@ -466,6 +471,9 @@ class VideoRecorderBloc
   /// Set while [_reconcileDualCamera] runs. A second caller leaves the work
   /// to it, since it checks the mode and mask again after every rebuild.
   bool _isReconcilingDualCamera = false;
+
+  /// Set while [_reconcileSlowMotion] runs, like [_isReconcilingDualCamera].
+  bool _isReconcilingSlowMotion = false;
   AudioPlaybackService? _audioPlaybackService;
   CountdownSoundService? _countdownSoundService;
   Timer? _focusPointTimer;
@@ -1096,6 +1104,9 @@ class VideoRecorderBloc
       if (!emit.isDone) {
         emit(state.copyWith(zoomLevel: 1, baseZoomLevel: 1));
         _emitCameraSync(emit);
+        // A camera that cannot record the chosen speed opens at normal
+        // speed; returning to one that can brings the speed back.
+        await _reconcileSlowMotion(emit);
       }
     } finally {
       if (!emit.isDone) {
@@ -1196,6 +1207,7 @@ class VideoRecorderBloc
 
       emit(state.copyWith(zoomLevel: 1, baseZoomLevel: 1));
       _emitCameraSync(emit);
+      await _reconcileSlowMotion(emit);
     } finally {
       trace?.finish(lens: _cameraService.currentLens.name);
     }
@@ -1575,7 +1587,10 @@ class VideoRecorderBloc
         return;
       }
       trace.succeeded();
-      if (owner == null || owner.isCurrent()) clipManager.startRecording();
+      if (owner == null || owner.isCurrent()) {
+        // A slow-motion take is saved slowed: it counts in slowed time.
+        clipManager.startRecording(timeScale: state.slowMotionFactor);
+      }
       if (state.pendingStopAfterStart) {
         // A stop was requested while the native start was still in-flight
         // (brief press in hold-to-record mode).  Dispatch a proper stop now
@@ -2796,12 +2811,132 @@ class VideoRecorderBloc
     emit(
       state.copyWith(
         isDualCameraChosen: enable,
+        // Slow motion cannot run with two cameras: the latest choice wins.
+        clearChosenSlowMotionFrameRate: enable,
         // Either way the rail folds and leaves the viewfinder to the change
         // the creator just made.
         isActionRailExpanded: false,
       ),
     );
+    if (enable) await _reconcileSlowMotion(emit);
     await _reconcileDualCamera(emit, dualCamera);
+  }
+
+  Future<void> _onSlowMotionFrameRateSelected(
+    VideoRecorderSlowMotionFrameRateSelected event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    final slowMotion = _slowMotion;
+    if (slowMotion == null || _reactionRecordingOwner != null) return;
+    if (_refusesRebindMidTake('Slow motion change')) return;
+    final frameRate = event.frameRate;
+    if (frameRate != null &&
+        (!state.recorderMode.supportsSlowMotion ||
+            state.isCollabPart ||
+            !slowMotion.slowMotionFrameRates.contains(frameRate) ||
+            _readVideoEditorState().selectedSound != null)) {
+      return;
+    }
+
+    emit(
+      state.copyWith(
+        chosenSlowMotionFrameRate: frameRate,
+        clearChosenSlowMotionFrameRate: frameRate == null,
+        // Two cameras cannot run with slow motion: the latest choice wins.
+        isDualCameraChosen: frameRate == null ? null : false,
+      ),
+    );
+    final dualCamera = _dualCamera;
+    if (frameRate != null && dualCamera != null) {
+      await _reconcileDualCamera(emit, dualCamera);
+    }
+    await _reconcileSlowMotion(emit);
+  }
+
+  /// Rebuilds the session until slow motion records at the rate the creator
+  /// chose, where the mode offers it and the camera can record it, and is
+  /// off everywhere else.
+  ///
+  /// Works like [_reconcileDualCamera]: a change landing during a rebuild
+  /// only changes what is wanted, and the running loop applies it next. It
+  /// waits for dual-camera capture to go off first, which runs without it.
+  Future<void> _reconcileSlowMotion(
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    final slowMotion = _slowMotion;
+    if (slowMotion == null || _isReconcilingSlowMotion) return;
+    _isReconcilingSlowMotion = true;
+    try {
+      while (!emit.isDone && !_isClosing) {
+        // A take recorded against a sound is synced to it, which a slowed
+        // take cannot be: a chosen sound ends the choice of slow motion.
+        if (state.chosenSlowMotionFrameRate != null &&
+            _readVideoEditorState().selectedSound != null) {
+          emit(state.copyWith(clearChosenSlowMotionFrameRate: true));
+        }
+        final chosen = state.chosenSlowMotionFrameRate;
+        final wanted =
+            _reactionRecordingOwner == null &&
+                state.recorderMode.supportsSlowMotion &&
+                !state.isCollabPart &&
+                slowMotion.slowMotionFrameRates.contains(chosen)
+            ? chosen
+            : null;
+        if (slowMotion.slowMotionFrameRate == wanted) return;
+        if (wanted != null && (_dualCamera?.isDualCameraEnabled ?? false)) {
+          return;
+        }
+        if (!await _setSlowMotionFrameRate(emit, wanted)) {
+          if (emit.isDone) return;
+          // The creator chose again meanwhile: apply that choice next.
+          if (state.chosenSlowMotionFrameRate != chosen) continue;
+          // The settings page shows the choice: put it back to what the
+          // camera records when it refused the choice itself.
+          if (wanted == chosen) {
+            final actual = slowMotion.slowMotionFrameRate;
+            emit(
+              state.copyWith(
+                chosenSlowMotionFrameRate: actual,
+                clearChosenSlowMotionFrameRate: actual == null,
+              ),
+            );
+          }
+          return;
+        }
+        // Stabilization was refused while slow motion ran.
+        if (wanted == null) await _applyStabilizationForRecorderMode();
+      }
+    } finally {
+      _isReconcilingSlowMotion = false;
+    }
+  }
+
+  /// Sets the slow-motion rate and re-syncs the state. Returns whether it is
+  /// in effect. The preview holds its last frame meanwhile, like during a
+  /// lens switch.
+  Future<bool> _setSlowMotionFrameRate(
+    Emitter<VideoRecorderBlocState> emit,
+    int? frameRate,
+  ) async {
+    final slowMotion = _slowMotion;
+    if (slowMotion == null) return false;
+    emit(state.copyWith(isSwitchingCamera: true));
+    try {
+      final applied = await slowMotion.setSlowMotionFrameRate(frameRate);
+      if (!applied) {
+        Log.warning(
+          '⚠️ Slow motion ${frameRate ?? 'off'} did not take effect',
+          name: 'VideoRecorderBloc',
+          category: LogCategory.video,
+        );
+      }
+      if (!emit.isDone) _emitCameraSync(emit);
+      return applied;
+    } finally {
+      if (!emit.isDone) {
+        emit(state.copyWith(isSwitchingCamera: false));
+      }
+    }
   }
 
   /// Turns dual-camera capture on or off and re-syncs the state. Returns
@@ -3025,6 +3160,10 @@ class VideoRecorderBloc
     // show it.
     if (state.offersCaptureLook) {
       emit(state.copyWith(captureLook: const CaptureLook()));
+    }
+    if (state.chosenSlowMotionFrameRate != null) {
+      emit(state.copyWith(clearChosenSlowMotionFrameRate: true));
+      await _reconcileSlowMotion(emit);
     }
     await _applyPictureSettings(emit, const CameraPictureSettings());
   }
@@ -3792,6 +3931,11 @@ class VideoRecorderBloc
         dualCameraPipRotation: state.dualCameraPipRotation,
         dualCameraPipAspectRatio: state.dualCameraPipAspectRatio,
         isDualCameraChosen: state.isDualCameraChosen,
+        slowMotionFrameRates: _reactionRecordingOwner == null
+            ? _slowMotion?.slowMotionFrameRates ?? const []
+            : const [],
+        slowMotionFrameRate: _slowMotion?.slowMotionFrameRate,
+        chosenSlowMotionFrameRate: state.chosenSlowMotionFrameRate,
         videoStabilizationMode: _cameraService.videoStabilizationMode,
         availableVideoStabilizationModes:
             _cameraService.availableVideoStabilizationModes,
@@ -3976,6 +4120,12 @@ class VideoRecorderBloc
     _ => null,
   };
 
+  /// The camera's slow-motion capture, or null when it has none.
+  SlowMotionCapture? get _slowMotion => switch (_cameraService) {
+    final SlowMotionCapture slowMotion => slowMotion,
+    _ => null,
+  };
+
   /// Whether [change] must be refused because it rebinds the camera while a
   /// take is in flight. A rebind mid-take ends it without a clip on Android,
   /// and leaves iOS writing a recording the recorder can no longer stop.
@@ -4120,6 +4270,10 @@ class VideoRecorderBloc
     if (dualCamera != null && !state.supportsDualCamera) {
       await _reconcileDualCamera(emit, dualCamera);
     }
+    // Slow motion goes off where the mode does not offer it, and comes back
+    // where the creator chose it, before the stabilization it refuses.
+    await _reconcileSlowMotion(emit);
+    if (emit.isDone) return;
     await _applyStabilizationForRecorderMode(
       clearRetainedRequest: clearRetainedRequest,
     );
@@ -4154,7 +4308,10 @@ class VideoRecorderBloc
         if (dualCamera.isDualCameraEnabled == wanted) return;
         if (!await _setDualCameraEnabled(emit, enabled: wanted)) return;
         // Stabilization was set while two cameras ran, which take none.
-        if (!wanted) await _applyStabilizationForRecorderMode();
+        // Slow motion coming next records without it.
+        if (!wanted && state.chosenSlowMotionFrameRate == null) {
+          await _applyStabilizationForRecorderMode();
+        }
       }
     } finally {
       _isReconcilingDualCamera = false;

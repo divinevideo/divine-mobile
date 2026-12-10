@@ -9189,6 +9189,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderCameraSettingsLowLightHint => '让暗处更亮，但视频在暗处可能会卡顿';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => '慢动作';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => '正常速度';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => '半速';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => '四分之一速';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => '八分之一速';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed，$fps fps，无声音';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint => '添加音频时不可用';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => '手动曝光';
 
   @override

@@ -9529,6 +9529,32 @@ class AppLocalizationsAm extends AppLocalizations {
       'ጨለማ ቦታዎችን ያበራል፣ ግን ቪዲዮው እዚያ ሊቆራረጥ ይችላል';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'ዝግ እንቅስቃሴ';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'መደበኛ ፍጥነት';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'ግማሽ ፍጥነት';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'ሩብ ፍጥነት';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => 'ስምንተኛ ፍጥነት';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed በ$fps fps፣ ያለ ድምፅ';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint => 'ኦዲዮ ሲታከል አይገኝም';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'በእጅ የሚስተካከል ተጋላጭነት';
 

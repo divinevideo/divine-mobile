@@ -9850,6 +9850,36 @@ class AppLocalizationsPt extends AppLocalizations {
       'Clareia cenas escuras, mas o vídeo pode ficar travado nelas';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Câmera lenta';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Velocidade normal';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf =>
+      'Metade da velocidade';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter =>
+      'Um quarto da velocidade';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Um oitavo da velocidade';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed a $fps fps, sem som';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Indisponível enquanto houver áudio adicionado';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Exposição manual';
 

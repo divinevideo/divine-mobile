@@ -9840,6 +9840,33 @@ class AppLocalizationsBg extends AppLocalizations {
       'Изсветлява тъмни сцени, но там видеото може да накъсва';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Забавен каданс';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Нормална скорост';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Половин скорост';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'Четвърт скорост';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => 'Осмина скорост';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed при $fps кадъра/сек, без звук';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Не е налично, докато има добавено аудио';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Ръчна експозиция';
 
