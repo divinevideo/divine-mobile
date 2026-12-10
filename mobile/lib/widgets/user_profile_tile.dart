@@ -13,6 +13,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/follow_relationship_provider.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
+import 'package:openvine/providers/recent_user_profiles_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/utils/user_identifier_line_resolver.dart';
 import 'package:openvine/widgets/unfollow_confirmation_sheet.dart';
@@ -102,7 +103,9 @@ class UserProfileTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(userProfileReactiveProvider(pubkey)).value;
+    // A row that comes back on screen draws the profile it showed last while
+    // its provider reads it again.
+    final profile = ref.watchUserProfileOrRecent(pubkey);
     // On a cache miss the reactive stream emits null while the fresh fetch is
     // still running, so null alone does not mean the account has no profile.
     // Until the lookup settles the name is a skeleton instead of a generated

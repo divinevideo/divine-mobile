@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/follow_relationship_provider.dart';
+import 'package:openvine/providers/recent_user_profiles_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/user_indicator_line.dart';
@@ -188,10 +189,13 @@ void main() {
         WidgetTester tester,
         Stream<UserProfile?> profiles, {
         required bool resolving,
+        RecentUserProfiles? recent,
       }) async {
         await tester.pumpWidget(
           testMaterialApp(
             additionalOverrides: [
+              if (recent != null)
+                recentUserProfilesProvider.overrideWithValue(recent),
               profileVanishedProvider(pubkey).overrideWith((ref) => false),
               followRelationshipProvider(
                 pubkey,
@@ -277,6 +281,49 @@ void main() {
         await tester.pump();
 
         expect(generatedAvatarFigure(), findsAtLeastNWidgets(1));
+      });
+
+      testWidgets(
+        'draws the profile it showed before while it reads it again',
+        (tester) async {
+          // The row left the screen, and its provider with it; the new one
+          // has not read the profile back yet.
+          final recent = RecentUserProfiles()..remember(pubkey, profileWith());
+          final profiles = StreamController<UserProfile?>();
+          addTearDown(profiles.close);
+          await pumpWithProfiles(
+            tester,
+            profiles.stream,
+            resolving: true,
+            recent: recent,
+          );
+
+          expect(find.text('Aeontropy'), findsOneWidget);
+          expect(
+            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
+            isFalse,
+          );
+          // The picture is in the image cache by then; the test cannot load
+          // it, so check the row asks for it.
+          expect(
+            tester.widget<UserAvatar>(find.byType(UserAvatar)).imageUrl,
+            'https://example.invalid/aeontropy.png',
+          );
+        },
+      );
+
+      testWidgets('remembers the profile it draws', (tester) async {
+        final recent = RecentUserProfiles();
+        final profile = profileWith();
+        await pumpWithProfiles(
+          tester,
+          Stream.value(profile),
+          resolving: false,
+          recent: recent,
+        );
+        await tester.pump();
+
+        expect(recent.profileOf(pubkey), same(profile));
       });
 
       testWidgets('shows the generated name once it is known there is none', (
