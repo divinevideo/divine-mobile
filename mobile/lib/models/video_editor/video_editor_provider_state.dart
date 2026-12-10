@@ -4,6 +4,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:models/models.dart'
     show AudioEvent, InspiredByInfo, StickerData;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
@@ -355,17 +356,24 @@ class VideoEditorProviderState {
   Set<ContentLabel> editContentWarnings(List<DivineVideoClip> clips) =>
       publishedVideoId != null || flashCheckDecides(finalRenderedClip)
       ? const {}
-      : {...effectContentWarnings, ...transitionContentWarningsFor(clips)};
+      : {
+          ...effectContentWarnings,
+          ...transitionContentWarningsFor(
+            clips,
+            maxOutputDuration: maxOutputDuration,
+          ),
+        };
 
-  /// The content warnings a video made of [clips] is published with: the
-  /// creator's [contentWarnings], [requiredContentWarnings] and
-  /// [editContentWarnings].
+  /// The content warnings a video made of [clips], stopping at
+  /// [maxOutputDuration], is published with: the creator's
+  /// [contentWarnings], [requiredContentWarnings] and [editContentWarnings].
   Set<ContentLabel> effectiveContentWarningsWith(
-    List<DivineVideoClip> clips,
-  ) => {
+    List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  }) => {
     ...contentWarnings,
     ...requiredContentWarnings,
-    ...editContentWarnings(clips),
+    ...editContentWarnings(clips, maxOutputDuration: maxOutputDuration),
   };
 
   /// Content warnings the measurement of [finalRenderedClip] or the published
