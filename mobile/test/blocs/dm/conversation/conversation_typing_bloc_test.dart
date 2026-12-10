@@ -173,7 +173,7 @@ void main() {
       );
 
       blocTest<ConversationTypingBloc, ConversationTypingState>(
-        'messages already in the chat when it opened do not clear it',
+        'messages sent before the signal do not clear it, even if they arrive late',
         build: buildBloc,
         act: (bloc) async {
           final earlier = messageFrom(peerPubkey, createdAt: 1700000000);
@@ -194,11 +194,16 @@ void main() {
           await pumpEventQueue();
           expect(bloc.state, equals(typing));
 
-          // Positive control: a peer message sent in the same second as the
-          // newest one at open is still new.
+          final backfilled = messageFrom(peerPubkey, createdAt: 1700000050);
+          messages.add([earlier, backfilled]);
+          await pumpEventQueue();
+          expect(bloc.state, equals(typing));
+
+          // A peer message from the same second as the signal clears it.
           messages.add([
             earlier,
-            messageFrom(peerPubkey, createdAt: 1700000000),
+            backfilled,
+            messageFrom(peerPubkey, createdAt: 1700000100),
           ]);
         },
         expect: () => [typing, notTyping],
