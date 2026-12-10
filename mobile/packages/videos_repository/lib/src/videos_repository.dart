@@ -5407,14 +5407,17 @@ class VideosRepository {
           viewerCountry: viewerCountry,
         );
       } on FunnelcakeException catch (e) {
-        // Without an unseen video there is nothing to show, so the caller
-        // handles the failure as before.
-        if (unseenCount == 0) rethrow;
+        // Eligibility may have changed during the failed fetch. Propagate
+        // the error when there is nothing to show so the caller can retry.
+        final remainingUnseen = videos
+            .where((video) => !_isBlockedOrDeleted(video) && !_wasSeen(video))
+            .length;
+        if (remainingUnseen == 0) rethrow;
         // The page already has new videos: show them, and resume from the
         // last cursor the server answered.
         Log.warning(
           'For You recommendations top-up failed, keeping '
-          '$unseenCount unseen videos: $e',
+          '$remainingUnseen unseen videos: $e',
           name: 'VideosRepository',
           category: LogCategory.video,
         );

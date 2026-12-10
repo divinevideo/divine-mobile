@@ -2112,6 +2112,58 @@ void main() {
         expect(requestedLimits['c1'], equals([50, 10]));
       });
 
+      test(
+        'retries a failed read-ahead top-up when its only unseen video was '
+        'blocked',
+        () async {
+          final topUp = Completer<RecommendationsResponse>();
+          final blocked = <String>{};
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [
+            () async => response([
+              for (var i = 0; i < 9; i++) _stats('seen-next-$i'),
+              _stats('blocked-mid-read'),
+            ], nextCursor: 'c2'),
+            () async => response([_stats('fresh-later')], nextCursor: 'c3'),
+          ];
+          responses['c2'] = [() => topUp.future];
+          when(
+            () => mockFunnelcake.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((_) async => [_stats('popular-unseen')]);
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            blockFilter: blocked.contains,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          await pumpEventQueue();
+          expect(requestedLimits['c2'], hasLength(1));
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          blocked.add('pubkey-blocked-mid-read');
+          topUp.completeError(const FunnelcakeException('top-up failed'));
+          final result = await nextPage;
+
+          expect(requestedLimits['c1'], equals([50, 10]));
+          expect(
+            result.videos.map((video) => video.id),
+            equals(['fresh-later']),
+          );
+          expect(result.paginationCursor, equals('c3'));
+        },
+      );
+
       test('reads on while nothing on it is unseen', () async {
         responses[null] = [
           () async => response([
