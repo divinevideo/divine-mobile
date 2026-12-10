@@ -20,6 +20,7 @@ import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/feed_viewer_preference_hints.dart';
+import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/repositories/single_video_feed_repository.dart';
 import 'package:openvine/router/route_paths.dart';
@@ -27,8 +28,6 @@ import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/safety_settings_screen.dart';
-import 'package:openvine/services/nsfw_content_filter.dart';
-import 'package:openvine/services/video_block_policy.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
@@ -38,18 +37,6 @@ import 'package:openvine/widgets/tv_static_message_screen.dart';
 
 export 'package:openvine/router/routes/route_extras.dart'
     show VideoDetailRouteExtra;
-
-/// Why the viewer's content-label preferences hide [video], resolved the way
-/// the feeds decide it, so the age gate and the categories Divine always
-/// filters are never offered as a per-video override.
-ContentFilterHideReason _contentLabelHideReason(
-  WidgetRef ref,
-  VideoEvent video,
-) => createContentFilterHideReason(
-  ref.read(contentFilterServiceProvider),
-  moderationLabelService: ref.read(moderationLabelServiceProvider),
-  viewerPubkey: () => ref.read(nostrSessionProvider).signedInPubkey,
-)(video);
 
 class VideoDetailScreen extends ConsumerWidget {
   /// Route name for this screen.
@@ -126,7 +113,7 @@ class VideoDetailScreen extends ConsumerWidget {
               (statuses) => statuses.values.any((status) => status.isConnected),
             ),
         canShowHiddenVideo: (video) =>
-            _contentLabelHideReason(ref, video).allowsOverride,
+            ref.read(hiddenVideoReasonProvider)(video).allowsOverride,
         loadTelemetry: ScreenLoadTelemetry(
           tracker: ref.read(surfacePerformanceTrackerProvider),
           surface: AnalyticsSurface.videoDetail,
@@ -238,31 +225,6 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
     );
   }
 
-  _HiddenReason _hiddenReason(VideoEvent video) {
-    switch (_contentLabelHideReason(ref, video)) {
-      case ContentFilterHideReason.alwaysFiltered:
-        return _HiddenReason.alwaysFiltered;
-      case ContentFilterHideReason.protectedMinor:
-        return _HiddenReason.protectedMinor;
-      case ContentFilterHideReason.ageVerificationRequired:
-        return _HiddenReason.ageVerificationRequired;
-      case ContentFilterHideReason.viewerPreference:
-      case ContentFilterHideReason.none:
-        break;
-    }
-    if (ref
-        .read(videoEventServiceProvider)
-        .isHiddenByHostingPreference(video)) {
-      return _HiddenReason.divineHostedOnly;
-    }
-    if (!video.hasProofMode &&
-        !video.countsAsArchiveVine &&
-        ref.read(videoProvenanceFilterServiceProvider).showVerifiedOnly) {
-      return _HiddenReason.verifiedOnly;
-    }
-    return _HiddenReason.otherContentFilter;
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.watch(currentAuthStateProvider);
@@ -294,7 +256,7 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
           case VideoDetailStatus.hiddenBySettings:
             return _HiddenBySettingsScreen(
               video: state.video!,
-              reason: _hiddenReason(state.video!),
+              reason: ref.read(hiddenVideoReasonProvider)(state.video!),
               onShowAnyway: context
                   .read<VideoDetailCubit>()
                   .showHiddenVideoAnyway,
@@ -318,10 +280,7 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
             // The viewer already chose to see this video past their hosting
             // or camera-verified choice; a block still applies.
             final isHidden = state.filterOverridden
-                ? VideoBlockPolicy.isHiddenByBlocklist(
-                    video,
-                    blocklistRepository,
-                  )
+                ? ref.read(blockedVideoFilterProvider)(video)
                 : videoEventService.shouldHideVideo(video);
             if (isHidden) {
               if (video.pubkey.isNotEmpty &&
@@ -443,28 +402,6 @@ class _BlockedAuthorScreen extends StatelessWidget {
   }
 }
 
-/// Which preference or rule hid the video.
-enum _HiddenReason {
-  divineHostedOnly,
-  verifiedOnly,
-  otherContentFilter,
-
-  /// The age gate, for a viewer who has not confirmed they are an adult.
-  ageVerificationRequired,
-
-  /// The age gate, for a protected minor.
-  protectedMinor,
-
-  /// A category Divine always filters.
-  alwaysFiltered;
-
-  /// Whether the viewer chose the filter and may override it for one video.
-  bool get allowsOverride => switch (this) {
-    divineHostedOnly || verifiedOnly || otherContentFilter => true,
-    ageVerificationRequired || protectedMinor || alwaysFiltered => false,
-  };
-}
-
 /// Explains that a content filter, not a missing video, is why nothing
 /// played. For a filter the viewer chose, offers both ways out: change the
 /// setting, or override it for this one video. The age gate offers age
@@ -483,7 +420,7 @@ class _HiddenBySettingsScreen extends StatelessWidget {
 
   /// Drives which explanation is shown, so the copy never names a setting
   /// that is not the cause.
-  final _HiddenReason reason;
+  final HiddenVideoReason reason;
 
   final VoidCallback onShowAnyway;
   final VoidCallback onClose;
@@ -501,36 +438,38 @@ class _HiddenBySettingsScreen extends StatelessWidget {
     return TvStaticMessageScreen(
       sticker: .alert,
       title: switch (reason) {
-        _HiddenReason.ageVerificationRequired ||
-        _HiddenReason.protectedMinor => l10n.videoErrorAgeRestricted,
-        _HiddenReason.alwaysFiltered => l10n.videoErrorContentRestricted,
+        HiddenVideoReason.ageVerificationRequired ||
+        HiddenVideoReason.protectedMinor => l10n.videoErrorAgeRestricted,
+        HiddenVideoReason.alwaysFiltered => l10n.videoErrorContentRestricted,
         _ => l10n.videoDetailHiddenBySettingsTitle,
       },
       description: switch (reason) {
-        _HiddenReason.divineHostedOnly =>
+        HiddenVideoReason.divineHostedOnly =>
           l10n.videoDetailHiddenByHostFilterBody(_host()),
-        _HiddenReason.verifiedOnly =>
+        HiddenVideoReason.verifiedOnly =>
           l10n.videoDetailHiddenByProvenanceFilterBody,
-        _HiddenReason.otherContentFilter =>
+        HiddenVideoReason.otherContentFilter =>
           l10n.videoDetailHiddenByContentFilterBody,
-        _HiddenReason.ageVerificationRequired =>
+        HiddenVideoReason.ageVerificationRequired =>
           usesWebOnlyNsfwControls
               ? l10n.videoErrorAgeRestrictedWebOnlyBody
               : l10n.videoErrorVerifyAgeBody,
-        _HiddenReason.protectedMinor => l10n.videoErrorAdultContentLocked,
-        _HiddenReason.alwaysFiltered => l10n.videoErrorUnavailableBody,
+        HiddenVideoReason.protectedMinor => l10n.videoErrorAdultContentLocked,
+        HiddenVideoReason.alwaysFiltered => l10n.videoErrorUnavailableBody,
       },
       actionLabel: switch (reason) {
         _ when overridable => l10n.videoDetailHiddenShowAnyway,
         // Age verification lives in Safety settings, except where the
         // storefront keeps it on the website.
-        _HiddenReason.ageVerificationRequired when !usesWebOnlyNsfwControls =>
+        HiddenVideoReason.ageVerificationRequired
+            when !usesWebOnlyNsfwControls =>
           l10n.videoErrorVerifyAgeButton,
         _ => null,
       },
       onAction: switch (reason) {
         _ when overridable => onShowAnyway,
-        _HiddenReason.ageVerificationRequired when !usesWebOnlyNsfwControls =>
+        HiddenVideoReason.ageVerificationRequired
+            when !usesWebOnlyNsfwControls =>
           () => context.push(SafetySettingsScreen.path),
         _ => null,
       },

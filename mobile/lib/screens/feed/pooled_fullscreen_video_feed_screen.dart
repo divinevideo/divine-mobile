@@ -30,6 +30,7 @@ import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/feed_viewer_preference_hints.dart';
 import 'package:openvine/providers/foreground_idle_warmup_provider.dart';
+import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -46,7 +47,6 @@ import 'package:openvine/screens/feed/feed_immersive_cubit.dart';
 import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/feed_tuning_snackbar.dart';
 import 'package:openvine/services/openvine_media_cache.dart';
-import 'package:openvine/services/video_block_policy.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
@@ -375,10 +375,10 @@ class _FullscreenFeedBody extends ConsumerWidget {
     // the same `shouldFilterFromFeeds` every other feed surface filters with.
     // Both checks read live blocklist state on each call. A video the viewer
     // chose to see past their own filter keeps only the block check.
-    final blocklistRepository = ref.read(contentBlocklistRepositoryProvider);
+    final isBlocked = ref.read(blockedVideoFilterProvider);
     final overriddenId = screen.filterOverriddenVideoId;
     bool hideFilter(VideoEvent video) => video.id == overriddenId
-        ? VideoBlockPolicy.isHiddenByBlocklist(video, blocklistRepository)
+        ? isBlocked(video)
         : videoEventService.shouldHideVideo(video);
 
     // The removal bus is wired internally (no longer a per-caller parameter):

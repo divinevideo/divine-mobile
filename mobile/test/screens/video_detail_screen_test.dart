@@ -774,6 +774,7 @@ void main() {
         WidgetTester tester,
         VideoEvent video, {
         bool hostingHides = false,
+        List<Override> extraOverrides = const [],
       }) async {
         when(
           () => mockVideoEventService.isHiddenByHostingPreference(any()),
@@ -788,6 +789,7 @@ void main() {
           buildSubject(
             extraOverrides: [
               contentFilterServiceProvider.overrideWithValue(contentFilters),
+              ...extraOverrides,
             ],
           ),
         );
@@ -1082,6 +1084,39 @@ void main() {
           );
         },
         variant: applePlatforms,
+      );
+
+      testWidgets(
+        'a creator can override their own choice on a video they labeled',
+        (tester) async {
+          await setUpViewer();
+          final viewer = testPubkeyFromSeed(7);
+          final provenance = _MockVideoProvenanceFilterService();
+          when(() => provenance.showVerifiedOnly).thenReturn(true);
+
+          await openHidden(
+            tester,
+            labeledVideo(
+              contentWarningLabels: const ['alcohol'],
+            ).copyWith(pubkey: viewer),
+            extraOverrides: [
+              nostrSessionProvider.overrideWith(
+                () => FixedNostrSession(
+                  NostrSessionReadiness.identityKnown(pubkey: viewer),
+                ),
+              ),
+              videoProvenanceFilterServiceProvider.overrideWithValue(
+                provenance,
+              ),
+            ],
+          );
+
+          expect(
+            find.text(l10n.videoDetailHiddenByProvenanceFilterBody),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.videoDetailHiddenShowAnyway), findsOneWidget);
+        },
       );
 
       testWidgets('a hosting filter alone keeps the override', (tester) async {
