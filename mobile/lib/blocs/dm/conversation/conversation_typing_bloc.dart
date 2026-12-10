@@ -17,7 +17,8 @@ part 'conversation_typing_state.dart';
 ///
 /// [DmRepository.watchTypingSignals] only emits signals it accepted, and only
 /// while the chat is eligible, so the bloc decides nothing about who may
-/// signal; it only times the indicator.
+/// signal; it drops signals not newer than the peer's last message and times
+/// the indicator.
 class ConversationTypingBloc
     extends Bloc<ConversationTypingEvent, ConversationTypingState> {
   ConversationTypingBloc({

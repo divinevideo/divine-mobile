@@ -13184,15 +13184,16 @@ class DmRepository {
       ...extraTags,
     ];
     if (rumor != null) {
-      // Only the original ticket may differ from today's state. The caller's
-      // retained upload must still describe this account, recipient and file.
+      // Only the original ticket and signals marker may differ from today's
+      // state. The caller's retained upload must still describe this account,
+      // recipient and file.
       final expectedTags = [
         ['p', recipient],
         ...additionalTags,
       ];
-      // The typing marker follows today's preference too, so a retry after
-      // it flipped keeps the retained rumor and its id.
-      List<List<String>> withoutTickets(List<List<String>> tags) => [
+      // The marker follows today's preference, so a retry after it flipped
+      // keeps the retained rumor and its id.
+      List<List<String>> withoutTicketsOrMarker(List<List<String>> tags) => [
         for (final tag in tags)
           if (tag.isEmpty ||
               (tag.first != DmPushTickets.tag && tag.first != dmSignalsTagName))
@@ -13212,8 +13213,8 @@ class DmRepository {
           rumor.tags.isEmpty ||
           jsonEncode(rumor.tags.first) != jsonEncode(['p', recipient]) ||
           (createdAt != null && createdAt != rumor.createdAt) ||
-          jsonEncode(withoutTickets(rumor.tags)) !=
-              jsonEncode(withoutTickets(expectedTags))) {
+          jsonEncode(withoutTicketsOrMarker(rumor.tags)) !=
+              jsonEncode(withoutTicketsOrMarker(expectedTags))) {
         throw ArgumentError('The retained rumor does not match this file send');
       }
       additionalTags
