@@ -56,6 +56,7 @@ import 'package:openvine/services/dm_video_blur_preference_service.dart';
 import 'package:openvine/services/dm_video_preview_memory.dart';
 import 'package:openvine/services/dm_video_store.dart';
 import 'package:openvine/services/short_link_client.dart';
+import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/watermark_download_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_content.dart';
@@ -103,6 +104,17 @@ class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
 
 class _MockProfileReader extends Mock implements ProfileReader {}
+
+/// Hides every video by [hiddenAuthor], as feed policy does for an account
+/// the viewer blocked or muted.
+class _AuthorHidingVideoEventService extends MockVideoEventService {
+  _AuthorHidingVideoEventService(this.hiddenAuthor);
+
+  final String hiddenAuthor;
+
+  @override
+  bool shouldHideVideo(VideoEvent video) => video.pubkey == hiddenAuthor;
+}
 
 /// Gallery picker stand-in: the real `ImagePicker` needs a platform plugin no
 /// test binding provides.
@@ -264,6 +276,7 @@ void main() {
       FollowRepository? followRepository,
       List<Override> extraOverrides = const [],
       Locale? locale,
+      VideoEventService? videoEventService,
     }) {
       final effectiveState = state ?? const ConversationState();
       if (restoreStatus != null) {
@@ -284,7 +297,8 @@ void main() {
       );
 
       final app = testMaterialApp(
-        mockVideoEventService: VisibleTestVideoEventService(),
+        mockVideoEventService:
+            videoEventService ?? VisibleTestVideoEventService(),
         mockAuthService: mockAuthService,
         mockNostrService: mockNostrClient,
         mockFollowRepository: followRepository,
@@ -6263,6 +6277,7 @@ void main() {
       Future<void> openSaveAction(
         WidgetTester tester, {
         required DmMessage message,
+        VideoEventService? videoEventService,
       }) async {
         await tester.pumpWidget(
           buildSubject(
@@ -6270,6 +6285,7 @@ void main() {
               status: ConversationStatus.loaded,
               messages: [message],
             ),
+            videoEventService: videoEventService,
           ),
         );
         await tester.pumpAndSettle();
@@ -6607,6 +6623,91 @@ void main() {
             onProgress: any(named: 'onProgress'),
           ),
         );
+      });
+
+      group('a video by an account the viewer hides', () {
+        const hiddenCreator =
+            'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+        // Shared by someone the viewer has not hidden.
+        final message = sharedVideoMessage(
+          senderPubkey: otherPubkey,
+          sharedVideoRef: const DmSharedVideoRef(
+            coordinateOrId: '34236:$hiddenCreator:$stableId',
+            videoKind: DmSharedVideoKind.addressableShortVideo,
+          ),
+        );
+        final video = VideoEventBuilder(
+          id: stableId,
+          pubkey: hiddenCreator,
+        ).build();
+
+        setUp(() {
+          // The route lookup keeps a hidden author's video, as it does for
+          // the detail screen's unblock offer.
+          when(
+            () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+              '34236:$hiddenCreator:$stableId',
+            ),
+          ).thenAnswer((_) async => video);
+          when(
+            () => mockWatermarkDownloadService.downloadWithWatermark(
+              video: video,
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).thenAnswer(
+            (_) async => const WatermarkDownloadSuccess('/tmp/watermarked.mp4'),
+          );
+        });
+
+        testWidgets('saves it while that account is not hidden', (
+          tester,
+        ) async {
+          await openSaveAction(tester, message: message);
+          await tester.tap(find.text(l10n.shareSheetSaveVideo));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => mockWatermarkDownloadService.downloadWithWatermark(
+              video: video,
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).called(1);
+        });
+
+        testWidgets('reports it unavailable instead of saving it', (
+          tester,
+        ) async {
+          await openSaveAction(
+            tester,
+            message: message,
+            videoEventService: _AuthorHidingVideoEventService(hiddenCreator),
+          );
+          await tester.tap(find.text(l10n.shareSheetSaveVideo));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.descendant(
+              of: find.byType(SnackBar),
+              matching: find.text(l10n.notificationsVideoUnavailable),
+            ),
+            findsOneWidget,
+          );
+          verifyNever(
+            () => mockWatermarkDownloadService.downloadWithWatermark(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          );
+          verifyNever(
+            () => mockWatermarkDownloadService.downloadOriginal(
+              video: any(named: 'video'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          );
+        });
       });
 
       testWidgets('drops a second save request while the first is resolving', (

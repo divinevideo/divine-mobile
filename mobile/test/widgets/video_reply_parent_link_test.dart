@@ -1,5 +1,5 @@
 // ABOUTME: Widget tests for the reply parent link shown on a reply video.
-// ABOUTME: Covers opening the parent route and logging a rejected push.
+// ABOUTME: Covers its label, opening the parent route, and a rejected push.
 
 import 'dart:async';
 
@@ -9,17 +9,23 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
+import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/providers/video_reply_parent_provider.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_reply_parent_link.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/go_router.dart';
+import '../helpers/stored_relay_events.dart';
 
 void main() {
   const parentId =
@@ -50,6 +56,7 @@ void main() {
         child: ProviderScope(
           overrides: [
             videoReplyParentProvider.overrideWith((ref, routeId) async => null),
+            hiddenAuthorFilterProvider.overrideWithValue((_) => false),
           ],
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -74,6 +81,111 @@ void main() {
   ).read(overlayVisibilityProvider).isPageOpen;
 
   group(VideoReplyParentLink, () {
+    group('renders', () {
+      const parentAuthor =
+          'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+      const parentTitle = 'Parent title';
+      final titledLabel = lookupAppLocalizations(
+        const Locale('en'),
+      ).commentsReplyParentLabel(parentTitle);
+
+      setUpAll(() => registerFallbackValue(<Filter>[]));
+
+      Future<void> pumpWithParentOnRelay(
+        WidgetTester tester,
+        ProviderContainer container,
+      ) async {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: VideoReplyParentLink(
+                  video: reply,
+                  variant: VideoReplyParentLinkVariant.metadata,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      // The parent resolves through the real route lookup, which keeps a
+      // blocked author's video so its detail screen can offer an unblock.
+      ProviderContainer containerWithParentOnRelay() {
+        final nostrClient = _MockNostrClient();
+        answerQueriesFromStoredEvents(nostrClient, [
+          Event.fromJson({
+            'id': parentId,
+            'pubkey': parentAuthor,
+            'created_at': 1739350100,
+            'kind': 34236,
+            'tags': [
+              ['d', 'parent-loop'],
+              ['title', parentTitle],
+              ['url', 'https://example.com/parent.mp4'],
+            ],
+            'content': '',
+            'sig': '',
+          }),
+        ]);
+        final container = ProviderContainer(
+          overrides: [
+            videosRepositoryProvider.overrideWith(
+              (ref) => VideosRepository(
+                nostrClient: nostrClient,
+                blockFilter: (pubkey) =>
+                    ref.read(_hiddenAccountsProvider).contains(pubkey),
+              ),
+            ),
+            hiddenAuthorFilterProvider.overrideWith(
+              (ref) => ref.watch(_hiddenAccountsProvider).contains,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        return container;
+      }
+
+      testWidgets('names the parent video by its title', (tester) async {
+        final container = containerWithParentOnRelay();
+
+        await pumpWithParentOnRelay(tester, container);
+
+        expect(find.text(titledLabel), findsOneWidget);
+      });
+
+      testWidgets(
+        "does not show a hidden account's parent video title",
+        (tester) async {
+          final container = containerWithParentOnRelay();
+          container.read(_hiddenAccountsProvider.notifier).hide(parentAuthor);
+
+          await pumpWithParentOnRelay(tester, container);
+
+          expect(find.text(titledLabel), findsNothing);
+          expect(find.text(fallbackLabel), findsOneWidget);
+        },
+      );
+
+      testWidgets('drops the parent title once its author is hidden', (
+        tester,
+      ) async {
+        final container = containerWithParentOnRelay();
+        await pumpWithParentOnRelay(tester, container);
+        expect(find.text(titledLabel), findsOneWidget);
+
+        container.read(_hiddenAccountsProvider.notifier).hide(parentAuthor);
+        await tester.pumpAndSettle();
+
+        expect(find.text(titledLabel), findsNothing);
+        expect(find.text(fallbackLabel), findsOneWidget);
+      });
+    });
+
     group('navigation', () {
       late CrashReporter originalReporter;
       late _RecordingCrashReporter reporter;
@@ -118,6 +230,7 @@ void main() {
               videoReplyParentProvider.overrideWith(
                 (ref, routeId) async => null,
               ),
+              hiddenAuthorFilterProvider.overrideWithValue((_) => false),
             ],
             child: MaterialApp.router(
               localizationsDelegates: appLocalizationsDelegates,
@@ -216,6 +329,20 @@ void main() {
       });
     });
   });
+}
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+/// The accounts the viewer blocked or muted, changeable mid-test.
+final _hiddenAccountsProvider = NotifierProvider<_HiddenAccounts, Set<String>>(
+  _HiddenAccounts.new,
+);
+
+class _HiddenAccounts extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void hide(String pubkey) => state = {...state, pubkey};
 }
 
 class _RecordingCrashReporter implements CrashReporter {

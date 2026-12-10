@@ -617,6 +617,13 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
             videosRepository: ref.read(videosRepositoryProvider),
             profileRepository: ref.read(profileRepositoryProvider),
             currentPubkey: currentPubkey,
+            // The check the shared video's card makes, read when a save
+            // starts so a block made since then counts.
+            isHidden: (video) {
+              final videoService = ref.read(videoEventServiceProvider);
+              return videoService.shouldHideVideo(video) ||
+                  videoService.isVideoEventKnownDeleted(video);
+            },
           ),
         ),
         // The kept videos are the signed-in account's, so the store is looked

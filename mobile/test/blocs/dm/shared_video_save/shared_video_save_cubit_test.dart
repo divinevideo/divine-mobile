@@ -127,6 +127,35 @@ void main() {
     );
 
     blocTest<SharedVideoSaveCubit, SharedVideoSaveState>(
+      'emits unavailable for a video moderation hides',
+      build: () {
+        final video = VideoEventBuilder(
+          id: target.stableId,
+          pubkey: otherPubkey,
+        ).build();
+        when(
+          () => videosRepository.fetchVideoWithStatsForRouteId(
+            target.routeId,
+          ),
+        ).thenAnswer((_) async => video);
+        return SharedVideoSaveCubit(
+          videosRepository: videosRepository,
+          profileRepository: profileRepository,
+          currentPubkey: currentPubkey,
+          isHidden: (video) => video.pubkey == otherPubkey,
+        );
+      },
+      act: (cubit) => cubit.save(target),
+      expect: () => [
+        const SharedVideoSaveState(status: SharedVideoSaveStatus.resolving),
+        const SharedVideoSaveState(status: SharedVideoSaveStatus.unavailable),
+      ],
+      verify: (_) => verifyNever(
+        () => profileRepository.getCachedProfile(pubkey: any(named: 'pubkey')),
+      ),
+    );
+
+    blocTest<SharedVideoSaveCubit, SharedVideoSaveState>(
       'emits unavailable when resolve throws',
       build: () {
         when(
