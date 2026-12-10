@@ -2,8 +2,10 @@
 // ABOUTME: rows do, read from mocked participants and following state.
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -11,6 +13,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_participants_cubit.dart';
 import 'package:openvine/blocs/my_following/my_following_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/inbox/group_members/group_members_page.dart';
@@ -62,9 +65,10 @@ void main() {
       when(() => participantsCubit.state).thenReturn(state);
     }
 
-    Widget buildSubject() => MockGoRouterProvider(
+    Widget buildSubject({List<Override>? overrides}) => MockGoRouterProvider(
       goRouter: goRouter,
       child: testMaterialApp(
+        additionalOverrides: overrides,
         mockNostrService: nostrClient,
         mockProfileRepository: createMockProfileRepository(),
         nostrSession: NostrSessionReadiness.identityKnown(pubkey: _viewer),
@@ -152,6 +156,36 @@ void main() {
         expect(tiles[_alice], isFalse);
         expect(tiles[_bob], isTrue);
       });
+      testWidgets('no follow button for a member the viewer blocked', (
+        tester,
+      ) async {
+        final blocklist = ContentBlocklistRepository();
+        await blocklist.blockUser(_bob);
+        givenParticipants(
+          ConversationParticipantsState(
+            status: ConversationParticipantsStatus.ready,
+            participantPubkeys: [_alice, _bob],
+          ),
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            overrides: [
+              contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final showsFollow = {
+          for (final tile in tester.widgetList<UserProfileTile>(
+            find.byType(UserProfileTile),
+          ))
+            tile.pubkey: tile.showFollowButton,
+        };
+        expect(showsFollow[_alice], isTrue);
+        expect(showsFollow[_bob], isFalse);
+      });
+
       testWidgets('no row offers to add its member to a list', (tester) async {
         givenParticipants(
           ConversationParticipantsState(

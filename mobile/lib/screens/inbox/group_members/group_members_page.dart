@@ -179,14 +179,20 @@ class _MemberList extends StatelessWidget {
   }
 }
 
-class _MemberRow extends StatelessWidget {
+class _MemberRow extends ConsumerWidget {
   const _MemberRow({required this.pubkey, required this.index});
 
   final String pubkey;
   final int index;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // A blocked member stays listed, but a follow of them is never published,
+    // so the row offers none.
+    ref.watch(blocklistVersionProvider);
+    final isBlocked = ref
+        .read(contentBlocklistRepositoryProvider)
+        .isBlocked(pubkey);
     return BlocSelector<MyFollowingBloc, MyFollowingState, bool>(
       selector: (state) => state.isFollowing(pubkey),
       builder: (context, isFollowing) => UserProfileTile(
@@ -194,6 +200,7 @@ class _MemberRow extends StatelessWidget {
         index: index,
         onTap: () => context.pushOtherProfile(pubkey),
         showAddToListButton: false,
+        showFollowButton: !isBlocked,
         isFollowing: isFollowing,
         onFollow: () => context.read<MyFollowingBloc>().add(
           MyFollowingFollowRequested(pubkey),
