@@ -38,18 +38,17 @@ class SharedVideoSaveCubit extends Cubit<SharedVideoSaveState> {
   /// [isHidden] is asked about the resolved video when a save starts. The
   /// route lookup keeps a blocked or muted author's video, so a hidden one is
   /// reported unavailable, as the shared video's card already shows it.
+  /// Required, so a new caller cannot leave the check out by accident.
   SharedVideoSaveCubit({
     required VideosRepository videosRepository,
     required ProfileRepository? profileRepository,
     required String? currentPubkey,
-    bool Function(VideoEvent video) isHidden = _neverHidden,
+    required bool Function(VideoEvent video) isHidden,
   }) : _videosRepository = videosRepository,
        _profileRepository = profileRepository,
        _currentPubkey = currentPubkey,
        _isHidden = isHidden,
        super(const SharedVideoSaveState());
-
-  static bool _neverHidden(VideoEvent video) => false;
 
   final VideosRepository _videosRepository;
   final ProfileRepository? _profileRepository;

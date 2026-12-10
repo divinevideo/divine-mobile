@@ -23,6 +23,8 @@ class _MockProfileRepository extends Mock implements ProfileRepository {}
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
+bool _nothingHidden(VideoEvent video) => false;
+
 void main() {
   const currentPubkey =
       'aabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccdd';
@@ -47,11 +49,15 @@ void main() {
     profileRepository = _MockProfileRepository();
   });
 
-  SharedVideoSaveCubit createCubit({String? currentUser = currentPubkey}) {
+  SharedVideoSaveCubit createCubit({
+    String? currentUser = currentPubkey,
+    bool Function(VideoEvent video) isHidden = _nothingHidden,
+  }) {
     return SharedVideoSaveCubit(
       videosRepository: videosRepository,
       profileRepository: profileRepository,
       currentPubkey: currentUser,
+      isHidden: isHidden,
     );
   }
 
@@ -138,12 +144,7 @@ void main() {
             target.routeId,
           ),
         ).thenAnswer((_) async => video);
-        return SharedVideoSaveCubit(
-          videosRepository: videosRepository,
-          profileRepository: profileRepository,
-          currentPubkey: currentPubkey,
-          isHidden: (video) => video.pubkey == otherPubkey,
-        );
+        return createCubit(isHidden: (video) => video.pubkey == otherPubkey);
       },
       act: (cubit) => cubit.save(target),
       expect: () => [
@@ -232,6 +233,7 @@ void main() {
         videosRepository: repository,
         profileRepository: profileRepository,
         currentPubkey: currentPubkey,
+        isHidden: _nothingHidden,
       );
       addTearDown(cubit.close);
 
@@ -283,6 +285,7 @@ void main() {
         videosRepository: repository,
         profileRepository: profileRepository,
         currentPubkey: currentPubkey,
+        isHidden: _nothingHidden,
       );
       addTearDown(cubit.close);
 
