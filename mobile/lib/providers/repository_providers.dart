@@ -1113,6 +1113,9 @@ DmReactionsRepository dmReactionsRepository(Ref ref) {
     reactionsDao: db.dmReactionsDao,
     conversationsDao: db.conversationsDao,
     directMessagesDao: db.directMessagesDao,
+    isDmRecipientHidden: ref
+        .watch(contentBlocklistRepositoryProvider)
+        .shouldFilterFromDms,
     errorReporter: (error, stackTrace, {required site}) {
       unawaited(
         ref
@@ -1394,6 +1397,7 @@ DmRepository dmRepository(Ref ref) {
         ? featureFlagService.isEnabled(FeatureFlag.dmPushTicketHandoff)
         : null,
     isShareRecipientHidden: blocklist.shouldFilterFromFeeds,
+    isDmRecipientHidden: blocklist.shouldFilterFromDms,
     directMessagesDao: db.directMessagesDao,
     conversationsDao: db.conversationsDao,
     outgoingDmsDao: db.outgoingDmsDao,

@@ -5272,6 +5272,10 @@
   "@dmStatusNotSentToEveryone": {
     "description": "Caption under a sent group DM bubble that reached some members but not all, after delivery to the rest stopped: the sender chose Stop trying, a delete for everyone has not gone through, or the app gave up on a member whose inbox could not be read once its retries ran out. Informational only: there is nothing to retry. Also read out by itself to screen readers when it appears, so it has to make sense with no sentence around it."
   },
+  "dmStatusNotSent": "Not sent",
+  "@dmStatusNotSent": {
+    "description": "Caption under a sent 1:1 DM bubble whose recipient the sender blocked or muted before the message reached them, so it never will; the sender's own copy is kept. Informational only: there is nothing to retry. Also read out by itself to screen readers, so it has to make sense with no sentence around it."
+  },
   "inboxConversationActionsSheetLabel": "Conversation actions",
   "@inboxConversationActionsSheetLabel": {
     "description": "Accessibility label announced by screen readers when the long-press actions bottom sheet for a conversation row opens."

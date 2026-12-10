@@ -7008,6 +7008,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'Hindi lahat nakatanggap';
 
   @override
+  String get dmStatusNotSent => 'Hindi naipadala';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'Mga aksyon sa usapan';
 
   @override

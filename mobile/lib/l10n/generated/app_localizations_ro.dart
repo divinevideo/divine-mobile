@@ -7141,6 +7141,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'Nu a fost trimis tuturor';
 
   @override
+  String get dmStatusNotSent => 'Nu a fost trimis';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'Acțiuni pentru conversație';
 
   @override

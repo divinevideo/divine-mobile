@@ -6903,6 +6903,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'Herkese gönderilmedi';
 
   @override
+  String get dmStatusNotSent => 'Gönderilmedi';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'Sohbet işlemleri';
 
   @override

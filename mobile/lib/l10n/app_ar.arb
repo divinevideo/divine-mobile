@@ -2427,6 +2427,7 @@
   "dmSendPartialMessage": "أُرسلت، لكنّها لم تُزامَن مع أجهزتك الأخرى",
   "dmStatusFailed": "فشل الإرسال",
   "dmStatusNotSentToEveryone": "لم يتم الإرسال إلى الجميع",
+  "dmStatusNotSent": "لم يتم الإرسال",
   "dmConversationLoadError": "تعذّر تحميل الرسائل",
   "dmMessageInputHint": "قل شيئًا…",
   "dmMessageSendLabel": "إرسال رسالة",

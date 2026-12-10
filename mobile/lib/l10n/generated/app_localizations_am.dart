@@ -6806,6 +6806,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'ለሁሉም ሰው አልተላከም';
 
   @override
+  String get dmStatusNotSent => 'አልተላከም';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'የውይይት እርምጃዎች';
 
   @override

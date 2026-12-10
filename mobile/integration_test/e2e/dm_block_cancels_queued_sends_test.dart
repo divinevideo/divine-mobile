@@ -28,6 +28,7 @@ import 'package:nostr_sdk/relay/relay_base.dart';
 import 'package:nostr_sdk/relay/relay_status.dart';
 import 'package:nostr_sdk/relay/web_socket_connection_manager.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/dm_reaction_retry_service.dart';
 import 'package:openvine/services/outgoing_dm_retry_service.dart';
@@ -159,6 +160,25 @@ void main() {
     final db = AppDatabase.test(NativeDatabase.memory());
     addTearDown(db.close);
 
+    // Wired as contentBlocklistRepositoryProvider wires it.
+    final blocklist = ContentBlocklistRepository(
+      knownIssuedHashes: (owner, peer) async => {
+        for (final row in await db.dmPushTicketsDao.issuedTo(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+        ))
+          dmPushTicketHash(row.ticket),
+      },
+      onDmPeersHidden: (owner, peers, through, knownHashes) =>
+          applyDmPeersHidden(
+            db,
+            owner: owner,
+            peers: peers,
+            through: through,
+            knownHashes: knownHashes,
+          ),
+    );
+
     final messageService = NIP17MessageService(
       signer: signer,
       senderPublicKey: senderPubkey,
@@ -172,6 +192,8 @@ void main() {
       userPubkey: senderPubkey,
       signer: signer,
       messageService: messageService,
+      // Wired as dmRepositoryProvider wires it.
+      isDmRecipientHidden: blocklist.shouldFilterFromDms,
     );
     addTearDown(repository.stopListening);
 
@@ -180,29 +202,12 @@ void main() {
           reactionsDao: db.dmReactionsDao,
           conversationsDao: db.conversationsDao,
           directMessagesDao: db.directMessagesDao,
+          isDmRecipientHidden: blocklist.shouldFilterFromDms,
         )..setCredentials(
           userPubkey: senderPubkey,
           messageService: messageService,
         );
     reactions.setDmInboxRelayResolver(repository.resolveDmInboxRelaysDetailed);
-
-    // Wired as contentBlocklistRepositoryProvider wires it.
-    final blocklist = ContentBlocklistRepository(
-      knownIssuedHashes: (owner, peer) async => {
-        for (final row in await db.dmPushTicketsDao.issuedTo(
-          ownerPubkey: owner,
-          peerPubkey: peer,
-        ))
-          dmPushTicketHash(row.ticket),
-      },
-      onDmPeersHidden: (owner, peers, through, knownHashes) =>
-          db.dmPushTicketsDao.hardRevokePeers(
-            ownerPubkey: owner,
-            peers: peers,
-            through: through,
-            knownHashes: knownHashes,
-          ),
-    );
 
     addTearDown(nostr.relayPool.removeAll);
     await client.initialize();
@@ -293,15 +298,20 @@ void main() {
         final mark = stack.relay.receivedFrames.length;
         await stack.messageSweep.sweep();
 
+        // The own copy is frame-accept, not OK-confirmed, so the relay can
+        // record it after the sweep returns. It goes out after any recipient
+        // attempt, so once it is here the peer's count is final.
+        expect(
+          await waitFor(
+            () async => wrapsTo(stack.relay, senderPubkey, from: mark) > 0,
+          ),
+          isTrue,
+          reason: "the sender's own copy still publishes",
+        );
         expect(
           wrapsTo(stack.relay, peerPubkey, from: mark),
           equals(0),
           reason: 'nothing is delivered to a pubkey after the block (#7047)',
-        );
-        expect(
-          wrapsTo(stack.relay, senderPubkey, from: mark),
-          greaterThan(0),
-          reason: "the sender's own copy still publishes",
         );
         expect(
           await stack.db.directMessagesDao.getMessageById(

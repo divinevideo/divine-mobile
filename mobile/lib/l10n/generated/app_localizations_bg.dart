@@ -7029,6 +7029,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'Не е изпратено до всички';
 
   @override
+  String get dmStatusNotSent => 'Не е изпратено';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'Действия за разговора';
 
   @override

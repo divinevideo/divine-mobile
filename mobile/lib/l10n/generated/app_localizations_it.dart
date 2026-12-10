@@ -7054,6 +7054,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'Non inviato a tutti';
 
   @override
+  String get dmStatusNotSent => 'Non inviato';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'Azioni conversazione';
 
   @override

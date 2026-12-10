@@ -446,6 +446,7 @@ class _MessageBubbleState extends State<MessageBubble> {
         isSent && deliveryStatus == DmDeliveryStatus.blocked;
     final isNotSentToEveryone =
         isSent && deliveryStatus == DmDeliveryStatus.notSentToEveryone;
+    final isNotSent = isSent && deliveryStatus == DmDeliveryStatus.notSent;
     final hasUnconfirmedRetraction =
         isSent && retractionStatus != DmRetractionStatus.none;
 
@@ -718,6 +719,17 @@ class _MessageBubbleState extends State<MessageBubble> {
                           padding: const EdgeInsets.only(top: 4),
                           child: _DeliveryStatusLine(
                             label: context.l10n.dmStatusNotSentToEveryone,
+                            maxWidth: bubbleMaxWidth,
+                          ),
+                        ),
+                      // A 1:1 message to someone the sender then blocked or
+                      // muted: it never reaches them, and there is nothing to
+                      // retry (#8353).
+                      if (isNotSent)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: _DeliveryStatusLine(
+                            label: context.l10n.dmStatusNotSent,
                             maxWidth: bubbleMaxWidth,
                           ),
                         ),

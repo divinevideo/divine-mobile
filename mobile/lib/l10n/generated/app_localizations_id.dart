@@ -6888,6 +6888,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'Tidak terkirim ke semua orang';
 
   @override
+  String get dmStatusNotSent => 'Tidak terkirim';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'Tindakan percakapan';
 
   @override

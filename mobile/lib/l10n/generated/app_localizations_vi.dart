@@ -6923,6 +6923,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'Không phải ai cũng nhận được';
 
   @override
+  String get dmStatusNotSent => 'Không được gửi';
+
+  @override
   String get inboxConversationActionsSheetLabel =>
       'Thao tác với cuộc trò chuyện';
 
