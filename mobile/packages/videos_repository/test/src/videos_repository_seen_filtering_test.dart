@@ -4,6 +4,7 @@
 // classic drops + deep-fetch, profile untouched, deep-fetch triggers when
 // filtering removes most of page.
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -1414,7 +1415,7 @@ void main() {
 
     test(
       'getRecommendedVideos reads one larger page when most recommendations '
-      'were seen',
+      'of a later page were seen',
       () async {
         final requestedLimits = <int>[];
         when(
@@ -1428,7 +1429,7 @@ void main() {
           ),
         ).thenAnswer((invocation) async {
           requestedLimits.add(invocation.namedArguments[#limit] as int);
-          if (invocation.namedArguments[#cursor] == null) {
+          if (invocation.namedArguments[#cursor] == 'c0') {
             return RecommendationsResponse(
               videos: [
                 for (var i = 0; i < 9; i++) _stats('seen-first-$i'),
@@ -1462,6 +1463,7 @@ void main() {
         final result = await repo.getRecommendedVideos(
           userPubkey: 'u',
           limit: 10,
+          cursor: 'c0',
         );
 
         // One unseen in ten: four more unseen need a page of forty.
@@ -1472,6 +1474,196 @@ void main() {
         expect(result.recommendationPageCount, equals(2));
       },
     );
+
+    group('getRecommendedVideos first page', () {
+      late Map<String?, List<int>> requestedLimits;
+      late Map<String?, List<Future<RecommendationsResponse> Function()>>
+      responses;
+      late Set<String> seenIds;
+
+      setUp(() {
+        requestedLimits = {};
+        responses = {};
+        seenIds = {};
+        when(
+          () => mockFunnelcake.getRecommendations(
+            pubkey: any(named: 'pubkey'),
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+            seed: any(named: 'seed'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer((invocation) {
+          final cursor = invocation.namedArguments[#cursor] as String?;
+          requestedLimits
+              .putIfAbsent(cursor, () => [])
+              .add(invocation.namedArguments[#limit] as int);
+          return responses[cursor]!.removeAt(0)();
+        });
+      });
+
+      VideosRepository buildRepository() => VideosRepository(
+        nostrClient: mockNostr,
+        funnelcakeApiClient: mockFunnelcake,
+        seenVideoLookup: SeenVideoLookup(
+          wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+              id.startsWith('seen-') || seenIds.contains(id),
+        ),
+      );
+
+      RecommendationsResponse response(
+        List<VideoStats> videos, {
+        required String nextCursor,
+      }) => RecommendationsResponse(
+        videos: videos,
+        source: 'personalized',
+        hasMore: true,
+        nextCursor: nextCursor,
+      );
+
+      // One unseen video in ten.
+      Future<RecommendationsResponse> mostlySeenFirstPage() async => response([
+        for (var i = 0; i < 9; i++) _stats('seen-first-$i'),
+        _stats('fresh-first'),
+      ], nextCursor: 'c1');
+
+      RecommendationsResponse restOfPage(int count) => response([
+        for (var i = 0; i < count; i++) _stats('fresh-rest-$i'),
+      ], nextCursor: 'c2');
+
+      test(
+        'returns once it has an unseen video, without waiting for the rest '
+        'of the page',
+        () async {
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [() => Completer<RecommendationsResponse>().future];
+          final repo = buildRepository();
+
+          final result = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+          );
+
+          expect(result.videos.map((v) => v.id), equals(['fresh-first']));
+          expect(result.paginationCursor, equals('c1'));
+          expect(result.hasMore, isTrue);
+          expect(result.recommendationPageCount, equals(1));
+          // Half a page of five, at one unseen in ten, needs fifty.
+          expect(requestedLimits['c1'], equals([50]));
+        },
+      );
+
+      test(
+        'the request for the next page receives the rest of the page still '
+        'being read',
+        () async {
+          final rest = Completer<RecommendationsResponse>();
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [() => rest.future];
+          final repo = buildRepository();
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          rest.complete(restOfPage(5));
+          final result = await nextPage;
+
+          expect(requestedLimits['c1'], equals([50]));
+          expect(result.videos, hasLength(5));
+          expect(result.paginationCursor, equals('c2'));
+        },
+      );
+
+      test(
+        'the next page leaves out videos seen since the rest of the page was '
+        'read',
+        () async {
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [() async => restOfPage(6)];
+          final repo = buildRepository();
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          await pumpEventQueue();
+          seenIds.add('fresh-rest-0');
+          final result = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+
+          expect(requestedLimits['c1'], equals([50]));
+          expect(
+            result.videos.map((v) => v.id),
+            equals([for (var i = 1; i < 6; i++) 'fresh-rest-$i']),
+          );
+        },
+      );
+
+      test(
+        'requests the next page again when reading the rest of the page '
+        'failed',
+        () async {
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [
+            () async =>
+                throw const FunnelcakeException('recommendations failed'),
+            () async => restOfPage(5),
+          ];
+          final repo = buildRepository();
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          await pumpEventQueue();
+          final result = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+
+          expect(requestedLimits['c1'], equals([50, 10]));
+          expect(result.videos, hasLength(5));
+          expect(result.paginationCursor, equals('c2'));
+        },
+      );
+
+      test('reads on while nothing on it is unseen', () async {
+        responses[null] = [
+          () async => response([
+            for (var i = 0; i < 10; i++) _stats('seen-first-$i'),
+          ], nextCursor: 'c1'),
+        ];
+        responses['c1'] = [
+          () async => response([
+            for (var i = 0; i < 9; i++) _stats('seen-second-$i'),
+            _stats('fresh-second'),
+          ], nextCursor: 'c2'),
+        ];
+        responses['c2'] = [() => Completer<RecommendationsResponse>().future];
+        final repo = buildRepository();
+
+        final result = await repo.getRecommendedVideos(
+          userPubkey: 'u',
+          limit: 10,
+        );
+
+        expect(result.videos.map((v) => v.id), equals(['fresh-second']));
+        expect(result.paginationCursor, equals('c2'));
+        expect(result.recommendationPageCount, equals(2));
+        // The rest is read ahead at one unseen in twenty, within the
+        // candidate budget of eight pages.
+        expect(
+          requestedLimits,
+          equals({
+            null: [10],
+            'c1': [50],
+            'c2': [80],
+          }),
+        );
+      });
+    });
 
     test(
       'getRecommendedVideos reads the candidate budget of a caught-up viewer '
