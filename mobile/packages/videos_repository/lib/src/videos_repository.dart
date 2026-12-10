@@ -4927,7 +4927,11 @@ class VideosRepository {
       final cached = _inMemoryFeedCache?.get(cacheKey);
       if (cached != null) {
         await _seenVideoLookup?.ensureInitialized();
-        final unseen = _withoutSeenVideosInResult(cached);
+        // The page was filtered when it was read. Videos seen since then, or
+        // by authors blocked since then, are left out now.
+        final unseen = _withoutSeenVideosInResult(
+          _withoutBlockedVideosInResult(cached),
+        );
         // Once every cached video has been seen, fetch rather than replay it.
         // A first page that returned early serves only callers that return
         // early too.
@@ -5472,6 +5476,18 @@ class VideosRepository {
       recommendationPageCount: result.recommendationPageCount,
       followingPageCount: result.followingPageCount,
     );
+  }
+
+  /// [result] without the videos by authors the viewer has blocked, keeping
+  /// its pagination and attribution.
+  HomeFeedResult _withoutBlockedVideosInResult(HomeFeedResult result) {
+    final visible = [
+      for (final video in result.videos)
+        if (!(_blockFilter?.call(video.pubkey) ?? false)) video,
+    ];
+    return visible.length == result.videos.length
+        ? result
+        : result.withVideos(visible);
   }
 
   /// Fetches personalized video recommendations.
