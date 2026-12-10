@@ -1381,6 +1381,158 @@ void main() {
       });
     });
 
+    group('getPinnedVideosByAuthor', () {
+      const pinnedBody =
+          '''
+{
+  "coordinates": [
+    "34236:$testPubkey:second",
+    "34236:$testPubkey:gone",
+    "34236:$testPubkey:first"
+  ],
+  "videos": [
+    {
+      "id": "second-id",
+      "pubkey": "$testPubkey",
+      "created_at": 1700000100,
+      "kind": 34236,
+      "d_tag": "second",
+      "title": "Second",
+      "content": "",
+      "thumbnail": "https://example.com/second.jpg",
+      "video_url": "https://example.com/second.mp4",
+      "reactions": 3,
+      "comments": 0,
+      "reposts": 0,
+      "engagement_score": 3
+    },
+    {
+      "id": "first-id",
+      "pubkey": "$testPubkey",
+      "created_at": 1700000000,
+      "kind": 34236,
+      "d_tag": "first",
+      "title": "First",
+      "content": "",
+      "thumbnail": "https://example.com/first.jpg",
+      "video_url": "https://example.com/first.mp4",
+      "reactions": 1,
+      "comments": 0,
+      "reposts": 0,
+      "engagement_score": 1
+    }
+  ]
+}
+''';
+
+      test('returns the pinned coordinates and videos in pin order', () async {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async => http.Response(pinnedBody, 200));
+
+        final result = await client.getPinnedVideosByAuthor(pubkey: testPubkey);
+
+        expect(result.coordinates, [
+          '34236:$testPubkey:second',
+          '34236:$testPubkey:gone',
+          '34236:$testPubkey:first',
+        ]);
+        expect(result.videos.map((video) => video.id), [
+          'second-id',
+          'first-id',
+        ]);
+        final uri =
+            verify(
+                  () => mockHttpClient.get(
+                    captureAny(),
+                    headers: any(named: 'headers'),
+                  ),
+                ).captured.single
+                as Uri;
+        expect(uri.path, '/api/users/$testPubkey/pinned-videos');
+      });
+
+      test('returns empty lists when the creator pins nothing', () async {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer(
+          (_) async => http.Response('{"coordinates": [], "videos": []}', 200),
+        );
+
+        final result = await client.getPinnedVideosByAuthor(pubkey: testPubkey);
+
+        expect(result.coordinates, isEmpty);
+        expect(result.videos, isEmpty);
+      });
+
+      test('throws FunnelcakeNotFoundException when the route is missing', () {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async => http.Response('Not found', 404));
+
+        expect(
+          () => client.getPinnedVideosByAuthor(pubkey: testPubkey),
+          throwsA(isA<FunnelcakeNotFoundException>()),
+        );
+      });
+
+      test('throws FunnelcakeApiException on a server error', () {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async => http.Response('Unavailable', 503));
+
+        expect(
+          () => client.getPinnedVideosByAuthor(pubkey: testPubkey),
+          throwsA(
+            isA<FunnelcakeApiException>().having(
+              (error) => error.statusCode,
+              'statusCode',
+              503,
+            ),
+          ),
+        );
+      });
+
+      test('throws FunnelcakeTimeoutException when the request times out', () {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenThrow(TimeoutException('slow'));
+
+        expect(
+          () => client.getPinnedVideosByAuthor(pubkey: testPubkey),
+          throwsA(isA<FunnelcakeTimeoutException>()),
+        );
+      });
+
+      test('wraps a malformed body in FunnelcakeException', () {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async => http.Response('[]', 200));
+
+        expect(
+          () => client.getPinnedVideosByAuthor(pubkey: testPubkey),
+          throwsA(isA<FunnelcakeException>()),
+        );
+      });
+
+      test('throws for an empty pubkey or an unconfigured client', () {
+        final unconfigured = FunnelcakeApiClient(
+          baseUrl: '',
+          httpClient: mockHttpClient,
+        );
+        addTearDown(unconfigured.dispose);
+
+        expect(
+          () => client.getPinnedVideosByAuthor(pubkey: ''),
+          throwsA(isA<FunnelcakeException>()),
+        );
+        expect(
+          () => unconfigured.getPinnedVideosByAuthor(pubkey: testPubkey),
+          throwsA(isA<FunnelcakeNotConfiguredException>()),
+        );
+      });
+    });
+
     group('getVideosByAuthor', () {
       const validResponseBody =
           '''

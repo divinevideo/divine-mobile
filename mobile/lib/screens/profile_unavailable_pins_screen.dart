@@ -92,12 +92,16 @@ class ProfileUnavailablePinsView extends StatelessWidget {
           child: BlocBuilder<ProfileFeedCubit, ProfileFeedState>(
             builder: (context, state) {
               if (state.unavailablePinnedCoordinates.isEmpty) {
+                // "None unavailable" is only true once every pin was
+                // checked; until then a pin may still turn out missing.
                 if (state.status == ProfileFeedStatus.initial ||
                     state.status == ProfileFeedStatus.loading ||
-                    state.isInitialLoad) {
+                    state.isInitialLoad ||
+                    state.pinCheck == ProfileFeedPinCheck.pending) {
                   return const Center(child: BrandedLoadingIndicator());
                 }
-                if (state.status == ProfileFeedStatus.failure) {
+                if (state.status == ProfileFeedStatus.failure ||
+                    state.pinCheck == ProfileFeedPinCheck.incomplete) {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -117,7 +121,7 @@ class ProfileUnavailablePinsView extends StatelessWidget {
                             type: DivineButtonType.secondary,
                             onPressed: () => context
                                 .read<ProfileFeedCubit>()
-                                .add(const ProfileFeedRefreshRequested()),
+                                .add(const ProfileFeedRetryRequested()),
                           ),
                         ],
                       ),

@@ -10769,6 +10769,143 @@ void main() {
       });
     });
 
+    group('resolveVideosByAddressableIds', () {
+      const asked = '${EventKind.videoVertical}:pubkey1:dtag1';
+      const missing = '${EventKind.videoVertical}:pubkey2:dtag2';
+      final found = _createVideoEvent(
+        id: 'dtag1',
+        pubkey: 'pubkey1',
+        videoUrl: 'https://example.com/video.mp4',
+        createdAt: 1704067200,
+      );
+
+      void stubRead(
+        QueryEnd endedBy, {
+        int answered = 1,
+        int unsent = 0,
+      }) {
+        when(() => mockNostrClient.readEvents(any())).thenAnswer(
+          (_) async => QueryResult(
+            events: [found],
+            endedBy: endedBy,
+            answeredNetworkRelayCount: answered,
+            unsentNetworkRelayCount: unsent,
+          ),
+        );
+      }
+
+      test('is not complete when a relay could not take the request', () async {
+        stubRead(QueryEnd.complete, unsent: 1);
+
+        final result = await repository.resolveVideosByAddressableIds([
+          asked,
+          missing,
+        ]);
+
+        expect(result.videos.map((video) => video.vineId), ['dtag1']);
+        expect(result.complete, isFalse);
+      });
+
+      test('is not complete when only the cache answered', () async {
+        stubRead(QueryEnd.complete, answered: 0);
+
+        final result = await repository.resolveVideosByAddressableIds([
+          asked,
+          missing,
+        ]);
+
+        expect(result.complete, isFalse);
+      });
+
+      test('is complete when every relay answered in full', () async {
+        stubRead(QueryEnd.complete);
+
+        final result = await repository.resolveVideosByAddressableIds([
+          asked,
+          missing,
+        ]);
+
+        expect(result.videos.map((video) => video.vineId), ['dtag1']);
+        expect(result.complete, isTrue);
+      });
+
+      test('is not complete when a relay hinted it held more', () async {
+        when(() => mockNostrClient.readEvents(any())).thenAnswer(
+          (_) async => QueryResult(
+            events: [found],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+            hasCapEvidence: true,
+          ),
+        );
+
+        final result = await repository.resolveVideosByAddressableIds([
+          asked,
+          missing,
+        ]);
+
+        expect(result.videos.map((video) => video.vineId), ['dtag1']);
+        expect(result.complete, isFalse);
+      });
+
+      test('is not complete when a relay did not answer in time', () async {
+        stubRead(QueryEnd.deadline);
+
+        final result = await repository.resolveVideosByAddressableIds([
+          asked,
+          missing,
+        ]);
+
+        // What did arrive still counts; the missing one is only not found.
+        expect(result.videos.map((video) => video.vineId), ['dtag1']);
+        expect(result.complete, isFalse);
+      });
+
+      test('asks Funnelcake for what the relays did not return', () async {
+        final funnelcake = MockFunnelcakeApiClient();
+        when(() => funnelcake.isAvailable).thenReturn(true);
+        when(
+          () => funnelcake.getVideosByAuthor(
+            pubkey: 'pubkey2',
+            limit: any(named: 'limit'),
+            before: any(named: 'before'),
+          ),
+        ).thenAnswer(
+          (_) async => VideosByAuthorResponse(
+            videos: [
+              _createVideoStats(
+                id: 'event-id-2',
+                pubkey: 'pubkey2',
+                dTag: 'dtag2',
+                videoUrl: 'https://example.com/video2.mp4',
+              ),
+            ],
+          ),
+        );
+        stubRead(QueryEnd.settledEarly);
+
+        final result = await VideosRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: funnelcake,
+        ).resolveVideosByAddressableIds([asked, missing]);
+
+        expect(result.videos.map((video) => video.vineId), ['dtag1', 'dtag2']);
+        // The relays still did not all answer.
+        expect(result.complete, isFalse);
+      });
+
+      test('is complete without asking when nothing is a video', () async {
+        final result = await repository.resolveVideosByAddressableIds([
+          'not-an-address',
+          '${EventKind.textNote}:pubkey1:dtag1',
+        ]);
+
+        expect(result.videos, isEmpty);
+        expect(result.complete, isTrue);
+        verifyNever(() => mockNostrClient.readEvents(any()));
+      });
+    });
+
     group('getVideosFromRelaysByAddressableIds', () {
       const asked = '${EventKind.videoVertical}:pubkey1:dtag1';
       const missing = '${EventKind.videoVertical}:pubkey2:missing';
