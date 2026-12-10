@@ -230,6 +230,24 @@ void main() {
       );
 
       blocTest<ConversationTypingBloc, ConversationTypingState>(
+        'a signal that arrives before the message history loads never shows',
+        build: buildBloc,
+        act: (bloc) async {
+          bloc.add(const ConversationTypingStarted());
+          await pumpEventQueue();
+          signals.add(1700000000);
+          await pumpEventQueue();
+          expect(bloc.state, equals(notTyping));
+
+          // Positive control: once the history is in, a signal shows.
+          messages.add(const []);
+          await pumpEventQueue();
+          signals.add(1700000001);
+        },
+        expect: () => [typing],
+      );
+
+      blocTest<ConversationTypingBloc, ConversationTypingState>(
         'a signal older than the peer message that cleared it does not bring '
         'it back',
         build: buildBloc,
