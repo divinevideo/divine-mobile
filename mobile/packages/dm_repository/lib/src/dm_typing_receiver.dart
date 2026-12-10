@@ -29,9 +29,10 @@ typedef _TypingWindow = ({String ownerHex, String peer, NostrSigner signer});
 /// Opens the typing read for an open 1:1 chat and validates what it hears.
 ///
 /// Each open chat opens at most [dmTypingDecryptBurst] wraps in a row, then
-/// one more each [dmTypingDecryptRefill], and never opens a wrap twice. What
-/// a chat accepted and opened is kept in memory for the signed-in account, so
-/// a signal is not shown again when the chat is reopened.
+/// one more each [dmTypingDecryptRefill], and skips a wrap it already opened
+/// in the last [dmTypingMaxAge]. What a chat accepted and opened is kept in
+/// memory for the signed-in account, so a signal is not shown again when the
+/// chat is reopened.
 ///
 /// Nothing here writes: typing wraps never reach the processed-wrap ledger,
 /// the pending-wrap queue, message rows or notifications. The DM inbox REQ is
