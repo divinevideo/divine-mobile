@@ -5342,23 +5342,29 @@ class VideosRepository {
 
     while (true) {
       candidatesRead += currentResponse.videos.length;
+      // A block or deletion can arrive during the fetch. Release hidden
+      // videos' keys before merging so a newer revision can take their place.
+      final previousCount = videos.length;
+      videos.removeWhere((video) {
+        if (!_isBlockedOrDeleted(video)) return false;
+        seenVideoKeys.remove(video.feedDedupKey);
+        return true;
+      });
+      final keptEarlierVideos = videos.length == previousCount;
       _appendUniqueVideos(
         videos,
         _transformVideoStats(currentResponse.videos),
         seenVideoKeys: seenVideoKeys,
       );
 
-      // A block or deletion may have arrived while a later batch was loading.
-      // Count only visible videos so a hidden one cannot satisfy the target.
-      final unseenCount = videos
-          .where((video) => !_isBlockedOrDeleted(video) && !_wasSeen(video))
-          .length;
+      final unseenCount = videos.where((video) => !_wasSeen(video)).length;
       if ((videos.isEmpty && currentResponse.videos.isEmpty) ||
           unseenCount >= minUnseen ||
           // Stop on a short usable page if there is no seen filter or nothing
           // was filtered. A nonempty batch filtered to zero can still advance.
           (unseenCount > 0 &&
-              (_seenVideoLookup == null || unseenCount == videos.length)) ||
+              (_seenVideoLookup == null ||
+                  (keptEarlierVideos && unseenCount == videos.length))) ||
           candidatesRead >= candidateBudget ||
           pageCount >= maxSeenOnlyFeedPages ||
           !hasMore ||

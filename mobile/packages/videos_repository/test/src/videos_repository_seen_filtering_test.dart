@@ -47,6 +47,7 @@ VideoStats _stats(
   String id, {
   String? pubkey,
   int? createdAt,
+  String? dTag,
   String? platform,
   String? videoUrl,
 }) => VideoStats(
@@ -58,7 +59,7 @@ VideoStats _stats(
     (createdAt ?? 1704067200) * 1000,
   ),
   kind: EventKind.videoVertical,
-  dTag: 'dtag-$id',
+  dTag: dTag ?? 'dtag-$id',
   title: 'Test',
   thumbnail: 'https://example.com/thumb.jpg',
   videoUrl: videoUrl ?? 'https://example.com/$id.mp4',
@@ -1601,6 +1602,63 @@ void main() {
           expect(
             result.videos.map((v) => v.id),
             equals([for (var i = 1; i < 6; i++) 'fresh-rest-$i']),
+          );
+        },
+      );
+
+      test(
+        'keeps a new revision when the previous revision is deleted during '
+        'top-up',
+        () async {
+          final deleted = <String>{};
+          final topUp = Completer<RecommendationsResponse>();
+          final author = 'a' * 64;
+          const coordinate = 'clip';
+          responses['c1'] = [
+            () async => response([
+              for (var i = 0; i < 9; i++) _stats('seen-next-$i'),
+              _stats('prior-revision', pubkey: author, dTag: coordinate),
+            ], nextCursor: 'c2'),
+          ];
+          responses['c2'] = [() => topUp.future];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            deletedFilter: (video) => deleted.contains(video.id),
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          await pumpEventQueue();
+          expect(requestedLimits['c2'], hasLength(1));
+          deleted.add('prior-revision');
+          topUp.complete(
+            response([
+              _stats(
+                'new-revision',
+                pubkey: author,
+                dTag: coordinate,
+                createdAt: 1704067201,
+              ),
+              for (var i = 0; i < 5; i++) _stats('fresh-rest-$i'),
+            ], nextCursor: 'c3'),
+          );
+          final result = await nextPage;
+
+          expect(
+            result.videos.map((video) => video.id),
+            contains('new-revision'),
+          );
+          expect(
+            result.videos.map((video) => video.id),
+            isNot(contains('prior-revision')),
           );
         },
       );
