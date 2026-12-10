@@ -7145,8 +7145,10 @@ void main() {
         await tester.pump(dmVideoPreviewTimeout);
       }
 
-      testWidgets('offers emoji first, then the camera, library clips, a '
-          'gallery video, a sticker and a draft in the field', (tester) async {
+      testWidgets('offers the camera, library clips, a gallery video, a '
+          'sticker and a draft in the field, then emoji beside send', (
+        tester,
+      ) async {
         await tester.pumpWidget(
           buildSubject(
             sharedPreferences: preferences,
@@ -7172,15 +7174,17 @@ void main() {
           find.bySemanticsLabel(l10n.dmAttachDraftFromLibrary),
           findsOneWidget,
         );
-        // Emoji sits at the start, where the keyboard's own key is missing
-        // on some Android keyboards.
+        final drafts = tester.getCenter(
+          find.bySemanticsIdentifier('dm_composer_drafts_button'),
+        );
         final emoji = tester.getCenter(
           find.bySemanticsIdentifier('dm_emoji_toggle_button'),
         );
-        final camera = tester.getCenter(
-          find.bySemanticsIdentifier('dm_composer_record_button'),
+        final send = tester.getCenter(
+          find.bySemanticsIdentifier('dm_message_send_button'),
         );
-        expect(emoji.dx, lessThan(camera.dx));
+        expect(emoji.dx, greaterThan(drafts.dx));
+        expect(emoji.dx, lessThan(send.dx));
       });
 
       testWidgets('a group offers emoji only', (tester) async {

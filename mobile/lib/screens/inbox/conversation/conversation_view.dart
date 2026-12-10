@@ -1439,7 +1439,6 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
           category: LogCategory.ui,
         ),
         actions: [
-          const MessageInputEmojiAction(),
           if (oneToOne && offersClips)
             MessageInputButtonAction(
               icon: DivineIconName.videoCamera,
@@ -1475,6 +1474,9 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
               semanticIdentifier: 'dm_composer_drafts_button',
               onPressed: _onPickDraft,
             ),
+          // Last, beside send: the field's own action rather than a source
+          // of something to attach.
+          const MessageInputEmojiAction(),
         ],
       ),
     );
