@@ -587,7 +587,9 @@ class ConversationListBloc
               fetched[pubkey]?.bestDisplayName ??
               UserProfile.defaultDisplayNameFor(pubkey),
       };
-      if (emit.isDone) return;
+      // A lookup started by an arriving row is not cancelled when the query
+      // changes; filtering with the old query would re-hide the inbox.
+      if (emit.isDone || state.searchQuery != query) return;
       emit(
         state.copyWith(
           profileNames: profileNames,

@@ -4023,6 +4023,84 @@ void main() {
         expect(after.profileNames[_testPubkey3], 'Bob');
       });
 
+      test('a lookup started by an arriving group does not re-filter the '
+          'inbox after the search is cleared', () async {
+        final accepted = StreamController<List<DmConversation>>();
+        addTearDown(accepted.close);
+        final bobProfile = Completer<Map<String, UserProfile>>();
+        final bobRequested = Completer<void>();
+        when(
+          () => mockProfileRepository.fetchBatchProfiles(
+            pubkeys: any(named: 'pubkeys'),
+          ),
+        ).thenAnswer((invocation) async {
+          final requested = invocation.namedArguments[#pubkeys] as List<String>;
+          if (requested.contains(_testPubkey3)) {
+            if (!bobRequested.isCompleted) bobRequested.complete();
+            return bobProfile.future;
+          }
+          return {
+            if (requested.contains(_testPubkey2))
+              _testPubkey2: UserProfile(
+                pubkey: _testPubkey2,
+                displayName: 'Alice',
+                rawData: const {},
+                createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+                eventId: _testConversationId1,
+              ),
+          };
+        });
+        _stubStreams(mockDmRepository);
+        when(
+          () => mockDmRepository.watchAcceptedConversations(
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) => accepted.stream);
+        final alice = _createConversation(id: 'alice');
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(() async {
+          if (!bobProfile.isCompleted) bobProfile.complete({});
+          await bloc.close();
+        });
+        accepted.add([alice]);
+        await load(bloc);
+
+        await search(
+          bloc,
+          'bob',
+          settled: (s) => s.profileNames[_testPubkey2] == 'Alice',
+        );
+        accepted.add([alice, room()]);
+        await bobRequested.future.timeout(const Duration(seconds: 5));
+
+        final cleared = await search(
+          bloc,
+          '',
+          settled: (s) => s.visibleConversations.length == 2,
+        );
+        expect(
+          cleared.visibleConversations.map((c) => c.id),
+          containsAll(['alice', 'room']),
+        );
+
+        bobProfile.complete({
+          _testPubkey3: UserProfile(
+            pubkey: _testPubkey3,
+            displayName: 'Bob',
+            rawData: const {},
+            createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+            eventId: _testConversationId1,
+          ),
+        });
+        await pumpEventQueue();
+
+        expect(bloc.state.searchQuery, isEmpty);
+        expect(
+          bloc.state.visibleConversations.map((c) => c.id),
+          containsAll(['alice', 'room']),
+        );
+      });
+
       test('an untitled room is found by the name of the member its row '
           'now shows', () async {
         final blocklist = await blocklistBlocking([_testPubkey2]);
