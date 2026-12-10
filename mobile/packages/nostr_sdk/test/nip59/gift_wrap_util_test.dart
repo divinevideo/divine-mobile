@@ -106,13 +106,18 @@ void main() {
     int wrapKind = EventKind.giftWrap,
     int sealKind = EventKind.sealEventKind,
     void Function(Event seal)? mutateSeal,
+    String? sealPlaintext,
+    String? rawSealContent,
+    String? wrapPlaintext,
   }) async {
     final senderPubkey = getPublicKey(senderPrivateKey);
     final rumorMap = rumor.toJson();
     if (!keepRumorSig) rumorMap.remove('sig');
     mutateRumorMap?.call(rumorMap);
     final sealKey = NIP44V2.shareSecret(senderPrivateKey, recipientPubkey);
-    final sealContent = await NIP44V2.encrypt(jsonEncode(rumorMap), sealKey);
+    final sealContent =
+        rawSealContent ??
+        await NIP44V2.encrypt(sealPlaintext ?? jsonEncode(rumorMap), sealKey);
     final sealEvent = Event(
       senderPubkey,
       sealKind,
@@ -125,7 +130,7 @@ void main() {
     final ephemeralPubkey = getPublicKey(ephemeralPrivateKey);
     final wrapKey = NIP44V2.shareSecret(ephemeralPrivateKey, recipientPubkey);
     final wrapContent = await NIP44V2.encrypt(
-      jsonEncode(sealEvent.toJson()),
+      wrapPlaintext ?? jsonEncode(sealEvent.toJson()),
       wrapKey,
     );
     return Event(ephemeralPubkey, wrapKind, <List<String>>[
@@ -474,15 +479,29 @@ void main() {
       int sealKind = EventKind.sealEventKind,
       void Function(Map<String, dynamic> rumorMap)? mutateRumorMap,
       void Function(Event seal)? mutateSeal,
+      String? recipientPubkey,
+      String? sealPlaintext,
+      String? rawSealContent,
+      String? wrapPlaintext,
     }) => buildGiftWrap(
       rumor: rumorEvent ?? rumor(),
       senderPrivateKey: senderPrivateKey,
-      recipientPubkey: getPublicKey(recipientPrivateKey),
+      recipientPubkey: recipientPubkey ?? getPublicKey(recipientPrivateKey),
       wrapKind: wrapKind,
       sealKind: sealKind,
       mutateRumorMap: mutateRumorMap,
       mutateSeal: mutateSeal,
+      sealPlaintext: sealPlaintext,
+      rawSealContent: rawSealContent,
+      wrapPlaintext: wrapPlaintext,
     );
+
+    Future<void> expectValidWrapOpens() async {
+      expect(
+        await GiftWrapUtil.openGiftWrap(recipientNostr, await wrap()),
+        isNotNull,
+      );
+    }
 
     test('returns the seal and rumor json of a valid wrap', () async {
       final opened = await GiftWrapUtil.openGiftWrap(
@@ -567,6 +586,98 @@ void main() {
       );
 
       expect(opened, isNull);
+    });
+
+    group('untrusted or malformed wraps return null instead of throwing', () {
+      test('outer content that cannot be decrypted', () async {
+        await expectValidWrapOpens();
+        final ephemeralKey = generatePrivateKey();
+        final garbage = Event(
+          getPublicKey(ephemeralKey),
+          EventKind.ephemeralGiftWrap,
+          <List<String>>[
+            ['p', getPublicKey(recipientPrivateKey)],
+          ],
+          'not a nip44 payload',
+        )..sign(ephemeralKey);
+        expect(verifyGiftWrapPart(garbage), isTrue);
+
+        expect(
+          await GiftWrapUtil.openGiftWrap(recipientNostr, garbage),
+          isNull,
+        );
+      });
+
+      test('a wrap addressed to a different recipient', () async {
+        await expectValidWrapOpens();
+        final elsewhere = await wrap(
+          recipientPubkey: getPublicKey(generatePrivateKey()),
+        );
+
+        expect(
+          await GiftWrapUtil.openGiftWrap(recipientNostr, elsewhere),
+          isNull,
+        );
+      });
+
+      test('seal content that cannot be decrypted', () async {
+        await expectValidWrapOpens();
+        final garbageSeal = await wrap(rawSealContent: 'not a nip44 payload');
+
+        expect(
+          await GiftWrapUtil.openGiftWrap(recipientNostr, garbageSeal),
+          isNull,
+        );
+      });
+
+      test('outer plaintext that is not an event', () async {
+        await expectValidWrapOpens();
+        final notJson = await wrap(wrapPlaintext: 'not json');
+
+        expect(
+          await GiftWrapUtil.openGiftWrap(recipientNostr, notJson),
+          isNull,
+        );
+      });
+
+      test('rumor plaintext that is not json', () async {
+        await expectValidWrapOpens();
+        final notJson = await wrap(sealPlaintext: 'not json');
+
+        expect(
+          await GiftWrapUtil.openGiftWrap(recipientNostr, notJson),
+          isNull,
+        );
+      });
+
+      test('a rumor pubkey that is not a string', () async {
+        await expectValidWrapOpens();
+        final numeric = await wrap(
+          mutateRumorMap: (map) => map['pubkey'] = 123,
+        );
+
+        expect(
+          await GiftWrapUtil.openGiftWrap(recipientNostr, numeric),
+          isNull,
+        );
+      });
+
+      test('plaintext over the receive limit', () async {
+        final valid = await wrap();
+        expect(
+          await GiftWrapUtil.openGiftWrap(recipientNostr, valid),
+          isNotNull,
+        );
+
+        expect(
+          await GiftWrapUtil.openGiftWrap(
+            recipientNostr,
+            valid,
+            maxPlaintextSize: 10,
+          ),
+          isNull,
+        );
+      });
     });
 
     group('rumor author differs from the seal signer', () {

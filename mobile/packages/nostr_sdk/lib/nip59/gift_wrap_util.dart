@@ -216,10 +216,7 @@ class GiftWrapUtil {
       return null;
     }
 
-    final sealText = await nostr.nostrSigner.nip44Decrypt(
-      wrap.pubkey,
-      wrap.content,
-    );
+    final sealText = await _tryNip44Decrypt(nostr, wrap.pubkey, wrap.content);
     if (sealText == null || !_plaintextFits(sealText, maxPlaintextSize)) {
       return null;
     }
@@ -239,10 +236,7 @@ class GiftWrapUtil {
       return null;
     }
 
-    final rumorText = await nostr.nostrSigner.nip44Decrypt(
-      seal.pubkey,
-      seal.content,
-    );
+    final rumorText = await _tryNip44Decrypt(nostr, seal.pubkey, seal.content);
     if (rumorText == null || !_plaintextFits(rumorText, maxPlaintextSize)) {
       return null;
     }
@@ -264,6 +258,24 @@ class GiftWrapUtil {
     }
 
     return (seal: seal, rumorJson: rumorJson);
+  }
+
+  /// NIP-44 decrypt that turns a throw (bad MAC, malformed payload or pubkey)
+  /// into `null`, so an untrusted layer cannot break the caller.
+  static Future<String?> _tryNip44Decrypt(
+    Nostr nostr,
+    String pubkey,
+    String ciphertext,
+  ) async {
+    try {
+      return await nostr.nostrSigner.nip44Decrypt(pubkey, ciphertext);
+    } on Object catch (e) {
+      log(
+        'GiftWrap layer could not be decrypted (${e.runtimeType}), '
+        'from: ${pubkeyForLogs(pubkey)}',
+      );
+      return null;
+    }
   }
 
   static Future<Event?> getGiftWrapEvent(
