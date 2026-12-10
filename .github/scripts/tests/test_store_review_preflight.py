@@ -602,6 +602,30 @@ class StoreReviewTest(unittest.TestCase):
         self.assertFalse(mac_plan['actions'])
         self.assertIn('cannot read mobile/macos/Runner/Info.plist', mac_plan['errors'][0])
 
+    def test_direct_android_build_checks_publisher_in_candidate_git_tree(self):
+        path = 'mobile/scripts/publish_play_bundle.py'
+        self.write(path, '# PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"\n')
+        old_candidate = self.commit()
+        self.write(path, 'PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"\n')
+        new_candidate = self.commit()
+        runtime = Mock(env={'PROVENANCE_TOKEN': 'token', 'PUBLIC_PEOPLE_LIST_POLICY': 'policy'})
+        action = {'kind': 'build', 'platform': 'android', 'skip_play_upload': True}
+        real_run = subprocess.run
+
+        def run_in_fixture(args, **kwargs):
+            return real_run(args, cwd=self.repo, **kwargs)
+
+        with (
+            patch.object(runner.subprocess, 'run', side_effect=run_in_fixture),
+            patch('release_train.setup.configure_build_credentials'),
+        ):
+            with self.assertRaisesRegex(ProviderError, 'candidate supports skipping Play uploads'):
+                runner.Runtime.prepare_build(runtime, action | {'sha': old_candidate}, {})
+            runtime.release_bundle.assert_not_called()
+
+            runner.Runtime.prepare_build(runtime, action | {'sha': new_candidate}, {})
+            runtime.release_bundle.assert_called_once_with('android', new_candidate, {})
+
     def test_main_defaults_to_advisory_mode_and_rejects_unknown_mode(self):
         self.write('mobile/lib/widgets/report_content_dialog.dart', 'changed report UI')
         candidate = self.commit()

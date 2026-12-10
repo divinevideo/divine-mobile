@@ -1778,6 +1778,20 @@ class Runtime:
     def prepare_build(self, action, snapshot):
         from release_train.setup import configure_build_credentials
 
+        if action["platform"] == "android" and action.get("skip_play_upload"):
+            # Codemagic runs the publisher from the CI-verified candidate tag.
+            # A preceding main commit can still be the latest passing candidate.
+            supports_skip = subprocess.run(
+                ["git", "grep", "-q", "-e", '^PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"$',
+                 action["sha"], "--", "mobile/scripts/publish_play_bundle.py"],
+                capture_output=True,
+                check=False,
+            )
+            if supports_skip.returncode:
+                raise ProviderError(
+                    "Waiting until the CI-verified Android candidate supports skipping Play uploads"
+                )
+
         # Generation is fallible and must finish before recording a native attempt.
         action["release_notes"] = self.release_bundle(
             action["platform"], action["sha"], snapshot

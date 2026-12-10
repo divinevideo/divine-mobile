@@ -1284,6 +1284,21 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         with self.assertRaisesRegex(ProviderError, "Unexpected signed artifact origin"):
             runtime.execute(action, {}, {"now": 100})
 
+    def test_direct_android_build_requires_skip_support_in_tagged_source(self):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.release_bundle = Mock()
+        action = {"kind": "build", "platform": "android", "sha": "a" * 40,
+                  "skip_play_upload": True}
+
+        with (
+            patch.object(runner.subprocess, "run", return_value=Mock(returncode=1)) as git,
+            self.assertRaisesRegex(ProviderError, "candidate supports skipping Play uploads"),
+        ):
+            runtime.prepare_build(action, {})
+
+        self.assertIn(action["sha"], git.call_args.args[0])
+        runtime.release_bundle.assert_not_called()
+
     def test_execute_forwards_skip_play_upload_variable_to_codemagic(self):
         from release_train.runner import Runtime
         from release_train_fakes import release_notes_bundle

@@ -16,11 +16,13 @@ from release_train.providers import DeferredReview, Play, ProviderError, play_to
 from release_train.release_notes import bundle_from_env, notes_for
 
 
+# The release coordinator checks this declaration in the tagged build source.
+PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"
+
+
 def publish_bundle(env=os.environ, *, ledger=None, play=None):
-    if (
-        env.get("SKIP_PLAY_UPLOAD") == "true"
-        and env.get("RELEASE_TRAIN_SCHEDULED") != "true"
-    ):
+    skip_play_upload = env.get(PLAY_UPLOAD_SKIP_ENV) == "true"
+    if skip_play_upload and env.get("RELEASE_TRAIN_SCHEDULED") != "true":
         raise ProviderError("SKIP_PLAY_UPLOAD requires a scheduled release train build")
     identity = dict(
         line.split("=", 1)
@@ -75,7 +77,7 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         if not ledger.create_json(remote, record, f"Record signed Android artifact {number}"):
             record = retained_record(ledger.read_json(remote))
     notes = notes_for(record["release_notes"], "google_play")
-    if env.get("SKIP_PLAY_UPLOAD") == "true":
+    if skip_play_upload:
         Path("build/shorebird/android_upload.json").write_text(
             json.dumps(record | {"status": "skipped_play_blocked"}, sort_keys=True) + "\n"
         )
