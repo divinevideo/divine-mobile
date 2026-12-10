@@ -6541,6 +6541,14 @@ void main() {
         expect(detail.recipients.map((r) => r.pubkey), recipients);
         expect(calls['profileCurrentBatch:${recipients.join(',')}'], 1);
         expect(calls['profileLegacyBatch:${recipients.join(',')}'], 1);
+        final awardRead = verify(() => nostrClient.queryEvents(captureAny()))
+            .captured
+            .cast<List<Filter>>()
+            .expand((filters) => filters)
+            .singleWhere(
+              (f) => f.kinds?.contains(EventKind.badgeAward) ?? false,
+            );
+        expect(awardRead.p, isNull);
       });
 
       test('reads each profile badge list kind as its own query', () async {
