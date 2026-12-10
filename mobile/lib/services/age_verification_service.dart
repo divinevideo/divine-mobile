@@ -5,7 +5,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/services/account_preference_store.dart';
-import 'package:openvine/services/nsfw_storefront_policy.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/age_verification_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';

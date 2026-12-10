@@ -6,7 +6,7 @@ import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/media_viewer_auth_service.dart';
-import 'package:openvine/services/nsfw_storefront_policy.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Service for intercepting unauthorized media requests and handling authentication flow

@@ -27,9 +27,9 @@ import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
-import 'package:openvine/services/nsfw_storefront_policy.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/utils/string_utils.dart';
@@ -1413,15 +1413,16 @@ class _ContentWarningDetailsSheet extends StatelessWidget {
             const SizedBox(height: 8),
             // Manage content filters button (or web-only note for NSFW on Apple
             // storefronts).
-            if (usesWebOnlyNsfwControls && labels.every(isNsfwContentLabel))
+            if (usesWebOnlyNsfwControls &&
+                labels.isNotEmpty &&
+                labels.every(isNsfwContentLabel))
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
                   context.l10n.contentFiltersWebManagedNsfwMessage,
-                  style: TextStyle(
+                  style: VineTheme.bodySmallFont(
                     color: context.vineColors.secondaryText,
-                    fontSize: 13,
-                  ),
+                  ).copyWith(fontSize: 13),
                 ),
               )
             else

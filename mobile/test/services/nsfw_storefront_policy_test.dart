@@ -7,7 +7,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
-import 'package:openvine/services/nsfw_storefront_policy.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _testPubkey =
@@ -121,7 +121,7 @@ void main() {
         'content_filter/nudity': 'warn',
         'content_filter/sexual': 'show',
       });
-      await Future<void>.delayed(Duration.zero);
+      await pumpEventQueue();
 
       expect(ageService.isAdultContentVerified, isTrue);
       expect(
@@ -167,7 +167,7 @@ void main() {
         'content_filter/nudity': 'hide',
         'content_filter/sexual': 'hide',
       });
-      await Future<void>.delayed(Duration.zero);
+      await pumpEventQueue();
       expect(ageService.isAdultContentVerified, isFalse);
       expect(revokedCount, greaterThanOrEqualTo(1));
     });

@@ -10,7 +10,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/legacy_content_filter_preferences.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/age_verification_service.dart';
-import 'package:openvine/services/nsfw_storefront_policy.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 

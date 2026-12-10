@@ -12,7 +12,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/services/content_filter_service.dart';
-import 'package:openvine/services/nsfw_storefront_policy.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 
 /// Whether a video should be gated behind the full-screen content warning UI.
 ///
@@ -130,12 +130,13 @@ class ContentWarningBlurOverlay extends StatelessWidget {
                   ),
                   child: Text(
                     context.l10n.contentWarningNsfwBadge,
-                    style: const TextStyle(
-                      color: VineTheme.contentWarningAmber,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                    ),
+                    style:
+                        VineTheme.labelSmallFont(
+                          color: VineTheme.contentWarningAmber,
+                        ).copyWith(
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                        ),
                   ),
                 ),
               ],
