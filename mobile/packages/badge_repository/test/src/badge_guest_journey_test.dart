@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   group('public badge reads with no account relays', () {
     test(
-      'discovers guest detail and accepted holders separately on the primary relay',
+      'reads guest detail, a member award and holders on the primary relay',
       () async {
         final issuerKey = '1'.padLeft(64, '0');
         final memberKey = '2'.padLeft(64, '0');
@@ -135,6 +135,25 @@ void main() {
         expect(detail.viewerAward, isNull);
         expect(detail.recipients, isEmpty);
         expect(await repository.loadAcceptedHolders(coordinate), {member});
+
+        final signedIn = BadgeRepository(
+          nostrClient: client,
+          sharedPreferences: await SharedPreferences.getInstance(),
+          currentPubkey: () => member,
+          definitionRelayUrl: relay,
+          signer: () => signer,
+          signEvent:
+              ({
+                required kind,
+                required content,
+                required tags,
+                createdAt,
+              }) async => throw StateError('a read signs nothing'),
+        );
+        addTearDown(signedIn.dispose);
+        final own = await signedIn.loadViewerDetail(coordinate);
+        expect(own.viewerAward?.awardEventId, award.id);
+        expect(own.viewerAward?.isAccepted, isTrue);
         expect(client.isInitialized, isFalse);
       },
     );
