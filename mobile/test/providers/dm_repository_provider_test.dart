@@ -477,147 +477,149 @@ void main() {
       );
     });
 
-    group('typing policy (#11817)', () {
-      late _FollowListHarness following;
-
-      setUp(() async {
-        following = _FollowListHarness(const []);
-        addTearDown(following.close);
-        // The block list is bound to this account, so the audience is known.
-        await prefs.setString('blocklist_active_pubkey', testPubkey);
-        // The account advertises no DM inbox, so reads use the default pool.
-        when(
-          () => mockNostrClient.queryEventsDetailed(
-            any(),
-            subscriptionId: any(named: 'subscriptionId'),
-            useCache: any(named: 'useCache'),
-            tempRelays: any(named: 'tempRelays'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-            timeout: any(named: 'timeout'),
-            silentRelayTimeout: any(named: 'silentRelayTimeout'),
-          ),
-        ).thenAnswer(
-          (_) async => (
-            events: const <Event>[],
-            noRelays: false,
-            timedOut: false,
-          ),
-        );
-        await database.conversationsDao.upsertConversation(
-          id: DmRepository.computeConversationId([
-            testPubkey,
-            _ordinaryPeerPubkey,
-          ]),
-          participantPubkeys: '["$testPubkey","$_ordinaryPeerPubkey"]',
-          isGroup: false,
-          createdAt: 100,
-          currentUserHasSent: true,
-          ownerPubkey: testPubkey,
-        );
-      });
-
-      Future<void> openChat(ProviderContainer container) async {
-        final repository = container.read(dmRepositoryProvider);
-        addTearDown(repository.stopListening);
-        final subscription = repository
-            .watchTypingSignals(peerPubkey: _ordinaryPeerPubkey)
-            .listen((_) {});
-        addTearDown(subscription.cancel);
-        await pumpEventQueue();
-      }
-
-      Matcher readsTypingSignals() => predicate<List<nostr_filter.Filter>>(
-        (filters) => filters.any(
-          (f) => f.kinds?.contains(EventKind.ephemeralGiftWrap) ?? false,
+    /// Binds the account's block list, advertises no DM inbox and stores a
+    /// 1:1 chat the account has already written in. Returns the follow list
+    /// the test can change.
+    Future<_FollowListHarness> arrangeTypingChat() async {
+      final following = _FollowListHarness(const []);
+      addTearDown(following.close);
+      // The block list is bound to this account, so the audience is known.
+      await prefs.setString('blocklist_active_pubkey', testPubkey);
+      // The account advertises no DM inbox, so reads use the default pool.
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          subscriptionId: any(named: 'subscriptionId'),
+          useCache: any(named: 'useCache'),
+          tempRelays: any(named: 'tempRelays'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          timeout: any(named: 'timeout'),
+          silentRelayTimeout: any(named: 'silentRelayTimeout'),
         ),
-        'a filter list reading kind 21059',
+      ).thenAnswer(
+        (_) async => (
+          events: const <Event>[],
+          noRelays: false,
+          timedOut: false,
+        ),
       );
+      await database.conversationsDao.upsertConversation(
+        id: DmRepository.computeConversationId([
+          testPubkey,
+          _ordinaryPeerPubkey,
+        ]),
+        participantPubkeys: '["$testPubkey","$_ordinaryPeerPubkey"]',
+        isGroup: false,
+        createdAt: 100,
+        currentUserHasSent: true,
+        ownerPubkey: testPubkey,
+      );
+      return following;
+    }
 
-      test('the repository reads typing signals when the account shares '
-          'typing, and not before', () async {
-        final typingRequests = <String>[];
-        when(
-          () => mockNostrClient.subscribe(
-            any(that: readsTypingSignals()),
-            subscriptionId: any(named: 'subscriptionId'),
-            tempRelays: any(named: 'tempRelays'),
-          ),
-        ).thenAnswer((invocation) {
-          typingRequests.add(
-            invocation.namedArguments[#subscriptionId] as String,
-          );
-          return StreamController<Event>().stream;
-        });
-        final container = createContainer(
-          readiness: NostrSessionReadiness.nostrReady(
-            pubkey: testPubkey,
-            client: mockNostrClient,
-          ),
-          followRepository: following.follows,
-          extraOverrides: [isDmRestrictedProvider.overrideWithValue(false)],
+    Future<void> openChat(ProviderContainer container) async {
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+      final subscription = repository
+          .watchTypingSignals(peerPubkey: _ordinaryPeerPubkey)
+          .listen((_) {});
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+    }
+
+    Matcher readsTypingSignals() => predicate<List<nostr_filter.Filter>>(
+      (filters) => filters.any(
+        (f) => f.kinds?.contains(EventKind.ephemeralGiftWrap) ?? false,
+      ),
+      'a filter list reading kind 21059',
+    );
+
+    test('the repository reads typing signals when the account shares '
+        'typing, and not before', () async {
+      final following = await arrangeTypingChat();
+      final typingRequests = <String>[];
+      when(
+        () => mockNostrClient.subscribe(
+          any(that: readsTypingSignals()),
+          subscriptionId: any(named: 'subscriptionId'),
+          tempRelays: any(named: 'tempRelays'),
+        ),
+      ).thenAnswer((invocation) {
+        typingRequests.add(
+          invocation.namedArguments[#subscriptionId] as String,
         );
-        addTearDown(container.dispose);
-        await openChat(container);
-        expect(typingRequests, isEmpty);
-
-        await container
-            .read(dmTypingPreferenceServiceProvider)!
-            .setSharesTyping(true);
-        // The window is sampled when the audience changes.
-        following.emit(const [_followedStrangerPubkey]);
-        await pumpEventQueue();
-
-        expect(
-          typingRequests,
-          equals([dmTypingSubscriptionId(testPubkey, _ordinaryPeerPubkey)]),
-        );
+        return StreamController<Event>().stream;
       });
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: testPubkey,
+          client: mockNostrClient,
+        ),
+        followRepository: following.follows,
+        extraOverrides: [isDmRestrictedProvider.overrideWithValue(false)],
+      );
+      addTearDown(container.dispose);
+      await openChat(container);
+      expect(typingRequests, isEmpty);
 
-      test('a protected minor sharing typing gets no read until the '
-          'restriction lifts', () async {
-        final typingRequests = <String>[];
-        when(
-          () => mockNostrClient.subscribe(
-            any(that: readsTypingSignals()),
-            subscriptionId: any(named: 'subscriptionId'),
-            tempRelays: any(named: 'tempRelays'),
-          ),
-        ).thenAnswer((invocation) {
-          typingRequests.add(
-            invocation.namedArguments[#subscriptionId] as String,
-          );
-          return StreamController<Event>().stream;
-        });
-        await prefs.setBool(
-          DmTypingPreferenceService.storageKey(testPubkey),
-          true,
-        );
-        final container = createContainer(
-          readiness: NostrSessionReadiness.nostrReady(
-            pubkey: testPubkey,
-            client: mockNostrClient,
-          ),
-          followRepository: following.follows,
-          extraOverrides: [
-            isDmRestrictedProvider.overrideWith(
-              (ref) => ref.watch(_dmRestricted),
-            ),
-          ],
-        );
-        addTearDown(container.dispose);
-        container.read(_dmRestricted.notifier).state = true;
-        await openChat(container);
-        expect(typingRequests, isEmpty);
+      await container
+          .read(dmTypingPreferenceServiceProvider)!
+          .setSharesTyping(true);
+      // The window is sampled when the audience changes.
+      following.emit(const [_followedStrangerPubkey]);
+      await pumpEventQueue();
 
-        container.read(_dmRestricted.notifier).state = false;
-        following.emit(const [_followedStrangerPubkey]);
-        await pumpEventQueue();
+      expect(
+        typingRequests,
+        equals([dmTypingSubscriptionId(testPubkey, _ordinaryPeerPubkey)]),
+      );
+    });
 
-        expect(
-          typingRequests,
-          equals([dmTypingSubscriptionId(testPubkey, _ordinaryPeerPubkey)]),
+    test('a protected minor sharing typing gets no read until the '
+        'restriction lifts', () async {
+      final following = await arrangeTypingChat();
+      final typingRequests = <String>[];
+      when(
+        () => mockNostrClient.subscribe(
+          any(that: readsTypingSignals()),
+          subscriptionId: any(named: 'subscriptionId'),
+          tempRelays: any(named: 'tempRelays'),
+        ),
+      ).thenAnswer((invocation) {
+        typingRequests.add(
+          invocation.namedArguments[#subscriptionId] as String,
         );
+        return StreamController<Event>().stream;
       });
+      await prefs.setBool(
+        DmTypingPreferenceService.storageKey(testPubkey),
+        true,
+      );
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: testPubkey,
+          client: mockNostrClient,
+        ),
+        followRepository: following.follows,
+        extraOverrides: [
+          isDmRestrictedProvider.overrideWith(
+            (ref) => ref.watch(_dmRestricted),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(_dmRestricted.notifier).state = true;
+      await openChat(container);
+      expect(typingRequests, isEmpty);
+
+      container.read(_dmRestricted.notifier).state = false;
+      following.emit(const [_followedStrangerPubkey]);
+      await pumpEventQueue();
+
+      expect(
+        typingRequests,
+        equals([dmTypingSubscriptionId(testPubkey, _ordinaryPeerPubkey)]),
+      );
     });
 
     test(
