@@ -1024,11 +1024,10 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// the next profile open instead of holding its slot for good (#9263).
   /// Quiet on every outcome: the owner did not ask for it by name.
   ///
-  /// A pin this device knows is deleted is reported unavailable. One that
-  /// shows no video is reported only when [complete] says the relays answered
-  /// a read pin list in full without it, or when it is already reported. A
-  /// relay that was slow or not yet connected leaves the rest for the next
-  /// retry signal rather than telling the owner their video is gone.
+  /// A pin this device knows is deleted is reported unavailable. A missing
+  /// video is reported after a [complete] lookup for a pin from the cache or
+  /// relay list, or when it is already reported. A slow or disconnected
+  /// relay leaves unchecked pins for the next retry signal.
   Future<void> _releaseDeletedPins(
     Emitter<ProfileFeedState> emit, {
     required bool complete,
