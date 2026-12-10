@@ -178,12 +178,12 @@ class BadgeDetailView extends ConsumerWidget {
           ),
           backgroundColor: context.vineColors.background,
           body: switch (state.status) {
-            BadgeDetailStatus.initial || BadgeDetailStatus.loading =>
-              const Center(child: BrandedLoadingIndicator(size: 60)),
             BadgeDetailStatus.failure => _DetailMessage(
               message: l10n.badgeDetailLoadError,
               onRetry: () => context.read<BadgeDetailCubit>().load(),
             ),
+            BadgeDetailStatus.initial ||
+            BadgeDetailStatus.loading ||
             BadgeDetailStatus.loaded => _BadgeDetailBody(state: state),
           },
         );
@@ -236,15 +236,34 @@ class BadgeDetailView extends ConsumerWidget {
   }
 }
 
-class _BadgeDetailBody extends StatelessWidget {
+class _BadgeDetailBody extends StatefulWidget {
   const _BadgeDetailBody({required this.state});
 
   final BadgeDetailState state;
 
   @override
+  State<_BadgeDetailBody> createState() => _BadgeDetailBodyState();
+}
+
+class _BadgeDetailBodyState extends State<_BadgeDetailBody> {
+  // Refresh the holders after a mutation or pull-to-refresh. The initial
+  // detail arriving must leave the already-running video and holder reads alone.
+  int _holdersRevision = 0;
+
+  @override
+  void didUpdateWidget(_BadgeDetailBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.state.detail != null &&
+        !identical(oldWidget.state.detail, widget.state.detail)) {
+      _holdersRevision++;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final detail = state.detail!;
+    final state = widget.state;
+    final detail = state.detail;
     return RefreshIndicator(
       color: VineTheme.onPrimary,
       backgroundColor: VineTheme.vineGreen,
@@ -266,41 +285,52 @@ class _BadgeDetailBody extends StatelessWidget {
                 sliver: SliverMainAxisGroup(
                   slivers: [
                     SliverToBoxAdapter(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 20,
-                        children: [
-                          _BadgeHero(
-                            detail: detail,
-                            coordinate: state.coordinate,
-                          ),
-                          if (state.isMissing)
-                            Text(
-                              l10n.badgeDetailMissing,
-                              style: VineTheme.bodySmallFont(
-                                color: context.vineColors.onSurfaceVariant,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 160),
+                        child: detail == null
+                            ? const SizedBox(
+                                height: 160,
+                                child: Center(
+                                  child: BrandedLoadingIndicator(size: 40),
+                                ),
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 20,
+                                children: [
+                                  _BadgeHero(
+                                    definition: detail.definition,
+                                    coordinate: state.coordinate,
+                                  ),
+                                  if (state.isMissing)
+                                    Text(
+                                      l10n.badgeDetailMissing,
+                                      style: VineTheme.bodySmallFont(
+                                        color:
+                                            context.vineColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  if (state.actionStatus ==
+                                      BadgeDetailActionStatus.failure)
+                                    Text(
+                                      l10n.badgeDetailActionError,
+                                      style: VineTheme.bodySmallFont(
+                                        color: VineTheme.error,
+                                      ),
+                                    ),
+                                  _BadgeActions(state: state),
+                                ],
                               ),
-                            ),
-                          if (state.actionStatus ==
-                              BadgeDetailActionStatus.failure)
-                            Text(
-                              l10n.badgeDetailActionError,
-                              style: VineTheme.bodySmallFont(
-                                color: VineTheme.error,
-                              ),
-                            ),
-                          _BadgeActions(state: state),
-                        ],
                       ),
                     ),
                     _AcceptedHolders(
-                      key: ObjectKey(detail),
+                      key: ValueKey(_holdersRevision),
                       coordinate: state.coordinate,
                     ),
                     SliverToBoxAdapter(
                       child: _BadgeIssuer(coordinate: state.coordinate),
                     ),
-                    if (!detail.isOwner)
+                    if (detail != null && !detail.isOwner)
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.only(top: 20),
@@ -322,7 +352,9 @@ class _BadgeDetailBody extends StatelessWidget {
                           ),
                         ),
                       ),
-                    if (detail.isOwner && detail.recipients.isEmpty)
+                    if (detail != null &&
+                        detail.isOwner &&
+                        detail.recipients.isEmpty)
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.only(top: 20),
@@ -334,7 +366,7 @@ class _BadgeDetailBody extends StatelessWidget {
                           ),
                         ),
                       )
-                    else if (detail.isOwner) ...[
+                    else if (detail != null && detail.isOwner) ...[
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.only(top: 20),
@@ -697,15 +729,17 @@ class _BadgeVideoGrid extends ConsumerWidget {
           BadgeVideosStatus.loading => const SliverToBoxAdapter(
             child: Center(child: BrandedLoadingIndicator(size: 40)),
           ),
-          BadgeVideosStatus.failure => SliverToBoxAdapter(
-            child: _DetailMessage(
-              message: context.l10n.feedFailedToLoadVideos,
-              onRetry: () => cubit.loadForHolders(
-                context.read<BadgeHoldersCubit>().state.holders.toSet(),
+          BadgeVideosStatus.failure when state.videos.isEmpty =>
+            SliverToBoxAdapter(
+              child: _DetailMessage(
+                message: context.l10n.feedFailedToLoadVideos,
+                onRetry: () => cubit.loadForHolders(
+                  context.read<BadgeHoldersCubit>().state.holders.toSet(),
+                ),
               ),
             ),
-          ),
-          BadgeVideosStatus.loaded => VideoGridFilter(
+          BadgeVideosStatus.loaded ||
+          BadgeVideosStatus.failure => VideoGridFilter(
             videos: state.videos,
             loadingBuilder: (_) => const SliverToBoxAdapter(
               child: Center(child: BrandedLoadingIndicator(size: 40)),
@@ -776,6 +810,16 @@ class _BadgeVideoGrid extends ConsumerWidget {
                   ),
           ),
         },
+        if (state.status == BadgeVideosStatus.failure &&
+            state.videos.isNotEmpty)
+          SliverToBoxAdapter(
+            child: _DetailMessage(
+              message: context.l10n.feedFailedToLoadVideos,
+              onRetry: () => cubit.loadForHolders(
+                context.read<BadgeHoldersCubit>().state.holders.toSet(),
+              ),
+            ),
+          ),
         if (state.status == BadgeVideosStatus.loaded && state.hasMore)
           SliverToBoxAdapter(
             child: Center(
@@ -794,14 +838,14 @@ class _BadgeVideoGrid extends ConsumerWidget {
 }
 
 class _BadgeHero extends StatelessWidget {
-  const _BadgeHero({required this.detail, required this.coordinate});
+  const _BadgeHero({required this.definition, required this.coordinate});
 
-  final BadgeDetailData detail;
+  final Nip58BadgeDefinition? definition;
   final BadgeCoordinate coordinate;
 
   @override
   Widget build(BuildContext context) {
-    final definition = detail.definition;
+    final definition = this.definition;
     final imageUrl =
         definition?.imageUrl ??
         (definition?.thumbnails.isNotEmpty ?? false
