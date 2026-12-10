@@ -160,6 +160,11 @@ class _Flag extends Notifier<bool> {
 
 final _restrictedFlag = NotifierProvider<_Flag, bool>(() => _Flag(false));
 
+/// Whether the DM repository has been replaced, as a readiness rebuild does.
+final _replacedRepositoryFlag = NotifierProvider<_Flag, bool>(
+  () => _Flag(false),
+);
+
 /// Gallery picker stand-in: the real `ImagePicker` needs a platform plugin no
 /// test binding provides.
 class _FakeImagePicker extends ImagePicker {
@@ -8077,6 +8082,64 @@ void main() {
         verify(
           () => dmRepository.watchTypingSignals(peerPubkey: secondPeer),
         ).called(1);
+      });
+
+      // A repository rebuilt for the same account and chat leaves the slot
+      // mounted, so only its place in the key moves the read across.
+      testWidgets('recreates the typing bloc when the repository is replaced', (
+        tester,
+      ) async {
+        final replacement = _MockDmRepository();
+        final replacementSignals = StreamController<int?>.broadcast();
+        addTearDown(replacementSignals.close);
+        when(
+          () => replacement.watchTypingSignals(
+            peerPubkey: any(named: 'peerPubkey'),
+          ),
+        ).thenAnswer((_) => replacementSignals.stream);
+        when(
+          () => replacement.watchMessages(any()),
+        ).thenAnswer((_) => Stream.value(const <DmMessage>[]));
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              dmRepositoryProvider.overrideWith(
+                (ref) => ref.watch(_replacedRepositoryFlag)
+                    ? replacement
+                    : dmRepository,
+              ),
+              nostrSessionProvider.overrideWith(
+                () => FixedNostrSession(
+                  NostrSessionReadiness.identityKnown(pubkey: owner),
+                ),
+              ),
+              dmShareTypingProvider.overrideWith(() => _ShareTypingFlag(true)),
+              isDmRestrictedProvider.overrideWithValue(false),
+              authServiceProvider.overrideWithValue(mockAuthService),
+            ],
+            child: MaterialApp(
+              theme: VineTheme.theme,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: DmTypingIndicatorSlot(
+                  conversationId: 'conv-1',
+                  participantPubkeys: [peer],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(signals.hasListener, isTrue);
+
+        ProviderScope.containerOf(
+          tester.element(find.byType(DmTypingIndicatorSlot)),
+        ).read(_replacedRepositoryFlag.notifier).set(value: true);
+        await tester.pump();
+
+        expect(signals.hasListener, isFalse);
+        expect(replacementSignals.hasListener, isTrue);
       });
 
       // The app leaving the foreground closes the read through the gate
