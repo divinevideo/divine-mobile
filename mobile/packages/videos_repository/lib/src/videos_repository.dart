@@ -275,11 +275,12 @@ String _popularPreferenceCacheSuffix({
   return languages.isEmpty ? '' : ':lang=$languages';
 }
 
-/// Identifies a first page of recommendations. `cacheKey` carries the pubkey
-/// and languages, so requests with the same key send Funnelcake the same
-/// request.
-typedef _RecommendationFirstPageKey = ({
+/// Identifies a page of recommendations; a first page has no `cursor`.
+/// `cacheKey` carries the pubkey and languages, so requests with the same key
+/// send Funnelcake the same request.
+typedef _RecommendationPageKey = ({
   String cacheKey,
+  String? cursor,
   int limit,
   String seed,
   String? seedVideoId,
@@ -4846,9 +4847,15 @@ class VideosRepository {
     preferredLanguages: preferredLanguages,
     viewerCountry: viewerCountry,
     useFirstPageCache: false,
+    readsFirstPageRestInBackground: false,
   );
 
   /// Fetches For You videos from the recommendations endpoint.
+  ///
+  /// The first page returns as soon as it has a video the viewer has not
+  /// seen, so an empty feed fills without waiting for a second request. The
+  /// rest of that page is read in the background, and the request for the
+  /// page after it receives that read.
   ///
   /// - [skipCache]: Full manual refresh — bypasses the in-memory first-page
   ///   cache and draws a new recommendation session seed, so the first page
@@ -4857,6 +4864,10 @@ class VideosRepository {
   ///   keeps the current recommendation session seed, so session-start
   ///   revalidation refetches the first page without reshuffling the
   ///   session.
+  /// - [readFirstPageRestInBackground]: Pass `false` where more videos load
+  ///   only on scroll, so a short first page would stay short. The first page
+  ///   then reads on until half of it is unseen, and a short first page left
+  ///   in the cache by an early return is fetched again.
   Future<HomeFeedResult> getRecommendedVideos({
     required String? userPubkey,
     int limit = _defaultLimit,
@@ -4867,6 +4878,7 @@ class VideosRepository {
     bool revalidate = false,
     List<String> preferredLanguages = const [],
     String? viewerCountry,
+    bool readFirstPageRestInBackground = true,
   }) => _recommendedVideos(
     userPubkey: userPubkey,
     limit: limit,
@@ -4878,10 +4890,13 @@ class VideosRepository {
     preferredLanguages: preferredLanguages,
     viewerCountry: viewerCountry,
     useFirstPageCache: true,
+    readsFirstPageRestInBackground: readFirstPageRestInBackground,
   );
 
   /// Loads a For You page; [useFirstPageCache] gates both reading and writing
-  /// the tab's in-memory first page.
+  /// the tab's in-memory first page. With [readsFirstPageRestInBackground], a
+  /// first page returns once it has an unseen video and reads the rest of its
+  /// page ahead for the next request.
   Future<HomeFeedResult> _recommendedVideos({
     required String? userPubkey,
     required int limit,
@@ -4890,6 +4905,7 @@ class VideosRepository {
     required List<String> preferredLanguages,
     required String? viewerCountry,
     required bool useFirstPageCache,
+    required bool readsFirstPageRestInBackground,
     int? until,
     String? cursor,
     String? seedVideoId,
@@ -4913,7 +4929,13 @@ class VideosRepository {
         await _seenVideoLookup?.ensureInitialized();
         final unseen = _withoutSeenVideosInResult(cached);
         // Once every cached video has been seen, fetch rather than replay it.
-        if (unseen.videos.isNotEmpty) return unseen;
+        // A first page that returned early serves only callers that return
+        // early too.
+        if (unseen.videos.isNotEmpty &&
+            (readsFirstPageRestInBackground ||
+                _firstPagesReturnedEarly[cached] != true)) {
+          return unseen;
+        }
       }
     }
 
@@ -4956,37 +4978,79 @@ class VideosRepository {
     final recommendationCursor = isFallbackContinuation
         ? null
         : (cursor ?? until?.toString());
+    _RecommendationPageKey pageKey(String? pageCursor) => (
+      cacheKey: cacheKey,
+      cursor: pageCursor,
+      limit: limit,
+      seed: requestSeed,
+      seedVideoId: effectiveSeedVideoId,
+      viewerCountry: viewerCountry,
+    );
+
+    // Reads the page at [pageCursor], asking for [requestLimit] candidates
+    // first. With [readsRestInBackground] it returns once it has an unseen
+    // video and reads the rest of the page ahead, by the next page's cursor.
+    Future<HomeFeedResult> readPage(
+      String? pageCursor,
+      int requestLimit, {
+      required bool readsRestInBackground,
+    }) async {
+      final response = await _fetchRecommendationsPage(
+        pubkey: effectiveUserPubkey,
+        limit: requestLimit,
+        cursor: pageCursor,
+        seed: requestSeed,
+        seedVideoId: effectiveSeedVideoId,
+        preferredLanguages: preferredLanguages,
+        viewerCountry: viewerCountry,
+      );
+      return _buildRecommendedVideosResult(
+        response: response,
+        pubkey: effectiveUserPubkey,
+        limit: limit,
+        requestSeed: requestSeed,
+        recommendationCursor: pageCursor,
+        seedVideoId: effectiveSeedVideoId,
+        preferredLanguages: preferredLanguages,
+        viewerCountry: viewerCountry,
+        readRestInBackground: readsRestInBackground
+            ? (nextCursor, nextLimit) => _readRecommendationsAhead(
+                pageKey(nextCursor),
+                () => readPage(
+                  nextCursor,
+                  nextLimit,
+                  readsRestInBackground: false,
+                ),
+              )
+            : null,
+      );
+    }
+
     late final HomeFeedResult result;
     try {
       Future<HomeFeedResult> fetchPage() async {
-        final response = await _fetchRecommendationsPage(
-          pubkey: effectiveUserPubkey,
-          limit: limit,
-          cursor: recommendationCursor,
-          seed: requestSeed,
-          seedVideoId: effectiveSeedVideoId,
-          preferredLanguages: preferredLanguages,
-          viewerCountry: viewerCountry,
+        final readAhead = _takeRecommendationsReadAhead(
+          pageKey(recommendationCursor),
         );
-        return _buildRecommendedVideosResult(
-          response: response,
-          pubkey: effectiveUserPubkey,
-          limit: limit,
-          requestSeed: requestSeed,
-          recommendationCursor: recommendationCursor,
-          seedVideoId: effectiveSeedVideoId,
-          preferredLanguages: preferredLanguages,
-          viewerCountry: viewerCountry,
+        // Videos seen since the read are left out, as for the cached first
+        // page. If that leaves none, the page is read again so the walk can
+        // go on from its cursor; a read that found nothing is final.
+        if (readAhead != null) {
+          final page = await readAhead;
+          final unseen = _withoutSeenVideosInResult(page);
+          if (unseen.videos.isNotEmpty || page.videos.isEmpty) return unseen;
+        }
+        return readPage(
+          recommendationCursor,
+          limit,
+          readsRestInBackground: readsFirstPageRestInBackground && isFirstPage,
         );
       }
 
       result = await (isFirstPage
           ? _joinRecommendationFirstPage((
-              cacheKey: cacheKey,
-              limit: limit,
-              seed: requestSeed,
-              seedVideoId: effectiveSeedVideoId,
-              viewerCountry: viewerCountry,
+              page: pageKey(null),
+              readsRestInBackground: readsFirstPageRestInBackground,
             ), fetchPage)
           : fetchPage());
     } on FunnelcakeException catch (e) {
@@ -5062,12 +5126,17 @@ class VideosRepository {
   ///
   /// Home asks for the first page again while its start-up read of that page
   /// is still running: the cached window it serves first has no cursor. Both
-  /// would send the same request, so the second joins the first.
+  /// would send the same request, so the second joins the first. A first page
+  /// that returns early and one that reads on build different results, so
+  /// only requests with the same walk join.
   final _pendingRecommendationFirstPages =
-      <_RecommendationFirstPageKey, Future<HomeFeedResult>>{};
+      <
+        ({_RecommendationPageKey page, bool readsRestInBackground}),
+        Future<HomeFeedResult>
+      >{};
 
   Future<HomeFeedResult> _joinRecommendationFirstPage(
-    _RecommendationFirstPageKey key,
+    ({_RecommendationPageKey page, bool readsRestInBackground}) key,
     Future<HomeFeedResult> Function() fetch,
   ) {
     final pending = _pendingRecommendationFirstPages[key];
@@ -5081,6 +5150,44 @@ class VideosRepository {
     );
     _pendingRecommendationFirstPages[key] = request;
     return request;
+  }
+
+  /// First pages that returned before half of them was unseen.
+  final _firstPagesReturnedEarly = Expando<bool>('firstPageReturnedEarly');
+
+  /// The rest of a first page of For You, read in the background, and the
+  /// request for the next page it answers. Only the latest read is kept.
+  ({_RecommendationPageKey key, Future<HomeFeedResult> page})?
+  _recommendationsReadAhead;
+
+  void _readRecommendationsAhead(
+    _RecommendationPageKey key,
+    Future<HomeFeedResult> Function() read,
+  ) {
+    final page = read();
+    _recommendationsReadAhead = (key: key, page: page);
+    // A failed read is dropped, so the request for this page sends its own
+    // instead of receiving an old failure.
+    unawaited(
+      page.then<void>(
+        (_) {},
+        onError: (Object _) {
+          if (identical(_recommendationsReadAhead?.page, page)) {
+            _recommendationsReadAhead = null;
+          }
+        },
+      ),
+    );
+  }
+
+  /// The page read ahead for [key], handed out once.
+  Future<HomeFeedResult>? _takeRecommendationsReadAhead(
+    _RecommendationPageKey key,
+  ) {
+    final readAhead = _recommendationsReadAhead;
+    if (readAhead == null || readAhead.key != key) return null;
+    _recommendationsReadAhead = null;
+    return readAhead.page;
   }
 
   /// Serves popular videos when the For You feed cannot be personalized.
@@ -5187,6 +5294,10 @@ class VideosRepository {
     viewerCountry: viewerCountry,
   );
 
+  /// Builds a page from [response], reading further pages until half of
+  /// [limit] is unseen. With [readRestInBackground] the page returns once it
+  /// has an unseen video, and the callback receives the cursor and size of
+  /// the request that continues it.
   Future<HomeFeedResult> _buildRecommendedVideosResult({
     required RecommendationsResponse response,
     required String pubkey,
@@ -5196,6 +5307,7 @@ class VideosRepository {
     required List<String> preferredLanguages,
     required String? viewerCountry,
     String? seedVideoId,
+    void Function(String cursor, int limit)? readRestInBackground,
   }) async {
     await _seenVideoLookup?.ensureInitialized();
 
@@ -5219,6 +5331,7 @@ class VideosRepository {
     // [limit] long, in fewer and larger requests.
     final minUnseen = max(1, limit ~/ 2);
     final candidateBudget = maxSeenOnlyFeedPages * limit;
+    var returnedEarly = false;
 
     while (true) {
       candidatesRead += currentResponse.videos.length;
@@ -5239,6 +5352,22 @@ class VideosRepository {
           !hasMore ||
           nextCursor == null ||
           nextCursor == fetchedCursor) {
+        break;
+      }
+      if (readRestInBackground != null && unseenCount > 0) {
+        // Show what is unseen now. The request continuing the page is sized
+        // for a whole half page, since it becomes the next page.
+        readRestInBackground(
+          nextCursor,
+          _nextRecommendationPageLimit(
+            limit: limit,
+            missingUnseen: minUnseen,
+            candidates: videos.length,
+            unseen: unseenCount,
+            remainingBudget: candidateBudget,
+          ),
+        );
+        returnedEarly = true;
         break;
       }
 
@@ -5278,12 +5407,14 @@ class VideosRepository {
       hasMore = currentResponse.hasMore;
     }
 
-    return HomeFeedResult(
+    final result = HomeFeedResult(
       videos: _withoutSeenVideos(videos),
       paginationCursor: nextCursor,
       hasMore: hasMore,
       recommendationPageCount: pageCount,
     );
+    if (returnedEarly) _firstPagesReturnedEarly[result] = true;
+    return result;
   }
 
   /// Sizes the next recommendations page so that, at the share of candidates
