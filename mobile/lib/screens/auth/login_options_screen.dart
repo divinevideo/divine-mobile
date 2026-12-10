@@ -281,21 +281,11 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
       final authService = ref.read(authServiceProvider);
       final result = await authService.connectWithNip07();
 
-      if (result.success) {
-        analyticsTracker.recordCompleted(
-          method: AuthAnalyticsMethod.nostrNip07,
-          flow: AuthAnalyticsFlow.signIn,
-          outcome: AuthAnalyticsOutcome.success,
-          newlyRegistered: false,
-        );
-      } else {
-        analyticsTracker.recordCompleted(
-          method: AuthAnalyticsMethod.nostrNip07,
-          flow: AuthAnalyticsFlow.signIn,
-          outcome: AuthAnalyticsOutcome.failure,
-          failureReason: result.failureReason?.name ?? 'nip07_failed',
-        );
-      }
+      analyticsTracker.recordNostrSignInResult(
+        method: AuthAnalyticsMethod.nostrNip07,
+        success: result.success,
+        failureReason: result.failureReason,
+      );
 
       if (!mounted) return;
 
@@ -340,7 +330,7 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
           method: AuthAnalyticsMethod.nostrAmber,
           flow: AuthAnalyticsFlow.signIn,
           outcome: AuthAnalyticsOutcome.failure,
-          failureReason: 'amber_not_installed',
+          failureReason: AuthAnalyticsFailureReason.amberNotInstalled,
         );
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -355,21 +345,11 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
       final authService = ref.read(authServiceProvider);
       final result = await authService.connectWithAmber();
 
-      if (result.success) {
-        analyticsTracker.recordCompleted(
-          method: AuthAnalyticsMethod.nostrAmber,
-          flow: AuthAnalyticsFlow.signIn,
-          outcome: AuthAnalyticsOutcome.success,
-          newlyRegistered: false,
-        );
-      } else {
-        analyticsTracker.recordCompleted(
-          method: AuthAnalyticsMethod.nostrAmber,
-          flow: AuthAnalyticsFlow.signIn,
-          outcome: AuthAnalyticsOutcome.failure,
-          failureReason: result.failureReason?.name ?? 'amber_failed',
-        );
-      }
+      analyticsTracker.recordNostrSignInResult(
+        method: AuthAnalyticsMethod.nostrAmber,
+        success: result.success,
+        failureReason: result.failureReason,
+      );
 
       if (!mounted) return;
 

@@ -11,6 +11,8 @@ import 'package:openvine/generated/product_analytics.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/services/analytics_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 typedef CrashUserIdSetter = Future<void> Function(String? userId);
@@ -131,6 +133,9 @@ final creationAnalyticsTrackerProvider = Provider<CreationAnalyticsTracker>(
 final authAnalyticsTrackerProvider = Provider<AuthAnalyticsTracker>(
   (ref) => AuthAnalyticsTracker(
     analytics: ref.watch(analyticsEventSinkProvider),
+    collectionAllowed: () => AnalyticsService.storedAnalyticsConsent(
+      ref.read(sharedPreferencesProvider),
+    ),
   ),
 );
 

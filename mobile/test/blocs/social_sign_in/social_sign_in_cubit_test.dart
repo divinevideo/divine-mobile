@@ -933,7 +933,10 @@ void main() {
           repository: repository,
           authService: authService,
           displayOrder: const [SocialProvider.google],
-          analyticsTracker: AuthAnalyticsTracker(analytics: sink),
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
         );
         addTearDown(cubit.close);
 
@@ -974,7 +977,10 @@ void main() {
           repository: repository,
           authService: authService,
           displayOrder: const [SocialProvider.apple],
-          analyticsTracker: AuthAnalyticsTracker(analytics: sink),
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
         );
         addTearDown(cubit.close);
 
@@ -997,49 +1003,55 @@ void main() {
         ]);
       });
 
-      test('records verification_required and failure reason', () async {
-        final sink = _RecordingAnalyticsSink();
-        when(
-          () => repository.signIn(
-            SocialProvider.google,
-            ensureCurrent: any(named: 'ensureCurrent'),
-          ),
-        ).thenThrow(SocialMailboxCodeRequired(_FakeMailboxChallenge()));
-        final cubit = SocialSignInCubit(
-          repository: repository,
-          authService: authService,
-          displayOrder: const [SocialProvider.google],
-          analyticsTracker: AuthAnalyticsTracker(analytics: sink),
-        );
-        addTearDown(cubit.close);
+      test(
+        'records verification_required before mailbox cancellation',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          when(
+            () => repository.signIn(
+              SocialProvider.google,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenThrow(SocialMailboxCodeRequired(_FakeMailboxChallenge()));
+          final cubit = SocialSignInCubit(
+            repository: repository,
+            authService: authService,
+            displayOrder: const [SocialProvider.google],
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          );
+          addTearDown(cubit.close);
 
-        await cubit.signIn(SocialProvider.google);
-        cubit.cancelMailboxCode();
-        await pumpEventQueue();
+          await cubit.signIn(SocialProvider.google);
+          cubit.cancelMailboxCode();
+          await pumpEventQueue();
 
-        expect(sink.events, [
-          {
-            'name': 'auth_method_started',
-            'parameters': {'method': 'google', 'flow': 'social'},
-          },
-          {
-            'name': 'auth_method_completed',
-            'parameters': {
-              'method': 'google',
-              'flow': 'social',
-              'outcome': 'verification_required',
+          expect(sink.events, [
+            {
+              'name': 'auth_method_started',
+              'parameters': {'method': 'google', 'flow': 'social'},
             },
-          },
-          {
-            'name': 'auth_method_completed',
-            'parameters': {
-              'method': 'google',
-              'flow': 'social',
-              'outcome': 'cancelled',
+            {
+              'name': 'auth_method_completed',
+              'parameters': {
+                'method': 'google',
+                'flow': 'social',
+                'outcome': 'verification_required',
+              },
             },
-          },
-        ]);
-      });
+            {
+              'name': 'auth_method_completed',
+              'parameters': {
+                'method': 'google',
+                'flow': 'social',
+                'outcome': 'cancelled',
+              },
+            },
+          ]);
+        },
+      );
     });
   });
 }

@@ -33,7 +33,10 @@ void main() {
   group('AuthAnalyticsTracker', () {
     test('records started event with bounded method and flow', () async {
       final sink = _RecordingAnalyticsSink();
-      final tracker = AuthAnalyticsTracker(analytics: sink);
+      final tracker = AuthAnalyticsTracker(
+        analytics: sink,
+        collectionAllowed: () => true,
+      );
 
       tracker.recordStarted(
         method: AuthAnalyticsMethod.google,
@@ -51,7 +54,10 @@ void main() {
 
     test('records success with newly_registered flag', () async {
       final sink = _RecordingAnalyticsSink();
-      final tracker = AuthAnalyticsTracker(analytics: sink);
+      final tracker = AuthAnalyticsTracker(
+        analytics: sink,
+        collectionAllowed: () => true,
+      );
 
       tracker.recordCompleted(
         method: AuthAnalyticsMethod.apple,
@@ -74,56 +80,90 @@ void main() {
       ]);
     });
 
+    test('records only typed failure reasons on failed attempts', () async {
+      final sink = _RecordingAnalyticsSink();
+      final tracker = AuthAnalyticsTracker(
+        analytics: sink,
+        collectionAllowed: () => true,
+      );
+
+      tracker.recordCompleted(
+        method: AuthAnalyticsMethod.email,
+        flow: AuthAnalyticsFlow.signIn,
+        outcome: AuthAnalyticsOutcome.failure,
+        failureReason: AuthAnalyticsFailureReason.sessionActivationFailed,
+      );
+      tracker.recordCompleted(
+        method: AuthAnalyticsMethod.google,
+        flow: AuthAnalyticsFlow.social,
+        outcome: AuthAnalyticsOutcome.cancelled,
+        newlyRegistered: true,
+        failureReason: AuthAnalyticsFailureReason.unexpected,
+      );
+      await pumpEventQueue();
+
+      expect(sink.events, [
+        {
+          'name': 'auth_method_completed',
+          'parameters': {
+            'method': 'email',
+            'flow': 'sign_in',
+            'outcome': 'failure',
+            'failure_reason': 'session_activation_failed',
+          },
+        },
+        {
+          'name': 'auth_method_completed',
+          'parameters': {
+            'method': 'google',
+            'flow': 'social',
+            'outcome': 'cancelled',
+          },
+        },
+      ]);
+    });
+
     test(
-      'sanitizes failure_reason and omits it on non-failure outcomes',
+      'suppresses starts and completions when collection is denied',
       () async {
         final sink = _RecordingAnalyticsSink();
-        final tracker = AuthAnalyticsTracker(analytics: sink);
+        var allowed = false;
+        final tracker = AuthAnalyticsTracker(
+          analytics: sink,
+          collectionAllowed: () => allowed,
+        );
 
-        tracker.recordCompleted(
-          method: AuthAnalyticsMethod.email,
-          flow: AuthAnalyticsFlow.signIn,
-          outcome: AuthAnalyticsOutcome.failure,
-          failureReason: 'invalid credentials: user@example.com should be truncated safely',
+        tracker.recordStarted(
+          method: AuthAnalyticsMethod.apple,
+          flow: AuthAnalyticsFlow.social,
         );
         tracker.recordCompleted(
-          method: AuthAnalyticsMethod.google,
+          method: AuthAnalyticsMethod.apple,
           flow: AuthAnalyticsFlow.social,
-          outcome: AuthAnalyticsOutcome.cancelled,
-          newlyRegistered: true,
-          failureReason: 'ignored_on_cancel',
+          outcome: AuthAnalyticsOutcome.success,
         );
         await pumpEventQueue();
+        expect(sink.events, isEmpty);
 
-        expect(sink.events, hasLength(2));
-        final failureParams =
-            sink.events[0]['parameters']! as Map<String, Object>;
-        expect(failureParams['outcome'], 'failure');
-        expect(failureParams['failure_reason'], isA<String>());
-        expect(
-          (failureParams['failure_reason']! as String).length,
-          lessThanOrEqualTo(40),
+        allowed = true;
+        tracker.recordStarted(
+          method: AuthAnalyticsMethod.google,
+          flow: AuthAnalyticsFlow.social,
         );
-        expect(
-          RegExp(
-            r'^[a-zA-Z0-9_]+$',
-          ).hasMatch(failureParams['failure_reason']! as String),
-          isTrue,
-        );
-
-        final cancelParams =
-            sink.events[1]['parameters']! as Map<String, Object>;
-        expect(cancelParams, {
+        await pumpEventQueue();
+        expect(sink.events.single['parameters'], {
           'method': 'google',
           'flow': 'social',
-          'outcome': 'cancelled',
         });
       },
     );
 
     test('swallows sink errors without throwing', () async {
       final sink = _RecordingAnalyticsSink()..shouldThrow = true;
-      final tracker = AuthAnalyticsTracker(analytics: sink);
+      final tracker = AuthAnalyticsTracker(
+        analytics: sink,
+        collectionAllowed: () => true,
+      );
 
       expect(
         () => tracker.recordStarted(

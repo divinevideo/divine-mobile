@@ -428,21 +428,11 @@ class _NostrConnectScreenState extends ConsumerState<NostrConnectScreen> {
       final authService = ref.read(authServiceProvider);
       final authResult = await authService.connectWithBunker(result);
 
-      if (authResult.success) {
-        analyticsTracker.recordCompleted(
-          method: AuthAnalyticsMethod.nostrBunker,
-          flow: AuthAnalyticsFlow.signIn,
-          outcome: AuthAnalyticsOutcome.success,
-          newlyRegistered: false,
-        );
-      } else {
-        analyticsTracker.recordCompleted(
-          method: AuthAnalyticsMethod.nostrBunker,
-          flow: AuthAnalyticsFlow.signIn,
-          outcome: AuthAnalyticsOutcome.failure,
-          failureReason: authResult.failureReason?.name ?? 'bunker_failed',
-        );
-      }
+      analyticsTracker.recordNostrSignInResult(
+        method: AuthAnalyticsMethod.nostrBunker,
+        success: authResult.success,
+        failureReason: authResult.failureReason,
+      );
 
       if (!mounted) return;
 
@@ -460,7 +450,7 @@ class _NostrConnectScreenState extends ConsumerState<NostrConnectScreen> {
         method: AuthAnalyticsMethod.nostrBunker,
         flow: AuthAnalyticsFlow.signIn,
         outcome: AuthAnalyticsOutcome.failure,
-        failureReason: AuthFailureReason.accountCleanupFailed.name,
+        failureReason: AuthFailureReason.accountCleanupFailed,
       );
       if (!mounted) return;
       setState(() {
@@ -472,7 +462,7 @@ class _NostrConnectScreenState extends ConsumerState<NostrConnectScreen> {
         method: AuthAnalyticsMethod.nostrBunker,
         flow: AuthAnalyticsFlow.signIn,
         outcome: AuthAnalyticsOutcome.failure,
-        failureReason: 'bunker_unexpected',
+        failureReason: AuthAnalyticsFailureReason.unexpected,
       );
       Log.error(
         'Nostr Connect session failed: $e',

@@ -2725,7 +2725,10 @@ void main() {
         );
 
         final cubit = buildCubit(
-          analyticsTracker: AuthAnalyticsTracker(analytics: sink),
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
         );
         addTearDown(cubit.close);
         cubit
@@ -2795,7 +2798,10 @@ void main() {
           );
 
           final cubit = buildCubit(
-            analyticsTracker: AuthAnalyticsTracker(analytics: sink),
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
           );
           addTearDown(cubit.close);
           cubit
@@ -2830,7 +2836,10 @@ void main() {
         ).thenAnswer((_) async {});
 
         final cubit = buildCubit(
-          analyticsTracker: AuthAnalyticsTracker(analytics: sink),
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
         );
         addTearDown(cubit.close);
         cubit.initialize();

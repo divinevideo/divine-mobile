@@ -275,8 +275,7 @@ contract, including how revisions and consent changes are measured, is in
 
 Recorded through `AuthAnalyticsTracker` (`mobile/lib/observability/auth_analytics_tracker.dart`)
 and the existing Firebase analytics sink and consent gate. Parameters use
-bounded enum tokens only — never email addresses, pubkeys, or raw server error
-strings.
+bounded enum tokens. The tracker checks the app-level analytics preference before sending.
 
 | Event | Parameters | Boundary |
 | --- | --- | --- |

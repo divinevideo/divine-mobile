@@ -256,7 +256,8 @@ class _KeyImportScreenState extends ConsumerState<KeyImportScreen> {
     });
 
     final analyticsTracker = ref.read(authAnalyticsTrackerProvider);
-    final method = NostrRemoteSignerInfo.isBunkerUrl(keyText)
+    final isBunker = NostrRemoteSignerInfo.isBunkerUrl(keyText);
+    final method = isBunker
         ? AuthAnalyticsMethod.nostrBunker
         : AuthAnalyticsMethod.nostrKey;
     analyticsTracker.recordStarted(
@@ -268,7 +269,7 @@ class _KeyImportScreenState extends ConsumerState<KeyImportScreen> {
       final authService = ref.read(authServiceProvider);
       final AuthResult result;
 
-      if (NostrRemoteSignerInfo.isBunkerUrl(keyText)) {
+      if (isBunker) {
         // Handle bunker URL (NIP-46 remote signing)
         result = await authService.connectWithBunker(keyText);
       } else if (Nip49.isEncryptedKey(keyText)) {
@@ -283,21 +284,11 @@ class _KeyImportScreenState extends ConsumerState<KeyImportScreen> {
         result = await authService.importFromHex(keyText);
       }
 
-      if (result.success) {
-        analyticsTracker.recordCompleted(
-          method: method,
-          flow: AuthAnalyticsFlow.signIn,
-          outcome: AuthAnalyticsOutcome.success,
-          newlyRegistered: false,
-        );
-      } else {
-        analyticsTracker.recordCompleted(
-          method: method,
-          flow: AuthAnalyticsFlow.signIn,
-          outcome: AuthAnalyticsOutcome.failure,
-          failureReason: result.failureReason?.name ?? 'import_failed',
-        );
-      }
+      analyticsTracker.recordNostrSignInResult(
+        method: method,
+        success: result.success,
+        failureReason: result.failureReason,
+      );
 
       if (result.success && mounted) {
         // Clear the text fields for security

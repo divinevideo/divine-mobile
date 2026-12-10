@@ -215,7 +215,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         method: AuthAnalyticsMethod.email,
         flow: flow,
         outcome: AuthAnalyticsOutcome.failure,
-        failureReason: 'unexpected',
+        failureReason: AuthAnalyticsFailureReason.unexpected,
       );
       // Auth submission failures dominate (OAuth/network) —
       // matrix-NO. YES-narrowing deferred per #4592 (analogous to
@@ -263,7 +263,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         method: AuthAnalyticsMethod.email,
         flow: AuthAnalyticsFlow.signIn,
         outcome: AuthAnalyticsOutcome.failure,
-        failureReason: reason.name,
+        failureReason: reason,
       );
 
       final current = state;
@@ -343,7 +343,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         method: AuthAnalyticsMethod.email,
         flow: AuthAnalyticsFlow.signUp,
         outcome: AuthAnalyticsOutcome.failure,
-        failureReason: result.failure.name,
+        failureReason: result.failure,
       );
 
       // Convert server error codes to localized messages
@@ -494,7 +494,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         method: AuthAnalyticsMethod.email,
         flow: flow,
         outcome: AuthAnalyticsOutcome.failure,
-        failureReason: SignInFailureReason.accountCleanupFailed.name,
+        failureReason: SignInFailureReason.accountCleanupFailed,
       );
       final current = state;
       if (current is DivineAuthFormState) {
@@ -515,7 +515,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         method: AuthAnalyticsMethod.email,
         flow: flow,
         outcome: AuthAnalyticsOutcome.failure,
-        failureReason: 'oauth_exchange_failed',
+        failureReason: AuthAnalyticsFailureReason.oauthExchangeFailed,
       );
       // OAuth token exchange — matrix-NO (Auth/session + API/domain).
       addError(e, stackTrace);
@@ -536,7 +536,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         method: AuthAnalyticsMethod.email,
         flow: flow,
         outcome: AuthAnalyticsOutcome.failure,
-        failureReason: 'exchange_unexpected',
+        failureReason: AuthAnalyticsFailureReason.exchangeUnexpected,
       );
       // Anything not Invite/OAuth — storage, signing, identity, network.
       // Matrix-NO; YES-narrowing deferred per #4592.
@@ -633,7 +633,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         method: AuthAnalyticsMethod.anonymous,
         flow: AuthAnalyticsFlow.signUp,
         outcome: AuthAnalyticsOutcome.failure,
-        failureReason: SignInFailureReason.accountCleanupFailed.name,
+        failureReason: SignInFailureReason.accountCleanupFailed,
       );
       final currentState = state;
       if (currentState is DivineAuthFormState) {
@@ -654,7 +654,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         method: AuthAnalyticsMethod.anonymous,
         flow: AuthAnalyticsFlow.signUp,
         outcome: AuthAnalyticsOutcome.failure,
-        failureReason: 'anonymous_creation_failed',
+        failureReason: AuthAnalyticsFailureReason.anonymousCreationFailed,
       );
       // Key generation, storage, identity creation — matrix-NO
       // (Network/IO + signer). YES-narrowing deferred per #4592.

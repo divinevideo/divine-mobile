@@ -337,7 +337,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       method: _methodFor(provider),
       flow: AuthAnalyticsFlow.social,
       outcome: AuthAnalyticsOutcome.failure,
-      failureReason: reason.name,
+      failureReason: reason,
     );
     emitIfOpen(
       state.copyWith(status: SocialSignInStatus.failed, failureReason: reason),
