@@ -100,6 +100,10 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       transformer: sequential(),
     );
     on<ProfileFeedPinsChanged>(_onPinsChanged, transformer: sequential());
+    on<ProfileFeedPinnedVideosLoaded>(
+      _onPinnedVideosLoaded,
+      transformer: sequential(),
+    );
     on<ProfileFeedPinsReloadRequested>(
       _onPinsReloadRequested,
       transformer: sequential(),
@@ -229,6 +233,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     if (isClosed) return;
     if (cachedPins != null) _pinnedCoordinates = cachedPins;
     unawaited(_revalidatePins(cachedPins));
+    unawaited(_loadPinnedVideosFromApi(seedList: cachedPins == null));
     if (cached != null && cached.videos.isNotEmpty) {
       await _restoreFromCache(emit, cached: cached, relaySeed: relaySeed);
       return;
@@ -769,6 +774,81 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     unawaited(
       _revalidatePins(_pinnedCoordinates.isEmpty ? null : _pinnedCoordinates),
     );
+    unawaited(_loadPinnedVideosFromApi(seedList: true));
+  }
+
+  /// Asks the API for the author's pinned videos, which show without waiting
+  /// for the relays. With [seedList], its pin list also stands in while no
+  /// list from the cache or the relays has been applied. A failed request
+  /// leaves everything to the relays.
+  Future<void> _loadPinnedVideosFromApi({required bool seedList}) async {
+    final ({List<String> coordinates, List<VideoEvent> videos})? pinned;
+    try {
+      pinned = await _videosRepository.getPinnedVideos(_authorPubkey);
+    } on Object catch (error, stackTrace) {
+      if (!isClosed) addError(error, stackTrace);
+      return;
+    }
+    if (isClosed || pinned == null) return;
+    add(
+      ProfileFeedPinnedVideosLoaded(
+        coordinates: pinned.coordinates,
+        videos: pinned.videos,
+        seedList: seedList,
+      ),
+    );
+  }
+
+  /// Keeps the API's pinned videos for their pins, then lets a pin that now
+  /// shows a video drop out of [ProfileFeedState.unavailablePinnedCoordinates].
+  /// A pin the API had no video for stays as it was: the API may not have
+  /// indexed it, so only the relays decide that a pinned video is gone.
+  void _onPinnedVideosLoaded(
+    ProfileFeedPinnedVideosLoaded event,
+    Emitter<ProfileFeedState> emit,
+  ) {
+    for (final video in event.videos) {
+      final coordinate = video.divineAddress;
+      if (coordinate == null) continue;
+      final held = _resolvedPinnedVideos[coordinate];
+      if (held == null || video.createdAt >= held.createdAt) {
+        _resolvedPinnedVideos[coordinate] = video;
+      }
+    }
+
+    if (event.seedList && event.coordinates.isNotEmpty) {
+      add(ProfileFeedPinsChanged.provisional(event.coordinates));
+    }
+    if (_pinnedCoordinates.isEmpty) return;
+
+    final showing = _pinsShowingAVideo();
+    final everyPinShows = _pinnedCoordinates.every(showing.contains);
+    emit(
+      state.copyWith(
+        videos: _applyFeedFilters(_unfilteredVideos),
+        unavailablePinnedCoordinates: state.unavailablePinnedCoordinates
+            .where((coordinate) => !showing.contains(coordinate))
+            .toList(),
+        pinCheck:
+            everyPinShows && state.pinCheck == ProfileFeedPinCheck.incomplete
+            ? ProfileFeedPinCheck.complete
+            : state.pinCheck,
+      ),
+    );
+  }
+
+  /// The pins whose video is loaded and not known to be deleted.
+  Set<String> _pinsShowingAVideo() {
+    final loaded = <String, VideoEvent>{
+      ..._resolvedPinnedVideos,
+      for (final video in _unfilteredVideos) ?video.divineAddress: video,
+    };
+    return {
+      for (final coordinate in _pinnedCoordinates)
+        if (loaded[coordinate] case final video?
+            when !_videoEventService.isVideoEventKnownDeleted(video))
+          coordinate,
+    };
   }
 
   /// Resolves any [known] pin outside the loaded window, then re-reads the
@@ -803,6 +883,12 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     ProfileFeedPinsChanged event,
     Emitter<ProfileFeedState> emit,
   ) async {
+    if (event.provisional &&
+        (_pinnedCoordinates.isNotEmpty ||
+            state.pinCheck == ProfileFeedPinCheck.complete)) {
+      // A list from the cache or the relays already stands.
+      return;
+    }
     final coordinates = event.coordinates;
     if (coordinates == null) {
       // Nothing to check against. An earlier list that was checked stands.

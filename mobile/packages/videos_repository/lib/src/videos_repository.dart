@@ -4181,6 +4181,37 @@ class VideosRepository {
     );
   }
 
+  /// The videos [authorPubkey] pinned to their profile, from the API, in pin
+  /// order: `coordinates` is the pin list as the API last indexed it, and
+  /// `videos` holds the pinned videos it can show, hydrated with engagement
+  /// counts like [getAuthorFeed]'s page.
+  ///
+  /// Returns `null` when the API is not configured or the request fails, so
+  /// the caller falls back to reading the pin list and the videos from
+  /// relays. A coordinate without a video says nothing on its own about
+  /// whether the video still exists: the API may not have indexed it.
+  Future<({List<String> coordinates, List<VideoEvent> videos})?>
+  getPinnedVideos(String authorPubkey) async {
+    final client = _funnelcakeApiClient;
+    if (client == null || !client.isAvailable) return null;
+    try {
+      final response = await client.getPinnedVideosByAuthor(
+        pubkey: authorPubkey,
+      );
+      final hydrated = await _hydrateAuthorRestVideos(
+        response.videos.toVideoEvents(),
+      );
+      return (
+        coordinates: response.coordinates,
+        videos: hydrated
+            .where((video) => !video.isRepost && video.pubkey == authorPubkey)
+            .toList(),
+      );
+    } on FunnelcakeException {
+      return null;
+    }
+  }
+
   int? _nextAuthorFeedOffset({
     required VideosByAuthorResponse response,
     required int? offset,

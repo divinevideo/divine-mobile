@@ -161,6 +161,7 @@ class _Harness {
         includeFeedShape: false,
       ),
     ).thenAnswer((_) async => (videos: const <VideoEvent>[], complete: true));
+    when(() => repo.getPinnedVideos(any())).thenAnswer((_) async => null);
   }
 
   final repo = _MockVideosRepository();
@@ -1721,6 +1722,178 @@ void main() {
         ).called(1);
         expect(cubit.state.pinnedCoordinates, [_coordinate('gone')]);
         expect(cubit.state.videos.map((v) => v.id), ['a']);
+      });
+
+      group('pinned videos from the API', () {
+        final old = _video('old', createdAt: 10, dTag: 'old');
+        final feed = _result([
+          _video('a', createdAt: 3000, dTag: 'a'),
+        ], hasMore: false);
+
+        void stubApi(
+          List<({List<String> coordinates, List<VideoEvent> videos})?> answers,
+        ) {
+          var call = 0;
+          when(
+            () => h.repo.getPinnedVideos(_author),
+          ).thenAnswer((_) async => answers[call++]);
+        }
+
+        test('show at once while the relays have not answered', () async {
+          stubApi([
+            (coordinates: [_coordinate('old')], videos: [old]),
+          ]);
+          final relayList = Completer<List<String>?>();
+          when(() => h.pins.fetch(_author)).thenAnswer((_) => relayList.future);
+
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+
+          expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+          verifyNever(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(),
+              cacheResults: any(named: 'cacheResults'),
+              includeFeedShape: false,
+            ),
+          );
+        });
+
+        test('give way to the list the relays send', () async {
+          stubApi([
+            (coordinates: [_coordinate('old')], videos: [old]),
+          ]);
+          final relayList = Completer<List<String>?>();
+          when(() => h.pins.fetch(_author)).thenAnswer((_) => relayList.future);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
+
+          relayList.complete([_coordinate('a')]);
+          await pumpEventQueue();
+
+          expect(cubit.state.pinnedCoordinates, [_coordinate('a')]);
+          expect(cubit.state.videos.map((v) => v.id), ['a']);
+        });
+
+        test('do not replace a list the relays already sent', () async {
+          final apiAnswer =
+              Completer<
+                ({List<String> coordinates, List<VideoEvent> videos})?
+              >();
+          when(
+            () => h.repo.getPinnedVideos(_author),
+          ).thenAnswer((_) => apiAnswer.future);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+
+          apiAnswer.complete((
+            coordinates: [_coordinate('old')],
+            videos: [old],
+          ));
+          await pumpEventQueue();
+
+          expect(cubit.state.pinnedCoordinates, isEmpty);
+          expect(cubit.state.videos.map((v) => v.id), ['a']);
+        });
+
+        test('do not replace a cached list', () async {
+          when(
+            () => h.pins.readCached(_author),
+          ).thenAnswer((_) async => [_coordinate('a')]);
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) => Completer<List<String>?>().future);
+          stubApi([
+            (coordinates: [_coordinate('old')], videos: [old]),
+          ]);
+
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+
+          expect(cubit.state.pinnedCoordinates, [_coordinate('a')]);
+          expect(cubit.state.videos.map((v) => v.id), ['a']);
+        });
+
+        test('fill a pin the relays have not resolved', () async {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          final apiAnswer =
+              Completer<
+                ({List<String> coordinates, List<VideoEvent> videos})?
+              >();
+          when(
+            () => h.repo.getPinnedVideos(_author),
+          ).thenAnswer((_) => apiAnswer.future);
+          when(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(),
+              cacheResults: true,
+              includeFeedShape: false,
+            ),
+          ).thenAnswer(
+            (_) async => (videos: const <VideoEvent>[], complete: false),
+          );
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.incomplete);
+
+          apiAnswer.complete((
+            coordinates: [_coordinate('old')],
+            videos: [old],
+          ));
+          await pumpEventQueue();
+
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+        });
+
+        test('clear a pin an earlier check reported unavailable', () async {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          stubApi([
+            null,
+            (coordinates: [_coordinate('old')], videos: [old]),
+          ]);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.unavailablePinnedCoordinates, [
+            _coordinate('old'),
+          ]);
+
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+
+          expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+        });
+
+        test('leave the pins to the relays when the request fails', () async {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          when(
+            () => h.repo.getPinnedVideos(_author),
+          ).thenThrow(StateError('unexpected'));
+          when(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(),
+              cacheResults: true,
+              includeFeedShape: false,
+            ),
+          ).thenAnswer((_) async => (videos: [old], complete: true));
+
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+        });
       });
 
       group('a pin check that did not reach every relay', () {

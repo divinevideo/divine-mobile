@@ -77,18 +77,51 @@ final class ProfileFeedEnrichmentReady extends ProfileFeedEvent {
 /// mutation); re-derive the pinned-first sequence and resolve any pinned video
 /// outside the loaded feed window.
 final class ProfileFeedPinsChanged extends ProfileFeedEvent {
-  const ProfileFeedPinsChanged(List<String> this.coordinates);
+  const ProfileFeedPinsChanged(List<String> this.coordinates)
+    : provisional = false;
 
   /// Neither the cache nor the relays had a pin list to check, so the check
   /// ends [ProfileFeedPinCheck.incomplete] until the next retry signal.
-  const ProfileFeedPinsChanged.unreadable() : coordinates = null;
+  const ProfileFeedPinsChanged.unreadable()
+    : coordinates = null,
+      provisional = false;
+
+  /// The list as the API last indexed it, shown only until a list from the
+  /// cache or the relays arrives: it is ignored once one has been applied.
+  const ProfileFeedPinsChanged.provisional(List<String> this.coordinates)
+    : provisional = true;
 
   /// Managed kind-34236 coordinates in stored order, or `null` when the list
   /// could not be read.
   final List<String>? coordinates;
 
+  /// Whether [coordinates] come from the API rather than the cache or relays.
+  final bool provisional;
+
   @override
-  List<Object?> get props => [coordinates];
+  List<Object?> get props => [coordinates, provisional];
+}
+
+/// Internal: the API answered with the author's pinned videos. They show at
+/// once, without waiting for the relays to resolve each pin.
+final class ProfileFeedPinnedVideosLoaded extends ProfileFeedEvent {
+  const ProfileFeedPinnedVideosLoaded({
+    required this.coordinates,
+    required this.videos,
+    required this.seedList,
+  });
+
+  /// The pin list as the API last indexed it.
+  final List<String> coordinates;
+
+  /// The pinned videos the API can show.
+  final List<VideoEvent> videos;
+
+  /// Whether [coordinates] may stand in for a pin list nobody has read yet.
+  final bool seedList;
+
+  @override
+  List<Object?> get props => [coordinates, videos, seedList];
 }
 
 /// Re-reads the locally accepted pin list, e.g. after another route changed

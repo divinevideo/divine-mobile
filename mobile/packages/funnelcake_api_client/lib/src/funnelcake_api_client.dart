@@ -595,6 +595,66 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Fetches the videos [pubkey] pinned to their profile, in pin order.
+  ///
+  /// Returns the creator's pinned coordinates together with the videos that
+  /// resolve; a creator without a pin list gets two empty lists.
+  ///
+  /// Throws:
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeNotFoundException] if the server does not serve the route.
+  /// - [FunnelcakeApiException] if the request fails with a non-success status.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeException] for other errors.
+  Future<PinnedVideosResponse> getPinnedVideosByAuthor({
+    required String pubkey,
+  }) async {
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    if (pubkey.isEmpty) {
+      throw const FunnelcakeException('Pubkey cannot be empty');
+    }
+
+    final uri = Uri.parse(
+      '$_baseUrl/api/users/$pubkey/pinned-videos',
+    ).replace(queryParameters: _videoQueryParameters({}));
+
+    try {
+      final response = await _get(uri);
+
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        final coordinates = (body['coordinates'] as List<dynamic>? ?? const [])
+            .whereType<String>()
+            .toList();
+        final videos = (body['videos'] as List<dynamic>? ?? const [])
+            .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
+            .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
+            .toList();
+        return PinnedVideosResponse(coordinates: coordinates, videos: videos);
+      } else if (response.statusCode == 404) {
+        throw FunnelcakeNotFoundException(
+          resource: 'Pinned videos',
+          url: uri.toString(),
+        );
+      } else {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch pinned videos',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException('Failed to fetch pinned videos: $e', cause: e);
+    }
+  }
+
   /// Fetches trending videos sorted by engagement score.
   ///
   /// [limit] is the maximum number of videos to return (defaults to 50).
