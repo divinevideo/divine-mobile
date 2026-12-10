@@ -729,20 +729,10 @@ class VideoEvent {
             }
           }
         case 'content-warning':
-          // NIP-36 content-warning tag
-          // Format: ['content-warning', '<optional reason>']
-          final label = contentWarningTagLabel(tagValue);
-          if (!contentWarningLabels.contains(label)) {
-            contentWarningLabels.add(label);
-          }
         case 'l':
-          // NIP-32 label tag — only collect content-warning namespace
-          // Format: ['l', '<label>', 'content-warning']
-          if (tag.length >= 3 &&
-              tag[2] == 'content-warning' &&
-              tagValue.isNotEmpty &&
-              !contentWarningLabels.contains(tagValue)) {
-            contentWarningLabels.add(tagValue);
+          final label = creatorContentWarningForTag(tag);
+          if (label != null && !contentWarningLabels.contains(label)) {
+            contentWarningLabels.add(label);
           }
         case 'text-track':
           // Subtitle/caption track reference

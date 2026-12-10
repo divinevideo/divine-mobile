@@ -31,7 +31,6 @@ import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:nostr_sdk/utils/string_util.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/nip71_migration.dart';
-import 'package:openvine/models/content_label.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/author_video_buckets.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
@@ -559,7 +558,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     return false;
   }
 
-  /// Determine the filter action for an event based on per-category preferences.
+  /// Determine the filter action from labels carried on the raw event.
   ///
   /// Returns:
   /// - [ContentFilterPreference.hide] → filter from feed entirely
@@ -577,46 +576,22 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       return (ContentFilterPreference.show, <String>[]);
     }
 
-    // Collect all content warning label values from the event
-    final labels = <String>[];
-
-    // Check content-warning tags (NIP-36); a reason-less one is catch-all.
+    final labels = <String>{};
     for (final tag in event.tags) {
-      if (tag.isNotEmpty && tag[0] == 'content-warning') {
-        final reason = tag.length >= 2 ? tag[1] : '';
-        final value = reason.trim().isEmpty ? ContentLabel.other.value : reason;
-        if (!labels.contains(value)) labels.add(value);
+      final label = normalizeModerationLabelValue(
+        creatorContentWarningForTag(tag),
+      );
+      if (label != null) labels.add(label);
+      if (tag case ['t', final hashtag, ...]) {
+        final normalized = hashtag.trim().toLowerCase();
+        if (normalized == 'nsfw' || normalized == 'adult') labels.add('nudity');
       }
     }
+    if (labels.isEmpty) return (ContentFilterPreference.show, <String>[]);
 
-    // Check NIP-32 label tags with content-warning namespace
-    for (final tag in event.tags) {
-      if (tag.length >= 3 && tag[0] == 'l' && tag[2] == 'content-warning') {
-        final value = tag[1];
-        if (value.isNotEmpty && !labels.contains(value)) {
-          labels.add(value);
-        }
-      }
-    }
-
-    // Check NSFW/adult hashtags — map to nudity category
-    for (final tag in event.tags) {
-      if (tag.length >= 2 && tag[0] == 't') {
-        final hashtag = tag[1].toLowerCase();
-        if (hashtag == 'nsfw' || hashtag == 'adult') {
-          if (!labels.contains('nudity')) {
-            labels.add('nudity');
-          }
-        }
-      }
-    }
-
-    if (labels.isEmpty) {
-      return (ContentFilterPreference.show, <String>[]);
-    }
-
+    final creatorLabels = labels.toList();
     final decision = resolveEffectiveContentFilterDecision(
-      sources: (creator: labels, trusted: const <String>[]),
+      sources: (creator: creatorLabels, trusted: const <String>[]),
       moderationLabels: const <String>[],
       contentFilterService: contentFilterService,
       isOwner: contentOwnerMatches(event.pubkey, _currentUserPubkey()),
@@ -625,7 +600,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       decision.preference,
       decision.preference == ContentFilterPreference.warn
           ? decision.warnLabels
-          : labels,
+          : creatorLabels,
     );
   }
 
@@ -662,28 +637,40 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       return baseVideos;
     }
 
-    final result = <VideoEvent>[];
-    for (final video in baseVideos) {
-      final sources = resolveEffectiveContentLabelSources(
-        video,
-        moderationLabelService: _moderationLabelService,
-      );
-      final decision = resolveEffectiveContentFilterDecision(
-        sources: sources,
-        moderationLabels: video.moderationLabels,
-        contentFilterService: service,
-        isOwner: contentOwnerMatches(video.pubkey, _currentUserPubkey()),
-      );
-      if (decision.preference == ContentFilterPreference.hide) continue;
-      result.add(
-        _listEquals(video.warnLabels, decision.warnLabels)
-            ? video
-            : video.copyWith(warnLabels: decision.warnLabels),
-      );
-    }
-
+    final result = [
+      for (final video in baseVideos)
+        ?_applyVideoContentPreferences(video, service),
+    ];
     _notifyVideoObservers(result);
     return result;
+  }
+
+  VideoEvent? _applyVideoContentPreferences(
+    VideoEvent video,
+    ContentFilterService service,
+  ) {
+    final decision = resolveEffectiveContentFilterDecision(
+      sources: resolveEffectiveContentLabelSources(
+        video,
+        moderationLabelService: _moderationLabelService,
+      ),
+      moderationLabels: video.moderationLabels,
+      contentFilterService: service,
+      isOwner: contentOwnerMatches(video.pubkey, _currentUserPubkey()),
+    );
+    if (decision.preference == ContentFilterPreference.hide) return null;
+    return _listEquals(video.warnLabels, decision.warnLabels)
+        ? video
+        : video.copyWith(warnLabels: decision.warnLabels);
+  }
+
+  VideoEvent? _prepareSubscriptionVideo(Event event) {
+    final service = _contentFilterService;
+    if (service == null && shouldFilterEvent(event)) return null;
+    final video = VideoEvent.fromNostrEvent(event);
+    return service == null
+        ? video
+        : _applyVideoContentPreferences(video, service);
   }
 
   /// Check if a VideoEvent contains adult content based on hashtags and tags
@@ -2782,17 +2769,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         return;
       }
 
-      // Check content filter action (show/warn/hide) per user preferences
-      final (filterAction, matchedLabels) = getFilterAction(event);
-      if (filterAction == ContentFilterPreference.hide) {
-        Log.verbose(
-          'Filtering content from event ${event.id}',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        return;
-      }
-
       // Handle different event kinds
       if (NIP71VideoKinds.isVideoKind(event.kind)) {
         // Direct video event
@@ -2809,13 +2785,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         }
 
         try {
-          var videoEvent = VideoEvent.fromNostrEvent(event);
-
-          // Apply warn labels from content filter so UI can show blur overlay
-          if (filterAction == ContentFilterPreference.warn &&
-              matchedLabels.isNotEmpty) {
-            videoEvent = videoEvent.copyWith(warnLabels: matchedLabels);
-          }
+          final videoEvent = _prepareSubscriptionVideo(event);
+          if (videoEvent == null) return;
 
           if (shouldHideVideo(videoEvent)) {
             return;
@@ -2930,7 +2901,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             category: LogCategory.video,
           );
         }
-      } else if (event.kind == 16) {
+      } else if (event.kind == 16 &&
+          getFilterAction(event).$1 != ContentFilterPreference.hide) {
         _runDetached(
           _handleRepostEvent(event, subscriptionType, isHistorical: false),
           'resolve a live repost event',
@@ -3022,17 +2994,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         return;
       }
 
-      // Check content filter action (show/warn/hide) per user preferences
-      final (histFilterAction, histMatchedLabels) = getFilterAction(event);
-      if (histFilterAction == ContentFilterPreference.hide) {
-        Log.verbose(
-          'Filtering historical content from event ${event.id}',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        return;
-      }
-
       // Handle different event kinds (same logic as real-time events)
       if (NIP71VideoKinds.isVideoKind(event.kind)) {
         // Direct video event
@@ -3042,13 +3003,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           category: LogCategory.video,
         );
         try {
-          var videoEvent = VideoEvent.fromNostrEvent(event);
-
-          // Apply warn labels from content filter so UI can show blur overlay
-          if (histFilterAction == ContentFilterPreference.warn &&
-              histMatchedLabels.isNotEmpty) {
-            videoEvent = videoEvent.copyWith(warnLabels: histMatchedLabels);
-          }
+          final videoEvent = _prepareSubscriptionVideo(event);
+          if (videoEvent == null) return;
 
           if (shouldHideVideo(videoEvent)) {
             return;
@@ -3115,7 +3071,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             category: LogCategory.video,
           );
         }
-      } else if (event.kind == 16) {
+      } else if (event.kind == 16 &&
+          getFilterAction(event).$1 != ContentFilterPreference.hide) {
         _runDetached(
           _handleRepostEvent(event, subscriptionType, isHistorical: true),
           'resolve a historical repost event',

@@ -2,9 +2,12 @@
 /// Sensitive Content label.
 const genericContentWarningLabel = 'content-warning';
 
-/// The label a NIP-36 `["content-warning", <reason>]` tag records.
-///
-/// NIP-36 makes the reason optional, so a missing or blank reason still asks
-/// for a warning and records [genericContentWarningLabel].
-String contentWarningTagLabel(String reason) =>
-    reason.trim().isEmpty ? genericContentWarningLabel : reason;
+/// Returns the creator warning declared by a NIP-36 or NIP-32 tag.
+String? creatorContentWarningForTag(List<String> tag) => switch (tag) {
+  ['content-warning', final reason, ...] =>
+    reason.trim().isEmpty ? genericContentWarningLabel : reason,
+  ['content-warning'] => genericContentWarningLabel,
+  ['l', final label, 'content-warning', ...] when label.trim().isNotEmpty =>
+    label,
+  _ => null,
+};
