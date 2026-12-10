@@ -53,13 +53,16 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         "artifact_name": path.name,
         "recorded_at": datetime.now(UTC).isoformat(),
     }
+    if skip_play_upload:
+        record["play_upload_skipped"] = True
     remote = f"artifacts/android/{number}.json"
     retain_downloads(env, ledger, source, version, number)
 
     def retained_record(prior):
-        if any(
-            prior.get(k) != record[k]
-            for k in ["number", "version", "sha", "digest", "build_id", "artifact_name"]
+        if (
+            any(prior.get(k) != record[k]
+                for k in ["number", "version", "sha", "digest", "build_id", "artifact_name"])
+            or prior.get("play_upload_skipped", False) != skip_play_upload
         ):
             raise ProviderError("Artifact identity is already spent; do not rebuild it")
         if not prior.get("release_notes"):

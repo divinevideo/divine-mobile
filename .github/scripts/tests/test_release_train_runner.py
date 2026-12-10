@@ -1326,6 +1326,29 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         self.assertIn(action["sha"], git.call_args.args[0])
         runtime.release_bundle.assert_not_called()
 
+    def test_missing_direct_build_aab_leaves_android_queue_open(self):
+        from release_train.release_notes import bundle_for_native
+        from release_train_fakes import release_notes_bundle
+
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        record = {"sha": "a" * 40, "number": 950, "play_upload_skipped": True}
+        runtime.retry_artifact_record = Mock(return_value=record)
+        runtime.prepare_action = Mock()
+        runtime.download_retry_bundle = Mock(side_effect=ProviderError("artifact expired"))
+        runtime.play = Mock()
+        action = {
+            "kind": "retry-android-upload", "platform": "android", "number": 950,
+            "sha": record["sha"],
+            "release_notes": bundle_for_native(release_notes_bundle("android")),
+        }
+        state = {}
+        plan = {"actions": [action], "errors": []}
+        execute_plan(plan, state, {"now": 123}, Store(), runtime)
+        runtime.play.upload.assert_not_called()
+        self.assertEqual(state.get("holds", {}), {})
+        self.assertEqual(state["operations"], {})
+        self.assertIn("Google Play was not contacted", plan["errors"][0])
+
     def test_execute_forwards_skip_play_upload_variable_to_codemagic(self):
         from release_train.runner import Runtime
         from release_train_fakes import release_notes_bundle

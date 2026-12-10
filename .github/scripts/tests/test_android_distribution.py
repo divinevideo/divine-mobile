@@ -547,6 +547,24 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertEqual(actions[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
         self.assertEqual(actions[0]["build"]["version"], f"1.0.{1 + DISTRIBUTION_WINDOW}")
 
+    def test_only_finished_ci_verified_skipped_aabs_are_offered_to_play(self):
+        from release_train.runner import Runtime
+
+        self.approved_fixture()
+        retained = self.ledger.files["artifacts/android/123.json"]
+        retained.update(play_upload_skipped=True, digest="d" * 64, artifact_name="app.aab")
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        for status, ci_passed in [("finished", True), ("failed", True), ("finished", False)]:
+            with self.subTest(status=status, ci_passed=ci_passed):
+                runtime.source_ci = lambda sha: ci_passed
+                snap = approved_snapshot()
+                snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": status}]
+                runtime.collect_distribution(snap, {})
+                candidates = snap["distribution"].get("play_upload_candidates", [])
+                self.assertEqual([a["number"] for a in candidates],
+                                 [123] if status == "finished" and ci_passed else [])
+
     def test_collect_distribution_records_failed_source_ci_as_unverified(self):
         from release_train.runner import Runtime
         self.approved_fixture()

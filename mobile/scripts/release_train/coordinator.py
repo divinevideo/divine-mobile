@@ -493,16 +493,12 @@ def plan_tick(snapshot, state, levels):
                 period = periods.get(str(b["number"]), {})
                 if not period.get("completed"):
                     can_replace = False
-        if platform == "android" and state.get("deferred_android"):
-            if can_replace and not active:
-                action("retry-android-upload", platform, **state["deferred_android"])
-            continue
         last_started = state.get("last_build_started", {}).get(platform, 0)
         already_built = any(
             b.get("sha") == candidate and is_production_build(platform, b)
             for b in data.get("builds" if platform in APPLE_PLATFORMS else "internal", [])
         )
-        if (
+        can_build = (
             candidate
             and snapshot.get("ci_passed")
             and snapshot.get("changes", {}).get(platform)
@@ -513,7 +509,30 @@ def plan_tick(snapshot, state, levels):
             and attempt.get("status") != "starting"
             and attempt.get("count", 0) < 2
             and attempt.get("status") not in {"finished", "active"}
-        ):
+        )
+        if platform == "android":
+            retry_upload = state.get("deferred_android")
+            if (not retry_upload and not can_build
+                    and level == "production" and data.get("lifecycle_complete")):
+                observed_builds = data.get("internal", []) + data.get("production", [])
+                observed_builds += [
+                    b for release in data.get("releases", []) for b in release["builds"]
+                ]
+                highest_uploaded = max(
+                    [b["number"] for b in observed_builds] + state.get("resolved_android_uploads", []),
+                    default=0,
+                )
+                retry_upload = max(
+                    (b for b in snapshot.get("distribution", {}).get("play_upload_candidates", [])
+                     if b["number"] > highest_uploaded),
+                    key=lambda b: b["number"],
+                    default=None,
+                )
+            if retry_upload:
+                if can_replace and not active:
+                    action("retry-android-upload", platform, **retry_upload)
+                continue
+        if can_build:
             action(
                 "build", platform, sha=candidate, attempt=attempt.get("count", 0) + 1
             )

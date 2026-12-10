@@ -253,11 +253,11 @@ def reconcile_operations(state, snapshot):
                     for r in snapshot.get(platform, {}).get("review_submissions", [])
                 )
             elif kind in {"play-production", "retry-android-upload"}:
-                track = "production" if kind == "play-production" else "internal"
-                observed = any(
-                    b["number"] == build["number"]
-                    for b in snapshot.get("android", {}).get(track, [])
-                )
+                android = snapshot.get("android", {})
+                observed_builds = android.get("production", [])
+                if kind == "retry-android-upload":
+                    observed_builds = observed_builds + android.get("internal", [])
+                observed = any(b["number"] == build["number"] for b in observed_builds)
             if observed:
                 if is_public_beta_release(action):
                     operation.setdefault(
@@ -270,11 +270,19 @@ def reconcile_operations(state, snapshot):
                     )
                 operation["status"] = "done"
                 if kind == "retry-android-upload":
-                    state.pop("deferred_android", None)
+                    resolve_android_upload(state, build["number"])
                 if state.get("holds", {}).get(platform) == key:
                     state["holds"].pop(platform)
             elif operation["status"] in {"started", "ambiguous"}:
                 state.setdefault("holds", {})[platform] = key
+
+
+def resolve_android_upload(state, number):
+    resolved = state.setdefault("resolved_android_uploads", [])
+    if number not in resolved:
+        resolved.append(number)
+    if state.get("deferred_android", {}).get("number") == number:
+        state.pop("deferred_android")
 
 
 def execute_plan(plan, state, snapshot, store, provider):
@@ -1293,7 +1301,14 @@ class Runtime:
             if path not in paths:
                 continue
             try:
-                evidence, record = self.candidate_evidence(number, path, finished, paths)
+                evidence, record, artifact = self.candidate_evidence(number, path, finished, paths)
+                if (artifact.get("play_upload_skipped") is True
+                        and evidence["ci_verified"] and evidence["build_finished"]):
+                    data.setdefault("play_upload_candidates", []).append({
+                        field: artifact[field] for field in (
+                            "number", "version", "sha", "digest", "build_id", "artifact_name"
+                        )
+                    })
                 receipt = None
                 receipt_path = f"distributions/android/{number}.json"
                 if receipt_path in paths:
@@ -1340,7 +1355,7 @@ class Runtime:
             "build_finished": record["build_id"] in finished,
             "manifest_sha256": manifest_digest(record),
             "recorded_at": epoch(artifact["recorded_at"]),
-        }, record
+        }, record, artifact
 
     def collect_direct(self, snapshot):
         """Observe the direct-download channels the train publishes to."""
@@ -1936,28 +1951,17 @@ class Runtime:
         if kind == "retry-android-upload":
             record = self.retry_artifact_record(action)
             bundle = self.prepared_bundle(action)
-            provider = self.cm("GET", "/builds/" + record["build_id"])["data"]
-            if (provider.get("commit") or {}).get("hash") != record["sha"]:
-                raise ProviderError("Deferred Codemagic source differs")
-            matches = [
-                a for a in provider["artifacts"] if a["name"] == record["artifact_name"]
-            ]
-            if len(matches) != 1:
-                raise ProviderError(
-                    "Retained signed AAB is missing or ambiguous; do not rebuild spent identity"
-                )
             with tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / "original.aab"
-                artifact = matches[0]
-                if artifact.get("short_lived_download_url"):
-                    self.download(artifact["short_lived_download_url"], path, authenticated=False)
-                elif artifact.get("url"):
-                    self.download(artifact["url"], path)
-                else:
-                    raise ProviderError(
-                        "Retained signed AAB has no downloadable artifact URL"
-                    )
-                verify_bundle(path, record["digest"])
+                try:
+                    self.download_retry_bundle(record, path)
+                except (ProviderError, KeyError, OSError, ValueError):
+                    if record.get("play_upload_skipped") is True:
+                        raise BeforeStoreMutationError(
+                            "Direct build AAB is unavailable or unverified; "
+                            "Google Play was not contacted"
+                        ) from None
+                    raise
                 from release_train.release_notes import notes_for
 
                 notes = notes_for(bundle, "google_play")
@@ -1965,10 +1969,31 @@ class Runtime:
                 self.play.upload(
                     path, record["number"], record["digest"], notes=notes,
                 )
-            state.setdefault("resolved_android_uploads", []).append(record["number"])
-            state.pop("deferred_android", None)
+            resolve_android_upload(state, record["number"])
             return {}
         raise ProviderError("Unknown release operation")
+
+    def download_retry_bundle(self, record, path):
+        provider = self.cm("GET", "/builds/" + record["build_id"])["data"]
+        if (provider.get("commit") or {}).get("hash") != record["sha"]:
+            raise ProviderError("Deferred Codemagic source differs")
+        matches = [
+            a for a in provider["artifacts"] if a["name"] == record["artifact_name"]
+        ]
+        if len(matches) != 1:
+            raise ProviderError(
+                "Retained signed AAB is missing or ambiguous; do not rebuild spent identity"
+            )
+        artifact = matches[0]
+        if artifact.get("short_lived_download_url"):
+            self.download(artifact["short_lived_download_url"], path, authenticated=False)
+        elif artifact.get("url"):
+            self.download(artifact["url"], path)
+        else:
+            raise ProviderError(
+                "Retained signed AAB has no downloadable artifact URL"
+            )
+        verify_bundle(path, record["digest"])
 
     def claim(self, build, channel):
         self.ledger.create_json(
@@ -2160,15 +2185,7 @@ def main(env=os.environ):
                         name: value for name, value in record.items() if name != "release_notes"
                     }
                 elif record["number"] in uploaded:
-                    if record["number"] not in state.setdefault(
-                        "resolved_android_uploads", []
-                    ):
-                        state["resolved_android_uploads"].append(record["number"])
-                    if (
-                        state.get("deferred_android", {}).get("number")
-                        == record["number"]
-                    ):
-                        state.pop("deferred_android")
+                    resolve_android_upload(state, record["number"])
                 elif record.get("status") == "failed" and "android-upload:" + str(
                     record["number"]
                 ) not in state.get("acknowledged", []):

@@ -755,6 +755,34 @@ class VisibilityAndBuildFailureStreakTest(unittest.TestCase):
         plan_cadence = plan_tick(s3, cadence_state, {"ios": "build", "android": "off"})
         self.assertTrue(any("cadence wait" in r for r in plan_cadence["reasons"]), plan_cadence["reasons"])
 
+    def test_play_recovery_retries_newest_skipped_upload_without_new_source(self):
+        s = snapshot()
+        s["changes"]["android"] = False
+        older = {"number": 950, "sha": s["candidate"]}
+        newest = older | {"number": 951}
+        superseded = older | {"number": 940}
+        s["distribution"] = {"play_upload_candidates": [older, newest, superseded]}
+        state = {"attempts": {"android": {s["candidate"]: {"status": "finished"}}}}
+        levels = {"ios": "off", "android": "production"}
+
+        def uploads(state):
+            return [a["number"] for a in plan_tick(s, state, levels)["actions"]
+                    if a["kind"] == "retry-android-upload"]
+
+        self.assertEqual(uploads(state), [951])
+        self.assertEqual(uploads(state | {"holds": {"android": "android-upload:949"}}), [])
+        self.assertEqual(uploads(state | {"deferred_android": older}), [950])
+        self.assertEqual(uploads(state | {"resolved_android_uploads": [951]}), [])
+        s["android"]["releases"] = [{"track": "production", "builds": [{"number": 952}]}]
+        self.assertEqual(uploads(state), [])
+        s["android"]["releases"] = []
+        s["candidate"] = "b" * 40
+        s["changes"]["android"] = True
+        plan = plan_tick(s, state, levels)
+        self.assertEqual([a["kind"] for a in plan["actions"]], ["build"])
+        s["android"]["internal_pending"] = True
+        self.assertEqual(uploads(state), [])
+
     def test_non_upload_android_hold_stops_builds_even_when_play_is_rejected(self):
         s = snapshot()
         s["android"] = {

@@ -29,8 +29,11 @@ build finished, and its provenance and original APKs were retained — after a
 publication state. A Play rejection or `android-upload:*` hold still stops Play uploads and
 promotions, while allowing scheduled Android builds at the `production` level to
 continue with `SKIP_PLAY_UPLOAD=true` on a 12-hour cadence so fresh CI-verified
-APKs keep flowing to GitHub Releases and Zapstore. An unreadable Play state or
-non-upload Play hold still stops new scheduled Android builds while direct
+APKs keep flowing to GitHub Releases and Zapstore. Once Play clears, the train
+can upload the newest eligible retained AAB without rebuilding it. Number
+allocation still needs readable Play tracks and working build-side credentials.
+An unreadable Play state or non-upload Play hold still stops new scheduled
+Android builds while direct
 distribution of already-retained candidates and Zapstore catch-up continue.
 Missing historical evidence is reported; do not rebuild it.
 
