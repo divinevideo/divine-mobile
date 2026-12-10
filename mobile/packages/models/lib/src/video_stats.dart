@@ -4,6 +4,7 @@
 
 import 'package:meta/meta.dart';
 import 'package:models/src/caption_text_track.dart';
+import 'package:models/src/content_warning_tag.dart';
 import 'package:models/src/engagement_count_parser.dart';
 import 'package:models/src/video_attribution.dart';
 import 'package:models/src/video_event.dart';
@@ -243,6 +244,10 @@ class VideoStats {
           final normalizedTag = tag.map((value) => value.toString()).toList();
           if (normalizedTag.isEmpty) continue;
           eventTags.add(normalizedTag);
+          final warning = creatorContentWarningForTag(normalizedTag);
+          if (warning != null && !contentWarningLabels.contains(warning)) {
+            contentWarningLabels.add(warning);
+          }
           if (normalizedTag.length < 2) continue;
           final tagName = normalizedTag[0];
           final tagValue = normalizedTag[1];
@@ -303,18 +308,6 @@ class VideoStats {
             } else {
               nonCaptionRefs.add(tagValue);
             }
-          }
-          if (tagName == 'content-warning' &&
-              tagValue.isNotEmpty &&
-              !contentWarningLabels.contains(tagValue)) {
-            contentWarningLabels.add(tagValue);
-          }
-          if (tagName == 'l' &&
-              tag.length >= 3 &&
-              tag[2].toString() == 'content-warning' &&
-              tagValue.isNotEmpty &&
-              !contentWarningLabels.contains(tagValue)) {
-            contentWarningLabels.add(tagValue);
           }
           if (tagName == 'p' && tagValue.isNotEmpty) {
             final normalized = tagValue.toLowerCase();

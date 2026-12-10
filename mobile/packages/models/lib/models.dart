@@ -15,6 +15,7 @@ export 'src/bulk_video_stats_response.dart';
 export 'src/caption_text_track.dart';
 export 'src/classic_recommendations_request.dart';
 export 'src/collaborator_status.dart';
+export 'src/content_warning_tag.dart' show creatorContentWarningForTag;
 export 'src/curated_list.dart';
 export 'src/curation_publish_status.dart';
 export 'src/curation_set.dart';

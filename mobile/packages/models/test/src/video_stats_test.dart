@@ -2179,6 +2179,37 @@ void main() {
         },
       );
 
+      test(
+        'records a bare content-warning tag from REST event data as the '
+        'generic label',
+        () {
+          final json = {
+            'event': {
+              'id': 'test-id',
+              'pubkey': 'test-pubkey',
+              'created_at': 1700000000,
+              'kind': 34236,
+              'content': 'Test',
+              'tags': [
+                ['d', 'video-1'],
+                ['url', 'https://example.com/video.mp4'],
+                ['content-warning'],
+              ],
+            },
+            'stats': {
+              'reactions': 0,
+              'comments': 0,
+              'reposts': 0,
+              'engagement_score': 0,
+            },
+          };
+
+          final event = VideoStats.fromJson(json).toVideoEvent();
+
+          expect(event.contentWarningLabels, equals(['content-warning']));
+        },
+      );
+
       test('handles empty strings by converting to null', () {
         final stats = VideoStats(
           id: 'test-id',

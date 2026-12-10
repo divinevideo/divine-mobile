@@ -251,6 +251,18 @@ void main() {
         }
       });
 
+      test(
+        'Sensitive Content defaults to warn before age verification',
+        () async {
+          await service.initialize();
+
+          expect(
+            service.getPreference(ContentLabel.other),
+            equals(ContentFilterPreference.warn),
+          );
+        },
+      );
+
       test('adult categories default to hide even when age verified', () async {
         await service.initialize();
         await ageService.initialize();
@@ -663,11 +675,21 @@ void main() {
     });
 
     group('getPreferenceForLabels', () {
-      test('returns show when no labels match', () async {
+      test('treats labels that name no category as nudity (#1854)', () async {
         await service.initialize();
 
         final result = service.getPreferenceForLabels(['unknown-label']);
-        expect(result, equals(ContentFilterPreference.show));
+        expect(result, equals(ContentFilterPreference.hide));
+      });
+
+      test('lets a label it knows decide beside one it does not', () async {
+        await service.initialize();
+
+        final result = service.getPreferenceForLabels([
+          'unknown-label',
+          'flashing-lights',
+        ]);
+        expect(result, equals(ContentFilterPreference.warn));
       });
 
       test('returns show for empty list', () async {
@@ -1336,6 +1358,30 @@ void main() {
           equals(ContentFilterPreference.hide),
         );
       });
+    });
+
+    group('blank warning labels', () {
+      test('namesNoCategory ignores empty and whitespace-only values', () {
+        expect(ContentLabel.namesNoCategory(const []), isFalse);
+        expect(ContentLabel.namesNoCategory(const ['', '   ']), isFalse);
+        expect(
+          ContentLabel.namesNoCategory(const ['  ', 'custom-warning']),
+          isTrue,
+        );
+        expect(ContentLabel.namesNoCategory(const ['  ', 'nudity']), isFalse);
+      });
+
+      test(
+        'getPreferenceForLabels returns show for blank-only labels',
+        () async {
+          await service.initialize();
+
+          expect(
+            service.getPreferenceForLabels(const ['', '   ']),
+            equals(ContentFilterPreference.show),
+          );
+        },
+      );
     });
   });
 }

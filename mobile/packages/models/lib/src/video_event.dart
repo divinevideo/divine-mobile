@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:meta/meta.dart';
 import 'package:models/src/caption_text_track.dart';
+import 'package:models/src/content_warning_tag.dart';
 import 'package:models/src/nip71_video_kinds.dart';
 import 'package:models/src/sound_credit.dart';
 import 'package:models/src/video_attribution.dart';
@@ -331,6 +332,16 @@ class VideoEvent {
           (key, value) => MapEntry(key, value.toString()),
         ) ??
         const <String, String>{};
+    final cachedWarningLabels = stringList(
+      json['contentWarningLabels'],
+    ).where((label) => label.trim().isNotEmpty);
+    final cachedWarningReason = rawTags['content-warning'];
+    // Older snapshots kept the raw tag but omitted a bare warning from the
+    // parsed labels, or saved a whitespace-only reason as an unknown label.
+    final contentWarningLabels =
+        cachedWarningReason != null && cachedWarningReason.trim().isEmpty
+        ? {...cachedWarningLabels, genericContentWarningLabel}.toList()
+        : cachedWarningLabels.toList();
     final persistedAddressableDTag = json['addressableDTag'] as String?;
     final rawDTag = rawTags['d'];
     return VideoEvent(
@@ -419,7 +430,7 @@ class VideoEvent {
           : [if (textTrackRef != null && textTrackRef.isNotEmpty) textTrackRef],
       textTrackContent: json['textTrackContent'] as String?,
       textTrackLang: json['textTrackLang'] as String?,
-      contentWarningLabels: stringList(json['contentWarningLabels']),
+      contentWarningLabels: contentWarningLabels,
       moderationLabels: stringList(json['moderationLabels']),
       eventKind: optInt(json['eventKind']),
       sourceRelay: json['sourceRelay'] as String?,
@@ -717,19 +728,10 @@ class VideoEvent {
             }
           }
         case 'content-warning':
-          // NIP-36 content-warning tag
-          // Format: ['content-warning', '<reason>']
-          if (tagValue.isNotEmpty && !contentWarningLabels.contains(tagValue)) {
-            contentWarningLabels.add(tagValue);
-          }
         case 'l':
-          // NIP-32 label tag — only collect content-warning namespace
-          // Format: ['l', '<label>', 'content-warning']
-          if (tag.length >= 3 &&
-              tag[2] == 'content-warning' &&
-              tagValue.isNotEmpty &&
-              !contentWarningLabels.contains(tagValue)) {
-            contentWarningLabels.add(tagValue);
+          final label = creatorContentWarningForTag(tag);
+          if (label != null && !contentWarningLabels.contains(label)) {
+            contentWarningLabels.add(label);
           }
         case 'text-track':
           // Subtitle/caption track reference
@@ -1017,7 +1019,8 @@ class VideoEvent {
   /// NIP-32 content-warning self-labels on this video.
   ///
   /// Parsed from `["l", "<label>", "content-warning"]` tags and
-  /// `["content-warning", "<reason>"]` tags. Empty if no warnings.
+  /// `["content-warning", "<optional reason>"]` tags (reason-less or blank
+  /// tags record `'content-warning'`). Empty if no warnings.
   final List<String> contentWarningLabels;
 
   /// ML-generated moderation labels from Funnelcake's classifier.
