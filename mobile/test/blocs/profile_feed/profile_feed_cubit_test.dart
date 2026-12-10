@@ -1971,7 +1971,13 @@ void main() {
 
         test('keep a newer revision when an older one comes from the relays '
             'later', () async {
-          final newer = _video('old-v2', createdAt: 20, dTag: 'old');
+          // An edit keeps its published_at, so only the signed timestamp
+          // tells the revisions apart.
+          final newer = _video(
+            'old-v2',
+            createdAt: 10,
+            dTag: 'old',
+          ).copyWith(eventCreatedAt: 20);
           when(
             () => h.pins.fetch(_author),
           ).thenAnswer((_) async => [_coordinate('old')]);
@@ -2041,6 +2047,59 @@ void main() {
           expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
           expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
           expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+        });
+
+        test(
+          'look up a pin the release brought back from the relays',
+          () async {
+            final b = _video('b', createdAt: 10, dTag: 'b');
+            when(
+              () => h.pins.fetch(_author),
+            ).thenAnswer((_) async => [_coordinate('gone')]);
+            when(
+              () => h.pins.releaseDeleted([_coordinate('gone')]),
+            ).thenAnswer((_) async => [_coordinate('b')]);
+            when(
+              () => h.repo.resolveVideosByAddressableIds(
+                [_coordinate('b')],
+                cacheResults: true,
+                includeFeedShape: false,
+              ),
+            ).thenAnswer((_) async => (videos: [b], complete: true));
+
+            final cubit = await buildReady(feed);
+            addTearDown(cubit.close);
+
+            expect(cubit.state.pinnedCoordinates, [_coordinate('b')]);
+            expect(cubit.state.videos.map((v) => v.id), ['b', 'a']);
+            expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
+            expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+          },
+        );
+
+        test('count a cached list matching the one from the API as read on a '
+            'pins reload', () async {
+          stubApi([
+            (coordinates: [_coordinate('old')], videos: const <VideoEvent>[]),
+          ]);
+          when(() => h.pins.fetch(_author)).thenAnswer((_) async => null);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
+          expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.incomplete);
+
+          // The recovery page read the same list from the relays.
+          when(
+            () => h.pins.readCached(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          cubit.add(const ProfileFeedPinsReloadRequested());
+          await pumpEventQueue();
+
+          expect(cubit.state.unavailablePinnedCoordinates, [
+            _coordinate('old'),
+          ]);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
         });
       });
 

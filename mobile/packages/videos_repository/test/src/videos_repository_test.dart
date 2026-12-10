@@ -10797,6 +10797,24 @@ void main() {
         expect(result.complete, isTrue);
       });
 
+      test('is not complete when a relay hinted it held more', () async {
+        when(() => mockNostrClient.readEvents(any())).thenAnswer(
+          (_) async => QueryResult(
+            events: [found],
+            endedBy: QueryEnd.complete,
+            hasCapEvidence: true,
+          ),
+        );
+
+        final result = await repository.resolveVideosByAddressableIds([
+          asked,
+          missing,
+        ]);
+
+        expect(result.videos.map((video) => video.vineId), ['dtag1']);
+        expect(result.complete, isFalse);
+      });
+
       test('is not complete when a relay did not answer in time', () async {
         stubRead(QueryEnd.deadline);
 

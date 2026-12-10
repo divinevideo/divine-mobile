@@ -2481,11 +2481,12 @@ class VideosRepository {
   ///
   /// Only while `complete` is true does a video missing from `videos` mean
   /// that the relays hold none this viewer may see; the Funnelcake fallback
-  /// can fill a gap but its miss proves nothing either way. A
-  /// relay that ran out of time, closed the read, dropped or was never
-  /// reached may still hold it: a profile pin missing from an incomplete
-  /// answer is not gone, only not found yet. [cacheResults] and
-  /// [includeFeedShape] work as for [getVideosByAddressableIds].
+  /// can fill a gap but its miss proves nothing either way. A relay that ran
+  /// out of time, closed the read, dropped, was never reached or showed
+  /// evidence it capped its answer may still hold it: a profile pin missing
+  /// from an incomplete answer is not gone, only not found yet.
+  /// [cacheResults] and [includeFeedShape] work as for
+  /// [getVideosByAddressableIds].
   Future<({List<VideoEvent> videos, bool complete})>
   resolveVideosByAddressableIds(
     List<String> addressableIds, {
@@ -2505,7 +2506,11 @@ class VideosRepository {
       cacheResults: cacheResults,
       includeFeedShape: includeFeedShape,
     );
-    return (videos: videos, complete: reads.every((read) => read.isComplete));
+    // A relay can end normally after hinting that it held more than it sent.
+    return (
+      videos: videos,
+      complete: reads.every((read) => read.isComplete && !read.hasCapEvidence),
+    );
   }
 
   /// The visible videos among [events] at [addressableIds], in that order,

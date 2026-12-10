@@ -853,10 +853,16 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   }
 
   /// Holds [video] for [coordinate] unless a newer revision is already held,
-  /// whichever of the relays or the API answered first.
+  /// whichever of the relays or the API answered first. Revisions compare by
+  /// their signed timestamp, then the lower event id, as
+  /// `mergeProfileFeedVideos` does: an edit keeps its `published_at`, so
+  /// [VideoEvent.createdAt] cannot tell them apart.
   void _holdResolvedPinnedVideo(String coordinate, VideoEvent video) {
     final held = _resolvedPinnedVideos[coordinate];
-    if (held == null || video.createdAt >= held.createdAt) {
+    if (held == null ||
+        video.nostrCreatedAt > held.nostrCreatedAt ||
+        (video.nostrCreatedAt == held.nostrCreatedAt &&
+            video.id.compareTo(held.id) <= 0)) {
       _resolvedPinnedVideos[coordinate] = video;
     }
   }
@@ -937,7 +943,10 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   ) async {
     final cached = await _pinsRepository.readCached(_authorPubkey);
     if (isClosed) return;
-    if (cached != null && !listEquals(cached, _pinnedCoordinates)) {
+    // A cached list is a read even when it matches the list standing in from
+    // the API.
+    if (cached != null &&
+        (!_pinListRead || !listEquals(cached, _pinnedCoordinates))) {
       await _onPinsChanged(ProfileFeedPinsChanged(cached), emit);
     } else if (_pinnedCoordinates.isNotEmpty &&
         (state.pinCheck == ProfileFeedPinCheck.incomplete ||
@@ -1011,6 +1020,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     Emitter<ProfileFeedState> emit, {
     required bool complete,
   }) async {
+    final checked = _pinnedCoordinates;
     final loaded = <String, VideoEvent>{
       ..._resolvedPinnedVideos,
       for (final video in _unfilteredVideos) ?video.divineAddress: video,
@@ -1051,6 +1061,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       final showing = _pinsShowingAVideo();
       bool stillMissing(String coordinate) =>
           released.contains(coordinate) && !showing.contains(coordinate);
+      final unchecked = released.any((c) => !checked.contains(c));
       emit(
         state.copyWith(
           videos: _applyFeedFilters(_unfilteredVideos),
@@ -1058,9 +1069,14 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
           unavailablePinnedCoordinates: unavailable
               .where(stillMissing)
               .toList(),
-          pinCheck: _pinCheckLeaving(unconfirmed.where(stillMissing).toList()),
+          pinCheck: unchecked
+              ? ProfileFeedPinCheck.pending
+              : _pinCheckLeaving(unconfirmed.where(stillMissing).toList()),
         ),
       );
+      // The release re-read the list from the relays; a pin it brought that
+      // this check never saw still needs its video looked up.
+      if (unchecked) await _resolveMissingPinnedVideos(emit);
     } on Object catch (error, stackTrace) {
       if (isClosed) return;
       addError(error, stackTrace);
