@@ -2270,6 +2270,36 @@ void main() {
         expect(cubit.state.videos.map((v) => v.id), ['x', 'a']);
       });
 
+      test(
+        'a refresh that drops an edited pin keeps the latest revision',
+        () async {
+          final original = _video('x', createdAt: 2000, dTag: 'x');
+          final edited = original.copyWith(id: 'x-v2', eventCreatedAt: 2500);
+          final a = _video('a', createdAt: 3000, dTag: 'a');
+          final pins = [_coordinate('x')];
+          when(() => h.pins.readCached(_author)).thenAnswer((_) async => pins);
+          when(() => h.pins.fetch(_author)).thenAnswer((_) async => pins);
+          h.stubAuthorFeedSequence([
+            _result([a, original], hasMore: false),
+            _result([a, edited], hasMore: false),
+            _result([a], hasMore: false),
+          ]);
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+          expect(cubit.state.videos.map((v) => v.id), ['x', 'a']);
+
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['x-v2', 'a']);
+
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['x-v2', 'a']);
+        },
+      );
+
       test('the pin check stays pending until the lookup answers', () async {
         final lookup = Completer<({List<VideoEvent> videos, bool complete})>();
         when(
