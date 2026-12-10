@@ -14,10 +14,10 @@ part 'conversation_typing_state.dart';
 
 /// Whether the peer of an open 1:1 chat is typing.
 ///
-/// [DmRepository.watchTypingSignals] only emits signals it accepted, and only
-/// while the chat is eligible, so the bloc decides nothing about who may
-/// signal. It keeps the indicator newer than the peer's messages and times
-/// its expiry.
+/// [DmRepository.watchTypingSignals] emits only signals it accepted while the
+/// chat is eligible, and `null` when the read closes, so the bloc decides
+/// nothing about who may signal. It keeps the indicator newer than the
+/// peer's messages, clears it on `null` and times its expiry.
 class ConversationTypingBloc
     extends Bloc<ConversationTypingEvent, ConversationTypingState> {
   ConversationTypingBloc({
