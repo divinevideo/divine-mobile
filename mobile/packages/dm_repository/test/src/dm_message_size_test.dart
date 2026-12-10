@@ -181,6 +181,7 @@ void main() {
       verifyNever(
         () => messageService.sendRumor(
           sessionRefusal: any(named: 'sessionRefusal'),
+          publishRefusal: any(named: 'publishRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
