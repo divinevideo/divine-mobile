@@ -21,6 +21,7 @@ import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import 'support/live_dm_reads.dart';
 
@@ -753,6 +754,7 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
         });
 
         test('a refused REQ is logged, not passed to the chat', () async {
+          unawaited(LogCaptureService().clearAllLogs());
           final errors = <Object>[];
           final received = <int>[];
           final subscription = repository()
@@ -769,6 +771,15 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
 
           expect(errors, isEmpty);
           expect(received, hasLength(1));
+          // The REQ is the account's, shared by its chats: the line names
+          // the account and not the chat that heard the refusal.
+          final warnings = LogCaptureService()
+              .getRecentLogs()
+              .map((entry) => entry.message)
+              .where((message) => message.contains('Typing signal read'));
+          expect(warnings, hasLength(1));
+          expect(warnings.single, contains(_owner));
+          expect(warnings.single, isNot(contains(_peer)));
         });
 
         test('one chat closing leaves another chat open', () async {

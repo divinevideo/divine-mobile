@@ -178,8 +178,8 @@ class DmTypingReceiver {
         })
         .handleError((Object error) {
           Log.warning(
-            'Typing signal read for ${pubkeyForLogs(window.peer)} failed: '
-            '$error',
+            'Typing signal read for account '
+            '${pubkeyForLogs(window.ownerHex)} failed: $error',
             category: LogCategory.system,
           );
         });
