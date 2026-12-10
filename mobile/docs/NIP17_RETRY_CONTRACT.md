@@ -85,6 +85,9 @@ Two more paths build a rumor and are not retries of a stored one:
   halves: the same key and timestamp give the same rumor id, a different key
   gives a different one. It is retry-stable by construction rather than by
   replaying a stored row.
+- The `["signals", "typing"]` marker (#11817) is part of the rumor, so it is
+  decided once when the rumor is built and a retry or replay keeps the stored
+  rumor, with or without it, even if the preference changed since.
 - `sendFileMessage` (video DMs) has no queue row. A new send encrypts the file
   under a fresh key and nonce (`dm_video_encryption.dart`), producing a new
   rumor. After the upload finishes, `VideoDmOutbox` keeps the upload and the

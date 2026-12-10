@@ -324,6 +324,69 @@ their own part of one split-screen video
   first snapshot with a revision past the one it names replaces it. The
   signed room snapshot stays the record
 
+### Typing Signals (NIP-17)
+**Used for:** Showing someone that you are typing to them in a direct message
+(#11817, part of #11820)
+
+**Implementation:**
+- Two parts: a marker on messages the account sends, and a short-lived signal
+  sent while someone types. Both are off unless the user turns on Settings →
+  Privacy → Typing indicators, which is off by default. Divine receives typing
+  signals; it does not send them yet (#11819)
+- The marker is the rumor tag `["signals", "typing"]`: tag name `signals`, one
+  string per signal. It sits inside the encrypted rumor of a kind 14 or kind 15
+  NIP-17 message, so relays never see it. It tells the peer's client that this
+  account shares typing, so the peer's client can send typing back. Divine
+  writes only `typing`. Divine does not advertise `read`: read receipts wait
+  for #7989
+- A message carries the marker only while the user shares typing. It never
+  does when the account is a protected minor, when any recipient is a
+  moderation or official account, when the message is only to the account
+  itself, or when the send is idempotent (`idempotencyKey` set, as for
+  moderation reports and sound requests). The NIP-04 fallback copy never
+  carries it
+- The marker is decided once per rumor, before the size check, so every copy of
+  one send is identical: a group send's one shared rumor carries it for every
+  recipient or for none. The rumor id covers its tags, so a retry or replay
+  reuses the stored rumor unchanged. A retry keeps the retained rumor even if
+  the preference changed since, and a rumor built without the marker never
+  gains it later
+- Reading the marker is not built yet; it ships with the sender (#11819). The
+  rule it will follow: a missing, malformed or oversized `signals` tag means no
+  signals, unknown values are ignored, and the latest message from a peer wins.
+  Divine does not read the tag today
+- A typing signal is Armada's format: a rumor of kind `23311` with empty
+  content and only `p` tags, sealed in a kind `13` seal, wrapped in a kind
+  `21059` ephemeral gift wrap. Relays do not store ephemeral kinds, so a signal
+  reaches only clients subscribed when it is sent
+- Divine subscribes to kind 21059 wraps tagged to the account (a `p` filter,
+  `since` five minutes back) on the account's inbox relays, and only while an
+  accepted one-to-one chat is open: exactly one peer, not a note to self, the
+  account has sent in the chat or follows the peer, the peer is not blocked or
+  muted (an unknown block list counts as blocked), the peer is not a moderation
+  or official account, the account is not a protected minor, and typing is on.
+  The subscription closes when any of these stops holding or the chat closes
+- A signal is accepted only if all of these hold:
+  - the wrap is kind 21059 and its signature verifies
+  - the seal is kind 13 and its signature verifies, and the seal's pubkey
+    equals the rumor's `pubkey`; a mismatch is rejected, not repaired with the
+    seal's key
+  - the rumor is kind 23311 and its author is the open chat's peer
+  - the rumor's `p` tags are exactly one, naming the account
+  - the rumor's `created_at` is at most 300 seconds old and at most 60 seconds
+    ahead of now
+  - it is newer than the last signal accepted from that peer, and newer than
+    the peer's newest message in the chat
+- The indicator shows "Typing…" for 30 seconds after an accepted signal; a
+  newer one restarts the 30 seconds, and a message from the peer clears it
+- Signals are never stored: not in the message tables, the processed gift wrap
+  ledger, the pending wrap queue or the Nostr event cache, and they never raise
+  a notification. Kind 21059 wraps are not cached locally
+- The preference is the pubkey-scoped boolean
+  `dm_share_typing_<lowercase owner pubkey hex>` in `SharedPreferences`,
+  removed when the account's data is deleted
+- divine-web support is tracked in divinevideo/divine-web#854
+
 ## Event Subscription Requirements
 
 ### VideoEventService Subscriptions
