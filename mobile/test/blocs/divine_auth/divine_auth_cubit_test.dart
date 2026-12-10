@@ -106,6 +106,7 @@ void main() {
       await LogCaptureService().clearAllLogs();
       mockOAuth = _MockKeycastOAuth();
       mockAuthService = _MockAuthService();
+      when(() => mockAuthService.isAuthenticated).thenReturn(true);
       mockPendingVerification = _MockPendingVerificationService();
       when(() => mockOAuth.config).thenReturn(
         const OAuthConfig(
@@ -2705,6 +2706,67 @@ void main() {
     });
 
     group('auth analytics', () {
+      test('records failed session activation as an email failure', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockOAuth.headlessLogin(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessLoginResult(success: true, code: testCode),
+            testVerifier,
+          ),
+        );
+        when(
+          () => mockOAuth.exchangeCode(
+            code: testCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
+        ).thenAnswer(
+          (_) async => const TokenResponse(bunkerUrl: 'bunker://test'),
+        );
+        when(
+          () => mockAuthService.signInWithDivineOAuth(any()),
+        ).thenAnswer((_) async {});
+        when(() => mockAuthService.isAuthenticated).thenReturn(false);
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize(isSignIn: true)
+          ..updateEmail(testEmail)
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'email', 'flow': 'sign_in'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'email',
+              'flow': 'sign_in',
+              'outcome': 'failure',
+              'failure_reason': 'session_activation_failed',
+            },
+          },
+        ]);
+      });
+
       test('records email sign-in started and failure reason', () async {
         final sink = _RecordingAnalyticsSink();
         when(

@@ -472,16 +472,16 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         newlyRegistered: newlyRegistered,
       );
 
-      Log.info(
-        'Successfully signed in',
-        name: 'DivineAuthCubit',
-        category: LogCategory.auth,
-      );
+      // A failed activation can return normally with an unauthenticated state.
+      final activated = _authService.isAuthenticated;
       _analyticsTracker.recordCompleted(
         method: AuthAnalyticsMethod.email,
         flow: flow,
-        outcome: AuthAnalyticsOutcome.success,
+        outcome: activated
+            ? AuthAnalyticsOutcome.success
+            : AuthAnalyticsOutcome.failure,
         newlyRegistered: newlyRegistered,
+        failureReason: AuthAnalyticsFailureReason.sessionActivationFailed,
       );
 
       // Same close-mid-flight race as skipWithAnonymousAccount: the sign-in
