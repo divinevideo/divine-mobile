@@ -128,7 +128,7 @@ void main() {
               ['title', parentTitle],
               ['url', 'https://example.com/parent.mp4'],
             ],
-            'content': '',
+            'content': 'Parent caption',
             'sig': '',
           }),
         ]);
