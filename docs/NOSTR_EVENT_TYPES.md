@@ -406,8 +406,9 @@ their own part of one split-screen video
   ledger, the pending wrap queue or the Nostr event cache, and they never raise
   a notification. The typing read's own rejections do not log the wrap ID or
   sender; the relay pool's shared checks, which run for every kind, still log
-  the public ID of an event whose id or signature is invalid or that falls
-  outside the subscription's filter. A kind 21059 wrap is never written to the
+  the public ID of an event whose id or signature is invalid, that falls
+  outside the subscription's filter, or whose read closes while its signature
+  is checked. A kind 21059 wrap is never written to the
   local event cache, whether it arrives on a subscription, comes back from a
   query or is published, and is not copied to the relay pool's cache relay
 - Accounts signed in with Amber, a NIP-46 bunker or NIP-07 get no typing
