@@ -33,6 +33,7 @@ import 'package:dm_repository/src/dm_send_budget.dart';
 import 'package:dm_repository/src/dm_shared_video_citation.dart';
 import 'package:dm_repository/src/dm_subscription_ids.dart';
 import 'package:dm_repository/src/dm_sync_state.dart';
+import 'package:dm_repository/src/dm_typing_signals.dart';
 import 'package:dm_repository/src/dm_verify_isolate.dart';
 import 'package:dm_repository/src/dm_wrap_lookup.dart';
 import 'package:dm_repository/src/group_conversation_recovery.dart';
@@ -744,10 +745,12 @@ class DmRepository {
     DmNotifyConfig? notify,
     DmNotifyRequestsDao? notifyRequestsDao,
     bool? Function()? ticketHandoffsEnabled,
+    DmTypingPolicy? typingPolicy,
     @visibleForTesting DateTime Function() alertNow = DateTime.now,
     @visibleForTesting
     List<Duration> alertRetryDelays = _defaultAlertRetryDelays,
   }) : _nostrClient = nostrClient,
+       _typingPolicy = typingPolicy ?? DmTypingPolicy.off,
        _pushTickets = pushTickets,
        _notify = notify,
        _notifyRequests = notifyRequestsDao,
@@ -791,6 +794,9 @@ class DmRepository {
 
   final NostrClient _nostrClient;
   final DirectMessagesDao _directMessagesDao;
+
+  /// Decides whether outgoing rumors carry the `["signals","typing"]` marker.
+  final DmTypingPolicy _typingPolicy;
 
   /// Private DM push tickets. When provided, every outgoing 1:1 rumor carries
   /// the ticket for its recipient, and every decrypted 1:1 rumor's ticket is
@@ -7622,6 +7628,20 @@ class DmRepository {
     );
   }
 
+  /// The typing-signal marker for one outgoing rumor to [recipients].
+  ///
+  /// Decided once per rumor, when the rumor is built: a stored rumor is
+  /// replayed byte for byte, so a later change of the preference never
+  /// rewrites it.
+  List<List<String>> _typingMarkerTags(
+    String owner,
+    Iterable<String> recipients,
+  ) => dmSignalsMarkerTags(
+    policy: _typingPolicy,
+    ownerPubkey: owner.toLowerCase(),
+    recipientPubkeys: recipients.map((pubkey) => pubkey.toLowerCase()),
+  );
+
   /// Prepares an outgoing rumor and its durable row without writing or
   /// publishing. Batch shares collect these before committing any of them.
   Future<_SendPreparation> _prepareSend({
@@ -7716,12 +7736,16 @@ class DmRepository {
     // the happy path persists as the local row's `tagsJson`, and the group path
     // likewise keeps its wire-only token out of the happy-path persisted tags.
     // Recovery reconstructs `tagsJson` from the full stored rumor instead.
+    //
+    // The typing marker is wire-only like the batch tag, and is left off an
+    // idempotent send, whose replay must rebuild the same rumor id.
     final rumor = messageService.buildRumor(
       recipientPubkey: recipient,
       content: content,
       createdAt: createdAt,
       additionalTags: [
         ...rumorTags,
+        if (idempotencyKey == null) ..._typingMarkerTags(owner, [recipient]),
         [_sendBatchTagKey, sendBatchId],
       ],
     );
@@ -11480,6 +11504,7 @@ class DmRepository {
       additionalTags: <List<String>>[
         ...additionalTags,
         if (replyToId != null) ['e', replyToId],
+        ..._typingMarkerTags(owner, recipientPubkeys),
         [_sendBatchTagKey, sendBatchId],
       ],
       createdAt: batchCreatedAt,
@@ -13164,9 +13189,13 @@ class DmRepository {
         ['p', recipient],
         ...additionalTags,
       ];
+      // The typing marker follows today's preference too, so a retry after
+      // it flipped keeps the retained rumor and its id.
       List<List<String>> withoutTickets(List<List<String>> tags) => [
         for (final tag in tags)
-          if (tag.isEmpty || tag.first != DmPushTickets.tag) tag,
+          if (tag.isEmpty ||
+              (tag.first != DmPushTickets.tag && tag.first != dmSignalsTagName))
+            tag,
       ];
       final canonical = Event(
         owner,
@@ -13227,6 +13256,11 @@ class DmRepository {
       if (ticket != null && ticket.valid()) {
         additionalTags.add(_pushTickets.ticketTag(ticket.ticket));
       }
+    }
+    if (rumor == null) {
+      additionalTags.addAll(
+        _typingMarkerTags(owner, [recipient]).map(List<String>.of),
+      );
     }
     final originalRumor = Event(
       owner,
@@ -13503,7 +13537,8 @@ class DmRepository {
   }
 
   /// Whether [rumor] is a plain kind-14 text message: no tags beyond its
-  /// recipient, a reply reference and the client-internal send batch token.
+  /// recipient, a reply reference, the client-internal send batch token and
+  /// the typing marker.
   ///
   /// The `p` and `e` tags must name [recipientPubkey] and [replyToId]. Any
   /// other one is a structured tag a caller added, so it fails closed.
@@ -13519,14 +13554,14 @@ class DmRepository {
             switch (tag.first) {
               'p' => tag[1] == recipientPubkey,
               'e' => tag[1] == replyToId,
-              _sendBatchTagKey || DmPushTickets.tag => true,
+              _sendBatchTagKey || DmPushTickets.tag || dmSignalsTagName => true,
               _ => false,
             },
       );
 
   /// Whether [rumor] has the shape the share sheet queued before outbox rows
   /// recorded `isVideoShare`: a kind-14 video citation with no tags beyond its
-  /// recipient, the `q` citation and the send batch token.
+  /// recipient, the `q` citation, the send batch token and the typing marker.
   ///
   /// A reel reply carries an `e` tag and a question answer its question tag,
   /// so neither matches.
@@ -13541,7 +13576,10 @@ class DmRepository {
             tag.length >= 2 &&
             switch (tag.first) {
               'p' => tag[1] == recipientPubkey,
-              'q' || _sendBatchTagKey || DmPushTickets.tag => true,
+              'q' ||
+              _sendBatchTagKey ||
+              DmPushTickets.tag ||
+              dmSignalsTagName => true,
               _ => false,
             },
       );
