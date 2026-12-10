@@ -9,11 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/full_reaction_emoji_picker_sheet.dart';
-// The editor's continuous emoji list and the category state its tabs drive;
-// the package's main library exports neither.
-import 'package:pro_image_editor/features/emoji_editor/services/emoji_state_manager.dart';
-import 'package:pro_image_editor/features/emoji_editor/widgets/emoji_picker_view.dart';
-import 'package:pro_image_editor/plugins/emoji_picker_flutter/emoji_picker_flutter.dart'
+import 'package:pro_image_editor/emoji_picker.dart'
     show
         BottomActionBarConfig,
         ButtonMode,
@@ -25,14 +21,15 @@ import 'package:pro_image_editor/plugins/emoji_picker_flutter/emoji_picker_flutt
         EmojiPicker,
         EmojiPickerState,
         EmojiPickerUtils,
+        EmojiStateManager,
         EmojiViewConfig,
         EmojiViewState,
+        ProEmojiPickerView,
         RecentEmoji,
         RecentTabBehavior,
         SkinToneConfig,
+        getDefaultEmojiLocale,
         getIconForCategory;
-// The picker's own emoji set, which its barrel does not export.
-import 'package:pro_image_editor/plugins/emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show EmojiEditorStyle;
 import 'package:unified_logger/unified_logger.dart';
 

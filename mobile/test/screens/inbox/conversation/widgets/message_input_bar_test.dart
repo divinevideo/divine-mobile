@@ -10,8 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/composer_emoji_panel.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/message_input_bar.dart';
-import 'package:pro_image_editor/plugins/emoji_picker_flutter/emoji_picker_flutter.dart'
-    show EmojiPickerUtils;
+import 'package:pro_image_editor/emoji_picker.dart' show EmojiPickerUtils;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
