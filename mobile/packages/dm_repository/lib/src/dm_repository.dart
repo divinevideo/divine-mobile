@@ -8833,7 +8833,7 @@ class DmRepository {
         dao: dao,
         row: row,
         rumor: rumor,
-        ownCopyWrapId: result.messageEventId!,
+        reportedEventId: result.messageEventId!,
       );
     } else if (result.success) {
       // Both wraps have landed. Mirror sendMessage's full-delivery
@@ -10127,11 +10127,15 @@ class DmRepository {
   /// Settles a withheld 1:1 row once its own copy landed (#8353): the message
   /// joins the sender's history, and the row stays as the record behind its
   /// "Not sent" bubble.
+  ///
+  /// [reportedEventId] is the id `publishSelfWrap` reported, which is the
+  /// rumor's rather than the wrap's; the recovery fallback below records the
+  /// same value.
   Future<void> _recordWithheldOwnCopy({
     required OutgoingDmsDao dao,
     required OutgoingDm row,
     required Event rumor,
-    required String ownCopyWrapId,
+    required String reportedEventId,
   }) async {
     final owner = row.ownerPubkey;
     await _conversationsDao.runInTransaction<void>(() async {
@@ -10141,7 +10145,7 @@ class DmRepository {
         senderPubkey: owner,
         content: row.content,
         createdAt: row.createdAt,
-        giftWrapId: ownCopyWrapId,
+        giftWrapId: reportedEventId,
         messageKind: row.messageKind,
         replyToId: row.replyToId,
         sendBatchId: row.sendBatchId,
@@ -10172,7 +10176,7 @@ class DmRepository {
       await dao.markSelfWrapStatus(
         id: row.id,
         status: OutgoingWrapStatus.sent,
-        eventId: ownCopyWrapId,
+        eventId: reportedEventId,
       );
     });
   }
