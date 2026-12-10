@@ -2113,6 +2113,99 @@ void main() {
       });
 
       test(
+        'leaves out an author blocked while a top-up that then failed was '
+        'in flight',
+        () async {
+          final blocked = <String>{};
+          final topUp = Completer<RecommendationsResponse>();
+          responses['c1'] = [
+            () async => response([
+              for (var i = 0; i < 8; i++) _stats('seen-next-$i'),
+              _stats('blocked-mid-read'),
+              _stats('kept'),
+            ], nextCursor: 'c2'),
+          ];
+          responses['c2'] = [() => topUp.future];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            blockFilter: blocked.contains,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          await pumpEventQueue();
+          expect(requestedLimits['c2'], hasLength(1));
+          blocked.add('pubkey-blocked-mid-read');
+          topUp.completeError(const FunnelcakeException('top-up failed'));
+          final result = await nextPage;
+
+          expect(result.videos.map((v) => v.id), equals(['kept']));
+        },
+      );
+
+      test(
+        'reads on when a block during top-up leaves a short page with '
+        'nothing seen',
+        () async {
+          final blocked = <String>{};
+          final topUp = Completer<RecommendationsResponse>();
+          responses['c1'] = [
+            () async => response([
+              for (var i = 0; i < 9; i++)
+                _stats('seen-next-$i', pubkey: 'pubkey-blocked'),
+              _stats('fresh-0'),
+            ], nextCursor: 'c2'),
+          ];
+          responses['c2'] = [() => topUp.future];
+          responses['c3'] = [
+            () async => response([
+              for (var i = 1; i < 5; i++) _stats('fresh-$i'),
+            ], nextCursor: 'c4'),
+          ];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            blockFilter: blocked.contains,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          await pumpEventQueue();
+          expect(requestedLimits['c2'], hasLength(1));
+          blocked.add('pubkey-blocked');
+          topUp.complete(
+            response([_stats('fresh-later')], nextCursor: 'c3'),
+          );
+          final result = await nextPage;
+
+          expect(
+            result.videos.map((v) => v.id),
+            unorderedEquals([
+              'fresh-0',
+              'fresh-later',
+              for (var i = 1; i < 5; i++) 'fresh-$i',
+            ]),
+          );
+          expect(result.paginationCursor, equals('c4'));
+        },
+      );
+
+      test(
         'retries a failed read-ahead top-up when its only unseen video was '
         'blocked',
         () async {
