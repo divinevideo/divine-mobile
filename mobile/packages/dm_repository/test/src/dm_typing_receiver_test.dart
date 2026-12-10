@@ -709,6 +709,22 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           );
         });
 
+        // The peer's own message creates the conversation row, so the gate
+        // must read whether the owner has sent, not whether a row exists.
+        test('for a message request that has a conversation row', () async {
+          audience.add(_audience());
+          await ConversationsDao(db).upsertConversation(
+            id: DmRepository.computeConversationId([_owner, _peer]),
+            participantPubkeys: jsonEncode([_owner, _peer]..sort()),
+            isGroup: false,
+            createdAt: _now(),
+            ownerPubkey: _owner,
+          );
+          return expectShutUntil(
+            () => audience.add(_audience(followed: {_peer})),
+          );
+        });
+
         test('while the peer is blocked or muted', () {
           audience.add(_audience(followed: {_peer}, hidden: {_peer}));
           return expectShutUntil(
