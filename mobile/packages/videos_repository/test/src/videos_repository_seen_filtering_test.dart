@@ -1907,6 +1907,26 @@ void main() {
         },
       );
 
+      test('hands the rest of the page to one request only', () async {
+        responses[null] = [mostlySeenFirstPage];
+        responses['c1'] = [
+          () async => restOfPage(5),
+          () async => restOfPage(5),
+        ];
+        final repo = buildRepository();
+
+        await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+        for (var i = 0; i < 2; i++) {
+          await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+        }
+
+        expect(requestedLimits['c1'], equals([50, 10]));
+      });
+
       test('reads on while nothing on it is unseen', () async {
         responses[null] = [
           () async => response([
