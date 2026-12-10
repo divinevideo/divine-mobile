@@ -689,7 +689,7 @@ class ModerationLabelService {
         _tailWatermark[pubkey] = previous > tailStart ? previous : tailStart;
         _previewHistoryRelays[pubkey] = result.coveredRelays;
       }
-      if (refreshing || result.authRestricted) {
+      if (refreshing || isIncomplete || result.authRestricted) {
         for (final event in events) {
           _processLabelEvent(event, deduplicateValues: true);
         }

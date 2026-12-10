@@ -147,6 +147,8 @@ void main() {
     ModerationLabelService buildService(
       SharedPreferences preferences, {
       bool observePreviews = true,
+      Duration historyBudget =
+          ModerationLabelService.defaultLabelerHistoryBudget,
       int maxHistoryPages =
           ModerationLabelService.defaultMaxLabelerHistoryPages,
       int historyPageSize =
@@ -158,6 +160,7 @@ void main() {
         sharedPreferences: preferences,
         labelerHistoryPageSize: historyPageSize,
         maxLabelerHistoryPages: maxHistoryPages,
+        labelerHistoryBudget: historyBudget,
         pubkeyResolver: ModerationPubkeyResolver(
           lookupPubkey: (_) async =>
               ModerationLabelService.fallbackModerationPubkeyHex,
@@ -1059,6 +1062,240 @@ void main() {
         );
       }
     }
+    for (final scenario in [
+      (bound: 'page', firstAuth: false, retryAuth: false),
+      (bound: 'time', firstAuth: false, retryAuth: false),
+      (bound: 'deadline', firstAuth: false, retryAuth: false),
+      (bound: 'page', firstAuth: true, retryAuth: false),
+      (bound: 'page', firstAuth: true, retryAuth: true),
+    ]) {
+      test(
+        'incomplete retry accumulates warnings: $scenario',
+        () async {
+          service.dispose();
+          final restrictedRelay = scenario.firstAuth || scenario.retryAuth;
+          if (restrictedRelay) {
+            statusValue['wss://restricted.example'] =
+                RelayConnectionStatus.connected('wss://restricted.example');
+          }
+          service = buildService(
+            await SharedPreferences.getInstance(),
+            maxHistoryPages: 1,
+            historyBudget: scenario.bound == 'time'
+                ? Duration.zero
+                : ModerationLabelService.defaultLabelerHistoryBudget,
+          );
+          final first = _Label(eventId: 'a1' * 32, stamp: 100, value: 'nudity');
+          final second = _Label(
+            eventId: 'b2' * 32,
+            stamp: 90,
+            value: 'spoiler',
+          );
+          QueryResult partial(Event event, bool auth) => QueryResult(
+            events: [event],
+            endedBy: scenario.bound == 'deadline'
+                ? QueryEnd.deadline
+                : QueryEnd.complete,
+            answeredNetworkRelayCount: scenario.bound == 'deadline'
+                ? 0
+                : restrictedRelay
+                ? 2
+                : 1,
+            unansweredRelayCount: scenario.bound == 'deadline' ? 1 : 0,
+            sentTo: [
+              'wss://relay.example',
+              if (restrictedRelay) 'wss://restricted.example',
+            ],
+            possiblyCapped: true,
+            authRestrictedRelays: [if (auth) 'wss://restricted.example'],
+            cappedWithoutEvents: [if (auth) 'wss://restricted.example'],
+            relays: [
+              QueryRelaySummary(
+                url: 'wss://relay.example',
+                oldestCreatedAt: event.createdAt,
+                capped: true,
+              ),
+            ],
+          );
+          List<String> warnings() => service
+              .getContentWarnings('cd' * 32)
+              .map((label) => label.labelValue)
+              .toList();
+          client.historyOverride = partial(first, scenario.firstAuth);
+          await service.initialize();
+          expect(warnings(), ['nudity']);
+          expect(service.previewLabelsReady(), isFalse);
+          expect(tails, isEmpty);
+          client.historyOverride = partial(second, scenario.retryAuth);
+          await service.subscribeToLabeler(
+            ModerationLabelService.fallbackModerationPubkeyHex,
+          );
+          expect(warnings(), unorderedEquals(['nudity', 'spoiler']));
+          expect(service.previewLabelsReady(), isFalse);
+          expect(
+            tails,
+            isEmpty,
+            reason: 'positive history is still unfinished',
+          );
+          // Replaying the same partial page must neither duplicate it nor erase A.
+          await service.subscribeToLabeler(
+            ModerationLabelService.fallbackModerationPubkeyHex,
+          );
+          expect(warnings(), unorderedEquals(['nudity', 'spoiler']));
+          client.historyOverride = const QueryResult(
+            events: [],
+            endedBy: QueryEnd.deadline,
+          );
+          await service.subscribeToLabeler(
+            ModerationLabelService.fallbackModerationPubkeyHex,
+          );
+          expect(warnings(), unorderedEquals(['nudity', 'spoiler']));
+          expect(service.previewLabelsReady(), isFalse);
+          statusValue.remove('wss://restricted.example');
+          client.historyOverride = QueryResult(
+            events: [second],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+            sentTo: const ['wss://relay.example'],
+            confirmedExhaustive: true,
+          );
+          await service.subscribeToLabeler(
+            ModerationLabelService.fallbackModerationPubkeyHex,
+          );
+          expect(warnings(), [
+            'spoiler',
+          ], reason: 'complete initial retry replaces obsolete A');
+          expect(tails, hasLength(1));
+          expect(
+            service.previewLabelsReady(),
+            isFalse,
+            reason: 'the new live tail has not established its own proof',
+          );
+        },
+      );
+    }
+    test('complete initial retry replaces obsolete partial warnings', () async {
+      service.dispose();
+      service = buildService(await SharedPreferences.getInstance());
+      client.historyOverride = QueryResult(
+        events: [_Label(eventId: 'c3' * 32, value: 'nudity')],
+        endedBy: QueryEnd.deadline,
+      );
+      await service.initialize();
+      client.historyOverride = QueryResult(
+        events: [_Label(eventId: 'd4' * 32, value: 'spoiler')],
+        endedBy: QueryEnd.complete,
+        answeredNetworkRelayCount: 1,
+        sentTo: const ['wss://relay.example'],
+        confirmedExhaustive: true,
+      );
+      await service.subscribeToLabeler(
+        ModerationLabelService.fallbackModerationPubkeyHex,
+      );
+      expect(service.getContentWarnings('cd' * 32).map((l) => l.labelValue), [
+        'spoiler',
+      ]);
+      expect(service.previewLabelsReady(), isFalse);
+    });
+    test(
+      'a complete empty initial retry removes obsolete partial warnings',
+      () async {
+        service.dispose();
+        service = buildService(await SharedPreferences.getInstance());
+        client.historyOverride = QueryResult(
+          events: [_Label(eventId: 'f6' * 32, value: 'nudity')],
+          endedBy: QueryEnd.deadline,
+        );
+        await service.initialize();
+        client.historyOverride = const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+          sentTo: ['wss://relay.example'],
+          confirmedExhaustive: true,
+        );
+        await service.subscribeToLabeler(
+          ModerationLabelService.fallbackModerationPubkeyHex,
+        );
+        expect(service.getContentWarnings('cd' * 32), isEmpty);
+        expect(tails, hasLength(1));
+        expect(service.previewLabelsReady(), isFalse);
+      },
+    );
+    test(
+      'a completed live refresh retains a warning received while reading',
+      () async {
+        service.dispose();
+        service = buildService(
+          await SharedPreferences.getInstance(),
+          observePreviews: false,
+        );
+        client.historyOverride = const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+          sentTo: ['wss://relay.example'],
+          confirmedExhaustive: true,
+        );
+        await service.initialize();
+        final initialReads = client.historyReads;
+        final pending = Completer<QueryResult>();
+        client.historyRead = (_) => pending.future;
+        final observer = service.previewChanges.listen((_) {});
+        await pumpEventQueue();
+        completeTail();
+        await pumpEventQueue();
+        expect(client.historyReads, initialReads + 1);
+        tails.last.add(_Label(eventId: 'f7' * 32, value: 'nudity'));
+        await pumpEventQueue();
+        expect(service.getContentWarnings('cd' * 32).map((l) => l.labelValue), [
+          'nudity',
+        ]);
+        pending.complete(
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+            sentTo: ['wss://relay.example'],
+            confirmedExhaustive: true,
+          ),
+        );
+        await pumpEventQueue();
+        expect(service.getContentWarnings('cd' * 32).map((l) => l.labelValue), [
+          'nudity',
+        ]);
+        expect(
+          tails,
+          hasLength(2),
+          reason: 'the proved held request stays current',
+        );
+        await observer.cancel();
+      },
+    );
+    test(
+      'empty incomplete retry keeps warnings and preview readiness unknown',
+      () async {
+        service.dispose();
+        service = buildService(await SharedPreferences.getInstance());
+        client.historyOverride = QueryResult(
+          events: [_Label(eventId: 'e5' * 32, value: 'nudity')],
+          endedBy: QueryEnd.deadline,
+        );
+        await service.initialize();
+        client.historyOverride = const QueryResult(
+          events: [],
+          endedBy: QueryEnd.deadline,
+        );
+        await service.subscribeToLabeler(
+          ModerationLabelService.fallbackModerationPubkeyHex,
+        );
+        expect(service.getContentWarnings('cd' * 32).map((l) => l.labelValue), [
+          'nudity',
+        ]);
+        expect(service.previewLabelsReady(), isFalse);
+        expect(tails, isEmpty);
+      },
+    );
     test(
       'restricted history augments warnings from an earlier partial read',
       () async {
