@@ -1881,6 +1881,32 @@ void main() {
         },
       );
 
+      test(
+        'requests the next page again when reading the rest of the page '
+        'fails after the request took it',
+        () async {
+          final rest = Completer<RecommendationsResponse>();
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [() => rest.future, () async => restOfPage(5)];
+          final repo = buildRepository();
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          rest.completeError(
+            const FunnelcakeException('recommendations failed'),
+          );
+          final result = await nextPage;
+
+          expect(requestedLimits['c1'], equals([50, 10]));
+          expect(result.videos, hasLength(5));
+          expect(result.paginationCursor, equals('c2'));
+        },
+      );
+
       test('reads on while nothing on it is unseen', () async {
         responses[null] = [
           () async => response([

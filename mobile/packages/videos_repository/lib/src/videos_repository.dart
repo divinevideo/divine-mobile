@@ -5041,11 +5041,16 @@ class VideosRepository {
         // again so the walk can go on from its cursor; a read that found
         // nothing is final.
         if (readAhead != null) {
-          final page = await readAhead;
-          final unseen = _withoutSeenVideosInResult(
-            _withoutHiddenVideosInResult(page),
-          );
-          if (unseen.videos.isNotEmpty || page.videos.isEmpty) return unseen;
+          try {
+            final page = await readAhead;
+            final unseen = _withoutSeenVideosInResult(
+              _withoutHiddenVideosInResult(page),
+            );
+            if (unseen.videos.isNotEmpty || page.videos.isEmpty) return unseen;
+          } on FunnelcakeException {
+            // The read failed after this request took it, so this request
+            // sends its own, as when the failure landed before.
+          }
         }
         return readPage(
           recommendationCursor,
