@@ -1,5 +1,5 @@
-// ABOUTME: A person the viewer blocks stays out of For You when Home shows the
-// ABOUTME: first page it cached before the block, with the real repository.
+// ABOUTME: A person the viewer blocks stays out of For You when Home shows a
+// ABOUTME: page read before the block, with the real repository.
 
 import 'dart:async';
 
@@ -61,16 +61,19 @@ final String _viewer = testPubkeyFromSeed(1);
 final String _blockedAuthor = testPubkeyFromSeed(2);
 final String _otherAuthor = testPubkeyFromSeed(3);
 final String _windowAuthor = testPubkeyFromSeed(4);
+final String _laterAuthor = testPubkeyFromSeed(5);
 
-VideoStats _stats(String digit, {required String pubkey}) => VideoStats(
-  id: digit * 64,
+String _id(int value) => value.toRadixString(16).padLeft(64, '0');
+
+VideoStats _stats(int id, {required String pubkey}) => VideoStats(
+  id: _id(id),
   pubkey: pubkey,
   createdAt: DateTime.utc(2026),
   kind: EventKind.videoVertical,
-  dTag: 'dtag-$digit',
+  dTag: 'dtag-$id',
   title: 'Synthetic clip',
-  thumbnail: 'https://example.com/$digit.jpg',
-  videoUrl: 'https://example.com/$digit.mp4',
+  thumbnail: 'https://example.com/$id.jpg',
+  videoUrl: 'https://example.com/$id.mp4',
   reactions: 0,
   comments: 0,
   reposts: 0,
@@ -82,8 +85,9 @@ void main() {
     late _MockFunnelcakeApiClient funnelcake;
     late _MockFollowRepository follows;
     late _MockCuratedListRepository lists;
-    late List<Future<RecommendationsResponse> Function()> firstPages;
+    late Map<String?, List<Future<RecommendationsResponse> Function()>> pages;
     late Set<String> blocked;
+    late Set<String> seen;
     late VideosRepository repository;
 
     setUp(() {
@@ -91,8 +95,9 @@ void main() {
       funnelcake = _MockFunnelcakeApiClient();
       follows = _MockFollowRepository();
       lists = _MockCuratedListRepository();
-      firstPages = [];
+      pages = {};
       blocked = {};
+      seen = {};
 
       when(() => funnelcake.isAvailable).thenReturn(true);
       when(
@@ -105,11 +110,12 @@ void main() {
           viewerCountry: any(named: 'viewerCountry'),
         ),
       ).thenAnswer((invocation) {
-        // Later pages never arrive; this test is about the first page.
-        if (invocation.namedArguments[#cursor] != null) {
+        final queued = pages[invocation.namedArguments[#cursor] as String?];
+        // A page the test does not script never arrives.
+        if (queued == null || queued.isEmpty) {
           return Completer<RecommendationsResponse>().future;
         }
-        return firstPages.removeAt(0)();
+        return queued.removeAt(0)();
       });
       when(() => follows.followingPubkeys).thenReturn([]);
       when(
@@ -126,6 +132,10 @@ void main() {
         inMemoryFeedCache: InMemoryFeedCache(),
         blockFilter: blocked.contains,
         viewerPubkey: () => _viewer,
+        seenVideoLookup: SeenVideoLookup(
+          wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+              seen.contains(id),
+        ),
       );
     });
 
@@ -157,11 +167,11 @@ void main() {
         'a reopened Home that reads its cached For You page leaves out a '
         'person blocked since',
         () async {
-          firstPages.add(
+          (pages[null] ??= []).add(
             () async => RecommendationsResponse(
               videos: [
-                _stats('1', pubkey: _otherAuthor),
-                _stats('2', pubkey: _blockedAuthor),
+                _stats(1, pubkey: _otherAuthor),
+                _stats(2, pubkey: _blockedAuthor),
               ],
               source: 'personalized',
               hasMore: true,
@@ -177,7 +187,7 @@ void main() {
           // Home opens again on its saved window while the start-up read of
           // the first page is slow, and the viewer reaches the window's end.
           final slowStart = Completer<RecommendationsResponse>();
-          firstPages.add(() => slowStart.future);
+          pages[null]!.add(() => slowStart.future);
           final reopened = await startHome(
             serveCachedHomeFeed: true,
             window: [
@@ -197,7 +207,57 @@ void main() {
           reopened.add(const VideoFeedLoadMoreRequested());
           final shown = await loadedMore;
 
-          expect(shown.videos.map((v) => v.id), equals(['9' * 64, '1' * 64]));
+          expect(shown.videos.map((v) => v.id), equals(['9' * 64, _id(1)]));
+        },
+      );
+
+      test(
+        'the rest of the first page, read ahead, leaves out a person blocked '
+        'after the read',
+        () async {
+          // A first page that is mostly seen shows its unseen videos at once
+          // and reads the rest of the page in the background.
+          seen.addAll([for (var i = 100; i < 123; i++) _id(i)]);
+          pages[null] = [
+            () async => RecommendationsResponse(
+              videos: [
+                for (var i = 100; i < 123; i++) _stats(i, pubkey: _otherAuthor),
+                _stats(1, pubkey: _blockedAuthor),
+                _stats(2, pubkey: _otherAuthor),
+              ],
+              source: 'personalized',
+              hasMore: true,
+              nextCursor: 'c1',
+            ),
+          ];
+          final readAhead = Completer<RecommendationsResponse>();
+          pages['c1'] = [() => readAhead.future];
+          final home = await startHome(serveCachedHomeFeed: false);
+          expect(home.state.videos.map((v) => v.id), equals([_id(1), _id(2)]));
+          readAhead.complete(
+            RecommendationsResponse(
+              videos: [
+                _stats(3, pubkey: _blockedAuthor),
+                _stats(4, pubkey: _laterAuthor),
+              ],
+              source: 'personalized',
+              hasMore: true,
+              nextCursor: 'c2',
+            ),
+          );
+          await pumpEventQueue();
+
+          // The viewer blocks the person whose video is playing.
+          blocked.add(_blockedAuthor);
+          home.add(VideoFeedBlocklistChanged(blockedPubkey: _blockedAuthor));
+          await home.stream.firstWhere((state) => state.videos.length == 1);
+          final loadedMore = home.stream.firstWhere(
+            (state) => state.videos.length > 1 && !state.isLoadingMore,
+          );
+          home.add(const VideoFeedLoadMoreRequested());
+          final shown = await loadedMore;
+
+          expect(shown.videos.map((v) => v.id), equals([_id(2), _id(4)]));
         },
       );
     });

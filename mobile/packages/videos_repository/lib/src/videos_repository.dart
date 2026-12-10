@@ -4927,10 +4927,10 @@ class VideosRepository {
       final cached = _inMemoryFeedCache?.get(cacheKey);
       if (cached != null) {
         await _seenVideoLookup?.ensureInitialized();
-        // The page was filtered when it was read. Videos seen since then, or
-        // by authors blocked since then, are left out now.
+        // The page was filtered when it was read. Videos seen, blocked or
+        // deleted since then are left out now.
         final unseen = _withoutSeenVideosInResult(
-          _withoutBlockedVideosInResult(cached),
+          _withoutHiddenVideosInResult(cached),
         );
         // Once every cached video has been seen, fetch rather than replay it.
         // A first page that returned early serves only callers that return
@@ -5036,12 +5036,15 @@ class VideosRepository {
         final readAhead = _takeRecommendationsReadAhead(
           pageKey(recommendationCursor),
         );
-        // Videos seen since the read are left out, as for the cached first
-        // page. If that leaves none, the page is read again so the walk can
-        // go on from its cursor; a read that found nothing is final.
+        // Videos seen, blocked or deleted since the read are left out, as
+        // for the cached first page. If that leaves none, the page is read
+        // again so the walk can go on from its cursor; a read that found
+        // nothing is final.
         if (readAhead != null) {
           final page = await readAhead;
-          final unseen = _withoutSeenVideosInResult(page);
+          final unseen = _withoutSeenVideosInResult(
+            _withoutHiddenVideosInResult(page),
+          );
           if (unseen.videos.isNotEmpty || page.videos.isEmpty) return unseen;
         }
         return readPage(
@@ -5478,12 +5481,15 @@ class VideosRepository {
     );
   }
 
-  /// [result] without the videos by authors the viewer has blocked, keeping
-  /// its pagination and attribution.
-  HomeFeedResult _withoutBlockedVideosInResult(HomeFeedResult result) {
+  /// [result] without the videos by authors the viewer has blocked and the
+  /// videos known deleted, keeping its pagination and attribution. A page
+  /// read earlier is filtered again before it is shown.
+  HomeFeedResult _withoutHiddenVideosInResult(HomeFeedResult result) {
     final visible = [
       for (final video in result.videos)
-        if (!(_blockFilter?.call(video.pubkey) ?? false)) video,
+        if (!(_blockFilter?.call(video.pubkey) ?? false) &&
+            !(_deletedFilter?.call(video) ?? false))
+          video,
     ];
     return visible.length == result.videos.length
         ? result

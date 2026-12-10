@@ -1815,6 +1815,72 @@ void main() {
         },
       );
 
+      test(
+        'the next page leaves out authors blocked since the rest of the page '
+        'was read',
+        () async {
+          final blocked = <String>{};
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [() async => restOfPage(5)];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            blockFilter: blocked.contains,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          await pumpEventQueue();
+          blocked.add('pubkey-fresh-rest-0');
+          final result = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+
+          expect(
+            result.videos.map((v) => v.id),
+            equals([for (var i = 1; i < 5; i++) 'fresh-rest-$i']),
+          );
+        },
+      );
+
+      test(
+        'the next page leaves out videos deleted since the rest of the page '
+        'was read',
+        () async {
+          final deleted = <String>{};
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [() async => restOfPage(5)];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            deletedFilter: (video) => deleted.contains(video.id),
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          await pumpEventQueue();
+          deleted.add('fresh-rest-0');
+          final result = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+
+          expect(
+            result.videos.map((v) => v.id),
+            equals([for (var i = 1; i < 5; i++) 'fresh-rest-$i']),
+          );
+        },
+      );
+
       test('reads on while nothing on it is unseen', () async {
         responses[null] = [
           () async => response([
