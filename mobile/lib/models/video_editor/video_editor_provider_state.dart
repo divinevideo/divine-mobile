@@ -3,6 +3,7 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:models/models.dart' show AudioEvent, InspiredByInfo;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
@@ -14,6 +15,7 @@ import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
@@ -61,6 +63,7 @@ class VideoEditorProviderState {
     this.proofManifestJson,
     this.thumbnailTimestamp,
     this.customThumbnailPath,
+    this.seriesParts = const {},
     GlobalKey? deleteButtonKey,
   }) : _reportedMetadataLimitReached = metadataLimitReached,
        deleteButtonKey = deleteButtonKey ?? GlobalKey();
@@ -291,23 +294,32 @@ class VideoEditorProviderState {
 
   /// Content warnings the edit makes mandatory until [finalRenderedClip]
   /// holds a current flash check: [effectContentWarnings], plus flashing
-  /// lights while the export of [clips] shows a flash transition (see
-  /// [transitionContentWarningsFor]). The clips live in the clip manager, not
-  /// in this state.
-  Set<ContentLabel> editContentWarnings(List<DivineVideoClip> clips) =>
-      hasCurrentFlashCheck(finalRenderedClip)
+  /// lights while the export of [clips], which stops at [maxOutputDuration],
+  /// shows a flash transition (see [transitionContentWarningsFor]). The clips
+  /// and where the export stops live in the clip manager, not in this state.
+  Set<ContentLabel> editContentWarnings(
+    List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  }) => hasCurrentFlashCheck(finalRenderedClip)
       ? const {}
-      : {...effectContentWarnings, ...transitionContentWarningsFor(clips)};
+      : {
+          ...effectContentWarnings,
+          ...transitionContentWarningsFor(
+            clips,
+            maxOutputDuration: maxOutputDuration,
+          ),
+        };
 
-  /// The content warnings a video made of [clips] is published with: the
-  /// creator's [contentWarnings], [requiredContentWarnings] and
-  /// [editContentWarnings].
+  /// The content warnings a video made of [clips], stopping at
+  /// [maxOutputDuration], is published with: the creator's
+  /// [contentWarnings], [requiredContentWarnings] and [editContentWarnings].
   Set<ContentLabel> effectiveContentWarningsWith(
-    List<DivineVideoClip> clips,
-  ) => {
+    List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  }) => {
     ...contentWarnings,
     ...requiredContentWarnings,
-    ...editContentWarnings(clips),
+    ...editContentWarnings(clips, maxOutputDuration: maxOutputDuration),
   };
 
   /// Content warnings the measurement of [finalRenderedClip] makes
@@ -332,6 +344,11 @@ class VideoEditorProviderState {
   /// Kept separate from [finalRenderedClip] so cover displays (drafts list,
   /// profile grid) survive the rendered clip being cleared on invalidation.
   final String? customThumbnailPath;
+
+  /// What the user set for the parts after the first of a 60s recording,
+  /// keyed by part index. The first part is the post itself and uses
+  /// [title], [description] and the cover above.
+  final Map<int, VideoSeriesPartDetails> seriesParts;
 
   /// Whether the video is valid and ready to be posted.
   ///
@@ -463,6 +480,7 @@ class VideoEditorProviderState {
     bool clearThumbnailTimestamp = false,
     String? customThumbnailPath,
     bool clearCustomThumbnailPath = false,
+    Map<int, VideoSeriesPartDetails>? seriesParts,
   }) {
     // clearFinalRenderedClip forces renderFailed and c2paSigningFailed back to
     // false below, so passing either as `true` in the same call would be
@@ -555,6 +573,7 @@ class VideoEditorProviderState {
       customThumbnailPath: clearCustomThumbnailPath
           ? null
           : (customThumbnailPath ?? this.customThumbnailPath),
+      seriesParts: seriesParts ?? this.seriesParts,
     );
   }
 }

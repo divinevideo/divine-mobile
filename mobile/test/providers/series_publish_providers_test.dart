@@ -114,13 +114,50 @@ void main() {
       verify(() => service.appendToSeries(seriesId, episode)).called(1);
     });
 
-    test('completes without a list service to append through', () async {
+    test('reports the episode not added without a list service', () async {
       final container = containerWith(_ListsState(null));
 
-      await expectLater(
-        container.read(appendSeriesEpisodeProvider)!(seriesId, episode),
-        completes,
+      expect(
+        await container.read(appendSeriesEpisodeProvider)!(seriesId, episode),
+        isFalse,
       );
+    });
+
+    group('reports whether the series holds the episode', () {
+      final series = CuratedList(
+        id: 'series-d-tag',
+        name: 'Kitchen',
+        pubkey: creator,
+        videoEventIds: [episode],
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      );
+
+      for (final (result, holds) in [
+        (SeriesEpisodeAppended(series), true),
+        (SeriesEpisodeAppendedLocally(series), true),
+        (SeriesEpisodeAlreadyInSeries(series), true),
+        (const SeriesAppendFailed(), false),
+        (const SeriesAppendSeriesUnavailable(), false),
+        (const SeriesAppendInvalidEpisode(), false),
+        (const SeriesAppendUnauthenticated(), false),
+      ]) {
+        test('${holds ? 'holds' : 'misses'} it after '
+            '${result.runtimeType}', () async {
+          when(
+            () => service.appendToSeries(any(), any()),
+          ).thenAnswer((_) async => result);
+          final container = containerWith(_ListsState(service));
+
+          expect(
+            await container.read(appendSeriesEpisodeProvider)!(
+              seriesId,
+              episode,
+            ),
+            holds,
+          );
+        });
+      }
     });
 
     group('logs an append the list service refused', () {

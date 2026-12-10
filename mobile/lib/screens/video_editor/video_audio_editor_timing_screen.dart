@@ -69,12 +69,18 @@ class VideoAudioEditorTimingScreen extends ConsumerStatefulWidget {
     required this.sound,
     this.enableDeleteButton = true,
     this.enableLoopLength = false,
+    this.maxDuration = VideoEditorConstants.maxDuration,
     @visibleForTesting this.clipPlayer,
     super.key,
   });
 
   /// The sound to edit timing for.
   final AudioEvent sound;
+
+  /// The longest the video plays, and so how much of the sound it can use:
+  /// one video's [VideoEditorConstants.maxDuration], or a 60s recording's
+  /// minute.
+  final Duration maxDuration;
 
   /// Whether the delete button is shown in the toolbar.
   final bool enableDeleteButton;
@@ -142,6 +148,7 @@ class _VideoAudioEditorTimingScreenState
       rhythmService: ref.read(soundRhythmServiceProvider),
       sharedPreferences: ref.read(sharedPreferencesProvider),
       canChangeLength: widget.enableLoopLength,
+      maxDuration: widget.maxDuration,
     );
 
     // Delay initialization until after first frame
@@ -352,6 +359,7 @@ class _VideoAudioEditorTimingScreenState
                         child: IgnorePointer(
                           child: VideoEditorAudioChip(
                             selectedSound: widget.sound,
+                            maxDuration: widget.maxDuration,
                             onSoundChanged: (_) {},
                           ),
                         ),
@@ -381,6 +389,7 @@ class _VideoAudioEditorTimingScreenState
                             loopBeats: _audioTimingCubit.loopBeats,
                             status: timingState.beatStatus,
                           ),
+                          videoSecs: _audioTimingCubit.maxDurationSecs,
                           onOffsetChanged: _handleOffsetChanged,
                           onFling: _handleFling,
                           onDragStart: _handleDragStart,
@@ -431,6 +440,7 @@ class _BottomControls extends StatelessWidget {
     required this.loopSecs,
     required this.canChangeLength,
     required this.snap,
+    required this.videoSecs,
     required this.onOffsetChanged,
     required this.onFling,
     required this.onDragStart,
@@ -448,7 +458,7 @@ class _BottomControls extends StatelessWidget {
   final double? audioDuration;
 
   /// Seconds of audio the video plays at its longest: the sound's speed
-  /// times [VideoEditorConstants.maxDuration].
+  /// times the video's longest length.
   final double selectionSecs;
 
   /// Seconds of the sound the loop plays.
@@ -458,6 +468,9 @@ class _BottomControls extends StatelessWidget {
   final bool canChangeLength;
 
   final _SnapInfo snap;
+
+  /// Seconds the video plays at its longest.
+  final double videoSecs;
   final ValueChanged<double> onOffsetChanged;
   final ValueChanged<double> onFling;
   final VoidCallback onDragStart;
@@ -514,6 +527,7 @@ class _BottomControls extends StatelessWidget {
             beat: snap.beat,
             beats: snap.beats,
             loopHandle: canChangeLength ? loopHandle : null,
+            videoSecs: videoSecs,
             onOffsetChanged: onOffsetChanged,
             onFling: onFling,
             onDragStart: onDragStart,
@@ -582,10 +596,6 @@ const double _trackPadding = 16;
 /// How many seconds a screen reader's step changes a loop that does not snap
 /// to the beat by.
 const double _loopNudgeSecs = 0.25;
-
-/// [VideoEditorConstants.maxDuration] expressed in seconds.
-double get _maxDurationSecs =>
-    VideoEditorConstants.maxDuration.inMilliseconds / 1000.0;
 
 /// Converts [seconds] of audio into a [Duration].
 Duration _secondsToDuration(double seconds) =>
@@ -780,6 +790,7 @@ class _AudioWaveformSelector extends StatelessWidget {
     required this.beat,
     required this.beats,
     required this.loopHandle,
+    required this.videoSecs,
     required this.onOffsetChanged,
     required this.onFling,
     required this.onDragStart,
@@ -798,7 +809,7 @@ class _AudioWaveformSelector extends StatelessWidget {
   final double? audioDuration;
 
   /// Seconds of audio the video plays at its longest: the sound's speed
-  /// times [VideoEditorConstants.maxDuration].
+  /// times the video's longest length.
   final double selectionSecs;
 
   /// Seconds of the sound the loop plays.
@@ -814,6 +825,8 @@ class _AudioWaveformSelector extends StatelessWidget {
   /// What the handle at the loop's end does, or `null` without a handle.
   final _LoopHandleCallbacks? loopHandle;
 
+  /// Seconds the video plays at its longest.
+  final double videoSecs;
   final ValueChanged<double> onOffsetChanged;
   final ValueChanged<double> onFling;
   final VoidCallback onDragStart;
@@ -835,7 +848,7 @@ class _AudioWaveformSelector extends StatelessWidget {
       trackWidth: screenWidth,
       audioDurationSecs: audioDurationSecs,
       selectionSecs: selectionSecs,
-      minWidth: _maxDurationSecs * VideoEditorConstants.editorFps,
+      minWidth: videoSecs * VideoEditorConstants.editorFps,
     );
     // The longest loop is centered; a shorter one keeps its start there.
     final selectionLeft = (screenWidth - selectionWidth) / 2;

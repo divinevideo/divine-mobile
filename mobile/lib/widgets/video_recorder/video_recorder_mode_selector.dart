@@ -244,10 +244,11 @@ class _VideoRecorderModeSelectorWheelState
     final l10n = context.l10n;
     final labels = [
       for (final mode in modes)
-        if (mode == VideoRecorderMode.together)
-          l10n.collabRoomCameraMode
-        else
-          mode.label,
+        switch (mode) {
+          VideoRecorderMode.together => l10n.collabRoomCameraMode,
+          VideoRecorderMode.sixtySeconds => l10n.videoRecorderSixtySecondsMode,
+          _ => mode.label,
+        },
     ];
     final textScaler = context.textScaler.clamp(maxScaleFactor: 1.3);
     final itemWidths = _itemWidths(labels, textScaler);

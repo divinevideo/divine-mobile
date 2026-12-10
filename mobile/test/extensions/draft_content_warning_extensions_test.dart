@@ -291,6 +291,35 @@ void main() {
         expect(measured.requiredContentWarnings, isEmpty);
       });
 
+      test('adds flashing lights for a flash a 60s recording shows past '
+          '6.3 s', () {
+        // The flash's blend starts at 6.8 s, inside the minute.
+        DivineVideoDraft lateFlash({Duration? maxOutputDuration}) =>
+            DivineVideoDraft.create(
+              clips: [
+                clip(
+                  'a',
+                  transition: flash,
+                ).copyWith(duration: const Duration(seconds: 7)),
+                clip('b').copyWith(duration: const Duration(seconds: 2)),
+              ],
+              title: '',
+              description: '',
+              hashtags: const {},
+              selectedApproach: 'native',
+              finalRenderedClip: clip('render'),
+              maxOutputDuration: maxOutputDuration,
+            );
+
+        expect(lateFlash().requiredContentWarnings, isEmpty);
+        expect(
+          lateFlash(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ).requiredContentWarnings,
+          {ContentLabel.flashingLights},
+        );
+      });
+
       group('beside a frames-only stop-motion clip', () {
         // On this timeline the flash at the end of the 6.5 s clip starts at
         // or past the 6.3 s loop point, so only the stop-motion rule warns

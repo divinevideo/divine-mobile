@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_editor/audio_timing/audio_timing_cubit.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/audio_event_speed.dart';
 import 'package:openvine/models/video_editor/sound_rhythm.dart';
 import 'package:openvine/services/video_editor/sound_rhythm_service.dart';
@@ -162,11 +163,13 @@ void main() {
     AudioTimingCubit buildCubit({
       AudioEvent? sound,
       ProVideoEditor? proVideoEditor,
+      Duration maxDuration = VideoEditorConstants.maxDuration,
     }) {
       return AudioTimingCubit(
         sound: sound ?? _createTestSound(),
         clipPlayer: mockClipPlayer,
         proVideoEditor: proVideoEditor ?? mockProVideoEditor,
+        maxDuration: maxDuration,
       );
     }
 
@@ -376,6 +379,20 @@ void main() {
           verify(() => mockClipPlayer.play()).called(1);
         },
       );
+    });
+
+    group('selectionSecs', () {
+      test('selects as much of the sound as the video plays', () {
+        final single = buildCubit();
+        final minute = buildCubit(
+          maxDuration: VideoEditorConstants.seriesMaxDuration,
+        );
+        addTearDown(single.close);
+        addTearDown(minute.close);
+
+        expect(single.selectionSecs, equals(6.3));
+        expect(minute.selectionSecs, equals(60));
+      });
     });
 
     group('playbackSpeed', () {

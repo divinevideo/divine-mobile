@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/constants/video_editor_timeline_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -59,6 +60,7 @@ class VideoEditorTimelineInteractiveBody extends StatelessWidget {
     required this.volumePreviewNotifier,
     required this.onVolumePreviewCancelled,
     this.tracksHeight = TimelineConstants.height,
+    this.maxOutputDuration = VideoEditorConstants.maxDuration,
     super.key,
   });
 
@@ -75,6 +77,9 @@ class VideoEditorTimelineInteractiveBody extends StatelessWidget {
   final bool isPinching;
   final bool isTrimming;
   final double halfScreen;
+
+  /// Where the export stops; see [VideoEditorTimelineBody.maxOutputDuration].
+  final Duration maxOutputDuration;
 
   /// The height of the tracks: [TimelineConstants.height], or more beside
   /// the preview of a wide window.
@@ -237,6 +242,7 @@ class VideoEditorTimelineInteractiveBody extends StatelessWidget {
                             onOverlayDragStarted: onOverlayDragStarted,
                             onOverlayDragEnded: onOverlayDragEnded,
                             playheadPosition: playheadPosition,
+                            maxOutputDuration: maxOutputDuration,
                           ),
                         ),
                       ),

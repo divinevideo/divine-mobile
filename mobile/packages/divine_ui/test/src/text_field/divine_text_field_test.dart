@@ -569,6 +569,50 @@ void main() {
         expect(find.text('Brief summary of the issue'), findsOneWidget);
       });
 
+      group('floatingLabelBehavior', () {
+        double hintOpacity(WidgetTester tester) => tester
+            .widget<AnimatedOpacity>(
+              find
+                  .ancestor(
+                    of: find.text('Summit day'),
+                    matching: find.byType(AnimatedOpacity),
+                  )
+                  .first,
+            )
+            .opacity;
+
+        Widget buildField({FloatingLabelBehavior? floatingLabelBehavior}) =>
+            MaterialApp(
+              theme: VineTheme.theme,
+              home: Scaffold(
+                body: DivineTextField(
+                  labelText: 'Title',
+                  hintText: 'Summit day',
+                  floatingLabelBehavior: floatingLabelBehavior,
+                ),
+              ),
+            );
+
+        testWidgets('hides the hint of an unfocused empty field by default', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildField());
+          await tester.pumpAndSettle();
+
+          expect(hintOpacity(tester), equals(0));
+        });
+
+        testWidgets('shows the hint without focus when the label always '
+            'floats', (tester) async {
+          await tester.pumpWidget(
+            buildField(floatingLabelBehavior: FloatingLabelBehavior.always),
+          );
+          await tester.pumpAndSettle();
+
+          expect(hintOpacity(tester), equals(1));
+        });
+      });
+
       testWidgets('lets a long helper wrap onto helperMaxLines', (
         tester,
       ) async {

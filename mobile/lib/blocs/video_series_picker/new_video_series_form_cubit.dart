@@ -7,8 +7,10 @@ import 'package:openvine/models/video_series_selection.dart';
 /// The New series form: the name and description typed so far.
 class NewVideoSeriesFormCubit
     extends Cubit<({String name, String description})> {
-  /// Creates the form with nothing typed.
-  NewVideoSeriesFormCubit() : super((name: '', description: ''));
+  /// Creates the form with [name] and [description] filled in, empty by
+  /// default.
+  NewVideoSeriesFormCubit({String name = '', String description = ''})
+    : super((name: name, description: description));
 
   void nameChanged(String name) =>
       emit((name: name, description: state.description));

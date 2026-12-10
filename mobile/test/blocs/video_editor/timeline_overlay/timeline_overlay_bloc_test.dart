@@ -902,6 +902,40 @@ void main() {
       );
 
       blocTest<TimelineOverlayBloc, TimelineOverlayState>(
+        'falls back to where a 60s recording stops, and lets a sound of '
+        'unknown length reach it',
+        build: TimelineOverlayBloc.new,
+        act: (bloc) => bloc.add(
+          TimelineOverlayItemsUpdate(
+            layers: const <Layer>[],
+            filters: const <FilterState>[],
+            audioTracks: [
+              _audioEvent(
+                id: 'sound-1',
+                start: Duration.zero,
+                end: Duration.zero,
+              ),
+            ],
+            totalVideoDuration: Duration.zero,
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+        ),
+        expect: () => [
+          isA<TimelineOverlayState>()
+              .having(
+                (s) => s.items.first.endTime,
+                'endTime',
+                VideoEditorConstants.seriesMaxDuration,
+              )
+              .having(
+                (s) => s.items.first.maxDuration,
+                'maxDuration',
+                VideoEditorConstants.seriesMaxDuration,
+              ),
+        ],
+      );
+
+      blocTest<TimelineOverlayBloc, TimelineOverlayState>(
         'keeps markers within reach when total is transiently zero',
         build: TimelineOverlayBloc.new,
         act: (bloc) => bloc.add(

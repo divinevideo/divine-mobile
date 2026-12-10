@@ -1,0 +1,287 @@
+import 'package:equatable/equatable.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
+
+/// Where one part of a 60s recording sits in the rendered video.
+///
+/// A 60s recording is posted as a series: one video per part, each at most
+/// [VideoEditorConstants.maxDuration] long, see [videoSeriesPartWindows].
+class VideoSeriesPartWindow extends Equatable {
+  /// Creates the window from [start] to [end] of the rendered video.
+  const VideoSeriesPartWindow({required this.start, required this.end});
+
+  /// Where the part starts in the rendered video.
+  final Duration start;
+
+  /// Where the part ends in the rendered video.
+  final Duration end;
+
+  /// How long the part plays.
+  Duration get duration => end - start;
+
+  /// The frame the part shows as its cover until the user picks one.
+  Duration get defaultCoverTimestamp {
+    final timestamp = start + VideoEditorConstants.defaultThumbnailExtractTime;
+    return timestamp < end ? timestamp : start;
+  }
+
+  /// [timestamp] moved inside this part, as a cover must be.
+  Duration clamp(Duration timestamp) {
+    if (timestamp < start) return start;
+    if (timestamp >= end) return end - const Duration(milliseconds: 1);
+    return timestamp;
+  }
+
+  @override
+  List<Object?> get props => [start, end];
+}
+
+/// Cuts a rendered video of [total] length into the parts it is posted as.
+///
+/// [cuts] are where the user cut the video, as positions in it. Without
+/// them the video is cut every [VideoEditorConstants.seriesPartDuration].
+/// Either way no part runs longer than [VideoEditorConstants.maxDuration] or
+/// shorter than [VideoEditorConstants.seriesMinPartDuration]:
+///
+/// - a cut outside the video, or too close to the start, the end or the cut
+///   before it, is dropped;
+/// - a stretch longer than one post is cut every
+///   [VideoEditorConstants.seriesPartDuration] after its start, its last
+///   part taking the rest;
+/// - a last sliver of such a stretch that would be too short shares the time
+///   of the part before it, half each.
+List<VideoSeriesPartWindow> videoSeriesPartWindows(
+  Duration total, {
+  List<Duration> cuts = const [],
+}) {
+  if (total <= Duration.zero) return const [];
+  final boundaries = [
+    Duration.zero,
+    ..._keptCuts(total, cuts),
+    total,
+  ];
+  return [
+    for (var i = 0; i + 1 < boundaries.length; i++)
+      ..._stretchWindows(boundaries[i], boundaries[i + 1]),
+  ];
+}
+
+/// Where the parts of a video of [total] length start, after the first:
+/// the cuts [videoSeriesPartWindows] makes from [cuts].
+List<Duration> videoSeriesCuts(
+  Duration total, {
+  List<Duration> cuts = const [],
+}) => [
+  for (final window in videoSeriesPartWindows(total, cuts: cuts).skip(1))
+    window.start,
+];
+
+/// [cuts] with cut [index] moved towards [position] in a video of [total]
+/// length.
+///
+/// The parts beside the cut stay between
+/// [VideoEditorConstants.seriesMinPartDuration] and
+/// [VideoEditorConstants.maxDuration]. A part that would grow longer than
+/// one post pushes the cuts beyond it along, as far as the parts at the end
+/// or the start of the video still fit; the cut stops there, and where the
+/// part it shortens would get too short.
+///
+/// [cuts] are the cuts as [videoSeriesCuts] returns them.
+List<Duration> videoSeriesCutsWithMoved(
+  List<Duration> cuts,
+  int index,
+  Duration position,
+  Duration total,
+) {
+  const min = VideoEditorConstants.seriesMinPartDuration;
+  const max = VideoEditorConstants.maxDuration;
+  final previous = index > 0 ? cuts[index - 1] : Duration.zero;
+  final next = index + 1 < cuts.length ? cuts[index + 1] : total;
+  // Every part after the cut at most one post long, or every part before.
+  final lowest = _later(previous + min, total - max * (cuts.length - index));
+  final highest = _earlier(next - min, max * (index + 1));
+  if (highest < lowest) return cuts;
+
+  final moved = [...cuts];
+  moved[index] = _wholeMilliseconds(
+    position < lowest
+        ? lowest
+        : position > highest
+        ? highest
+        : position,
+  );
+  for (var i = index + 1; i < moved.length; i++) {
+    moved[i] = _earlier(moved[i], moved[i - 1] + max);
+  }
+  for (var i = index - 1; i >= 0; i--) {
+    moved[i] = _later(moved[i], moved[i + 1] - max);
+  }
+  return moved;
+}
+
+/// [cuts] with a new cut at [position], or null when the part it falls in
+/// cannot be cut there: one side would be shorter than
+/// [VideoEditorConstants.seriesMinPartDuration].
+List<Duration>? videoSeriesCutsWithAdded(
+  List<Duration> cuts,
+  Duration position,
+  Duration total,
+) {
+  final cut = _wholeMilliseconds(position);
+  final previous = cuts.lastWhere((c) => c < cut, orElse: () => Duration.zero);
+  final next = cuts.firstWhere((c) => c > cut, orElse: () => total);
+  const min = VideoEditorConstants.seriesMinPartDuration;
+  if (cut - previous < min || next - cut < min) return null;
+  return [...cuts, cut]..sort();
+}
+
+/// [cuts] without cut [index], or null when the joined part would run
+/// longer than one post.
+List<Duration>? videoSeriesCutsWithRemoved(
+  List<Duration> cuts,
+  int index,
+  Duration total,
+) {
+  final previous = index > 0 ? cuts[index - 1] : Duration.zero;
+  final next = index + 1 < cuts.length ? cuts[index + 1] : total;
+  if (next - previous > VideoEditorConstants.maxDuration) return null;
+  return [...cuts]..removeAt(index);
+}
+
+/// The index of the cut in [cuts] within [tolerance] of [position], or null.
+int? videoSeriesCutIndexAt(
+  List<Duration> cuts,
+  Duration position, {
+  Duration tolerance = const Duration(milliseconds: 100),
+}) {
+  for (var i = 0; i < cuts.length; i++) {
+    if ((cuts[i] - position).abs() <= tolerance) return i;
+  }
+  return null;
+}
+
+/// The cuts of [cuts] that [videoSeriesPartWindows] keeps, in order.
+List<Duration> _keptCuts(Duration total, List<Duration> cuts) {
+  const min = VideoEditorConstants.seriesMinPartDuration;
+  final kept = <Duration>[];
+  for (final cut in [...cuts]..sort()) {
+    final previous = kept.isEmpty ? Duration.zero : kept.last;
+    if (cut - previous < min || total - cut < min) continue;
+    kept.add(cut);
+  }
+  return kept;
+}
+
+/// The parts of the stretch from [start] to [end] between two cuts.
+List<VideoSeriesPartWindow> _stretchWindows(Duration start, Duration end) {
+  const max = VideoEditorConstants.maxDuration;
+  const step = VideoEditorConstants.seriesPartDuration;
+  const min = VideoEditorConstants.seriesMinPartDuration;
+  final windows = <VideoSeriesPartWindow>[];
+  var partStart = start;
+  while (end - partStart > max) {
+    final rest = end - partStart;
+    if (rest - step < min) {
+      // The last part would be a sliver: the two share the time instead.
+      final half = _wholeMilliseconds(rest ~/ 2);
+      windows.add(
+        VideoSeriesPartWindow(start: partStart, end: partStart + half),
+      );
+      partStart += half;
+      break;
+    }
+    windows.add(
+      VideoSeriesPartWindow(start: partStart, end: partStart + step),
+    );
+    partStart += step;
+  }
+  windows.add(VideoSeriesPartWindow(start: partStart, end: end));
+  return windows;
+}
+
+Duration _wholeMilliseconds(Duration duration) =>
+    Duration(milliseconds: duration.inMilliseconds);
+
+Duration _later(Duration a, Duration b) => a > b ? a : b;
+
+Duration _earlier(Duration a, Duration b) => a < b ? a : b;
+
+/// What the user wrote and picked for one part of a series.
+///
+/// The first part is the post itself, so its title, description and cover
+/// live on the editor state like any post's. Only later parts carry one of
+/// these, and an empty title or description falls back to the first part's.
+class VideoSeriesPartDetails extends Equatable {
+  /// Creates the details of a part.
+  const VideoSeriesPartDetails({
+    this.title = '',
+    this.description = '',
+    this.coverTimestamp,
+  });
+
+  /// Reads details written by [toJson].
+  factory VideoSeriesPartDetails.fromJson(Map<String, dynamic> json) {
+    final coverMs = json['coverTimestampMs'];
+    return VideoSeriesPartDetails(
+      title: json['title'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      coverTimestamp: coverMs is int ? Duration(milliseconds: coverMs) : null,
+    );
+  }
+
+  /// The part's own title, or empty to use the first part's.
+  final String title;
+
+  /// The part's own description, or empty to use the first part's.
+  final String description;
+
+  /// The picked cover, as a position in the whole rendered video. Null shows
+  /// the part's [VideoSeriesPartWindow.defaultCoverTimestamp].
+  final Duration? coverTimestamp;
+
+  /// Whether the user has set nothing for this part.
+  bool get isEmpty =>
+      title.isEmpty && description.isEmpty && coverTimestamp == null;
+
+  /// Returns a copy with the given fields replaced.
+  VideoSeriesPartDetails copyWith({
+    String? title,
+    String? description,
+    Duration? coverTimestamp,
+  }) => VideoSeriesPartDetails(
+    title: title ?? this.title,
+    description: description ?? this.description,
+    coverTimestamp: coverTimestamp ?? this.coverTimestamp,
+  );
+
+  /// The details as stored in a draft.
+  Map<String, dynamic> toJson() => {
+    if (title.isNotEmpty) 'title': title,
+    if (description.isNotEmpty) 'description': description,
+    if (coverTimestamp != null)
+      'coverTimestampMs': coverTimestamp!.inMilliseconds,
+  };
+
+  @override
+  List<Object?> get props => [title, description, coverTimestamp];
+}
+
+/// Reads the per-part details a draft stores, keyed by part index.
+///
+/// Entries without a valid index after the first part are dropped.
+Map<int, VideoSeriesPartDetails> videoSeriesPartsFromJson(Object? json) {
+  if (json is! List) return const {};
+  return {
+    for (final entry in json)
+      if (entry is Map<String, dynamic>)
+        if (entry['index'] case final int index when index > 0)
+          index: VideoSeriesPartDetails.fromJson(entry),
+  };
+}
+
+/// The per-part details as a draft stores them, empty parts left out.
+List<Map<String, dynamic>> videoSeriesPartsToJson(
+  Map<int, VideoSeriesPartDetails> parts,
+) => [
+  for (final MapEntry(key: index, value: details) in parts.entries)
+    if (!details.isEmpty) {'index': index, ...details.toJson()},
+];

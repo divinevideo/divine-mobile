@@ -56,6 +56,36 @@ void main() {
       });
     });
 
+    group('seriesCuts', () {
+      StateManager managerWith(Map<String, dynamic> meta) =>
+          StateManager(onStateHistoryChange: null, activeBackgroundImage: null)
+            ..stateHistory = [EditorStateHistory(meta: meta)];
+
+      test('reads the cuts of the current entry in order', () {
+        final manager = managerWith(const {
+          VideoEditorConstants.seriesCutsStateHistoryKey: [9000, 4000],
+        });
+
+        expect(manager.seriesCuts, const [
+          Duration(seconds: 4),
+          Duration(seconds: 9),
+        ]);
+      });
+
+      test('is null for an entry from before the first cut edit', () {
+        expect(managerWith(const {}).seriesCuts, isNull);
+      });
+
+      test('is empty for an entry where every cut was removed', () {
+        expect(
+          managerWith(const {
+            VideoEditorConstants.seriesCutsStateHistoryKey: <int>[],
+          }).seriesCuts,
+          isEmpty,
+        );
+      });
+    });
+
     group('adoptCapturedChromaKeyBakes', () {
       test('keys the raw take in every entry without adding one', () {
         final take = _clip('take').copyWith(captureChromaKey: _key);

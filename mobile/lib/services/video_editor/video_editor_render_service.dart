@@ -31,7 +31,6 @@ import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/clip_mask_render.dart';
 import 'package:openvine/services/video_editor/clip_normalization_models.dart';
 import 'package:openvine/services/video_editor/clip_normalization_render.dart';
-import 'package:openvine/services/video_editor/detached_clip_composite.dart';
 import 'package:openvine/services/video_editor/detached_clip_render_pass.dart';
 import 'package:openvine/services/video_editor/effect_mask_render.dart';
 import 'package:openvine/services/video_editor/image_layer_sequence.dart';
@@ -47,10 +46,10 @@ import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
+import 'package:openvine/services/video_editor/video_render_sources.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:openvine/utils/baked_flashing_effects.dart';
-import 'package:openvine/utils/path_resolver.dart';
 import 'package:openvine/utils/sticker_emoji_font.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -186,7 +185,8 @@ class VideoEditorRenderService {
   /// - The proofManifestJson (or null if ProofMode unavailable)
   ///
   /// The cover is taken from the rendered video at [coverTimestamp], or at
-  /// the default moment when none is given.
+  /// the default moment when none is given. The output stops at
+  /// [maxOutputDuration], one video's longest or a 60s recording's minute.
   ///
   /// [recorder] receives how long each step took and what came out, for the
   /// `video_generation` trace. The test override does not report to it.
@@ -205,6 +205,7 @@ class VideoEditorRenderService {
     String? taskId,
     Duration? coverTimestamp,
     VideoGenerationRecorder? recorder,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
     final render = _renderVideoToClip(
       clips: clips,
@@ -213,6 +214,7 @@ class VideoEditorRenderService {
       taskId: taskId,
       coverTimestamp: coverTimestamp,
       recorder: recorder,
+      maxOutputDuration: maxOutputDuration,
     );
     final effectiveTaskId = taskId ?? (clips.isEmpty ? null : clips.first.id);
 
@@ -234,6 +236,7 @@ class VideoEditorRenderService {
     String? taskId,
     Duration? coverTimestamp,
     VideoGenerationRecorder? recorder,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) async {
     if (renderVideoToClipOverride != null) {
       return renderVideoToClipOverride!(
@@ -304,6 +307,7 @@ class VideoEditorRenderService {
           usePersistentStorage: true,
           parameters: parameters,
           taskId: effectiveTaskId,
+          maxOutputDuration: maxOutputDuration,
           reportEveryFailure: true,
         ),
       );
@@ -390,7 +394,10 @@ class VideoEditorRenderService {
                   parameters?.capturedLayers.map((item) => item.layer) ??
                   const [],
             ) ||
-            showsFlashTransition(renderClips),
+            showsFlashTransition(
+              renderClips,
+              maxOutputDuration: maxOutputDuration,
+            ),
         stickerRegions: stickerRegionsFor(
           capturedLayers: parameters?.capturedLayers ?? const [],
           bodySize: parameters?.bodySize,
@@ -446,7 +453,7 @@ class VideoEditorRenderService {
     Map<String, dynamic> editorStateHistory = const {},
     VoidCallback? onRecordingsSigned,
   }) async {
-    final (:layerClips, :otherSources) = await _renderInputs(parameters);
+    final (:layerClips, :otherSources) = await videoRenderInputs(parameters);
     return NativeProofModeService.proofEdit(
       output,
       clips: clips,
@@ -464,33 +471,11 @@ class VideoEditorRenderService {
     required List<DivineVideoClip> clips,
     CompleteParameters? parameters,
   }) async {
-    final (:layerClips, :otherSources) = await _renderInputs(parameters);
+    final (:layerClips, :otherSources) = await videoRenderInputs(parameters);
     return NativeProofModeService.editSources(
       clips: clips,
       layerClips: layerClips,
       otherSources: otherSources,
-    );
-  }
-
-  /// The clips detached onto the canvas by [parameters], and the images and
-  /// sounds that go in besides: their chroma-key backdrops and sound tracks.
-  static Future<
-    ({List<DivineVideoClip> layerClips, List<C2paEditSource> otherSources})
-  >
-  _renderInputs(CompleteParameters? parameters) async {
-    final layers = parameters?.capturedLayers ?? const [];
-    final detached = layers.isEmpty
-        ? const <DetachedClipExportLayer>[]
-        : partitionDetachedClipLayers(
-            layers,
-            await getDocumentsPath(),
-          ).detached;
-    return (
-      layerClips: [for (final layer in detached) layer.clip],
-      otherSources: [
-        for (final layer in detached) ...?layer.chromaKey?.backdropSources,
-        ...renderAudioSources(parameters?.audioTracks ?? const []),
-      ],
     );
   }
 
@@ -915,7 +900,10 @@ class VideoEditorRenderService {
     // [maxOutputDuration]. Audio windows are clamped to it below so a short
     // stop-motion export muxed with a full-length song can't produce an mp4
     // whose audio outlives its video (which freezes the last frame on iOS).
-    final timelineMap = TransitionTimelineMap.fromClips(clips);
+    final timelineMap = TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: maxOutputDuration ?? VideoEditorConstants.maxDuration,
+    );
     final videoContentDuration =
         maxOutputDuration != null &&
             maxOutputDuration < timelineMap.outputDuration
