@@ -159,6 +159,9 @@ const double _videoCardRadius = 16;
 /// it rather than lightens it, so the text keeps the 4.5:1 bar there too.
 const Color _sentBubbleInk = VineTheme.whiteText;
 
+/// The time on a sent bubble: Figma's `fg/on-surface-muted`, white at 55%.
+final Color _sentBubbleTimeInk = _sentBubbleInk.withValues(alpha: 0x8C / 0xFF);
+
 /// A wash over the sent fill for a chip or quote, darker so white text on it
 /// stays readable.
 final Color _sentFillWash = VineTheme.onPrimary.withValues(alpha: 0.25);
@@ -601,7 +604,7 @@ class _MessageBubbleState extends State<MessageBubble> {
                                     color: hasMediaCard || hasSticker
                                         ? context.vineColors.secondaryText
                                         : isSent
-                                        ? _sentBubbleInk
+                                        ? _sentBubbleTimeInk
                                         : context.vineColors.onSurfaceMuted,
                                   ),
                                 ),

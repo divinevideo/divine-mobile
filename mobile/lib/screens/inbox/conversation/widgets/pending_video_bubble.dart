@@ -70,6 +70,29 @@ class _PendingVideoBubbleState extends State<PendingVideoBubble>
   /// [PendingVideoBubble.onRemove] was called.
   bool _removed = false;
 
+  /// The frame of the sent message's card decoded ahead, so that card shows
+  /// it from the moment it takes this bubble's place.
+  String? _decodedFrame;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _decodeSentFrame();
+  }
+
+  @override
+  void didUpdateWidget(PendingVideoBubble oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _decodeSentFrame();
+  }
+
+  void _decodeSentFrame() {
+    final path = widget.entry.sentFramePath;
+    if (path == null || path == _decodedFrame) return;
+    _decodedFrame = path;
+    unawaited(precacheImage(encryptedVideoFrameImage(context, path), context));
+  }
+
   void _remove() {
     if (_removing) return;
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -332,9 +355,10 @@ class _PendingCard extends StatelessWidget {
   }
 }
 
-/// The clip's thumbnail, else the frame this device read from the video,
-/// else a draft's cover, else a neutral card with a play icon: the picture
-/// the field showed for it first, so what flew up stays on screen.
+/// The clip's thumbnail, else the frame this device read from the video or a
+/// draft's cover image, else a draft's cover blurhash, else a neutral card
+/// with a play icon: the picture the field showed for it first, so what flew
+/// up stays on screen.
 class _PendingPreview extends StatelessWidget {
   const _PendingPreview({required this.entry});
 
@@ -438,38 +462,32 @@ class _FailedActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    // The buttons share the card's width; a long label wraps to a second
-    // line rather than getting cut.
-    return Row(
+    // The choices stack, each as wide as the card; a long label wraps to a
+    // second line rather than getting cut.
+    return Column(
       spacing: 8,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (canRetry)
-          Expanded(
-            child: DivineButton(
-              label: l10n.commonRetry,
-              size: DivineButtonSize.small,
-              maxLines: 2,
-              onPressed: onRetry,
-            ),
-          ),
-        if (canSendAnyway)
-          Expanded(
-            child: DivineButton(
-              label: l10n.dmClipSendAnyway,
-              size: DivineButtonSize.small,
-              maxLines: 2,
-              onPressed: onSendAnyway,
-            ),
-          ),
-        Expanded(
-          child: DivineButton(
-            label: l10n.dmPendingVideoRemove,
-            type: DivineButtonType.secondary,
+          DivineButton(
+            label: l10n.commonRetry,
             size: DivineButtonSize.small,
             maxLines: 2,
-            onPressed: onRemove,
+            onPressed: onRetry,
           ),
+        if (canSendAnyway)
+          DivineButton(
+            label: l10n.dmClipSendAnyway,
+            size: DivineButtonSize.small,
+            maxLines: 2,
+            onPressed: onSendAnyway,
+          ),
+        DivineButton(
+          label: l10n.dmPendingVideoRemove,
+          type: DivineButtonType.secondary,
+          size: DivineButtonSize.small,
+          maxLines: 2,
+          onPressed: onRemove,
         ),
       ],
     );

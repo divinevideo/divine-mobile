@@ -36,10 +36,11 @@ abstract final class DmSendFlightKeys {
 /// for the same key stays hidden while the picture flies to it, then fades
 /// in. A launch without a picture marks a message's row instead, which opens
 /// up from the bottom and fades in as it shows.
-/// A picture whose bubble does not show up in time, such as one scrolled out
-/// of view, fades where it waits. Pictures are seen only within the
-/// [DmSendFlightBounds] below, when there is one. Nothing flies under reduced
-/// motion.
+/// Every launch also ticks [DmSendFlightScopeState.sends], so the thread can
+/// go back to its newest message, where the bubbles show up. A picture whose
+/// bubble does not show up in time fades where it waits. Pictures are seen
+/// only within the [DmSendFlightBounds] below, when there is one. Nothing
+/// flies under reduced motion.
 class DmSendFlightScope extends StatefulWidget {
   const DmSendFlightScope({required this.child, super.key});
 
@@ -70,6 +71,11 @@ class DmSendFlightScopeState extends State<DmSendFlightScope>
   final List<_Flight> _flights = [];
   final List<_EarlyArrival> _earlyArrivals = [];
   _DmSendFlightBoundsState? _bounds;
+  final ValueNotifier<int> _sends = ValueNotifier(0);
+
+  /// Notifies on every [launch], under reduced motion too, as something is
+  /// sent.
+  Listenable get sends => _sends;
 
   /// Starts [picture] flying from [from], in global coordinates, to the next
   /// target that shows up for [key]. [fromRadius] is the corner radius the
@@ -81,7 +87,9 @@ class DmSendFlightScopeState extends State<DmSendFlightScope>
     Widget? picture,
     double fromRadius = 0,
   }) {
-    if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
+    if (!mounted) return;
+    _sends.value++;
+    if (MediaQuery.disableAnimationsOf(context)) return;
     final flight = _Flight(
       key: key,
       from: from,
@@ -205,6 +213,7 @@ class DmSendFlightScopeState extends State<DmSendFlightScope>
     for (final early in _earlyArrivals) {
       early.timer.cancel();
     }
+    _sends.dispose();
     super.dispose();
   }
 

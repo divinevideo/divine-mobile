@@ -27,6 +27,7 @@ OutgoingVideoDm _entry({
   DivineVideoClip? clip,
   Uint8List? frame,
   DateTime? stalledAt,
+  String? sentFramePath,
 }) => OutgoingVideoDm(
   id: 'entry',
   conversationId: 'conversation',
@@ -42,6 +43,7 @@ OutgoingVideoDm _entry({
   draftBlurhash: draftBlurhash,
   clip: clip,
   stalledAt: stalledAt,
+  sentFramePath: sentFramePath,
 );
 
 Widget _host(
@@ -577,7 +579,7 @@ void main() {
         expect(find.text(l10n.dmClipSendAnyway), findsNothing);
       });
 
-      testWidgets('lays the choices across the card, equally wide', (
+      testWidgets('stacks the choices, each as wide as the card', (
         tester,
       ) async {
         await tester.pumpWidget(_host(unverified));
@@ -600,9 +602,11 @@ void main() {
               .first,
         );
 
-        expect(sendAnyway.width, moreOrLessEquals(remove.width));
-        expect(sendAnyway.left, moreOrLessEquals(card.left));
-        expect(remove.right, moreOrLessEquals(card.right));
+        expect(sendAnyway.bottom, lessThan(remove.top));
+        for (final button in [sendAnyway, remove]) {
+          expect(button.left, moreOrLessEquals(card.left));
+          expect(button.right, moreOrLessEquals(card.right));
+        }
       });
 
       testWidgets('shows them at once when motion is reduced', (tester) async {
@@ -842,6 +846,31 @@ void main() {
           findsNothing,
         );
         handle.dispose();
+      });
+    });
+    group('once its message is built', () {
+      tearDown(
+        () => PaintingBinding.instance.imageCache
+          ..clear()
+          ..clearLiveImages(),
+      );
+
+      testWidgets("decodes the frame of its message's card ahead of it", (
+        tester,
+      ) async {
+        const path = '/kept/message.preview.jpg';
+        await tester.pumpWidget(_host(_entry(sentFramePath: path)));
+
+        final context = tester.element(find.byType(PendingVideoBubble));
+        final key = await encryptedVideoFrameImage(
+          context,
+          path,
+        ).obtainKey(createLocalImageConfiguration(context));
+
+        expect(
+          PaintingBinding.instance.imageCache.statusForKey(key).untracked,
+          isFalse,
+        );
       });
     });
   });

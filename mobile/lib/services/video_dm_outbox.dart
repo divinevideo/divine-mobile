@@ -125,6 +125,12 @@ class VideoDmOutbox {
   /// to the incoming account's send service. A job that finds the account
   /// gone ends failed and sends nothing. Without it the check is skipped.
   ///
+  /// [keepSentPreview] is handed a sent video's card frame under the id of
+  /// its message as soon as both are known, before the message is stored, so
+  /// the message's card shows that frame from the start. It returns where the
+  /// frame is kept, which the entry then carries as its
+  /// [OutgoingVideoDm.sentFramePath].
+  ///
   /// [reporter] receives the programming errors the outbox's work throws: a
   /// send, a clip check, a frame read or the worker. It defaults to the
   /// app-wide [detachedFailureReporter], read when each error is reported.
@@ -137,6 +143,8 @@ class VideoDmOutbox {
     Future<void> Function(List<DivineVideoClip> clips)? signOwnRecordings,
     ArchivedVineCheck? isArchivedVine,
     bool Function()? isAccountCurrent,
+    Future<String?> Function(String messageId, Uint8List frame)?
+    keepSentPreview,
     CrashReporter? reporter,
     Future<void> Function(DmVideoSendCancellation)? waitUntilReady,
     Duration uploadInactivityTimeout = videoDmUploadInactivityTimeout,
@@ -150,6 +158,7 @@ class VideoDmOutbox {
        _signOwnRecordings = signOwnRecordings,
        _isArchivedVine = isArchivedVine,
        _isAccountCurrent = isAccountCurrent,
+       _keepSentPreview = keepSentPreview,
        _reporter = reporter,
        _waitUntilReady = waitUntilReady,
        _uploadInactivityTimeout = uploadInactivityTimeout,
@@ -166,6 +175,8 @@ class VideoDmOutbox {
   final Future<void> Function(List<DivineVideoClip> clips)? _signOwnRecordings;
   final ArchivedVineCheck? _isArchivedVine;
   final bool Function()? _isAccountCurrent;
+  final Future<String?> Function(String messageId, Uint8List frame)?
+  _keepSentPreview;
   final CrashReporter? _reporter;
   final Future<void> Function(DmVideoSendCancellation)? _waitUntilReady;
   final Duration _uploadInactivityTimeout;
@@ -275,13 +286,16 @@ class VideoDmOutbox {
   /// Queues an editable project and owns its temporary file from here on.
   ///
   /// [title] and [blurhash] travel in the rumor so the chat card can name the
-  /// draft and show its cover before anyone downloads it.
+  /// draft and show its cover before anyone downloads it. [coverPath], the
+  /// draft's cover image, stays on this device: it is the entry's
+  /// [OutgoingVideoDm.frame], and the sender's own card shows it.
   void sendDraft({
     required String conversationId,
     required String recipientPubkey,
     required File file,
     String? title,
     String? blurhash,
+    String? coverPath,
   }) => _sendFile(
     conversationId: conversationId,
     recipientPubkey: recipientPubkey,
@@ -289,6 +303,7 @@ class VideoDmOutbox {
     isDraft: true,
     draftTitle: title,
     draftBlurhash: blurhash,
+    coverPath: coverPath,
   );
 
   void _sendFile({
@@ -298,6 +313,7 @@ class VideoDmOutbox {
     required bool isDraft,
     String? draftTitle,
     String? draftBlurhash,
+    String? coverPath,
   }) {
     if (_disposed) {
       if (isDraft) _deleteOwnedVideo(file);
@@ -316,7 +332,11 @@ class VideoDmOutbox {
     if (isDraft) _ownedVideos[entry.id] = file;
     _entries.add([..._entries.value, entry]);
     _queue.add(_VideoJob(entry.id));
-    if (!isDraft) _readFrameFor(entry.id, file);
+    if (!isDraft) {
+      _readFrameFor(entry.id, file);
+    } else if (coverPath != null) {
+      _readCoverFor(entry.id, File(coverPath));
+    }
     _startWorker();
   }
 
@@ -497,8 +517,49 @@ class VideoDmOutbox {
 
   Future<void> _attachFrame(String id, File file) async {
     final frame = await _readFrame(file);
-    if (frame == null) return;
+    if (frame != null) _setFrame(id, frame);
+  }
+
+  void _readCoverFor(String id, File cover) => runDetached(
+    () async {
+      try {
+        _setFrame(id, await cover.readAsBytes());
+      } on FileSystemException {
+        // Intentional no-op: without its cover the card shows the blurhash.
+      }
+    }(),
+    'read a draft DM cover',
+    logName: _logName,
+    category: LogCategory.video,
+    reporter: _reporter,
+  );
+
+  void _setFrame(String id, Uint8List frame) {
     _update(id, (entry) => entry.copyWith(frame: () => frame));
+    _keepSentFrameOf(id);
+  }
+
+  /// Hands entry [id]'s card frame to [_keepSentPreview] under the id of its
+  /// message, once both are known.
+  void _keepSentFrameOf(String id) {
+    final keep = _keepSentPreview;
+    final entry = _entry(id);
+    final frame = entry?.frame;
+    final rumor = _uploads[id]?.rumor;
+    if (keep == null || entry == null) return;
+    if (frame == null || rumor == null) return;
+    runDetached(
+      () async {
+        final path = await keep(rumor.id, frame);
+        if (path != null) {
+          _update(id, (e) => e.copyWith(sentFramePath: () => path));
+        }
+      }(),
+      'keep a sent video DM card frame',
+      logName: _logName,
+      category: LogCategory.video,
+      reporter: _reporter,
+    );
   }
 
   void _startWorker() {
@@ -873,6 +934,10 @@ class VideoDmOutbox {
               rumorCreatedAt: rumor.createdAt,
               rumor: rumor,
             );
+            // Known before the row is stored, so the row takes this entry's
+            // place the moment it shows.
+            _update(id, (e) => e.copyWith(rumorEventId: () => rumor.id));
+            _keepSentFrameOf(id);
           },
           onRumorCreatedAt: (createdAt) {
             final current = _uploads[id];

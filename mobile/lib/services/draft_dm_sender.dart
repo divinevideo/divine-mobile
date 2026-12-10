@@ -122,6 +122,7 @@ class DraftDmSender {
         file: bundle,
         title: draft.title,
         blurhash: blurhash,
+        coverPath: draft.coverThumbnailPath,
       );
       bundle = null;
       return DraftDmSendOutcome.queued;

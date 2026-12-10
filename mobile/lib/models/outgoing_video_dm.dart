@@ -83,6 +83,7 @@ class OutgoingVideoDm extends Equatable {
     this.uploadProgress,
     this.failure,
     this.rumorEventId,
+    this.sentFramePath,
     this.isDraft = false,
     this.draftTitle,
     this.draftBlurhash,
@@ -125,8 +126,13 @@ class OutgoingVideoDm extends Equatable {
   /// Why the send failed; set only when [phase] is failed.
   final OutgoingVideoDmFailure? failure;
 
-  /// The id of the sent message's row; set when [phase] is sent.
+  /// The id of the sent message's row, set once its message is built. The
+  /// row exists once [phase] is sent, and can show a moment before.
   final String? rumorEventId;
+
+  /// Where this device keeps the frame its message's card shows, once the
+  /// message is built; null for a draft, or when no frame could be read.
+  final String? sentFramePath;
 
   /// Whether the file is an editable video project.
   final bool isDraft;
@@ -159,6 +165,7 @@ class OutgoingVideoDm extends Equatable {
     double? Function()? uploadProgress,
     OutgoingVideoDmFailure? Function()? failure,
     String? Function()? rumorEventId,
+    String? Function()? sentFramePath,
     DateTime? Function()? stalledAt,
   }) => OutgoingVideoDm(
     id: id,
@@ -176,6 +183,7 @@ class OutgoingVideoDm extends Equatable {
         : this.uploadProgress,
     failure: failure != null ? failure() : this.failure,
     rumorEventId: rumorEventId != null ? rumorEventId() : this.rumorEventId,
+    sentFramePath: sentFramePath != null ? sentFramePath() : this.sentFramePath,
     isDraft: isDraft,
     draftTitle: draftTitle,
     draftBlurhash: draftBlurhash,
@@ -196,6 +204,7 @@ class OutgoingVideoDm extends Equatable {
     uploadProgress,
     failure,
     rumorEventId,
+    sentFramePath,
     isDraft,
     draftTitle,
     draftBlurhash,

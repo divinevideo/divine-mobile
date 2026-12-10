@@ -20,6 +20,7 @@ import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/editable_draft_card.dart';
 import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
+import 'package:openvine/services/dm_video_store.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/draft_transfer_service.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
@@ -44,6 +45,8 @@ class _MockBlocklist extends Mock implements ContentBlocklistRepository {}
 class _MockDecryptor extends Mock implements DmVideoDecryptor {}
 
 class _MockTransfer extends Mock implements DraftTransferService {}
+
+class _MockStore extends Mock implements DmVideoStore {}
 
 class _Publisher extends VideoPublishNotifier {
   @override
@@ -98,8 +101,12 @@ void main() {
         WidgetTester tester,
         DmMessage message, {
         bool showPreview = true,
+        DmVideoStore? store,
       }) => tester.pumpWidget(
         testMaterialApp(
+          additionalOverrides: [
+            if (store != null) dmVideoStoreProvider.overrideWithValue(store),
+          ],
           home: Scaffold(
             body: EditableDraftCard(
               message: message,
@@ -108,6 +115,30 @@ void main() {
             ),
           ),
         ),
+      );
+
+      testWidgets(
+        'the cover itself over its blurhash on the device that sent it',
+        (tester) async {
+          final draft = sharedDraft(title: 'Beach cut', cover: blurhash);
+          final store = _MockStore();
+          when(
+            () => store.knownPreviewPathFor(draft),
+          ).thenReturn('/kept/cover.preview.jpg');
+
+          await pumpCard(tester, draft, store: store);
+
+          final image = tester.widget<Image>(find.byType(Image));
+          expect(
+            (image.image as ResizeImage).imageProvider,
+            isA<FileImage>().having(
+              (provider) => provider.file.path,
+              'path',
+              '/kept/cover.preview.jpg',
+            ),
+          );
+          expect(find.byType(BlurhashDisplay), findsOneWidget);
+        },
       );
 
       testWidgets("the draft's title and cover", (tester) async {

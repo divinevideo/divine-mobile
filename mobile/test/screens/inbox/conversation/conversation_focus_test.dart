@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/notifications/routing/dm_message_visibility.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/conversation_focus_list.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/message_bubble.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 
@@ -122,6 +123,75 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Open room'), findsOneWidget);
+    });
+
+    group('after a send', () {
+      final scopeKey = GlobalKey<DmSendFlightScopeState>();
+      final ids = List.generate(60, (i) => 'message-$i');
+
+      Future<void> pumpThread(WidgetTester tester, {String? messageId}) =>
+          tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: MediaQuery(
+                data: const MediaQueryData(size: Size(800, 600)),
+                child: DmSendFlightScope(
+                  key: scopeKey,
+                  child: Scaffold(
+                    body: ConversationFocusList(
+                      messageId: messageId,
+                      itemCount: ids.length,
+                      findChildIndexCallback: (key) {
+                        final index = ids.indexOf(
+                          (key as ValueKey<String>).value,
+                        );
+                        return index == -1 ? null : index;
+                      },
+                      onUnavailable: () {},
+                      highlightColor: Colors.amber,
+                      itemBuilder: (_, i) => SizedBox(
+                        key: ValueKey(ids[i]),
+                        height: 50,
+                        child: Text(ids[i]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+      ScrollPosition positionOf(WidgetTester tester) =>
+          tester.state<ScrollableState>(find.byType(Scrollable)).position;
+
+      void send() =>
+          scopeKey.currentState!.launch(key: DmSendFlightKeys.message('hi'));
+
+      testWidgets('jumps back to the newest message at once', (tester) async {
+        await pumpThread(tester);
+        positionOf(tester).jumpTo(300);
+        await tester.pump();
+
+        send();
+        await tester.pump();
+
+        expect(positionOf(tester).pixels, equals(0));
+        expect(find.text('message-0').hitTestable(), findsOneWidget);
+      });
+
+      testWidgets('lets go of a focused message for the newest one', (
+        tester,
+      ) async {
+        await pumpThread(tester, messageId: 'message-40');
+        expect(find.text('message-0').hitTestable(), findsNothing);
+
+        send();
+        await tester.pump();
+
+        expect(find.byKey(ConversationFocusList.highlightKey), findsNothing);
+        expect(find.text('message-0').hitTestable(), findsOneWidget);
+      });
     });
   });
 }

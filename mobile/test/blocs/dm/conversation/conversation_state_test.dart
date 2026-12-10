@@ -126,6 +126,23 @@ void main() {
         expect(after.displayedVideoSends, isEmpty);
       });
 
+      test('hides an entry still publishing once its row is persisted', () {
+        final publishing = _videoSend(
+          id: 'video-publishing',
+          requestedAt: DateTime.utc(2026, 11, 13, 10),
+          phase: OutgoingVideoDmPhase.publishing,
+          rumorEventId: rowId,
+        );
+        final before = ConversationState(pendingVideoSends: [publishing]);
+        final after = ConversationState(
+          messages: [_message(id: rowId)],
+          pendingVideoSends: [publishing],
+        );
+
+        expect(before.displayedVideoSends, equals([publishing]));
+        expect(after.displayedVideoSends, isEmpty);
+      });
+
       test('keeps an unsent entry whose id happens to match no row', () {
         final uploading = _videoSend(
           id: 'video-uploading',

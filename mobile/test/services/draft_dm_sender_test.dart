@@ -124,6 +124,24 @@ void main() {
         expect(output.existsSync(), isTrue);
       });
 
+      test("hands the outbox the draft's cover image for this device's "
+          'card', () async {
+        draft = draft!.copyWith(customThumbnailPath: '/drafts/cover.jpg');
+
+        await draftSender.send(_draftId);
+
+        verify(
+          () => outbox.sendDraft(
+            conversationId: conversationId,
+            recipientPubkey: recipient,
+            file: output,
+            title: 'Feedback draft',
+            blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+            coverPath: '/drafts/cover.jpg',
+          ),
+        ).called(1);
+      });
+
       test('still sends when the cover cannot be read', () async {
         coverBlurhash = null;
 

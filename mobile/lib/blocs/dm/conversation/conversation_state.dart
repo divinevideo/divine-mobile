@@ -180,19 +180,17 @@ class ConversationState extends Equatable {
   /// a request time, so among equal times the later request sits lower: the
   /// batch reads top to bottom in the order it was picked.
   ///
-  /// A sent entry is dropped once its row is in [messages]: from then on the
-  /// row is the bubble. Until the row arrives the entry keeps the slot, so
-  /// the handoff never leaves the video off screen. The row can land while the
-  /// entry is still publishing, since its commit comes before the send
-  /// returns; both then show until the outbox marks the entry sent.
+  /// An entry is dropped once its row is in [messages]: from then on the row
+  /// is the bubble. Until the row arrives the entry keeps the slot, so the
+  /// handoff never leaves the video off screen. The row can land a moment
+  /// before the outbox marks the entry sent; it takes the entry's place then
+  /// too, so the video never shows twice.
   List<OutgoingVideoDm> get displayedVideoSends {
     if (pendingVideoSends.isEmpty) return const [];
     final messageIds = {for (final message in messages) message.id};
     final displayed = [
       for (final entry in pendingVideoSends.reversed)
-        if (entry.phase != OutgoingVideoDmPhase.sent ||
-            !messageIds.contains(entry.rumorEventId))
-          entry,
+        if (!messageIds.contains(entry.rumorEventId)) entry,
     ];
     // Stable, so equal request times keep the reversed request order.
     mergeSort(

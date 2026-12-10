@@ -152,6 +152,8 @@ void main() {
     CrashReporter? reporter,
     Future<void> Function(DmVideoSendCancellation)? waitUntilReady,
     DateTime Function()? now,
+    Future<String?> Function(String messageId, Uint8List frame)?
+    keepSentPreview,
   }) {
     final created = VideoDmOutbox(
       sendService: () => service,
@@ -164,6 +166,7 @@ void main() {
       isAccountCurrent: isAccountCurrent,
       reporter: reporter,
       waitUntilReady: waitUntilReady,
+      keepSentPreview: keepSentPreview,
     );
     addTearDown(created.dispose);
     return created;
@@ -2823,6 +2826,129 @@ void main() {
         await pumpEventQueue();
 
         expect(events.last, equals([sent, running]));
+      });
+    });
+
+    group('the card frame of a sent video', () {
+      final frame = Uint8List.fromList(const [0xFF, 0xD8, 0xFF]);
+      final rumor = Event(
+        'a' * 64,
+        15,
+        const [],
+        'uploaded-file',
+        createdAt: 1700000000,
+      );
+      late List<(String, Uint8List)> kept;
+      late Completer<void> published;
+
+      setUp(() {
+        kept = [];
+        published = Completer<void>()..complete();
+        stubAutoUpload();
+        whenPublishVideo().thenAnswer((invocation) async {
+          (invocation.namedArguments[#onRumorCreated] as void Function(Event)?)
+              ?.call(rumor);
+          await published.future;
+          return _success(rumor.id);
+        });
+      });
+
+      VideoDmOutbox createKeepingOutbox() => createOutbox(
+        keepSentPreview: (messageId, frame) async {
+          kept.add((messageId, frame));
+          return '/kept/$messageId.preview.jpg';
+        },
+      );
+
+      test('is kept under its message id once the message is built, and '
+          'the entry says where', () async {
+        readFrame = (_) async => frame;
+        published = Completer<void>();
+        outbox = createKeepingOutbox();
+        final events = recordConversation('c1');
+
+        sendVideo();
+        await pumpEventQueue();
+
+        expect(kept, equals([(rumor.id, frame)]));
+        expect(
+          events.last.single.sentFramePath,
+          equals('/kept/${rumor.id}.preview.jpg'),
+        );
+        published.complete();
+      });
+
+      test("takes a draft's cover as its frame and keeps it under its "
+          'message id', () async {
+        final directory = await Directory.systemTemp.createTemp('dm-cover-');
+        addTearDown(() => directory.delete(recursive: true));
+        final cover = File('${directory.path}/cover.jpg')
+          ..writeAsBytesSync(frame);
+        final file = _MockFile();
+        when(() => file.path).thenReturn('/v/project.divinedraft');
+        when(file.delete).thenAnswer((_) async => file);
+        published = Completer<void>();
+        outbox = createKeepingOutbox();
+        final events = recordConversation('c1');
+
+        outbox.sendDraft(
+          conversationId: 'c1',
+          recipientPubkey: _recipientPubkey,
+          file: file,
+          coverPath: cover.path,
+        );
+        await expectLater(
+          outbox.watchConversation('c1'),
+          emitsThrough(
+            contains(
+              isA<OutgoingVideoDm>().having(
+                (entry) => entry.sentFramePath,
+                'sentFramePath',
+                isNotNull,
+              ),
+            ),
+          ),
+        );
+
+        expect(events.last.single.frame, equals(frame));
+        expect(kept.single.$1, equals(rumor.id));
+        expect(kept.single.$2, equals(frame));
+        published.complete();
+      });
+
+      test('names its message on the entry before the message is '
+          'stored', () async {
+        published = Completer<void>();
+        outbox = createKeepingOutbox();
+        final events = recordConversation('c1');
+
+        sendVideo();
+        await pumpEventQueue();
+
+        expect(
+          events.last.single.phase,
+          isNot(OutgoingVideoDmPhase.sent),
+        );
+        expect(events.last.single.rumorEventId, equals(rumor.id));
+        published.complete();
+      });
+
+      test('is kept when it is read after the message was built', () async {
+        final read = Completer<Uint8List?>();
+        readFrame = (_) => read.future;
+        published = Completer<void>();
+        outbox = createKeepingOutbox();
+        recordConversation('c1');
+        sendVideo();
+        await pumpEventQueue();
+        expect(kept, isEmpty);
+
+        read.complete(frame);
+        await pumpEventQueue();
+        published.complete();
+        await pumpEventQueue();
+
+        expect(kept, equals([(rumor.id, frame)]));
       });
     });
 
