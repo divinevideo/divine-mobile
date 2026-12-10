@@ -8142,9 +8142,8 @@ void main() {
         expect(replacementSignals.hasListener, isTrue);
       });
 
-      // The app leaving the foreground closes the read through the gate
-      // above; a ticker mute alone, with the chat current and the app in the
-      // foreground, is not a covering page.
+      // A ticker mute alone, with the chat current, is not a covering page.
+      // Leaving the foreground closes the read in the repository instead.
       testWidgets('keeps the typing read under a ticker mute alone', (
         tester,
       ) async {
