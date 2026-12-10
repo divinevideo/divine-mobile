@@ -1354,8 +1354,8 @@ final Provider<BehaviorSubject<DmTicketFeed>> dmTicketHashFeedProvider =
       return feed;
     });
 
-/// What the DM repository asks the app before it adds or reads typing
-/// signals (#11817).
+/// What the DM repository asks the app before it adds the typing marker or
+/// reads typing signals (#11817).
 ///
 /// Sharing is read from the stored choice of the account the repository
 /// names, and counts only while [dmTypingAvailableProvider] holds, both at the

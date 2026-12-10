@@ -798,7 +798,8 @@ class DmRepository {
   final NostrClient _nostrClient;
   final DirectMessagesDao _directMessagesDao;
 
-  /// Decides whether outgoing rumors carry the `["signals","typing"]` marker.
+  /// Decides whether outgoing rumors carry the `["signals","typing"]` marker
+  /// and whether the typing read opens.
   final DmTypingPolicy _typingPolicy;
 
   /// Whether the host app lifecycle currently allows keeping the typing read

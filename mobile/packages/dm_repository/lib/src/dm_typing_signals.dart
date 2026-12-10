@@ -34,7 +34,7 @@ const Duration dmTypingDecryptRefill = Duration(seconds: 2);
 /// every new REQ, so this outlasts [dmTypingMaxAge].
 const Duration dmTypingOpenedWrapMemory = Duration(seconds: 300);
 
-/// Injected decisions that gate the typing marker.
+/// Injected decisions that gate the typing marker and the typing read.
 ///
 /// The DM package cannot reach app state, so the app supplies the answers.
 /// Each is consulted when a rumor is built and when a read opens.
