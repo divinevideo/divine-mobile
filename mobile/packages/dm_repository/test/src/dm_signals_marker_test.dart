@@ -123,26 +123,6 @@ void main() {
         ),
       );
       when(
-        () => messageService.buildGroupRumor(
-          recipientPubkeys: any(named: 'recipientPubkeys'),
-          content: any(named: 'content'),
-          eventKind: any(named: 'eventKind'),
-          additionalTags: any(named: 'additionalTags'),
-          createdAt: any(named: 'createdAt'),
-        ),
-      ).thenAnswer(
-        (call) => realBuilder.buildGroupRumor(
-          recipientPubkeys:
-              call.namedArguments[#recipientPubkeys] as List<String>,
-          content: call.namedArguments[#content] as String,
-          eventKind: call.namedArguments[#eventKind] as int? ?? 14,
-          additionalTags:
-              call.namedArguments[#additionalTags] as List<List<String>>? ??
-              const [],
-          createdAt: call.namedArguments[#createdAt] as int?,
-        ),
-      );
-      when(
         () => messageService.sendRumor(
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
@@ -169,27 +149,6 @@ void main() {
         published.add(call.namedArguments[#rumorEvent] as Event);
         return const NIP17SendResult.failure('stubbed');
       });
-      when(
-        () => messageService.sendPrivateMessage(
-          recipientPubkey: any(named: 'recipientPubkey'),
-          content: any(named: 'content'),
-          eventKind: any(named: 'eventKind'),
-          additionalTags: any(named: 'additionalTags'),
-          createdAt: any(named: 'createdAt'),
-          targetRelays: any(named: 'targetRelays'),
-          selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
-          awaitRecipientOk: any(named: 'awaitRecipientOk'),
-          selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
-          publishRefusal: any(named: 'publishRefusal'),
-          sessionRefusal: any(named: 'sessionRefusal'),
-          grantRefusal: any(named: 'grantRefusal'),
-          canNotify: any(named: 'canNotify'),
-          recipientNotify: any(named: 'recipientNotify'),
-          notifyRelayUrl: any(named: 'notifyRelayUrl'),
-          onRecipientNotify: any(named: 'onRecipientNotify'),
-        ),
-      ).thenAnswer((_) async => const NIP17SendResult.failure('stubbed'));
-
       repository = DmRepository(
         nostrClient: nostrClient,
         messageService: messageService,
@@ -343,6 +302,8 @@ void main() {
         expect(_hasMarker(queued.tags), isFalse);
 
         sharing = true;
+        final fresh = await queuedTags(_peer, content: 'sent while sharing');
+        expect(_hasMarker(fresh), isTrue, reason: 'control: a new send has it');
         final _ = await repository.recoverFullSend(
           rumorId: result.queuedRumorId!,
         );
@@ -378,6 +339,29 @@ void main() {
     });
 
     group('a group message', () {
+      setUp(() {
+        when(
+          () => messageService.buildGroupRumor(
+            recipientPubkeys: any(named: 'recipientPubkeys'),
+            content: any(named: 'content'),
+            eventKind: any(named: 'eventKind'),
+            additionalTags: any(named: 'additionalTags'),
+            createdAt: any(named: 'createdAt'),
+          ),
+        ).thenAnswer(
+          (call) => realBuilder.buildGroupRumor(
+            recipientPubkeys:
+                call.namedArguments[#recipientPubkeys] as List<String>,
+            content: call.namedArguments[#content] as String,
+            eventKind: call.namedArguments[#eventKind] as int? ?? 14,
+            additionalTags:
+                call.namedArguments[#additionalTags] as List<List<String>>? ??
+                const [],
+            createdAt: call.namedArguments[#createdAt] as int?,
+          ),
+        );
+      });
+
       test('carries the marker once on the one shared rumor', () async {
         final results = await repository.sendGroupMessage(
           recipientPubkeys: [_peer, _second],
@@ -422,6 +406,29 @@ void main() {
     });
 
     group('a file message', () {
+      setUp(() {
+        when(
+          () => messageService.sendPrivateMessage(
+            recipientPubkey: any(named: 'recipientPubkey'),
+            content: any(named: 'content'),
+            eventKind: any(named: 'eventKind'),
+            additionalTags: any(named: 'additionalTags'),
+            createdAt: any(named: 'createdAt'),
+            targetRelays: any(named: 'targetRelays'),
+            selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+            awaitRecipientOk: any(named: 'awaitRecipientOk'),
+            selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
+            publishRefusal: any(named: 'publishRefusal'),
+            sessionRefusal: any(named: 'sessionRefusal'),
+            grantRefusal: any(named: 'grantRefusal'),
+            canNotify: any(named: 'canNotify'),
+            recipientNotify: any(named: 'recipientNotify'),
+            notifyRelayUrl: any(named: 'notifyRelayUrl'),
+            onRecipientNotify: any(named: 'onRecipientNotify'),
+          ),
+        ).thenAnswer((_) async => const NIP17SendResult.failure('stubbed'));
+      });
+
       Future<Event> sendFile({
         Event? retained,
         List<List<String>> extraTags = const [],
@@ -506,6 +513,12 @@ void main() {
           expect(_hasMarker(retained.tags), isFalse, reason: 'control');
 
           sharing = true;
+          final fresh = await sendFile();
+          expect(
+            _hasMarker(fresh.tags),
+            isTrue,
+            reason: 'control: a new send has it',
+          );
           final retried = await sendFile(retained: retained);
 
           expect(retried.id, retained.id);
