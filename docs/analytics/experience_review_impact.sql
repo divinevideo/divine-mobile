@@ -5,7 +5,7 @@
 -- outcomes from `openvine-co.analytics_505815521.events_*`.
 --
 -- Usage:
---   bq query --project_id=openvine-co --use_legacy_sql=false < docs/analytics/experience_review_impact.sql
+--   bq query --project_id=openvine-co --use_legacy_sql=false --max_rows=10000 < docs/analytics/experience_review_impact.sql
 -- Or via helper script:
 --   bash scripts/analytics/run_experience_review_impact.sh
 
@@ -183,7 +183,9 @@ ORDER BY 2, 5 DESC;
 -- 5. Daily feed load latency (p50 / p95) over the last 10 days
 SELECT
   '5_feed_latency_10d' AS section,
-  d AS d,
+  d,
+  platform,
+  app_version,
   (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'feed_type') AS feed_type,
   COUNT(*) AS loads,
   APPROX_QUANTILES((SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'total_load_time_ms'), 100)[OFFSET(50)] AS p50_ms,
@@ -191,10 +193,13 @@ SELECT
 FROM report_events
 WHERE d >= DATE_SUB(end_date, INTERVAL 9 DAY)
   AND event_name = 'feed_load_complete'
-  AND (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'feed_type') IN ('classic', 'forYou', 'following', 'new_vines', 'popular', 'latest', 'profile')
-GROUP BY 2, 3
+  AND (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'feed_type') IN (
+    'classic', 'forYou', 'classics', 'for_you', 'following',
+    'new_vines', 'new_creators', 'popular', 'latest', 'profile'
+  )
+GROUP BY 2, 3, 4, 5
 HAVING loads >= 50
-ORDER BY 3, 2;
+ORDER BY 5, 3, 2, 4;
 
 -- 6. Supporter checkout funnel over the last 14 days
 SELECT

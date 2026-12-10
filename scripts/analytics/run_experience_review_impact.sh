@@ -12,4 +12,7 @@ if ! command -v bq >/dev/null 2>&1; then
   exit 1
 fi
 
-bq query --project_id="${PROJECT_ID}" --use_legacy_sql=false --format=pretty < "${SQL_FILE}"
+# Each script result has a separate bq row limit. Include the version-level
+# latency breakdown, which can exceed the default of 100 rows.
+bq query --project_id="${PROJECT_ID}" --use_legacy_sql=false --max_rows=10000 \
+  --format=pretty < "${SQL_FILE}"
