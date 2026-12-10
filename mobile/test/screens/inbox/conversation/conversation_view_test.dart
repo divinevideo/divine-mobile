@@ -7975,6 +7975,84 @@ void main() {
         },
       );
 
+      // AppLifecycleHandler mutes every ticker while the app is inactive, as
+      // it is under the notification shade.
+      testWidgets('keeps the typing read while the app mutes every ticker', (
+        tester,
+      ) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          TickerMode(enabled: false, child: buildTypingSubject()),
+        );
+        await tester.pump();
+        expect(typingProvider, findsOneWidget);
+        expect(signals.hasListener, isTrue);
+        verifySignalsRead(1);
+      });
+
+      // The dots repeat while "Typing…" shows, so these pump fixed frames
+      // instead of settling, and drain the indicator's timer at the end.
+      testWidgets(
+        'keeps the typing read and the indicator under a bottom sheet',
+        (tester) async {
+          await pumpOneToOne(tester);
+          await deliverSignal(tester);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+
+          unawaited(
+            VineBottomSheet.show<void>(
+              context: tester.element(find.byType(ConversationView)),
+              scrollable: false,
+              body: const Text('Sheet body'),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('Sheet body'), findsOneWidget);
+          expect(signals.hasListener, isTrue);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+
+          Navigator.of(tester.element(find.text('Sheet body'))).pop();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('Sheet body'), findsNothing);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+          verifySignalsRead(1);
+
+          await tester.pump(dmTypingIndicatorDuration);
+        },
+      );
+
+      testWidgets(
+        'keeps the typing read and the indicator under a dialog',
+        (tester) async {
+          await pumpOneToOne(tester);
+          await deliverSignal(tester);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+
+          unawaited(
+            showDialog<void>(
+              context: tester.element(find.byType(ConversationView)),
+              builder: (_) => const Center(child: Text('Dialog body')),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('Dialog body'), findsOneWidget);
+          expect(signals.hasListener, isTrue);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+
+          Navigator.of(tester.element(find.text('Dialog body'))).pop();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('Dialog body'), findsNothing);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+          verifySignalsRead(1);
+
+          await tester.pump(dmTypingIndicatorDuration);
+        },
+      );
+
       testWidgets('takes no space until the peer types', (tester) async {
         final slot = find.byType(DmTypingIndicatorSlot);
         await tester.pumpWidget(buildTypingSubject());

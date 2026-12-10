@@ -38,8 +38,7 @@ class DmTypingIndicatorSlot extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (participantPubkeys.length != 1 ||
-        ModalRoute.isCurrentOf(context) == false) {
+    if (participantPubkeys.length != 1 || _coveredByPage(context)) {
       return const SizedBox.shrink();
     }
     final peerPubkey = participantPubkeys.single;
@@ -74,6 +73,13 @@ class DmTypingIndicatorSlot extends ConsumerWidget {
       child: const DmTypingIndicator(),
     );
   }
+
+  // Sheets and dialogs must not close the read: the overlay mutes this route's
+  // tickers only under an opaque page. The route must also not be current,
+  // since AppLifecycleHandler mutes every ticker while the app is inactive.
+  static bool _coveredByPage(BuildContext context) =>
+      ModalRoute.isCurrentOf(context) == false &&
+      !TickerMode.valuesOf(context).enabled;
 }
 
 /// "Typing…" with three pulsing dots while the peer is typing; nothing

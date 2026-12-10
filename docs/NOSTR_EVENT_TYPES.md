@@ -367,7 +367,9 @@ their own part of one split-screen video
   block list counts as blocked), the peer is not a moderation or official
   account, the account is not a protected minor and does not sign through
   Amber, a NIP-46 bunker or NIP-07, and typing is on. The subscription closes
-  when any of these stops holding or the chat closes
+  when any of these stops holding or the chat closes. It also closes while
+  another page covers the chat and reopens when that page is popped; it stays
+  open under sheets and dialogs opened from the chat
 - The subscription's id and filter name only the account, never the peer. Open
   chats share one subscription that closes with the last of them
 - Each open chat limits how many wraps it opens and skips a wrap it has
