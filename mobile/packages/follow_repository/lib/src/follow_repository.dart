@@ -839,7 +839,11 @@ class FollowRepository {
       (await _fetchMyFollowers()).pubkeys;
 
   /// [getMyFollowers] plus the size of the datable prefix.
-  Future<({List<String> pubkeys, int datedCount})> _fetchMyFollowers() async {
+  ///
+  /// [onPartial] is passed on to [_fetchOrderedFollowers].
+  Future<({List<String> pubkeys, int datedCount})> _fetchMyFollowers({
+    Future<void> Function(_OrderedFollowers partial)? onPartial,
+  }) async {
     final pubkey = _nostrClient.publicKey;
     if (pubkey.isEmpty) return (pubkeys: <String>[], datedCount: 0);
 
@@ -851,7 +855,10 @@ class FollowRepository {
         pubkey,
         () => _myFollowersSyncState.stampFullAttempt(pubkey, _nowSeconds()),
       );
-      final result = await _fetchOrderedFollowers(pubkey);
+      final result = await _fetchOrderedFollowers(
+        pubkey,
+        onPartial: onPartial,
+      );
       await _completeFullFollowers(
         pubkey,
         result.refs,
@@ -1061,26 +1068,67 @@ class FollowRepository {
 
   /// Fetches another user's followers and their authoritative count.
   ///
-  /// The seam behind [watchOthersFollowersCached], for the same reason
-  /// [fetchMyFollowersSnapshot] is one.
+  /// Emits the REST followers first while the relay sources are still
+  /// answering, then the merge of all three; see [_fetchOrderedFollowers].
+  /// The seam behind [watchOthersFollowersCached],
+  /// for the same reason [watchMyFollowersSnapshots] is one.
   @visibleForOverriding
-  Future<FollowersSnapshot> fetchFollowersSnapshot(String pubkey) async {
-    final followersFuture = _fetchOrderedFollowers(pubkey);
-    final countFuture = getFollowerCount(pubkey);
-    final followers = await followersFuture;
-    final countFromService = await countFuture;
+  Stream<FollowersSnapshot> watchFollowersSnapshots(String pubkey) =>
+      _snapshotStream((emit) async {
+        final countFuture = getFollowerCount(pubkey);
+        final followers = await _fetchOrderedFollowers(
+          pubkey,
+          onPartial: (partial) async => emit(
+            _followersSnapshot(
+              partial.pubkeys,
+              partial.datedCount,
+              await countFuture,
+            ),
+          ),
+        );
+        emit(
+          _followersSnapshot(
+            followers.pubkeys,
+            followers.datedCount,
+            await countFuture,
+          ),
+        );
+      });
 
-    // The service count is the displayed number, full stop. Substituting the
-    // relay list length when it is 0 would put a relay-derived number back on
-    // screen — the exact inflation #8197 removes — and it would swap the
-    // rendered value a second time once the list resolved (#8259 review).
-    // getFollowerCount already falls back to the persisted baseline when
-    // neither REST nor the relays can answer.
-    return FollowersSnapshot(
-      pubkeys: followers.pubkeys,
-      count: countFromService,
-      datedCount: followers.datedCount,
+  /// A follower list with the service's follower count.
+  ///
+  /// The service count is the displayed number, full stop. Substituting the
+  /// relay list length when it is 0 would put a relay-derived number back on
+  /// screen — the exact inflation #8197 removes — and it would swap the
+  /// rendered value a second time once the list resolved (#8259 review).
+  /// The count getters already fall back to the persisted baseline when
+  /// neither REST nor the relays can answer.
+  static FollowersSnapshot _followersSnapshot(
+    List<String> pubkeys,
+    int datedCount,
+    int count,
+  ) => FollowersSnapshot(
+    pubkeys: pubkeys,
+    count: count,
+    datedCount: datedCount,
+  );
+
+  /// A stream fed by [produce], which ends when [produce] completes.
+  ///
+  /// Cancelling it neither waits for nor stops [produce]: a listener that
+  /// leaves while the relay sources are still answering must not have its
+  /// cancel held up by them, and the owner's merged followers are persisted
+  /// either way.
+  static Stream<T> _snapshotStream<T>(
+    Future<void> Function(void Function(T value) emit) produce,
+  ) {
+    final controller = StreamController<T>();
+    controller.onListen = () => unawaited(
+      produce(
+        controller.add,
+      ).catchError(controller.addError).whenComplete(controller.close),
     );
+    return controller.stream;
   }
 
   /// Get an accurate follower count for the current user.
@@ -1119,11 +1167,16 @@ class FollowRepository {
       );
     }
 
-    // Phase 2: Fetch fresh data from all sources in parallel
-    yield await fetchMyFollowersSnapshot();
+    // Phase 2: Fetch fresh data from all sources in parallel. Only the merge
+    // of all of them: this stream promises one fresh result.
+    yield await watchMyFollowersSnapshots().last;
   }
 
   /// Fetches the current user's followers and their authoritative count.
+  ///
+  /// Emits the REST followers first while the relay sources are still
+  /// answering, then the merge of all three; see [_fetchOrderedFollowers].
+  /// Only the merge is written to the follower table.
   ///
   /// Shared by [watchMyFollowers] and [watchMyFollowersCached] so both build
   /// the snapshot — including its dated-prefix boundary — the same way.
@@ -1131,25 +1184,25 @@ class FollowRepository {
   /// This, rather than [getMyFollowers], is the seam to override in a test
   /// double: a plain pubkey list cannot carry [FollowersSnapshot.datedCount].
   @visibleForOverriding
-  Future<FollowersSnapshot> fetchMyFollowersSnapshot() async {
-    final followersFuture = _fetchMyFollowers();
+  Stream<FollowersSnapshot> watchMyFollowersSnapshots() => _snapshotStream((
+    emit,
+  ) async {
     final countFuture = getMyFollowerCount();
-    final followers = await followersFuture;
-    final countFromService = await countFuture;
-    // Same rule as fetchFollowersSnapshot: the service count is displayed
-    // verbatim, never substituted with the relay list length (#8259 review).
-    final count = countFromService;
-
-    // The list caches are updated by _fetchMyFollowers/getMyFollowerCount;
-    // store the selected count so the next watchMyFollowers call yields it.
-    _cachedMyFollowerCount = count;
-
-    return FollowersSnapshot(
-      pubkeys: followers.pubkeys,
-      count: count,
-      datedCount: followers.datedCount,
+    final followers = await _fetchMyFollowers(
+      onPartial: (partial) async => emit(
+        _followersSnapshot(
+          partial.pubkeys,
+          partial.datedCount,
+          await countFuture,
+        ),
+      ),
     );
-  }
+    final count = await countFuture;
+    // The list caches are updated by _fetchMyFollowers/getMyFollowerCount;
+    // store the count so the next watchMyFollowers call yields it.
+    _cachedMyFollowerCount = count;
+    emit(_followersSnapshot(followers.pubkeys, followers.datedCount, count));
+  });
 
   /// Maps the current user's following stream to [FollowingSnapshot] objects.
   Stream<FollowingSnapshot> watchMyFollowing() {
@@ -1227,19 +1280,21 @@ class FollowRepository {
 
   /// Cache-backed stream of the current user's followers.
   ///
-  /// Emits a [CacheResult.cached] if disk-cached data exists, then a single
-  /// [CacheResult.live] once the network fetch succeeds, or the fetch's error
-  /// if it fails. If the account changes or the repository is disposed before
-  /// the result arrives, the stream ends without it; an error can still arrive.
+  /// Emits a [CacheResult.cached] if disk-cached data exists, then a
+  /// [CacheResult.live] for each network result of [watchMyFollowersSnapshots]
+  /// — the REST followers while the relay sources are still answering, then
+  /// the merge of all three — or the fetch's error if
+  /// it fails. If the account changes or the repository is disposed before a
+  /// result arrives, the stream ends without it; an error can still arrive.
   /// When no account is signed in, it emits an error, as [streamMyFollowers]
   /// does, and touches no cache entry.
   ///
   /// Durable relationship rows take precedence over an older CacheSync entry.
-  /// They are explicitly stale; only the completed network snapshot is live.
+  /// They are explicitly stale; only network snapshots are live.
   /// Authoritative counts are read separately from persisted profile stats.
   ///
-  /// The network half uses [CacheSync.watchOne] rather than
-  /// [CacheSync.watchStream] so that [CacheSync] is the single owner of the
+  /// The network half serves [watchMyFollowersSnapshots], not
+  /// [watchMyFollowers], so that [CacheSync] is the single owner of the
   /// stale/live boundary. Wrapping [watchMyFollowers] with
   /// [CacheSync.watchStream] created two cache layers: CacheSync emitted the
   /// disk entry as [CacheResult.cached], but [watchMyFollowers]'s own
@@ -1285,9 +1340,9 @@ class FollowRepository {
     // `yield*`, not `await for`: a cancelled subscription stops an async*
     // body only at a yield, so an `await for` would keep waiting on the fetch
     // and fail the listener's cancel future with the fetch's late error.
-    yield* CacheSync.watchOne<FollowersSnapshot>(
+    yield* CacheSync.watchStream<FollowersSnapshot>(
           key: _myFollowersCacheKey(owner),
-          fetch: fetchMyFollowersSnapshot,
+          source: watchMyFollowersSnapshots,
           fromJson: FollowersSnapshot.fromJson,
           toJson: (s) => s.toJson(),
           ttl: _profileListCacheTtl,
@@ -1367,15 +1422,16 @@ class FollowRepository {
 
   /// Cache-backed stream of another user's followers.
   ///
-  /// Wraps [getFollowers] in a one-shot fetch under [CacheSync.watchOne].
+  /// Serves [watchFollowersSnapshots] under [CacheSync.watchStream]: each
+  /// network result, the early one included, is cached and live.
   /// When [forceRefresh] is true, bypasses the cache and fetches live.
   Stream<CacheResult<FollowersSnapshot>> watchOthersFollowersCached(
     String pubkey, {
     bool forceRefresh = false,
   }) {
-    return CacheSync.watchOne<FollowersSnapshot>(
+    return CacheSync.watchStream<FollowersSnapshot>(
       key: _othersFollowersCacheKey(pubkey),
-      fetch: () => fetchFollowersSnapshot(pubkey),
+      source: () => watchFollowersSnapshots(pubkey),
       fromJson: FollowersSnapshot.fromJson,
       toJson: (s) => s.toJson(),
       ttl: _profileListCacheTtl,
@@ -2147,9 +2203,13 @@ class FollowRepository {
   ///
   /// Snapshot builders need the boundary so `FollowersSnapshot.orderedBy` can
   /// flip the list without dragging the undated followers to the top.
+  ///
+  /// [onPartial] receives the REST followers while the relay sources are
+  /// still answering; see [_reportRestFollowers].
   Future<_OrderedFollowers> _fetchOrderedFollowers(
-    String pubkey,
-  ) async {
+    String pubkey, {
+    Future<void> Function(_OrderedFollowers partial)? onPartial,
+  }) async {
     if (pubkey.isEmpty) {
       return (
         pubkeys: <String>[],
@@ -2161,9 +2221,13 @@ class FollowRepository {
 
     // One unavailable source must not discard usable observations from the
     // others, but total failure is not evidence that the user has no followers.
-    final results = await Future.wait<_FollowerSourceResult>(
-      _followerSources(pubkey).map(_guardFollowerSource),
-    );
+    final sources = _followerSources(
+      pubkey,
+    ).map(_guardFollowerSource).toList();
+    if (onPartial != null) {
+      await _reportRestFollowers(pubkey, sources, onPartial);
+    }
+    final results = await Future.wait<_FollowerSourceResult>(sources);
     final apiFollowers = results[0].refs;
     final relayFollowers = results[1].refs;
     final indexerFollowers = results[2].refs;
@@ -2208,6 +2272,50 @@ class FollowRepository {
       refs: [...apiFollowers, ...relayFollowers, ...indexerFollowers],
       anySourceFailed: results.any((result) => result.anySourceFailed),
     );
+  }
+
+  /// Hands the REST followers to [onPartial] while the relay sources are still
+  /// answering.
+  ///
+  /// The REST list is a few kilobytes and answers in under a second. The
+  /// relay sources send every follower's whole contact list, about a megabyte
+  /// for 70 followers and 30 MB for 700, and one indexer often never answers,
+  /// which held every follower list behind an 8-second timeout. A caller can
+  /// show the REST list and stop waiting, and take what the relays add when
+  /// they arrive. Nothing is reported when the REST read failed or found
+  /// nobody, or when every relay source answered first.
+  ///
+  /// The service lists followers newest first by their contact list's
+  /// `created_at`, so the whole REST list is reported as the dated prefix: an
+  /// oldest-first view turns it around as it will the merged list.
+  Future<void> _reportRestFollowers(
+    String pubkey,
+    List<Future<_FollowerSourceResult>> sources,
+    Future<void> Function(_OrderedFollowers partial) onPartial,
+  ) async {
+    var relaySourcesAnswered = 0;
+    for (final source in sources.skip(1)) {
+      unawaited(source.then((_) => relaySourcesAnswered++));
+    }
+    final rest = await sources.first;
+    if (rest.error != null ||
+        rest.refs.isEmpty ||
+        relaySourcesAnswered == sources.length - 1) {
+      return;
+    }
+    final pubkeys = _newestFirst(rest.refs).pubkeys;
+    Log.info(
+      'Followers for ${pubkeyForLogs(pubkey)} from REST before the relays: '
+      '${pubkeys.length}',
+      name: 'FollowRepository',
+      category: LogCategory.system,
+    );
+    await onPartial((
+      pubkeys: pubkeys,
+      datedCount: pubkeys.length,
+      refs: rest.refs,
+      anySourceFailed: true,
+    ));
   }
 
   /// How far ahead of now a contact list's `created_at` may sit and still be

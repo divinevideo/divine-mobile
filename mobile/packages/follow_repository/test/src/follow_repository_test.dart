@@ -152,6 +152,19 @@ class _FakeRelay extends RelayBase {
   }
 }
 
+/// An indexer that delivers its responses only once [answer] completes.
+class _SlowRelay extends _FakeRelay {
+  _SlowRelay(super.url, super.relayStatus, this.answer);
+
+  final Future<void> answer;
+
+  @override
+  Future<bool> doConnect() async {
+    await answer;
+    return super.doConnect();
+  }
+}
+
 /// Scripts an indexer that honors the limit in the repository's actual REQ.
 class _LimitRespectingFollowerIndexer extends _FakeRelay {
   _LimitRespectingFollowerIndexer(super.url, super.relayStatus);
@@ -7213,6 +7226,163 @@ void main() {
           );
 
           expect(followers, [followerPubkey1]);
+        });
+
+        group('watchOthersFollowersCached', () {
+          late _MockFunnelcakeApiClient api;
+          late Completer<void> indexersAnswer;
+
+          setUp(() {
+            api = _MockFunnelcakeApiClient();
+            indexersAnswer = Completer<void>();
+            when(() => api.isAvailable).thenReturn(true);
+            when(() => api.getSocialCounts(testTargetPubkey)).thenAnswer(
+              (_) async => const SocialCounts(
+                pubkey: testTargetPubkey,
+                followerCount: 2,
+                followingCount: 3,
+              ),
+            );
+            when(
+              () => mockNostrClient.queryEvents(any()),
+            ).thenAnswer((_) async => []);
+            repository = FollowRepository(
+              nostrClient: mockNostrClient,
+              isCacheInitialized: () => cacheIsInitialized,
+              getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+              cacheUserEvent: cachedUserEvents.add,
+              funnelcakeApiClient: api,
+              indexerRelayUrls: const [indexerUrl],
+              relayFactory: (url, status) =>
+                  _SlowRelay(url, status, indexersAnswer.future)
+                    ..fakeResponses = const [
+                      [
+                        'EVENT',
+                        'sub1',
+                        {'pubkey': followerPubkey2, 'created_at': 1000},
+                      ],
+                      ['EOSE', 'sub1'],
+                    ],
+            );
+          });
+
+          Future<List<CacheResult<FollowersSnapshot>>> collect(
+            Future<void> Function(List<CacheResult<FollowersSnapshot>>) during,
+          ) async {
+            final results = <CacheResult<FollowersSnapshot>>[];
+            final done = repository
+                .watchOthersFollowersCached(testTargetPubkey)
+                .listen(results.add)
+                .asFuture<void>();
+            await during(results);
+            await done;
+            return results;
+          }
+
+          test('shows the REST followers before the indexers answer', () async {
+            when(
+              () => api.getFollowers(
+                pubkey: testTargetPubkey,
+                limit: any(named: 'limit'),
+              ),
+            ).thenAnswer(
+              (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+            );
+
+            final results = await collect((results) async {
+              await pumpEventQueue();
+              expect(results, hasLength(1));
+              expect(results.single.isLive, isTrue);
+              expect(results.single.data.pubkeys, [followerPubkey1]);
+              expect(results.single.data.count, 2);
+              // The service lists followers newest first.
+              expect(results.single.data.datedCount, 1);
+              indexersAnswer.complete();
+            });
+
+            expect(results, hasLength(2));
+            expect(results.last.isLive, isTrue);
+            expect(results.last.data.pubkeys, [
+              followerPubkey2,
+              followerPubkey1,
+            ]);
+          });
+
+          test(
+            'shows the REST followers before the connected relays answer',
+            () async {
+              final relaysAnswer = Completer<List<Event>>();
+              when(
+                () => mockNostrClient.queryEvents(any()),
+              ).thenAnswer((_) => relaysAnswer.future);
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer(
+                (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+              );
+              indexersAnswer.complete();
+
+              final results = await collect((results) async {
+                await pumpEventQueue();
+                expect(results, hasLength(1));
+                expect(results.single.data.pubkeys, [followerPubkey1]);
+                relaysAnswer.complete(const []);
+              });
+
+              expect(results, hasLength(2));
+              expect(results.last.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
+
+          test('waits for the indexers when the REST list failed', () async {
+            when(
+              () => api.getFollowers(
+                pubkey: testTargetPubkey,
+                limit: any(named: 'limit'),
+              ),
+            ).thenAnswer((_) async => throw Exception('REST unavailable'));
+
+            final results = await collect((results) async {
+              await pumpEventQueue();
+              expect(results, isEmpty);
+              indexersAnswer.complete();
+            });
+
+            expect(results.single.data.pubkeys, [followerPubkey2]);
+          });
+
+          test(
+            'shows one list when every relay source answers first',
+            () async {
+              final restAnswer = Completer<PaginatedPubkeys>();
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer((_) => restAnswer.future);
+              indexersAnswer.complete();
+
+              final results = await collect((results) async {
+                await pumpEventQueue();
+                expect(results, isEmpty);
+                restAnswer.complete(
+                  const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+                );
+              });
+
+              expect(results.single.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
         });
 
         test('stops waiting when an indexer closes the request', () async {
