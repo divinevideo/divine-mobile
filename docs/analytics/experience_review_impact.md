@@ -25,13 +25,8 @@ bq query --project_id=openvine-co --use_legacy_sql=false < docs/analytics/experi
 2. **`2_weekly_retention`**: Weekly install cohorts (`D1`, `D3`, `D7`, `D14`)
    and Day-0 authenticated share (`user_id` populated), censoring cohorts that
    are not yet old enough to reach each return day.
-3. **`3_onboarding_by_version`**: Compares `welcome -> create_account ->
-   verify_email -> any_feed_screen -> feed_first_content_visible ->
-   published_d0` plus `D1`/`D7` retention by `install_version` (only versions
-   with >= 20 installs in the 28-day window).
-4. **`4_auth_methods_14d`**: Conversion by auth method (`google`, `apple`,
-   `email`, `anonymous`, `nostr_amber`, `nostr_nip07`, `nostr_bunker`,
-   `nostr_key`) using `auth_method_started` and `auth_method_completed`.
+3. **`3_onboarding_by_version`**: Shows the share of installs that reached each Day-0 milestone (welcome, account creation, email verification, a feed screen, visible feed content, or publishing) and D1/D7 retention by install version. Each milestone has the full install cohort as its denominator. The report includes versions with at least 20 installs in the 28-day window.
+4. **`4_auth_methods_14d`**: Starts and reported outcomes by auth method and flow. A social sign-in can report a verification pause and a later terminal outcome within the same attempt.
 5. **`5_feed_latency_10d`**: Daily `feed_load_complete` p50/p95 (`total_load_time_ms`)
    across `classic`, `forYou`, `following`, `new_vines`, `popular`, `latest`,
    and `profile` to separate backend latency shifts from client changes.
@@ -39,6 +34,8 @@ bq query --project_id=openvine-co --use_legacy_sql=false < docs/analytics/experi
    `cancelled`, and `failed` by platform and app version.
 
 ## Reading it carefully
+
+The report uses complete daily export tables and ends four UTC dates before today to allow for late arrivals. Day 0 and return days follow the calendar dates of the GA4 export.
 
 - **Wait for store rollout + cohort maturity**: Compare versions once the new
   store release accounts for >50% of new installs and has at least 7 full days
