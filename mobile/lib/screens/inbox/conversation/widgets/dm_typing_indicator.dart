@@ -83,6 +83,8 @@ class DmTypingIndicatorSlot extends ConsumerWidget {
   // `enabled` flag ignores app-wide TickerMode mutes (such as mobile `inactive`
   // under the notification shade) while `TickerMode.valuesOf` keeps the
   // inherited dependency registered so opaque-route changes rebuild the slot.
+  // That assumes the overlay entry's TickerMode is the nearest one: another
+  // TickerMode between the route and the slot would hide the covering page.
   static bool _coveredByPage(BuildContext context) {
     TickerMode.valuesOf(context);
     final routeTickerEnabled =
