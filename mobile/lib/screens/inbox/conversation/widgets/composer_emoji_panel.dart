@@ -4,7 +4,7 @@
 import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -17,22 +17,107 @@ import 'package:pro_image_editor/plugins/emoji_picker_flutter/emoji_picker_flutt
     show
         BottomActionBarConfig,
         ButtonMode,
+        Category,
         CategoryEmoji,
         CategoryViewConfig,
         Config,
+        Emoji,
         EmojiPicker,
+        EmojiPickerState,
+        EmojiPickerUtils,
         EmojiViewConfig,
         EmojiViewState,
+        RecentEmoji,
+        RecentTabBehavior,
         SkinToneConfig,
         getIconForCategory;
+// The picker's own emoji set, which its barrel does not export.
+import 'package:pro_image_editor/plugins/emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show EmojiEditorStyle;
+import 'package:unified_logger/unified_logger.dart';
+
+/// The composer's recently used emoji: those in messages sent, not every
+/// emoji tapped while writing.
+///
+/// The picker would record each tap at once, so an emoji tapped and deleted
+/// again would still move to the front. The panel shows this list instead,
+/// and [recordSent] adds the picks a sent message still holds. The list is
+/// the one the reaction sheet keeps, so both show the same recent emoji.
+class ComposerRecentEmoji {
+  /// Creates the recent emoji of one composer.
+  ComposerRecentEmoji({EmojiPickerUtils? utils})
+    : _utils = utils ?? EmojiPickerUtils();
+
+  final EmojiPickerUtils _utils;
+
+  /// The panel's picker, which shows a new list as soon as it is recorded.
+  final GlobalKey<EmojiPickerState> pickerKey = GlobalKey();
+
+  Future<void>? _loading;
+  List<Emoji> _recent = const [];
+
+  /// Picked since the last send, in the order picked.
+  final List<Emoji> _picked = [];
+
+  /// Reads the stored list once; the panel waits for it before it builds.
+  Future<void> load() => _loading ??= _read();
+
+  Future<void> _read() async {
+    try {
+      _recent = _emojiOf(await _utils.getRecentEmojis());
+    } on Exception catch (error, stackTrace) {
+      // Recent emoji are a convenience: without them the panel still offers
+      // every emoji, so a failed read shows none rather than no panel.
+      Log.warning(
+        'Could not read recent emoji',
+        name: 'ComposerRecentEmoji',
+        category: LogCategory.ui,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  /// The picker's emoji with this list as its recent category.
+  ///
+  /// A tear-off of one instance stays equal across builds, so the picker
+  /// does not reload each time the panel rebuilds.
+  List<CategoryEmoji> emojiSet(Locale locale) => [
+    CategoryEmoji(Category.RECENT, _recent),
+    ...getDefaultEmojiLocale(locale),
+  ];
+
+  /// Notes an emoji picked from the panel; it counts once it is sent.
+  void picked(Emoji emoji) => _picked.add(emoji);
+
+  /// Moves the picks that [text] still holds to the front of the list, the
+  /// latest first. Picks deleted again before sending are dropped.
+  Future<void> recordSent(String text) async {
+    final sent = [
+      for (final emoji in _picked)
+        if (text.contains(emoji.emoji)) emoji,
+    ];
+    _picked.clear();
+    if (sent.isEmpty) return;
+    for (final emoji in sent) {
+      await _utils.addEmojiToRecentlyUsed(key: pickerKey, emoji: emoji);
+    }
+    final recent = await _utils.getRecentEmojis();
+    _recent = _emojiOf(recent);
+    pickerKey.currentState?.updateRecentEmoji(recent, refresh: true);
+  }
+
+  static List<Emoji> _emojiOf(List<RecentEmoji> recent) => [
+    for (final entry in recent) entry.emoji,
+  ];
+}
 
 /// Emoji picker shown in place of the keyboard.
 ///
 /// Uses the emoji list `pro_image_editor`'s emoji editor shows: every
 /// category in one scrolling list, with tabs that jump to a category and
-/// follow the scroll. It shares its recently used emoji with the reaction
-/// sheet.
+/// follow the scroll. Its recent emoji are [recentEmoji], which change only
+/// once a message is sent.
 ///
 /// The panel edits [controller] itself, by the field's own rules, rather than
 /// letting the picker do it: the picker's delete key also removes the
@@ -46,12 +131,16 @@ class ComposerEmojiPanel extends StatelessWidget {
   const ComposerEmojiPanel({
     required this.controller,
     required this.maxLength,
+    required this.recentEmoji,
     this.bottomPadding = 0,
     super.key,
   });
 
   /// The composer's controller, which picked emoji are typed into.
   final TextEditingController controller;
+
+  /// The recent emoji shown first, which change only once a message is sent.
+  final ComposerRecentEmoji recentEmoji;
 
   /// The field's own limit, in characters, which a pick must not exceed.
   final int maxLength;
@@ -88,65 +177,80 @@ class ComposerEmojiPanel extends StatelessWidget {
       color: colors.surface,
       child: Padding(
         padding: EdgeInsets.only(bottom: bottomPadding),
-        child: LayoutBuilder(
-          builder: (context, constraints) => EmojiPicker(
-            onEmojiSelected: (_, emoji) => controller.value = _typeAtSelection(
-              controller.value,
-              emoji.emoji,
-              maxLength: maxLength,
-            ),
-            onBackspacePressed: () =>
-                controller.value = _deleteBackward(controller.value),
-            config: Config(
-              height: constraints.maxHeight,
-              locale: Localizations.localeOf(context),
-              // The editor's grid: edge to edge, no spacing, 28 recent emoji.
-              emojiViewConfig: EmojiViewConfig(
-                columns: math
-                    .max(
-                      1,
-                      _columnsPer400 / 400 * constraints.maxWidth - 1,
-                    )
-                    .floor(),
-                emojiSizeMax: 32,
-                backgroundColor: colors.surface,
-                buttonMode: buttonMode,
-              ),
-              categoryViewConfig: CategoryViewConfig(
-                backgroundColor: colors.surface,
-                indicatorColor: colors.accentPositive,
-                iconColor: colors.onSurfaceMuted,
-                iconColorSelected: colors.primaryText,
-                dividerColor: colors.surfaceContainer,
-                customCategoryView:
-                    (config, state, tabController, pageController) =>
-                        _CategoryBar(
+        child: FutureBuilder<void>(
+          future: recentEmoji.load(),
+          builder: (context, snapshot) =>
+              snapshot.connectionState != ConnectionState.done
+              ? const SizedBox.expand()
+              : LayoutBuilder(
+                  builder: (context, constraints) => EmojiPicker(
+                    key: recentEmoji.pickerKey,
+                    onEmojiSelected: (_, emoji) {
+                      controller.value = _typeAtSelection(
+                        controller.value,
+                        emoji.emoji,
+                        maxLength: maxLength,
+                      );
+                      recentEmoji.picked(emoji);
+                    },
+                    onBackspacePressed: () =>
+                        controller.value = _deleteBackward(controller.value),
+                    config: Config(
+                      height: constraints.maxHeight,
+                      locale: Localizations.localeOf(context),
+                      emojiSet: recentEmoji.emojiSet,
+                      // The editor's grid: edge to edge, no spacing, 28 recent emoji.
+                      emojiViewConfig: EmojiViewConfig(
+                        columns: math
+                            .max(
+                              1,
+                              _columnsPer400 / 400 * constraints.maxWidth - 1,
+                            )
+                            .floor(),
+                        emojiSizeMax: 32,
+                        backgroundColor: colors.surface,
+                        buttonMode: buttonMode,
+                      ),
+                      categoryViewConfig: CategoryViewConfig(
+                        backgroundColor: colors.surface,
+                        indicatorColor: colors.accentPositive,
+                        iconColor: colors.onSurfaceMuted,
+                        iconColorSelected: colors.primaryText,
+                        dividerColor: colors.surfaceContainer,
+                        // The picker would record every tap; the recent category is
+                        // [recentEmoji]'s, which only a send changes.
+                        recentTabBehavior: RecentTabBehavior.NONE,
+                        customCategoryView:
+                            (config, state, tabController, pageController) =>
+                                _CategoryBar(
+                                  config: config,
+                                  state: state,
+                                  tabController: tabController,
+                                  onDeleteWord: () => controller.value =
+                                      _deleteWordBackward(controller.value),
+                                ),
+                      ),
+                      // The delete key sits in the category bar, and searching would
+                      // need the keyboard this panel replaces.
+                      bottomActionBarConfig: const BottomActionBarConfig(
+                        enabled: false,
+                      ),
+                      skinToneConfig: SkinToneConfig(
+                        dialogBackgroundColor: colors.surfaceContainer,
+                        indicatorColor: colors.onSurfaceMuted,
+                      ),
+                    ),
+                    customWidget: (config, state, showSearchBar) =>
+                        ProEmojiPickerView(
                           config: config,
                           state: state,
-                          tabController: tabController,
-                          onDeleteWord: () => controller.value =
-                              _deleteWordBackward(controller.value),
+                          showSearchBar: showSearchBar,
+                          scrollController: null,
+                          i18nEmojiEditor: i18n,
+                          emojiEditorStyle: style,
                         ),
-              ),
-              // The delete key sits in the category bar, and searching would
-              // need the keyboard this panel replaces.
-              bottomActionBarConfig: const BottomActionBarConfig(
-                enabled: false,
-              ),
-              skinToneConfig: SkinToneConfig(
-                dialogBackgroundColor: colors.surfaceContainer,
-                indicatorColor: colors.onSurfaceMuted,
-              ),
-            ),
-            customWidget: (config, state, showSearchBar) => ProEmojiPickerView(
-              config: config,
-              state: state,
-              showSearchBar: showSearchBar,
-              scrollController: null,
-              i18nEmojiEditor: i18n,
-              emojiEditorStyle: style,
-            ),
-          ),
+                  ),
+                ),
         ),
       ),
     );

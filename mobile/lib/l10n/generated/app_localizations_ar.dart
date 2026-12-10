@@ -4272,9 +4272,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dmAttachVideoFromGallery => 'فيديو من معرض الصور';
 
   @override
-  String get dmAttach => 'إرفاق';
-
-  @override
   String get dmAttachDraftFromLibrary => 'مسودة من مكتبتك';
 
   @override
@@ -4287,10 +4284,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dmComposerShowKeyboard => 'عرض لوحة المفاتيح';
 
   @override
-  String get dmAttachGallery => 'المعرض';
+  String get dmAttachRecordVideo => 'سجّل فيديو';
 
   @override
-  String get dmAttachRecordVideo => 'سجّل فيديو';
+  String get dmComposerAttachmentVideo => 'فيديو';
+
+  @override
+  String get dmComposerAttachmentDraft => 'مسودة';
+
+  @override
+  String get dmAttachSticker => 'أضف ملصقًا';
+
+  @override
+  String get dmSticker => 'ملصق';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'ملصق: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'يمكنهم استخدام ما ترسله';
 
   @override
   String get dmClipBadge => 'مقطع';
@@ -4347,8 +4361,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'تعذّر إرسال الفيديو';
 
   @override
-  String get dmClipSendNotVerified =>
-      'تعذّر التأكد من أن هذا المقطع صُوّر بكاميرا Divine، لذا لا يمكن إرساله كمقطع.';
+  String get dmClipNotVerifiedWarning =>
+      'تعذّر التأكد من أن هذا المقطع صُوّر بكاميرا Divine، لذا لن يتمكنوا من إضافته إلى مقاطعهم.';
+
+  @override
+  String get dmClipSendAnyway => 'أرسِل على أي حال';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'تعذّر التحقق من أحد المقاطع. افتح المحادثة لإرساله على أي حال.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'لم يُرسَل المقطع بعد';
 
   @override
   String get dmAttachReuseNotice =>

@@ -397,6 +397,36 @@ void main() {
         },
       );
 
+      testWidgets('previews a sticker message as a sticker', (tester) async {
+        final testProfile = createTestProfile(displayName: 'Alice');
+        final testConversation = createTestConversation(
+          lastMessageContent: ':balloon_dog:',
+          lastMessageTimestamp: nowUnix,
+        );
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              fetchUserProfileProvider(
+                otherPubkey,
+              ).overrideWith((ref) async => testProfile),
+            ],
+            home: Scaffold(
+              body: ConversationTile(
+                conversation: testConversation,
+                currentUserPubkey: currentPubkey,
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.dmSticker), findsOneWidget);
+        expect(find.textContaining(':balloon_dog:'), findsNothing);
+      });
+
       // #3662 — the structured collab invite carries a deterministic
       // plaintext fallback ('...Open diVine to review and accept.') so
       // legacy clients can still see something. Inside diVine that copy

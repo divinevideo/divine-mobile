@@ -4330,9 +4330,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get dmAttachVideoFromGallery => 'Video dalla tua galleria';
 
   @override
-  String get dmAttach => 'Allega';
-
-  @override
   String get dmAttachDraftFromLibrary => 'Bozza dalla tua libreria';
 
   @override
@@ -4345,10 +4342,27 @@ class AppLocalizationsIt extends AppLocalizations {
   String get dmComposerShowKeyboard => 'Mostra tastiera';
 
   @override
-  String get dmAttachGallery => 'Galleria';
+  String get dmAttachRecordVideo => 'Registra un video';
 
   @override
-  String get dmAttachRecordVideo => 'Registra un video';
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Bozza';
+
+  @override
+  String get dmAttachSticker => 'Aggiungi uno sticker';
+
+  @override
+  String get dmSticker => 'Sticker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Sticker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Può usare ciò che invii';
 
   @override
   String get dmClipBadge => 'Clip';
@@ -4406,8 +4420,18 @@ class AppLocalizationsIt extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Invio del video non riuscito';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Non abbiamo potuto confermare che questo clip sia stato girato con la fotocamera di Divine, quindi non può essere inviato come clip.';
+  String get dmClipNotVerifiedWarning =>
+      'Non abbiamo potuto confermare che questo clip sia stato girato con la fotocamera di Divine, quindi non potrà aggiungerlo alle sue clip.';
+
+  @override
+  String get dmClipSendAnyway => 'Invia comunque';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Non è stato possibile verificare un clip. Apri la chat per inviarlo comunque.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Clip non ancora inviato';
 
   @override
   String get dmAttachReuseNotice =>

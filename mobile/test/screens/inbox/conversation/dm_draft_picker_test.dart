@@ -71,7 +71,7 @@ void main() {
       addTearDown(scrollController.dispose);
       final Widget list = DmDraftPickerList(
         scrollController: scrollController,
-        onSelected: (_, draft) async => picked.add(draft),
+        onSelected: (_, draft) => picked.add(draft),
       );
       await tester.pumpWidget(
         MaterialApp(

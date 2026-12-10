@@ -180,6 +180,16 @@ class VideoDmOutbox {
   /// state.
   final Map<String, _KeptUpload> _uploads = {};
 
+  /// Clips the sender chose to send although they failed their check. Each
+  /// goes out as a plain video, without a [DmClipTag], and is not checked
+  /// again, also on a retry.
+  final Set<String> _unverifiedClipIds = {};
+
+  /// Clip batches held because some of their clips failed the check, each as
+  /// its entry ids in send order. A batch is queued again once none of its
+  /// clips waits for the sender's decision.
+  final List<List<String>> _heldBatches = [];
+
   DmVideoSendCancellation _newAttempt() {
     final attempt = DmVideoSendCancellation(
       uploadInactivityTimeout: _uploadInactivityTimeout,
@@ -313,13 +323,14 @@ class VideoDmOutbox {
   /// Queues [clips] to be sent to [recipientPubkey] in [conversationId], each
   /// as a kind 15 file message marked with a [DmClipTag], one after another.
   ///
-  /// Every clip's C2PA credential is checked before the first upload, so a
-  /// clip the recipient could not add to their library is never uploaded,
-  /// and one failing clip keeps the whole batch from going out. A check that
-  /// cannot run (no trust anchors, no C2PA on this platform) does not block
-  /// the send, since the recipient checks again anyway. A send that fails
-  /// stops the remaining clips, so the batch can end up partly sent; the
-  /// batch's single [VideoDmSendOutcome] says how far it got.
+  /// Every clip's C2PA credential is checked before the first upload. A clip
+  /// the recipient could not add to their library holds the whole batch:
+  /// nothing goes out until the sender has sent each such clip anyway
+  /// ([sendAnyway]) or removed it ([remove]); then the batch goes out in
+  /// order. A check that cannot run (no trust anchors, no C2PA on this
+  /// platform) does not block the send, since the recipient checks again
+  /// anyway. A send that fails stops the remaining clips, so the batch can end
+  /// up partly sent; the batch's [VideoDmSendOutcome] says how far it got.
   ///
   /// Returns at once; the queued entries are published before it returns.
   /// Does nothing when [clips] is empty or after [dispose].
@@ -357,8 +368,8 @@ class VideoDmOutbox {
   /// the earlier publication built a rumor, that rumor's `created_at`, so the
   /// retry re-sends the same message rather than minting a new one. Otherwise
   /// the whole pipeline is redone, and a clip is checked again on its own
-  /// first. Does nothing unless the entry exists and
-  /// [OutgoingVideoDm.canRetry].
+  /// first, unless it is being sent anyway. Does nothing unless the entry
+  /// exists and [OutgoingVideoDm.canRetry].
   void retry(String id) {
     if (_disposed) return;
     final entry = _entry(id);
@@ -370,6 +381,7 @@ class VideoDmOutbox {
         uploadProgress: () => null,
         failure: () => null,
         rumorEventId: () => null,
+        stalledAt: () => null,
       ),
     );
     _queue.add(entry.clip == null ? _VideoJob(id) : _ClipBatchJob([id]));
@@ -377,10 +389,53 @@ class VideoDmOutbox {
   }
 
   /// Drops entry [id] when it has failed. Does nothing otherwise.
+  ///
+  /// Removing a clip that failed its check releases the rest of its batch
+  /// once no other clip in it waits for a decision.
   void remove(String id) {
     if (_entry(id)?.phase != OutgoingVideoDmPhase.failed) return;
     _drop(id, OutgoingVideoDmPhase.failed);
     _releaseOwnedVideo(id);
+    final held = _heldBatchOf(id);
+    if (held != null) _releaseIfDecided(held);
+  }
+
+  /// Sends clip [id], which failed its check, as a plain video: without a
+  /// [DmClipTag], so the recipient can watch it but not add it to their
+  /// clips, and without checking it again. Its batch goes out in order once
+  /// no other clip in it waits for a decision. Does nothing unless the entry
+  /// exists and [OutgoingVideoDm.canSendAnyway].
+  void sendAnyway(String id) {
+    if (_disposed) return;
+    final entry = _entry(id);
+    if (entry == null || !entry.canSendAnyway) return;
+    _unverifiedClipIds.add(id);
+    _update(
+      id,
+      (e) => e.copyWith(
+        phase: OutgoingVideoDmPhase.queued,
+        failure: () => null,
+      ),
+    );
+    _releaseIfDecided(_heldBatchOf(id) ?? [id]);
+  }
+
+  List<String>? _heldBatchOf(String id) =>
+      _heldBatches.firstWhereOrNull((ids) => ids.contains(id));
+
+  /// Queues the clips of [held] that are still there, in order, unless one of
+  /// them still waits for the sender to send it anyway or remove it. A clip
+  /// sent anyway waits with the rest of its batch until then.
+  void _releaseIfDecided(List<String> held) {
+    final remaining = held.map(_entry).nonNulls.toList();
+    if (remaining.any((entry) => entry.canSendAnyway)) return;
+    _heldBatches.remove(held);
+    if (remaining.isEmpty) return;
+    for (final entry in remaining) {
+      _update(entry.id, (e) => e.copyWith(stalledAt: () => null));
+    }
+    _queue.add(_ClipBatchJob([for (final entry in remaining) entry.id]));
+    _startWorker();
   }
 
   /// Drops entry [id] when it was sent, once its message row is on screen.
@@ -411,6 +466,8 @@ class VideoDmOutbox {
     _disposed = true;
     _queue.clear();
     _uploads.clear();
+    _unverifiedClipIds.clear();
+    _heldBatches.clear();
     for (final attempt in _attempts) {
       attempt.cancel('outbox disposed');
     }
@@ -498,33 +555,29 @@ class VideoDmOutbox {
     reporter: _reporter,
   );
 
-  /// Checks the clips of [ids] as one batch, except any that kept an upload,
-  /// then sends them in order, stopping at the first that fails. Emits one
-  /// outcome for the batch.
+  /// Checks the clips of [ids] as one batch, except any that kept an upload
+  /// or are being sent anyway, then sends them in order, stopping at the
+  /// first that fails. When a clip fails the check the batch is held instead,
+  /// until the sender decides about every such clip. Emits one outcome for
+  /// the batch.
   Future<void> _runClipBatch(List<String> ids) async {
     final batch = ids.map(_entry).nonNulls.toList();
     if (batch.isEmpty) return;
     final total = batch.length;
 
-    /// Fails every entry of the batch, [rejected] as clipNotVerified and
-    /// the rest as failed.
-    void failBatch([OutgoingVideoDm? rejected]) {
+    void failBatch() {
       for (final entry in batch) {
-        _markFailed(
-          entry.id,
-          entry.id == rejected?.id
-              ? OutgoingVideoDmFailure.clipNotVerified
-              : OutgoingVideoDmFailure.failed,
-        );
+        _markFailed(entry.id, OutgoingVideoDmFailure.failed);
       }
     }
 
-    // A clip whose upload finished was checked before it was uploaded; it is
-    // neither read nor checked again.
+    // A clip whose upload finished was checked before it was uploaded, and
+    // one sent anyway already failed the check; neither is checked again.
     final kept = {for (final entry in batch) entry.id: _uploads[entry.id]};
     final unchecked = [
       for (final entry in batch)
-        if (kept[entry.id] == null) entry,
+        if (kept[entry.id] == null && !_unverifiedClipIds.contains(entry.id))
+          entry,
     ];
     final missing = unchecked.firstWhereOrNull((e) => _clipPath(e) == null);
     if (_accountChanged) {
@@ -570,7 +623,7 @@ class VideoDmOutbox {
         for (final entry in unchecked) {
           _setPhase(entry.id, OutgoingVideoDmPhase.checking);
         }
-        final OutgoingVideoDm? rejected;
+        final List<OutgoingVideoDm> rejected;
         try {
           final waitUntilReady = _waitUntilReady;
           if (waitUntilReady != null) {
@@ -580,7 +633,7 @@ class VideoDmOutbox {
           }
           checkingAttempt.throwIfCancelled();
           rejected = await checkingAttempt.waitFor(
-            _firstRejectedClip(verifier, unchecked, checkingAttempt),
+            _rejectedClips(verifier, unchecked, checkingAttempt),
           );
         } catch (error, stackTrace) {
           if (error is DmVideoSendCancelled) {
@@ -610,13 +663,34 @@ class VideoDmOutbox {
         if (_disposed) {
           return;
         }
-        if (rejected != null) {
+        if (rejected.isNotEmpty) {
           Log.warning(
-            'Video DM ${rejected.id} failed its clip check; batch not sent',
+            'Video DM clip batch ${batch.first.batchId}: '
+            '${rejected.length} of $total clips failed the check; batch held '
+            'for the sender to send them anyway or remove them',
             name: _logName,
             category: LogCategory.video,
           );
-          failBatch(rejected);
+          final rejectedIds = {for (final entry in rejected) entry.id};
+          final heldAt = _now();
+          for (final entry in batch) {
+            if (rejectedIds.contains(entry.id)) {
+              _markFailed(
+                entry.id,
+                OutgoingVideoDmFailure.clipNotVerified,
+                at: heldAt,
+              );
+            } else {
+              _update(
+                entry.id,
+                (e) => e.copyWith(
+                  phase: OutgoingVideoDmPhase.queued,
+                  stalledAt: () => heldAt,
+                ),
+              );
+            }
+          }
+          _heldBatches.add(ids);
           _emitOutcome(
             batch.first,
             VideoDmOutcomeStatus.clipNotVerified,
@@ -635,7 +709,10 @@ class VideoDmOutbox {
         if (_disposed) return;
         final failure = await _sendEntry(
           entry,
-          extraTags: [DmClipTag.build(entry.clip!.targetAspectRatio)],
+          extraTags: [
+            if (!_unverifiedClipIds.contains(entry.id))
+              DmClipTag.build(entry.clip!.targetAspectRatio),
+          ],
           attempt: index == 0 ? checkingAttempt : null,
           kept: kept[entry.id],
         );
@@ -665,24 +742,26 @@ class VideoDmOutbox {
   }
 
   /// Signs the batch's own recordings, then checks each clip in order and
-  /// returns the first the recipient could not add, or null when none.
-  Future<OutgoingVideoDm?> _firstRejectedClip(
+  /// returns every one the recipient could not add, so the sender decides
+  /// about all of them at once.
+  Future<List<OutgoingVideoDm>> _rejectedClips(
     ClipProvenanceVerifier verifier,
     List<OutgoingVideoDm> batch,
     DmVideoSendCancellation attempt,
   ) async {
     attempt.throwIfCancelled();
     await _signOwnRecordings?.call([for (final entry in batch) entry.clip!]);
+    final rejected = <OutgoingVideoDm>[];
     for (final entry in batch) {
       attempt.throwIfCancelled();
       final path = _clipPath(entry)!;
       final provenance = await verifier.verify(path);
       attempt.throwIfCancelled();
       if (provenance.isRejected && !await _isSendableVine(provenance, path)) {
-        return entry;
+        rejected.add(entry);
       }
     }
-    return null;
+    return rejected;
   }
 
   /// Whether a clip the check rejected for having no credential is an
@@ -810,6 +889,7 @@ class VideoDmOutbox {
       );
       if (result case NIP17SendSuccess(:final rumorEventId)) {
         _uploads.remove(id);
+        _unverifiedClipIds.remove(id);
         _update(
           id,
           (e) => e.copyWith(
@@ -932,17 +1012,21 @@ class VideoDmOutbox {
   void _setPhase(String id, OutgoingVideoDmPhase phase) =>
       _update(id, (e) => e.copyWith(phase: phase));
 
-  /// Marks entry [id] failed with [failure], and returns [failure].
+  /// Marks entry [id] failed with [failure], stalled [at] now unless given,
+  /// and returns [failure].
   OutgoingVideoDmFailure _markFailed(
     String id,
-    OutgoingVideoDmFailure failure,
-  ) {
+    OutgoingVideoDmFailure failure, {
+    DateTime? at,
+  }) {
+    final stalledAt = at ?? _now();
     _update(
       id,
       (e) => e.copyWith(
         phase: OutgoingVideoDmPhase.failed,
         uploadProgress: () => null,
         failure: () => failure,
+        stalledAt: () => stalledAt,
       ),
     );
     return failure;
@@ -985,6 +1069,7 @@ class VideoDmOutbox {
       return;
     }
     _uploads.remove(id);
+    _unverifiedClipIds.remove(id);
     _entries.add([
       for (final entry in entries)
         if (entry.id != id) entry,

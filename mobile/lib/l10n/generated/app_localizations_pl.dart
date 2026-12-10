@@ -4392,9 +4392,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get dmAttachVideoFromGallery => 'Film z twojej galerii';
 
   @override
-  String get dmAttach => 'Dołącz';
-
-  @override
   String get dmAttachDraftFromLibrary => 'Wersja robocza z twojej biblioteki';
 
   @override
@@ -4407,10 +4404,27 @@ class AppLocalizationsPl extends AppLocalizations {
   String get dmComposerShowKeyboard => 'Pokaż klawiaturę';
 
   @override
-  String get dmAttachGallery => 'Galeria';
+  String get dmAttachRecordVideo => 'Nagraj wideo';
 
   @override
-  String get dmAttachRecordVideo => 'Nagraj wideo';
+  String get dmComposerAttachmentVideo => 'Wideo';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Szkic';
+
+  @override
+  String get dmAttachSticker => 'Dodaj naklejkę';
+
+  @override
+  String get dmSticker => 'Naklejka';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Naklejka: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Druga osoba może użyć tego, co wysyłasz';
 
   @override
   String get dmClipBadge => 'Klip';
@@ -4467,8 +4481,18 @@ class AppLocalizationsPl extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Nie udało się wysłać filmu';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Nie udało się potwierdzić, że ten klip nagrano kamerą Divine, więc nie można go wysłać jako klipu.';
+  String get dmClipNotVerifiedWarning =>
+      'Nie udało się potwierdzić, że ten klip nagrano kamerą Divine, więc druga osoba nie doda go do swoich klipów.';
+
+  @override
+  String get dmClipSendAnyway => 'Wyślij mimo to';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Nie udało się zweryfikować klipu. Otwórz czat, aby wysłać go mimo to.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Klip jeszcze nie wysłany';
 
   @override
   String get dmAttachReuseNotice =>

@@ -2,6 +2,8 @@
 // ABOUTME: displayedMessages batch collapsing/suppression, reply linkage,
 // ABOUTME: and the sibling helpers that drive group-bubble status + actions.
 
+import 'dart:convert';
+
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +43,7 @@ OutgoingDm _outgoingDm({
   OutgoingWrapStatus recipientWrap = OutgoingWrapStatus.pending,
   OutgoingWrapStatus selfWrap = OutgoingWrapStatus.pending,
   String? sendBatchId,
+  String? rumorEventJson,
 }) {
   return OutgoingDm(
     id: id,
@@ -48,7 +51,8 @@ OutgoingDm _outgoingDm({
     recipientPubkey: recipientPubkey,
     content: content,
     createdAt: createdAtSec,
-    rumorEventJson: rumorId == null ? '{}' : '{"id":"$rumorId"}',
+    rumorEventJson:
+        rumorEventJson ?? (rumorId == null ? '{}' : '{"id":"$rumorId"}'),
     replyToId: replyToId,
     recipientWrapStatus: recipientWrap,
     selfWrapStatus: selfWrap,
@@ -85,6 +89,7 @@ OutgoingVideoDm _videoSend({
   required DateTime requestedAt,
   OutgoingVideoDmPhase phase = OutgoingVideoDmPhase.uploading,
   String? rumorEventId,
+  DateTime? stalledAt,
 }) {
   return OutgoingVideoDm(
     id: id,
@@ -92,6 +97,7 @@ OutgoingVideoDm _videoSend({
     recipientPubkey: _recipientB,
     localPath: '/documents/$id.mp4',
     requestedAt: requestedAt,
+    stalledAt: stalledAt,
     phase: phase,
     rumorEventId: rumorEventId,
   );
@@ -199,9 +205,115 @@ void main() {
       });
     });
 
+    group('displayedVideoSlots', () {
+      final stoppedAt = DateTime.utc(2026, 11, 13, 10);
+      final stoppedSec = stoppedAt.millisecondsSinceEpoch ~/ 1000;
+      final messages = [
+        _message(id: 'newest', createdAtSec: stoppedSec + 120),
+        _message(id: 'newer', createdAtSec: stoppedSec + 60),
+        _message(id: 'older', createdAtSec: stoppedSec - 60),
+      ];
+
+      test('is empty with nothing pending', () {
+        expect(
+          ConversationState(messages: messages).displayedVideoSlots,
+          isEmpty,
+        );
+      });
+
+      test('puts a send on its way below every message', () {
+        final uploading = _videoSend(
+          id: 'video-uploading',
+          requestedAt: stoppedAt,
+        );
+        final state = ConversationState(
+          messages: messages,
+          pendingVideoSends: [uploading],
+        );
+
+        expect(
+          state.displayedVideoSlots,
+          equals([PendingVideoSlot(uploading, newerMessageCount: 0)]),
+        );
+      });
+
+      test('keeps one that waits on the sender above what came after it '
+          'stopped', () {
+        final failed = _videoSend(
+          id: 'video-failed',
+          requestedAt: stoppedAt,
+          phase: OutgoingVideoDmPhase.failed,
+          stalledAt: stoppedAt,
+        );
+        final state = ConversationState(
+          messages: messages,
+          pendingVideoSends: [failed],
+        );
+
+        expect(
+          state.displayedVideoSlots,
+          equals([PendingVideoSlot(failed, newerMessageCount: 2)]),
+        );
+      });
+
+      test('puts a send on its way below one that waits', () {
+        final uploading = _videoSend(
+          id: 'video-uploading',
+          requestedAt: stoppedAt.subtract(const Duration(minutes: 1)),
+        );
+        final failed = _videoSend(
+          id: 'video-failed',
+          requestedAt: stoppedAt,
+          phase: OutgoingVideoDmPhase.failed,
+          stalledAt: stoppedAt,
+        );
+        final state = ConversationState(
+          pendingVideoSends: [uploading, failed],
+        );
+
+        expect(
+          state.displayedVideoSlots.map((slot) => slot.entry),
+          equals([uploading, failed]),
+        );
+      });
+    });
+
     group('displayedMessages', () {
       const parentId =
           '7777777777777777777777777777777777777777777777777777777777777777';
+
+      test('keeps rows that share a second in the stored order while one is '
+          'still sending', () {
+        const sticker =
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        const text =
+            'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+        // Stored rows come newest first, a shared second broken by id
+        // descending, as DirectMessagesDao orders them.
+        final stored = [
+          _message(id: text, conversationId: _pairConversationId(_recipientB)),
+          _message(
+            id: sticker,
+            conversationId: _pairConversationId(_recipientB),
+          ),
+        ];
+        final sending = ConversationState(
+          messages: [stored.last],
+          pendingOutgoing: [
+            _outgoingDm(
+              id: text,
+              rumorId: text,
+              conversationId: _pairConversationId(_recipientB),
+            ),
+          ],
+        );
+        final sent = ConversationState(messages: stored);
+
+        expect(
+          sending.displayedMessages.map((m) => m.id),
+          equals(sent.displayedMessages.map((m) => m.id)),
+        );
+      });
 
       test(
         'optimistic outgoing bubble carries its replyToId so an in-flight '
@@ -234,6 +346,36 @@ void main() {
           expect(bubble.replyToId, isNull);
         },
       );
+
+      test('optimistic outgoing bubble carries the rumor tags, so a sticker '
+          'shows as one from the moment it is sent', () {
+        const emojiTag = ['emoji', 'cat', 'https://example.com/cat.webp'];
+        final row = _outgoingDm(
+          id: 'rumor-sticker',
+          content: ':cat:',
+          rumorEventJson: jsonEncode({
+            'id': 'rumor-sticker',
+            'tags': [emojiTag],
+          }),
+        );
+        final state = ConversationState(pendingOutgoing: [row]);
+
+        expect(
+          state.displayedMessages.single.tags,
+          equals([emojiTag]),
+        );
+      });
+
+      test('optimistic outgoing bubble has no tags when the rumor cannot be '
+          'read', () {
+        final row = _outgoingDm(
+          id: 'rumor-broken',
+          rumorEventJson: 'not json',
+        );
+        final state = ConversationState(pendingOutgoing: [row]);
+
+        expect(state.displayedMessages.single.tags, isEmpty);
+      });
 
       test('a shared-rumor group batch exposes the wire id while retaining '
           'queue handles for recovery', () {

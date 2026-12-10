@@ -101,7 +101,7 @@ void main() {
       ),
       'clipNotVerified': (
         _outcome(VideoDmOutcomeStatus.clipNotVerified),
-        () => l10n.dmClipSendNotVerified,
+        () => l10n.dmClipNotVerifiedOutcome,
       ),
       'failed': (
         _outcome(VideoDmOutcomeStatus.failed),

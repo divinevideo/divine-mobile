@@ -34,6 +34,9 @@ import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/collaborator_invite.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/divine_video_draft.dart' show PublishStatus;
+import 'package:openvine/models/dm_sticker.dart';
+import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/outgoing_video_dm.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/follow_relationship_provider.dart';
@@ -46,12 +49,16 @@ import 'package:openvine/screens/inbox/conversation/conversation_view.dart';
 import 'package:openvine/screens/inbox/conversation/dm_clip_picker.dart';
 import 'package:openvine/screens/inbox/conversation/dm_clip_recorder.dart';
 import 'package:openvine/screens/inbox/conversation/dm_draft_picker.dart';
+import 'package:openvine/screens/inbox/conversation/dm_share_notice.dart';
+import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_leaving_messages.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/services/auth_service.dart' show AuthState;
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
+import 'package:openvine/services/dm_video_preview.dart';
 import 'package:openvine/services/dm_video_preview_memory.dart';
 import 'package:openvine/services/dm_video_store.dart';
 import 'package:openvine/services/short_link_client.dart';
@@ -252,6 +259,7 @@ void main() {
       FollowRepository? followRepository,
       List<Override> extraOverrides = const [],
       Locale? locale,
+      SharedPreferences? sharedPreferences,
     }) {
       final effectiveState = state ?? const ConversationState();
       if (restoreStatus != null) {
@@ -273,6 +281,7 @@ void main() {
 
       final app = testMaterialApp(
         mockVideoEventService: VisibleTestVideoEventService(),
+        mockSharedPreferences: sharedPreferences,
         mockAuthService: mockAuthService,
         mockNostrService: mockNostrClient,
         mockFollowRepository: followRepository,
@@ -1184,6 +1193,197 @@ void main() {
         await tester.pump();
 
         verify(() => goRouter.push<void>(firstMemberProfilePath)).called(1);
+      });
+    });
+
+    group('a message leaving the thread', () {
+      DmMessage ownText(String id, String content, int secondsAgo) => DmMessage(
+        id: id,
+        conversationId:
+            'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+        senderPubkey: currentPubkey,
+        content: content,
+        createdAt: now.millisecondsSinceEpoch ~/ 1000 - secondsAgo,
+        giftWrapId: 'w$id'.padRight(64, '0').substring(0, 64),
+      );
+
+      testWidgets('folds away instead of jumping out', (tester) async {
+        final newer = ownText('1' * 64, 'stays below', 10);
+        final deleted = ownText('2' * 64, 'deleted one', 20);
+        final older = ownText('3' * 64, 'stays above', 30);
+        final before = ConversationState(
+          status: ConversationStatus.loaded,
+          messages: [newer, deleted, older],
+        );
+        final states = StreamController<ConversationState>();
+        addTearDown(states.close);
+        await tester.pumpWidget(
+          buildSubject(state: before, stateStream: states.stream),
+        );
+        await tester.pump();
+        final height = tester
+            .getSize(find.byKey(ValueKey(deleted.id)).first)
+            .height;
+
+        states.add(
+          ConversationState(
+            status: ConversationStatus.loaded,
+            messages: [newer, older],
+          ),
+        );
+        // One frame brings the state in, the next starts the fold.
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(DmLeavingMessages.duration ~/ 2);
+
+        expect(find.text('deleted one'), findsOneWidget);
+        expect(
+          tester.getSize(find.byKey(ValueKey(deleted.id)).first).height,
+          inExclusiveRange(0, height),
+        );
+
+        await tester.pumpAndSettle();
+        expect(find.text('deleted one'), findsNothing);
+        expect(find.text('stays above'), findsOneWidget);
+      });
+    });
+
+    group('sticker messages', () {
+      DmMessage receivedText(
+        String content, {
+        List<List<String>> tags = const [],
+      }) => DmMessage(
+        id: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+        conversationId:
+            'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+        senderPubkey: otherPubkey,
+        content: content,
+        createdAt: now.millisecondsSinceEpoch ~/ 1000,
+        giftWrapId:
+            'aaaaaaaabbbbbbbbccccccccddddddddaaaaaaaabbbbbbbbccccccccdddddddd',
+        tags: tags,
+      );
+
+      testWidgets('shows a received sticker as the sticker', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                receivedText(
+                  DmSticker.contentFor(DivineStickerName.balloonDog),
+                  tags: [DmSticker.emojiTagFor(DivineStickerName.balloonDog)],
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          tester.widget<DivineSticker>(find.byType(DivineSticker)).sticker,
+          equals(DivineStickerName.balloonDog),
+        );
+        expect(find.text(':balloon_dog:'), findsNothing);
+      });
+
+      testWidgets('keeps a typed shortcode as text', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [receivedText(':balloon_dog:')],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(DivineSticker), findsNothing);
+        expect(find.text(':balloon_dog:'), findsOneWidget);
+      });
+
+      group('between own bubbles', () {
+        final seconds = now.millisecondsSinceEpoch ~/ 1000;
+        DmMessage own(
+          String id,
+          int secondsAgo,
+          String content, {
+          List<List<String>> tags = const [],
+        }) => DmMessage(
+          id: id * 64,
+          conversationId: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+          senderPubkey: currentPubkey,
+          content: content,
+          createdAt: seconds - secondsAgo,
+          giftWrapId: '${id}f'.padRight(64, 'f'),
+          tags: tags,
+        );
+        final sticker = own(
+          '2',
+          20,
+          DmSticker.contentFor(DivineStickerName.balloonDog),
+          tags: [DmSticker.emojiTagFor(DivineStickerName.balloonDog)],
+        );
+
+        MessageBubble bubbleOf(WidgetTester tester, String text) =>
+            tester.widget<MessageBubble>(
+              find.ancestor(
+                of: find.text(text),
+                matching: find.byType(MessageBubble),
+              ),
+            );
+
+        testWidgets('ends the run above a sticker, keeping its tail', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            buildSubject(
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [sticker, own('3', 30, 'before the sticker')],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(bubbleOf(tester, 'before the sticker').isLastInGroup, isTrue);
+        });
+
+        testWidgets('starts a run below a sticker, with its time', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            buildSubject(
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [own('1', 10, 'after the sticker'), sticker],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(bubbleOf(tester, 'after the sticker').isFirstInGroup, isTrue);
+        });
+
+        testWidgets('dates a message from this minute by the clock', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            buildSubject(
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [own('1', 10, 'just sent')],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(find.text(l10n.timeVerboseNow), findsNothing);
+          expect(
+            bubbleOf(tester, 'just sent').timestamp,
+            matches(RegExp(r'\d{1,2}[:.]\d{2}')),
+          );
+        });
       });
     });
 
@@ -6559,8 +6759,17 @@ void main() {
     group('encrypted video DM sends', () {
       late Directory tempDir;
 
-      setUp(() {
+      late SharedPreferences preferences;
+
+      setUp(() async {
         tempDir = Directory.systemTemp.createTempSync('dm_video_view_');
+        // What a recipient can do with clips and drafts was already said, so
+        // a send goes straight out; the notice has tests of its own.
+        SharedPreferences.setMockInitialValues({
+          DmShareNoticePrefs.clipsNoticeShownKey: true,
+          DmShareNoticePrefs.draftsNoticeShownKey: true,
+        });
+        preferences = await SharedPreferences.getInstance();
       });
 
       tearDown(() {
@@ -6577,6 +6786,7 @@ void main() {
         String id = 'video-1',
         OutgoingVideoDmPhase phase = OutgoingVideoDmPhase.uploading,
         OutgoingVideoDmFailure? failure,
+        DateTime? stalledAt,
       }) => OutgoingVideoDm(
         id: id,
         conversationId: 'conversation-1',
@@ -6586,6 +6796,7 @@ void main() {
         phase: phase,
         uploadProgress: phase == OutgoingVideoDmPhase.uploading ? 0.42 : null,
         failure: failure,
+        stalledAt: stalledAt,
       );
 
       DivineVideoClip libraryClip(String id) => DivineVideoClip(
@@ -6597,112 +6808,214 @@ void main() {
         originalAspectRatio: 9 / 16,
       );
 
-      Future<void> attachGalleryVideo(WidgetTester tester) async {
-        await tester.tap(
-          find.bySemanticsIdentifier('dm_attach_button'),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.bySemanticsIdentifier('dm_attach_gallery'));
+      Finder composerField() => find.descendant(
+        of: find.byType(MessageInputBar),
+        matching: find.byType(TextField),
+      );
+
+      /// Focuses the message field, which shows its row of actions.
+      Future<void> openActions(WidgetTester tester) async {
+        await tester.showKeyboard(composerField());
         await tester.pumpAndSettle();
       }
 
-      testWidgets('offers the camera, a gallery video, library clips and a '
-          'draft', (tester) async {
+      Future<void> tapAction(WidgetTester tester, String identifier) async {
+        await tester.tap(find.bySemanticsIdentifier(identifier));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tapSend(WidgetTester tester) async {
+        await tester.tap(find.bySemanticsIdentifier('dm_message_send_button'));
+        await tester.pumpAndSettle();
+      }
+
+      /// Picks a gallery video into the field. With no native decoder in a
+      /// test, its frame read ends at its timeout, so the clock runs to it.
+      Future<void> attachGalleryVideo(WidgetTester tester) async {
+        await openActions(tester);
+        await tapAction(tester, 'dm_composer_gallery_button');
+        await tester.pump(dmVideoPreviewTimeout);
+      }
+
+      testWidgets('offers emoji first, then the camera, library clips, a '
+          'gallery video, a sticker and a draft in the field', (tester) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: const ConversationState(status: ConversationStatus.loaded),
           ),
         );
         await tester.pump();
 
-        await tester.tap(
-          find.bySemanticsIdentifier('dm_attach_button'),
-        );
-        await tester.pumpAndSettle();
+        await openActions(tester);
 
         expect(find.bySemanticsLabel(l10n.dmAttachRecordVideo), findsOneWidget);
-        expect(
-          find.bySemanticsLabel(l10n.dmAttachVideoFromGallery),
-          findsOneWidget,
-        );
         expect(
           find.bySemanticsLabel(l10n.dmAttachClipFromLibrary),
           findsOneWidget,
         );
         expect(
+          find.bySemanticsLabel(l10n.dmAttachVideoFromGallery),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel(l10n.dmComposerShowEmoji), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.dmAttachSticker), findsOneWidget);
+        expect(
           find.bySemanticsLabel(l10n.dmAttachDraftFromLibrary),
           findsOneWidget,
         );
-        expect(find.text(l10n.dmAttachReuseNotice), findsOneWidget);
+        // Emoji sits at the start, where the keyboard's own key is missing
+        // on some Android keyboards.
+        final emoji = tester.getCenter(
+          find.bySemanticsIdentifier('dm_emoji_toggle_button'),
+        );
+        final camera = tester.getCenter(
+          find.bySemanticsIdentifier('dm_composer_record_button'),
+        );
+        expect(emoji.dx, lessThan(camera.dx));
       });
 
-      testWidgets('picking a draft hands the conversation partner to the '
-          'draft picker', (tester) async {
-        final calls = <({String recipientPubkey, String recipientName})>[];
+      testWidgets('a group offers emoji only', (tester) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: const ConversationState(status: ConversationStatus.loaded),
-            extraOverrides: [
-              dmDraftPickerProvider.overrideWithValue((
-                _,
-                _, {
-                required recipientPubkey,
-                required recipientName,
-              }) async {
-                calls.add((
-                  recipientPubkey: recipientPubkey,
-                  recipientName: recipientName,
-                ));
-              }),
+            counterparties: const [
+              otherPubkey,
+              'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
             ],
           ),
         );
         await tester.pump();
 
-        await tester.tap(find.bySemanticsIdentifier('dm_attach_button'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.bySemanticsIdentifier('dm_attach_draft'));
-        await tester.pumpAndSettle();
+        await openActions(tester);
 
-        expect(calls, hasLength(1));
-        expect(calls.single.recipientPubkey, equals(otherPubkey));
-        expect(calls.single.recipientName, isNotEmpty);
-        verifyNever(
-          () => mockBloc.add(any(that: isA<ConversationVideoSendRequested>())),
+        expect(find.bySemanticsLabel(l10n.dmComposerShowEmoji), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.dmAttachVideoFromGallery),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsLabel(l10n.dmAttachDraftFromLibrary),
+          findsNothing,
         );
       });
 
-      testWidgets(
-        'picking a gallery video adds $ConversationVideoSendRequested',
-        (tester) async {
-          final picked = pickedVideo();
-          await tester.pumpWidget(
-            buildSubject(
-              state: const ConversationState(
-                status: ConversationStatus.loaded,
-              ),
-              videoPicker: _FakeImagePicker(picked),
-            ),
-          );
-          await tester.pump();
+      testWidgets('a picked draft waits in the field, and its X takes it '
+          'out', (tester) async {
+        final draft = DraftSummary(
+          id: 'draft-1',
+          title: 'Beach day',
+          lastModified: DateTime.utc(2026, 12),
+          publishStatus: PublishStatus.draft,
+          clipCount: 2,
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: const ConversationState(status: ConversationStatus.loaded),
+            extraOverrides: [
+              dmDraftPickerProvider.overrideWithValue((_, _) async => draft),
+            ],
+          ),
+        );
+        await tester.pump();
 
-          await attachGalleryVideo(tester);
+        await openActions(tester);
+        await tapAction(tester, 'dm_composer_drafts_button');
 
-          verify(
-            () => mockBloc.add(
-              any(
-                that: isA<ConversationVideoSendRequested>()
-                    .having(
-                      (event) => event.recipientPubkey,
-                      'recipientPubkey',
-                      otherPubkey,
-                    )
-                    .having((event) => event.file.path, 'file', picked.path),
-              ),
+        expect(
+          find.bySemanticsLabel(l10n.dmComposerAttachmentDraft),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.bySemanticsLabel(l10n.dmPendingVideoRemove));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsLabel(l10n.dmComposerAttachmentDraft),
+          findsNothing,
+        );
+      });
+
+      testWidgets('a picked gallery video waits in the field until send', (
+        tester,
+      ) async {
+        final picked = pickedVideo();
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: const ConversationState(status: ConversationStatus.loaded),
+            videoPicker: _FakeImagePicker(picked),
+          ),
+        );
+        await tester.pump();
+
+        await attachGalleryVideo(tester);
+
+        expect(
+          find.bySemanticsLabel(l10n.dmComposerAttachmentVideo),
+          findsOneWidget,
+        );
+        verifyNever(
+          () => mockBloc.add(any(that: isA<ConversationVideoSendRequested>())),
+        );
+
+        await tapSend(tester);
+
+        verify(
+          () => mockBloc.add(
+            any(
+              that: isA<ConversationVideoSendRequested>()
+                  .having(
+                    (event) => event.recipientPubkey,
+                    'recipientPubkey',
+                    otherPubkey,
+                  )
+                  .having((event) => event.file.path, 'file', picked.path),
             ),
-          ).called(1);
-        },
-      );
+          ),
+        ).called(1);
+        expect(
+          find.bySemanticsLabel(l10n.dmComposerAttachmentVideo),
+          findsNothing,
+        );
+      });
+
+      testWidgets('sends the waiting video before the text', (tester) async {
+        final picked = pickedVideo();
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: const ConversationState(status: ConversationStatus.loaded),
+            videoPicker: _FakeImagePicker(picked),
+          ),
+        );
+        await tester.pump();
+
+        await attachGalleryVideo(tester);
+        await tester.enterText(composerField(), 'Look at this');
+        await tester.pumpAndSettle();
+        await tapSend(tester);
+
+        final sent = verify(
+          () => mockBloc.add(captureAny(that: isA<ConversationEvent>())),
+        ).captured;
+        expect(
+          sent.whereType<ConversationVideoSendRequested>(),
+          hasLength(1),
+        );
+        final message = sent.whereType<ConversationMessageSent>().single;
+        expect(message.content, equals('Look at this'));
+        expect(
+          sent.indexOf(sent.whereType<ConversationVideoSendRequested>().single),
+          lessThan(sent.indexOf(message)),
+        );
+        expect(
+          tester.widget<TextField>(composerField()).controller!.text,
+          isEmpty,
+        );
+      });
 
       group('picking clips from the library', () {
         Future<void> attachLibraryClips(
@@ -6711,6 +7024,7 @@ void main() {
         ) async {
           await tester.pumpWidget(
             buildSubject(
+              sharedPreferences: preferences,
               state: const ConversationState(
                 status: ConversationStatus.loaded,
               ),
@@ -6721,19 +7035,17 @@ void main() {
           );
           await tester.pump();
 
-          await tester.tap(
-            find.bySemanticsIdentifier('dm_attach_button'),
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(find.bySemanticsIdentifier('dm_attach_clipLibrary'));
-          await tester.pumpAndSettle();
+          await openActions(tester);
+          await tapAction(tester, 'dm_composer_clips_button');
         }
 
-        testWidgets('adds $ConversationClipsSendRequested with the recipient '
-            'and the picked clips', (tester) async {
+        testWidgets('sends the picked clips together, with the recipient, on '
+            'send', (tester) async {
           final clips = [libraryClip('clip-a'), libraryClip('clip-b')];
 
           await attachLibraryClips(tester, clips);
+          expect(find.bySemanticsLabel(l10n.dmClipBadge), findsNWidgets(2));
+          await tapSend(tester);
 
           verify(
             () => mockBloc.add(
@@ -6750,14 +7062,184 @@ void main() {
           ).called(1);
         });
 
-        testWidgets('adds nothing when the library is dismissed', (
-          tester,
-        ) async {
+        testWidgets('puts nothing in the field when the library is '
+            'dismissed', (tester) async {
           await attachLibraryClips(tester, null);
 
+          expect(find.bySemanticsLabel(l10n.dmClipBadge), findsNothing);
+        });
+
+        testWidgets('says once, before the first clips go, that they can be '
+            'posted', (tester) async {
+          await preferences.remove(DmShareNoticePrefs.clipsNoticeShownKey);
+          final clips = [libraryClip('clip-a')];
+
+          await attachLibraryClips(tester, clips);
+          expect(find.text(l10n.dmAttachReuseNotice), findsNothing);
+          await tapSend(tester);
+
+          expect(find.text(l10n.dmAttachReuseNotice), findsOneWidget);
           verifyNever(
-            () =>
-                mockBloc.add(any(that: isA<ConversationClipsSendRequested>())),
+            () => mockBloc.add(
+              any(that: isA<ConversationClipsSendRequested>()),
+            ),
+          );
+
+          await tester.tap(find.text(l10n.videoStickerQuestionAnswerSend));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => mockBloc.add(
+              any(that: isA<ConversationClipsSendRequested>()),
+            ),
+          ).called(1);
+          expect(find.bySemanticsLabel(l10n.dmClipBadge), findsNothing);
+        });
+      });
+
+      testWidgets('sends a gallery video without the clips notice, which it '
+          'rarely passes', (tester) async {
+        await preferences.remove(DmShareNoticePrefs.clipsNoticeShownKey);
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: const ConversationState(status: ConversationStatus.loaded),
+            videoPicker: _FakeImagePicker(pickedVideo()),
+          ),
+        );
+        await tester.pump();
+
+        await attachGalleryVideo(tester);
+        await tapSend(tester);
+
+        expect(find.text(l10n.dmShareNoticeTitle), findsNothing);
+        verify(
+          () => mockBloc.add(any(that: isA<ConversationVideoSendRequested>())),
+        ).called(1);
+      });
+
+      group('picking a sticker', () {
+        const balloonDog = StickerData(
+          assetPath: 'assets/divine_stickers/balloon_dog.webp',
+          description: LocalizedText({'en': 'Balloon dog'}),
+          tags: [],
+          packData: StickerPackData.fallback,
+        );
+
+        Future<void> attachSticker(
+          WidgetTester tester,
+          StickerData? picked,
+        ) async {
+          await tester.pumpWidget(
+            buildSubject(
+              sharedPreferences: preferences,
+              state: const ConversationState(
+                status: ConversationStatus.loaded,
+              ),
+              extraOverrides: [
+                dmStickerPickerProvider.overrideWithValue((_) async => picked),
+              ],
+            ),
+          );
+          await tester.pump();
+
+          await openActions(tester);
+          await tapAction(tester, 'dm_composer_sticker_button');
+        }
+
+        testWidgets('waits in the field, then goes out as a NIP-30 emoji '
+            'message', (tester) async {
+          await attachSticker(tester, balloonDog);
+
+          expect(
+            find.bySemanticsLabel(l10n.dmStickerLabel('Balloon dog')),
+            findsOneWidget,
+          );
+          verifyNever(
+            () => mockBloc.add(any(that: isA<ConversationMessageSent>())),
+          );
+
+          await tapSend(tester);
+
+          verify(
+            () => mockBloc.add(
+              any(
+                that: isA<ConversationMessageSent>()
+                    .having(
+                      (event) => event.recipientPubkeys,
+                      'recipientPubkeys',
+                      equals([otherPubkey]),
+                    )
+                    .having(
+                      (event) => event.content,
+                      'content',
+                      ':balloon_dog:',
+                    )
+                    .having(
+                      (event) => event.additionalTags,
+                      'additionalTags',
+                      equals([
+                        [
+                          'emoji',
+                          'balloon_dog',
+                          '${DmSticker.publicUrlBase}balloon_dog.webp',
+                        ],
+                      ]),
+                    ),
+              ),
+            ),
+          ).called(1);
+          expect(
+            find.bySemanticsLabel(l10n.dmStickerLabel('Balloon dog')),
+            findsNothing,
+          );
+        });
+
+        testWidgets('dates the text sent with it a second after it', (
+          tester,
+        ) async {
+          await attachSticker(tester, balloonDog);
+          await tester.enterText(composerField(), 'Look at this');
+          await tester.pumpAndSettle();
+
+          await tapSend(tester);
+
+          final sent = verify(
+            () => mockBloc.add(
+              captureAny(that: isA<ConversationMessageSent>()),
+            ),
+          ).captured.cast<ConversationMessageSent>();
+          expect(
+            sent.map((event) => event.content),
+            equals([':balloon_dog:', 'Look at this']),
+          );
+          expect(sent.first.createdAt, isNotNull);
+          expect(sent.last.createdAt, equals(sent.first.createdAt! + 1));
+        });
+
+        testWidgets('leaves text sent alone undated', (tester) async {
+          await attachSticker(tester, null);
+          await tester.enterText(composerField(), 'Just words');
+          await tester.pumpAndSettle();
+
+          await tapSend(tester);
+
+          final sent = verify(
+            () => mockBloc.add(
+              captureAny(that: isA<ConversationMessageSent>()),
+            ),
+          ).captured.cast<ConversationMessageSent>();
+          expect(sent.single.createdAt, isNull);
+        });
+
+        testWidgets('puts nothing in the field when the sheet is dismissed', (
+          tester,
+        ) async {
+          await attachSticker(tester, null);
+
+          expect(
+            find.bySemanticsLabel(RegExp(RegExp.escape(l10n.dmSticker))),
+            findsNothing,
           );
         });
       });
@@ -6769,6 +7251,7 @@ void main() {
         ) async {
           await tester.pumpWidget(
             buildSubject(
+              sharedPreferences: preferences,
               state: const ConversationState(
                 status: ConversationStatus.loaded,
               ),
@@ -6781,17 +7264,16 @@ void main() {
           );
           await tester.pump();
 
-          await tester.tap(find.bySemanticsIdentifier('dm_attach_button'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.bySemanticsIdentifier('dm_attach_camera'));
-          await tester.pumpAndSettle();
+          await openActions(tester);
+          await tapAction(tester, 'dm_composer_record_button');
         }
 
-        testWidgets('adds $ConversationClipsSendRequested with the recipient '
-            'and the recorded takes', (tester) async {
+        testWidgets('sends the recorded takes as clips, with the recipient, '
+            'on send', (tester) async {
           final takes = [libraryClip('take-a')];
 
           await attachRecording(tester, takes);
+          await tapSend(tester);
 
           verify(
             () => mockBloc.add(
@@ -6808,13 +7290,12 @@ void main() {
           ).called(1);
         });
 
-        testWidgets('adds nothing when the camera is closed', (tester) async {
+        testWidgets('puts nothing in the field when the camera is closed', (
+          tester,
+        ) async {
           await attachRecording(tester, null);
 
-          verifyNever(
-            () =>
-                mockBloc.add(any(that: isA<ConversationClipsSendRequested>())),
-          );
+          expect(find.bySemanticsLabel(l10n.dmClipBadge), findsNothing);
         });
       });
 
@@ -6822,6 +7303,7 @@ void main() {
           'bottom of the thread', (tester) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: ConversationState(
               status: ConversationStatus.loaded,
               messages: [
@@ -6844,11 +7326,51 @@ void main() {
           find.byKey(const ValueKey('pending-video-video-1')),
           findsOneWidget,
         );
-        expect(find.text(l10n.dmPendingVideoUploading('42%')), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.dmPendingVideoSemantics('42%')),
+          findsOneWidget,
+        );
         expect(
           tester.getTopLeft(find.byType(PendingVideoBubble)).dy,
           greaterThan(
             tester.getBottomLeft(find.text('typed during the upload')).dy,
+          ),
+        );
+      });
+
+      testWidgets('a video that waits on the sender stays above what is '
+          'written after it stopped', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: 'c' * 64,
+                  conversationId: 'conversation-1',
+                  senderPubkey: currentPubkey,
+                  content: 'written after it failed',
+                  createdAt: now.millisecondsSinceEpoch ~/ 1000 + 60,
+                  giftWrapId: 'd' * 64,
+                ),
+              ],
+              pendingVideoSends: [
+                pendingVideo(
+                  phase: OutgoingVideoDmPhase.failed,
+                  failure: OutgoingVideoDmFailure.clipNotVerified,
+                  stalledAt: now,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          tester.getBottomLeft(find.byType(PendingVideoBubble)).dy,
+          lessThan(
+            tester.getTopLeft(find.text('written after it failed')).dy,
           ),
         );
       });
@@ -6858,6 +7380,7 @@ void main() {
       ) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: ConversationState(
               status: ConversationStatus.loaded,
               // One batch: both share a request time.
@@ -6891,6 +7414,7 @@ void main() {
       ) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: ConversationState(
               status: ConversationStatus.loaded,
               pendingVideoSends: [pendingVideo()],
@@ -6908,6 +7432,7 @@ void main() {
       ) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: ConversationState(
               status: ConversationStatus.loaded,
               pendingVideoSends: [
@@ -6928,17 +7453,44 @@ void main() {
         ).called(1);
 
         await tester.tap(find.text(l10n.dmPendingVideoRemove));
-        await tester.pump();
+        await tester.pumpAndSettle();
         verify(
           () => mockBloc.add(const ConversationVideoSendRemoved('video-1')),
         ).called(1);
       });
 
-      testWidgets('the attach button stays enabled while a video is sending', (
+      testWidgets('tapping Send anyway on an unverified clip dispatches '
+          '$ConversationClipSentAnyway', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            sharedPreferences: preferences,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              pendingVideoSends: [
+                pendingVideo(
+                  phase: OutgoingVideoDmPhase.failed,
+                  failure: OutgoingVideoDmFailure.clipNotVerified,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.text(l10n.dmClipSendAnyway));
+        await tester.pump();
+
+        verify(
+          () => mockBloc.add(const ConversationClipSentAnyway('video-1')),
+        ).called(1);
+      });
+
+      testWidgets('the gallery stays open while a video is sending', (
         tester,
       ) async {
         await tester.pumpWidget(
           buildSubject(
+            sharedPreferences: preferences,
             state: ConversationState(
               status: ConversationStatus.loaded,
               pendingVideoSends: [pendingVideo()],
@@ -6949,15 +7501,13 @@ void main() {
         await tester.pump();
 
         await attachGalleryVideo(tester);
+        await tapSend(tester);
         await attachGalleryVideo(tester);
+        await tapSend(tester);
 
         verify(
           () => mockBloc.add(any(that: isA<ConversationVideoSendRequested>())),
         ).called(2);
-        expect(
-          find.bySemanticsIdentifier('dm_attach_button'),
-          findsOneWidget,
-        );
       });
     });
 

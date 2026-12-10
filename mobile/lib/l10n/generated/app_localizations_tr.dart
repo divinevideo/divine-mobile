@@ -4210,9 +4210,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmAttachVideoFromGallery => 'Galerinden video';
 
   @override
-  String get dmAttach => 'Ekle';
-
-  @override
   String get dmAttachDraftFromLibrary => 'Kütüphanenden taslak';
 
   @override
@@ -4225,10 +4222,27 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmComposerShowKeyboard => 'Klavyeyi göster';
 
   @override
-  String get dmAttachGallery => 'Galeri';
+  String get dmAttachRecordVideo => 'Video kaydet';
 
   @override
-  String get dmAttachRecordVideo => 'Video kaydet';
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Taslak';
+
+  @override
+  String get dmAttachSticker => 'Çıkartma ekle';
+
+  @override
+  String get dmSticker => 'Çıkartma';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Çıkartma: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Gönderdiklerini kullanabilirler';
 
   @override
   String get dmClipBadge => 'Klip';
@@ -4286,8 +4300,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Video gönderilemedi';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Bu klibin Divine kamerasıyla çekildiğini doğrulayamadık, bu yüzden klip olarak gönderilemez.';
+  String get dmClipNotVerifiedWarning =>
+      'Bu klibin Divine kamerasıyla çekildiğini doğrulayamadık, bu yüzden kendi kliplerine ekleyemezler.';
+
+  @override
+  String get dmClipSendAnyway => 'Yine de gönder';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Bir klip doğrulanamadı. Yine de göndermek için sohbeti aç.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Klip henüz gönderilmedi';
 
   @override
   String get dmAttachReuseNotice =>

@@ -40,7 +40,8 @@ enum OutgoingVideoDmFailure {
   tooLarge,
 
   /// A library clip failed its C2PA camera-capture check and is not an
-  /// archived Vine, so it was not sent.
+  /// archived Vine. It waits, with the rest of its batch, until the sender
+  /// sends it anyway as a plain video or removes it.
   clipNotVerified,
 
   /// The send did not complete. Retrying publishes a finished upload again,
@@ -56,7 +57,8 @@ enum VideoDmOutcomeStatus {
   /// The file was too large to send.
   tooLarge,
 
-  /// A library clip failed its C2PA camera-capture check.
+  /// A library clip failed its C2PA camera-capture check, so the batch waits
+  /// for the sender to send it anyway or remove it.
   clipNotVerified,
 
   /// The send did not complete.
@@ -73,6 +75,7 @@ class OutgoingVideoDm extends Equatable {
     required this.recipientPubkey,
     required this.localPath,
     required this.requestedAt,
+    this.stalledAt,
     this.clip,
     this.batchId,
     this.frame,
@@ -106,6 +109,10 @@ class OutgoingVideoDm extends Equatable {
   /// When the send was requested.
   final DateTime requestedAt;
 
+  /// When the send stopped to wait on the sender: it failed, or its batch is
+  /// held for a clip that failed its check. Null while it is on its way.
+  final DateTime? stalledAt;
+
   /// JPEG bytes of the card frame; null until read, or if it cannot be.
   final Uint8List? frame;
 
@@ -138,6 +145,12 @@ class OutgoingVideoDm extends Equatable {
       phase == OutgoingVideoDmPhase.failed &&
       failure == OutgoingVideoDmFailure.failed;
 
+  /// Whether this is a clip that failed its check and can still go out as a
+  /// plain video, which the recipient can watch but not add to their clips.
+  bool get canSendAnyway =>
+      phase == OutgoingVideoDmPhase.failed &&
+      failure == OutgoingVideoDmFailure.clipNotVerified;
+
   /// Returns a copy with the given fields replaced. Nullable fields take a
   /// getter so they can be cleared: `uploadProgress: () => null`.
   OutgoingVideoDm copyWith({
@@ -146,6 +159,7 @@ class OutgoingVideoDm extends Equatable {
     double? Function()? uploadProgress,
     OutgoingVideoDmFailure? Function()? failure,
     String? Function()? rumorEventId,
+    DateTime? Function()? stalledAt,
   }) => OutgoingVideoDm(
     id: id,
     conversationId: conversationId,
@@ -154,6 +168,7 @@ class OutgoingVideoDm extends Equatable {
     clip: clip,
     batchId: batchId,
     requestedAt: requestedAt,
+    stalledAt: stalledAt != null ? stalledAt() : this.stalledAt,
     frame: frame != null ? frame() : this.frame,
     phase: phase ?? this.phase,
     uploadProgress: uploadProgress != null
@@ -175,6 +190,7 @@ class OutgoingVideoDm extends Equatable {
     clip,
     batchId,
     requestedAt,
+    stalledAt,
     frame,
     phase,
     uploadProgress,

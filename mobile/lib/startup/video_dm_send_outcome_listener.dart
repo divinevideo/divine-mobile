@@ -181,7 +181,7 @@ class _VideoDmSendOutcomeListenerState
         true,
       ),
       VideoDmSendOutcome(status: VideoDmOutcomeStatus.clipNotVerified) => (
-        l10n.dmClipSendNotVerified,
+        l10n.dmClipNotVerifiedOutcome,
         true,
       ),
       VideoDmSendOutcome(status: VideoDmOutcomeStatus.failed) => (

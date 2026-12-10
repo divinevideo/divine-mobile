@@ -6,9 +6,8 @@ import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/models/divine_video_draft.dart';
-import 'package:openvine/services/dm_video_encryption.dart';
+import 'package:openvine/services/draft_dm_sender.dart';
 import 'package:openvine/services/video_dm_outbox.dart';
-import 'package:unified_logger/unified_logger.dart';
 
 enum DraftDmShareState {
   idle,
@@ -26,8 +25,8 @@ enum DraftDmShareState {
 class DraftDmShareCubit extends Cubit<DraftDmShareState>
     with CloseGuardedEmit<DraftDmShareState> {
   DraftDmShareCubit({
-    required this.senderPubkey,
-    required this.recipientPubkey,
+    required String senderPubkey,
+    required String recipientPubkey,
     required Future<DivineVideoDraft?> Function(String) loadDraft,
     required Future<void> Function(DivineVideoDraft) signDraft,
     required Future<File> Function(DivineVideoDraft) exportDraft,
@@ -36,33 +35,25 @@ class DraftDmShareCubit extends Cubit<DraftDmShareState>
     required DmSendPolicy sendPolicy,
     required bool Function(String) isBlocked,
     required VideoDmOutbox outbox,
-  }) : _loadDraft = loadDraft,
-       _signDraft = signDraft,
-       _exportDraft = exportDraft,
-       _readCoverBlurhash = readCoverBlurhash,
-       _ownsSession = ownsSession,
-       _sendPolicy = sendPolicy,
-       _isBlocked = isBlocked,
-       _outbox = outbox,
-       super(DraftDmShareState.idle);
+  }) : super(DraftDmShareState.idle) {
+    _sender = DraftDmSender(
+      senderPubkey: senderPubkey,
+      recipientPubkey: recipientPubkey,
+      loadDraft: loadDraft,
+      signDraft: signDraft,
+      exportDraft: exportDraft,
+      readCoverBlurhash: readCoverBlurhash,
+      // A closed confirmation no longer owns the send.
+      ownsSession: () => !isClosed && ownsSession(),
+      sendPolicy: sendPolicy,
+      isBlocked: isBlocked,
+      outbox: outbox,
+    );
+  }
 
-  final String senderPubkey;
-  final String recipientPubkey;
-  final Future<DivineVideoDraft?> Function(String) _loadDraft;
+  late final DraftDmSender _sender;
 
-  /// Signs what the draft holds of the sender's own footage and edits that
-  /// is still unsigned, since its recipient cannot. A failure to sign is
-  /// logged, not thrown.
-  final Future<void> Function(DivineVideoDraft) _signDraft;
-  final Future<File> Function(DivineVideoDraft) _exportDraft;
-  final Future<String?> Function(DivineVideoDraft) _readCoverBlurhash;
-  final bool Function() _ownsSession;
-  final DmSendPolicy _sendPolicy;
-  final bool Function(String) _isBlocked;
-  final VideoDmOutbox _outbox;
-
-  String get conversationId =>
-      DmRepository.computeConversationId([senderPubkey, recipientPubkey]);
+  String get conversationId => _sender.conversationId;
 
   Future<void> send(String draftId) async {
     if (isClosed ||
@@ -71,86 +62,16 @@ class DraftDmShareCubit extends Cubit<DraftDmShareState>
       return;
     }
     emitIfOpen(DraftDmShareState.preparing);
-
-    File? bundle;
-    try {
-      if (!_checkSession() || !await _checkRecipient()) return;
-      final draft = await _loadDraft(draftId);
-      if (!_checkSession()) return;
-      if (draft == null) {
-        emitIfOpen(DraftDmShareState.failed);
-        return;
-      }
-      await _signDraft(draft);
-      if (!_checkSession()) return;
-
-      // Never throws, so it cannot surface unhandled if the export fails.
-      final coverBlurhash = _readCoverBlurhash(draft);
-      bundle = await _exportDraft(draft);
-      final blurhash = await coverBlurhash;
-
-      if (!_checkSession() || !await _checkRecipient() || !_checkSession()) {
-        return;
-      }
-      _outbox.sendDraft(
-        conversationId: conversationId,
-        recipientPubkey: recipientPubkey,
-        file: bundle,
-        title: draft.title,
-        blurhash: blurhash,
-      );
-      bundle = null;
-      emitIfOpen(DraftDmShareState.queued);
-    } on DmVideoTooLargeException {
-      if (_checkSession()) emitIfOpen(DraftDmShareState.tooLarge);
-    } on Object catch (error, stackTrace) {
-      Log.warning(
-        'Could not export an editable draft for a DM',
-        name: 'DraftDmShareCubit',
-        category: LogCategory.video,
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (_checkSession()) emitIfOpen(DraftDmShareState.failed);
-    } finally {
-      if (bundle != null) {
-        try {
-          if (bundle.existsSync()) await bundle.delete();
-        } on FileSystemException catch (error) {
-          Log.warning(
-            'Could not delete an abandoned draft package',
-            name: 'DraftDmShareCubit',
-            category: LogCategory.video,
-            error: error,
-          );
-        }
-      }
-    }
-  }
-
-  bool _checkSession() {
-    if (isClosed) return false;
-    if (_ownsSession()) return true;
-    emitIfOpen(DraftDmShareState.accountChanged);
-    return false;
-  }
-
-  Future<bool> _checkRecipient() async {
-    final decision = await _sendPolicy(recipientPubkey);
-    if (!_checkSession()) return false;
-    if (_isBlocked(recipientPubkey)) {
-      emitIfOpen(DraftDmShareState.recipientBlockedByUs);
-      return false;
-    }
-    switch (decision) {
-      case DmSendPolicyDecision.allowed:
-        return true;
-      case DmSendPolicyDecision.terminallyBlockedRetain:
-        emitIfOpen(DraftDmShareState.retiredRecipient);
-      case DmSendPolicyDecision.terminallyBlockedDiscard:
-      case DmSendPolicyDecision.temporarilyBlocked:
-        emitIfOpen(DraftDmShareState.blocked);
-    }
-    return false;
+    final outcome = await _sender.send(draftId);
+    emitIfOpen(switch (outcome) {
+      DraftDmSendOutcome.queued => DraftDmShareState.queued,
+      DraftDmSendOutcome.failed => DraftDmShareState.failed,
+      DraftDmSendOutcome.tooLarge => DraftDmShareState.tooLarge,
+      DraftDmSendOutcome.blocked => DraftDmShareState.blocked,
+      DraftDmSendOutcome.recipientBlockedByUs =>
+        DraftDmShareState.recipientBlockedByUs,
+      DraftDmSendOutcome.retiredRecipient => DraftDmShareState.retiredRecipient,
+      DraftDmSendOutcome.accountChanged => DraftDmShareState.accountChanged,
+    });
   }
 }

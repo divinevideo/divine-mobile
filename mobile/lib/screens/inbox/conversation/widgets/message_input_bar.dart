@@ -1,7 +1,7 @@
-// ABOUTME: Text input bar for composing and sending messages.
-// ABOUTME: Matches Figma "commenting v2" component with send button.
-// ABOUTME: Selection context menu adds wrap/unwrap actions for inline
-// ABOUTME: markdown (bold / italic / strike / code) — #4621.
+// ABOUTME: Text input bar for composing and sending messages, after the
+// ABOUTME: Figma "commenting v3" component: a row of actions under the text,
+// ABOUTME: with send at its end. Selection context menu adds wrap/unwrap
+// ABOUTME: actions for inline markdown (bold / italic / strike / code) — #4621.
 // ABOUTME: Can offer an emoji panel that takes the keyboard's place in turn.
 
 import 'dart:async';
@@ -12,6 +12,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/composer_emoji_panel.dart';
+import 'package:openvine/utils/detached_future.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Markdown delimiters the selection toolbar can wrap selected text
 /// with. Kept package-private so the bar's tests can target the
@@ -62,10 +64,42 @@ Widget? _buildCounter(
   return _RemainingCounter(remaining: remaining);
 }
 
+/// A button in the row of actions under the composer's text.
+sealed class MessageInputAction {
+  const MessageInputAction();
+}
+
+/// The emoji panel's toggle, which the bar runs itself.
+final class MessageInputEmojiAction extends MessageInputAction {
+  const MessageInputEmojiAction();
+}
+
+/// A button whose tap the bar's owner handles.
+final class MessageInputButtonAction extends MessageInputAction {
+  const MessageInputButtonAction({
+    required this.icon,
+    required this.semanticLabel,
+    required this.semanticIdentifier,
+    required this.onPressed,
+  });
+
+  final DivineIconName icon;
+
+  /// What the button does, for screen readers.
+  final String semanticLabel;
+
+  /// Stable identifier for integration tests.
+  final String semanticIdentifier;
+
+  final VoidCallback? onPressed;
+}
+
 /// Message input bar at the bottom of the conversation screen.
 ///
-/// Features a text field with surfaceContainer background, 20px radius,
-/// and a green send button that appears when text is entered.
+/// A rounded field on surfaceContainer. While it has focus, or holds text or
+/// [attachments], a row under the text shows the [actions] and, at its end,
+/// the send button, which stays in place whether or not there is anything to
+/// send yet.
 class MessageInputBar extends StatefulWidget {
   const MessageInputBar({
     required this.onSend,
@@ -73,11 +107,15 @@ class MessageInputBar extends StatefulWidget {
     this.enabled = true,
     this.clearOnSend = true,
     this.textCapitalization = TextCapitalization.none,
-    this.onAttach,
-    this.showEmojiPicker = false,
+    this.actions = const [],
+    this.attachments,
+    this.canSendWithoutText = false,
+    this.sending = false,
     super.key,
   });
 
+  /// Called with the trimmed text when the person taps send. The text is
+  /// empty only when [canSendWithoutText] is set.
   final ValueChanged<String> onSend;
 
   /// Disables composition while a conversation is unavailable or sending.
@@ -89,14 +127,21 @@ class MessageInputBar extends StatefulWidget {
   /// Keyboard capitalization policy for the hosting conversation.
   final TextCapitalization textCapitalization;
 
-  /// Invoked when the user taps the attach affordance.
-  ///
-  /// The button is not rendered when this is `null`.
-  final VoidCallback? onAttach;
+  /// The buttons in the row under the text, in order. A
+  /// [MessageInputEmojiAction] among them adds the emoji panel, which takes
+  /// the keyboard's place below the bar while it is open.
+  final List<MessageInputAction> actions;
 
-  /// Whether the bar offers an emoji panel, which takes the keyboard's place
-  /// below it while it is open.
-  final bool showEmojiPicker;
+  /// What waits to be sent with the text, shown above it.
+  final Widget? attachments;
+
+  /// Whether there is something to send besides the text, such as
+  /// [attachments], so send works with the field empty.
+  final bool canSendWithoutText;
+
+  /// Whether a send is still going out, which holds the send button until it
+  /// is done.
+  final bool sending;
 
   /// Optional externally-owned controller.
   ///
@@ -140,6 +185,9 @@ class _MessageInputBarState extends State<MessageInputBar>
   /// Whether the emoji panel stands in for the keyboard.
   bool _emojiOpen = false;
 
+  /// The emoji panel's recent emoji, which only a send changes.
+  final ComposerRecentEmoji _recentEmoji = ComposerRecentEmoji();
+
   /// Whether the keyboard was asked back over the emoji panel, which keeps
   /// its room until the keyboard has risen into it.
   bool _awaitingKeyboard = false;
@@ -175,6 +223,16 @@ class _MessageInputBarState extends State<MessageInputBar>
   TextEditingController get _controller =>
       widget.controller ?? (_internalController ??= TextEditingController());
 
+  /// Whether the bar offers the emoji panel.
+  bool get _offersEmoji =>
+      widget.actions.any((action) => action is MessageInputEmojiAction);
+
+  /// Whether there is something to send.
+  bool get _canSend =>
+      widget.enabled &&
+      !widget.sending &&
+      (_hasText || widget.canSendWithoutText);
+
   /// Whether this platform shows an on-screen keyboard, which the emoji panel
   /// then takes the place of. Elsewhere the panel opens below the bar and
   /// the field keeps taking typed text.
@@ -201,7 +259,7 @@ class _MessageInputBarState extends State<MessageInputBar>
   @override
   void didUpdateWidget(MessageInputBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.showEmojiPicker && (_emojiOpen || _awaitingKeyboard)) {
+    if (!_offersEmoji && (_emojiOpen || _awaitingKeyboard)) {
       _closeEmojiPanel();
     }
   }
@@ -285,6 +343,8 @@ class _MessageInputBarState extends State<MessageInputBar>
     if (!_focusNode.hasFocus && (_emojiOpen || _awaitingKeyboard)) {
       _closeEmojiPanel();
     }
+    // The row of actions shows while the field has focus.
+    setState(() {});
   }
 
   void _toggleEmojiPanel() => _emojiOpen ? _showKeyboard() : _showEmojiPanel();
@@ -346,10 +406,15 @@ class _MessageInputBarState extends State<MessageInputBar>
   }
 
   void _handleSend() {
-    if (!widget.enabled) return;
+    if (!_canSend) return;
     final text = _controller.text.trim();
-    if (text.isEmpty) return;
     widget.onSend(text);
+    runDetached(
+      _recentEmoji.recordSent(text),
+      'record sent emoji as recent',
+      logName: 'MessageInputBar',
+      category: LogCategory.ui,
+    );
     if (widget.clearOnSend) _controller.clear();
   }
 
@@ -357,6 +422,12 @@ class _MessageInputBarState extends State<MessageInputBar>
   Widget build(BuildContext context) {
     final panelActive =
         _emojiOpen || _awaitingKeyboard || _panelController.value > 0;
+    final expanded =
+        widget.enabled &&
+        (_focusNode.hasFocus ||
+            _hasText ||
+            widget.canSendWithoutText ||
+            panelActive);
     return PopScope(
       // Back closes the panel first, as it would the keyboard. iOS keeps its
       // edge swipe: that gesture is for leaving the chat.
@@ -364,45 +435,34 @@ class _MessageInputBarState extends State<MessageInputBar>
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _emojiOpen) _closeEmojiPanel();
       },
-      child: ColoredBox(
-        color: context.vineColors.surface,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: SafeArea(
-                top: false,
-                bottom: false,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  decoration: BoxDecoration(
-                    color: context.vineColors.surfaceContainer,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    // Anchor send button to pill bottom as the field grows.
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (widget.showEmojiPicker)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            start: 4,
-                            bottom: 4,
-                          ),
-                          child: _EmojiToggleButton(
-                            emojiOpen: _emojiOpen,
-                            onPressed: widget.enabled
-                                ? _toggleEmojiPanel
-                                : null,
-                          ),
-                        ),
-                      // Text input
-                      Expanded(
+      // Taps on the row of actions and on the emoji panel belong to the
+      // field, so they do not take its focus away.
+      child: TextFieldTapRegion(
+        child: ColoredBox(
+          color: context.vineColors.surface,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    decoration: BoxDecoration(
+                      color: context.vineColors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ?widget.attachments,
                         // Field honours font scaling (#4620): no
                         // withNoTextScaling.
-                        child: TextField(
+                        TextField(
                           controller: _controller,
                           focusNode: _focusNode,
                           enabled: widget.enabled,
@@ -436,47 +496,38 @@ class _MessageInputBarState extends State<MessageInputBar>
                             ),
                           ),
                         ),
-                      ),
-                      if (widget.onAttach != null)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            end: 4,
-                            bottom: 4,
-                          ),
-                          child: SizedBox.square(
-                            dimension: 40,
-                            child: DivineIconButton(
-                              icon: DivineIconName.paperclip,
-                              type: DivineIconButtonType.ghostSecondary,
-                              size: DivineIconButtonSize.small,
-                              onPressed: widget.onAttach,
-                              semanticLabel: context.l10n.dmAttach,
-                              semanticIdentifier: 'dm_attach_button',
-                            ),
+                        _ActionRowReveal(
+                          expanded: expanded,
+                          builder: (reveal) => _ActionRow(
+                            reveal: reveal,
+                            actions: widget.actions,
+                            enabled: widget.enabled && !widget.sending,
+                            emojiOpen: _emojiOpen,
+                            onToggleEmoji: _toggleEmojiPanel,
+                            sending: widget.sending,
+                            onSend: _canSend ? _handleSend : null,
                           ),
                         ),
-                      _SendButtonSlot(
-                        visible: _hasText,
-                        onPressed: widget.enabled ? _handleSend : null,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            _ComposerBottomRoom(
-              panel: _panel,
-              panelHeight: _panelHeight,
-              keyboardInset: _keyboardInset,
-              child: panelActive
-                  ? ComposerEmojiPanel(
-                      controller: _controller,
-                      maxLength: dmComposerMaxCharacters,
-                      bottomPadding: _systemBottomInset,
-                    )
-                  : null,
-            ),
-          ],
+              _ComposerBottomRoom(
+                panel: _panel,
+                panelHeight: _panelHeight,
+                keyboardInset: _keyboardInset,
+                child: panelActive
+                    ? ComposerEmojiPanel(
+                        controller: _controller,
+                        maxLength: dmComposerMaxCharacters,
+                        recentEmoji: _recentEmoji,
+                        bottomPadding: _systemBottomInset,
+                      )
+                    : null,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -580,89 +631,242 @@ class _MessageInputBarState extends State<MessageInputBar>
   }
 }
 
-/// Switches between the emoji panel and the keyboard, showing the one it
-/// switches to.
-/// The send button, which grows in at the end of the bar while there is
-/// something to send and shrinks away when the field empties, so the attach
-/// button beside it slides over instead of jumping.
-class _SendButtonSlot extends StatelessWidget {
-  const _SendButtonSlot({required this.visible, required this.onPressed});
+/// Opens the row of actions under the text when the field is in use, its
+/// buttons popping in one after another, and folds it away when the field is
+/// left empty. Under reduced motion it simply appears and goes.
+class _ActionRowReveal extends StatefulWidget {
+  const _ActionRowReveal({required this.expanded, required this.builder});
 
-  /// Whether there is something to send.
-  final bool visible;
+  final bool expanded;
 
-  final VoidCallback? onPressed;
+  /// Builds the row, given how far it is in.
+  final Widget Function(Animation<double> reveal) builder;
 
-  static const Duration _duration = Duration(milliseconds: 200);
+  @override
+  State<_ActionRowReveal> createState() => _ActionRowRevealState();
+}
+
+class _ActionRowRevealState extends State<_ActionRowReveal>
+    with SingleTickerProviderStateMixin {
+  static const Duration _duration = Duration(milliseconds: 320);
+
+  late final AnimationController _reveal = AnimationController(
+    vsync: this,
+    duration: _duration,
+    value: widget.expanded ? 1 : 0,
+  )..addStatusListener(_onStatus);
+
+  late final Animation<double> _size = _reveal.drive(
+    CurveTween(curve: Curves.easeOutCubic),
+  );
+
+  void _onStatus(AnimationStatus status) {
+    // Once folded away, the row leaves the tree.
+    if (status.isDismissed) setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(_ActionRowReveal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.expanded == oldWidget.expanded) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _reveal.value = widget.expanded ? 1 : 0;
+    } else if (widget.expanded) {
+      _reveal.forward();
+    } else {
+      // Not animateTo(0), which ends as completed rather than dismissed.
+      _reveal.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _reveal.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      // No begin: a bar that opens with text, such as a restored draft,
-      // shows the button at once.
-      tween: Tween<double>(end: visible ? 1 : 0),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : _duration,
-      curve: Curves.easeOutCubic,
-      child: _SendButton(onPressed: onPressed),
-      builder: (context, shown, child) {
-        if (shown == 0) return const SizedBox.shrink();
-        // On its way out the button can no longer be pressed or found.
-        return IgnorePointer(
-          ignoring: !visible,
-          child: ExcludeSemantics(
-            excluding: !visible,
-            child: ClipRect(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                widthFactor: shown,
-                heightFactor: 1,
-                child: Opacity(
-                  opacity: shown,
-                  child: Transform.scale(
-                    scale: 0.6 + 0.4 * shown,
-                    child: child,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    if (!widget.expanded && _reveal.isDismissed) {
+      return const SizedBox(width: double.infinity);
+    }
+    return SizeTransition(
+      sizeFactor: _size,
+      alignment: AlignmentDirectional.topCenter,
+      child: widget.builder(_reveal),
     );
   }
 }
 
-/// The green arrow that sends the message.
-class _SendButton extends StatelessWidget {
-  const _SendButton({required this.onPressed});
+/// The actions under the text, and send at the end of the row. On a narrow
+/// phone the actions scroll sideways while send stays in place.
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({
+    required this.reveal,
+    required this.actions,
+    required this.enabled,
+    required this.emojiOpen,
+    required this.onToggleEmoji,
+    required this.sending,
+    required this.onSend,
+  });
 
+  /// How far the row is in; each button pops in on its own part of it.
+  final Animation<double> reveal;
+
+  final List<MessageInputAction> actions;
+
+  /// Whether the actions can be used.
+  final bool enabled;
+
+  final bool emojiOpen;
+  final VoidCallback onToggleEmoji;
+  final bool sending;
+
+  /// Null while there is nothing to send.
+  final VoidCallback? onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final count = actions.length + 1;
+    return Row(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final (index, action) in actions.indexed)
+                  _PopIn(
+                    reveal: reveal,
+                    index: index,
+                    count: count,
+                    child: switch (action) {
+                      MessageInputEmojiAction() => _InFieldButton(
+                        icon: emojiOpen
+                            ? DivineIconName.keyboard
+                            : DivineIconName.smiley,
+                        semanticLabel: emojiOpen
+                            ? l10n.dmComposerShowKeyboard
+                            : l10n.dmComposerShowEmoji,
+                        semanticIdentifier: 'dm_emoji_toggle_button',
+                        onPressed: enabled ? onToggleEmoji : null,
+                      ),
+                      MessageInputButtonAction() => _InFieldButton(
+                        icon: action.icon,
+                        semanticLabel: action.semanticLabel,
+                        semanticIdentifier: action.semanticIdentifier,
+                        onPressed: enabled ? action.onPressed : null,
+                      ),
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+        _PopIn(
+          reveal: reveal,
+          index: count - 1,
+          count: count,
+          child: _SendButton(sending: sending, onPressed: onSend),
+        ),
+      ],
+    );
+  }
+}
+
+/// A button of the row fading and growing in, the [index]th of [count], a
+/// little after the one before it.
+class _PopIn extends StatelessWidget {
+  const _PopIn({
+    required this.reveal,
+    required this.index,
+    required this.count,
+    required this.child,
+  });
+
+  final Animation<double> reveal;
+  final int index;
+  final int count;
+  final Widget child;
+
+  /// How much of the reveal the buttons' starts spread over.
+  static const double _stagger = 0.35;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = count <= 1 ? 0.0 : _stagger * index / (count - 1);
+    final interval = Interval(start, start + 1 - _stagger);
+    return FadeTransition(
+      opacity: reveal.drive(CurveTween(curve: interval)),
+      child: ScaleTransition(
+        scale: reveal.drive(
+          Tween<double>(begin: 0.6, end: 1).chain(
+            CurveTween(
+              curve: Interval(
+                interval.begin,
+                interval.end,
+                curve: Curves.easeOutBack,
+              ),
+            ),
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// A plain icon button inside the field: a 48 px tap area around a 20 px
+/// icon.
+class _InFieldButton extends StatelessWidget {
+  const _InFieldButton({
+    required this.icon,
+    required this.semanticLabel,
+    required this.semanticIdentifier,
+    required this.onPressed,
+  });
+
+  /// The size of a button's tap area.
+  static const double extent = 48;
+
+  final DivineIconName icon;
+  final String semanticLabel;
+  final String semanticIdentifier;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      // Keeps the send button clear of the attach button beside it.
-      padding: const EdgeInsetsDirectional.only(start: 4, end: 4, bottom: 4),
-      child: Semantics(
-        identifier: 'dm_message_send_button',
-        button: true,
-        label: context.l10n.dmMessageSendLabel,
-        child: SizedBox.square(
-          dimension: 40,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: VineTheme.primary,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: IconButton(
-              onPressed: onPressed,
-              padding: EdgeInsets.zero,
-              icon: DivineIcon(
-                icon: DivineIconName.arrowUp,
-                color: context.vineColors.surface,
-                size: 20,
+    final colors = context.vineColors;
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: semanticLabel,
+      identifier: semanticIdentifier,
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox.square(
+            dimension: extent,
+            // A wide icon such as the camera keeps its aspect ratio and
+            // would draw wider than the others; the box holds every icon to
+            // the same 20 px footprint.
+            child: Center(
+              child: SizedBox.square(
+                dimension: 20,
+                child: FittedBox(
+                  child: DivineIcon(
+                    icon: icon,
+                    size: 20,
+                    color: onPressed == null
+                        ? colors.disabled
+                        : colors.accentBrand,
+                  ),
+                ),
               ),
             ),
           ),
@@ -672,27 +876,37 @@ class _SendButton extends StatelessWidget {
   }
 }
 
-class _EmojiToggleButton extends StatelessWidget {
-  const _EmojiToggleButton({required this.emojiOpen, required this.onPressed});
+/// The green arrow that sends the message, held by a spinner while a send is
+/// still going out.
+class _SendButton extends StatelessWidget {
+  const _SendButton({required this.sending, required this.onPressed});
 
-  final bool emojiOpen;
+  final bool sending;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.square(
-      dimension: 40,
-      child: DivineIconButton(
-        icon: emojiOpen ? DivineIconName.keyboard : DivineIconName.smiley,
-        type: DivineIconButtonType.ghostSecondary,
-        size: DivineIconButtonSize.small,
-        onPressed: onPressed,
-        semanticLabel: emojiOpen
-            ? context.l10n.dmComposerShowKeyboard
-            : context.l10n.dmComposerShowEmoji,
-        semanticIdentifier: 'dm_emoji_toggle_button',
-        iconSwapTransition: DivineIconSwap.popTransition,
-      ),
+    if (sending) {
+      return SizedBox.square(
+        dimension: 48,
+        child: Center(
+          child: SizedBox.square(
+            dimension: 24,
+            child: DivineCircularProgressIndicator(
+              color: context.vineColors.accentBrand,
+              strokeWidth: 2.5,
+              semanticsLabel: context.l10n.dmPendingVideoPreparing,
+            ),
+          ),
+        ),
+      );
+    }
+    return DivineIconButton(
+      icon: DivineIconName.arrowUp,
+      size: DivineIconButtonSize.small,
+      onPressed: onPressed,
+      semanticLabel: context.l10n.dmMessageSendLabel,
+      semanticIdentifier: 'dm_message_send_button',
     );
   }
 }

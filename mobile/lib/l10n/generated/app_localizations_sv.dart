@@ -4266,9 +4266,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get dmAttachVideoFromGallery => 'Video från ditt galleri';
 
   @override
-  String get dmAttach => 'Bifoga';
-
-  @override
   String get dmAttachDraftFromLibrary => 'Utkast från ditt bibliotek';
 
   @override
@@ -4281,10 +4278,27 @@ class AppLocalizationsSv extends AppLocalizations {
   String get dmComposerShowKeyboard => 'Visa tangentbordet';
 
   @override
-  String get dmAttachGallery => 'Galleri';
+  String get dmAttachRecordVideo => 'Spela in en video';
 
   @override
-  String get dmAttachRecordVideo => 'Spela in en video';
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Utkast';
+
+  @override
+  String get dmAttachSticker => 'Lägg till klistermärke';
+
+  @override
+  String get dmSticker => 'Klistermärke';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Klistermärke: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Mottagaren kan använda det du skickar';
 
   @override
   String get dmClipBadge => 'Klipp';
@@ -4341,8 +4355,19 @@ class AppLocalizationsSv extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Videon kunde inte skickas';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Vi kunde inte bekräfta att klippet är filmat med Divine-kameran, så det kan inte skickas som klipp.';
+  String get dmClipNotVerifiedWarning =>
+      'Vi kunde inte bekräfta att klippet är filmat med Divine-kameran, så mottagaren kan inte lägga till det i sina klipp.';
+
+  @override
+  String get dmClipSendAnyway => 'Skicka ändå';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Ett klipp kunde inte bekräftas. Öppna chatten för att skicka det ändå.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics =>
+      'Klippet har inte skickats än';
 
   @override
   String get dmAttachReuseNotice =>

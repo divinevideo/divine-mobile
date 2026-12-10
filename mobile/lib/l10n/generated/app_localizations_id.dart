@@ -4196,9 +4196,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get dmAttachVideoFromGallery => 'Video dari galerimu';
 
   @override
-  String get dmAttach => 'Lampirkan';
-
-  @override
   String get dmAttachDraftFromLibrary => 'Draf dari perpustakaanmu';
 
   @override
@@ -4211,10 +4208,27 @@ class AppLocalizationsId extends AppLocalizations {
   String get dmComposerShowKeyboard => 'Tampilkan keyboard';
 
   @override
-  String get dmAttachGallery => 'Galeri';
+  String get dmAttachRecordVideo => 'Rekam video';
 
   @override
-  String get dmAttachRecordVideo => 'Rekam video';
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Draf';
+
+  @override
+  String get dmAttachSticker => 'Tambahkan stiker';
+
+  @override
+  String get dmSticker => 'Stiker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Stiker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Mereka bisa memakai yang kamu kirim';
 
   @override
   String get dmClipBadge => 'Klip';
@@ -4271,8 +4285,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Video gagal dikirim';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Kami tidak dapat memastikan klip ini direkam dengan kamera Divine, jadi tidak bisa dikirim sebagai klip.';
+  String get dmClipNotVerifiedWarning =>
+      'Kami tidak dapat memastikan klip ini direkam dengan kamera Divine, jadi mereka tidak bisa menambahkannya ke klip mereka.';
+
+  @override
+  String get dmClipSendAnyway => 'Tetap kirim';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Satu klip tidak dapat diverifikasi. Buka chat untuk tetap mengirimnya.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Klip belum dikirim';
 
   @override
   String get dmAttachReuseNotice =>
