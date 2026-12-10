@@ -22,6 +22,7 @@ import 'package:videos_repository/src/profile_video_merge.dart';
 import 'package:videos_repository/src/recommendation_session_seed.dart';
 import 'package:videos_repository/src/relay_read_unavailable_exception.dart';
 import 'package:videos_repository/src/seen_video_lookup.dart';
+import 'package:videos_repository/src/video_api_read_unavailable_exception.dart';
 import 'package:videos_repository/src/video_content_filter.dart';
 import 'package:videos_repository/src/video_event_filter.dart';
 import 'package:videos_repository/src/video_local_storage.dart';
@@ -1000,9 +1001,11 @@ class VideosRepository {
   Future<List<VideoEvent>> getVideosForList(
     List<String> videoRefs, {
     bool includeFeedShape = true,
+    bool apiOnly = false,
   }) => watchVideosForList(
     videoRefs,
     includeFeedShape: includeFeedShape,
+    apiOnly: apiOnly,
   ).last;
 
   /// Fetches hydrated videos from a public NIP-51 curated list via Funnelcake's
@@ -1077,12 +1080,21 @@ class VideosRepository {
   /// [relayOnly] reads every reference from the relays alone, with no
   /// Funnelcake read, fallback or counts, for a list whose contents must not
   /// reach Funnelcake in one request, such as the viewer's own private list.
+  ///
+  /// [apiOnly] reads ids and coordinates from Funnelcake alone and leaves out
+  /// every reference it does not return. Only Funnelcake's copies carry its
+  /// moderation labels, so a caller that must exclude moderated videos cannot
+  /// accept a relay copy. API-only reads emit once, after all batches finish.
+  /// Throws [VideoApiReadUnavailableException] if that API is unavailable or
+  /// its read fails; a successful answer may still omit missing videos.
   Stream<List<VideoEvent>> watchVideosForList(
     List<String> videoRefs, {
     bool includeFeedShape = true,
     bool relayOnly = false,
     bool prioritizeFirstPage = false,
+    bool apiOnly = false,
   }) async* {
+    assert(!(relayOnly && apiOnly), 'relayOnly and apiOnly exclude each other');
     final refToVideo = <String, VideoEvent>{};
     List<VideoEvent> inListOrder() {
       final byVideoKey = <String, VideoEvent>{};
@@ -1101,16 +1113,22 @@ class VideosRepository {
       for (final ref in videoRefs) _canonicalListReference(ref),
     }.toList();
     final answered = <String>{};
-    if (!relayOnly && (_funnelcakeApiClient?.isAvailable ?? false)) {
+    if (!relayOnly &&
+        (apiOnly || (_funnelcakeApiClient?.isAvailable ?? false))) {
       // Split only when at least a second screenful remains.
       const firstPageSize = 8;
-      final split = prioritizeFirstPage && refs.length >= 2 * firstPageSize;
+      final split =
+          !apiOnly && prioritizeFirstPage && refs.length >= 2 * firstPageSize;
       final pages = split
           ? [refs.sublist(0, firstPageSize), refs.sublist(firstPageSize)]
           : [refs];
       final reads = [
         for (final page in pages)
-          _listVideosFromApi(page, includeFeedShape: includeFeedShape),
+          _listVideosFromApi(
+            page,
+            includeFeedShape: includeFeedShape,
+            apiOnly: apiOnly,
+          ),
       ];
       // A consumer may stop after the first emission. Observe each pending
       // read even then; awaiting it below still propagates programming errors.
@@ -1125,6 +1143,10 @@ class VideosRepository {
           yield inListOrder();
         }
       }
+    }
+    if (apiOnly) {
+      yield inListOrder();
+      return;
     }
     final unanswered = [
       for (final ref in refs)
@@ -1189,7 +1211,8 @@ class VideosRepository {
   }
 
   /// Reads only valid hex IDs and video coordinates through the bulk API.
-  /// A failed batch answers none of its references, so they can use fallback.
+  /// A failed ordinary batch answers none of its references for fallback;
+  /// an [apiOnly] failure throws instead.
   /// Answered references include policy-filtered videos so a relay cannot
   /// restore one the viewer hid. Missing media alone remains unanswered;
   /// labeled rows stay answered so fallback cannot discard known warnings.
@@ -1199,8 +1222,9 @@ class VideosRepository {
   _listVideosFromApi(
     List<String> refs, {
     required bool includeFeedShape,
+    required bool apiOnly,
   }) async {
-    final api = _funnelcakeApiClient!;
+    final api = _funnelcakeApiClient;
     final ids = refs.where(_hex64.hasMatch).toList();
     const perRequest = FunnelcakeApiClient.maxVideosPerBulkRequest;
     final addresses = _videoAddresses(refs)
@@ -1213,29 +1237,52 @@ class VideosRepository {
         )
         .toSet()
         .toList();
-    final (idBatches, coordinateBatches) = await (
-      Future.wait([
-        for (var start = 0; start < ids.length; start += perRequest)
-          _readListBatch(
-            'event-id',
-            () => api.getVideosByIds(
-              ids.sublist(start, min(start + perRequest, ids.length)),
+    if (ids.isEmpty && addresses.isEmpty) {
+      return (
+        videos: const <String, VideoEvent>{},
+        answeredRefs: const <String>{},
+      );
+    }
+    if (api == null || !api.isAvailable) {
+      if (apiOnly) throw const VideoApiReadUnavailableException();
+      return (
+        videos: const <String, VideoEvent>{},
+        answeredRefs: const <String>{},
+      );
+    }
+    final idReads = Future.wait([
+      for (var start = 0; start < ids.length; start += perRequest)
+        _readListBatch(
+          'event-id',
+          () => api.getVideosByIds(
+            ids.sublist(start, min(start + perRequest, ids.length)),
+          ),
+          apiOnly: apiOnly,
+        ),
+    ]);
+    final coordinateReads = Future.wait([
+      for (var start = 0; start < addresses.length; start += perRequest)
+        _readListBatch(
+          'coordinate',
+          () => api.getVideosByCoordinates(
+            addresses.sublist(
+              start,
+              min(start + perRequest, addresses.length),
             ),
           ),
-      ]),
-      Future.wait([
-        for (var start = 0; start < addresses.length; start += perRequest)
-          _readListBatch(
-            'coordinate',
-            () => api.getVideosByCoordinates(
-              addresses.sublist(
-                start,
-                min(start + perRequest, addresses.length),
-              ),
-            ),
-          ),
-      ]),
-    ).wait;
+          apiOnly: apiOnly,
+        ),
+    ]);
+    final List<List<VideoStats>> idBatches;
+    final List<List<VideoStats>> coordinateBatches;
+    if (apiOnly) {
+      // Preserve the retryable API-only exception across the parallel reads.
+      final batches = await Future.wait([idReads, coordinateReads]);
+      idBatches = batches[0];
+      coordinateBatches = batches[1];
+    } else {
+      (idBatches, coordinateBatches) = await (idReads, coordinateReads).wait;
+    }
     final rows = <String, VideoStats>{
       for (final batch in idBatches)
         for (final video in batch) video.id.toLowerCase(): video,
@@ -1282,23 +1329,27 @@ class VideosRepository {
     );
   }
 
-  /// Reads one typed batch, turning an unavailable response into missing
-  /// rows while retaining its failure kind in diagnostics. Programming errors
-  /// still propagate to the stream consumer.
+  /// Reads one typed batch. API-only failures throw for retry; ordinary reads
+  /// leave missing rows for fallback. Programming errors still propagate.
   Future<List<VideoStats>> _readListBatch(
     String referenceKind,
-    Future<List<VideoStats>> Function() read,
-  ) async {
+    Future<List<VideoStats>> Function() read, {
+    required bool apiOnly,
+  }) async {
     try {
       return await read();
     } on Exception catch (error, stackTrace) {
       Log.warning(
-        'List videos $referenceKind API batch failed; reading relays instead',
+        apiOnly
+            ? 'API-only list $referenceKind read failed; the caller must retry'
+            : 'List videos $referenceKind API batch failed; '
+                  'reading relays instead',
         name: 'VideosRepository',
         category: LogCategory.video,
         error: error,
         stackTrace: stackTrace,
       );
+      if (apiOnly) throw const VideoApiReadUnavailableException();
       return const [];
     }
   }

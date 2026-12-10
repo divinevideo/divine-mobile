@@ -6664,6 +6664,265 @@ void main() {
             );
           });
 
+          group('API-only integration', () {
+            test(
+              'reads IDs and canonical coordinates together in list order',
+              () async {
+                final api = availableApi();
+                answerApi(api, (_) async => [statsFor(1)]);
+                when(
+                  () => api.getVideosByCoordinates(any()),
+                ).thenAnswer((_) async => [statsFor(2)]);
+                final coordinate = '34236:${authorFor(2).toUpperCase()}:d-2';
+                final emissions = await repositoryWith(api).watchVideosForList(
+                  [coordinate, videoIdFor(1), coordinate],
+                  apiOnly: true,
+                ).toList();
+                expect(emissions, hasLength(1));
+                expect(emissions.single.map((v) => v.id), [
+                  videoIdFor(2),
+                  videoIdFor(1),
+                ]);
+                final addresses =
+                    verify(
+                          () => api.getVideosByCoordinates(captureAny()),
+                        ).captured.single
+                        as List<AId>;
+                expect(
+                  addresses.single.toAString(),
+                  '34236:${authorFor(2)}:d-2',
+                );
+                verifyZeroInteractions(mockNostrClient);
+              },
+            );
+
+            for (final failure in ['event-id', 'coordinate']) {
+              test(
+                '$failure batch failure emits no partial API-only answer',
+                () async {
+                  final api = availableApi();
+                  final started = Completer<void>();
+                  final failed = Completer<List<VideoStats>>();
+                  answerApi(api, (_) {
+                    if (failure != 'event-id') {
+                      return Future.value([statsFor(1)]);
+                    }
+                    started.complete();
+                    return failed.future;
+                  });
+                  when(() => api.getVideosByCoordinates(any())).thenAnswer((_) {
+                    if (failure != 'coordinate') {
+                      return Future.value([statsFor(2)]);
+                    }
+                    started.complete();
+                    return failed.future;
+                  });
+                  final emissions = <List<VideoEvent>>[];
+                  final result = repositoryWith(api)
+                      .watchVideosForList(
+                        [videoIdFor(1), '34236:${authorFor(2)}:d-2'],
+                        apiOnly: true,
+                        prioritizeFirstPage: true,
+                      )
+                      .map((videos) {
+                        emissions.add(videos);
+                        return videos;
+                      })
+                      .toList();
+                  final expectation = expectLater(
+                    result,
+                    throwsA(isA<VideoApiReadUnavailableException>()),
+                  );
+                  await started.future;
+                  expect(emissions, isEmpty);
+                  failed.completeError(Exception('synthetic API outage'));
+                  await expectation;
+                  expect(emissions, isEmpty);
+                  verifyZeroInteractions(mockNostrClient);
+                },
+              );
+            }
+
+            test('unavailable coordinate-only reads require retry', () async {
+              final api = availableApi();
+              when(() => api.isAvailable).thenReturn(false);
+              await expectLater(
+                repositoryWith(api).getVideosForList(
+                  ['34236:${authorFor(1)}:d-1'],
+                  apiOnly: true,
+                ),
+                throwsA(isA<VideoApiReadUnavailableException>()),
+              );
+              verifyNever(() => api.getVideosByCoordinates(any()));
+              verifyZeroInteractions(mockNostrClient);
+            });
+
+            for (final outcome in ['missing', 'unplayable', 'refused']) {
+              test(
+                '$outcome API-only rows cannot be restored by cache or relay',
+                () async {
+                  final api = availableApi();
+                  final cache = MockVideoLocalStorage();
+                  final row = _createVideoStats(
+                    id: videoIdFor(1),
+                    pubkey: authorFor(1),
+                    dTag: 'd-1',
+                    videoUrl: outcome == 'unplayable'
+                        ? ''
+                        : 'https://example.com/rest.mp4',
+                    moderationLabels: outcome == 'refused'
+                        ? ['adult']
+                        : const [],
+                  );
+                  when(
+                    () => api.getVideosByCoordinates(any()),
+                  ).thenAnswer((_) async => outcome == 'missing' ? [] : [row]);
+                  final fallback = _createVideoEventWithDTag(
+                    id: row.id,
+                    pubkey: row.pubkey,
+                    dTag: row.dTag,
+                    videoUrl: 'https://example.com/cached.mp4',
+                    createdAt: 1704067200,
+                  );
+                  when(
+                    () => cache.getEventsByDTag(any()),
+                  ).thenAnswer((_) async => [fallback]);
+                  when(
+                    () => cache.getEventsByIds(any()),
+                  ).thenAnswer((_) async => [fallback]);
+                  _answerQueriesFrom(mockNostrClient, [fallback]);
+                  final repo = VideosRepository(
+                    nostrClient: mockNostrClient,
+                    funnelcakeApiClient: api,
+                    localStorage: cache,
+                    contentFilter: (video) =>
+                        video.moderationLabels.contains('adult'),
+                  );
+                  expect(
+                    await repo.getVideosForList(
+                      ['34236:${row.pubkey}:${row.dTag}'],
+                      apiOnly: true,
+                    ),
+                    isEmpty,
+                  );
+                  verifyZeroInteractions(cache);
+                  verifyZeroInteractions(mockNostrClient);
+                },
+              );
+            }
+
+            test(
+              'API-only priority reads keep a single complete '
+              'coordinate answer',
+              () async {
+                final api = availableApi();
+                final rows = [for (var i = 0; i < 16; i++) statsFor(i)];
+                final requests = <int>[];
+                when(() => api.getVideosByCoordinates(any())).thenAnswer((
+                  call,
+                ) async {
+                  final addresses =
+                      call.positionalArguments.single as List<AId>;
+                  requests.add(addresses.length);
+                  return rows;
+                });
+                final emissions = await repositoryWith(api)
+                    .watchVideosForList(
+                      [
+                        for (final row in rows)
+                          '${row.kind}:${row.pubkey}:${row.dTag}',
+                      ],
+                      apiOnly: true,
+                      prioritizeFirstPage: true,
+                    )
+                    .toList();
+                expect(requests, [16]);
+                expect(emissions, hasLength(1));
+                expect(
+                  emissions.single.map((v) => v.id),
+                  rows.map((row) => row.id),
+                );
+                verifyZeroInteractions(mockNostrClient);
+              },
+            );
+          });
+
+          test(
+            'reads an API-only list from Funnelcake alone',
+            () async {
+              final api = availableApi();
+              answerApi(api, (_) async => [statsFor(1)]);
+              when(
+                () => mockNostrClient.queryEvents(any()),
+              ).thenAnswer((_) async => [relayVideo(2)]);
+
+              final emissions = await repositoryWith(api).watchVideosForList(
+                [videoIdFor(1), videoIdFor(2), '34236:${authorFor(3)}:d-3'],
+                apiOnly: true,
+              ).toList();
+
+              expect(emissions, hasLength(1));
+              expect(
+                emissions.single.map((video) => video.id),
+                equals([videoIdFor(1)]),
+              );
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+              verifyNever(() => mockNostrClient.readEvents(any()));
+            },
+          );
+
+          test(
+            'reports a failed API-only read without asking relays',
+            () async {
+              final api = availableApi();
+              answerApi(api, (_) async => throw Exception('down'));
+
+              await expectLater(
+                repositoryWith(api).getVideosForList([
+                  videoIdFor(1),
+                ], apiOnly: true),
+                throwsA(isA<VideoApiReadUnavailableException>()),
+              );
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+            },
+          );
+
+          test('keeps a successful empty API-only answer empty', () async {
+            final api = availableApi();
+            answerApi(api, (_) async => []);
+
+            expect(
+              await repositoryWith(api).getVideosForList([
+                videoIdFor(1),
+              ], apiOnly: true),
+              isEmpty,
+            );
+            verifyNever(() => mockNostrClient.queryEvents(any()));
+          });
+
+          test('reports an unavailable API-only client', () async {
+            final api = availableApi();
+            when(() => api.isAvailable).thenReturn(false);
+
+            await expectLater(
+              repositoryWith(api).getVideosForList([
+                videoIdFor(1),
+              ], apiOnly: true),
+              throwsA(isA<VideoApiReadUnavailableException>()),
+            );
+            verifyNever(() => mockNostrClient.queryEvents(any()));
+          });
+
+          test('reports an absent API-only client', () async {
+            await expectLater(
+              VideosRepository(nostrClient: mockNostrClient).getVideosForList([
+                videoIdFor(1),
+              ], apiOnly: true),
+              throwsA(isA<VideoApiReadUnavailableException>()),
+            );
+            verifyNever(() => mockNostrClient.queryEvents(any()));
+          });
+
           test('keeps a relay-only list away from Funnelcake', () async {
             final api = availableApi();
             final author = authorFor(9);

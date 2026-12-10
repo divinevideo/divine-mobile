@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -15,9 +16,12 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/features/year_in_review/year_in_review_publish_format.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/repositories/single_video_feed_repository.dart';
+import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
@@ -2070,7 +2074,86 @@ void main() {
         },
       );
     });
+
+    group('year in review', () {
+      Future<FeedRepository> pumpResolvedVideo(
+        WidgetTester tester,
+        VideoEvent video,
+      ) async {
+        when(
+          () => mockVideosRepository.lookupVideoForRouteId(any()),
+        ).thenAnswer((_) async => VideoRouteFound(video));
+        await tester.pumpWidget(
+          testMaterialApp(
+            mockNostrService: mockNostrClient,
+            mockFollowRepository: mockFollowRepository,
+            mockAuthService: createMockAuthService(),
+            additionalOverrides: [
+              videoEventServiceProvider.overrideWithValue(
+                _PlayableVideoEventService(),
+              ),
+              contentBlocklistRepositoryProvider.overrideWithValue(
+                mockBlocklistRepository,
+              ),
+              videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+            ],
+            home: VideoDetailScreen(videoId: video.id),
+          ),
+        );
+        await tester.pump();
+
+        return tester
+            .widget<PooledFullscreenVideoFeedScreen>(
+              find.byType(PooledFullscreenVideoFeedScreen),
+            )
+            .feedRepository;
+      }
+
+      testWidgets('plays a resolved recap from its own static feed', (
+        tester,
+      ) async {
+        final repository = await pumpResolvedVideo(
+          tester,
+          createTestVideoEvent(
+            id: 'a' * 64,
+            eventKind: NIP71VideoKinds.addressableNormalVideo,
+            hashtags: const [yearInReviewVideoHashtag],
+            duration: 73,
+          ),
+        );
+
+        expect(repository, isA<StaticFeedRepository>());
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('plays a short video with discovery after it', (
+        tester,
+      ) async {
+        final repository = await pumpResolvedVideo(
+          tester,
+          createTestVideoEvent(
+            id: 'a' * 64,
+            eventKind: NIP71VideoKinds.addressableShortVideo,
+            hashtags: const [yearInReviewVideoHashtag],
+          ),
+        );
+
+        expect(repository, isA<SingleVideoFeedRepository>());
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+    });
   });
+}
+
+/// Shows every video and leaves discovery recommendations unfiltered.
+class _PlayableVideoEventService extends VisibleTestVideoEventService {
+  @override
+  List<VideoEvent> filterVideoList(
+    List<VideoEvent> videos, {
+    bool includeFeedShape = true,
+  }) => videos;
 }
 
 class _SessionVersion extends Notifier<int> {

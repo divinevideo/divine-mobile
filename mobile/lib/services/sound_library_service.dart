@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class SoundLibraryService {
-  static const String _manifestPath = 'assets/sounds/sounds_manifest.json';
+  static const String manifestPath = 'assets/sounds/sounds_manifest.json';
 
   /// Public so `UserDataCleanupService` can clear it by reference.
   /// A copied literal cannot detect that this key was renamed (#8314).
@@ -28,7 +28,7 @@ class SoundLibraryService {
     if (_isLoaded) return;
 
     try {
-      final manifestJson = await rootBundle.loadString(_manifestPath);
+      final manifestJson = await rootBundle.loadString(manifestPath);
       _sounds = parseManifest(manifestJson);
       _isLoaded = true;
       Log.info(

@@ -477,8 +477,7 @@ class VideoEvent {
     int? originalComments;
     int? originalReposts;
     int? expirationTimestamp;
-    String? audioEventId;
-    String? audioEventRelay;
+    final audioReference = videoAudioReferenceFromTags(event.tags);
     var sourceRelay = videoSourceRelayFromTags(event.tags);
     String? addressableDTag;
     final collaboratorPubkeys = <String>[];
@@ -668,30 +667,6 @@ class VideoEvent {
             videoUrlCandidates.add(tagValue);
           }
         case 'e':
-          // Event reference - check for audio reference marker
-          // Format: ["e", "<audio-event-id>", "<relay>", "audio"]
-          // The marker can be at index 2 (no relay) or index 3 (with relay)
-          // Also recognize bundled sound IDs (prefixed "bundled_") even
-          // without the "audio" marker for backward compatibility.
-          // Only use the first audio reference found
-          if (audioEventId == null && tagValue.isNotEmpty) {
-            if (tag.length >= 3) {
-              final marker = tag.length >= 4 ? tag[3] : tag[2];
-              if (marker == 'audio') {
-                audioEventId = tagValue;
-                if (tag.length >= 4 && tag[2].isNotEmpty) {
-                  audioEventRelay = tag[2];
-                }
-              }
-            }
-            // Bundled sounds may lack the "audio" marker
-            if (audioEventId == null && tagValue.startsWith('bundled_')) {
-              audioEventId = tagValue;
-              if (tag.length >= 3 && tag[2].isNotEmpty) {
-                audioEventRelay = tag[2];
-              }
-            }
-          }
           // Also check if it's a media URL in disguise (legacy behavior)
           if (tagValue.isNotEmpty &&
               VideoUrlResolver.isValidVideoUrl(tagValue)) {
@@ -844,8 +819,8 @@ class VideoEvent {
       originalComments: originalComments,
       originalReposts: originalReposts,
       expirationTimestamp: expirationTimestamp,
-      audioEventId: audioEventId,
-      audioEventRelay: audioEventRelay,
+      audioEventId: audioReference?.id,
+      audioEventRelay: audioReference?.relay,
       collaboratorPubkeys: collaboratorPubkeys,
       inspiredByVideo: attribution.inspiredByVideo,
       inspiredByNpub: inspiredByNpub,
@@ -1618,7 +1593,7 @@ class VideoEvent {
   ///
   /// Null without a `d` tag, and for a regular kind (21, 22) even when the
   /// event carries one: those videos have no address. An unknown kind is read
-  /// as 34236, the only kind Divine publishes.
+  /// as 34236, Divine's short-video kind.
   String? get addressableId {
     final kind = _coordinateKind;
     if (!hasAddressableDTag || kind == null) return null;
@@ -1633,8 +1608,8 @@ class VideoEvent {
   };
 
   /// The kind other events name this video by in their `k` and `K` tags:
-  /// its own, or 34236, the only kind Divine publishes, for a row stored
-  /// before [eventKind] was kept.
+  /// its own, or 34236 for a row stored before [eventKind] was kept, when that
+  /// was the only kind Divine published.
   int get referenceKind => eventKind ?? NIP71VideoKinds.addressableShortVideo;
 
   /// The coordinate Divine-only formats name this video by: profile pins,

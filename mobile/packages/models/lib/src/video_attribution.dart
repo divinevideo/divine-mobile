@@ -233,6 +233,23 @@ String? videoSourceRelayFromTags(Iterable<List<String>> tags) {
   return null;
 }
 
+/// The first audio reference on a video, with its optional relay hint.
+({String id, String? relay})? videoAudioReferenceFromTags(
+  Iterable<List<String>> tags,
+) {
+  for (final tag in tags) {
+    if (tag.length < 2 || tag[0] != 'e' || tag[1].isEmpty) continue;
+    final id = tag[1];
+    // The audio marker follows the event ID or its relay hint. Legacy
+    // bundled sounds also use this reference without a marker.
+    final marker = tag.length >= 3 ? tag[tag.length >= 4 ? 3 : 2] : null;
+    if (marker != 'audio' && !id.startsWith('bundled_')) continue;
+    final hasRelay = tag.length >= 4 || marker != 'audio' && tag.length >= 3;
+    return (id: id, relay: hasRelay && tag[2].isNotEmpty ? tag[2] : null);
+  }
+  return null;
+}
+
 /// Creator credits parsed consistently for relay and REST video events.
 @immutable
 class VideoEventAttribution {

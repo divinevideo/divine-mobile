@@ -8,14 +8,30 @@ import 'package:models/src/video_attribution.dart';
 /// Opens a credit line, so a reader sees at a glance what it credits.
 const soundCreditPrefix = '♪ ';
 
+/// Optional credits use a distinct marker so older apps leave them visible
+/// as caption text instead of applying their comma-based licence parser.
+const optionalSoundCreditPrefix = '♫ ';
+
+/// Whether a line carries either sound-credit marker.
+bool hasSoundCreditPrefix(String line) =>
+    line.startsWith(soundCreditPrefix) ||
+    line.startsWith(optionalSoundCreditPrefix);
+
 /// Closes a credit line. A video uses an excerpt of its sound, mixed into its
 /// own audio, which an Attribution licence asks to say (CC BY 4.0
 /// §3(a)(1)(B)). English like every published credit: the event must not
 /// depend on the poster's language.
 const soundCreditEditedMark = '(edited)';
 
+// A closing typographic quote inside a field is doubled. This keeps the
+// published line readable without adding escapes to ASCII quotes or slashes.
+final _optionalCreditPattern = RegExp(
+  r'^“((?:[^”]|””)*)”(?: — “((?:[^”]|””)*)”)?$',
+);
+
 final _creditLine =
-    '${RegExp.escape(soundCreditPrefix)}[^\\n]*'
+    '(?:${RegExp.escape(soundCreditPrefix)}|'
+    '${RegExp.escape(optionalSoundCreditPrefix)})[^\\n]*'
     '${RegExp.escape(soundCreditEditedMark)}';
 
 /// Matches the credit lines at the end of a video's content: one line per
@@ -43,6 +59,16 @@ class SoundCredit {
   /// The licence's name, such as `CC BY 4.0`.
   final String? license;
 
+  /// Explicit licence links, with equivalent Creative Commons origins and
+  /// trailing slashes normalized. Licence type, version and path stay distinct.
+  /// Source links in the work are not licence identities.
+  Set<Uri> get licenseUris => Set.unmodifiable(
+    (_creditFields(line)?.terms ?? '')
+        .split(RegExp(r'\s+'))
+        .map(_licenseUriIdentity)
+        .nonNulls,
+  );
+
   /// Whether this line credits [sound].
   ///
   /// Matched by the sound's title rather than the whole line: the event a
@@ -50,7 +76,10 @@ class SoundCredit {
   /// from the sound that was credited when the video was published.
   bool credits(AudioEvent sound) {
     final title = _oneLine(sound.title);
-    if (title == null) return line == soundCreditLine(sound);
+    if (title == null) {
+      return line == soundCreditLine(sound) ||
+          line == soundCreditLine(sound, includeOptionalAttribution: true);
+    }
     return work == title || work.startsWith('$title – ');
   }
 
@@ -68,6 +97,14 @@ class SoundCredit {
 /// The line crediting [sound] in a video's content, or `null` when its
 /// licence asks for no credit.
 ///
+/// [includeOptionalAttribution] also preserves available metadata when no
+/// attribution licence is stated, without inventing a creator or licence.
+/// It uses [optionalSoundCreditPrefix] and typographically quoted work and
+/// optional licence fields, separated by an em dash. Closing quotes inside
+/// either field are doubled; commas, ASCII quotes and backslashes stay literal.
+/// Empty metadata returns `null`. [soundCreditDisplayLine] displays those
+/// fields without their enclosing quotes.
+///
 /// `♪ <title> – <creator> <source link>, <licence> <licence link> (edited)`,
 /// leaving out what the sound does not say.
 ///
@@ -75,8 +112,11 @@ class SoundCredit {
 /// own manifest or the sound proxy, never from a Nostr event: the poster
 /// signs it without seeing it, and a published sound is reached through the
 /// video's `e … audio` reference anyway.
-String? soundCreditLine(AudioEvent sound) {
-  if (!sound.requiresAttribution) return null;
+String? soundCreditLine(
+  AudioEvent sound, {
+  bool includeOptionalAttribution = false,
+}) {
+  if (!sound.requiresAttribution && !includeOptionalAttribution) return null;
   final external = sound.externalSource;
   final work = [
     [
@@ -88,10 +128,32 @@ String? soundCreditLine(AudioEvent sound) {
     _httpsLink(sound.sourceUrl ?? external?.sourceUrl),
   ].whereType<String>().where((part) => part.isNotEmpty).join(' ');
   final terms = [
-    sound.licenseName ?? external?.license.name,
+    _withoutLinks(sound.licenseName ?? external?.license.name),
     _creativeCommonsLink(sound.licenseUrl ?? external?.license.url),
-  ].map(_oneLine).whereType<String>().join(' ');
+  ].whereType<String>().join(' ');
   final credit = [work, terms].where((part) => part.isNotEmpty).join(', ');
+  if (includeOptionalAttribution && credit.isEmpty) return null;
+  if (includeOptionalAttribution) {
+    return '$optionalSoundCreditPrefix${_quoteOptionalField(work)}'
+        '${terms.isEmpty ? '' : ' — ${_quoteOptionalField(terms)}'} '
+        '$soundCreditEditedMark';
+  }
+  return '$soundCreditPrefix$credit $soundCreditEditedMark';
+}
+
+/// The readable credit for artwork, keeping full source and licence links.
+/// Published lines retain the explicit fields needed for lossless parsing.
+String soundCreditDisplayLine(String line) {
+  if (!line.startsWith(optionalSoundCreditPrefix) ||
+      !line.endsWith(soundCreditEditedMark)) {
+    return line;
+  }
+  final fields = _optionalCreditFields(_creditBody(line));
+  if (fields == null) return line;
+  final credit = [
+    fields.work,
+    fields.terms,
+  ].where((field) => field.isNotEmpty).join(', ');
   return '$soundCreditPrefix$credit $soundCreditEditedMark';
 }
 
@@ -130,28 +192,85 @@ String stripSoundCredit(String content) {
 }
 
 SoundCredit _parseCredit(String line) {
-  final credit = line
-      .substring(
-        soundCreditPrefix.length,
-        line.length - soundCreditEditedMark.length,
-      )
-      .trim();
-  // The work may hold commas; the terms, a licence name and its link, are
-  // whatever follows the last one.
-  final split = credit.lastIndexOf(', ');
-  if (split == -1) return SoundCredit(line: line, work: _withoutLink(credit));
-  final license = credit
-      .substring(split + 2)
+  final fields = _creditFields(line);
+  if (fields == null) {
+    // An invalid optional envelope is text, never a guessed licence.
+    return SoundCredit(line: line, work: _creditBody(line));
+  }
+  final license = fields.terms
       .split(' ')
-      .where((word) => !word.startsWith('http'))
+      .where((word) => !word.contains('://'))
       .join(' ')
       .trim();
   return SoundCredit(
     line: line,
-    work: _withoutLink(credit.substring(0, split)),
+    work: _withoutLink(fields.work),
     license: license.isEmpty ? null : license,
   );
 }
+
+({String work, String terms})? _creditFields(String line) {
+  if (!hasSoundCreditPrefix(line) ||
+      !line.endsWith(soundCreditEditedMark) ||
+      line.contains('\n')) {
+    return null;
+  }
+  final credit = _creditBody(line);
+  if (line.startsWith(optionalSoundCreditPrefix)) {
+    return _optionalCreditFields(credit);
+  }
+  // Legacy mandatory credits keep their original comma-based interpretation.
+  final split = credit.lastIndexOf(', ');
+  return (
+    work: split == -1 ? credit : credit.substring(0, split),
+    terms: split == -1 ? '' : credit.substring(split + 2),
+  );
+}
+
+Uri? _licenseUriIdentity(String value) {
+  final uri = Uri.tryParse(value);
+  if (uri == null ||
+      !const {'https', 'http'}.contains(uri.scheme) ||
+      uri.host.isEmpty) {
+    return null;
+  }
+  if (const {
+        'creativecommons.org',
+        'www.creativecommons.org',
+      }.contains(uri.host) &&
+      uri.userInfo.isEmpty &&
+      uri.port == (uri.scheme == 'https' ? 443 : 80) &&
+      (uri.path.startsWith('/licenses/') ||
+          uri.path.startsWith('/publicdomain/'))) {
+    return uri.replace(
+      scheme: 'https',
+      host: 'creativecommons.org',
+      port: 443,
+      path: uri.path.endsWith('/') ? uri.path : '${uri.path}/',
+    );
+  }
+  return uri;
+}
+
+String _creditBody(String line) => line
+    .substring(
+      line.startsWith(optionalSoundCreditPrefix)
+          ? optionalSoundCreditPrefix.length
+          : soundCreditPrefix.length,
+      line.length - soundCreditEditedMark.length,
+    )
+    .trim();
+
+({String work, String terms})? _optionalCreditFields(String credit) {
+  final match = _optionalCreditPattern.firstMatch(credit);
+  if (match == null) return null;
+  return (
+    work: match.group(1)!.replaceAll('””', '”'),
+    terms: (match.group(2) ?? '').replaceAll('””', '”'),
+  );
+}
+
+String _quoteOptionalField(String value) => '“${value.replaceAll('”', '””')}”';
 
 /// [work] without the source link that ends it.
 String _withoutLink(String work) {
