@@ -2467,8 +2467,69 @@ class VideosRepository {
       for (final filter in _addressFilters(addresses))
         _nostrClient.queryEvents([filter]),
     ]);
-    final events = results.expand((e) => e).toList();
+    return _videosAtAddressableIds(
+      addressableIds,
+      results.expand((e) => e).toList(),
+      cacheResults: cacheResults,
+      includeFeedShape: includeFeedShape,
+    );
+  }
 
+  /// The videos at [addressableIds], found the way
+  /// [getVideosByAddressableIds] finds them, and whether every relay answered
+  /// in full.
+  ///
+  /// Only while `complete` is true does a video missing from `videos` mean
+  /// that the relays hold none this viewer may see; the Funnelcake fallback
+  /// can fill a gap but its miss proves nothing either way. A relay that ran
+  /// out of time, closed the read, dropped, could not take the request, or
+  /// showed evidence it capped its answer may still hold it, and so may every
+  /// relay when only the cache answered: a profile pin missing
+  /// from an incomplete answer is not gone, only not found yet.
+  /// [cacheResults] and [includeFeedShape] work as for
+  /// [getVideosByAddressableIds].
+  Future<({List<VideoEvent> videos, bool complete})>
+  resolveVideosByAddressableIds(
+    List<String> addressableIds, {
+    bool cacheResults = false,
+    bool includeFeedShape = true,
+  }) async {
+    final addresses = _videoAddresses(addressableIds);
+    if (addresses.isEmpty) return (videos: <VideoEvent>[], complete: true);
+
+    final reads = await Future.wait([
+      for (final filter in _addressFilters(addresses))
+        _nostrClient.readEvents([filter]),
+    ]);
+    final videos = await _videosAtAddressableIds(
+      addressableIds,
+      [for (final read in reads) ...read.events],
+      cacheResults: cacheResults,
+      includeFeedShape: includeFeedShape,
+    );
+    // A finished read can still be the cache answering alone, skip a relay
+    // that could not take the request, or follow a hint that a relay held
+    // more than it sent.
+    return (
+      videos: videos,
+      complete: reads.every(
+        (read) =>
+            read.isComplete &&
+            read.answeredNetworkRelayCount > 0 &&
+            read.unsentNetworkRelayCount == 0 &&
+            !read.hasCapEvidence,
+      ),
+    );
+  }
+
+  /// The visible videos among [events] at [addressableIds], in that order,
+  /// with the ones no relay returned asked of Funnelcake.
+  Future<List<VideoEvent>> _videosAtAddressableIds(
+    List<String> addressableIds,
+    List<Event> events, {
+    required bool cacheResults,
+    required bool includeFeedShape,
+  }) async {
     // Optionally save fetched events to cache
     if (cacheResults) await _cacheFetchedEvents(events);
 
@@ -4133,6 +4194,37 @@ class VideosRepository {
       videos: seedOnly,
       hasMore: seedOnly.length >= _authorFeedHasMoreThreshold,
     );
+  }
+
+  /// The videos [authorPubkey] pinned to their profile, from the API, in pin
+  /// order: `coordinates` is the pin list as the API last indexed it, and
+  /// `videos` holds the pinned videos it can show, hydrated with engagement
+  /// counts like [getAuthorFeed]'s page.
+  ///
+  /// Returns `null` when the API is not configured or the request fails, so
+  /// the caller falls back to reading the pin list and the videos from
+  /// relays. A coordinate without a video says nothing on its own about
+  /// whether the video still exists: the API may not have indexed it.
+  Future<({List<String> coordinates, List<VideoEvent> videos})?>
+  getPinnedVideos(String authorPubkey) async {
+    final client = _funnelcakeApiClient;
+    if (client == null || !client.isAvailable) return null;
+    try {
+      final response = await client.getPinnedVideosByAuthor(
+        pubkey: authorPubkey,
+      );
+      final hydrated = await _hydrateAuthorRestVideos(
+        response.videos.toVideoEvents(),
+      );
+      return (
+        coordinates: response.coordinates,
+        videos: hydrated
+            .where((video) => !video.isRepost && video.pubkey == authorPubkey)
+            .toList(),
+      );
+    } on FunnelcakeException {
+      return null;
+    }
   }
 
   int? _nextAuthorFeedOffset({
