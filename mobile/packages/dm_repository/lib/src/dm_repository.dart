@@ -17145,10 +17145,6 @@ class DmRepository {
   /// typing, and the app is not hidden/paused; a signal is never stored,
   /// ledgered or notified.
   ///
-  /// Relay subscription failures are logged and swallowed internally; errors
-  /// from local eligibility streams (such as the conversation or audience
-  /// queries) propagate to listeners.
-  ///
   /// The preference, restriction and official answers are sampled when the
   /// conversation, audience, activity or session emits, so re-listen when the
   /// preference, restriction, repository or account changes.
