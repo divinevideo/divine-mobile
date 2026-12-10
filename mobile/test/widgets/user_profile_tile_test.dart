@@ -190,13 +190,16 @@ void main() {
         Stream<UserProfile?> profiles, {
         required bool resolving,
         RecentUserProfiles? recent,
+        bool isVanished = false,
       }) async {
         await tester.pumpWidget(
           testMaterialApp(
             additionalOverrides: [
               if (recent != null)
                 recentUserProfilesProvider.overrideWithValue(recent),
-              profileVanishedProvider(pubkey).overrideWith((ref) => false),
+              profileVanishedProvider(
+                pubkey,
+              ).overrideWith((ref) => isVanished),
               followRelationshipProvider(
                 pubkey,
               ).overrideWith((ref) => Stream.value(FollowRelationship.none)),
@@ -267,6 +270,33 @@ void main() {
           expect(
             tester.getTopLeft(find.text('Aeontropy')).dy,
             moreOrLessEquals(loadingNameTop, epsilon: 1),
+          );
+        },
+      );
+
+      testWidgets(
+        'names a deleted account without a skeleton while it is looked up',
+        (tester) async {
+          final profiles = StreamController<UserProfile?>();
+          addTearDown(profiles.close);
+          await pumpWithProfiles(
+            tester,
+            profiles.stream,
+            resolving: true,
+            isVanished: true,
+          );
+          profiles.add(null);
+          await tester.pump();
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          expect(
+            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
+            isFalse,
+          );
+          expect(find.text(l10n.profileDeletedAccountName), findsOneWidget);
+          expect(
+            tester.getSemantics(find.byType(UserProfileTile)).label,
+            isNot(contains(l10n.commonLoading)),
           );
         },
       );
