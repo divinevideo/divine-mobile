@@ -84,8 +84,8 @@ class _PooledVideoErrorOverlayState
     return widget.isSquare ? BoxFit.contain : BoxFit.cover;
   }
 
-  void _maybeAutoRetryAgeRestricted({required bool showVerifyAge}) {
-    if (!showVerifyAge || widget.isVerifying || widget.onVerifyAge == null) {
+  void _maybeAutoRetryAgeRestricted({required bool canAutoRetry}) {
+    if (!canAutoRetry || widget.isVerifying || widget.onVerifyAge == null) {
       return;
     }
 
@@ -94,7 +94,7 @@ class _PooledVideoErrorOverlayState
       final playbackStatusCubit = context.read<VideoPlaybackStatusCubit>();
       if (!await playbackStatusCubit.consumeAgeRestrictedAutoRetryIfEligible(
         widget.video.id,
-        isAgeRestricted: showVerifyAge,
+        isAgeRestricted: canAutoRetry,
         hasVerifyAction: widget.onVerifyAge != null,
         isConsumerActive: () => mounted,
       )) {
@@ -188,10 +188,7 @@ class _PooledVideoErrorOverlayState
     // error on any other video stays retryable for the same account.
     final isAdultContentWalled = isAgeRestricted && widget.isAdultContentLocked;
     final isWebManagedAgeGate =
-        isAgeRestricted &&
-        !isAdultContentWalled &&
-        widget.onVerifyAge == null &&
-        usesWebOnlyNsfwControls;
+        isAgeRestricted && !isAdultContentWalled && usesWebOnlyNsfwControls;
     final body = isUnavailableAfterAuthRetry
         ? context.l10n.videoErrorUnavailableBody
         : isAdultContentWalled
@@ -203,8 +200,9 @@ class _PooledVideoErrorOverlayState
         : isModerationRestricted
         ? context.l10n.videoErrorContentRestrictedBody
         : null;
-    final showVerifyAge =
+    final canAutoRetryAgeRestricted =
         isAgeRestricted && !isAdultContentWalled && widget.onVerifyAge != null;
+    final showVerifyAge = canAutoRetryAgeRestricted && !usesWebOnlyNsfwControls;
     final showSkip =
         (isUnavailableAfterAuthRetry ||
             isWebManagedAgeGate ||
@@ -217,7 +215,7 @@ class _PooledVideoErrorOverlayState
         !showSkip &&
         !showVerifyAge &&
         !isAdultContentWalled;
-    _maybeAutoRetryAgeRestricted(showVerifyAge: showVerifyAge);
+    _maybeAutoRetryAgeRestricted(canAutoRetry: canAutoRetryAgeRestricted);
 
     // Hard-walled states (forbidden / moderation-blocked / age-restricted)
     // withhold the frame entirely. While a Divine notFound moderation lookup is

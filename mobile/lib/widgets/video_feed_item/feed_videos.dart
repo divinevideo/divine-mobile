@@ -1611,13 +1611,23 @@ class __OverlayState extends ConsumerState<_Overlay> {
       isReady: isReady,
     );
 
-    // A pin carried from another video must not hide its warning badge or
+    final effectiveBadgeLabels = ref.watch(
+      effectiveVideoBadgeLabelsProvider(video),
+    );
+    final isServerAgeRestricted = context.select(
+      (VideoPlaybackStatusCubit cubit) =>
+          cubit.state.hasAutoRetryAttempted(video.id),
+    );
+
+    // A pin carried from another video must not hide its warning/NSFW badge or
     // leave Report hidden after revealing a warning. Off-screen prefetched
     // items must not change the current video's chrome preference.
     final safetySurface =
         widget.isActive &&
             (video.hasContentWarning ||
                 effectiveWarnLabels.isNotEmpty ||
+                hasNsfwLabels(effectiveBadgeLabels) ||
+                isServerAgeRestricted ||
                 mode is! _OverlayInteractiveMode)
         ? (video.id, mode is! _OverlayInteractiveMode)
         : null;
@@ -2144,7 +2154,7 @@ class ScrollFadeOverlay extends StatelessWidget {
   }
 }
 
-class _FeedItemOverlayActions extends StatelessWidget {
+class _FeedItemOverlayActions extends ConsumerWidget {
   const _FeedItemOverlayActions({
     required this.video,
     required this.contextTitle,
@@ -2162,7 +2172,14 @@ class _FeedItemOverlayActions extends StatelessWidget {
   final Widget? subtitleLayer;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final effectiveBadgeLabels = ref.watch(
+      effectiveVideoBadgeLabelsProvider(video),
+    );
+    final isServerAgeRestricted = context.select(
+      (VideoPlaybackStatusCubit cubit) =>
+          cubit.state.hasAutoRetryAttempted(video.id),
+    );
     // Rendered at full opacity; the scroll-driven fade is applied by the
     // enclosing ValueListenableBuilder so this subtree stays stable across
     // page-position ticks.
@@ -2177,6 +2194,8 @@ class _FeedItemOverlayActions extends StatelessWidget {
       topOffset: isOwnVideo ? 64 : 8,
       onInteracted: onSuppressAutoAdvance,
       subtitleLayer: subtitleLayer,
+      effectiveBadgeLabels: effectiveBadgeLabels,
+      isServerAgeRestricted: isServerAgeRestricted,
     );
   }
 }

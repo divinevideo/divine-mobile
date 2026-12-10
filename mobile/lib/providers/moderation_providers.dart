@@ -7,6 +7,8 @@ import 'package:comments_repository/comments_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+import 'package:models/models.dart' show VideoEvent;
 import 'package:nostr_sdk/nip59/dm_push_ticket_hash.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
@@ -25,6 +27,7 @@ import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/blocklist_content_filter.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
+import 'package:openvine/services/effective_content_labels.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/utils/open_vine_image_cache.dart';
@@ -747,3 +750,23 @@ final hiddenAuthorFilterProvider = Provider<BlockedVideoFilter>((ref) {
   ref.watch(blocklistVersionProvider);
   return createBlockedAuthorFilter(ref);
 });
+
+/// Effective content and moderation labels for [VideoEvent] playback badges.
+///
+/// Merges creator self-labels, trusted kind-1985 labeler labels, `#nsfw` /
+/// `#adult` hashtags, warn labels, and server moderation labels without
+/// requiring UI widgets to import the service layer directly.
+final ProviderFamily<List<String>, VideoEvent>
+effectiveVideoBadgeLabelsProvider = Provider.autoDispose
+    .family<List<String>, VideoEvent>((ref, video) {
+      final moderationLabelService = ref.watch(moderationLabelServiceProvider);
+      final effective = resolveEffectiveContentLabels(
+        video,
+        moderationLabelService: moderationLabelService,
+      );
+      return <String>{
+        ...effective,
+        ...video.warnLabels,
+        ...video.moderationLabels,
+      }.toList();
+    });

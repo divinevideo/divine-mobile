@@ -5,9 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/legacy_content_filter_preferences.dart';
 
-/// Canonical web settings URL where users manage NSFW access for their account.
-const String kWebNsfwSettingsUrl = 'https://divine.video/settings/moderation';
-
 @visibleForTesting
 bool? debugUsesWebOnlyNsfwControlsOverride;
 
@@ -26,5 +23,14 @@ bool isNsfwContentLabel(String rawLabel) {
       LegacyContentFilterPreferences.adultCategories.contains(parsed);
 }
 
-/// Whether any label in [labels] belongs to an adult/NSFW category.
-bool hasNsfwLabels(Iterable<String> labels) => labels.any(isNsfwContentLabel);
+/// Whether any label in [labels] belongs to an adult/NSFW category, or
+/// falls back to nudity because none of its non-empty labels names a known
+/// category ([ContentLabel.namesNoCategory]).
+bool hasNsfwLabels(Iterable<String> labels) =>
+    labels.any(isNsfwContentLabel) || ContentLabel.namesNoCategory(labels);
+
+/// Whether [hashtags] includes a creator-applied `#nsfw` or `#adult` tag.
+bool hasNsfwHashtag(Iterable<String> hashtags) => hashtags.any((tag) {
+  final normalized = tag.trim().toLowerCase();
+  return normalized == 'nsfw' || normalized == 'adult';
+});

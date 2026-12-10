@@ -18,6 +18,7 @@ import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/constants/text_scale_limits.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/og_diviner_eligibility_provider.dart';
@@ -122,6 +123,8 @@ class VideoOverlayActions extends ConsumerWidget {
     this.topOffset = 8.0,
     this.onInteracted,
     this.showSoundRowPlaceholder = false,
+    this.effectiveBadgeLabels,
+    this.isServerAgeRestricted = false,
   }) : previewData = null;
 
   const VideoOverlayActions.preview({
@@ -141,6 +144,8 @@ class VideoOverlayActions extends ConsumerWidget {
     this.topOffset = 8.0,
     this.onInteracted,
     this.showSoundRowPlaceholder = false,
+    this.effectiveBadgeLabels,
+    this.isServerAgeRestricted = false,
   }) : video = null;
 
   final Widget? subtitleLayer;
@@ -157,6 +162,8 @@ class VideoOverlayActions extends ConsumerWidget {
   /// When true, users can preview how their video will appear to other users
   /// before publishing.
   final bool isPreviewMode;
+  final List<String>? effectiveBadgeLabels;
+  final bool isServerAgeRestricted;
 
   /// Set of curated list IDs this video is from (for list attribution display).
   final Set<String>? listSources;
@@ -398,8 +405,10 @@ class VideoOverlayActions extends ConsumerWidget {
             ...video.contentWarningLabels,
             ...video.warnLabels,
             ...video.moderationLabels,
+            if (hasNsfwHashtag(video.hashtags)) ContentLabel.nudity.value,
+            ...?effectiveBadgeLabels,
           }.toList();
-    final isNsfw = hasNsfwLabels(badgeLabels);
+    final isNsfw = isServerAgeRestricted || hasNsfwLabels(badgeLabels);
     final showContentWarningBadge =
         video != null &&
         (isNsfw ||
@@ -1414,8 +1423,7 @@ class _ContentWarningDetailsSheet extends StatelessWidget {
             // Manage content filters button (or web-only note for NSFW on Apple
             // storefronts).
             if (usesWebOnlyNsfwControls &&
-                labels.isNotEmpty &&
-                labels.every(isNsfwContentLabel))
+                (labels.isEmpty || labels.every(isNsfwContentLabel)))
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(

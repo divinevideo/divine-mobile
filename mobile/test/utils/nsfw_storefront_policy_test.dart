@@ -172,12 +172,17 @@ void main() {
       expect(revokedCount, greaterThanOrEqualTo(1));
     });
 
-    test('identifies canonical and aliased NSFW labels', () {
+    test('identifies canonical, aliased, and fallback NSFW labels', () {
       expect(hasNsfwLabels(const ['nudity']), isTrue);
       expect(hasNsfwLabels(const ['sexual']), isTrue);
       expect(hasNsfwLabels(const ['porn']), isTrue);
       expect(hasNsfwLabels(const ['nsfw']), isTrue);
+      expect(hasNsfwLabels(const ['custom-unrecognized-warning']), isTrue);
+      expect(hasNsfwLabels(const ['content-warning']), isFalse);
       expect(hasNsfwLabels(const ['spoiler', 'flashing-lights']), isFalse);
+      expect(hasNsfwHashtag(const ['NSFW']), isTrue);
+      expect(hasNsfwHashtag(const ['adult']), isTrue);
+      expect(hasNsfwHashtag(const ['comedy', 'music']), isFalse);
     });
   });
 }
