@@ -5353,11 +5353,12 @@ class VideosRepository {
       final unseenCount = videos
           .where((video) => !_isBlockedOrDeleted(video) && !_wasSeen(video))
           .length;
-      if (videos.isEmpty ||
-          _seenVideoLookup == null ||
+      if ((videos.isEmpty && currentResponse.videos.isEmpty) ||
           unseenCount >= minUnseen ||
-          // Nothing was filtered: a short page is all the server has now.
-          unseenCount == videos.length ||
+          // Stop on a short usable page if there is no seen filter or nothing
+          // was filtered. A nonempty batch filtered to zero can still advance.
+          (unseenCount > 0 &&
+              (_seenVideoLookup == null || unseenCount == videos.length)) ||
           candidatesRead >= candidateBudget ||
           pageCount >= maxSeenOnlyFeedPages ||
           !hasMore ||

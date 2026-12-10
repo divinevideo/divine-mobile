@@ -1879,6 +1879,52 @@ void main() {
       );
 
       test(
+        'follows the next cursor when every video read ahead was blocked',
+        () async {
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [
+            () async => restOfPage(1),
+            () async => restOfPage(1),
+          ];
+          responses['c2'] = [
+            () async => response([_stats('fresh-later')], nextCursor: 'c3'),
+          ];
+          when(
+            () => mockFunnelcake.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((_) async => [_stats('popular-unseen')]);
+          final blocked = <String>{};
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            blockFilter: blocked.contains,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          await pumpEventQueue();
+          blocked.add('pubkey-fresh-rest-0');
+          final result = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+
+          expect(requestedLimits['c1'], equals([50, 10]));
+          expect(
+            result.videos.map((video) => video.id),
+            equals(['fresh-later']),
+          );
+          expect(result.paginationCursor, equals('c3'));
+        },
+      );
+
+      test(
         'the next page leaves out videos deleted since the rest of the page '
         'was read',
         () async {
