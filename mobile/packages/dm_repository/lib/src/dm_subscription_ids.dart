@@ -7,6 +7,11 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 String dmInboxSubscriptionId(String pubkey) =>
     scopedSubscriptionId('dm_inbox', pubkey);
 
+/// Subscription id for the typing-signal read of [ownerPubkey]'s open chat
+/// with [peerPubkey]: one per chat, so closing one chat never closes another.
+String dmTypingSubscriptionId(String ownerPubkey, String peerPubkey) =>
+    scopedSubscriptionId('dm_typing', '$ownerPubkey:$peerPubkey');
+
 /// Subscription id for page [page] of the NIP-17 history drain of [pubkey].
 String dmHistoryDrainSubscriptionId(String pubkey, int page) =>
     '${scopedSubscriptionId('dm_drain', pubkey)}_$page';

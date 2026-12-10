@@ -33,6 +33,7 @@ import 'package:dm_repository/src/dm_send_budget.dart';
 import 'package:dm_repository/src/dm_shared_video_citation.dart';
 import 'package:dm_repository/src/dm_subscription_ids.dart';
 import 'package:dm_repository/src/dm_sync_state.dart';
+import 'package:dm_repository/src/dm_typing_receiver.dart';
 import 'package:dm_repository/src/dm_typing_signals.dart';
 import 'package:dm_repository/src/dm_verify_isolate.dart';
 import 'package:dm_repository/src/dm_wrap_lookup.dart';
@@ -17122,6 +17123,36 @@ class DmRepository {
   /// first credential change. Drives re-classification of identity-scoped
   /// streams on cold-start auth. See #5374.
   Stream<String> get userPubkeyStream => _userPubkeyController.stream;
+
+  /// Emits the rumor `created_at` (unix seconds) of each typing signal
+  /// accepted from [peerPubkey] while the 1:1 chat with them is open.
+  ///
+  /// Listen while the chat is on screen and cancel when it closes. The
+  /// kind-21059 read is open only while the chat is accepted, the peer is
+  /// neither hidden nor official, the account is not restricted and shares
+  /// typing; a signal is never stored, ledgered or notified.
+  Stream<int> watchTypingSignals({required String peerPubkey}) =>
+      _typingReceiver.watch(peerPubkey: peerPubkey);
+
+  late final DmTypingReceiver _typingReceiver = DmTypingReceiver(
+    nostrClient: _nostrClient,
+    policy: _typingPolicy,
+    watchSession: () => userPubkeyStream.startWith(_userPubkey).map((_) {
+      final signer = _signer;
+      if (signer == null || _userPubkey.isEmpty) return null;
+      return (owner: _userPubkey, signer: signer);
+    }),
+    watchHasSent: (owner, peer) => _conversationsDao
+        .watchConversation(
+          computeConversationId([owner, peer]),
+          ownerPubkey: owner,
+        )
+        .map((row) => row?.currentUserHasSent ?? false),
+    watchAudience: (owner) =>
+        _watchWrapAudience?.call(owner) ?? Stream<DmWrapAudience?>.value(null),
+    inboxRelays: _ownInboxRelays,
+    verifyPart: () async => (await _ensureVerifyIsolate())?.verifyPart,
+  );
 
   void _assertInitialized() {
     if (!isInitialized) {

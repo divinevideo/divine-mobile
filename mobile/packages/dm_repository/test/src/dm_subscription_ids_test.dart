@@ -28,6 +28,7 @@ void main() {
       final ids = <String>[
         dmInboxSubscriptionId(_pubkey),
         dmDeletionsSubscriptionId(dmInboxSubscriptionId(_pubkey)),
+        dmTypingSubscriptionId(_pubkey, _otherPubkey),
         for (var page = 0; page < 1000; page++) ...[
           dmHistoryDrainSubscriptionId(_pubkey, page),
           dmDeletionsSubscriptionId(
@@ -66,6 +67,16 @@ void main() {
         'dm_drain_nip04_${_pubkey}_0'.length,
         greaterThan(nip01MaxSubscriptionIdLength),
       );
+    });
+
+    test('a typing read gets an id per chat, apart from the inbox', () {
+      final chat = dmTypingSubscriptionId(_pubkey, _otherPubkey);
+      expect(chat, isNot(equals(dmTypingSubscriptionId(_pubkey, _pubkey))));
+      expect(
+        chat,
+        isNot(equals(dmTypingSubscriptionId(_otherPubkey, _pubkey))),
+      );
+      expect(chat, isNot(equals(dmInboxSubscriptionId(_pubkey))));
     });
 
     test('ids stay distinct per account', () {

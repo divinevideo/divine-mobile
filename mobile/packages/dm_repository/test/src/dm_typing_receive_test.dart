@@ -1,0 +1,679 @@
+// ABOUTME: Real-crypto tests for receiving ephemeral typing signals: the
+// ABOUTME: kind-21059 REQ opens only for an eligible chat and stores nothing.
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:db_client/db_client.dart' hide Filter;
+import 'package:dm_repository/dm_repository.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/client_utils/keys.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
+import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/nip44/nip44_v2.dart';
+import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
+import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:nostr_sdk/signer/nostr_signer.dart';
+import 'package:rxdart/rxdart.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/live_dm_reads.dart';
+
+class _MockNip17MessageService extends Mock implements NIP17MessageService {}
+
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    stubQuietLiveDeletions(this);
+  }
+}
+
+/// Records every NIP-44 layer it is asked to open.
+class _CountingSigner implements NostrSigner {
+  _CountingSigner(this._inner);
+
+  final LocalNostrSigner _inner;
+  final List<String> _opened = [];
+
+  int timesOpened(Event wrap) => _opened.where((c) => c == wrap.content).length;
+
+  @override
+  Future<String?> nip44Decrypt(String pubkey, String ciphertext) {
+    _opened.add(ciphertext);
+    return _inner.nip44Decrypt(pubkey, ciphertext);
+  }
+
+  @override
+  Future<String?> getPublicKey() => _inner.getPublicKey();
+
+  @override
+  Future<Event?> signEvent(Event event) => _inner.signEvent(event);
+
+  @override
+  Future<Map<dynamic, dynamic>?> getRelays() => _inner.getRelays();
+
+  @override
+  Future<String?> encrypt(String pubkey, String plaintext) =>
+      _inner.encrypt(pubkey, plaintext);
+
+  @override
+  Future<String?> decrypt(String pubkey, String ciphertext) =>
+      _inner.decrypt(pubkey, ciphertext);
+
+  @override
+  Future<String?> nip44Encrypt(String pubkey, String plaintext) =>
+      _inner.nip44Encrypt(pubkey, plaintext);
+
+  @override
+  void close() => _inner.close();
+}
+
+/// Verifies on the calling isolate and counts, so the tests stay on the event
+/// loop and can see that the repository's verifier was used.
+class _InlineVerifyWorker implements DmVerifyWorker {
+  int verified = 0;
+
+  @override
+  Future<bool> verifyPart(Event event) async {
+    verified++;
+    return verifyGiftWrapPart(event);
+  }
+
+  @override
+  void close() {}
+}
+
+/// One typing REQ the repository opened.
+class _TypingReq {
+  _TypingReq(this.filter, this.subscriptionId, this.tempRelays) {
+    controller = StreamController<Event>.broadcast(
+      onCancel: () => cancelled = true,
+    );
+  }
+
+  final Filter filter;
+  final String? subscriptionId;
+  final List<String>? tempRelays;
+  late final StreamController<Event> controller;
+  bool cancelled = false;
+}
+
+// Throwaway test-only keys; they sign nothing outside this file.
+final String _ownerSecret = '1' * 64;
+final String _peerSecret = '3' * 64;
+final String _carolSecret = '4' * 64;
+final String _owner = getPublicKey(_ownerSecret);
+final String _peer = getPublicKey(_peerSecret);
+final String _carol = getPublicKey(_carolSecret);
+
+const _inboxRelay = 'wss://inbox.example';
+const _settleTimeout = Duration(seconds: 20);
+
+final Matcher _isTypingRead = isA<List<Filter>>().having(
+  (filters) => filters.single.kinds,
+  'kinds',
+  equals([EventKind.ephemeralGiftWrap]),
+);
+
+int _now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+DmWrapAudience _audience({
+  Set<String> followed = const {},
+  Set<String> hidden = const {},
+}) => (hidden: hidden, followed: followed, supportPubkey: null);
+
+/// A real NIP-59 wrap to the owner. [rumorAuthor] claims a rumor author
+/// other than the seal signer; [wrapKind] overrides the ephemeral kind.
+Future<Event> _wrap({
+  required int createdAt,
+  String sealSecret = '',
+  String? rumorAuthor,
+  int rumorKind = dmTypingRumorKind,
+  List<List<String>>? tags,
+  int wrapKind = EventKind.ephemeralGiftWrap,
+}) async {
+  final secret = sealSecret.isEmpty ? _peerSecret : sealSecret;
+  final sealer = getPublicKey(secret);
+  final rumor = Event(
+    rumorAuthor ?? sealer,
+    rumorKind,
+    tags ??
+        [
+          ['p', _owner],
+        ],
+    '',
+    createdAt: createdAt,
+  );
+  final seal = Event(
+    sealer,
+    EventKind.sealEventKind,
+    [],
+    await NIP44V2.encrypt(
+      jsonEncode(rumor.toJson()..remove('sig')),
+      NIP44V2.shareSecret(secret, _owner),
+    ),
+    createdAt: createdAt,
+  )..sign(secret);
+  final ephemeral = generatePrivateKey();
+  return Event(
+    getPublicKey(ephemeral),
+    wrapKind,
+    [
+      ['p', _owner],
+    ],
+    await NIP44V2.encrypt(
+      jsonEncode(seal.toJson()),
+      NIP44V2.shareSecret(ephemeral, _owner),
+    ),
+    createdAt: createdAt,
+  )..sign(ephemeral);
+}
+
+void main() {
+  group(DmRepository, () {
+    group('watchTypingSignals', () {
+      late AppDatabase db;
+      late SharedPreferences prefs;
+      late _MockNostrClient client;
+      late List<_TypingReq> typingReqs;
+      late List<List<Filter>> otherReqs;
+      late BehaviorSubject<DmWrapAudience?> audience;
+      late _CountingSigner signer;
+      late _InlineVerifyWorker verifier;
+      late bool sharesTyping;
+      late bool restricted;
+      late Set<String> officials;
+      late List<Event> ownInboxList;
+
+      setUpAll(() {
+        registerFallbackValue(Duration.zero);
+      });
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        prefs = await SharedPreferences.getInstance();
+        db = AppDatabase.test(NativeDatabase.memory());
+        typingReqs = [];
+        otherReqs = [];
+        audience = BehaviorSubject.seeded(_audience(followed: {_peer}));
+        signer = _CountingSigner(LocalNostrSigner(_ownerSecret));
+        verifier = _InlineVerifyWorker();
+        sharesTyping = true;
+        restricted = false;
+        officials = {};
+        ownInboxList = [];
+        client = _MockNostrClient();
+      });
+
+      tearDown(() async {
+        await audience.close();
+        await db.close();
+      });
+
+      void stubClient() {
+        when(() => client.connectedRelayCount).thenReturn(1);
+        when(() => client.configuredRelayCount).thenReturn(1);
+        when(() => client.configuredRelays).thenReturn(const ['wss://r']);
+        when(
+          () => client.queryEvents(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer((_) async => const <Event>[]);
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+            useCache: any(named: 'useCache'),
+            tempRelays: any(named: 'tempRelays'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            acceptRelayClosedWhenOthersAnswered: any(
+              named: 'acceptRelayClosedWhenOthersAnswered',
+            ),
+            timeout: any(named: 'timeout'),
+            silentRelayTimeout: any(named: 'silentRelayTimeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: ownInboxList, timedOut: false, noRelays: false),
+        );
+        when(() => client.unsubscribe(any())).thenAnswer((_) async {});
+        when(
+          () => client.subscribe(
+            any(that: _isTypingRead),
+            subscriptionId: any(named: 'subscriptionId'),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          ),
+        ).thenAnswer((invocation) {
+          final req = _TypingReq(
+            (invocation.positionalArguments.first as List<Filter>).single,
+            invocation.namedArguments[#subscriptionId] as String?,
+            invocation.namedArguments[#tempRelays] as List<String>?,
+          );
+          typingReqs.add(req);
+          return req.controller.stream;
+        });
+        when(
+          () => client.subscribe(
+            any(that: isLiveDmRead),
+            subscriptionId: any(named: 'subscriptionId'),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          ),
+        ).thenAnswer((invocation) {
+          otherReqs.add(
+            (invocation.positionalArguments.first as List).cast<Filter>(),
+          );
+          return StreamController<Event>().stream;
+        });
+      }
+
+      DmRepository repository({bool withSigner = true}) {
+        stubClient();
+        final messagesDao = DirectMessagesDao(db);
+        final conversationsDao = ConversationsDao(db);
+        final repo = DmRepository(
+          nostrClient: client,
+          directMessagesDao: messagesDao,
+          conversationsDao: conversationsDao,
+          pendingGiftWrapsDao: PendingGiftWrapsDao(db),
+          processedGiftWrapsDao: ProcessedGiftWrapsDao(db),
+          removedConversationsDao: RemovedConversationsDao(db),
+          outgoingDmsDao: OutgoingDmsDao(db),
+          watchWrapAudience: (_) => audience.stream,
+          reactionsRepository: DmReactionsRepository(
+            reactionsDao: DmReactionsDao(db),
+            conversationsDao: conversationsDao,
+            directMessagesDao: messagesDao,
+            userPubkey: _owner,
+          ),
+          syncState: DmSyncState(prefs),
+          userPubkey: _owner,
+          signer: withSigner ? signer : null,
+          verifyIsolateSpawner: () async => verifier,
+          typingPolicy: DmTypingPolicy(
+            sharesTyping: (owner) => owner == _owner && sharesTyping,
+            isOfficialAccount: officials.contains,
+            isRestricted: () => restricted,
+          ),
+        );
+        addTearDown(repo.stopListening);
+        return repo;
+      }
+
+      /// Listens to [peer]'s typing signals and collects what they emit.
+      List<int> listen(DmRepository repo, {String? peer}) {
+        final received = <int>[];
+        final subscription = repo
+            .watchTypingSignals(peerPubkey: peer ?? _peer)
+            .listen(received.add);
+        addTearDown(subscription.cancel);
+        return received;
+      }
+
+      Future<void> waitFor(bool Function() condition) async {
+        final deadline = DateTime.now().add(_settleTimeout);
+        while (!condition()) {
+          if (DateTime.now().isAfter(deadline)) fail('condition never held');
+          await pumpEventQueue();
+        }
+      }
+
+      /// Sends [wrap] on the open REQ and lets it be handled.
+      Future<void> deliver(Event wrap) async {
+        typingReqs.last.controller.add(wrap);
+        await pumpEventQueue();
+      }
+
+      /// Delivers a valid signal stamped [at] and waits until it is emitted:
+      /// the positive control for every test that expects nothing before it.
+      Future<void> deliverAccepted(List<int> received, int at) async {
+        typingReqs.last.controller.add(await _wrap(createdAt: at));
+        await waitFor(() => received.contains(at));
+      }
+
+      group('accepted signals', () {
+        test('emits the created_at of a signal from the peer, read through '
+            'its own kind-21059 REQ', () async {
+          final repo = repository();
+          final received = listen(repo);
+          await waitFor(() => typingReqs.isNotEmpty);
+
+          final at = _now() - 5;
+          await deliverAccepted(received, at);
+
+          expect(received, equals([at]));
+          final req = typingReqs.single;
+          expect(req.filter.kinds, equals([EventKind.ephemeralGiftWrap]));
+          expect(req.filter.p, equals([_owner]));
+          expect(req.filter.since, closeTo(_now() - 300, 5));
+          expect(req.subscriptionId, dmTypingSubscriptionId(_owner, _peer));
+          expect(verifier.verified, equals(2));
+        });
+
+        test('opens for an unfollowed peer the owner has sent to', () async {
+          audience.add(_audience());
+          final peers = DmRepository.computeConversationId([_owner, _peer]);
+          await ConversationsDao(db).upsertConversation(
+            id: peers,
+            participantPubkeys: jsonEncode([_owner, _peer]..sort()),
+            isGroup: false,
+            createdAt: _now(),
+            currentUserHasSent: true,
+            ownerPubkey: _owner,
+          );
+          final received = listen(repository());
+          await waitFor(() => typingReqs.isNotEmpty);
+
+          await deliverAccepted(received, _now() - 5);
+
+          expect(received, hasLength(1));
+        });
+
+        test("asks the owner's own inbox relays", () async {
+          ownInboxList = [
+            Event(
+              _owner,
+              EventKind.dmRelaysList,
+              [
+                ['relay', _inboxRelay],
+              ],
+              '',
+              createdAt: _now() - 60,
+            ),
+          ];
+          listen(repository());
+          await waitFor(() => typingReqs.isNotEmpty);
+
+          expect(typingReqs.single.tempRelays, equals([_inboxRelay]));
+        });
+
+        test(
+          'accepts a newer signal and drops one that is not newer',
+          () async {
+            final repo = repository();
+            final received = listen(repo);
+            await waitFor(() => typingReqs.isNotEmpty);
+            final first = _now() - 20;
+            await deliverAccepted(received, first);
+
+            final stale = await _wrap(createdAt: first);
+            await deliver(stale);
+            await deliverAccepted(received, first + 10);
+
+            expect(signer.timesOpened(stale), equals(1));
+            expect(received, equals([first, first + 10]));
+          },
+        );
+
+        test('drops a signal that arrives while another is handled', () async {
+          final received = listen(repository());
+          await waitFor(() => typingReqs.isNotEmpty);
+          final first = _now() - 20;
+          final busy = await _wrap(createdAt: first + 5);
+
+          typingReqs.last.controller
+            ..add(await _wrap(createdAt: first))
+            ..add(busy);
+          await waitFor(() => received.contains(first));
+          await pumpEventQueue();
+          await deliverAccepted(received, first + 10);
+
+          expect(signer.timesOpened(busy), equals(0));
+          expect(received, equals([first, first + 10]));
+        });
+
+        test('leaves no message row, ledger entry or pending wrap', () async {
+          final received = listen(repository());
+          await waitFor(() => typingReqs.isNotEmpty);
+
+          await deliverAccepted(received, _now() - 5);
+
+          final rows = await db.customSelect('''
+SELECT (SELECT COUNT(*) FROM direct_messages)
+  + (SELECT COUNT(*) FROM processed_gift_wraps)
+  + (SELECT COUNT(*) FROM pending_gift_wraps) AS c
+''').getSingle();
+          expect(rows.read<int>('c'), equals(0));
+        });
+
+        test('the live DM REQ still asks for kinds 1059 and 4 only', () async {
+          final repo = repository();
+          await repo.startListening();
+          final received = listen(repo);
+          await waitFor(() => typingReqs.isNotEmpty && otherReqs.isNotEmpty);
+          await deliverAccepted(received, _now() - 5);
+
+          expect(
+            otherReqs.single.single.kinds,
+            equals([EventKind.giftWrap, EventKind.directMessage]),
+          );
+          expect(
+            typingReqs.single.filter.kinds,
+            equals([EventKind.ephemeralGiftWrap]),
+          );
+        });
+      });
+
+      group('rejected signals', () {
+        Future<void> expectRejected(
+          Future<Event> Function(int now) bad, {
+          bool opened = true,
+        }) async {
+          final received = listen(repository());
+          await waitFor(() => typingReqs.isNotEmpty);
+          final wrap = await bad(_now());
+
+          await deliver(wrap);
+          final control = _now() - 1;
+          await deliverAccepted(received, control);
+
+          expect(received, equals([control]));
+          expect(signer.timesOpened(wrap), equals(opened ? 1 : 0));
+        }
+
+        test('a rumor whose author is not the seal signer', () {
+          return expectRejected(
+            (now) => _wrap(createdAt: now - 5, rumorAuthor: _carol),
+          );
+        });
+
+        test('a rumor of another kind', () {
+          return expectRejected(
+            (now) => _wrap(
+              createdAt: now - 5,
+              rumorKind: EventKind.privateDirectMessage,
+            ),
+          );
+        });
+
+        test('a rumor that names someone besides the owner', () {
+          return expectRejected(
+            (now) => _wrap(
+              createdAt: now - 5,
+              tags: [
+                ['p', _owner],
+                ['p', _carol],
+              ],
+            ),
+          );
+        });
+
+        test('a signal older than five minutes', () {
+          return expectRejected((now) => _wrap(createdAt: now - 400));
+        });
+
+        test('a signal more than a minute in the future', () {
+          return expectRejected((now) => _wrap(createdAt: now + 120));
+        });
+
+        test('a signal from someone other than the peer', () {
+          return expectRejected(
+            (now) => _wrap(createdAt: now - 5, sealSecret: _carolSecret),
+          );
+        });
+
+        test('a wrap whose signature does not verify, without opening it', () {
+          return expectRejected((now) async {
+            final wrap = await _wrap(createdAt: now - 5);
+            final other = await _wrap(createdAt: now - 6);
+            return Event.fromJson({...wrap.toJson(), 'content': other.content});
+          }, opened: false);
+        });
+
+        test('a wrap that is not kind 21059, without opening it', () {
+          return expectRejected(
+            (now) => _wrap(createdAt: now - 5, wrapKind: EventKind.giftWrap),
+            opened: false,
+          );
+        });
+      });
+
+      group('no REQ', () {
+        /// Asserts no typing REQ opened, then applies [allow] and expects one:
+        /// the control that the window was the only thing keeping it shut.
+        Future<void> expectShutUntil(void Function() allow) async {
+          final received = listen(repository());
+          await pumpEventQueue();
+          expect(typingReqs, isEmpty);
+
+          allow();
+          await waitFor(() => typingReqs.isNotEmpty);
+          await deliverAccepted(received, _now() - 5);
+          expect(received, hasLength(1));
+        }
+
+        test('for a message request', () {
+          audience.add(_audience());
+          return expectShutUntil(
+            () => audience.add(_audience(followed: {_peer})),
+          );
+        });
+
+        test('while the peer is blocked or muted', () {
+          audience.add(_audience(followed: {_peer}, hidden: {_peer}));
+          return expectShutUntil(
+            () => audience.add(_audience(followed: {_peer})),
+          );
+        });
+
+        test('while the audience is unknown', () {
+          audience.add(null);
+          return expectShutUntil(
+            () => audience.add(_audience(followed: {_peer})),
+          );
+        });
+
+        test('for an official peer', () {
+          officials = {_peer};
+          return expectShutUntil(() {
+            officials.clear();
+            audience.add(_audience(followed: {_peer}));
+          });
+        });
+
+        test('for a restricted account', () {
+          restricted = true;
+          return expectShutUntil(() {
+            restricted = false;
+            audience.add(_audience(followed: {_peer}));
+          });
+        });
+
+        test('while sharing typing is off', () {
+          sharesTyping = false;
+          return expectShutUntil(() {
+            sharesTyping = true;
+            audience.add(_audience(followed: {_peer}));
+          });
+        });
+
+        test('until the account has a signer', () async {
+          final repo = repository(withSigner: false);
+          final received = listen(repo);
+          await pumpEventQueue();
+          expect(typingReqs, isEmpty);
+
+          repo.setCredentials(
+            userPubkey: _owner,
+            signer: signer,
+            messageService: _MockNip17MessageService(),
+          );
+          await waitFor(() => typingReqs.isNotEmpty);
+          await deliverAccepted(received, _now() - 5);
+          expect(received, hasLength(1));
+        });
+
+        test('for a note to self', () async {
+          audience.add(_audience(followed: {_owner, _peer}));
+          final repo = repository();
+          listen(repo, peer: _owner);
+          await pumpEventQueue();
+          expect(typingReqs, isEmpty);
+
+          final received = listen(repo);
+          await waitFor(() => typingReqs.isNotEmpty);
+          await deliverAccepted(received, _now() - 5);
+          expect(
+            typingReqs.single.subscriptionId,
+            dmTypingSubscriptionId(_owner, _peer),
+          );
+        });
+      });
+
+      group('closing', () {
+        test('closes the REQ when the peer becomes hidden', () async {
+          final received = listen(repository());
+          await waitFor(() => typingReqs.isNotEmpty);
+          await deliverAccepted(received, _now() - 5);
+          expect(typingReqs.single.cancelled, isFalse);
+
+          audience.add(_audience(followed: {_peer}, hidden: {_peer}));
+          await pumpEventQueue();
+
+          expect(typingReqs.single.cancelled, isTrue);
+        });
+
+        test('a refused REQ is logged, not passed to the chat', () async {
+          final errors = <Object>[];
+          final received = <int>[];
+          final subscription = repository()
+              .watchTypingSignals(peerPubkey: _peer)
+              .listen(received.add, onError: errors.add);
+          addTearDown(subscription.cancel);
+          await waitFor(() => typingReqs.isNotEmpty);
+
+          typingReqs.single.controller.addError(
+            const RelaySubscriptionRefusedException('auth-required'),
+          );
+          await pumpEventQueue();
+          await deliverAccepted(received, _now() - 5);
+
+          expect(errors, isEmpty);
+          expect(received, hasLength(1));
+        });
+
+        test('closes the REQ when the chat stops listening', () async {
+          final repo = repository();
+          final subscription = repo
+              .watchTypingSignals(peerPubkey: _peer)
+              .listen((_) {});
+          await waitFor(() => typingReqs.isNotEmpty);
+          expect(typingReqs.single.cancelled, isFalse);
+
+          await subscription.cancel();
+
+          expect(typingReqs.single.cancelled, isTrue);
+        });
+      });
+    });
+  });
+}
