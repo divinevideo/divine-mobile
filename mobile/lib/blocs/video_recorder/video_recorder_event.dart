@@ -478,6 +478,20 @@ final class VideoRecorderDualCameraToggled extends VideoRecorderEvent {
   const VideoRecorderDualCameraToggled();
 }
 
+/// Records the following takes in slow motion at [frameRate], one of the
+/// camera's [VideoRecorderBlocState.slowMotionFrameRates], or at normal
+/// speed when it is null. Turning it on turns dual-camera capture off, which
+/// cannot run with it.
+final class VideoRecorderSlowMotionFrameRateSelected
+    extends VideoRecorderEvent {
+  const VideoRecorderSlowMotionFrameRateSelected(this.frameRate);
+
+  final int? frameRate;
+
+  @override
+  List<Object?> get props => [frameRate];
+}
+
 /// Places the second camera's window in the viewfinder where a drag or a
 /// pinch left it, or where the viewfinder had to move it to show it whole.
 final class VideoRecorderDualCameraPipChanged extends VideoRecorderEvent {

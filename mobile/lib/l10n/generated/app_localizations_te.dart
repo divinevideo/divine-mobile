@@ -9974,6 +9974,33 @@ class AppLocalizationsTe extends AppLocalizations {
       'చీకటి దృశ్యాలను ప్రకాశవంతం చేస్తుంది, కానీ అక్కడ వీడియో ఆగి ఆగి కనిపించవచ్చు';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'స్లో మోషన్';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'సాధారణ వేగం';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'సగం వేగం';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'పావు వేగం';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => 'ఎనిమిదో వంతు వేగం';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed, $fps fps వద్ద, శబ్దం లేకుండా';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'ఆడియో జోడించి ఉన్నప్పుడు అందుబాటులో లేదు';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'మాన్యువల్ ఎక్స్‌పోజర్';
 

@@ -9927,6 +9927,36 @@ class AppLocalizationsRo extends AppLocalizations {
       'Luminează scenele întunecate, dar acolo video-ul poate sacada';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection =>
+      'Reluare încetinită';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Viteză normală';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Jumătate de viteză';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter =>
+      'Un sfert de viteză';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'O optime de viteză';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed la $fps fps, fără sunet';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Indisponibil cât timp e adăugat un audio';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Expunere manuală';
 

@@ -9836,6 +9836,35 @@ class AppLocalizationsIt extends AppLocalizations {
       'Schiarisce le scene buie, ma lì il video può scattare';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Rallentatore';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Velocità normale';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Metà velocità';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter =>
+      'Un quarto di velocità';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Un ottavo di velocità';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed a $fps fps, senza audio';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Non disponibile mentre è aggiunto un audio';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Esposizione manuale';
 

@@ -9664,6 +9664,36 @@ class AppLocalizationsVi extends AppLocalizations {
       'Làm sáng cảnh tối, nhưng video có thể bị giật ở đó';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Quay chậm';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal =>
+      'Tốc độ bình thường';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Nửa tốc độ';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter =>
+      'Một phần tư tốc độ';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Một phần tám tốc độ';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed ở $fps fps, không có âm thanh';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Không dùng được khi đã thêm âm thanh';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Phơi sáng thủ công';
 

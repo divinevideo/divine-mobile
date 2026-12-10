@@ -9803,6 +9803,33 @@ class AppLocalizationsEn extends AppLocalizations {
       'Brightens dark scenes, but video can look choppier there';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Slow motion';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Normal speed';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Half speed';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'Quarter speed';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => 'Eighth speed';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed at $fps fps, without sound';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Not available while audio is added';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Manual exposure';
 

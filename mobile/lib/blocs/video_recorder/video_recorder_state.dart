@@ -81,6 +81,9 @@ class VideoRecorderBlocState extends Equatable {
     this.dualCameraPipScale = 1.0,
     this.dualCameraPipRotation = 0.0,
     this.dualCameraPipAspectRatio = model.AspectRatio.vertical,
+    this.slowMotionFrameRates = const [],
+    this.slowMotionFrameRate,
+    this.chosenSlowMotionFrameRate,
     this.hasFlash = true,
     this.isScreenFlashActive = false,
     this.countdownValue = 0,
@@ -225,6 +228,20 @@ class VideoRecorderBlocState extends Equatable {
   /// The second camera's window shape, portrait or square; see
   /// [SecondaryCameraTake.pipAspectRatio].
   final model.AspectRatio dualCameraPipAspectRatio;
+
+  /// The frame rates the active camera can record slow motion at, lowest
+  /// first, or empty when it cannot.
+  final List<int> slowMotionFrameRates;
+
+  /// The frame rate the camera records slow motion at, or null while it
+  /// records at normal speed.
+  final int? slowMotionFrameRate;
+
+  /// The slow-motion frame rate the creator chose in this recorder, or null.
+  ///
+  /// Like [isDualCameraChosen], it brings slow motion back when the camera
+  /// reopens, and only where the mode offers it.
+  final int? chosenSlowMotionFrameRate;
 
   /// Whether the camera has flash capability.
   final bool hasFlash;
@@ -535,11 +552,29 @@ class VideoRecorderBlocState extends Equatable {
       isDualCameraSupported &&
       !isChromaKeyActive;
 
-  /// Whether the camera settings control shows: the mode offers a look, the
-  /// active camera supports at least one picture setting, or the device can
-  /// show the level.
+  /// Whether the camera settings offer slow motion and takes may be slowed.
+  ///
+  /// Off in a part of a Together room, whose length is set by the room.
+  bool get supportsSlowMotion =>
+      recorderMode.supportsSlowMotion &&
+      slowMotionFrameRates.isNotEmpty &&
+      !isCollabPart;
+
+  /// The frame rate every take is saved at, slowed down or not.
+  static const recordingFrameRate = 30;
+
+  /// How many times slower a take recorded now plays: 1 at normal speed.
+  int get slowMotionFactor =>
+      (slowMotionFrameRate ?? recordingFrameRate) ~/ recordingFrameRate;
+
+  /// Whether the camera settings control shows: the mode offers a look or
+  /// slow motion, the active camera supports at least one picture setting,
+  /// or the device can show the level.
   bool get offersCameraSettings =>
-      offersCaptureLook || pictureCapabilities.hasAny || isLevelSupported;
+      offersCaptureLook ||
+      supportsSlowMotion ||
+      pictureCapabilities.hasAny ||
+      isLevelSupported;
 
   /// Whether the camera settings page offers [captureLook].
   ///
@@ -572,7 +607,8 @@ class VideoRecorderBlocState extends Equatable {
       showLevel ||
       isLowLightBoostEnabled ||
       selectedAudioInputId != null ||
-      activeCaptureLook != null;
+      activeCaptureLook != null ||
+      chosenSlowMotionFrameRate != null;
 
   /// Whether a wall measurement is running.
   bool get isMeasuringChromaKey =>
@@ -658,6 +694,11 @@ class VideoRecorderBlocState extends Equatable {
     double? dualCameraPipScale,
     double? dualCameraPipRotation,
     model.AspectRatio? dualCameraPipAspectRatio,
+    List<int>? slowMotionFrameRates,
+    int? slowMotionFrameRate,
+    bool clearSlowMotionFrameRate = false,
+    int? chosenSlowMotionFrameRate,
+    bool clearChosenSlowMotionFrameRate = false,
     bool? hasFlash,
     bool? isScreenFlashActive,
     int? countdownValue,
@@ -742,6 +783,13 @@ class VideoRecorderBlocState extends Equatable {
           dualCameraPipRotation ?? this.dualCameraPipRotation,
       dualCameraPipAspectRatio:
           dualCameraPipAspectRatio ?? this.dualCameraPipAspectRatio,
+      slowMotionFrameRates: slowMotionFrameRates ?? this.slowMotionFrameRates,
+      slowMotionFrameRate: clearSlowMotionFrameRate
+          ? null
+          : (slowMotionFrameRate ?? this.slowMotionFrameRate),
+      chosenSlowMotionFrameRate: clearChosenSlowMotionFrameRate
+          ? null
+          : (chosenSlowMotionFrameRate ?? this.chosenSlowMotionFrameRate),
       hasFlash: hasFlash ?? this.hasFlash,
       isScreenFlashActive: isScreenFlashActive ?? this.isScreenFlashActive,
       countdownValue: countdownValue ?? this.countdownValue,
@@ -837,6 +885,9 @@ class VideoRecorderBlocState extends Equatable {
     dualCameraPipScale,
     dualCameraPipRotation,
     dualCameraPipAspectRatio,
+    slowMotionFrameRates,
+    slowMotionFrameRate,
+    chosenSlowMotionFrameRate,
     hasFlash,
     isScreenFlashActive,
     countdownValue,

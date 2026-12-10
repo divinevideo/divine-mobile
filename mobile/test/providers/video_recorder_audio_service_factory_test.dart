@@ -80,7 +80,9 @@ void main() {
           const Duration(seconds: 6),
         );
         when(() => clipManager.totalDuration).thenReturn(Duration.zero);
-        when(clipManager.startRecording).thenReturn(null);
+        when(
+          () => clipManager.startRecording(timeScale: any(named: 'timeScale')),
+        ).thenReturn(null);
         when(clipManager.stopRecording).thenReturn(null);
         when(clipManager.resetRecording).thenReturn(null);
 

@@ -16203,6 +16203,51 @@ abstract class AppLocalizations {
   /// **'Brightens dark scenes, but video can look choppier there'**
   String get videoRecorderCameraSettingsLowLightHint;
 
+  /// Header of the camera settings section that picks the speed takes are recorded at: normal speed or slow motion.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow motion'**
+  String get videoRecorderCameraSettingsSlowMotionSection;
+
+  /// Option in the camera settings slow-motion section: takes are recorded at normal speed, with sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal speed'**
+  String get videoRecorderCameraSettingsSlowMotionNormal;
+
+  /// Option in the camera settings slow-motion section: takes are recorded at 60 fps and play at half speed.
+  ///
+  /// In en, this message translates to:
+  /// **'Half speed'**
+  String get videoRecorderCameraSettingsSlowMotionHalf;
+
+  /// Option in the camera settings slow-motion section: takes are recorded at 120 fps and play at a quarter of normal speed.
+  ///
+  /// In en, this message translates to:
+  /// **'Quarter speed'**
+  String get videoRecorderCameraSettingsSlowMotionQuarter;
+
+  /// Option in the camera settings slow-motion section: takes are recorded at 240 fps and play at an eighth of normal speed.
+  ///
+  /// In en, this message translates to:
+  /// **'Eighth speed'**
+  String get videoRecorderCameraSettingsSlowMotionEighth;
+
+  /// Line under a slow-motion speed in the camera settings. {speed} is how fast the take plays, like 0.5×, 0.25× or 0.125×; {fps} is the frame rate it is recorded at, pre-formatted, like 60, 120 or 240: a unit value, not a count. Slowed takes record no sound.
+  ///
+  /// In en, this message translates to:
+  /// **'{speed} at {fps} fps, without sound'**
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  );
+
+  /// Shown in the camera settings slow-motion section instead of the speeds while an audio track is added to record against: a slowed take cannot stay in sync with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available while audio is added'**
+  String get videoRecorderCameraSettingsSlowMotionSoundHint;
+
   /// Switch on the camera settings page that sets ISO and shutter speed by hand instead of letting the camera meter them.
   ///
   /// In en, this message translates to:

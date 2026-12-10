@@ -7420,6 +7420,42 @@
   "@videoRecorderCameraSettingsLowLightHint": {
     "description": "Supporting line under the low-light boost switch: the camera records fewer frames per second while it brightens a dark scene."
   },
+  "videoRecorderCameraSettingsSlowMotionSection": "Slow motion",
+  "@videoRecorderCameraSettingsSlowMotionSection": {
+    "description": "Header of the camera settings section that picks the speed takes are recorded at: normal speed or slow motion."
+  },
+  "videoRecorderCameraSettingsSlowMotionNormal": "Normal speed",
+  "@videoRecorderCameraSettingsSlowMotionNormal": {
+    "description": "Option in the camera settings slow-motion section: takes are recorded at normal speed, with sound."
+  },
+  "videoRecorderCameraSettingsSlowMotionHalf": "Half speed",
+  "@videoRecorderCameraSettingsSlowMotionHalf": {
+    "description": "Option in the camera settings slow-motion section: takes are recorded at 60 fps and play at half speed."
+  },
+  "videoRecorderCameraSettingsSlowMotionQuarter": "Quarter speed",
+  "@videoRecorderCameraSettingsSlowMotionQuarter": {
+    "description": "Option in the camera settings slow-motion section: takes are recorded at 120 fps and play at a quarter of normal speed."
+  },
+  "videoRecorderCameraSettingsSlowMotionEighth": "Eighth speed",
+  "@videoRecorderCameraSettingsSlowMotionEighth": {
+    "description": "Option in the camera settings slow-motion section: takes are recorded at 240 fps and play at an eighth of normal speed."
+  },
+  "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} at {fps} fps, without sound",
+  "@videoRecorderCameraSettingsSlowMotionRateHint": {
+    "description": "Line under a slow-motion speed in the camera settings. {speed} is how fast the take plays, like 0.5×, 0.25× or 0.125×; {fps} is the frame rate it is recorded at, pre-formatted, like 60, 120 or 240: a unit value, not a count. Slowed takes record no sound.",
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      },
+      "fps": {
+        "type": "String"
+      }
+    }
+  },
+  "videoRecorderCameraSettingsSlowMotionSoundHint": "Not available while audio is added",
+  "@videoRecorderCameraSettingsSlowMotionSoundHint": {
+    "description": "Shown in the camera settings slow-motion section instead of the speeds while an audio track is added to record against: a slowed take cannot stay in sync with it."
+  },
   "videoRecorderCameraSettingsManualExposureLabel": "Manual exposure",
   "@videoRecorderCameraSettingsManualExposureLabel": {
     "description": "Switch on the camera settings page that sets ISO and shutter speed by hand instead of letting the camera meter them."

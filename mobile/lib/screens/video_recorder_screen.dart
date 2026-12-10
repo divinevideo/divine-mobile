@@ -984,7 +984,15 @@ class _VideoRecorderScaffold extends StatelessWidget {
                   ),
               ],
             ),
-            const Positioned.fill(child: VideoRecorderCameraSettingsLayer()),
+            Positioned.fill(
+              child: Consumer(
+                builder: (context, ref, _) => VideoRecorderCameraSettingsLayer(
+                  hasSound: ref.watch(
+                    videoEditorProvider.select((s) => s.selectedSound != null),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),

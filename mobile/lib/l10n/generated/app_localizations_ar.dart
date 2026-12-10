@@ -9733,6 +9733,33 @@ class AppLocalizationsAr extends AppLocalizations {
       'يُضيء المشاهد المظلمة، لكن الفيديو قد يبدو متقطعًا فيها';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'حركة بطيئة';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'السرعة العادية';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'نصف السرعة';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'ربع السرعة';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => 'ثُمن السرعة';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed بمعدل $fps إطارًا في الثانية، بدون صوت';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'غير متاح أثناء إضافة صوت';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => 'التعريض اليدوي';
 
   @override

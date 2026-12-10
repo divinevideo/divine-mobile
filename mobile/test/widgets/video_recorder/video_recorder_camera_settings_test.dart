@@ -98,10 +98,15 @@ void main() {
       String? selectedAudioInputId,
       CaptureLook captureLook = const CaptureLook(),
       VideoRecorderMode recorderMode = VideoRecorderMode.capture,
+      List<int> slowMotionFrameRates = const [],
+      int? chosenSlowMotionFrameRate,
+      bool hasSound = false,
     }) {
       when(() => recorderBloc.state).thenReturn(
         VideoRecorderBlocState(
           recorderMode: recorderMode,
+          slowMotionFrameRates: slowMotionFrameRates,
+          chosenSlowMotionFrameRate: chosenSlowMotionFrameRate,
           captureLook: captureLook,
           isCameraSettingsOpen: isOpen,
           pictureSettings: settings,
@@ -128,8 +133,8 @@ void main() {
                   child: const SizedBox.expand(),
                 ),
                 const HiddenWhileCameraSettingsOpen(child: Text('Record')),
-                const Positioned.fill(
-                  child: VideoRecorderCameraSettingsLayer(),
+                Positioned.fill(
+                  child: VideoRecorderCameraSettingsLayer(hasSound: hasSound),
                 ),
               ],
             ),
@@ -762,6 +767,133 @@ void main() {
         verify(
           () => recorderBloc.add(const VideoRecorderCameraSettingsClosed()),
         ).called(1);
+      });
+    });
+
+    group('slow motion', () {
+      bool isSelected(WidgetTester tester, String title) => tester
+          .widget<DivineSelectableRow>(
+            find.widgetWithText(DivineSelectableRow, title),
+          )
+          .isSelected;
+
+      testWidgets('lists normal speed and every rate the camera offers', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(slowMotionFrameRates: const [60, 120, 240]),
+        );
+        await tester.pumpAndSettle();
+
+        for (final text in [
+          l10n.videoRecorderCameraSettingsSlowMotionSection.toUpperCase(),
+          l10n.videoRecorderCameraSettingsSlowMotionNormal,
+          l10n.videoRecorderCameraSettingsSlowMotionHalf,
+          l10n.videoRecorderCameraSettingsSlowMotionRateHint('0.5×', '60'),
+          l10n.videoRecorderCameraSettingsSlowMotionQuarter,
+          l10n.videoRecorderCameraSettingsSlowMotionRateHint('0.25×', '120'),
+          l10n.videoRecorderCameraSettingsSlowMotionEighth,
+          l10n.videoRecorderCameraSettingsSlowMotionRateHint('0.125×', '240'),
+        ]) {
+          expect(find.text(text), findsOneWidget, reason: text);
+        }
+        expect(
+          isSelected(tester, l10n.videoRecorderCameraSettingsSlowMotionNormal),
+          isTrue,
+        );
+      });
+
+      testWidgets('leaves the section out on a camera without slow motion', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            l10n.videoRecorderCameraSettingsSlowMotionSection.toUpperCase(),
+          ),
+          findsNothing,
+        );
+      });
+
+      testWidgets('marks the chosen speed', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            slowMotionFrameRates: const [60, 120],
+            chosenSlowMotionFrameRate: 120,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          isSelected(tester, l10n.videoRecorderCameraSettingsSlowMotionQuarter),
+          isTrue,
+        );
+        expect(
+          isSelected(tester, l10n.videoRecorderCameraSettingsSlowMotionNormal),
+          isFalse,
+        );
+      });
+
+      testWidgets(
+        'marks normal speed on a lens that cannot record the chosen rate',
+        (tester) async {
+          await tester.pumpWidget(
+            buildWidget(
+              slowMotionFrameRates: const [60],
+              chosenSlowMotionFrameRate: 120,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            isSelected(
+              tester,
+              l10n.videoRecorderCameraSettingsSlowMotionNormal,
+            ),
+            isTrue,
+          );
+          expect(
+            find.text(l10n.videoRecorderCameraSettingsSlowMotionQuarter),
+            findsNothing,
+          );
+        },
+      );
+
+      testWidgets('tap chooses the speed', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(slowMotionFrameRates: const [60, 120]),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.text(l10n.videoRecorderCameraSettingsSlowMotionHalf),
+        );
+
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderSlowMotionFrameRateSelected(60),
+          ),
+        ).called(1);
+      });
+
+      testWidgets('says why it is unavailable while audio is added', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(slowMotionFrameRates: const [60, 120], hasSound: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsSlowMotionSoundHint),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsSlowMotionHalf),
+          findsNothing,
+        );
       });
     });
 

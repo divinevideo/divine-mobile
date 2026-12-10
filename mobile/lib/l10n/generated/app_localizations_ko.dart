@@ -9258,6 +9258,33 @@ class AppLocalizationsKo extends AppLocalizations {
       '어두운 장면을 밝게 해 주지만 영상이 끊겨 보일 수 있어요';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => '슬로 모션';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => '보통 속도';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => '절반 속도';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => '4분의 1 속도';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => '8분의 1 속도';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed · ${fps}fps, 소리 없음';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      '오디오를 추가한 동안에는 쓸 수 없어요';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => '수동 노출';
 
   @override
