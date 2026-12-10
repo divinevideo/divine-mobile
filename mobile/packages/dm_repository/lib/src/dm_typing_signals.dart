@@ -23,7 +23,7 @@ const Duration dmTypingIndicatorDuration = Duration(seconds: 30);
 /// Injected decisions that gate the typing marker.
 ///
 /// The DM package cannot reach app state, so the app supplies the answers.
-/// Every callback is consulted at the moment a rumor is built.
+/// Each is consulted when a rumor is built and when a read opens.
 class DmTypingPolicy {
   /// Creates a policy from the three app-owned decisions.
   const DmTypingPolicy({

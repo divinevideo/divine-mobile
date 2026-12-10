@@ -17132,6 +17132,10 @@ class DmRepository {
   /// kind-21059 read is open only while the chat is accepted, the peer is
   /// neither hidden nor official, the account is not restricted and shares
   /// typing; a signal is never stored, ledgered or notified.
+  ///
+  /// The preference, restriction and official answers are sampled when the
+  /// conversation, audience or session emits, so re-listen when the
+  /// preference, restriction, repository or account changes.
   Stream<int> watchTypingSignals({required String peerPubkey}) =>
       _typingReceiver.watch(peerPubkey: peerPubkey);
 
