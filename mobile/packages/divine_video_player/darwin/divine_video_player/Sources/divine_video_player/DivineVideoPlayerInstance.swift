@@ -103,8 +103,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             }
         )
     }
-    /// Bumped at the start of each `setClips` call, before that call awaits.
-    /// A call that resumes after a newer one has started must not install —
+    /// Bumped by `setClips` and `stop`, before awaited preparation can install.
+    /// A call that resumes after a newer command must not install —
     /// publishing its mix earlier would let prewarm stamp that mix onto the
     /// item still looping — and answers CANCELLED, as on Android.
     private var setClipsGeneration = 0
@@ -515,7 +515,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     // MARK: - Clip composition
 
     /// Answers a `setClips` caller whose load was cancelled because the
-    /// instance was disposed while it was suspended in an await.
+    /// instance was disposed or its load superseded while suspended in an await.
     ///
     /// `DivineVideoPlayerController` swallows `CANCELLED`, so an awaiting
     /// caller is unblocked without surfacing an error — the same contract the
@@ -535,7 +535,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     }
 
     /// Whether the setClips call numbered [generation] was overtaken by a
-    /// newer one, or the instance disposed, while it awaited — and if so
+    /// newer load or stop, or the instance disposed, while it awaited — and if so
     /// answers it, drops [built]'s download and reports true.
     private func abandonsSetClips(
         _ generation: Int,
@@ -553,7 +553,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         if built?.streamedLoop?.loader !== remoteClipLoader {
             built?.streamedLoop?.loader.cancel()
         }
-        answerCancelledSetClips(result, reason: "Superseded by a newer setClips")
+        answerCancelledSetClips(result, reason: "Superseded by a newer playback command")
         return true
     }
 
@@ -687,11 +687,14 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     ?? Int64(min(startTime.seconds, self.totalDuration).millisecondsClamped)
 
                 let startSeekGeneration = self.beginSeek(to: startTime, defersPlayback: false)
+                let seekingPlayer: AVQueuePlayer
+                let seekingItem: AVPlayerItem?
+                let startSeekFinished: Bool
                 if let existing = self.player {
+                    seekingPlayer = existing
                     self.configureQueue(with: playerItem)
-                    await existing.seek(to: startTime, toleranceBefore: .zero, toleranceAfter: .zero)
-                    guard !self.abandonsSetClips(callGeneration, result: result) else { return }
-                    self.textureOutput?.forceRefresh(for: startTime)
+                    seekingItem = existing.currentItem
+                    startSeekFinished = await existing.seek(to: startTime, toleranceBefore: .zero, toleranceAfter: .zero)
                 } else {
                     let newPlayer = AVQueuePlayer()
                     self.player = newPlayer
@@ -699,11 +702,12 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     self.addTimeObserver()
                     self.observeTimeControl()
                     self.observeCurrentItem()
+                    seekingPlayer = newPlayer
                     self.configureQueue(with: playerItem)
-                    await newPlayer.seek(to: startTime, toleranceBefore: .zero, toleranceAfter: .zero)
-                    guard !self.abandonsSetClips(callGeneration, result: result) else { return }
-                    self.textureOutput?.forceRefresh(for: startTime)
+                    seekingItem = newPlayer.currentItem
+                    startSeekFinished = await newPlayer.seek(to: startTime, toleranceBefore: .zero, toleranceAfter: .zero)
                 }
+                guard !self.abandonsSetClips(callGeneration, result: result) else { return }
 
                 // A command issued during the awaited start seek owns its
                 // own record; this load must not clear that newer owner.
@@ -711,10 +715,14 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     self.pendingSeek = nil
                 }
 
-                // Preroll so the texture has a real frame at startTime
-                // even while paused. Deferred via safePreroll because
-                // preroll throws before status reaches .readyToPlay.
-                self.safePreroll(at: startTime)
+                // A newer seek may already have finished and cleared its
+                // record. Its generation still owns the frame, not this start.
+                if startSeekFinished, self.seekGeneration == startSeekGeneration,
+                    self.player === seekingPlayer, let seekingItem,
+                    seekingPlayer.currentItem === seekingItem {
+                    self.textureOutput?.forceRefresh(for: startTime)
+                    self.safePreroll(at: startTime)
+                }
 
                 self.currentStatus = "ready"
                 self.playsWhenLeavingEnd = false
@@ -1610,6 +1618,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     // MARK: - Stop
 
     private func handleStop(result: @escaping FlutterResult) {
+        setClipsGeneration += 1
         wasPlayingBeforePause = false
         resumesSeekOnForeground = false
         invalidatePendingSeek()
@@ -2021,7 +2030,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // An in-flight seek off the end already owns playback intent. An
         // ended item with no pending seek keeps its existing paused behavior.
         if pendingSeek == nil { playsWhenLeavingEnd = false }
-        resumesSeekOnForeground = false
         // `currentTime()` answers an invalid time whenever the queue has no
         // current item — an item still loading, or a queue already drained by
         // an earlier rebuild. `AVPlayerItem` raises `NSInvalidArgumentException`
