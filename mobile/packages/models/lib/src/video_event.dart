@@ -1020,7 +1020,8 @@ class VideoEvent {
   /// NIP-32 content-warning self-labels on this video.
   ///
   /// Parsed from `["l", "<label>", "content-warning"]` tags and
-  /// `["content-warning", "<reason>"]` tags. Empty if no warnings.
+  /// `["content-warning", "<optional reason>"]` tags (reason-less or blank
+  /// tags record `'content-warning'`). Empty if no warnings.
   final List<String> contentWarningLabels;
 
   /// ML-generated moderation labels from Funnelcake's classifier.

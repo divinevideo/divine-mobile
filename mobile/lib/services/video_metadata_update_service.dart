@@ -97,13 +97,6 @@ const _editRebuiltTagNames = {
   'allow_video_reuse',
 };
 
-/// Whether [tag] is a NIP-36 warning that names no reason. The editor has no
-/// label for one, so an edit keeps it rather than unmarking the video.
-bool _isReasonlessContentWarning(List<String> tag) =>
-    tag.isNotEmpty &&
-    tag.first == 'content-warning' &&
-    (tag.length < 2 || tag[1].trim().isEmpty);
-
 /// Whether [tag] is rebuilt by the edit flow instead of copied verbatim.
 ///
 /// Every other tag on the original event — audio-attribution `e` tags,
@@ -532,9 +525,6 @@ class VideoMetadataUpdateService {
         for (final warning in warnings) {
           tags.add(['l', warning, 'content-warning']);
         }
-      }
-      if (originalTags.any(_isReasonlessContentWarning)) {
-        tags.add(['content-warning']);
       }
 
       if (video.publishedAt != null) {
