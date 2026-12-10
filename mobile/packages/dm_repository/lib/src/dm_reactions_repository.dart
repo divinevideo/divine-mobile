@@ -208,12 +208,18 @@ class DmReactionsRepository {
     DmReactionsRepositoryErrorReporter? errorReporter,
     ConversationsDao? conversationsDao,
     DirectMessagesDao? directMessagesDao,
+    this.isDmRecipientHidden,
   }) : _reactionsDao = reactionsDao,
        _messageService = messageService,
        _userPubkey = userPubkey ?? '',
        _errorReporter = errorReporter,
        _conversationsDao = conversationsDao,
        _directMessagesDao = directMessagesDao;
+
+  /// Whether the sender hid a recipient from DMs, by a block or a mute. An
+  /// own reaction to such a 1:1 peer is stopped rather than sent; a removal
+  /// still goes, and group reactions never consult it (#8353, #10150).
+  final bool Function(String recipient)? isDmRecipientHidden;
 
   final DmReactionsDao _reactionsDao;
   NIP17MessageService? _messageService;
@@ -619,6 +625,32 @@ class DmReactionsRepository {
     }
   }
 
+  /// Whether [recipients] is the one peer of the 1:1 [conversationId] and
+  /// the sender hid them from DMs (#8353).
+  bool _isHiddenDirectPeer(String conversationId, List<String> recipients) {
+    if (recipients.length != 1) return false;
+    final peer = recipients.single;
+    return peer != _userPubkey &&
+        conversationId ==
+            DmRepository.computeConversationId([_userPubkey, peer]..sort()) &&
+        (isDmRecipientHidden?.call(peer) ?? false);
+  }
+
+  /// Stops an own reaction to a peer hidden from DMs for good, as a terminal
+  /// policy refusal is stopped: nothing more is sent for it.
+  Future<DmReactionPublishResult> _stopForHiddenPeer(
+    String rumorId, {
+    required String ownerPubkey,
+  }) async {
+    await _reactionsDao.markBlocked(id: rumorId, ownerPubkey: ownerPubkey);
+    return DmReactionPublishResult(
+      success: false,
+      rumorId: rumorId,
+      errorMessage: 'Recipient is hidden from DMs',
+      optimisticInsertSucceeded: true,
+    );
+  }
+
   Future<DmReactionPublishResult> _publishRumor({
     required String conversationId,
     required String targetMessageId,
@@ -701,6 +733,10 @@ class DmReactionsRepository {
       inboxes: inboxes,
     );
 
+    // A superseded reaction's removal above still goes out (#7047).
+    if (_isHiddenDirectPeer(conversationId, recipients)) {
+      return _stopForHiddenPeer(rumorId, ownerPubkey: ownerPubkey);
+    }
     final inboxByRecipient = await inboxes;
     try {
       final fanOut = await _fanOutRumor(
@@ -883,6 +919,9 @@ class DmReactionsRepository {
       row,
       targetMessageAuthor: targetMessageAuthor,
     );
+    if (_isHiddenDirectPeer(row.conversationId, recipients)) {
+      return _stopForHiddenPeer(rumorId, ownerPubkey: ownerPubkey);
+    }
 
     // Persist `pending` so the chip surfaces in-flight state across
     // a cubit rebuild. If this DAO write fails, we still attempt the

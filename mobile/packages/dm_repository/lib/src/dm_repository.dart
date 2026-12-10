@@ -737,6 +737,7 @@ class DmRepository {
     Duration readMarkerDebounceDelay = _defaultReadMarkerDebounceDelay,
     Duration readStateRetryDelay = const Duration(seconds: 5),
     this.isShareRecipientHidden,
+    this.isDmRecipientHidden,
     String Function()? sendBatchIdGenerator,
     String? environment,
     DmPushTickets? pushTickets,
@@ -1151,6 +1152,13 @@ class DmRepository {
   /// because the app wires it to feed filtering, which includes other
   /// people's block and mute lists.
   final bool Function(String recipient)? isShareRecipientHidden;
+
+  /// Whether the sender hid a recipient from DMs, by a block or a mute. A
+  /// queued or new 1:1 message to such a recipient is withheld: nothing more
+  /// is sent to them, while the sender's own copy still is (#8353). Group
+  /// sends never consult it (#10150), and neither do video shares, which
+  /// [isShareRecipientHidden] already refuses.
+  final bool Function(String recipient)? isDmRecipientHidden;
 
   NIP17SendResult? _shareRefusal(bool isVideoShare, String recipient) =>
       isVideoShare && (isShareRecipientHidden?.call(recipient) ?? false)
@@ -8050,6 +8058,22 @@ class DmRepository {
     if (_disposed || _resetGeneration != generation) {
       return _queuedForDelivery(rumor.id);
     }
+    // Checked after the inbox lookup, so a block that landed during it still
+    // stops this send (#8353). Video shares keep their own refusal above.
+    if (!isVideoShare && _isHiddenFromDms(recipientPubkey)) {
+      if (outgoingDao == null) return _hiddenRecipientRefusal;
+      await outgoingDao.markRecipientWithheld(rumor.id);
+      await _ensureConversationVisibleAfterSendFailure(
+        conversationId: conversationId,
+        participants: participants,
+        isGroup: false,
+        content: content,
+        ownerPubkey: owner,
+        expectedGeneration: generation,
+      );
+      _notifyRetryableWork();
+      return _queuedForDelivery(rumor.id);
+    }
     final publishResult = await _sendRumorWithTimeout(
       generation: generation,
       rumor: rumor,
@@ -8803,7 +8827,15 @@ class DmRepository {
       }
     }
 
-    if (result.success) {
+    if (result.success &&
+        row.recipientWrapStatus == OutgoingWrapStatus.withheld) {
+      await _recordWithheldOwnCopy(
+        dao: dao,
+        row: row,
+        rumor: rumor,
+        ownCopyWrapId: result.messageEventId!,
+      );
+    } else if (result.success) {
       // Both wraps have landed. Mirror sendMessage's full-delivery
       // path: drop the queue row so the retry sweep stops returning it.
       try {
@@ -9089,6 +9121,16 @@ class DmRepository {
     // which writes no message and no conversation.
     if (DmPushTickets.isHandoffQueueRow(row)) {
       return _deliverHandoffRow(dao: dao, row: row);
+    }
+
+    // Nothing more reaches a 1:1 recipient the sender hid from DMs; their own
+    // copy still goes out (#8353). A withheld row stays withheld after an
+    // unblock, like a delivery the sender stopped.
+    if (row.recipientWrapStatus == OutgoingWrapStatus.withheld ||
+        (row.recipientWrapStatus != OutgoingWrapStatus.sent &&
+            _isHiddenDirectRecipient(row))) {
+      await dao.markRecipientWithheld(rumorId);
+      return recoverSelfWrap(rumorId: rumorId);
     }
 
     // Idempotent guard: if a concurrent recovery (or the original
@@ -10058,6 +10100,81 @@ class DmRepository {
         DirectMessagesDao.retractionsShownToSender.contains(
           message.deletionPublishStatus,
         );
+  }
+
+  /// Whether [row] is a 1:1 message to someone the sender hid from DMs
+  /// ([isDmRecipientHidden]). Group rows, video shares and ticket handoffs
+  /// answer false: each has its own rule.
+  bool _isHiddenDirectRecipient(OutgoingDm row) =>
+      !row.isVideoShare &&
+      !DmPushTickets.isHandoffQueueRow(row) &&
+      row.conversationId ==
+          computeConversationId(
+            [row.ownerPubkey, row.recipientPubkey]..sort(),
+          ) &&
+      _isHiddenFromDms(row.recipientPubkey);
+
+  bool _isHiddenFromDms(String recipient) =>
+      !_isSelf(recipient) && (isDmRecipientHidden?.call(recipient) ?? false);
+
+  /// What a send to a recipient hidden from DMs returns when no queue row can
+  /// keep the sender's own copy owed (#8353).
+  static const _hiddenRecipientRefusal = NIP17SendResult.blocked(
+    'Recipient is hidden from DMs',
+    disposition: NIP17BlockedSendDisposition.retain,
+  );
+
+  /// Settles a withheld 1:1 row once its own copy landed (#8353): the message
+  /// joins the sender's history, and the row stays as the record behind its
+  /// "Not sent" bubble.
+  Future<void> _recordWithheldOwnCopy({
+    required OutgoingDmsDao dao,
+    required OutgoingDm row,
+    required Event rumor,
+    required String ownCopyWrapId,
+  }) async {
+    final owner = row.ownerPubkey;
+    await _conversationsDao.runInTransaction<void>(() async {
+      await _directMessagesDao.insertMessage(
+        id: rumor.id,
+        conversationId: row.conversationId,
+        senderPubkey: owner,
+        content: row.content,
+        createdAt: row.createdAt,
+        giftWrapId: ownCopyWrapId,
+        messageKind: row.messageKind,
+        replyToId: row.replyToId,
+        sendBatchId: row.sendBatchId,
+        tagsJson: rumor.tags.isEmpty ? null : jsonEncode(rumor.tags),
+        ownerPubkey: owner,
+      );
+      final existing = await _conversationsDao.getConversation(
+        row.conversationId,
+        ownerPubkey: owner,
+      );
+      if (existing == null) {
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        await _upsertSentConversationAndMarkRead(
+          id: row.conversationId,
+          participantPubkeys: jsonEncode(
+            [owner, row.recipientPubkey]..sort(),
+          ),
+          isGroup: false,
+          createdAt: now,
+          lastMessageId: rumor.id,
+          lastMessageContent: row.content,
+          lastMessageTimestamp: row.createdAt,
+          lastMessageSenderPubkey: owner,
+          ownerPubkey: owner,
+          dmProtocol: 'nip17',
+        );
+      }
+      await dao.markSelfWrapStatus(
+        id: row.id,
+        status: OutgoingWrapStatus.sent,
+        eventId: ownCopyWrapId,
+      );
+    });
   }
 
   /// Whether [row] is still a delivery in progress: present, and not one the
@@ -12828,6 +12945,10 @@ class DmRepository {
     );
     // Keyed `[me, me]` like a text note to self (see [_prepareSend]).
     final recipient = _isSelf(recipientPubkey) ? owner : recipientPubkey;
+    // A file send has no queue row to keep the sender's own copy owed, so a
+    // recipient hidden from DMs is refused outright, before a ticket is
+    // fetched for them (#8353).
+    if (_isHiddenFromDms(recipient)) return _hiddenRecipientRefusal;
     if (fileUrl.trim().isEmpty) {
       throw ArgumentError.value(fileUrl, 'fileUrl', 'must not be empty');
     }
@@ -12967,7 +13088,11 @@ class DmRepository {
         sessionRefusal: () => ended() ? accountChanged : null,
         grantRefusal: grant?.refusal,
         canNotify: alerts ? canNotify : null,
-        publishRefusal: () => ended() ? accountChanged : null,
+        publishRefusal: () => ended()
+            ? accountChanged
+            : _isHiddenFromDms(recipient)
+            ? _hiddenRecipientRefusal
+            : null,
         recipientNotify: recipientNotify,
         notifyRelayUrl: alerts ? _notify?.relayUrl : null,
         onRecipientNotify: alerts
