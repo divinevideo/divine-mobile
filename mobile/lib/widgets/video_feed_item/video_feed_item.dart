@@ -392,6 +392,22 @@ class VideoOverlayActions extends ConsumerWidget {
     // A grid tile's flying picture draws the scrims under its copy of the
     // controls, growing them out of the tile's own.
     final inFlight = VideoTileFlightCopy.isIn(context);
+    final badgeLabels = video == null
+        ? const <String>[]
+        : <String>{
+            ...video.contentWarningLabels,
+            ...video.warnLabels,
+            ...video.moderationLabels,
+          }.toList();
+    final isNsfw = hasNsfwLabels(badgeLabels);
+    final showContentWarningBadge =
+        video != null &&
+        (isNsfw ||
+            (video.hasContentWarning &&
+                !shouldShowContentWarningOverlay(
+                  contentWarningLabels: video.contentWarningLabels,
+                  warnLabels: video.warnLabels,
+                )));
     return Stack(
       children: [
         // Top gradient overlay — sits behind the (transparent) app
@@ -466,40 +482,23 @@ class VideoOverlayActions extends ConsumerWidget {
         // Content warning / persistent NSFW badge below back button area.
         // NSFW videos remain visibly tagged as NSFW even after revealing a
         // warning overlay or when the viewer's filter is set to Show.
-        if (video != null) ...[
-          () {
-            final badgeLabels = <String>{
-              ...video.contentWarningLabels,
-              ...video.warnLabels,
-              ...video.moderationLabels,
-            }.toList();
-            final isNsfw = hasNsfwLabels(badgeLabels);
-            final showBadge =
-                isNsfw ||
-                (video.hasContentWarning &&
-                    !shouldShowContentWarningOverlay(
-                      contentWarningLabels: video.contentWarningLabels,
-                      warnLabels: video.warnLabels,
-                    ));
-            if (!showBadge) return const SizedBox.shrink();
-            return PositionedDirectional(
-              top: safeAreaTop + topOffset + 56,
-              start: 16,
-              child: GestureDetector(
-                onTap: () => _showContentWarningDetails(
-                  context,
-                  ref,
-                  badgeLabels,
-                  isActive,
-                ),
-                child: _ContentWarningBadge(
-                  labels: badgeLabels,
-                  isNsfw: isNsfw,
-                ),
+        if (showContentWarningBadge)
+          PositionedDirectional(
+            top: safeAreaTop + topOffset + 56,
+            start: 16,
+            child: GestureDetector(
+              onTap: () => _showContentWarningDetails(
+                context,
+                ref,
+                badgeLabels,
+                isActive,
               ),
-            );
-          }(),
-        ],
+              child: _ContentWarningBadge(
+                labels: badgeLabels,
+                isNsfw: isNsfw,
+              ),
+            ),
+          ),
         // Author info and video description overlay at the bottom start.
         // Directional so it mirrors with the action column below.
         PositionedDirectional(
@@ -1233,21 +1232,17 @@ class _ContentWarningBadge extends StatelessWidget {
   final List<String> labels;
   final bool isNsfw;
 
-  String _labelText(BuildContext context) {
-    if (isNsfw) {
-      final nsfw = context.l10n.contentWarningNsfwBadge;
-      if (labels.length == 1) {
-        return '$nsfw · ${_humanize(context, labels.first)}';
-      }
-      return nsfw;
-    }
-    return labels.length == 1
-        ? _humanize(context, labels.first)
-        : context.l10n.contentWarningLabel;
-  }
-
   @override
   Widget build(BuildContext context) {
+    const labelStyle = TextStyle(
+      color: VineTheme.contentWarningAmber,
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+    );
+    final detailText = labels.length == 1
+        ? _humanize(context, labels.first)
+        : context.l10n.contentWarningLabel;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -1267,14 +1262,17 @@ class _ContentWarningBadge extends StatelessWidget {
             size: 14,
           ),
           const SizedBox(width: 4),
-          Text(
-            _labelText(context),
-            style: const TextStyle(
-              color: VineTheme.contentWarningAmber,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+          if (isNsfw) ...[
+            Text(
+              context.l10n.contentWarningNsfwBadge,
+              style: labelStyle.copyWith(fontWeight: FontWeight.w700),
             ),
-          ),
+            if (labels.length == 1) ...[
+              const Text(' · ', style: labelStyle),
+              Text(detailText, style: labelStyle),
+            ],
+          ] else
+            Text(detailText, style: labelStyle),
         ],
       ),
     );
