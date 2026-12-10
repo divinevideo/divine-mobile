@@ -4918,8 +4918,14 @@
   "@inboxVoiceMessagePositionValue": {
     "description": "What a screen reader announces as the playback position of a voice message: how far it has played, then its whole length, each as minutes and seconds such as 0:05.",
     "placeholders": {
-      "position": {"type": "String", "example": "0:05"},
-      "duration": {"type": "String", "example": "0:12"}
+      "position": {
+        "type": "String",
+        "example": "0:05"
+      },
+      "duration": {
+        "type": "String",
+        "example": "0:12"
+      }
     }
   },
   "inboxVoiceMessageFailed": "Couldn't load this voice message. Tap play to try again.",
@@ -16648,5 +16654,21 @@
   "libraryBackupStorageFailed": "Couldn't read or write the file. Check there's enough space and try again.",
   "@libraryBackupStorageFailed": {
     "description": "Shown when reading or writing the backup file failed, for example because the device is full."
+  },
+  "contentFiltersWebManagedNsfwMessage": "NSFW content settings are managed on divine.video.",
+  "@contentFiltersWebManagedNsfwMessage": {
+    "description": "Read-only notice shown in Content Filters on Apple storefronts explaining that NSFW access is managed on the website."
+  },
+  "videoErrorAgeRestrictedWebOnlyBody": "This video is age-restricted. Manage adult content settings on divine.video.",
+  "@videoErrorAgeRestrictedWebOnlyBody": {
+    "description": "Overlay message shown on age-restricted videos on Apple storefronts where in-app NSFW toggles are not permitted."
+  },
+  "contentWarningNsfwBadge": "NSFW",
+  "@contentWarningNsfwBadge": {
+    "description": "Short visible tag displayed on NSFW videos and their warning overlays."
+  },
+  "authTermsZeroToleranceNotice": " Divine has no tolerance for objectionable content or abusive users.",
+  "@authTermsZeroToleranceNotice": {
+    "description": "Sentence appended to the onboarding Terms/EULA notice stating zero tolerance for objectionable content or abusive users."
   }
 }

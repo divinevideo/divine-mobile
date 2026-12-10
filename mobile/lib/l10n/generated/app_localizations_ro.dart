@@ -19035,4 +19035,19 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Fișierul nu a putut fi citit sau scris. Verifică dacă ai destul spațiu și încearcă din nou.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Setările de conținut NSFW sunt gestionate pe divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Acest videoclip are restricție de vârstă. Gestionează setările de conținut pentru adulți pe divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine nu tolerează conținutul inacceptabil sau utilizatorii abuzivi.';
 }

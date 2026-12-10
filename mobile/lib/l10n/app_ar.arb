@@ -7056,5 +7056,9 @@
   "libraryBackupNotABackup": "هذا الملف ليس نسخة احتياطية من Divine.",
   "libraryBackupNewerVersion": "هذه النسخة الاحتياطية من إصدار أحدث من Divine. يُرجى تحديث التطبيق والمحاولة مرة أخرى.",
   "libraryBackupDamaged": "هذه النسخة الاحتياطية تالفة، ولم تتم استعادة أي شيء.",
-  "libraryBackupStorageFailed": "تعذّرت قراءة الملف أو كتابته. يُرجى التحقق من وجود مساحة كافية والمحاولة مرة أخرى."
+  "libraryBackupStorageFailed": "تعذّرت قراءة الملف أو كتابته. يُرجى التحقق من وجود مساحة كافية والمحاولة مرة أخرى.",
+  "contentFiltersWebManagedNsfwMessage": "تُدار إعدادات محتوى NSFW على divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "هذا الفيديو مقيّد بالعمر. يمكنك إدارة إعدادات محتوى البالغين على divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " لا تتسامح Divine مطلقاً مع المحتوى المرفوض أو المستخدمين المسيئين."
 }

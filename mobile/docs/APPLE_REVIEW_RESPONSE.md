@@ -54,13 +54,16 @@ This document captures the current reviewer-response posture for Divine. It is n
 
 ## Current Reviewer Talking Points
 
-### 1. User-Generated Content Safeguards
+### 1. User-Generated Content & NSFW Safeguards
 
 Divine includes visible, in-app safeguards for user-generated content:
 
-- users can report content
+- users agree to the Terms of Service (EULA), Privacy Policy, and Safety Standards before creating an account or signing in, including an explicit zero-tolerance policy for objectionable content and abusive users
+- NSFW content is available only to logged-in users who enabled it on the website (`https://divine.video/settings/moderation`); Apple App Store builds (iOS/macOS) contain no in-app mechanism to enable or disable NSFW access
+- NSFW videos are visibly tagged as `NSFW` on both warning overlays and active playback chrome
+- users can report content (NIP-56 kind 1984) and reports are reviewed and acted on within 24 hours by removing offending content and ejecting offending users
 - users can block and mute abusive accounts
-- users can manage moderation providers and safety preferences under `Safety & Privacy`
+- users can manage non-NSFW content filters and moderation providers under `Safety & Privacy`
 - policy and safety links are reachable from the welcome flow and Support Center
 
 Primary in-app surfaces:
@@ -189,13 +192,12 @@ All reports are acknowledged and resolved within 24 hours maximum.
 
 ---
 
-## Appendix C: New User Onboarding and TOS Acceptance Flow
+## Appendix C: New User Onboarding and TOS (EULA) Acceptance Flow
 
-The welcome flow includes a mandatory terms-of-service acceptance gate before account creation completes:
+The welcome and sign-in flows require users to agree to the Terms of Service (EULA), Privacy Policy, and Safety Standards before participating:
 
-1. **Age check** — user must confirm they meet the minimum age requirement.
-2. **TOS / Privacy Policy / Safety Standards agreement** — user is presented with all three documents. Each document title is a clickable link that opens the full text (`divine.video/terms`, `divine.video/privacy`, `divine.video/safety`).
-3. **Disabled continue button** — the continue/create-account button remains disabled until the user has checked the acceptance checkbox.
-4. **No bypass** — the flow cannot be skipped; the app does not proceed to the main experience without explicit acceptance.
+1. **Age check** — user confirms they meet the minimum age requirement (16+ or completed Divine age authorization).
+2. **TOS (EULA) / Privacy Policy / Safety Standards agreement** — all three documents are linked directly (`divine.video/terms`, `divine.video/privacy`, `divine.video/safety`), and both the in-app notice and the Terms explicitly state that Divine has no tolerance for objectionable content or abusive users.
+3. **No bypass** — selecting any sign-in or account creation option records acceptance before entering the authenticated experience.
 
-This ensures Apple reviewers can verify that users agree to content policies before participating in the platform.
+This ensures Apple reviewers can verify that users agree to zero-tolerance content policies before participating in the platform.

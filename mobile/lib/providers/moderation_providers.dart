@@ -164,6 +164,7 @@ AgeVerificationService ageVerificationService(Ref ref) {
   final authService = ref.read(authServiceProvider);
   final service = AgeVerificationService(
     preferences: ref.watch(sharedPreferencesProvider),
+    accountPreferences: ref.watch(accountPreferenceStoreProvider),
     isProtectedMinor: () => ref.read(isProtectedMinorProvider),
     currentPubkeyHex: () => authService.currentPublicKeyHex,
     onAdultMediaAccessRevoked: () => _clearAdultMediaAccessCaches(ref),
@@ -178,6 +179,7 @@ AgeVerificationService ageVerificationService(Ref ref) {
     'initialize age verification',
     logName: 'AgeVerificationService',
   );
+  ref.onDispose(service.dispose);
   return service;
 }
 

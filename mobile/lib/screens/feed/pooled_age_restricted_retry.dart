@@ -15,6 +15,7 @@ import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
+import 'package:openvine/services/nsfw_storefront_policy.dart';
 import 'package:openvine/utils/blossom_blob_hash.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -150,6 +151,7 @@ Future<void> retryAgeRestrictedPooledVideo({
         );
         _showSignerUnreachable(context);
       case ViewerAuthBlockedByPreference():
+        if (usesWebOnlyNsfwControls) return;
         // The viewer is verified but adult content is switched off in their
         // Content Filters (the default). Offer the jump to that screen instead
         // of implying verification failed. Unawaited so the "Verify age"

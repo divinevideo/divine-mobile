@@ -96,6 +96,7 @@ class _AuthTermsNoticeState extends State<AuthTermsNotice> {
             recognizer: _safetyRecognizer,
           ),
           const TextSpan(text: '.'),
+          TextSpan(text: context.l10n.authTermsZeroToleranceNotice),
         ],
       ),
     );

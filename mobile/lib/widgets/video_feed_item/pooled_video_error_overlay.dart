@@ -12,6 +12,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
 import 'package:openvine/extensions/video_event_content_type_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/services/nsfw_storefront_policy.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
@@ -186,10 +187,17 @@ class _PooledVideoErrorOverlayState
     // so it may only wall off age-restricted media. An unrelated playback
     // error on any other video stays retryable for the same account.
     final isAdultContentWalled = isAgeRestricted && widget.isAdultContentLocked;
+    final isWebManagedAgeGate =
+        isAgeRestricted &&
+        !isAdultContentWalled &&
+        widget.onVerifyAge == null &&
+        usesWebOnlyNsfwControls;
     final body = isUnavailableAfterAuthRetry
         ? context.l10n.videoErrorUnavailableBody
         : isAdultContentWalled
         ? context.l10n.videoErrorAdultContentLocked
+        : isWebManagedAgeGate
+        ? context.l10n.videoErrorAgeRestrictedWebOnlyBody
         : isAgeRestricted
         ? context.l10n.videoErrorVerifyAgeBody
         : isModerationRestricted
@@ -199,11 +207,13 @@ class _PooledVideoErrorOverlayState
         isAgeRestricted && !isAdultContentWalled && widget.onVerifyAge != null;
     final showSkip =
         (isUnavailableAfterAuthRetry ||
+            isWebManagedAgeGate ||
             (isModerationRestricted && !isAgeRestricted)) &&
         widget.onSkip != null;
     final showRetry =
         (!isModerationRestricted || (isAgeRestricted && !showVerifyAge)) &&
         !isUnavailableAfterAuthRetry &&
+        !isWebManagedAgeGate &&
         !showSkip &&
         !showVerifyAge &&
         !isAdultContentWalled;

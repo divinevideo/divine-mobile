@@ -16,6 +16,7 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/screens/settings/search/settings_search_target.dart';
+import 'package:openvine/services/nsfw_storefront_policy.dart';
 import 'package:openvine/utils/dead_image_hosts.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -117,11 +118,13 @@ class SafetySettingsView extends StatelessWidget {
               }
               return SettingsSearchList(
                 children: [
-                  DivineSectionHeader(
-                    context.l10n.safetySettingsAgeVerification,
-                  ),
-                  const _AgeVerificationTile(),
-                  const SizedBox(height: 8),
+                  if (!usesWebOnlyNsfwControls) ...[
+                    DivineSectionHeader(
+                      context.l10n.safetySettingsAgeVerification,
+                    ),
+                    const _AgeVerificationTile(),
+                    const SizedBox(height: 8),
+                  ],
                   const _DivineHostedOnlyTile(),
                   const _VerifiedOnlyTile(),
                   DivineSectionHeader(context.l10n.safetySettingsModeration),

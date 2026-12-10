@@ -22,6 +22,7 @@ abstract final class AccountPreferenceRegistry {
     'account_content_label',
   };
   static const booleans = {
+    'adult_content_verified',
     'audio_sharing_enabled',
     'following_moderation_enabled',
     'show_divine_hosted_only',

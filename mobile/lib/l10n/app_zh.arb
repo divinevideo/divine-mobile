@@ -8301,5 +8301,9 @@
   "libraryBackupNotABackup": "这个文件不是 Divine 备份。",
   "libraryBackupNewerVersion": "这个备份来自更新版本的 Divine。请更新应用后再试。",
   "libraryBackupDamaged": "这个备份已损坏，没有恢复任何内容。",
-  "libraryBackupStorageFailed": "无法读取或写入文件。请确认存储空间足够后再试。"
+  "libraryBackupStorageFailed": "无法读取或写入文件。请确认存储空间足够后再试。",
+  "contentFiltersWebManagedNsfwMessage": "NSFW 内容设置可在 divine.video 上管理。",
+  "videoErrorAgeRestrictedWebOnlyBody": "此视频受年龄限制。请在 divine.video 上管理成人内容设置。",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine 对不当内容和滥用行为的用户零容忍。"
 }

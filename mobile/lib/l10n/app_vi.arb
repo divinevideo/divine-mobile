@@ -8301,5 +8301,9 @@
   "libraryBackupNotABackup": "Tệp này không phải bản sao lưu của Divine.",
   "libraryBackupNewerVersion": "Bản sao lưu này từ phiên bản Divine mới hơn. Hãy cập nhật ứng dụng rồi thử lại.",
   "libraryBackupDamaged": "Bản sao lưu này bị hỏng. Không có gì được khôi phục.",
-  "libraryBackupStorageFailed": "Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại."
+  "libraryBackupStorageFailed": "Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại.",
+  "contentFiltersWebManagedNsfwMessage": "Cài đặt nội dung NSFW được quản lý trên divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Video này bị giới hạn độ tuổi. Hãy quản lý cài đặt nội dung người lớn trên divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine không dung thứ cho nội dung phản cảm hoặc người dùng lạm dụng."
 }

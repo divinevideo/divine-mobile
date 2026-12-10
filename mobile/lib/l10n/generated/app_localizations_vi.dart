@@ -18616,4 +18616,19 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Cài đặt nội dung NSFW được quản lý trên divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Video này bị giới hạn độ tuổi. Hãy quản lý cài đặt nội dung người lớn trên divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine không dung thứ cho nội dung phản cảm hoặc người dùng lạm dụng.';
 }

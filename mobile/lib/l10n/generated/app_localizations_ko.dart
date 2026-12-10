@@ -17851,4 +17851,19 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       '파일을 읽거나 쓸 수 없어요. 저장 공간이 충분한지 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW 콘텐츠 설정은 divine.video에서 관리됩니다.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      '이 영상은 연령 제한이 적용되어 있습니다. 성인 콘텐츠 설정은 divine.video에서 관리하세요.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine은 불쾌감을 주는 콘텐츠나 악의적인 사용자를 일절 용납하지 않습니다.';
 }

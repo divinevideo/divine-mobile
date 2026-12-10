@@ -43,6 +43,7 @@ import 'package:openvine/screens/feed/feed_immersive_cubit.dart';
 import 'package:openvine/screens/feed/pooled_age_restricted_retry.dart';
 import 'package:openvine/services/community_content_label_service.dart';
 import 'package:openvine/services/haptic_service.dart';
+import 'package:openvine/services/nsfw_storefront_policy.dart';
 import 'package:openvine/services/openvine_media_cache.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
@@ -1640,13 +1641,22 @@ class __OverlayState extends ConsumerState<_Overlay> {
           child: ModeratedContentOverlay(
             status: playbackStatus,
             onSkip: _skipToNextVideo,
-            onVerifyAge: mode is _OverlayAgeRestrictedMode
+            onVerifyAge:
+                mode is _OverlayAgeRestrictedMode && !usesWebOnlyNsfwControls
                 ? _verifyAgeForVideo
                 : null,
+            allowWebOnlyAgeGate: usesWebOnlyNsfwControls,
             isVerifying: isVerifyingAge,
           ),
         );
       case _OverlayContentWarningMode(:final labels):
+        final hideableLabels = contentWarningOverlayLabels(
+          contentWarningLabels: video.contentWarningLabels,
+          warnLabels: video.warnLabels,
+        );
+        final canHideSimilar =
+            !usesWebOnlyNsfwControls ||
+            hideableLabels.any((label) => !isNsfwContentLabel(label));
         return VideoTileTransitionTarget.safetyOverlay(
           videoId: video.id,
           isActive: widget.isActive,
@@ -1657,21 +1667,20 @@ class __OverlayState extends ConsumerState<_Overlay> {
             // must never become a persisted global hide (#4771 warn-only v1).
             labels: labels,
             onReveal: widget.onContentWarningRevealed,
-            onHideSimilar: () {
-              runDetached(
-                hideContentWarningsLikeThese(
-                  context: context,
-                  ref: ref,
-                  labels: contentWarningOverlayLabels(
-                    contentWarningLabels: video.contentWarningLabels,
-                    warnLabels: video.warnLabels,
-                  ),
-                ),
-                'hide similar content warnings',
-                logName: 'FeedVideos',
-                category: LogCategory.ui,
-              );
-            },
+            onHideSimilar: canHideSimilar
+                ? () {
+                    runDetached(
+                      hideContentWarningsLikeThese(
+                        context: context,
+                        ref: ref,
+                        labels: hideableLabels,
+                      ),
+                      'hide similar content warnings',
+                      logName: 'FeedVideos',
+                      category: LogCategory.ui,
+                    );
+                  }
+                : null,
           ),
         );
       case _OverlayInteractiveMode(isReady: final interactiveReady):

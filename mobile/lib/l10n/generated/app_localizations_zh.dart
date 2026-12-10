@@ -17602,4 +17602,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get libraryBackupStorageFailed => '无法读取或写入文件。请确认存储空间足够后再试。';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW 内容设置可在 divine.video 上管理。';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      '此视频受年龄限制。请在 divine.video 上管理成人内容设置。';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice => ' Divine 对不当内容和滥用行为的用户零容忍。';
 }

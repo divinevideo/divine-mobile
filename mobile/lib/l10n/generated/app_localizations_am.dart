@@ -18249,4 +18249,19 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'የNSFW ይዘት ቅንብሮች በdivine.video ላይ ይተዳደራሉ።';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'ይህ ቪዲዮ በዕድሜ የተገደበ ነው። የአዋቂዎች ይዘት ቅንብሮችን በdivine.video ላይ ያስተዳድሩ።';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine ለተቃውሞ የሚዳርግ ይዘት ወይም ተሳዳቢ ተጠቃሚዎች ምንም ትዕግሥት የለውም።';
 }

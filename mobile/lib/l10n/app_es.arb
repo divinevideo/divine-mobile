@@ -7056,5 +7056,9 @@
   "libraryBackupNotABackup": "Este archivo no es una copia de Divine.",
   "libraryBackupNewerVersion": "Esta copia es de una versión más nueva de Divine. Actualizá la app y probá de nuevo.",
   "libraryBackupDamaged": "Esta copia está dañada. No se restauró nada.",
-  "libraryBackupStorageFailed": "No se pudo leer o escribir el archivo. Fijate si hay espacio suficiente y probá de nuevo."
+  "libraryBackupStorageFailed": "No se pudo leer o escribir el archivo. Fijate si hay espacio suficiente y probá de nuevo.",
+  "contentFiltersWebManagedNsfwMessage": "La configuración de contenido NSFW se administra en divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Este video tiene restricción de edad. Administra la configuración de contenido para adultos en divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine tiene tolerancia cero ante contenido objetable o usuarios abusivos."
 }

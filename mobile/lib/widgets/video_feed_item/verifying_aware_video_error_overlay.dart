@@ -11,6 +11,7 @@ import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit
 import 'package:openvine/blocs/video_playback_status/video_playback_status_state.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/screens/feed/pooled_age_restricted_retry.dart';
+import 'package:openvine/services/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/video_feed_item/pooled_video_error_overlay.dart';
 
 /// [PooledVideoErrorOverlay] wired to [VideoPlaybackStatusCubit].
@@ -69,14 +70,16 @@ class VerifyingAwareVideoErrorOverlay extends ConsumerWidget {
           video: video,
           onRetry: onRetry,
           onSkip: onSkip,
-          onVerifyAge: () => retryAgeRestrictedPooledVideo(
-            context: context,
-            ref: ref,
-            video: video,
-            index: index,
-            resolveSha256: resolveSha256,
-            retryPlayback: retryPlayback,
-          ),
+          onVerifyAge: usesWebOnlyNsfwControls
+              ? null
+              : () => retryAgeRestrictedPooledVideo(
+                  context: context,
+                  ref: ref,
+                  video: video,
+                  index: index,
+                  resolveSha256: resolveSha256,
+                  retryPlayback: retryPlayback,
+                ),
           isAdultContentLocked: isAdultContentLocked,
           errorType: errorType,
           isVerifying: status.isVerifying,

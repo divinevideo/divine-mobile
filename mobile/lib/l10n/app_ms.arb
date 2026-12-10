@@ -8301,5 +8301,9 @@
   "libraryBackupNotABackup": "Fail ini bukan sandaran Divine.",
   "libraryBackupNewerVersion": "Sandaran ini daripada versi Divine yang lebih baharu. Kemas kini aplikasi dan cuba lagi.",
   "libraryBackupDamaged": "Sandaran ini rosak. Tiada apa-apa dipulihkan.",
-  "libraryBackupStorageFailed": "Fail tidak dapat dibaca atau ditulis. Pastikan ruang mencukupi dan cuba lagi."
+  "libraryBackupStorageFailed": "Fail tidak dapat dibaca atau ditulis. Pastikan ruang mencukupi dan cuba lagi.",
+  "contentFiltersWebManagedNsfwMessage": "Tetapan kandungan NSFW diuruskan di divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Video ini terhad mengikut umur. Urus tetapan kandungan dewasa di divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine tidak bertolak ansur terhadap kandungan yang tidak wajar atau pengguna yang menyalahgunakan platform."
 }
