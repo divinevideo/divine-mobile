@@ -17,9 +17,17 @@ final class ReadPageAt extends PagedReadStep {
 
 /// End the walk. [isComplete] says whether it has read everything.
 final class EndPagedRead extends PagedReadStep {
-  const EndPagedRead({required this.isComplete, this.saturatedAt});
+  const EndPagedRead({
+    required this.isComplete,
+    this.saturatedAt,
+    this.authorizationGapOnly = false,
+  });
 
   final bool isComplete;
+
+  /// Positive traversal reached its end, but authorization still withholds
+  /// unknown events. This never certifies absence or exhaustive history.
+  final bool authorizationGapOnly;
 
   /// The cursor second a capped relay could not page through.
   /// Other incomplete exits carry no saturation evidence.
@@ -68,6 +76,10 @@ final class EndPagedRead extends PagedReadStep {
 /// [requireBoundaryEvidence] opts a safety-sensitive caller into rejecting a
 /// nonempty stalled second without per-relay positive boundary evidence. Earlier
 /// page sizes do not prove a later request's effective capacity is unchanged.
+/// [continueAfterAuth] allows positive-event collectors to walk older pages
+/// despite authorization gaps. All cursor/cohort checks still apply; terminal
+/// authorization gaps return incomplete with [EndPagedRead.authorizationGapOnly].
+/// [authRestrictedRelays] includes empty restricted answers without summaries.
 PagedReadStep nextPagedReadStep({
   required int? cursor,
   required int? since,
@@ -80,9 +92,16 @@ PagedReadStep nextPagedReadStep({
   required bool possiblyCapped,
   required List<String> cappedWithoutEvents,
   bool requireBoundaryEvidence = false,
+  bool continueAfterAuth = false,
+  List<String> authRestrictedRelays = const [],
 }) {
   if (!settled) return const EndPagedRead(isComplete: false);
-  if (relays.any((relay) => relay.authRestricted)) {
+  final restricted = {
+    ...authRestrictedRelays,
+    for (final relay in relays)
+      if (relay.authRestricted) relay.url,
+  };
+  if (!continueAfterAuth && restricted.isNotEmpty) {
     return const EndPagedRead(isComplete: false);
   }
   if (previousRelays.any((relay) => !sentTo.contains(relay.url))) {
@@ -91,10 +110,17 @@ PagedReadStep nextPagedReadStep({
   if (sentTo.any((url) => !firstSentTo.contains(url))) {
     return const EndPagedRead(isComplete: false);
   }
-  if (cappedWithoutEvents.isNotEmpty) {
+  if (cappedWithoutEvents.any(
+    (url) => !continueAfterAuth || !restricted.contains(url),
+  )) {
     return const EndPagedRead(isComplete: false);
   }
-  if (confirmedExhaustive) return const EndPagedRead(isComplete: true);
+  if (confirmedExhaustive) {
+    return EndPagedRead(
+      isComplete: restricted.isEmpty,
+      authorizationGapOnly: restricted.isNotEmpty,
+    );
+  }
   // A relay answering above until did not honour the cursor. It supplies
   // no evidence of a same-second bucket the caller can safely step past.
   if (cursor != null &&
@@ -114,7 +140,10 @@ PagedReadStep nextPagedReadStep({
     if (next == null || reach > next) next = reach;
   }
   if (next == null || (since != null && next < since)) {
-    return EndPagedRead(isComplete: !possiblyCapped);
+    return EndPagedRead(
+      isComplete: !possiblyCapped && restricted.isEmpty,
+      authorizationGapOnly: restricted.isNotEmpty,
+    );
   }
   return ReadPageAt(next);
 }

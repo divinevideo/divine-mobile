@@ -2,6 +2,8 @@
 // ABOUTME: Coalesces identities while keeping retry timers cancellable.
 import 'dart:async';
 
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/subscription.dart';
 import 'package:openvine/utils/async_utils.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -135,16 +137,21 @@ class ModerationLabelTailRecovery {
     required Duration initialDelay,
     required Duration maxDelay,
     required bool Function(int generation) isCurrent,
+    required Iterable<String> Function() intendedRelays,
     required void Function() reconnect,
   }) : _initialDelay = initialDelay,
        _maxDelay = maxDelay,
        _isCurrent = isCurrent,
+       _readIntendedRelays = intendedRelays,
        _reconnect = reconnect;
 
   final Duration _initialDelay;
   final Duration _maxDelay;
   final bool Function(int generation) _isCurrent;
+  final Iterable<String> Function() _readIntendedRelays;
   final void Function() _reconnect;
+  final _intendedRelays = <String>{};
+  final _refusedRelays = <String>{};
   Timer? _timer;
   int _attempt = 0;
   bool _disposed = false;
@@ -179,7 +186,54 @@ class ModerationLabelTailRecovery {
     return true;
   }
 
-  void resetBackoff() => _attempt = 0;
+  /// Snapshot the intended cohort, retaining refusals across retries while
+  /// retiring relays that configuration or an empty author set removed.
+  void beginRequest(Iterable<String> intendedRelays) {
+    if (_disposed) return;
+    _intendedRelays
+      ..clear()
+      ..addAll(intendedRelays.map(normalizeRelayUrl).nonNulls);
+    final hadRefusals = _refusedRelays.isNotEmpty;
+    _refusedRelays.retainWhere(_intendedRelays.contains);
+    if (hadRefusals && _refusedRelays.isEmpty) {
+      cancel();
+      resetBackoff();
+    }
+  }
+
+  /// Healthy traffic elsewhere cannot reset a repeatedly refused request.
+  /// Missing/pending coverage is not positive evidence that refusal recovered.
+  void observeCoverage(int generation, SubscriptionCoverage coverage) {
+    if (_disposed || !_isCurrent(generation)) return;
+    // The SDK can add/remove relays on a held REQ without replacing its stream.
+    beginRequest(_readIntendedRelays());
+    final hadRefusals = _refusedRelays.isNotEmpty;
+    for (final entry in coverage.relays.entries) {
+      final url = normalizeRelayUrl(entry.key);
+      if (url == null || !_intendedRelays.contains(url)) continue;
+      switch (entry.value.state) {
+        case SubscriptionRelayCoverageState.closed:
+        case SubscriptionRelayCoverageState.authBlocked:
+          _refusedRelays.add(url);
+        case SubscriptionRelayCoverageState.complete:
+        case SubscriptionRelayCoverageState.possiblyCapped:
+          _refusedRelays.remove(url);
+        case SubscriptionRelayCoverageState.pending:
+        case SubscriptionRelayCoverageState.disconnected:
+          break;
+      }
+    }
+    if (_refusedRelays.isNotEmpty) {
+      schedule(generation);
+    } else if (hadRefusals) {
+      cancel();
+      resetBackoff();
+    }
+  }
+
+  void resetBackoff() {
+    if (_refusedRelays.isEmpty) _attempt = 0;
+  }
 
   void cancel() {
     _timer?.cancel();
@@ -188,6 +242,8 @@ class ModerationLabelTailRecovery {
 
   void dispose() {
     _disposed = true;
+    _intendedRelays.clear();
+    _refusedRelays.clear();
     cancel();
   }
 }

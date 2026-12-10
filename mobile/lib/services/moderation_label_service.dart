@@ -466,6 +466,7 @@ class ModerationLabelService {
         !_disposed &&
         generation == _tailGeneration &&
         _wantedTailLabelers.isNotEmpty,
+    intendedRelays: () => _nostrClient.relayStatuses.keys,
     reconnect: () => unawaited(_requestTailRebuild(urgent: true)),
   );
 
@@ -699,7 +700,7 @@ class ModerationLabelService {
 
       if (preview?.call() == false) return;
 
-      if (result.authRestricted) {
+      if (result.authRestricted && result.positiveHistoryComplete) {
         _tailHistoryProof.forget(pubkey);
         _previewIncompleteHistories.add(pubkey);
         _recoveringHistories.remove(pubkey);
@@ -837,6 +838,9 @@ class ModerationLabelService {
 
     final authors = _wantedTailLabelers;
     _tailAuthors = authors;
+    _tailRecovery.beginRequest(
+      authors.isEmpty ? const [] : _nostrClient.relayStatuses.keys,
+    );
     if (authors.isEmpty) return;
 
     _tailForPreviews = _previewObservation.hasListeners;
@@ -854,8 +858,8 @@ class ModerationLabelService {
       ],
       onEose: () {
         if (_disposed || generation != _tailGeneration || !_tailActive) return;
-        // An answering live tail is healthy even if another relay cannot
-        // establish the stronger all-relay preview proof.
+        // Healthy traffic resets drop backoff only after known refusals recover.
+        // This is independent of the stronger all-relay preview proof.
         _tailRecovery.resetBackoff();
         _updateTailCoverage(generation);
       },
@@ -876,13 +880,7 @@ class ModerationLabelService {
         if (_disposed || generation != _tailGeneration || !_tailActive) return;
         _tailCoverage = coverage;
         _updateTailCoverage(generation);
-        if (coverage.relays.values.any(
-          (relay) =>
-              relay.state == SubscriptionRelayCoverageState.closed ||
-              relay.state == SubscriptionRelayCoverageState.authBlocked,
-        )) {
-          _tailRecovery.schedule(generation);
-        }
+        _tailRecovery.observeCoverage(generation, coverage);
       },
     );
     _tailSubscription = stream.listen(

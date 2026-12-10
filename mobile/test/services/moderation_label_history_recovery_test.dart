@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nostr_sdk/subscription.dart';
 import 'package:openvine/services/moderation_label_history_recovery.dart';
 
 void main() {
@@ -18,6 +19,7 @@ void main() {
           initialDelay: const Duration(seconds: 2),
           maxDelay: const Duration(seconds: 8),
           isCurrent: (generation) => generation == 1,
+          intendedRelays: () => const [],
           reconnect: () => calls++,
         );
         for (final delay in [2, 4, 8, 8]) {
@@ -36,6 +38,167 @@ void main() {
         recovery.dispose();
       });
     });
+    test('only current accepted refusal coverage resets its retry backoff', () {
+      fakeAsync((async) {
+        var generation = 1;
+        var calls = 0;
+        const healthy = 'wss://healthy.example';
+        const refused = 'wss://refused.example';
+        SubscriptionCoverage coverage(SubscriptionRelayCoverageState? state) =>
+            SubscriptionCoverage(
+              deliveredEventCount: 0,
+              relays: {
+                healthy: const SubscriptionRelayCoverage(
+                  connectionGeneration: 1,
+                  requestRevision: 0,
+                  state: SubscriptionRelayCoverageState.complete,
+                ),
+                if (state != null)
+                  refused: SubscriptionRelayCoverage(
+                    connectionGeneration: 1,
+                    requestRevision: 0,
+                    state: state,
+                  ),
+              },
+            );
+        final recovery = ModerationLabelTailRecovery(
+          initialDelay: const Duration(seconds: 2),
+          maxDelay: const Duration(seconds: 8),
+          isCurrent: (value) => value == generation,
+          intendedRelays: () => const [healthy, refused],
+          reconnect: () => calls++,
+        );
+        recovery.beginRequest([healthy, refused]);
+        recovery.observeCoverage(
+          1,
+          coverage(SubscriptionRelayCoverageState.closed),
+        );
+        recovery.resetBackoff();
+        async.elapse(const Duration(seconds: 2));
+        expect(calls, 1);
+        generation++;
+        recovery.beginRequest([healthy, refused]);
+        // Even accepted evidence from the retired request cannot clear it.
+        recovery.observeCoverage(
+          1,
+          coverage(SubscriptionRelayCoverageState.complete),
+        );
+        for (final state in [
+          null,
+          SubscriptionRelayCoverageState.pending,
+          SubscriptionRelayCoverageState.disconnected,
+        ]) {
+          recovery.observeCoverage(2, coverage(state));
+          recovery.resetBackoff();
+        }
+        async.elapse(const Duration(seconds: 3));
+        expect(calls, 1);
+        async.elapse(const Duration(seconds: 1));
+        expect(calls, 2);
+        recovery.observeCoverage(
+          2,
+          coverage(SubscriptionRelayCoverageState.authBlocked),
+        );
+        recovery.observeCoverage(
+          2,
+          coverage(SubscriptionRelayCoverageState.possiblyCapped),
+        );
+        async.elapse(const Duration(minutes: 1));
+        expect(
+          calls,
+          2,
+          reason: 'accepted current coverage cancels refusal retry',
+        );
+        recovery.schedule(2);
+        async.elapse(const Duration(seconds: 2));
+        expect(calls, 3);
+        recovery.dispose();
+      });
+    });
+    test('retiring the intended cohort cancels remembered refusal retries', () {
+      fakeAsync((async) {
+        var calls = 0;
+        const relay = 'wss://refused.example';
+        final recovery = ModerationLabelTailRecovery(
+          initialDelay: const Duration(seconds: 2),
+          maxDelay: const Duration(seconds: 8),
+          isCurrent: (_) => true,
+          intendedRelays: () => const [relay],
+          reconnect: () => calls++,
+        );
+        recovery.beginRequest([relay]);
+        recovery.observeCoverage(
+          1,
+          SubscriptionCoverage(
+            deliveredEventCount: 0,
+            relays: const {
+              relay: SubscriptionRelayCoverage(
+                connectionGeneration: 1,
+                requestRevision: 0,
+                state: SubscriptionRelayCoverageState.closed,
+              ),
+            },
+          ),
+        );
+        recovery.beginRequest([]);
+        async.elapse(const Duration(minutes: 1));
+        expect(calls, 0);
+        recovery.beginRequest([relay]);
+        recovery.schedule(2);
+        async.elapse(const Duration(seconds: 2));
+        expect(calls, 1);
+        recovery.dispose();
+      });
+    });
+    test('configured and coverage URL aliases share one refusal ledger', () {
+      fakeAsync((async) {
+        var calls = 0;
+        const relay = 'wss://refused.example';
+        final recovery = ModerationLabelTailRecovery(
+          initialDelay: const Duration(seconds: 2),
+          maxDelay: const Duration(seconds: 8),
+          isCurrent: (_) => true,
+          intendedRelays: () => const [' wss://refused.example/ '],
+          reconnect: () => calls++,
+        );
+        recovery.beginRequest([' wss://refused.example/ ']);
+        recovery.observeCoverage(
+          1,
+          SubscriptionCoverage(
+            deliveredEventCount: 0,
+            relays: const {
+              relay: SubscriptionRelayCoverage(
+                connectionGeneration: 1,
+                requestRevision: 0,
+                state: SubscriptionRelayCoverageState.closed,
+              ),
+            },
+          ),
+        );
+        async.elapse(const Duration(seconds: 2));
+        expect(calls, 1);
+        recovery.beginRequest(['refused.example']);
+        recovery.observeCoverage(
+          1,
+          SubscriptionCoverage(
+            deliveredEventCount: 0,
+            relays: const {
+              'wss://refused.example/': SubscriptionRelayCoverage(
+                connectionGeneration: 1,
+                requestRevision: 0,
+                state: SubscriptionRelayCoverageState.pending,
+              ),
+            },
+          ),
+        );
+        recovery.resetBackoff();
+        async.elapse(const Duration(seconds: 3));
+        expect(calls, 1);
+        async.elapse(const Duration(seconds: 1));
+        expect(calls, 2);
+        recovery.dispose();
+      });
+    });
     test('retired generations, cancellation and disposal cannot reconnect', () {
       fakeAsync((async) {
         var generation = 1;
@@ -44,6 +207,7 @@ void main() {
           initialDelay: const Duration(seconds: 2),
           maxDelay: const Duration(seconds: 8),
           isCurrent: (value) => value == generation,
+          intendedRelays: () => const [],
           reconnect: () => calls++,
         );
         expect(recovery.schedule(generation), isTrue);

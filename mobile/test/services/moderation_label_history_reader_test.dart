@@ -105,7 +105,7 @@ void main() {
       },
     );
 
-    test('nonempty auth history cannot page past withheld newer warnings', () async {
+    test('paging auth history never certifies withheld newer warnings', () async {
       final known = _Event('aa' * 32, 100);
       var reads = 0;
       final reader = ModerationLabelHistoryReader(
@@ -137,9 +137,175 @@ void main() {
       expect(result.coveredRelays, isEmpty);
       expect(result.completeForPreview, isFalse);
       expect(result.authRestricted, isTrue);
+      expect(result.positiveHistoryComplete, isTrue);
       expect(result.events, [known]);
-      expect(reads, 1);
+      expect(reads, 2);
     });
+
+    test('an empty auth relay does not stop healthy positive paging', () async {
+      final newest = _Event('aa' * 32, 200);
+      final boundary = _Event('bb' * 32, 100);
+      final older = _Event('cc' * 32, 50);
+      final cursors = <int?>[];
+      final reader = ModerationLabelHistoryReader(
+        pageSize: 2,
+        maxPages: 10,
+        budget: const Duration(seconds: 5),
+        readPage: (filters) async {
+          final until = filters.single.until;
+          cursors.add(until);
+          final rows = until == null
+              ? [newest, boundary]
+              : until == 100
+              ? [older]
+              : <Event>[];
+          return _page(
+            rows,
+            capped: true,
+            sentTo: [_relayA, _relayB],
+            relays: [
+              if (rows.isNotEmpty)
+                _summary(
+                  _relayB,
+                  rows,
+                  capped: until == null,
+                  finish: until != null,
+                ),
+            ],
+            cappedWithoutEvents: [_relayA],
+            authRestrictedRelays: [_relayA],
+          );
+        },
+      );
+      final result = await reader.read(pubkey, isCurrent: () => true);
+      expect(result.events, [newest, boundary, older]);
+      expect(cursors, [null, 100, 50]);
+      expect(result.stop, LabelerHistoryStop.incomplete);
+      expect(result.authRestricted, isTrue);
+      expect(result.completeForPreview, isFalse);
+      expect(result.coveredRelays, isEmpty);
+    });
+
+    test(
+      'auth evidence survives bounds without admitting unfinished positives',
+      () async {
+        final known = _Event('aa' * 32, 100);
+        for (final config in [
+          (pages: 1, budget: const Duration(seconds: 5)),
+          (pages: 10, budget: Duration.zero),
+        ]) {
+          var reads = 0;
+          final reader = ModerationLabelHistoryReader(
+            pageSize: 2,
+            maxPages: config.pages,
+            budget: config.budget,
+            readPage: (_) async {
+              reads++;
+              return _page(
+                [known],
+                capped: true,
+                sentTo: [_relayA, _relayB],
+                authRestrictedRelays: [_relayA],
+                cappedWithoutEvents: [_relayA],
+                relays: [
+                  _summary(_relayB, [known], capped: true),
+                ],
+              );
+            },
+          );
+          final result = await reader.read(pubkey, isCurrent: () => true);
+          expect(reads, 1);
+          expect(result.events, [known]);
+          expect(result.authRestricted, isTrue);
+          expect(result.positiveHistoryComplete, isFalse);
+          expect(result.completeForPreview, isFalse);
+          expect(result.stop, LabelerHistoryStop.incomplete);
+          expect(result.coveredRelays, isEmpty);
+        }
+      },
+    );
+    test(
+      'a later positive coverage gap cannot be hidden by earlier auth',
+      () async {
+        final known = _Event('aa' * 32, 100);
+        for (final gap in [
+          _page([], sentTo: [_relayA, _relayB], refused: {_relayB: 'blocked'}),
+          _page([], sentTo: [_relayA]),
+          _page([], sentTo: [_relayA, _relayB, _relayC]),
+          _page([], sentTo: [_relayA, _relayB], cappedWithoutEvents: [_relayB]),
+        ]) {
+          var reads = 0;
+          final reader = ModerationLabelHistoryReader(
+            pageSize: 2,
+            maxPages: 10,
+            budget: const Duration(seconds: 5),
+            readPage: (_) async => ++reads == 1
+                ? _page(
+                    [known],
+                    capped: true,
+                    sentTo: [_relayA, _relayB],
+                    authRestrictedRelays: [_relayA],
+                    cappedWithoutEvents: [_relayA],
+                    relays: [
+                      _summary(_relayB, [known], capped: true),
+                    ],
+                  )
+                : gap,
+          );
+          final result = await reader.read(pubkey, isCurrent: () => true);
+          expect(reads, 2);
+          expect(result.events, [known]);
+          expect(result.authRestricted, isTrue);
+          expect(result.positiveHistoryComplete, isFalse);
+          expect(result.completeForPreview, isFalse);
+          expect(result.stop, LabelerHistoryStop.incomplete);
+          expect(result.coveredRelays, isEmpty);
+        }
+      },
+    );
+    test(
+      'released auth traversal cannot continue or certify a new lease',
+      () async {
+        final held = Completer<QueryResult>();
+        final known = _Event('aa' * 32, 100);
+        var current = true;
+        var reads = 0;
+        final reader = ModerationLabelHistoryReader(
+          pageSize: 2,
+          maxPages: 10,
+          budget: const Duration(seconds: 5),
+          readPage: (_) {
+            reads++;
+            return held.future;
+          },
+        );
+        final pending = reader.read(
+          pubkey,
+          isCurrent: () => true,
+          canContinue: () => current,
+        );
+        current = false;
+        held.complete(
+          _page(
+            [known],
+            capped: true,
+            sentTo: [_relayA, _relayB],
+            authRestrictedRelays: [_relayA],
+            cappedWithoutEvents: [_relayA],
+            relays: [
+              _summary(_relayB, [known], capped: true),
+            ],
+          ),
+        );
+        final result = await pending;
+        expect(reads, 1);
+        expect(result.events, [known]);
+        expect(result.authRestricted, isTrue);
+        expect(result.positiveHistoryComplete, isFalse);
+        expect(result.stop, LabelerHistoryStop.cancelled);
+        expect(result.coveredRelays, isEmpty);
+      },
+    );
 
     for (final auth in [false, true]) {
       test(

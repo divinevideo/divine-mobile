@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _Client extends Mock implements NostrClient {
   QueryResult? historyOverride;
+  Future<QueryResult> Function(List<Filter>)? historyRead;
   int historyReads = 0;
   @override
   Future<QueryResult> readEvents(
@@ -35,6 +36,7 @@ class _Client extends Mock implements NostrClient {
     bool preserveAllPageEvents = false,
   }) async {
     historyReads++;
+    if (historyRead case final read?) return read(filters);
     if (historyOverride case final result?) return result;
     final old = await queryEventsDetailed(
       filters,
@@ -145,6 +147,8 @@ void main() {
     ModerationLabelService buildService(
       SharedPreferences preferences, {
       bool observePreviews = true,
+      int maxHistoryPages =
+          ModerationLabelService.defaultMaxLabelerHistoryPages,
       int historyPageSize =
           ModerationLabelService.defaultLabelerHistoryPageSize,
     }) {
@@ -153,6 +157,7 @@ void main() {
         authService: _Auth(),
         sharedPreferences: preferences,
         labelerHistoryPageSize: historyPageSize,
+        maxLabelerHistoryPages: maxHistoryPages,
         pubkeyResolver: ModerationPubkeyResolver(
           lookupPubkey: (_) async =>
               ModerationLabelService.fallbackModerationPubkeyHex,
@@ -736,6 +741,325 @@ void main() {
       },
     );
     test(
+      'ordinary auth history pages beyond 500 healthy warnings',
+      () async {
+        service.dispose();
+        service = buildService(
+          await SharedPreferences.getInstance(),
+          observePreviews: false,
+        );
+        const restricted = 'wss://restricted.example';
+        const healthy = 'wss://relay.example';
+        statusValue[restricted] = RelayConnectionStatus.connected(restricted);
+        final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+        final recent = List.generate(
+          500,
+          (i) => _Label(
+            eventId: (i + 1).toRadixString(16).padLeft(64, '0'),
+            stamp: now - 3600 - i,
+            value: 'custom-$i',
+          ),
+        );
+        final older = _Label(
+          eventId: 'fe' * 32,
+          stamp: now - 7200,
+          value: 'flashing_lights',
+        );
+        final cursors = <int?>[];
+        client.historyRead = (filters) async {
+          final until = filters.single.until;
+          cursors.add(until);
+          final rows = until == null
+              ? recent
+              : until == recent.last.createdAt
+              ? [older]
+              : <Event>[];
+          return QueryResult(
+            events: rows,
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 2,
+            sentTo: const [healthy, restricted],
+            possiblyCapped: true,
+            authRestrictedRelays: const [restricted],
+            cappedWithoutEvents: const [restricted],
+            relays: [
+              if (rows.isNotEmpty)
+                QueryRelaySummary(
+                  url: healthy,
+                  oldestCreatedAt: rows.last.createdAt,
+                  capped: until == null,
+                  boundaryComplete: until != null,
+                ),
+            ],
+          );
+        };
+        await service.initialize();
+        expect(
+          service.getContentWarnings('cd' * 32).map((l) => l.labelValue),
+          contains('flashing_lights'),
+          reason: 'a healthy warning older than the replay window must load',
+        );
+        expect(cursors, [null, recent.last.createdAt, older.createdAt]);
+        expect(tailFilters.single.single.since, greaterThan(older.createdAt));
+        expect(tailFilters.single.single.limit, isNull);
+        final reads = client.historyReads;
+        await service.subscribeToLabeler(
+          ModerationLabelService.fallbackModerationPubkeyHex,
+        );
+        expect(client.historyReads, reads);
+        final observer = service.previewChanges.listen((_) {});
+        await pumpEventQueue();
+        completeTail();
+        await pumpEventQueue();
+        expect(service.previewLabelsReady(), isFalse);
+        expect(
+          service.getContentWarnings('cd' * 32).map((l) => l.labelValue),
+          contains('flashing_lights'),
+        );
+        await observer.cancel();
+      },
+    );
+    test('an auth page cap keeps healthy history retryable', () async {
+      service.dispose();
+      service = buildService(
+        await SharedPreferences.getInstance(),
+        observePreviews: false,
+        maxHistoryPages: 1,
+      );
+      client.historyOverride = QueryResult(
+        events: [_Label(stamp: 100, eventId: 'aa' * 32)],
+        endedBy: QueryEnd.complete,
+        answeredNetworkRelayCount: 2,
+        sentTo: const ['wss://relay.example', 'wss://restricted.example'],
+        possiblyCapped: true,
+        authRestrictedRelays: const ['wss://restricted.example'],
+        cappedWithoutEvents: const ['wss://restricted.example'],
+        relays: const [
+          QueryRelaySummary(
+            url: 'wss://relay.example',
+            oldestCreatedAt: 100,
+            capped: true,
+          ),
+        ],
+      );
+      await service.initialize();
+      expect(tails, isEmpty, reason: 'positive history has not finished');
+      expect(service.getContentWarnings('cd' * 32), hasLength(1));
+      final reads = client.historyReads;
+      client.historyOverride = const QueryResult(
+        events: [],
+        endedBy: QueryEnd.complete,
+        answeredNetworkRelayCount: 1,
+        sentTo: ['wss://relay.example'],
+        confirmedExhaustive: true,
+      );
+      await service.subscribeToLabeler(
+        ModerationLabelService.fallbackModerationPubkeyHex,
+      );
+      expect(client.historyReads, reads + 1);
+      expect(tails, hasLength(1));
+    });
+    test('later healthy-page failure after auth remains retryable', () async {
+      service.dispose();
+      service = buildService(
+        await SharedPreferences.getInstance(),
+        observePreviews: false,
+      );
+      client.historyRead = (_) async => client.historyReads == 1
+          ? QueryResult(
+              events: [_Label(stamp: 100, eventId: 'aa' * 32)],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 2,
+              sentTo: const ['wss://relay.example', 'wss://restricted.example'],
+              possiblyCapped: true,
+              authRestrictedRelays: const ['wss://restricted.example'],
+              cappedWithoutEvents: const ['wss://restricted.example'],
+              relays: const [
+                QueryRelaySummary(
+                  url: 'wss://relay.example',
+                  oldestCreatedAt: 100,
+                  capped: true,
+                ),
+              ],
+            )
+          : const QueryResult(events: [], endedBy: QueryEnd.deadline);
+      await service.initialize();
+      expect(client.historyReads, 2);
+      expect(tails, isEmpty, reason: 'positive history has not finished');
+      expect(service.getContentWarnings('cd' * 32), hasLength(1));
+      client.historyRead = null;
+      final reads = client.historyReads;
+      await service.subscribeToLabeler(
+        ModerationLabelService.fallbackModerationPubkeyHex,
+      );
+      expect(client.historyReads, reads + 1);
+      expect(tails, hasLength(1));
+    });
+    test(
+      'a newly configured relay refusal retries the existing request',
+      () async {
+        service.dispose();
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          service = buildService(preferences, observePreviews: false);
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          const added = 'wss://added.example';
+          statusValue[added] = RelayConnectionStatus.connected(added);
+          reportCoverage(
+            states: {
+              'wss://relay.example': SubscriptionRelayCoverageState.complete,
+              added: SubscriptionRelayCoverageState.closed,
+            },
+          );
+          eoses.last();
+          tails.last.add(_Label(eventId: 'ad' * 32));
+          async.flushMicrotasks();
+          async.elapse(const Duration(seconds: 2));
+          async.flushMicrotasks();
+          expect(tails, hasLength(2));
+          expect(service.getContentWarnings('cd' * 32), hasLength(1));
+          reportCoverage(
+            states: {
+              'wss://relay.example': SubscriptionRelayCoverageState.complete,
+              added: SubscriptionRelayCoverageState.closed,
+            },
+          );
+          statusValue.remove(added);
+          reportCoverage();
+          async.elapse(const Duration(minutes: 2));
+          async.flushMicrotasks();
+          expect(
+            tails,
+            hasLength(2),
+            reason: 'removed relay cancels its retry',
+          );
+          tails.last.addError(StateError('drop after in-place relay removal'));
+          async.flushMicrotasks();
+          async.elapse(const Duration(seconds: 2));
+          async.flushMicrotasks();
+          expect(tails, hasLength(3));
+          service.dispose();
+        });
+      },
+    );
+    test('a removed refused relay does not poison a later request', () async {
+      service.dispose();
+      final preferences = await SharedPreferences.getInstance();
+      fakeAsync((async) {
+        const refused = 'wss://refused.example';
+        statusValue[refused] = RelayConnectionStatus.connected(refused);
+        service = buildService(preferences, observePreviews: false);
+        unawaited(service.initialize());
+        async.flushMicrotasks();
+        for (final delay in [2, 4]) {
+          reportCoverage(
+            states: {
+              'wss://relay.example': SubscriptionRelayCoverageState.complete,
+              refused: SubscriptionRelayCoverageState.closed,
+            },
+          );
+          async.elapse(Duration(seconds: delay));
+          async.flushMicrotasks();
+        }
+        reportCoverage(
+          states: {
+            'wss://relay.example': SubscriptionRelayCoverageState.complete,
+            refused: SubscriptionRelayCoverageState.closed,
+          },
+        );
+        statusValue.remove(refused);
+        // The queued next request snapshots the now smaller intended cohort.
+        async.elapse(const Duration(seconds: 8));
+        async.flushMicrotasks();
+        eoses.last();
+        final count = tails.length;
+        tails.last.addError(StateError('drop after relay removal'));
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 2));
+        async.flushMicrotasks();
+        expect(tails, hasLength(count + 1));
+        service.dispose();
+      });
+    });
+    for (final refusal in [
+      SubscriptionRelayCoverageState.closed,
+      SubscriptionRelayCoverageState.authBlocked,
+    ]) {
+      for (final eoseFirst in [false, true]) {
+        test(
+          'ordinary $refusal backs off despite healthy EOSE and events; EOSE first=$eoseFirst',
+          () async {
+            service.dispose();
+            final preferences = await SharedPreferences.getInstance();
+            fakeAsync((async) {
+              const refused = 'wss://refused.example';
+              statusValue[refused] = RelayConnectionStatus.connected(refused);
+              service = buildService(preferences, observePreviews: false);
+              unawaited(service.initialize());
+              async.flushMicrotasks();
+              var cycle = 0;
+              for (final seconds in [2, 4, 8, 16, 32, 60, 60]) {
+                if (eoseFirst) eoses.last();
+                reportCoverage(
+                  states: {
+                    'wss://relay.example':
+                        SubscriptionRelayCoverageState.complete,
+                    refused: refusal,
+                  },
+                );
+                if (!eoseFirst) eoses.last();
+                tails.last.add(
+                  _Label(
+                    eventId: (++cycle).toRadixString(16).padLeft(64, '0'),
+                    value: 'custom-$cycle',
+                  ),
+                );
+                async.flushMicrotasks();
+                expect(
+                  service
+                      .getContentWarnings('cd' * 32)
+                      .map((l) => l.labelValue),
+                  contains('custom-$cycle'),
+                );
+                final count = tails.length;
+                async.elapse(Duration(seconds: seconds - 1));
+                async.flushMicrotasks();
+                expect(tails, hasLength(count));
+                async.elapse(const Duration(seconds: 1));
+                async.flushMicrotasks();
+                expect(tails, hasLength(count + 1));
+                expect(tailFilters.last.single.limit, isNull);
+              }
+              // A refusal recovers on this same held request: cancel its queued
+              // rebuild, then let a later ordinary stream drop start at 2s.
+              reportCoverage(
+                states: {
+                  'wss://relay.example':
+                      SubscriptionRelayCoverageState.complete,
+                  refused: refusal,
+                },
+              );
+              reportCoverage();
+              final count = tails.length;
+              async.elapse(const Duration(minutes: 2));
+              async.flushMicrotasks();
+              expect(tails, hasLength(count));
+              tails.last.addError(StateError('drop after actual recovery'));
+              async.flushMicrotasks();
+              async.elapse(const Duration(seconds: 1));
+              async.flushMicrotasks();
+              expect(tails, hasLength(count));
+              async.elapse(const Duration(seconds: 1));
+              async.flushMicrotasks();
+              expect(tails, hasLength(count + 1));
+              service.dispose();
+            });
+          },
+        );
+      }
+    }
+    test(
       'restricted history augments warnings from an earlier partial read',
       () async {
         service.dispose();
@@ -790,26 +1114,31 @@ void main() {
           statusValue['wss://healthy.example'] =
               RelayConnectionStatus.connected('wss://healthy.example');
           final known = _Label(eventId: '11' * 32, value: 'spoiler');
-          client.historyOverride = QueryResult(
-            events: [if (hasStoredRows) known],
-            endedBy: QueryEnd.complete,
-            answeredNetworkRelayCount: 2,
-            sentTo: const ['wss://relay.example', 'wss://healthy.example'],
-            possiblyCapped: true,
-            authRestrictedRelays: const ['wss://relay.example'],
-            cappedWithoutEvents: hasStoredRows
-                ? const []
-                : const ['wss://relay.example'],
-            relays: [
-              if (hasStoredRows)
-                QueryRelaySummary(
-                  url: 'wss://relay.example',
-                  oldestCreatedAt: known.createdAt,
-                  capped: true,
-                  authRestricted: true,
-                ),
-            ],
-          );
+          client.historyRead = (filters) async {
+            final until = filters.single.until;
+            final hasRows =
+                hasStoredRows && (until == null || known.createdAt <= until);
+            return QueryResult(
+              events: [if (hasRows) known],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 2,
+              sentTo: const ['wss://relay.example', 'wss://healthy.example'],
+              possiblyCapped: true,
+              authRestrictedRelays: const ['wss://relay.example'],
+              cappedWithoutEvents: hasRows
+                  ? const []
+                  : const ['wss://relay.example'],
+              relays: [
+                if (hasRows)
+                  QueryRelaySummary(
+                    url: 'wss://relay.example',
+                    oldestCreatedAt: known.createdAt,
+                    capped: true,
+                    authRestricted: true,
+                  ),
+              ],
+            );
+          };
           await service.initialize();
           expect(
             tails,
