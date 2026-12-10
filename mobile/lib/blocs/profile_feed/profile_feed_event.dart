@@ -125,7 +125,8 @@ final class ProfileFeedPinnedVideosLoaded extends ProfileFeedEvent {
 }
 
 /// Re-reads the locally accepted pin list, e.g. after another route changed
-/// it through the shared repository.
+/// it through the shared repository, and checks an unchanged list again when
+/// its last check was incomplete or left pins unavailable.
 final class ProfileFeedPinsReloadRequested extends ProfileFeedEvent {
   const ProfileFeedPinsReloadRequested();
 }

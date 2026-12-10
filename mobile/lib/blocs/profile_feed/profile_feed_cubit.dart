@@ -181,8 +181,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   Timer? _snapshotPersistTimer;
   ProfileVideoOffsetSnapshot? _pendingSnapshot;
 
-  /// Signals that a failed load is worth retrying now (a relay reconnecting,
-  /// the network or the app coming back); see [ProfileFeedRetryRequested].
+  /// Signals that a failed load, or a pin check that ended incomplete, is
+  /// worth retrying now (a relay reconnecting, the network or the app coming
+  /// back); see [ProfileFeedRetryRequested].
   late final StreamSubscription<void> _retryTriggerSubscription;
 
   VoidCallback? _removeChangeListener;
@@ -1022,10 +1023,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// the next profile open instead of holding its slot for good (#9263).
   /// Quiet on every outcome: the owner did not ask for it by name.
   ///
-  /// Only a pin the relays [complete]ly answered without, or one an earlier
-  /// complete check already did, is reported unavailable. A relay that was
-  /// slow or not yet connected leaves the rest for the next retry signal
-  /// rather than telling the owner their video is gone.
+  /// A pin this device knows is deleted is reported unavailable. One that
+  /// shows no video is reported only when [complete] says the relays answered
+  /// a read pin list in full without it, or when it is already reported. A
+  /// relay that was slow or not yet connected leaves the rest for the next
+  /// retry signal rather than telling the owner their video is gone.
   Future<void> _releaseDeletedPins(
     Emitter<ProfileFeedState> emit, {
     required bool complete,
