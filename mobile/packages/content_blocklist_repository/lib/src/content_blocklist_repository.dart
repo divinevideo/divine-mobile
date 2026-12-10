@@ -2449,8 +2449,7 @@ class ContentBlocklistRepository {
         return true;
       }
     }
-    if (_dmHideWrites.containsKey(accountPubkey) ||
-        _dmHideWrites.containsKey(_activeAccountPubkey)) {
+    if (_dmHideWrites.containsKey(_activeAccountPubkey)) {
       return null;
     }
     return false;

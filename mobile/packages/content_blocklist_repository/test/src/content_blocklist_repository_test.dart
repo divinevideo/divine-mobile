@@ -2796,6 +2796,7 @@ void main() {
         );
         expect(repo.isHiddenFromDmsForAccount(accountB, blockedPeer), isNull);
         expect(repo.isHiddenFromDmsForAccount('', blockedPeer), isNull);
+        expect(repo.isHiddenFromDmsForAccount(accountA, accountB), isFalse);
       },
     );
   });
@@ -3134,6 +3135,8 @@ void main() {
         await expectLater(service.blockUser(peer), throwsStateError);
         expect(service.isBlocked(peer), isTrue);
         expect(service.dmHiddenPubkeysForAccount(owner), isNull);
+        expect(service.isHiddenFromDmsForAccount(owner, peer), isTrue);
+        expect(service.isHiddenFromDmsForAccount(owner, 'd' * 64), isNull);
         expect(revocations, 0);
         verify(
           () =>
