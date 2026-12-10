@@ -103,6 +103,9 @@ void main() {
     required String recipientPubkey,
     bool keepRumorSig = false,
     void Function(Map<String, dynamic> rumorMap)? mutateRumorMap,
+    int wrapKind = EventKind.giftWrap,
+    int sealKind = EventKind.sealEventKind,
+    void Function(Event seal)? mutateSeal,
   }) async {
     final senderPubkey = getPublicKey(senderPrivateKey);
     final rumorMap = rumor.toJson();
@@ -112,10 +115,11 @@ void main() {
     final sealContent = await NIP44V2.encrypt(jsonEncode(rumorMap), sealKey);
     final sealEvent = Event(
       senderPubkey,
-      EventKind.sealEventKind,
+      sealKind,
       const <List<String>>[],
       sealContent,
     )..sign(senderPrivateKey);
+    mutateSeal?.call(sealEvent);
 
     final ephemeralPrivateKey = generatePrivateKey();
     final ephemeralPubkey = getPublicKey(ephemeralPrivateKey);
@@ -124,7 +128,7 @@ void main() {
       jsonEncode(sealEvent.toJson()),
       wrapKey,
     );
-    return Event(ephemeralPubkey, EventKind.giftWrap, <List<String>>[
+    return Event(ephemeralPubkey, wrapKind, <List<String>>[
       ['p', recipientPubkey],
     ], wrapContent)..sign(ephemeralPrivateKey);
   }
@@ -434,6 +438,167 @@ void main() {
         expect(rumor!.id, equals(expectedId));
         expect(rumor.pubkey, equals(senderPubkey));
         expect(rumor.content, equals('minimal rumor'));
+      });
+    });
+  });
+
+  group('openGiftWrap', () {
+    late String recipientPrivateKey;
+    late String senderPrivateKey;
+    late String senderPubkey;
+    late Nostr recipientNostr;
+
+    setUp(() {
+      recipientPrivateKey = generatePrivateKey();
+      senderPrivateKey = generatePrivateKey();
+      senderPubkey = getPublicKey(senderPrivateKey);
+      recipientNostr = Nostr(
+        LocalNostrSigner(recipientPrivateKey),
+        const [],
+        dummyRelay,
+      );
+    });
+
+    Event rumor({String? pubkey}) => Event(
+      pubkey ?? senderPubkey,
+      EventKind.privateDirectMessage,
+      <List<String>>[
+        ['p', getPublicKey(recipientPrivateKey)],
+      ],
+      'secret message',
+    );
+
+    Future<Event> wrap({
+      Event? rumorEvent,
+      int wrapKind = EventKind.giftWrap,
+      int sealKind = EventKind.sealEventKind,
+      void Function(Map<String, dynamic> rumorMap)? mutateRumorMap,
+      void Function(Event seal)? mutateSeal,
+    }) => buildGiftWrap(
+      rumor: rumorEvent ?? rumor(),
+      senderPrivateKey: senderPrivateKey,
+      recipientPubkey: getPublicKey(recipientPrivateKey),
+      wrapKind: wrapKind,
+      sealKind: sealKind,
+      mutateRumorMap: mutateRumorMap,
+      mutateSeal: mutateSeal,
+    );
+
+    test('returns the seal and rumor json of a valid wrap', () async {
+      final opened = await GiftWrapUtil.openGiftWrap(
+        recipientNostr,
+        await wrap(),
+      );
+
+      expect(opened, isNotNull);
+      expect(opened!.seal.kind, equals(EventKind.sealEventKind));
+      expect(opened.seal.pubkey, equals(senderPubkey));
+      expect(opened.rumorJson['pubkey'], equals(senderPubkey));
+      expect(opened.rumorJson['kind'], equals(EventKind.privateDirectMessage));
+      expect(opened.rumorJson['content'], equals('secret message'));
+    });
+
+    test('opens an ephemeral kind 21059 wrap', () async {
+      final ephemeral = await wrap(wrapKind: EventKind.ephemeralGiftWrap);
+      expect(ephemeral.kind, equals(21059));
+
+      final opened = await GiftWrapUtil.openGiftWrap(recipientNostr, ephemeral);
+
+      expect(opened, isNotNull);
+      expect(opened!.seal.pubkey, equals(senderPubkey));
+      expect(opened.rumorJson['content'], equals('secret message'));
+    });
+
+    test('returns null when the outer wrap signature is tampered', () async {
+      final valid = await wrap();
+      expect(await GiftWrapUtil.openGiftWrap(recipientNostr, valid), isNotNull);
+
+      final tampered = Event.fromJson(valid.toJson())..sig = '0' * 128;
+
+      expect(await GiftWrapUtil.openGiftWrap(recipientNostr, tampered), isNull);
+    });
+
+    test('returns null when the seal is not kind 13', () async {
+      final opened = await GiftWrapUtil.openGiftWrap(
+        recipientNostr,
+        await wrap(sealKind: EventKind.privateDirectMessage),
+      );
+
+      expect(opened, isNull);
+    });
+
+    test('returns null when the seal signature is tampered', () async {
+      final opened = await GiftWrapUtil.openGiftWrap(
+        recipientNostr,
+        await wrap(mutateSeal: (seal) => seal.sig = '0' * 128),
+      );
+
+      expect(opened, isNull);
+    });
+
+    test(
+      'uses the injected verifier for the outer wrap and the seal',
+      () async {
+        final verifiedKinds = <int>[];
+        Future<bool> verifier(Event event) async {
+          verifiedKinds.add(event.kind);
+          return verifyGiftWrapPart(event);
+        }
+
+        final opened = await GiftWrapUtil.openGiftWrap(
+          recipientNostr,
+          await wrap(wrapKind: EventKind.ephemeralGiftWrap),
+          verifyPart: verifier,
+        );
+
+        expect(opened, isNotNull);
+        expect(
+          verifiedKinds,
+          equals([EventKind.ephemeralGiftWrap, EventKind.sealEventKind]),
+        );
+      },
+    );
+
+    test('returns null when the injected verifier rejects the seal', () async {
+      final opened = await GiftWrapUtil.openGiftWrap(
+        recipientNostr,
+        await wrap(),
+        verifyPart: (event) async => event.kind != EventKind.sealEventKind,
+      );
+
+      expect(opened, isNull);
+    });
+
+    group('rumor author differs from the seal signer', () {
+      final impostorPubkey = getPublicKey(generatePrivateKey());
+
+      test('openGiftWrap rejects it, getRumorEvent substitutes the seal '
+          'pubkey', () async {
+        final mismatched = await wrap(
+          rumorEvent: rumor(pubkey: impostorPubkey),
+        );
+
+        final opened = await GiftWrapUtil.openGiftWrap(
+          recipientNostr,
+          mismatched,
+        );
+        final lenient = await GiftWrapUtil.getRumorEvent(
+          recipientNostr,
+          mismatched,
+        );
+
+        expect(opened, isNull);
+        expect(lenient, isNotNull);
+        expect(lenient!.pubkey, equals(senderPubkey));
+      });
+
+      test('openGiftWrap rejects a rumor with no pubkey', () async {
+        final opened = await GiftWrapUtil.openGiftWrap(
+          recipientNostr,
+          await wrap(mutateRumorMap: (map) => map.remove('pubkey')),
+        );
+
+        expect(opened, isNull);
       });
     });
   });

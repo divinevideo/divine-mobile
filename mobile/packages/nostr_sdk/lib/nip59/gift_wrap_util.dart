@@ -192,6 +192,80 @@ class GiftWrapUtil {
     );
   }
 
+  /// Strictly opens a NIP-59 gift wrap into its seal and rumor JSON, or returns
+  /// `null` when any layer fails.
+  ///
+  /// Unlike [getRumorEvent], which attributes a rumor whose `pubkey` differs
+  /// from the seal's to the seal signer, this rejects it: the rumor's `pubkey`
+  /// must be a string equal to the authenticated seal pubkey. Use it where a
+  /// forged author must never be accepted, such as ephemeral typing signals.
+  ///
+  /// The outer wrap's kind is not checked; callers decide which wrap kinds
+  /// they accept. The outer wrap and the seal (which must be kind 13) are
+  /// verified through [verifyPart] when given, else inline, as in
+  /// [getRumorEvent]; the two `nip44Decrypt` calls stay on the calling isolate.
+  static Future<({Event seal, Map<String, dynamic> rumorJson})?> openGiftWrap(
+    Nostr nostr,
+    Event wrap, {
+    GiftWrapPartVerifier? verifyPart,
+    int maxPlaintextSize = maxNip17ReceivePlaintextBytes,
+  }) async {
+    final verify = verifyPart ?? (event) async => verifyGiftWrapPart(event);
+    if (!await verify(wrap)) {
+      log('GiftWrap outer event invalid or unsigned, id: ${wrap.id}');
+      return null;
+    }
+
+    final sealText = await nostr.nostrSigner.nip44Decrypt(
+      wrap.pubkey,
+      wrap.content,
+    );
+    if (sealText == null || !_plaintextFits(sealText, maxPlaintextSize)) {
+      return null;
+    }
+
+    final Event seal;
+    try {
+      seal = Event.fromJson(jsonDecode(sealText) as Map<String, dynamic>);
+    } on Object {
+      log('GiftWrap seal is malformed, id: ${wrap.id}');
+      return null;
+    }
+    if (seal.kind != EventKind.sealEventKind || !await verify(seal)) {
+      log(
+        'GiftWrap seal invalid, id: ${wrap.id}, '
+        'from: ${pubkeyForLogs(wrap.pubkey)}',
+      );
+      return null;
+    }
+
+    final rumorText = await nostr.nostrSigner.nip44Decrypt(
+      seal.pubkey,
+      seal.content,
+    );
+    if (rumorText == null || !_plaintextFits(rumorText, maxPlaintextSize)) {
+      return null;
+    }
+
+    final Map<String, dynamic> rumorJson;
+    try {
+      rumorJson = jsonDecode(rumorText) as Map<String, dynamic>;
+    } on Object {
+      log('GiftWrap rumor is malformed, id: ${wrap.id}');
+      return null;
+    }
+    final claimedPubkey = rumorJson['pubkey'];
+    if (claimedPubkey is! String || claimedPubkey != seal.pubkey) {
+      log(
+        'GiftWrap rumor author does not match the seal signer, '
+        'id: ${wrap.id}, seal=${pubkeyForLogs(seal.pubkey)}',
+      );
+      return null;
+    }
+
+    return (seal: seal, rumorJson: rumorJson);
+  }
+
   static Future<Event?> getGiftWrapEvent(
     Nostr nostr,
     Event e,
