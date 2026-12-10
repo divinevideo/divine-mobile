@@ -287,6 +287,32 @@ class DmReactionsDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// Stop, as [markBlocked] does, every own reaction [ownerPubkey] has not
+  /// yet delivered in [conversationIds], because the sender hid the other
+  /// party from DMs (#8353). Removals are left to go through. Returns how many
+  /// reactions were stopped.
+  Future<int> blockUndeliveredInConversations({
+    required String ownerPubkey,
+    required Set<String> conversationIds,
+  }) async {
+    if (conversationIds.isEmpty) return 0;
+    return (update(dmMessageReactions)..where(
+          (t) =>
+              t.ownerPubkey.equals(ownerPubkey) &
+              t.reactorPubkey.equals(ownerPubkey) &
+              t.isDeleted.equals(false) &
+              t.conversationId.isIn(conversationIds) &
+              t.publishStatus.isIn(_retryableReactionStatuses),
+        ))
+        .write(
+          const DmMessageReactionsCompanion(
+            publishStatus: Value(_blockedStatus),
+            rumorEventJson: Value(null),
+            heldReactionWraps: Value(null),
+          ),
+        );
+  }
+
   /// Record that a fallback-pool relay accepted [wrapEventId], a gift wrap of
   /// the reaction [id], for [recipientPubkey] while their inbox could not be
   /// read (#10012), in [DmMessageReactions.heldReactionWraps].

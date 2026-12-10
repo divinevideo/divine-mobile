@@ -134,7 +134,8 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
       return switch (status) {
         null => accepted ? DmDeliveryState.accepted : DmDeliveryState.cancelled,
         OutgoingWrapStatus.blocked ||
-        OutgoingWrapStatus.cancelled => DmDeliveryState.cancelled,
+        OutgoingWrapStatus.cancelled ||
+        OutgoingWrapStatus.withheld => DmDeliveryState.cancelled,
         OutgoingWrapStatus.sent => DmDeliveryState.accepted,
         OutgoingWrapStatus.pending ||
         OutgoingWrapStatus.failed when accepted => DmDeliveryState.accepted,
