@@ -6602,13 +6602,14 @@ void main() {
       test('marks the viewer among the recipients', () async {
         // The confirmation copy differs for your own award, and the UI should
         // not have to look up the signed-in pubkey to find that out.
+        viewerPubkey = coordinate.pubkey;
         _stubQueries(nostrClient, {
           'awardsFor:${coordinate.value}': [
             _awardEvent(
               id: _eventId(79),
-              issuerPubkey: _pubkey(2),
+              issuerPubkey: coordinate.pubkey,
               definitionCoordinate: coordinate.value,
-              recipients: [_pubkey(1), _pubkey(3)],
+              recipients: [coordinate.pubkey, _pubkey(3)],
             ),
           ],
         });
@@ -6620,7 +6621,7 @@ void main() {
             for (final recipient in detail.recipients)
               recipient.pubkey: recipient.isViewer,
           },
-          {_pubkey(1): true},
+          {coordinate.pubkey: true, _pubkey(3): false},
         );
       });
 
