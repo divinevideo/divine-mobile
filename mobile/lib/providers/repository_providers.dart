@@ -1418,6 +1418,7 @@ DmRepository dmRepository(Ref ref) {
     ),
     notifyRequestsDao: db.dmNotifyRequestsDao,
     typingPolicy: ref.watch(dmTypingPolicyProvider),
+    watchTypingActive: () => container.read(dmTypingAppActiveStreamProvider),
     // Off until other NIP-17 clients are checked to ignore the hidden
     // handoff rumor. Unknown until the flags load, so queued handoffs wait
     // rather than being dropped as switched off.

@@ -747,11 +747,13 @@ class DmRepository {
     DmNotifyRequestsDao? notifyRequestsDao,
     bool? Function()? ticketHandoffsEnabled,
     DmTypingPolicy? typingPolicy,
+    Stream<bool> Function()? watchTypingActive,
     @visibleForTesting DateTime Function() alertNow = DateTime.now,
     @visibleForTesting
     List<Duration> alertRetryDelays = _defaultAlertRetryDelays,
   }) : _nostrClient = nostrClient,
        _typingPolicy = typingPolicy ?? DmTypingPolicy.off,
+       _watchTypingActive = watchTypingActive,
        _pushTickets = pushTickets,
        _notify = notify,
        _notifyRequests = notifyRequestsDao,
@@ -798,6 +800,10 @@ class DmRepository {
 
   /// Decides whether outgoing rumors carry the `["signals","typing"]` marker.
   final DmTypingPolicy _typingPolicy;
+
+  /// Whether the host app lifecycle currently allows keeping the typing read
+  /// open (false while `hidden`, `paused`, or `detached`).
+  final Stream<bool> Function()? _watchTypingActive;
 
   /// Private DM push tickets. When provided, every outgoing 1:1 rumor carries
   /// the ticket for its recipient, and every decrypted 1:1 rumor's ticket is
@@ -17129,21 +17135,28 @@ class DmRepository {
   /// Emits the time (unix seconds) of each typing signal accepted from
   /// [peerPubkey] while the 1:1 chat with them is open: the rumor's
   /// `created_at`, capped at this device's clock like [DmMessage.createdAt],
-  /// so a message the peer sends after a signal is never older than it.
+  /// so a message the peer sends after a signal is never older than it. Emits
+  /// `null` when the typing window closes (eligibility drops or the app is
+  /// hidden or paused) so an active indicator clears immediately.
   ///
   /// Listen while the chat is on screen and cancel when it closes. The
   /// kind-21059 read is open only while the chat is accepted, the peer is
   /// neither hidden nor official, the account is not restricted and shares
-  /// typing; a signal is never stored, ledgered or notified.
+  /// typing, and the app is not hidden/paused; a signal is never stored,
+  /// ledgered or notified.
+  ///
+  /// Relay subscription failures are logged and swallowed internally; errors
+  /// from local eligibility streams (such as the conversation or audience
+  /// queries) propagate to listeners.
   ///
   /// The preference, restriction and official answers are sampled when the
-  /// conversation, audience or session emits, so re-listen when the
+  /// conversation, audience, activity or session emits, so re-listen when the
   /// preference, restriction, repository or account changes.
   ///
   /// A relay read that is refused or fails is logged and never reaches the
-  /// listener. An error from the session, conversation or audience stream
-  /// does.
-  Stream<int> watchTypingSignals({required String peerPubkey}) =>
+  /// listener. An error from the session, conversation, activity or audience
+  /// stream does.
+  Stream<int?> watchTypingSignals({required String peerPubkey}) =>
       _typingReceiver.watch(peerPubkey: peerPubkey);
 
   late final DmTypingReceiver _typingReceiver = DmTypingReceiver(
@@ -17164,6 +17177,7 @@ class DmRepository {
         _watchWrapAudience?.call(owner) ?? Stream<DmWrapAudience?>.value(null),
     inboxRelays: _ownInboxRelays,
     verifyPart: () async => (await _ensureVerifyIsolate())?.verifyPart,
+    watchActive: _watchTypingActive,
   );
 
   void _assertInitialized() {

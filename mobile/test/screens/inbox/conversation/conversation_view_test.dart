@@ -39,7 +39,6 @@ import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/collaborator_invite.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/outgoing_video_dm.dart';
-import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/follow_relationship_provider.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
@@ -7852,7 +7851,7 @@ void main() {
       final secondPeer = testPubkeyFromSeed(43);
 
       late _MockDmRepository dmRepository;
-      late StreamController<int> signals;
+      late StreamController<int?> signals;
 
       setUp(() {
         mockAuthService = _MockAuthService(owner);
@@ -7861,7 +7860,7 @@ void main() {
         ).thenReturn(AuthenticationSource.importedKeys);
         dmRepository = _MockDmRepository();
         // Broadcast: a rebuilt bloc listens again.
-        signals = StreamController<int>.broadcast();
+        signals = StreamController<int?>.broadcast();
         when(
           () => dmRepository.watchTypingSignals(
             peerPubkey: any(named: 'peerPubkey'),
@@ -7976,29 +7975,109 @@ void main() {
         },
       );
 
-      // A backgrounded chat is covered by no route, so without this gate its
-      // read would keep opening wraps, each a signer request for Keycast.
+      // Opening a sheet makes the chat non-current, and pulling down the
+      // notification shade turns tickers off app-wide (as AppLifecycleHandler
+      // does on mobile `inactive`). Neither covers the chat with an opaque
+      // page, so the listener and "Typing…" stay uninterrupted.
       testWidgets(
-        'releases the typing read while the app is not in the foreground',
+        'keeps one uninterrupted listener and indicator across a sheet plus '
+        'inactive notification shade',
         (tester) async {
-          await pumpOneToOne(tester);
-          expect(signals.hasListener, isTrue);
-          final foreground = containerOf(
-            tester,
-          ).read(appForegroundProvider.notifier);
-
-          foreground.setForeground(false);
+          var appTickersEnabled = true;
+          late StateSetter setOuterState;
+          await tester.pumpWidget(
+            StatefulBuilder(
+              builder: (_, setState) {
+                setOuterState = setState;
+                return TickerMode(
+                  enabled: appTickersEnabled,
+                  child: buildTypingSubject(),
+                );
+              },
+            ),
+          );
           await tester.pump();
-          expect(typingProvider, findsNothing);
-          expect(signals.hasListener, isFalse);
+          await deliverSignal(tester);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
 
-          foreground.setForeground(true);
+          unawaited(
+            VineBottomSheet.show<void>(
+              context: tester.element(find.byType(ConversationView)),
+              scrollable: false,
+              body: const Text('Sheet body'),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('Sheet body'), findsOneWidget);
+
+          // Simulate mobile `inactive` (notification shade): outer TickerMode
+          // flips off while the sheet is open.
+          setOuterState(() => appTickersEnabled = false);
           await tester.pump();
           expect(typingProvider, findsOneWidget);
           expect(signals.hasListener, isTrue);
-          verifySignalsRead(2);
+
+          // Resume from notification shade and dismiss sheet within 30 s.
+          setOuterState(() => appTickersEnabled = true);
+          await tester.pump();
+          Navigator.of(tester.element(find.text('Sheet body'))).pop();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(find.text('Sheet body'), findsNothing);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+          verifySignalsRead(1);
+
+          await tester.pump(dmTypingIndicatorDuration);
         },
       );
+
+      testWidgets('recreates the typing bloc when the peer changes', (
+        tester,
+      ) async {
+        var peers = [peer];
+        late StateSetter setPeers;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              dmRepositoryProvider.overrideWithValue(dmRepository),
+              nostrSessionProvider.overrideWith(
+                () => FixedNostrSession(
+                  NostrSessionReadiness.identityKnown(pubkey: owner),
+                ),
+              ),
+              dmShareTypingProvider.overrideWith(() => _ShareTypingFlag(true)),
+              isDmRestrictedProvider.overrideWithValue(false),
+              authServiceProvider.overrideWithValue(mockAuthService),
+            ],
+            child: MaterialApp(
+              theme: VineTheme.theme,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: StatefulBuilder(
+                  builder: (_, setState) {
+                    setPeers = setState;
+                    return DmTypingIndicatorSlot(
+                      conversationId: 'conv-1',
+                      participantPubkeys: peers,
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        verifySignalsRead(1);
+
+        setPeers(() => peers = [secondPeer]);
+        await tester.pump();
+        verify(
+          () => dmRepository.watchTypingSignals(peerPubkey: secondPeer),
+        ).called(1);
+      });
 
       // The app leaving the foreground closes the read through the gate
       // above; a ticker mute alone, with the chat current and the app in the

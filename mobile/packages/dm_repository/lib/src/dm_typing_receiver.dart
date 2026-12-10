@@ -51,6 +51,7 @@ class DmTypingReceiver {
     required Stream<DmWrapAudience?> Function(String owner) watchAudience,
     required Future<List<String>?> Function() inboxRelays,
     required Future<GiftWrapPartVerifier?> Function() verifyPart,
+    Stream<bool> Function()? watchActive,
     @visibleForTesting int Function() nowSeconds = _localNowSeconds,
   }) : _nostrClient = nostrClient,
        _policy = policy,
@@ -59,6 +60,7 @@ class DmTypingReceiver {
        _watchAudience = watchAudience,
        _inboxRelays = inboxRelays,
        _verifyPart = verifyPart,
+       _watchActive = watchActive ?? _alwaysActive,
        _nowSeconds = nowSeconds;
 
   final NostrClient _nostrClient;
@@ -68,11 +70,14 @@ class DmTypingReceiver {
   final Stream<DmWrapAudience?> Function(String owner) _watchAudience;
   final Future<List<String>?> Function() _inboxRelays;
   final Future<GiftWrapPartVerifier?> Function() _verifyPart;
+  final Stream<bool> Function() _watchActive;
 
   /// The local clock in unix seconds, injectable so tests can move it.
   final int Function() _nowSeconds;
 
   static int _localNowSeconds() => DmClock.now().nowSeconds;
+
+  static Stream<bool> _alwaysActive() => Stream<bool>.value(true);
 
   /// The account [_memories] belong to; they are dropped when it changes.
   String? _memoryOwner;
@@ -90,16 +95,19 @@ class DmTypingReceiver {
 
   /// Emits the time (unix seconds) of each typing signal accepted from
   /// [peerPubkey]: the rumor's `created_at`, capped at this device's clock.
-  /// A stored message's time is capped the same way,
-  /// so a message the peer sends after a signal is never older than it.
+  /// A stored message's time is capped the same way, so a message the peer
+  /// sends after a signal is never older than it. Emits `null` whenever the
+  /// typing window closes (eligibility drops, the session changes, or the app
+  /// is hidden/paused) so any active indicator clears immediately.
   ///
-  /// The REQ is open only while the chat is eligible and the stream is
+  /// The REQ is open only while the chat is eligible, active, and the stream is
   /// listened to; cancelling the subscription closes it. Policy answers are
-  /// sampled when the conversation, the audience or the session changes.
+  /// sampled when the conversation, the audience, activity, or the session
+  /// changes.
   ///
   /// A read every relay refuses is not opened again until the chat or its
   /// eligibility changes; reconnects and AUTH replays are the relay pool's.
-  Stream<int> watch({required String peerPubkey}) {
+  Stream<int?> watch({required String peerPubkey}) {
     final peer = peerPubkey.toLowerCase();
     return Rx.defer(
       () => _watchSession()
@@ -107,7 +115,7 @@ class DmTypingReceiver {
           .distinct()
           .switchMap(
             (window) =>
-                window == null ? const Stream<int>.empty() : _signals(window),
+                window == null ? Stream<int?>.value(null) : _signals(window),
           ),
     );
   }
@@ -116,11 +124,13 @@ class DmTypingReceiver {
     if (session == null) return Stream.value(null);
     final ownerHex = session.owner.toLowerCase();
     if (ownerHex == peer) return Stream.value(null);
-    return Rx.combineLatest2<bool, DmWrapAudience?, _TypingWindow?>(
+    return Rx.combineLatest3<bool, DmWrapAudience?, bool, _TypingWindow?>(
       _watchHasSent(ownerHex, peer),
       _watchAudience(session.owner),
-      (hasSent, audience) =>
-          _isOpen(ownerHex, peer, hasSent: hasSent, audience: audience)
+      _watchActive(),
+      (hasSent, audience, isActive) =>
+          isActive &&
+              _isOpen(ownerHex, peer, hasSent: hasSent, audience: audience)
           ? (ownerHex: ownerHex, peer: peer, signer: session.signer)
           : null,
     );

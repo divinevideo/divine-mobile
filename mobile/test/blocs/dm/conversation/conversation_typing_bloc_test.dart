@@ -40,12 +40,12 @@ void main() {
 
   group(ConversationTypingBloc, () {
     late _MockDmRepository dmRepository;
-    late StreamController<int> signals;
+    late StreamController<int?> signals;
     late StreamController<List<DmMessage>> messages;
 
     void stubStreams() {
       dmRepository = _MockDmRepository();
-      signals = StreamController<int>();
+      signals = StreamController<int?>();
       messages = StreamController<List<DmMessage>>();
       when(
         () => dmRepository.watchTypingSignals(peerPubkey: peerPubkey),
@@ -269,6 +269,20 @@ void main() {
           messages.add([own, messageFrom(peerPubkey, createdAt: 1700000200)]);
           await pumpEventQueue();
           signals.add(1700000150);
+        },
+        expect: () => [typing, notTyping],
+      );
+
+      blocTest<ConversationTypingBloc, ConversationTypingState>(
+        'a null clear emission stops the indicator immediately',
+        build: buildBloc,
+        act: (bloc) async {
+          bloc.add(const ConversationTypingStarted());
+          messages.add(const []);
+          await pumpEventQueue();
+          signals.add(1700000000);
+          await pumpEventQueue();
+          signals.add(null);
         },
         expect: () => [typing, notTyping],
       );

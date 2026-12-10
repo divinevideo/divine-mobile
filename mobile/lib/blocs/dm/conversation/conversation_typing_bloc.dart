@@ -54,10 +54,13 @@ class ConversationTypingBloc
         )
         .distinct()
         .share();
+    final rawSignals = _dmRepository
+        .watchTypingSignals(peerPubkey: _peerPubkey)
+        .share();
     // A signal can only show after the message history has loaded. The
     // clearing branch reports history errors, so this copy drops them.
-    final signals = _dmRepository
-        .watchTypingSignals(peerPubkey: _peerPubkey)
+    final signals = rawSignals
+        .whereType<int>()
         .withLatestFrom(
           newestPeerMessageAt.handleError((Object _) {}),
           (signalAt, newest) =>
@@ -77,6 +80,15 @@ class ConversationTypingBloc
       signals
           .debounceTime(dmTypingIndicatorDuration)
           .map((_) => false)
+          // The first branch carries the same error; report it once.
+          .handleError((Object _) {}),
+      // Eligibility drop or background hide emits null; clear immediately.
+      rawSignals
+          .where((signalAt) => signalAt == null)
+          .map((_) {
+            latestSignalAt = null;
+            return false;
+          })
           // The first branch carries the same error; report it once.
           .handleError((Object _) {}),
     ]);

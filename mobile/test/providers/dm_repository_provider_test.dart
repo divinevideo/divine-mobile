@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show AppLifecycleState;
 
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
@@ -571,7 +572,7 @@ void main() {
           .read(dmTypingPreferenceServiceProvider)!
           .setSharesTyping(true);
       // The window is sampled when the audience changes.
-      following.emit(const [_followedStrangerPubkey]);
+      following.emit([_followedStrangerPubkey]);
       await pumpEventQueue();
 
       expect(
@@ -579,6 +580,59 @@ void main() {
         equals([dmTypingSubscriptionId(testPubkey)]),
       );
     });
+
+    test(
+      'cancels the typing REQ synchronously on AppLifecycleState.hidden '
+      'without pumping a frame, and keeps it open on inactive',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        addTearDown(
+          () => TestWidgetsFlutterBinding.instance
+              .handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+        );
+        final following = await arrangeTypingChat();
+        var cancelled = false;
+        when(
+          () => mockNostrClient.subscribe(
+            any(that: readsTypingSignals()),
+            subscriptionId: any(named: 'subscriptionId'),
+            tempRelays: any(named: 'tempRelays'),
+          ),
+        ).thenAnswer((_) {
+          final controller = StreamController<Event>(
+            onCancel: () => cancelled = true,
+          );
+          return controller.stream;
+        });
+        final container = createContainer(
+          readiness: NostrSessionReadiness.nostrReady(
+            pubkey: testPubkey,
+            client: mockNostrClient,
+          ),
+          followRepository: following.follows,
+          extraOverrides: [isDmRestrictedProvider.overrideWithValue(false)],
+        );
+        addTearDown(container.dispose);
+        await container
+            .read(dmTypingPreferenceServiceProvider)!
+            .setSharesTyping(true);
+        await openChat(container);
+        expect(cancelled, isFalse);
+
+        // Notification shade / desktop focus loss: read stays open.
+        TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        expect(cancelled, isFalse);
+
+        // Desktop window hide / background: cancels synchronously before any
+        // frame or microtask pump.
+        TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+          AppLifecycleState.hidden,
+        );
+        expect(cancelled, isTrue);
+      },
+    );
 
     for (final (source, typing) in [
       (AuthenticationSource.importedKeys, true),
@@ -647,7 +701,7 @@ void main() {
         final (:container, :typingRequests, :following) =
             await arrangeSharingAccount();
         await openChat(container);
-        following.emit(const [_followedStrangerPubkey]);
+        following.emit([_followedStrangerPubkey]);
         await pumpEventQueue();
 
         expect(
@@ -726,7 +780,7 @@ void main() {
       expect(typingRequests, isEmpty);
 
       container.read(_dmRestricted.notifier).state = false;
-      following.emit(const [_followedStrangerPubkey]);
+      following.emit([_followedStrangerPubkey]);
       await pumpEventQueue();
 
       expect(

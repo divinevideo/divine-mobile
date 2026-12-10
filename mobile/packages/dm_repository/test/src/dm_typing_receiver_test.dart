@@ -326,11 +326,12 @@ void main() {
         return repo;
       }
 
-      /// Listens to [peer]'s typing signals and collects what they emit.
+      /// Listens to [peer]'s typing signals and collects accepted timestamps.
       List<int> listen(DmRepository repo, {String? peer}) {
         final received = <int>[];
         final subscription = repo
             .watchTypingSignals(peerPubkey: peer ?? _peer)
+            .whereType<int>()
             .listen(received.add);
         addTearDown(subscription.cancel);
         return received;
@@ -504,6 +505,7 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           final first = <int>[];
           final firstWindow = repo
               .watchTypingSignals(peerPubkey: _peer)
+              .whereType<int>()
               .listen(first.add);
           await waitFor(() => typingReqs.isNotEmpty);
           final at = _now() - 30;
@@ -779,17 +781,87 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
       });
 
       group('closing', () {
-        test('closes the REQ when the peer becomes hidden', () async {
-          final received = listen(repository());
+        test('closes the REQ and emits a clear when the peer becomes '
+            'hidden or unfollowed', () async {
+          final events = <int?>[];
+          final subscription = repository()
+              .watchTypingSignals(peerPubkey: _peer)
+              .listen(events.add);
+          addTearDown(subscription.cancel);
           await waitFor(() => typingReqs.isNotEmpty);
-          await deliverAccepted(received, _now() - 5);
+          final at = _now() - 5;
+          typingReqs.last.controller.add(await _wrap(createdAt: at));
+          await waitFor(() => events.contains(at));
           expect(typingReqs.single.cancelled, isFalse);
 
           audience.add(_audience(followed: {_peer}, hidden: {_peer}));
-          await pumpEventQueue();
+          await waitFor(() => events.last == null);
 
           expect(typingReqs.single.cancelled, isTrue);
+          expect(events, equals([at, null]));
         });
+
+        test(
+          'closes the REQ synchronously and emits a clear when watchActive '
+          'turns false',
+          () async {
+            final active = BehaviorSubject<bool>.seeded(true, sync: true);
+            addTearDown(active.close);
+            stubClient();
+            final messagesDao = DirectMessagesDao(db);
+            final conversationsDao = ConversationsDao(db);
+            final repo = DmRepository(
+              nostrClient: client,
+              directMessagesDao: messagesDao,
+              conversationsDao: conversationsDao,
+              pendingGiftWrapsDao: PendingGiftWrapsDao(db),
+              processedGiftWrapsDao: ProcessedGiftWrapsDao(db),
+              removedConversationsDao: RemovedConversationsDao(db),
+              outgoingDmsDao: OutgoingDmsDao(db),
+              watchWrapAudience: (_) => audience.stream,
+              watchTypingActive: () => active.stream,
+              reactionsRepository: DmReactionsRepository(
+                reactionsDao: DmReactionsDao(db),
+                conversationsDao: conversationsDao,
+                directMessagesDao: messagesDao,
+                userPubkey: _owner,
+              ),
+              syncState: DmSyncState(prefs),
+              userPubkey: _owner,
+              signer: signer,
+              verifyIsolateSpawner: () async => verifier,
+              typingPolicy: DmTypingPolicy(
+                sharesTyping: (owner) => owner == _owner && sharesTyping,
+                isOfficialAccount: officials.contains,
+                isRestricted: () => restricted,
+              ),
+            );
+            addTearDown(repo.stopListening);
+
+            final events = <int?>[];
+            final subscription = repo
+                .watchTypingSignals(peerPubkey: _peer)
+                .listen(events.add);
+            addTearDown(subscription.cancel);
+            await waitFor(() => typingReqs.isNotEmpty);
+            final at = _now() - 5;
+            typingReqs.last.controller.add(await _wrap(createdAt: at));
+            await waitFor(() => events.contains(at));
+            expect(typingReqs.single.cancelled, isFalse);
+
+            // Synchronous transition (as on desktop `hidden`, before frames
+            // stop): the relay subscription cancels before any async pump.
+            active.add(false);
+            expect(typingReqs.single.cancelled, isTrue);
+            await waitFor(() => events.last == null);
+            expect(events, equals([at, null]));
+
+            // Returning to active opens a fresh REQ.
+            active.add(true);
+            await waitFor(() => typingReqs.length == 2);
+            expect(typingReqs.last.cancelled, isFalse);
+          },
+        );
 
         test('a refused REQ is logged, not passed to the chat', () async {
           await LogCaptureService().clearAllLogs();
@@ -797,6 +869,7 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           final received = <int>[];
           final subscription = repository()
               .watchTypingSignals(peerPubkey: _peer)
+              .whereType<int>()
               .listen(received.add, onError: errors.add);
           addTearDown(subscription.cancel);
           await waitFor(() => typingReqs.isNotEmpty);
@@ -837,10 +910,12 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           final fromCarol = <int>[];
           final peerWindow = repo
               .watchTypingSignals(peerPubkey: _peer)
+              .whereType<int>()
               .listen(fromPeer.add);
           addTearDown(peerWindow.cancel);
           final carolWindow = repo
               .watchTypingSignals(peerPubkey: _carol)
+              .whereType<int>()
               .listen(fromCarol.add);
           addTearDown(carolWindow.cancel);
           await waitFor(() => typingReqs.isNotEmpty);
@@ -935,6 +1010,7 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
         final received = <int>[];
         final subscription = (receiver ?? newReceiver())
             .watch(peerPubkey: _peer)
+            .whereType<int>()
             .listen(received.add);
         addTearDown(subscription.cancel);
         await pumpEventQueue();
@@ -970,7 +1046,10 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
       Future<(Event, List<int>)> showThenReopenAfter(int later) async {
         final receiver = newReceiver();
         final first = <int>[];
-        final firstListen = receiver.watch(peerPubkey: _peer).listen(first.add);
+        final firstListen = receiver
+            .watch(peerPubkey: _peer)
+            .whereType<int>()
+            .listen(first.add);
         await pumpEventQueue();
         final wrap = await deliverShown(first, now - 5);
         await firstListen.cancel();
@@ -1063,6 +1142,70 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
         );
 
         expect(signer.timesOpened(wrap), equals(2));
+      });
+
+      test(
+        'caps the decrypt budget at dmTypingDecryptBurst after long idle time',
+        () async {
+          final received = await listen();
+          // Advance far enough that uncapped refill would earn > burst tokens.
+          now += 600;
+          final base = now - 20;
+          for (var i = 0; i < dmTypingDecryptBurst; i++) {
+            await deliverShown(received, base + i);
+          }
+          final overBurst = await _wrap(createdAt: base + 10);
+          await deliver(overBurst);
+          expect(signer.timesOpened(overBurst), equals(0));
+        },
+      );
+
+      test('keeps signal memory isolated per peer', () async {
+        final receiver = DmTypingReceiver(
+          nostrClient: client,
+          policy: DmTypingPolicy(
+            sharesTyping: (_) => true,
+            isOfficialAccount: (_) => false,
+            isRestricted: () => false,
+          ),
+          watchSession: () => Stream.value((owner: _owner, signer: signer)),
+          watchHasSent: (_, _) => Stream.value(true),
+          watchAudience: (_) =>
+              Stream.value(_audience(followed: {_peer, _carol})),
+          inboxRelays: () async => null,
+          verifyPart: () async => null,
+          nowSeconds: () => now,
+        );
+        final fromPeer = <int>[];
+        final fromCarol = <int>[];
+        final subPeer = receiver
+            .watch(peerPubkey: _peer)
+            .whereType<int>()
+            .listen(fromPeer.add);
+        final subCarol = receiver
+            .watch(peerPubkey: _carol)
+            .whereType<int>()
+            .listen(fromCarol.add);
+        addTearDown(subPeer.cancel);
+        addTearDown(subCarol.cancel);
+        await pumpEventQueue();
+
+        final peerAt = now - 5;
+        wraps.add(await _wrap(createdAt: peerAt));
+        await pumpUntil(
+          () => fromPeer.contains(peerAt),
+          'peer signal was never shown',
+        );
+
+        // Carol sends a signal with an older created_at than peer's: must still
+        // be accepted because memory is per peer.
+        final carolAt = peerAt - 10;
+        wraps.add(await _wrap(createdAt: carolAt, sealSecret: _carolSecret));
+        await pumpUntil(
+          () => fromCarol.contains(carolAt),
+          'carol signal was never shown',
+        );
+        expect(fromCarol, equals([carolAt]));
       });
 
       // A peer whose clock runs ahead dates signals in this device's future,
