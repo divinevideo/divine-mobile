@@ -19100,6 +19100,68 @@ void main() {
       );
 
       test(
+        'the popular fallback leaves out authors blocked since its cached page '
+        'was read',
+        () async {
+          final blockedVideo = _createVideoStats(
+            id: 'blocked-video',
+            pubkey: 'blocked-pubkey',
+            dTag: 'blocked-dtag',
+            videoUrl: 'https://example.com/blocked.mp4',
+          );
+          final otherVideo = _createVideoStats(
+            id: 'other-video',
+            pubkey: 'other-pubkey',
+            dTag: 'other-dtag',
+            videoUrl: 'https://example.com/other.mp4',
+          );
+          when(
+            () => mockFunnelcakeClient.getRecommendations(
+              seed: any(named: 'seed'),
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              fallback: any(named: 'fallback'),
+              category: any(named: 'category'),
+              preferredLanguages: any(named: 'preferredLanguages'),
+              viewerCountry: any(named: 'viewerCountry'),
+            ),
+          ).thenThrow(const FunnelcakeException('recommendations failed'));
+          when(
+            () => mockFunnelcakeClient.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((_) async => [blockedVideo, otherVideo]);
+          final blocked = <String>{};
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            blockFilter: blocked.contains,
+          );
+
+          final first = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+          blocked.add('blocked-pubkey');
+          final again = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+
+          expect(
+            first.videos.map((v) => v.id),
+            equals(['blocked-video', 'other-video']),
+          );
+          expect(again.videos.map((v) => v.id), equals(['other-video']));
+          verify(
+            () => mockFunnelcakeClient.getWatchingVideos(limit: 10),
+          ).called(1);
+        },
+      );
+
+      test(
         'falls back to popular videos when recommendations throw on first page',
         () async {
           final popular = _createVideoStats(

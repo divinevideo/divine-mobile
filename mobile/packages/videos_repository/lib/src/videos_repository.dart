@@ -5260,9 +5260,11 @@ class VideosRepository {
           : pageUntil - 1;
       nextUntil = candidateNextUntil > 0 ? candidateNextUntil : null;
 
+      // A first page can come from the session's cache, read before the
+      // viewer blocked someone or a video was deleted.
       _appendUniqueVideos(
         collected,
-        _withoutSeenVideos(popular),
+        _withoutSeenVideos(_withoutHiddenVideos(popular)),
         seenVideoKeys: seenVideoKeys,
       );
 
@@ -5491,16 +5493,19 @@ class VideosRepository {
   /// read earlier is filtered again before it is shown. Deletions are left
   /// out here too because not every caller drops them itself.
   HomeFeedResult _withoutHiddenVideosInResult(HomeFeedResult result) {
-    final visible = [
-      for (final video in result.videos)
-        if (!(_blockFilter?.call(video.pubkey) ?? false) &&
-            !(_deletedFilter?.call(video) ?? false))
-          video,
-    ];
+    final visible = _withoutHiddenVideos(result.videos);
     return visible.length == result.videos.length
         ? result
         : result.withVideos(visible);
   }
+
+  /// [videos] without those by blocked authors and those known deleted.
+  List<VideoEvent> _withoutHiddenVideos(List<VideoEvent> videos) => [
+    for (final video in videos)
+      if (!(_blockFilter?.call(video.pubkey) ?? false) &&
+          !(_deletedFilter?.call(video) ?? false))
+        video,
+  ];
 
   /// Fetches personalized video recommendations.
   ///
