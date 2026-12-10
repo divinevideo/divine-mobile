@@ -30,6 +30,7 @@ import 'package:openvine/screens/safety_settings_screen.dart';
 import 'package:openvine/services/nsfw_content_filter.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/takeover_close_button.dart';
 import 'package:openvine/widgets/tv_static_message_screen.dart';
@@ -457,8 +458,9 @@ enum _HiddenReason {
 /// Explains that a content filter, not a missing video, is why nothing
 /// played. For a filter the viewer chose, offers both ways out: change the
 /// setting, or override it for this one video. The age gate offers age
-/// verification instead, and a protected minor or a category Divine always
-/// filters gets no way past.
+/// verification instead, or names the website where the storefront keeps that
+/// setting there. A protected minor or a category Divine always filters gets
+/// no way past.
 class _HiddenBySettingsScreen extends StatelessWidget {
   const _HiddenBySettingsScreen({
     required this.video,
@@ -501,21 +503,25 @@ class _HiddenBySettingsScreen extends StatelessWidget {
           l10n.videoDetailHiddenByProvenanceFilterBody,
         _HiddenReason.otherContentFilter =>
           l10n.videoDetailHiddenByContentFilterBody,
-        _HiddenReason.ageVerificationRequired => l10n.videoErrorVerifyAgeBody,
+        _HiddenReason.ageVerificationRequired =>
+          usesWebOnlyNsfwControls
+              ? l10n.videoErrorAgeRestrictedWebOnlyBody
+              : l10n.videoErrorVerifyAgeBody,
         _HiddenReason.protectedMinor => l10n.videoErrorAdultContentLocked,
         _HiddenReason.alwaysFiltered => l10n.videoErrorUnavailableBody,
       },
       actionLabel: switch (reason) {
         _ when overridable => l10n.videoDetailHiddenShowAnyway,
-        // Age verification lives in Safety settings.
-        _HiddenReason.ageVerificationRequired => l10n.videoErrorVerifyAgeButton,
+        // Age verification lives in Safety settings, except where the
+        // storefront keeps it on the website.
+        _HiddenReason.ageVerificationRequired when !usesWebOnlyNsfwControls =>
+          l10n.videoErrorVerifyAgeButton,
         _ => null,
       },
       onAction: switch (reason) {
         _ when overridable => onShowAnyway,
-        _HiddenReason.ageVerificationRequired => () => context.push(
-          SafetySettingsScreen.path,
-        ),
+        _HiddenReason.ageVerificationRequired when !usesWebOnlyNsfwControls =>
+          () => context.push(SafetySettingsScreen.path),
         _ => null,
       },
       onClose: onClose,

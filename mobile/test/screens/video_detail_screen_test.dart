@@ -22,6 +22,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
+import 'package:openvine/screens/safety_settings_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
@@ -34,6 +35,7 @@ import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/synced_viewer.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 import '../test_data/video_test_data.dart';
@@ -637,6 +639,23 @@ void main() {
         await contentFilters.initialize();
       }
 
+      // Apple builds take the verification from the account's synced settings.
+      Future<SyncedViewer> setUpSyncedViewer({
+        bool protectedMinor = false,
+      }) async {
+        final viewer = await createSyncedViewer(
+          pubkey: testPubkeyFromSeed(7),
+          protectedMinor: protectedMinor,
+        );
+        contentFilters = viewer.filters;
+        return viewer;
+      }
+
+      const applePlatforms = TargetPlatformVariant({
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+      });
+
       VideoEvent labeledVideo({
         List<String> contentWarningLabels = const [],
         List<String> moderationLabels = const [],
@@ -726,6 +745,65 @@ void main() {
         });
       }
 
+      testWidgets('Verify age opens Safety settings', (tester) async {
+        await setUpViewer();
+        when(
+          () => mockVideoEventService.isHiddenByHostingPreference(any()),
+        ).thenReturn(false);
+        when(
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          ),
+        ).thenAnswer(
+          (_) async => VideoRouteHiddenByFilter(
+            labeledVideo(contentWarningLabels: const ['nudity']),
+          ),
+        );
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => const VideoDetailScreen(videoId: 'labeled'),
+            ),
+            GoRoute(
+              path: SafetySettingsScreen.path,
+              builder: (_, _) =>
+                  const Scaffold(body: Text('safety settings route')),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          testProviderScope(
+            mockNostrService: mockNostrClient,
+            mockFollowRepository: mockFollowRepository,
+            additionalOverrides: [
+              videoEventServiceProvider.overrideWithValue(
+                mockVideoEventService,
+              ),
+              contentBlocklistRepositoryProvider.overrideWithValue(
+                mockBlocklistRepository,
+              ),
+              videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+              contentFilterServiceProvider.overrideWithValue(contentFilters),
+            ],
+            child: MaterialApp.router(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.text(l10n.videoErrorVerifyAgeButton));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.text('safety settings route'), findsOneWidget);
+      });
+
       testWidgets('the age gate wins over a hosting filter on the same '
           'video', (tester) async {
         await setUpViewer();
@@ -753,7 +831,11 @@ void main() {
         expect(find.text(l10n.videoErrorVerifyAgeButton), findsOneWidget);
 
         expect(await ageVerification.setAdultContentVerified(true), isTrue);
-        await contentFilters.unlockAdultCategories();
+        // The service's provider reports a verification this way; no
+        // preference changes with it.
+        ProviderScope.containerOf(
+          tester.element(find.byType(VideoDetailScreen)),
+        ).read(adultContentVerificationVersionProvider.notifier).increment();
         await tester.pump();
 
         // Nudity stays hidden until the adult opts in, so the notice now
@@ -808,6 +890,98 @@ void main() {
           expectNoOverride();
         });
       }
+
+      for (final label in const ['nudity', 'sexual']) {
+        testWidgets(
+          'on Apple platforms an unverified viewer is pointed to the website '
+          'for a $label label',
+          (tester) async {
+            await tester.runAsync(setUpSyncedViewer);
+
+            await openHidden(
+              tester,
+              labeledVideo(contentWarningLabels: [label]),
+            );
+
+            expect(find.text(l10n.videoErrorAgeRestricted), findsOneWidget);
+            expect(
+              find.text(l10n.videoErrorAgeRestrictedWebOnlyBody),
+              findsOneWidget,
+            );
+            expect(find.text(l10n.videoErrorVerifyAgeButton), findsNothing);
+            expectNoOverride();
+
+            tester
+                .element(find.text(l10n.videoErrorAgeRestricted))
+                .read<VideoDetailCubit>()
+                .showHiddenVideoAnyway();
+            await tester.pump();
+
+            expect(
+              find.byKey(const Key('video-feed-placeholder')),
+              findsNothing,
+            );
+          },
+          variant: applePlatforms,
+        );
+      }
+
+      testWidgets(
+        'on Apple platforms a protected minor is not pointed to the website, '
+        'even with a synced verification',
+        (tester) async {
+          await tester.runAsync(() async {
+            final viewer = await setUpSyncedViewer(protectedMinor: true);
+            await viewer.receive({'adult_content_verified': true});
+          });
+
+          await openHidden(
+            tester,
+            labeledVideo(contentWarningLabels: const ['nudity']),
+          );
+
+          expect(find.text(l10n.videoErrorAdultContentLocked), findsOneWidget);
+          expect(
+            find.text(l10n.videoErrorAgeRestrictedWebOnlyBody),
+            findsNothing,
+          );
+          expect(find.text(l10n.videoErrorVerifyAgeButton), findsNothing);
+          expectNoOverride();
+        },
+        variant: applePlatforms,
+      );
+
+      testWidgets(
+        'on Apple platforms an adult verified on the website can show what '
+        'they hide',
+        (tester) async {
+          await tester.runAsync(() async {
+            final viewer = await setUpSyncedViewer();
+            await viewer.receive({
+              'adult_content_verified': true,
+              'content_filter/nudity': 'hide',
+            });
+          });
+
+          await openHidden(
+            tester,
+            labeledVideo(contentWarningLabels: const ['nudity']),
+          );
+
+          expect(
+            find.text(l10n.videoDetailHiddenByContentFilterBody),
+            findsOneWidget,
+          );
+          await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+          await tester.pump();
+
+          expect(
+            find.byKey(const Key('video-feed-placeholder')),
+            findsOneWidget,
+          );
+        },
+        variant: applePlatforms,
+      );
 
       testWidgets('a hosting filter alone keeps the override', (tester) async {
         await setUpViewer();

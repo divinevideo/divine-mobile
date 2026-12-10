@@ -172,6 +172,38 @@ void main() {
       expect(revokedCount, greaterThanOrEqualTo(1));
     });
 
+    test('an unverified choice to show drug use does not take effect once the '
+        'website verifies the viewer', () async {
+      final ageService = AgeVerificationService(
+        preferences: preferences,
+        accountPreferences: store,
+        currentPubkeyHex: () => currentPubkey,
+      );
+      final filterService = ContentFilterService(
+        ageVerificationService: ageService,
+        accountPreferences: store,
+      );
+      addTearDown(() {
+        filterService.dispose();
+        ageService.dispose();
+      });
+      await ageService.initialize();
+      await filterService.initialize();
+
+      await filterService.setPreference(
+        ContentLabel.drugs,
+        ContentFilterPreference.show,
+      );
+      await repository.setValues({'adult_content_verified': true});
+      await pumpEventQueue();
+
+      expect(ageService.isAdultContentVerified, isTrue);
+      expect(
+        filterService.getPreference(ContentLabel.drugs),
+        ContentFilterPreference.hide,
+      );
+    });
+
     test('identifies canonical, aliased, and fallback NSFW labels', () {
       expect(hasNsfwLabels(const ['nudity']), isTrue);
       expect(hasNsfwLabels(const ['sexual']), isTrue);
