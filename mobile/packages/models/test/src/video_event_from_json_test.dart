@@ -194,6 +194,28 @@ void main() {
       expect(restored.rawTags, equals({'platform': 'vine', 'views': '42'}));
     });
 
+    test('restores bare and blank NIP-36 warnings from legacy snapshots', () {
+      for (final reason in ['', '  ']) {
+        final json = _fullVideo().toJson()
+          ..['rawTags'] = {'content-warning': reason}
+          ..['contentWarningLabels'] = [
+            'flashing-lights',
+            if (reason.isNotEmpty) reason,
+          ];
+
+        final restored = VideoEvent.fromJson(json);
+
+        expect(
+          restored.contentWarningLabels,
+          equals(['flashing-lights', 'content-warning']),
+        );
+        expect(
+          VideoEvent.fromJson(restored.toJson()).contentWarningLabels,
+          equals(restored.contentWarningLabels),
+        );
+      }
+    });
+
     test('restores nested inspiredByVideo and proofSummary', () {
       final restored = VideoEvent.fromJson(_fullVideo().toJson());
 
