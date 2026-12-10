@@ -55,6 +55,7 @@ from release_train.providers import (
     apple_token,
     play_token,
     request_json,
+    validate_artifact_url,
     verify_bundle,
 )
 from release_train.android_distribution import (
@@ -1975,36 +1976,8 @@ class Runtime:
         )
 
     def download(self, url, path, *, authenticated=True):
-        parsed = urllib.parse.urlsplit(url)
-        host = (parsed.hostname or "").lower()
-        if authenticated:
-            if (
-                parsed.scheme != "https"
-                or host not in {"api.codemagic.io", "codemagic.io"}
-                or not parsed.path.startswith("/artifacts/")
-                or parsed.username
-                or parsed.password
-                or parsed.port not in {None, 443}
-            ):
-                raise ProviderError("Unexpected authenticated artifact origin")
-            headers = {"x-auth-token": self.env["CODEMAGIC_API_TOKEN"]}
-        else:
-            allowed_host = (
-                host in {"api.codemagic.io", "codemagic.io", "storage.googleapis.com"}
-                or host.endswith(".codemagic.io")
-                or host.endswith(".storage.googleapis.com")
-            )
-            if (
-                parsed.scheme != "https"
-                or not allowed_host
-                or parsed.username
-                or parsed.password
-                or parsed.port not in {None, 443}
-            ):
-                raise ProviderError(
-                    f"Unexpected signed artifact origin ({host or '<missing>'})"
-                )
-            headers = {}
+        validate_artifact_url(url, authenticated=authenticated)
+        headers = {"x-auth-token": self.env["CODEMAGIC_API_TOKEN"]} if authenticated else {}
         req = urllib.request.Request(url, headers=headers)
         try:
             with (

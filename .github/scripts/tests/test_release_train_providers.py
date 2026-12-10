@@ -169,15 +169,13 @@ class ArtifactRedirectTest(unittest.TestCase):
             request, None, 302, "", {}, "https://storage.googleapis.com/signed-artifact"
         )
         self.assertFalse(redirected.headers)
-        with self.assertRaises(ProviderError):
-            ArtifactRedirect().redirect_request(
-                request,
-                None,
-                302,
-                "",
-                {},
-                "http://storage.googleapis.com/signed-artifact",
-            )
+        for url in (
+            "http://storage.googleapis.com/signed-artifact",
+            "https://unexpected.example/signed-artifact",
+            "https://storage.googleapis.com:8443/signed-artifact",
+        ):
+            with self.subTest(url=url), self.assertRaises(ProviderError):
+                ArtifactRedirect().redirect_request(request, None, 302, "", {}, url)
 
 
 if __name__ == "__main__":

@@ -46,11 +46,38 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def validate_artifact_url(url, *, authenticated=False):
+    error = (
+        "Unexpected authenticated artifact origin" if authenticated
+        else "Unexpected signed artifact origin"
+    )
+    if not isinstance(url, str):
+        raise ProviderError(error)
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        port = parsed.port
+    except ValueError:
+        raise ProviderError(error) from None
+    host = parsed.hostname or ""
+    if (
+        parsed.scheme != "https"
+        or parsed.username is not None
+        or parsed.password is not None
+        or port not in {None, 443}
+    ):
+        raise ProviderError(error)
+    if authenticated:
+        if host not in {"api.codemagic.io", "codemagic.io"} or not parsed.path.startswith("/artifacts/"):
+            raise ProviderError(error)
+    elif host not in {"codemagic.io", "storage.googleapis.com"} and not host.endswith(
+        (".codemagic.io", ".storage.googleapis.com")
+    ):
+        raise ProviderError(error)
+
+
 class ArtifactRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        parsed = urllib.parse.urlsplit(newurl)
-        if parsed.scheme != "https" or parsed.username or parsed.password:
-            raise ProviderError("Refusing insecure retained artifact redirect")
+        validate_artifact_url(newurl)
         # A signed storage URL may be returned by the authenticated provider.
         # No provider credentials accompany that redirect, including same-origin.
         return urllib.request.Request(newurl, method="GET")

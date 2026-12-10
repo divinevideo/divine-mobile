@@ -9,7 +9,6 @@ import re
 import sys
 import tempfile
 import time
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -18,7 +17,7 @@ from release_train.android_distribution import (
     APK_NAMES, APPROVAL_GATES, manifest_digest, receipt_matches, trusted_arm64,
     validate_downloads)
 from release_train.ledger import GhLedgerStore, LedgerError
-from release_train.providers import ArtifactRedirect, ProviderError, request_json
+from release_train.providers import ArtifactRedirect, ProviderError, request_json, validate_artifact_url
 
 PROOF = Path("build/distribution/github.json")
 SIGNED_PROOF = Path("build/distribution/zapstore-succeeded")
@@ -45,23 +44,9 @@ def load_manifest(env, ledger):
     return build, record, notes
 
 
-def _allowed_artifact_host(host):
-    return (
-        host in {"api.codemagic.io", "codemagic.io", "storage.googleapis.com"}
-        or host.endswith(".codemagic.io")
-        or host.endswith(".storage.googleapis.com")
-    )
-
-
 def artifact_url(artifact):
-    raw_url = artifact.get("short_lived_download_url")
-    url = raw_url if isinstance(raw_url, str) else ""
-    parsed = urllib.parse.urlsplit(url)
-    host = (parsed.hostname or "").lower()
-    if (parsed.scheme != "https" or not _allowed_artifact_host(host)
-            or parsed.username or parsed.password or parsed.port not in {None, 443}):
-        label = host or "<missing>"
-        raise ProviderError(f"Unexpected original APK download origin ({label})")
+    url = artifact.get("short_lived_download_url")
+    validate_artifact_url(url)
     return url
 
 

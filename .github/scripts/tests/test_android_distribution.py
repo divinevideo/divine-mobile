@@ -1141,16 +1141,17 @@ class ArtifactDownloadHostAndPlayDecouplingTest(unittest.TestCase):
                 artifact = {"name": "app.apk", "short_lived_download_url": url}
                 self.assertEqual(publisher.artifact_url(artifact), url)
 
-        for url, bad_host in [
-            ("http://storage.googleapis.com/app.apk", "storage.googleapis.com"),
-            ("https://evil-codemagic.io/app.apk", "evil-codemagic.io"),
-            ("https://other.invalid/app.apk", "other.invalid"),
-            ("https://user@storage.googleapis.com/app.apk", "storage.googleapis.com"),
-            ("https://storage.googleapis.com:8443/app.apk", "storage.googleapis.com"),
+        for url in [
+            "http://storage.googleapis.com/app.apk",
+            "https://evil-codemagic.io/app.apk",
+            "https://other.invalid/app.apk",
+            "https://user@storage.googleapis.com/app.apk",
+            "https://storage.googleapis.com:8443/app.apk",
+            "https://storage.googleapis.com:invalid/app.apk",
         ]:
             with self.subTest(rejected=url):
                 artifact = {"name": "app.apk", "short_lived_download_url": url}
-                with self.assertRaisesRegex(ProviderError, re.escape(bad_host)):
+                with self.assertRaisesRegex(ProviderError, "Unexpected signed artifact origin"):
                     publisher.artifact_url(artifact)
 
     def test_safe_error_summary_preserves_reason_and_redacts_urls(self):
