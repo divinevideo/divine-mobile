@@ -2260,9 +2260,10 @@ class VideosRepository {
   ///
   /// The page can be empty while more videos follow, when every video the
   /// source returned was left out here, for example by someone the viewer
-  /// blocked. `sourceOldest` is the oldest timestamp among the videos the
-  /// source returned, before any were left out, so a walk can go on past
-  /// such a page. It is null only when the source returned none.
+  /// blocked. `sourceOldest` is the oldest event `created_at` among the
+  /// videos the source returned, before any were left out, the clock the
+  /// source pages by, so a walk can go on past such a page. It is null only
+  /// when the source returned none.
   Future<({List<VideoEvent> videos, int? sourceOldest})> _legacyPopularPage({
     required int limit,
     required int? until,
@@ -2272,6 +2273,8 @@ class VideosRepository {
     if (!skipCache && until == null) {
       final cached = _inMemoryFeedCache?.get(_popularCacheKey);
       if (cached != null) {
+        // Only a first page is cached, and the walk after it starts at the
+        // catalog head, so this timestamp only says the page wasn't empty.
         return (
           videos: cached.videos,
           sourceOldest: _oldest(cached.videos.map((video) => video.createdAt)),
@@ -2309,11 +2312,10 @@ class VideosRepository {
         // Preserve API order.
         return page(
           _transformVideoStats(videoStats, sortByCreatedAt: false),
-          // The clock VideoStats.toVideoEvent gives VideoEvent.createdAt.
+          // The event's created_at, which Funnelcake's `before` compares, not
+          // the publish date: a classic Vine's is years older.
           videoStats.map(
-            (stats) =>
-                stats.publishedAt ??
-                stats.createdAt.millisecondsSinceEpoch ~/ 1000,
+            (stats) => stats.createdAt.millisecondsSinceEpoch ~/ 1000,
           ),
         );
       } on FunnelcakeException {

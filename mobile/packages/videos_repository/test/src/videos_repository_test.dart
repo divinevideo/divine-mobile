@@ -17598,6 +17598,61 @@ void main() {
           expect(next.hasMore, isTrue);
         });
 
+        test('reads on past an all-blocked later page by its event time, not '
+            'its publish date', () async {
+          final firstVideo = _createVideoStats(
+            id: 'first-video',
+            pubkey: 'first-pubkey',
+            dTag: 'first-dtag',
+            videoUrl: 'https://example.com/first.mp4',
+            createdAt: 1700000600,
+          );
+          // A classic Vine: published years before its event was created.
+          final blockedClassic = _createVideoStats(
+            id: 'blocked-classic',
+            pubkey: 'blocked-pubkey',
+            dTag: 'blocked-classic-dtag',
+            videoUrl: 'https://example.com/blocked-classic.mp4',
+            createdAt: 1700000500,
+            eventCreatedAt: 1700000500,
+            publishedAt: 1400000000,
+          );
+          final befores = <int?>[];
+          when(
+            () => mockFunnelcakeClient.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((invocation) async {
+            final before = invocation.namedArguments[#before] as int?;
+            befores.add(before);
+            if (before == null) return [firstVideo];
+            // Funnelcake bounds `before` on the event's created_at.
+            if (before > 1700000500) return [blockedClassic];
+            if (before > 1600000000) return [otherVideo];
+            return [];
+          });
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            blockFilter: {'blocked-pubkey'}.contains,
+            seenVideoLookup: noneSeen,
+          );
+
+          final first = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+          final next = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+            cursor: first.paginationCursor,
+          );
+
+          expect(next.videos.map((v) => v.id), equals(['other-video']));
+          expect(befores.last, equals(1700000500));
+        });
+
         test(
           'reads on past an all-blocked page from a relay without search',
           () async {
