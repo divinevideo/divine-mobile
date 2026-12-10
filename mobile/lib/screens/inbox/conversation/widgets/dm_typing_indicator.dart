@@ -9,6 +9,7 @@ import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_typing_bloc.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 
@@ -16,11 +17,11 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 /// show.
 ///
 /// It builds a [ConversationTypingBloc] only for a one-to-one that is not a
-/// note to yourself, while someone is signed in, shares typing and has typing
-/// indicators at all ([dmTypingAvailableProvider]). Each of those is watched
-/// here and keys the provider, so a change closes the bloc's signal read and
-/// starts a fresh one: the repository re-reads them only when the
-/// conversation or session changes.
+/// note to yourself, while the app is in the foreground, no page covers the
+/// chat, and someone is signed in, shares typing and has typing indicators at
+/// all ([dmTypingAvailableProvider]). Each of those is watched here, so a
+/// change closes the bloc's signal read and starts a fresh one: the
+/// repository re-reads them only when the conversation or session changes.
 class DmTypingIndicatorSlot extends ConsumerWidget {
   /// Creates the slot for [conversationId] with [participantPubkeys], the
   /// conversation's members other than the viewer.
@@ -38,7 +39,11 @@ class DmTypingIndicatorSlot extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (participantPubkeys.length != 1 || _coveredByPage(context)) {
+    // A backgrounded chat is covered by no route, so its read would keep
+    // opening wraps. The gate returns early, so it needs no place in the key.
+    if (participantPubkeys.length != 1 ||
+        !ref.watch(appForegroundProvider) ||
+        _coveredByPage(context)) {
       return const SizedBox.shrink();
     }
     final peerPubkey = participantPubkeys.single;
@@ -75,8 +80,8 @@ class DmTypingIndicatorSlot extends ConsumerWidget {
   }
 
   // Sheets and dialogs must not close the read: the overlay mutes this route's
-  // tickers only under an opaque page. The route must also not be current,
-  // since AppLifecycleHandler mutes every ticker while the app is inactive.
+  // tickers only under an opaque page. The route must also not be current, so
+  // a ticker mute alone does not close it; leaving the foreground does, above.
   static bool _coveredByPage(BuildContext context) =>
       ModalRoute.isCurrentOf(context) == false &&
       !TickerMode.valuesOf(context).enabled;

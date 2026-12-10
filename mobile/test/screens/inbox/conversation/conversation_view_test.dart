@@ -39,6 +39,7 @@ import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/collaborator_invite.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/outgoing_video_dm.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/follow_relationship_provider.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
@@ -7975,9 +7976,34 @@ void main() {
         },
       );
 
-      // AppLifecycleHandler mutes every ticker while the app is inactive, as
-      // it is under the notification shade.
-      testWidgets('keeps the typing read while the app mutes every ticker', (
+      // A backgrounded chat is covered by no route, so without this gate its
+      // read would keep opening wraps, each a signer request for Keycast.
+      testWidgets(
+        'releases the typing read while the app is not in the foreground',
+        (tester) async {
+          await pumpOneToOne(tester);
+          expect(signals.hasListener, isTrue);
+          final foreground = containerOf(
+            tester,
+          ).read(appForegroundProvider.notifier);
+
+          foreground.setForeground(false);
+          await tester.pump();
+          expect(typingProvider, findsNothing);
+          expect(signals.hasListener, isFalse);
+
+          foreground.setForeground(true);
+          await tester.pump();
+          expect(typingProvider, findsOneWidget);
+          expect(signals.hasListener, isTrue);
+          verifySignalsRead(2);
+        },
+      );
+
+      // The app leaving the foreground closes the read through the gate
+      // above; a ticker mute alone, with the chat current and the app in the
+      // foreground, is not a covering page.
+      testWidgets('keeps the typing read under a ticker mute alone', (
         tester,
       ) async {
         await tester.pumpWidget(const SizedBox());

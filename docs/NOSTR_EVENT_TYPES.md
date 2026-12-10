@@ -369,7 +369,9 @@ their own part of one split-screen video
   Amber, a NIP-46 bunker or NIP-07, and typing is on. The subscription closes
   when any of these stops holding or the chat closes. It also closes while
   another page covers the chat and reopens when that page is popped; it stays
-  open under sheets and dialogs opened from the chat
+  open under sheets and dialogs opened from the chat. It closes while the app
+  is not in the foreground (on a phone that includes inactive, as under the
+  notification shade) and reopens when the app returns
 - The subscription's id and filter name only the account, never the peer. Open
   chats share one subscription that closes with the last of them
 - The filter has no `since` because relays apply it to the wrap's
