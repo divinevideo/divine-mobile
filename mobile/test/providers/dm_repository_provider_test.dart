@@ -588,86 +588,102 @@ void main() {
       (AuthenticationSource.bunker, false),
       (AuthenticationSource.nip07, false),
     ]) {
-      group('an account signed in with ${source.name} that shares typing', () {
-        late _FollowListHarness following;
-        late ProviderContainer container;
-        late List<String> typingRequests;
+      final account =
+          'an account signed in with ${source.name} that shares '
+          'typing';
 
-        setUp(() async {
-          following = await arrangeTypingChat(source: source);
-          typingRequests = <String>[];
-          when(
-            () => mockNostrClient.subscribe(
-              any(that: readsTypingSignals()),
-              subscriptionId: any(named: 'subscriptionId'),
-              tempRelays: any(named: 'tempRelays'),
-            ),
-          ).thenAnswer((invocation) {
-            typingRequests.add(
-              invocation.namedArguments[#subscriptionId] as String,
-            );
-            return StreamController<Event>().stream;
-          });
-          await prefs.setBool(
-            DmTypingPreferenceService.storageKey(testPubkey),
-            true,
+      /// Builds the container for that account, recording the typing REQs it
+      /// opens. A helper, not a nested group: under a group, this file's
+      /// shared setUp stubs would count as inherited (#8399).
+      Future<
+        ({
+          ProviderContainer container,
+          List<String> typingRequests,
+          _FollowListHarness following,
+        })
+      >
+      arrangeSharingAccount() async {
+        final following = await arrangeTypingChat(source: source);
+        final typingRequests = <String>[];
+        when(
+          () => mockNostrClient.subscribe(
+            any(that: readsTypingSignals()),
+            subscriptionId: any(named: 'subscriptionId'),
+            tempRelays: any(named: 'tempRelays'),
+          ),
+        ).thenAnswer((invocation) {
+          typingRequests.add(
+            invocation.namedArguments[#subscriptionId] as String,
           );
-          container = createContainer(
-            readiness: NostrSessionReadiness.nostrReady(
-              pubkey: testPubkey,
-              client: mockNostrClient,
-            ),
-            followRepository: following.follows,
-            extraOverrides: [
-              isDmRestrictedProvider.overrideWithValue(false),
-              dmSendPolicyProvider.overrideWithValue(
-                (_) async => DmSendPolicyDecision.allowed,
-              ),
-            ],
-          );
-          addTearDown(container.dispose);
+          return StreamController<Event>().stream;
         });
+        await prefs.setBool(
+          DmTypingPreferenceService.storageKey(testPubkey),
+          true,
+        );
+        final container = createContainer(
+          readiness: NostrSessionReadiness.nostrReady(
+            pubkey: testPubkey,
+            client: mockNostrClient,
+          ),
+          followRepository: following.follows,
+          extraOverrides: [
+            isDmRestrictedProvider.overrideWithValue(false),
+            dmSendPolicyProvider.overrideWithValue(
+              (_) async => DmSendPolicyDecision.allowed,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        return (
+          container: container,
+          typingRequests: typingRequests,
+          following: following,
+        );
+      }
 
-        test('${typing ? 'reads' : 'never reads'} typing signals', () async {
-          await openChat(container);
-          following.emit(const [_followedStrangerPubkey]);
-          await pumpEventQueue();
+      test('$account ${typing ? 'reads' : 'never reads'} typing '
+          'signals', () async {
+        final (:container, :typingRequests, :following) =
+            await arrangeSharingAccount();
+        await openChat(container);
+        following.emit(const [_followedStrangerPubkey]);
+        await pumpEventQueue();
 
-          expect(
-            typingRequests,
-            typing ? equals([dmTypingSubscriptionId(testPubkey)]) : isEmpty,
-          );
-        });
+        expect(
+          typingRequests,
+          typing ? equals([dmTypingSubscriptionId(testPubkey)]) : isEmpty,
+        );
+      });
 
-        test(
-          '${typing ? 'marks' : 'never marks'} a message it sends',
-          () async {
-            final repository = container.read(dmRepositoryProvider);
-            addTearDown(repository.stopListening);
-            await pumpEventQueue();
+      test('$account ${typing ? 'marks' : 'never marks'} a message it '
+          'sends', () async {
+        final (:container, typingRequests: _, following: _) =
+            await arrangeSharingAccount();
+        final repository = container.read(dmRepositoryProvider);
+        addTearDown(repository.stopListening);
+        await pumpEventQueue();
 
-            final result = await repository.enqueueSend(
-              recipientPubkey: _ordinaryPeerPubkey,
-              content: 'hello there',
-            );
-            expect(result.queuedRumorId, isNotNull);
+        final result = await repository.enqueueSend(
+          recipientPubkey: _ordinaryPeerPubkey,
+          content: 'hello there',
+        );
+        expect(result.queuedRumorId, isNotNull);
 
-            final row = (await database.outgoingDmsDao.getAllForOwner(
-              testPubkey,
-            )).single;
-            final rumor = Event.fromJson(
-              jsonDecode(row.rumorEventJson) as Map<String, dynamic>,
-            );
-            expect(
-              rumor.tags.any(
-                (tag) =>
-                    tag.length == 2 &&
-                    tag[0] == dmSignalsTagName &&
-                    tag[1] == dmSignalsTypingValue,
-              ),
-              typing,
-            );
-          },
+        final row = (await database.outgoingDmsDao.getAllForOwner(
+          testPubkey,
+        )).single;
+        final rumor = Event.fromJson(
+          jsonDecode(row.rumorEventJson) as Map<String, dynamic>,
+        );
+        expect(
+          rumor.tags.any(
+            (tag) =>
+                tag.length == 2 &&
+                tag[0] == dmSignalsTagName &&
+                tag[1] == dmSignalsTypingValue,
+          ),
+          typing,
         );
       });
     }
