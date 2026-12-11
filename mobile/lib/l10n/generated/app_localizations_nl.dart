@@ -3331,6 +3331,23 @@ class AppLocalizationsNl extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Terug naar standaard';
 
   @override
+  String get notificationSettingsDelivery => 'Bezorging';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Direct';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Elke melding, zodra het gebeurt';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Samengevat';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Minder pings: we bundelen likes en reposts en blijven \'s nachts stil';
+
+  @override
   String get notificationSettingsTypes => 'Soorten meldingen';
 
   @override

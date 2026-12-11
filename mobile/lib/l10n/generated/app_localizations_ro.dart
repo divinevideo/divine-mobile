@@ -3425,6 +3425,23 @@ class AppLocalizationsRo extends AppLocalizations {
       'Resetează la valorile implicite';
 
   @override
+  String get notificationSettingsDelivery => 'Livrare';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Imediat';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Fiecare notificare, chiar în momentul în care se întâmplă';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Rezumat';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Mai puține alerte: grupăm aprecierile și redistribuirile și tăcem noaptea';
+
+  @override
   String get notificationSettingsTypes => 'Tipuri de notificări';
 
   @override

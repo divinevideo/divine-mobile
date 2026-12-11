@@ -1146,6 +1146,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Ripristina predefiniti",
+  "notificationSettingsDelivery": "Consegna",
+  "notificationSettingsDeliveryInstant": "Istantanea",
+  "notificationSettingsDeliveryInstantSubtitle": "Ogni notifica, nel momento in cui succede",
+  "notificationSettingsDeliverySummarized": "Riassunta",
+  "notificationSettingsDeliverySummarizedSubtitle": "Meno avvisi: raggruppiamo mi piace e repost e restiamo in silenzio di notte",
   "notificationSettingsTypes": "Tipi di notifica",
   "notificationSettingsLikes": "Mi piace",
   "notificationSettingsLikesSubtitle": "Quando qualcuno mette mi piace ai tuoi video",

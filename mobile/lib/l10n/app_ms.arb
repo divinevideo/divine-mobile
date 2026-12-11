@@ -1564,6 +1564,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Tetapkan semula kepada lalai",
+  "notificationSettingsDelivery": "Penghantaran",
+  "notificationSettingsDeliveryInstant": "Serta-merta",
+  "notificationSettingsDeliveryInstantSubtitle": "Setiap pemberitahuan, sebaik sahaja ia berlaku",
+  "notificationSettingsDeliverySummarized": "Ringkasan",
+  "notificationSettingsDeliverySummarizedSubtitle": "Kurang ping: kami himpunkan sukaan dan siaran semula, dan senyap pada waktu malam",
   "notificationSettingsTypes": "Jenis Pemberitahuan",
   "notificationSettingsLikes": "Sukaan",
   "notificationSettingsLikesSubtitle": "Apabila seseorang menyukai video anda",

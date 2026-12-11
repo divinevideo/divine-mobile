@@ -1507,6 +1507,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "ወደ ነባሪዎች ዳግም አስጀምር",
+  "notificationSettingsDelivery": "አቀራረብ",
+  "notificationSettingsDeliveryInstant": "ወዲያውኑ",
+  "notificationSettingsDeliveryInstantSubtitle": "እያንዳንዱ ማሳወቂያ፣ ልክ ሲከሰት",
+  "notificationSettingsDeliverySummarized": "ማጠቃለያ",
+  "notificationSettingsDeliverySummarizedSubtitle": "ያነሱ ማሳወቂያዎች፦ መውደዶችንና ድጋሚ ልጥፎችን እናሰባስባለን፣ ማታ ጸጥ እንላለን",
   "notificationSettingsTypes": "የማሳወቂያ ዓይነቶች",
   "notificationSettingsLikes": "መውደዶች",
   "notificationSettingsLikesSubtitle": "አንድ ሰው ቪዲዮዎችዎን ሲወድ",

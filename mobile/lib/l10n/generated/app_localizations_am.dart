@@ -3246,6 +3246,23 @@ class AppLocalizationsAm extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'ወደ ነባሪዎች ዳግም አስጀምር';
 
   @override
+  String get notificationSettingsDelivery => 'አቀራረብ';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'ወዲያውኑ';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'እያንዳንዱ ማሳወቂያ፣ ልክ ሲከሰት';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'ማጠቃለያ';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'ያነሱ ማሳወቂያዎች፦ መውደዶችንና ድጋሚ ልጥፎችን እናሰባስባለን፣ ማታ ጸጥ እንላለን';
+
+  @override
   String get notificationSettingsTypes => 'የማሳወቂያ ዓይነቶች';
 
   @override

@@ -1230,6 +1230,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Възстановяване на настройките по подразбиране",
+  "notificationSettingsDelivery": "Доставяне",
+  "notificationSettingsDeliveryInstant": "Веднага",
+  "notificationSettingsDeliveryInstantSubtitle": "Всяко известие в момента, в който се случи",
+  "notificationSettingsDeliverySummarized": "Обобщено",
+  "notificationSettingsDeliverySummarizedSubtitle": "По-малко сигнали: групираме харесванията и репостовете и мълчим нощем",
   "notificationSettingsTypes": "Видове известия",
   "notificationSettingsLikes": "Харесвания",
   "notificationSettingsLikesSubtitle": "Когато някой хареса видеата ти",

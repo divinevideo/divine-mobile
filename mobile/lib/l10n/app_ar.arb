@@ -1143,6 +1143,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "إعادة الضبط الافتراضي",
+  "notificationSettingsDelivery": "طريقة التوصيل",
+  "notificationSettingsDeliveryInstant": "فوري",
+  "notificationSettingsDeliveryInstantSubtitle": "كل إشعار لحظة حدوثه",
+  "notificationSettingsDeliverySummarized": "مُلخَّص",
+  "notificationSettingsDeliverySummarizedSubtitle": "تنبيهات أقل: نجمع الإعجابات وإعادات النشر ونبقى هادئين ليلًا",
   "notificationSettingsTypes": "أنواع الإشعارات",
   "notificationSettingsLikes": "الإعجابات",
   "notificationSettingsLikesSubtitle": "عندما يعجب أحدهم بفيديوهاتك",

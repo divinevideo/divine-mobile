@@ -123,8 +123,26 @@ class NotificationSettingsView extends StatelessWidget {
                     ),
                     children: [
                       DivineSectionHeader(
-                        context.l10n.notificationSettingsTypes,
+                        SettingsSearchItem.notificationSettingsDelivery.title(
+                          context.l10n,
+                        ),
                         padding: const EdgeInsets.only(bottom: 8),
+                      ),
+                      SettingsSearchTarget(
+                        id: SettingsSearchItem
+                            .notificationSettingsDelivery
+                            .name,
+                        child: _DeliveryModePicker(
+                          summarized: prefs.summarizedDeliveryEnabled,
+                          onChanged: (summarized) => cubit.setPreference(
+                            NotificationPreference.summarizedDeliveryEnabled,
+                            summarized,
+                          ),
+                        ),
+                      ),
+                      DivineSectionHeader(
+                        context.l10n.notificationSettingsTypes,
+                        padding: const EdgeInsets.only(top: 24, bottom: 8),
                       ),
                       SettingsSearchTarget(
                         id: SettingsSearchItem.notificationSettingsLikes.name,
@@ -378,6 +396,102 @@ class _NotificationCard extends StatelessWidget {
       onChanged: onChanged,
     ),
   );
+}
+
+/// Instant or summarized push delivery, as a single-select pair of cards.
+class _DeliveryModePicker extends StatelessWidget {
+  const _DeliveryModePicker({
+    required this.summarized,
+    required this.onChanged,
+  });
+
+  /// Whether the summarized mode is the chosen one.
+  final bool summarized;
+
+  /// Called with `true` when summarized is picked, `false` for instant.
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      _DeliveryModeCard(
+        icon: DivineIconName.lightning,
+        title: context.l10n.notificationSettingsDeliveryInstant,
+        subtitle: context.l10n.notificationSettingsDeliveryInstantSubtitle,
+        isSelected: !summarized,
+        onTap: () => onChanged(false),
+      ),
+      _DeliveryModeCard(
+        icon: DivineIconName.clockCountdown,
+        title: context.l10n.notificationSettingsDeliverySummarized,
+        subtitle: context.l10n.notificationSettingsDeliverySummarizedSubtitle,
+        isSelected: summarized,
+        onTap: () => onChanged(true),
+      ),
+    ],
+  );
+}
+
+class _DeliveryModeCard extends StatelessWidget {
+  const _DeliveryModeCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final DivineIconName icon;
+  final String title;
+  final String subtitle;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    return Card(
+      color: colors.card,
+      margin: const EdgeInsets.only(bottom: 8),
+      clipBehavior: .hardEdge,
+      child: Semantics(
+        inMutuallyExclusiveGroup: true,
+        checked: isSelected,
+        child: ListTile(
+          // Same padding and type as the switch rows below, so the two
+          // sections read as one list.
+          contentPadding: const .symmetric(horizontal: 16),
+          selected: isSelected,
+          selectedTileColor: colors.surfaceContainer,
+          leading: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: VineTheme.vineGreen.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: DivineIcon(icon: icon, color: VineTheme.vineGreen),
+          ),
+          title: Text(
+            title,
+            style: VineTheme.titleMediumFont(color: colors.primaryText),
+          ),
+          subtitle: Text(
+            subtitle,
+            style: VineTheme.bodyMediumFont(color: colors.mutedText),
+          ),
+          // The tick is the only mark of the chosen card, so it uses the
+          // token that clears contrast on the selected fill in both themes.
+          trailing: isSelected
+              ? DivineIcon(
+                  icon: DivineIconName.check,
+                  color: colors.accentPositive,
+                )
+              : null,
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
 }
 
 class _ActionCard extends StatelessWidget {

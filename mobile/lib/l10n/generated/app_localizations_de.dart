@@ -3355,6 +3355,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Auf Standard zurücksetzen';
 
   @override
+  String get notificationSettingsDelivery => 'Zustellung';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Sofort';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Jede Benachrichtigung, sobald etwas passiert';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Zusammengefasst';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Weniger Pings: Wir bündeln Likes und Reposts und bleiben nachts still';
+
+  @override
   String get notificationSettingsTypes => 'Benachrichtigungstypen';
 
   @override

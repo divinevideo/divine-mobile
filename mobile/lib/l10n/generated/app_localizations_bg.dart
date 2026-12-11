@@ -3362,6 +3362,23 @@ class AppLocalizationsBg extends AppLocalizations {
       'Възстановяване на настройките по подразбиране';
 
   @override
+  String get notificationSettingsDelivery => 'Доставяне';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Веднага';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Всяко известие в момента, в който се случи';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Обобщено';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'По-малко сигнали: групираме харесванията и репостовете и мълчим нощем';
+
+  @override
   String get notificationSettingsTypes => 'Видове известия';
 
   @override

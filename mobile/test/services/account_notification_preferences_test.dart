@@ -334,6 +334,7 @@ void main() {
           expect(jsonDecode(delivered.last.content), {
             'kinds': current.toKindsList(),
             'campaignsEnabled': current.campaignsEnabled,
+            'deliveryMode': current.deliveryMode,
           });
           expect(current.likesEnabled, isFalse);
           expect(current.commentsEnabled, isFalse);

@@ -1143,6 +1143,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Reset ke bawaan",
+  "notificationSettingsDelivery": "Pengiriman",
+  "notificationSettingsDeliveryInstant": "Langsung",
+  "notificationSettingsDeliveryInstantSubtitle": "Setiap notifikasi, saat itu juga",
+  "notificationSettingsDeliverySummarized": "Ringkas",
+  "notificationSettingsDeliverySummarizedSubtitle": "Lebih sedikit ping: kami gabungkan suka dan repost, dan diam di malam hari",
   "notificationSettingsTypes": "Jenis Notifikasi",
   "notificationSettingsLikes": "Suka",
   "notificationSettingsLikesSubtitle": "Saat ada yang menyukai videomu",

@@ -5,6 +5,7 @@
 // ABOUTME: a campaign opt-in reaches the notification analytics tracker.
 
 import 'dart:async';
+import 'dart:ui' show CheckedState;
 
 import 'package:account_state_repository/account_state_repository.dart';
 import 'package:analytics/analytics.dart';
@@ -379,6 +380,75 @@ void main() {
           true,
         ),
       ).called(1);
+    });
+
+    group('delivery', () {
+      Finder deliveryCard(String title) =>
+          find.ancestor(of: find.text(title), matching: find.byType(ListTile));
+
+      CheckedState checkedState(WidgetTester tester, Finder card) =>
+          tester.getSemantics(card).flagsCollection.isChecked;
+
+      testWidgets('offers instant delivery as the chosen default', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildSubject(repo: mockRepo));
+        await tester.pumpAndSettle();
+
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(NotificationSettingsScreen)),
+        );
+        final instant = deliveryCard(l10n.notificationSettingsDeliveryInstant);
+        final summarized = deliveryCard(
+          l10n.notificationSettingsDeliverySummarized,
+        );
+
+        expect(checkedState(tester, instant), CheckedState.isTrue);
+        expect(checkedState(tester, summarized), CheckedState.isFalse);
+      });
+
+      testWidgets('picking summarized saves the summarized choice', (
+        tester,
+      ) async {
+        var stored = const NotificationPreferences();
+        when(mockPrefsService.loadPreferences).thenAnswer((_) async => stored);
+        when(
+          () => mockPrefsService.updatePreference(
+            NotificationPreference.summarizedDeliveryEnabled,
+            any(),
+          ),
+        ).thenAnswer((call) async {
+          stored = stored.copyWith(
+            summarizedDeliveryEnabled: call.positionalArguments[1] as bool,
+          );
+        });
+        await tester.pumpWidget(buildSubject(repo: mockRepo));
+        await tester.pumpAndSettle();
+
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(NotificationSettingsScreen)),
+        );
+        final summarized = deliveryCard(
+          l10n.notificationSettingsDeliverySummarized,
+        );
+        await tester.tap(summarized);
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockPrefsService.updatePreference(
+            NotificationPreference.summarizedDeliveryEnabled,
+            true,
+          ),
+        ).called(1);
+        expect(checkedState(tester, summarized), CheckedState.isTrue);
+        expect(
+          checkedState(
+            tester,
+            deliveryCard(l10n.notificationSettingsDeliveryInstant),
+          ),
+          CheckedState.isFalse,
+        );
+      });
     });
 
     testWidgets('campaign updates require an explicit opt-in', (tester) async {

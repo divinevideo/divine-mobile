@@ -1146,6 +1146,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Redefinir para o padrão",
+  "notificationSettingsDelivery": "Entrega",
+  "notificationSettingsDeliveryInstant": "Na hora",
+  "notificationSettingsDeliveryInstantSubtitle": "Cada notificação, no momento em que acontece",
+  "notificationSettingsDeliverySummarized": "Resumida",
+  "notificationSettingsDeliverySummarizedSubtitle": "Menos avisos: juntamos curtidas e reposts e ficamos em silêncio à noite",
   "notificationSettingsTypes": "Tipos de notificação",
   "notificationSettingsLikes": "Curtidas",
   "notificationSettingsLikesSubtitle": "Quando alguém curte seus vídeos",

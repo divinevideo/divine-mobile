@@ -3317,6 +3317,23 @@ class AppLocalizationsUr extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'ڈیفالٹ پر ری سیٹ کریں';
 
   @override
+  String get notificationSettingsDelivery => 'ترسیل';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'فوری';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'ہر اطلاع، جیسے ہی کچھ ہو';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'خلاصہ';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'کم اطلاعات: ہم پسندوں اور ریپوسٹس کو اکٹھا کرتے ہیں اور رات کو خاموش رہتے ہیں';
+
+  @override
   String get notificationSettingsTypes => 'اطلاعات کی اقسام';
 
   @override

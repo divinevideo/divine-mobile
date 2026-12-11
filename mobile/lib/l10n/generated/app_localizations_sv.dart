@@ -3312,6 +3312,23 @@ class AppLocalizationsSv extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Återställ till standard';
 
   @override
+  String get notificationSettingsDelivery => 'Leverans';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Direkt';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Varje avisering, i samma stund som något händer';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Sammanfattat';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Färre pling: vi samlar gillamarkeringar och återpubliceringar och håller tyst på natten';
+
+  @override
   String get notificationSettingsTypes => 'Aviseringstyper';
 
   @override

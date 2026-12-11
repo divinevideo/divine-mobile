@@ -1871,6 +1871,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "డిఫాల్ట్‌లకు రీసెట్ చేయండి",
+  "notificationSettingsDelivery": "డెలివరీ",
+  "notificationSettingsDeliveryInstant": "వెంటనే",
+  "notificationSettingsDeliveryInstantSubtitle": "ప్రతి నోటిఫికేషన్, జరిగిన క్షణంలోనే",
+  "notificationSettingsDeliverySummarized": "సారాంశం",
+  "notificationSettingsDeliverySummarizedSubtitle": "తక్కువ నోటిఫికేషన్‌లు: ఇష్టాలు, రీపోస్ట్‌లను కలిపి పంపుతాం, రాత్రి నిశ్శబ్దంగా ఉంటాం",
   "notificationSettingsTypes": "నోటిఫికేషన్ రకాలు",
   "notificationSettingsLikes": "ఇష్టాలు",
   "notificationSettingsLikesSubtitle": "ఎవరైనా మీ వీడియోలను లైక్ చేసినప్పుడు",

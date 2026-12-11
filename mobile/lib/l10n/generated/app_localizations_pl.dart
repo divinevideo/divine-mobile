@@ -3433,6 +3433,23 @@ class AppLocalizationsPl extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Zresetuj do domyślnych';
 
   @override
+  String get notificationSettingsDelivery => 'Dostarczanie';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Od razu';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Każde powiadomienie w chwili, gdy coś się dzieje';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Podsumowanie';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Mniej powiadomień: łączymy polubienia i reposty, a w nocy jest cisza';
+
+  @override
   String get notificationSettingsTypes => 'Typy powiadomień';
 
   @override

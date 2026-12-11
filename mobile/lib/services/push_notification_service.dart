@@ -408,8 +408,9 @@ class PushNotificationService {
 
   /// Updates notification preferences on the divine push service.
   ///
-  /// NIP-44 encrypts the list of enabled Nostr event kinds and publishes a
-  /// kind [pushPreferencesKind] event to the push service pubkey.
+  /// NIP-44 encrypts the list of enabled Nostr event kinds, campaign consent
+  /// and the delivery mode (`deliveryMode`: `instant` or `summarized`), and
+  /// publishes a kind [pushPreferencesKind] event to the push service pubkey.
   ///
   /// When [dmTickets] is given, this publishes only DM push-ticket fields,
   /// omitting kinds and campaign consent. Background maintenance must not
@@ -452,6 +453,7 @@ class PushNotificationService {
       if (dmTickets == null) ...{
         'kinds': prefs.toKindsList(),
         'campaignsEnabled': prefs.campaignsEnabled,
+        'deliveryMode': prefs.deliveryMode,
       },
       if (dmTickets != null) 'dmTicketHashes': dmTickets.active.toList(),
       if (dmTickets?.revoked case final revoked?)

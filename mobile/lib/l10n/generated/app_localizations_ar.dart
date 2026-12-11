@@ -3330,6 +3330,23 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'إعادة الضبط الافتراضي';
 
   @override
+  String get notificationSettingsDelivery => 'طريقة التوصيل';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'فوري';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'كل إشعار لحظة حدوثه';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'مُلخَّص';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'تنبيهات أقل: نجمع الإعجابات وإعادات النشر ونبقى هادئين ليلًا';
+
+  @override
   String get notificationSettingsTypes => 'أنواع الإشعارات';
 
   @override

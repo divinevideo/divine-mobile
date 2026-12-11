@@ -1150,6 +1150,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Restablecer a valores predeterminados",
+  "notificationSettingsDelivery": "Entrega",
+  "notificationSettingsDeliveryInstant": "Al instante",
+  "notificationSettingsDeliveryInstantSubtitle": "Cada notificación, en el momento en que pasa",
+  "notificationSettingsDeliverySummarized": "Resumidas",
+  "notificationSettingsDeliverySummarizedSubtitle": "Menos avisos: juntamos los me gusta y reposts y no molestamos de noche",
   "notificationSettingsTypes": "Tipos de notificación",
   "notificationSettingsLikes": "Me gusta",
   "notificationSettingsLikesSubtitle": "Cuando alguien le da me gusta a tus videos",

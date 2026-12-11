@@ -5477,6 +5477,36 @@ abstract class AppLocalizations {
   /// **'Reset to defaults'**
   String get notificationSettingsResetTooltip;
 
+  /// Section header above the choice between instant and summarized push notifications
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery'**
+  String get notificationSettingsDelivery;
+
+  /// Delivery option: every push notification is sent as soon as it happens
+  ///
+  /// In en, this message translates to:
+  /// **'Instant'**
+  String get notificationSettingsDeliveryInstant;
+
+  /// No description provided for @notificationSettingsDeliveryInstantSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Every notification, the moment it happens'**
+  String get notificationSettingsDeliveryInstantSubtitle;
+
+  /// Delivery option: fewer push notifications, likes and reposts bundled, quiet at night
+  ///
+  /// In en, this message translates to:
+  /// **'Summarized'**
+  String get notificationSettingsDeliverySummarized;
+
+  /// No description provided for @notificationSettingsDeliverySummarizedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer pings: we bundle likes and reposts and stay quiet at night'**
+  String get notificationSettingsDeliverySummarizedSubtitle;
+
   /// No description provided for @notificationSettingsTypes.
   ///
   /// In en, this message translates to:
