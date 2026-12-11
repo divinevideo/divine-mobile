@@ -15,6 +15,7 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/video_visibility.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/observability/screen_load_telemetry.dart';
@@ -142,9 +143,9 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
   /// What the last build showed, to tell whether a later change matters.
   VideoVisibility _visibility = const VideoVisibility();
 
-  /// Whether a notice named a reason since the last lookup it led to, so a
-  /// video nothing explains is not looked up over and over.
-  bool _noticeShown = false;
+  /// The categories behind the notice this video was last given, or null when
+  /// it has had none since its search started or it last played.
+  Set<ContentLabel>? _noticeLabels;
 
   @override
   void initState() {
@@ -227,6 +228,7 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
   }
 
   void _search() {
+    _noticeLabels = null;
     final screen = widget.screen;
     context.read<VideoDetailCubit>().search(
       routeId: screen.videoId,
@@ -257,11 +259,21 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
 
     return BlocConsumer<VideoDetailCubit, VideoDetailState>(
       listenWhen: (previous, current) =>
-          current.status == VideoDetailStatus.ready &&
-          (previous.status != current.status ||
+          previous.status != current.status ||
+          (current.status == VideoDetailStatus.ready &&
               previous.video != current.video),
-      listener: (_, _) {
-        ref.read(screenAnalyticsServiceProvider).markDataLoaded('video_detail');
+      listener: (_, state) {
+        switch (state.status) {
+          case VideoDetailStatus.searching:
+            _noticeLabels = null;
+          case VideoDetailStatus.ready:
+            ref
+                .read(screenAnalyticsServiceProvider)
+                .markDataLoaded('video_detail');
+          case VideoDetailStatus.hiddenBySettings:
+          case VideoDetailStatus.loadFailed:
+            break;
+        }
       },
       builder: (context, state) {
         final resolved = state.video;
@@ -278,12 +290,7 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
             if (reason == null) {
               return _LoadFailedScreen(onClose: () => _handleExit(context));
             }
-            _noticeShown = true;
-            return _HiddenBySettingsScreen(
-              video: state.video!,
-              reason: reason,
-              onClose: () => _handleExit(context),
-            );
+            return _noticeFor(state, reason, visibility);
           case VideoDetailStatus.loadFailed:
             return _LoadFailedScreen(onClose: () => _handleExit(context));
           case VideoDetailStatus.ready:
@@ -317,12 +324,12 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
             }
             final reason = state.hiddenReasonIn(visibility);
             if (reason != null) {
-              return _HiddenBySettingsScreen(
-                video: video,
-                reason: reason,
-                onClose: () => _handleExit(context),
-              );
+              return _noticeFor(state, reason, visibility);
             }
+            if (_lostLabels(state, ref.read(videoVisibilityProvider))) {
+              return _LoadFailedScreen(onClose: () => _handleExit(context));
+            }
+            _noticeLabels = null;
             final builder = screen.videoFeedBuilder;
             if (builder != null) return builder(video);
             final repository = _repositoryFor(video);
@@ -354,10 +361,46 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
     if (video == null) return;
     final visibility = visibilityOf(video);
     if (visibility != _visibility) setState(() => _visibility = visibility);
-    if (visibility.hiddenReason == null && _noticeShown) {
-      _noticeShown = false;
+    // The lookup starts a new search, so a video that nothing explains is not
+    // looked up over and over.
+    if (visibility.hiddenReason == null &&
+        _noticeLabels != null &&
+        !_lostLabels(cubit.state, visibilityOf)) {
       cubit.searchAgainIfHidden();
     }
+  }
+
+  Widget _noticeFor(
+    VideoDetailState state,
+    HiddenVideoReason reason,
+    VideoVisibility visibility,
+  ) {
+    _noticeLabels = visibility.hiddenLabels;
+    return _HiddenBySettingsScreen(
+      video: state.video!,
+      reason: reason,
+      onClose: () => _handleExit(context),
+    );
+  }
+
+  /// Whether the labels behind the current notice are gone while the settings
+  /// would still hide the video for them. A replaced label service starts
+  /// empty, so the video does not play on its own until they are back; Retry
+  /// looks it up again.
+  bool _lostLabels(
+    VideoDetailState state,
+    VideoVisibility Function(VideoEvent) visibilityOf,
+  ) {
+    final labels = _noticeLabels;
+    final video = state.video;
+    if (video == null || labels == null || labels.isEmpty) return false;
+    final labeled = video.copyWith(
+      moderationLabels: [
+        ...video.moderationLabels,
+        for (final label in labels) label.value,
+      ],
+    );
+    return state.hiddenReasonIn(visibilityOf(labeled)) != null;
   }
 
   VideoEvent _withWarnLabels(VideoEvent video, List<String> labels) =>
@@ -405,8 +448,8 @@ class _LoadingScreen extends StatelessWidget {
   }
 }
 
-/// Shown when the lookup failed, or hid the video for a reason that no
-/// longer applies.
+/// Shown when the lookup failed, or the video is hidden for a reason that
+/// cannot be named any more.
 class _LoadFailedScreen extends StatelessWidget {
   const _LoadFailedScreen({required this.onClose});
 

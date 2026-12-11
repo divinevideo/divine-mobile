@@ -35,8 +35,12 @@ void main() {
     group('load telemetry', () {
       late _MockVideosRepository repository;
       late ScreenLoadRecorder recorder;
+      late VideoVisibility visibility;
 
       setUp(() {
+        visibility = const VideoVisibility(
+          hiddenReason: HiddenVideoReason.otherContentFilter,
+        );
         repository = _MockVideosRepository();
         recorder = ScreenLoadRecorder();
       });
@@ -45,7 +49,7 @@ void main() {
         videosRepository: () => repository,
         isRelayReady: () => true,
         relayReadyStream: () => const Stream<bool>.empty(),
-        visibilityOf: (_) => const VideoVisibility(),
+        visibilityOf: (_) => visibility,
         loadTelemetry: recorder.telemetry(AnalyticsSurface.videoDetail),
       );
 
@@ -86,6 +90,33 @@ void main() {
 
         expect(cubit.state.status, VideoDetailStatus.hiddenBySettings);
         expect(recorder.results, [SurfaceLoadResult.empty]);
+      });
+
+      test('does not time the lookup a settings change leads to', () async {
+        stubLookup(() async => VideoRouteHiddenByFilter(_video));
+        final cubit = await openLink();
+
+        stubLookup(() async => VideoRouteFound(_video));
+        cubit.searchAgainIfHidden();
+        await pumpEventQueue();
+
+        expect(cubit.state.status, VideoDetailStatus.ready);
+        expect(recorder.results, [SurfaceLoadResult.empty]);
+      });
+
+      test('times the second lookup of an unexplained hide as part of the '
+          'load', () async {
+        visibility = const VideoVisibility();
+        final answers = [
+          VideoRouteHiddenByFilter(_video),
+          VideoRouteFound(_video),
+        ];
+        stubLookup(() async => answers.removeAt(0));
+
+        final cubit = await openLink();
+
+        expect(cubit.state.status, VideoDetailStatus.ready);
+        expect(recorder.results, [SurfaceLoadResult.success]);
       });
 
       test('reports failure when the lookup fails, and times the retry as '
@@ -220,10 +251,11 @@ void main() {
         expect(cubit.state.status, VideoDetailStatus.hiddenBySettings);
 
         visibility = ownChoice;
+        asked.clear();
         cubit.showHiddenVideoAnyway();
 
         expect(cubit.state.status, VideoDetailStatus.ready);
-        expect(asked, [_video, _video]);
+        expect(asked, [_video]);
       });
 
       test('an override covers only what hid the video', () async {
@@ -318,7 +350,9 @@ void main() {
           videosRepository: () => repository,
           isRelayReady: () => true,
           relayReadyStream: () => const Stream<bool>.empty(),
-          visibilityOf: (_) => const VideoVisibility(),
+          visibilityOf: (_) => const VideoVisibility(
+            hiddenReason: HiddenVideoReason.otherContentFilter,
+          ),
         )..search(routeId: _routeId);
         addTearDown(cubit.close);
         await pumpEventQueue();
