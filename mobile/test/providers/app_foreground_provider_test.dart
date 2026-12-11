@@ -185,9 +185,9 @@ void main() {
   });
 
   group('dmTypingAppActiveStreamProvider', () {
-    // A backgrounded app sits in paused and can be detached from its view;
-    // returning passes through hidden and inactive. None of them may reopen
-    // a typing read that hidden closed.
+    // A backgrounded app sits in paused. It returns through hidden and
+    // inactive, or is detached from its view and can only return through
+    // resumed. Nothing before resumed may reopen a read that hidden closed.
     testWidgets('stays closed through paused, detached and inactive', (
       tester,
     ) async {
@@ -212,13 +212,16 @@ void main() {
       await tester.pump();
       expect(active, equals([true, false]));
 
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
       expect(active, equals([true, false]));
 
       tester.binding
         ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
-        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.detached);
       await tester.pump();
       expect(active, equals([true, false]));
 
