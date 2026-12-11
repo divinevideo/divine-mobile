@@ -45,7 +45,8 @@ class PublicListPreview {
   });
 
   /// Parses one entry of a card's `previews`, or returns `null` when it
-  /// names no video or no author.
+  /// names no video or no author. A title or thumbnail that is not text
+  /// reads as none, so one bad entry does not cost the page.
   static PublicListPreview? tryParse(Object? json) {
     if (json is! Map<String, dynamic>) return null;
     final id = json['id'];
@@ -56,8 +57,14 @@ class PublicListPreview {
     return PublicListPreview(
       id: id,
       pubkey: pubkey,
-      title: json['title'] as String? ?? '',
-      thumbnail: json['thumbnail'] as String? ?? '',
+      title: switch (json['title']) {
+        final String title => title,
+        _ => '',
+      },
+      thumbnail: switch (json['thumbnail']) {
+        final String thumbnail => thumbnail,
+        _ => '',
+      },
     );
   }
 

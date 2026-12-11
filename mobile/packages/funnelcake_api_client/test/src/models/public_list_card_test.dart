@@ -47,12 +47,26 @@ void main() {
         expect(preview?.title, isEmpty);
       });
 
+      test('reads a wrong-typed title or thumbnail as none', () {
+        final preview = PublicListPreview.tryParse(const {
+          'id': 'e1',
+          'pubkey': _owner,
+          'title': 7,
+          'thumbnail': {'url': 'https://cdn.divine.video/e1.jpg'},
+        });
+
+        expect(preview?.id, 'e1');
+        expect(preview?.title, isEmpty);
+        expect(preview?.thumbnail, isEmpty);
+      });
+
       test('skips an entry that names no video or no author', () {
         for (final json in <Object?>[
           'e1',
           const {'pubkey': _owner},
           const {'id': '', 'pubkey': _owner},
           const {'id': 'e1'},
+          const {'id': 'e1', 'pubkey': ''},
           const {'id': 'e1', 'pubkey': 7},
         ]) {
           expect(PublicListPreview.tryParse(json), isNull, reason: '$json');
