@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
-import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +17,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/video_detail/video_detail_cubit.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -37,6 +37,7 @@ import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/services/video_source_visibility_policy.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -1563,11 +1564,15 @@ void main() {
         expect(played?.warnLabels, ['nudity']);
       });
 
-      testWidgets('the player itself takes up a warning that arrives '
-          'later', (tester) async {
-        when(
-          () => mockVideoEventService.filterVideoList(any()),
-        ).thenReturn(const []);
+      testWidgets('the player takes up a warning that arrives later without '
+          'leaving the video the viewer is on', (tester) async {
+        final next = createTestVideoEvent(
+          id: 'next_video',
+          videoUrl: 'https://cdn.divine.video/next.mp4',
+        );
+        when(() => mockVideoEventService.filterVideoList(any())).thenAnswer(
+          (i) => i.positionalArguments[0] as List<VideoEvent>,
+        );
         when(
           () => mockVideoEventService.removedVideoIds,
         ).thenAnswer((_) => const Stream.empty());
@@ -1578,6 +1583,16 @@ void main() {
         when(
           () => mockFollowRepository.followingStream,
         ).thenAnswer((_) => const Stream.empty());
+        when(
+          () => mockVideosRepository.getVideoDiscoveryPage(
+            userPubkey: any(named: 'userPubkey'),
+            cursor: any(named: 'cursor'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer(
+          (_) async => HomeFeedResult(videos: [next], hasMore: false),
+        );
         final viewer = await setUpViewer(verifiedAdult: true);
         await viewer.filters.setPreference(
           ContentLabel.nudity,
@@ -1589,26 +1604,37 @@ void main() {
           lookups: [VideoRouteFound(video())],
           realPlayer: true,
         );
-        PooledFullscreenVideoFeedScreen currentPlayer() => tester.widget(
-          find.byType(PooledFullscreenVideoFeedScreen),
-        );
-        List<String> warnLabels() =>
-            (currentPlayer().source as SingleVideoViewSource).video.warnLabels;
-        final withoutWarning = currentPlayer();
-        expect(warnLabels(), isEmpty);
+        await tester.pump();
+        await tester.pump();
+        FullscreenFeedBloc feed() => tester
+            .element(find.byType(FullscreenFeedContent))
+            .read<FullscreenFeedBloc>();
+        final opened = feed();
+        expect(opened.state.videos, [video(), next]);
+        expect(opened.state.videos.first.warnLabels, isEmpty);
+        expect(find.byType(ContentWarningBlurOverlay), findsNothing);
 
         arrive('nudity');
         await tester.pump();
         await tester.pump();
+        await tester.pump();
+        expect(feed(), same(opened));
+        expect(opened.state.videos.first.warnLabels, ['nudity']);
+        expect(find.byType(ContentWarningBlurOverlay), findsOneWidget);
 
-        expect(warnLabels(), ['nudity']);
-        // The player compares videos by id, so it takes up new labels only as
-        // a new player with a new feed.
-        expect(currentPlayer().key, isNot(withoutWarning.key));
-        expect(
-          currentPlayer().feedRepository,
-          isNot(same(withoutWarning.feedRepository)),
-        );
+        // The same holds once the viewer has moved on.
+        opened.add(const FullscreenFeedIndexChanged(1));
+        await tester.pump();
+        await tester.pump();
+        expect(opened.state.currentVideo, next);
+        arrive('alcohol');
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        expect(feed(), same(opened));
+        expect(opened.state.currentVideo, next);
+        expect(opened.state.videos.first.warnLabels, ['nudity', 'alcohol']);
+
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
       });

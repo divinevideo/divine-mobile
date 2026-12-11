@@ -193,11 +193,7 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
 
   SingleVideoFeedRepository _repositoryFor(VideoEvent video) {
     final pubkey = ref.read(authServiceProvider).currentPublicKeyHex;
-    // Videos compare by id, so an open player would miss a warning that
-    // arrives later; a new feed gives it a new player.
-    if (_discoveryVideo != video ||
-        !listEquals(_discoveryVideo?.warnLabels, video.warnLabels) ||
-        _discoveryUserPubkey != pubkey) {
+    if (_discoveryVideo != video || _discoveryUserPubkey != pubkey) {
       _disposeDiscoveryRepository();
       // Page loading can outlive this widget, so callbacks retain the app
       // container rather than WidgetRef and read current services after recovery.
@@ -224,7 +220,9 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
       _discoveryVideo = video;
       _discoveryUserPubkey = pubkey;
     }
-    return _discoveryRepository!..refreshFilters();
+    // Videos compare by id, so a warning that arrives later is handed to the
+    // open feed here, and the viewer keeps their place in it.
+    return _discoveryRepository!..updateVideo(video);
   }
 
   void _search() {

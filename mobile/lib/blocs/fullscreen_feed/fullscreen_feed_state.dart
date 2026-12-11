@@ -156,7 +156,8 @@ final class FullscreenFeedState extends Equatable {
   bool get hasVideos => videos.isNotEmpty;
 
   /// Metadata-sensitive signature for detecting updates to videos that keep
-  /// the same IDs and order but change user-visible fields like loop counts.
+  /// the same IDs and order but change user-visible fields like loop counts
+  /// and content warnings.
   ///
   /// A per-instance snapshot rather than a live view: it materializes once
   /// from whatever [videos] holds at first access, so a later in-place
@@ -178,6 +179,7 @@ final class FullscreenFeedState extends Equatable {
             video.thumbnailUrl ?? '',
             '${video.originalLoops ?? ''}',
             video.rawTags['views'] ?? '',
+            ...video.warnLabels,
           ].join('|'),
         ),
       );
