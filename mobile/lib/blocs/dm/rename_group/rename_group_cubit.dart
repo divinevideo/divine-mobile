@@ -126,6 +126,12 @@ class RenameGroupCubit extends Cubit<RenameGroupState>
   Future<void> save(List<String> recipientPubkeys) async {
     if (!state.canSave) return;
     if (recipientPubkeys.length < 2) {
+      Log.warning(
+        'Group rename refused, too few members: '
+        '${recipientPubkeys.length} besides the sender',
+        name: 'RenameGroupCubit',
+        category: LogCategory.ui,
+      );
       emit(state.copyWith(status: RenameGroupStatus.failed));
       return;
     }

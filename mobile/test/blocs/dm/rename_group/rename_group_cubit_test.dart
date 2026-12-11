@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/dm/rename_group/rename_group_cubit.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockDmRepository extends Mock implements DmRepository {}
 
@@ -342,6 +343,34 @@ void main() {
             backgroundDelivery: any(named: 'backgroundDelivery'),
           ),
         ),
+      );
+
+      blocTest<RenameGroupCubit, RenameGroupState>(
+        'logs a rename refused for a single member, naming no one',
+        // The capture buffer is process-global and the merged test run
+        // shares one isolate, so the line must not outlive this test.
+        setUp: () => LogCaptureService().clearAllLogs(),
+        tearDown: () => LogCaptureService().clearAllLogs(),
+        build: () => build(currentName: 'Old'),
+        seed: () => const RenameGroupState(
+          status: RenameGroupStatus.editing,
+          name: 'Pier crew',
+          currentName: 'Old',
+        ),
+        act: (cubit) => cubit.save(const ['member-a']),
+        verify: (_) {
+          final warnings = LogCaptureService()
+              .getRecentLogs(minLevel: LogLevel.warning)
+              .where((entry) => entry.name == 'RenameGroupCubit')
+              .toList();
+          expect(warnings, hasLength(1));
+          expect(warnings.single.category, equals(LogCategory.ui));
+          expect(
+            warnings.single.message,
+            contains('too few members: 1 besides the sender'),
+          );
+          expect(warnings.single.message, isNot(contains('member-a')));
+        },
       );
 
       blocTest<RenameGroupCubit, RenameGroupState>(
