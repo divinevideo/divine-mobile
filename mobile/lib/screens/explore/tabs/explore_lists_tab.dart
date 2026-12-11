@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/config/screenshot_mode.dart';
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/lists_discovery/cubit/lists_discovery_cubit.dart';
 import 'package:openvine/features/lists_discovery/lists_discovery_screenshot_fixtures.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -61,6 +63,10 @@ class _ExploreListsTabState extends ConsumerState<ExploreListsTab>
     final blockFilter = ref.watch(listsDiscoveryBlockFilterProvider);
     ref.watch(currentAuthStateProvider);
     final viewerPubkey = ref.watch(authServiceProvider).currentPublicKeyHex;
+    // Series have a tab of their own while they play in the series player.
+    final excludeSeries = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.seriesPlayer),
+    );
 
     if (service == null && !curatedState.hasError) {
       return const _LoadingGallery(showCreationActions: true);
@@ -75,6 +81,7 @@ class _ExploreListsTabState extends ConsumerState<ExploreListsTab>
         viewerPubkey,
         blocklistVersion,
         curatedState.hasError,
+        excludeSeries,
       )),
       create: (_) {
         final cubit = ListsDiscoveryCubit(
@@ -83,6 +90,7 @@ class _ExploreListsTabState extends ConsumerState<ExploreListsTab>
           viewerPubkey: viewerPubkey,
           videoInitializationFailed: curatedState.hasError,
           blockFilter: blockFilter,
+          excludeSeries: excludeSeries,
           seed: ScreenshotMode.enabled
               ? ListsDiscoveryState(
                   videoStatus: ListsDiscoveryColumnStatus.success,

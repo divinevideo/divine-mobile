@@ -3785,7 +3785,7 @@ abstract class AppLocalizations {
     String total,
   );
 
-  /// On the thumbnail of a video in a series' grid: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.
+  /// On the thumbnail of a video in a series' grid, and on an episode's cover in a series' row on Explore's Series tab: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.
   ///
   /// In en, this message translates to:
   /// **'Ep {episode}'**
@@ -3803,7 +3803,7 @@ abstract class AppLocalizations {
   /// **'Episodes'**
   String get seriesStripLabel;
 
-  /// Screen reader label of an episode in the strip under a series' player that the viewer has watched; episode is an already formatted number.
+  /// Screen reader label of an episode the viewer has watched, in the strip under a series' player and in a series' row on Explore's Series tab; episode is an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'Episode {episode}, watched'**
@@ -3815,7 +3815,7 @@ abstract class AppLocalizations {
   /// **'Episode {episode}, playing'**
   String seriesStripEpisodePlaying(String episode);
 
-  /// Screen reader label of an episode in the strip under a series' player that the viewer has not watched; episode is an already formatted number.
+  /// Screen reader label of an episode the viewer has not watched, in the strip under a series' player and in a series' row on Explore's Series tab; episode is an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'Episode {episode}, not watched yet'**
@@ -3833,7 +3833,7 @@ abstract class AppLocalizations {
   /// **'Episode {episode}, not available'**
   String seriesStripEpisodeUnavailable(String episode);
 
-  /// How many episodes a series has: before its creator's name in the series' episodes sheet, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.
+  /// How many episodes a series has: before its creator's name in the series' episodes sheet, after it in a series' row on Explore's Series tab, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{{formatted} episode} other{{formatted} episodes}}'**
@@ -3910,6 +3910,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No series yet'**
   String get seriesShelfEmpty;
+
+  /// Explore tab listing video series from every creator: a series is a set of videos a creator posts as numbered episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get exploreTabSeries;
+
+  /// Heading on Explore's Series tab when no creator has made a series yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No series yet'**
+  String get seriesDiscoveryEmptyTitle;
+
+  /// Under the heading on Explore's Series tab when no creator has made a series yet.
+  ///
+  /// In en, this message translates to:
+  /// **'When creators start posting episodes, their series show up here.'**
+  String get seriesDiscoveryEmptyBody;
+
+  /// Heading on Explore's Series tab when the series could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load series'**
+  String get seriesDiscoveryErrorTitle;
+
+  /// Under the heading on Explore's Series tab when the series could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get seriesDiscoveryErrorBody;
+
+  /// Button on Explore's Series tab that tries again after its series, or the next page of them, could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get seriesDiscoveryRetry;
+
+  /// Screen reader label of the placeholder rows shown while Explore's Series tab loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading series'**
+  String get seriesDiscoveryLoadingLabel;
+
+  /// Screen reader label of the first episode the viewer has not watched yet, in a series' row on Explore's Series tab; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, up next'**
+  String seriesDiscoveryEpisodeUpNext(String episode);
+
+  /// Screen reader label of an episode in a series' row on Explore's Series tab: its number and whether it was watched, such as 'Episode 2, watched', then its title.
+  ///
+  /// In en, this message translates to:
+  /// **'{status}: {title}'**
+  String seriesDiscoveryEpisodeWithTitle(String status, String title);
 
   /// Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again.
   ///

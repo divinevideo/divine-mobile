@@ -34,8 +34,10 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
     required String? viewerPubkey,
     bool videoInitializationFailed = false,
     bool Function(String authorPubkey)? blockFilter,
+    bool excludeSeries = false,
     ListsDiscoveryState? seed,
   }) : _curatedListRepository = curatedListRepository,
+       _excludeSeries = excludeSeries,
        _peopleListsRepository = peopleListsRepository,
        _viewerPubkey = viewerPubkey,
        _blockFilter = blockFilter,
@@ -56,6 +58,9 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
   final bool _isSeeded;
   final bool _videoInitializationFailed;
   final bool Function(String authorPubkey)? _blockFilter;
+
+  /// Whether video series are left out, for Explore's Series tab lists them.
+  final bool _excludeSeries;
 
   StreamSubscription<List<CuratedListSearchResult>>? _videoSubscription;
 
@@ -105,6 +110,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
           // value is this feature's product invariant (the fan has 5 slots).
           // ignore: avoid_redundant_argument_values
           maxThumbnails: kListsDiscoveryThumbnails,
+          excludeSeries: _excludeSeries,
         )
         .listen(
           (results) {

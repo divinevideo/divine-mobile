@@ -2348,6 +2348,39 @@ class AppLocalizationsAr extends AppLocalizations {
   String get seriesShelfEmpty => 'لا توجد سلاسل بعد';
 
   @override
+  String get exploreTabSeries => 'السلاسل';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'لا توجد سلاسل بعد';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'عندما يبدأ صنّاع المحتوى بنشر الحلقات، ستظهر سلاسلهم هنا.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'تعذّر تحميل السلاسل';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
+
+  @override
+  String get seriesDiscoveryRetry => 'حاول مجددًا';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'جارٍ تحميل السلاسل';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'الحلقة $episode، التالية';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
 

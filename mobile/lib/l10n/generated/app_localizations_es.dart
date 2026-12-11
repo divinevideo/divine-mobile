@@ -2369,6 +2369,38 @@ class AppLocalizationsEs extends AppLocalizations {
   String get seriesShelfEmpty => 'Todavía no hay series';
 
   @override
+  String get exploreTabSeries => 'Series';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Todavía no hay series';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Cuando los creadores empiecen a publicar episodios, sus series aparecen acá.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'No pudimos cargar las series';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Revisá tu conexión y probá de nuevo.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Reintentar';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Cargando series';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Episodio $episode, el que sigue';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'No pudimos crear tu serie. Revisá tu conexión y probá de nuevo.';
 

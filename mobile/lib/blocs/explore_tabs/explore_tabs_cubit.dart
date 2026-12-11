@@ -67,12 +67,14 @@ class ExploreTabsCubit extends Cubit<ExploreTabsState> {
     required bool newCreatorsAvailable,
     required bool forYouAvailable,
     required bool appsAvailable,
+    bool seriesAvailable = false,
     FeaturedTabConfig? featuredTab,
   }) {
     if (classicsAvailable == state.classicsAvailable &&
         newCreatorsAvailable == state.newCreatorsAvailable &&
         forYouAvailable == state.forYouAvailable &&
         appsAvailable == state.appsAvailable &&
+        seriesAvailable == state.seriesAvailable &&
         featuredTab == state.featuredTab) {
       return;
     }
@@ -82,6 +84,7 @@ class ExploreTabsCubit extends Cubit<ExploreTabsState> {
         newCreatorsAvailable: newCreatorsAvailable,
         forYouAvailable: forYouAvailable,
         appsAvailable: appsAvailable,
+        seriesAvailable: seriesAvailable,
         featuredTab: featuredTab,
         clearFeaturedTab: featuredTab == null,
       ),
