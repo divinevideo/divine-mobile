@@ -17735,7 +17735,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get inboxRenameGroupFailed =>
-      'تعذّرت إعادة تسمية المجموعة. حاول مرة أخرى.';
+      'تعذّرت إعادة تسمية المجموعة. يُرجى المحاولة مرة أخرى.';
 
   @override
   String inboxGroupRenamedByYou(String name) {
@@ -17744,7 +17744,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String inboxGroupRenamedBy(String sender, String name) {
-    return 'غيّر $sender اسم المجموعة إلى «$name»';
+    return '$sender: تغيير اسم المجموعة إلى «$name»';
   }
 
   @override
