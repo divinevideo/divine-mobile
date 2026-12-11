@@ -1086,6 +1086,24 @@ void main() {
         });
       });
 
+      test('records an exchange that keeps failing as a network failure', () {
+        stubExchangeSuccess();
+        when(
+          () => mockOAuth.exchangeCode(code: pinCode, verifier: testVerifier),
+        ).thenThrow(Exception('connection reset'));
+
+        fakeAsync((fake) {
+          final (name, parameters) = submitPinAndRecord(fake).single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'failure',
+            'failure_reason': 'networkExchange',
+          });
+        });
+      });
+
       test('valid PIN exchanges the code and authenticates', () {
         stubExchangeSuccess();
 
