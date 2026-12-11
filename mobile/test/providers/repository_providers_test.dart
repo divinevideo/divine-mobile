@@ -290,6 +290,7 @@ void main() {
       List<String> creatorLabels = const ['nudity'],
       String author = syntheticTestPubkey,
       ModerationLabelService Function(Ref ref)? labelService,
+      void Function(ProviderContainer container)? onContainer,
     }) {
       VideoStats stats(String id, {List<String> labels = const []}) =>
           VideoStats(
@@ -350,6 +351,7 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+      onContainer?.call(container);
       final repository = container.read(categoriesRepositoryProvider);
       return () async =>
           (await repository.getVideosForCategory(category: 'music')).videos;
@@ -427,6 +429,24 @@ void main() {
       // repository once stays open.
       labels = const {'plain': 'nudity'};
       labelRef.invalidateSelf();
+
+      expect((await read()).map((video) => video.id), ['labeled']);
+    });
+
+    test('keeps filtering for a gallery that outlives a replaced '
+        'repository', () async {
+      late ProviderContainer container;
+      final read = categoryReader(
+        await unverifiedFilters(),
+        creatorLabels: const [],
+        labelService: (_) => labelerNaming(const {'plain': 'nudity'}),
+        onContainer: (value) => container = value,
+      );
+
+      // A new environment or blocklist replaces the repository while a gallery
+      // still reads the one it started with.
+      container.invalidate(categoriesRepositoryProvider);
+      container.read(categoriesRepositoryProvider);
 
       expect((await read()).map((video) => video.id), ['labeled']);
     });
