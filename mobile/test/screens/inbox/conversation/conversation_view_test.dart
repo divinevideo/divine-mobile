@@ -669,6 +669,13 @@ void main() {
       const secondPeer =
           'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
       const groupPeers = [otherPubkey, secondPeer];
+      final maya = UserProfile(
+        pubkey: otherPubkey,
+        displayName: 'Maya',
+        rawData: const {},
+        createdAt: now,
+        eventId: 'c' * 64,
+      );
 
       setUp(stubNobodyHiddenFromDms);
 
@@ -765,6 +772,77 @@ void main() {
           findsNothing,
         );
         expect(find.byType(MessageBubble), findsNWidgets(2));
+      });
+
+      testWidgets('names the member who renamed it, not the viewer', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            otherProfile: maya,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: otherPubkey,
+                  createdAt: 1700000060,
+                  subject: 'Pier crew',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedBy('Maya', 'Pier crew')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsNothing,
+        );
+        expect(find.byType(MessageBubble), findsNothing);
+      });
+
+      testWidgets("marks a member's message with text that changes the name, "
+          'above its bubble', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            otherProfile: maya,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: otherPubkey,
+                  createdAt: 1700000060,
+                  content: 'new name, same crew',
+                  subject: 'Pier crew',
+                ),
+                message(
+                  id: 'b',
+                  sender: otherPubkey,
+                  createdAt: 1700000000,
+                  content: 'hello',
+                  subject: 'Old name',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedBy('Maya', 'Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text('new name, same crew'), findsOneWidget);
       });
 
       testWidgets('is not drawn in a 1:1 thread', (tester) async {
