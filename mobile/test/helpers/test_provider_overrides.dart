@@ -439,6 +439,7 @@ MockModerationLabelService createMockModerationLabelService() {
   when(() => mock.customLabelers).thenReturn({});
   when(() => mock.isFollowingModerationEnabled).thenReturn(false);
   when(mock.initialize).thenAnswer((_) async {});
+  when(() => mock.labelChanges).thenAnswer((_) => const Stream.empty());
   when(() => mock.getContentWarnings(any())).thenReturn([]);
   when(() => mock.getContentWarningsByAddressableId(any())).thenReturn([]);
   when(() => mock.getContentWarningsByHash(any())).thenReturn([]);

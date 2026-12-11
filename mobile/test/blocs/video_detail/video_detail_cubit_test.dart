@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_detail/video_detail_cubit.dart';
+import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_visibility.dart';
 import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -33,8 +35,12 @@ void main() {
     group('load telemetry', () {
       late _MockVideosRepository repository;
       late ScreenLoadRecorder recorder;
+      late VideoVisibility visibility;
 
       setUp(() {
+        visibility = const VideoVisibility(
+          hiddenReason: HiddenVideoReason.otherContentFilter,
+        );
         repository = _MockVideosRepository();
         recorder = ScreenLoadRecorder();
       });
@@ -43,6 +49,7 @@ void main() {
         videosRepository: () => repository,
         isRelayReady: () => true,
         relayReadyStream: () => const Stream<bool>.empty(),
+        visibilityOf: (_) => visibility,
         loadTelemetry: recorder.telemetry(AnalyticsSurface.videoDetail),
       );
 
@@ -83,6 +90,33 @@ void main() {
 
         expect(cubit.state.status, VideoDetailStatus.hiddenBySettings);
         expect(recorder.results, [SurfaceLoadResult.empty]);
+      });
+
+      test('does not time the lookup a settings change leads to', () async {
+        stubLookup(() async => VideoRouteHiddenByFilter(_video));
+        final cubit = await openLink();
+
+        stubLookup(() async => VideoRouteFound(_video));
+        cubit.searchAgainIfHidden();
+        await pumpEventQueue();
+
+        expect(cubit.state.status, VideoDetailStatus.ready);
+        expect(recorder.results, [SurfaceLoadResult.empty]);
+      });
+
+      test('times the second lookup of an unexplained hide as part of the '
+          'load', () async {
+        visibility = const VideoVisibility();
+        final answers = [
+          VideoRouteHiddenByFilter(_video),
+          VideoRouteFound(_video),
+        ];
+        stubLookup(() async => answers.removeAt(0));
+
+        final cubit = await openLink();
+
+        expect(cubit.state.status, VideoDetailStatus.ready);
+        expect(recorder.results, [SurfaceLoadResult.success]);
       });
 
       test('reports failure when the lookup fails, and times the retry as '
@@ -129,6 +163,230 @@ void main() {
 
         expect(cubit.state.status, VideoDetailStatus.ready);
         expect(recorder.loads, isEmpty);
+      });
+    });
+
+    group('showHiddenVideoAnyway', () {
+      late _MockVideosRepository repository;
+
+      setUp(() {
+        repository = _MockVideosRepository();
+        when(
+          () => repository.lookupVideoForRouteId(
+            any(),
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            expectedAuthor: any(named: 'expectedAuthor'),
+          ),
+        ).thenAnswer((_) async => VideoRouteHiddenByFilter(_video));
+      });
+
+      const ownChoice = VideoVisibility(
+        hiddenReason: HiddenVideoReason.otherContentFilter,
+        hiddenLabels: {ContentLabel.alcohol},
+      );
+
+      Future<VideoDetailCubit> openHidden(
+        VideoVisibility Function(VideoEvent video) visibilityOf,
+      ) async {
+        final cubit = VideoDetailCubit(
+          videosRepository: () => repository,
+          isRelayReady: () => true,
+          relayReadyStream: () => const Stream<bool>.empty(),
+          visibilityOf: visibilityOf,
+        )..search(routeId: _routeId);
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        expect(cubit.state.status, VideoDetailStatus.hiddenBySettings);
+        return cubit;
+      }
+
+      for (final reason in [
+        HiddenVideoReason.divineHostedOnly,
+        HiddenVideoReason.verifiedOnly,
+        HiddenVideoReason.otherContentFilter,
+      ]) {
+        test('plays a video hidden by ${reason.name}', () async {
+          final cubit = await openHidden(
+            (_) => VideoVisibility(hiddenReason: reason),
+          );
+
+          cubit.showHiddenVideoAnyway();
+
+          expect(cubit.state.status, VideoDetailStatus.ready);
+          expect(cubit.state.video, _video);
+        });
+      }
+
+      for (final reason in [
+        HiddenVideoReason.adultPreferenceOnWebsite,
+        HiddenVideoReason.ageVerificationRequired,
+        HiddenVideoReason.protectedMinor,
+        HiddenVideoReason.alwaysFiltered,
+        null,
+      ]) {
+        test('keeps a video hidden by ${reason?.name ?? 'an unknown reason'} '
+            'hidden', () async {
+          final cubit = await openHidden(
+            (_) => VideoVisibility(hiddenReason: reason),
+          );
+
+          cubit.showHiddenVideoAnyway();
+
+          expect(cubit.state.status, VideoDetailStatus.hiddenBySettings);
+          expect(cubit.state.filterOverridden, isFalse);
+        });
+      }
+
+      test('asks about the hidden video at the time of the request', () async {
+        var visibility = const VideoVisibility(
+          hiddenReason: HiddenVideoReason.ageVerificationRequired,
+        );
+        final asked = <VideoEvent>[];
+        final cubit = await openHidden((video) {
+          asked.add(video);
+          return visibility;
+        });
+
+        cubit.showHiddenVideoAnyway();
+        expect(cubit.state.status, VideoDetailStatus.hiddenBySettings);
+
+        visibility = ownChoice;
+        asked.clear();
+        cubit.showHiddenVideoAnyway();
+
+        expect(cubit.state.status, VideoDetailStatus.ready);
+        expect(asked, [_video]);
+      });
+
+      test('an override covers only what hid the video', () async {
+        final cubit = await openHidden((_) => ownChoice);
+        expect(
+          cubit.state.hiddenReasonIn(ownChoice),
+          HiddenVideoReason.otherContentFilter,
+        );
+
+        cubit.showHiddenVideoAnyway();
+
+        expect(cubit.state.hiddenReasonIn(ownChoice), isNull);
+        expect(cubit.state.hiddenReasonIn(const VideoVisibility()), isNull);
+        expect(
+          cubit.state.hiddenReasonIn(
+            const VideoVisibility(
+              hiddenReason: HiddenVideoReason.otherContentFilter,
+              hiddenLabels: {ContentLabel.alcohol, ContentLabel.nudity},
+            ),
+          ),
+          HiddenVideoReason.otherContentFilter,
+        );
+        expect(
+          cubit.state.hiddenReasonIn(
+            const VideoVisibility(
+              hiddenReason: HiddenVideoReason.ageVerificationRequired,
+              hiddenLabels: {ContentLabel.alcohol},
+            ),
+          ),
+          HiddenVideoReason.ageVerificationRequired,
+        );
+      });
+
+      test('an override names the hosting or camera-verified choice made '
+          'after it, not the category it covers', () async {
+        final cubit = await openHidden((_) => ownChoice);
+        cubit.showHiddenVideoAnyway();
+
+        expect(
+          cubit.state.hiddenReasonIn(
+            const VideoVisibility(
+              hiddenReason: HiddenVideoReason.otherContentFilter,
+              hiddenLabels: {ContentLabel.alcohol},
+              hiddenSources: {HiddenVideoReason.verifiedOnly},
+            ),
+          ),
+          HiddenVideoReason.verifiedOnly,
+        );
+      });
+
+      test('an override covers every choice that hid the video then', () async {
+        const both = VideoVisibility(
+          hiddenReason: HiddenVideoReason.otherContentFilter,
+          hiddenLabels: {ContentLabel.alcohol},
+          hiddenSources: {HiddenVideoReason.divineHostedOnly},
+        );
+        final cubit = await openHidden((_) => both);
+
+        cubit.showHiddenVideoAnyway();
+
+        expect(cubit.state.hiddenReasonIn(both), isNull);
+      });
+
+      test('a new search starts without the earlier override', () async {
+        final cubit = await openHidden((_) => ownChoice);
+        cubit.showHiddenVideoAnyway();
+        expect(cubit.state.filterOverridden, isTrue);
+
+        cubit.search(routeId: _routeId);
+        expect(cubit.state.filterOverridden, isFalse);
+        expect(
+          cubit.state.hiddenReasonIn(ownChoice),
+          HiddenVideoReason.otherContentFilter,
+        );
+      });
+    });
+
+    group('searchAgainIfHidden', () {
+      Future<(VideoDetailCubit, _MockVideosRepository)> open(
+        VideoRouteLookupResult first,
+      ) async {
+        final repository = _MockVideosRepository();
+        final results = [first, VideoRouteFound(_video)];
+        when(
+          () => repository.lookupVideoForRouteId(
+            any(),
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            expectedAuthor: any(named: 'expectedAuthor'),
+          ),
+        ).thenAnswer((_) async => results.removeAt(0));
+        final cubit = VideoDetailCubit(
+          videosRepository: () => repository,
+          isRelayReady: () => true,
+          relayReadyStream: () => const Stream<bool>.empty(),
+          visibilityOf: (_) => const VideoVisibility(
+            hiddenReason: HiddenVideoReason.otherContentFilter,
+          ),
+        )..search(routeId: _routeId);
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        return (cubit, repository);
+      }
+
+      int lookups(_MockVideosRepository repository) => verify(
+        () => repository.lookupVideoForRouteId(
+          _routeId,
+          fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          expectedAuthor: any(named: 'expectedAuthor'),
+        ),
+      ).callCount;
+
+      test('looks a hidden video up again', () async {
+        final (cubit, repository) = await open(
+          VideoRouteHiddenByFilter(_video),
+        );
+
+        cubit.searchAgainIfHidden();
+        await pumpEventQueue();
+
+        expect(cubit.state.status, VideoDetailStatus.ready);
+        expect(lookups(repository), 2);
+      });
+
+      test('leaves a playing video alone', () async {
+        final (cubit, repository) = await open(VideoRouteFound(_video));
+
+        cubit.searchAgainIfHidden();
+        await pumpEventQueue();
+
+        expect(cubit.state.status, VideoDetailStatus.ready);
+        expect(lookups(repository), 1);
       });
     });
   });

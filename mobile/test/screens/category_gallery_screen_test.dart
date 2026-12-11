@@ -9,6 +9,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -16,18 +17,28 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/categories/categories_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/og_diviner_eligibility_provider.dart';
 import 'package:openvine/screens/category_gallery_screen.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/widgets/categories/category_glyph.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/large_screen_layout.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockCategoriesRepository extends Mock implements CategoriesRepository {}
 
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
+
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
+
+class _TestContentFilterVersion extends ContentFilterVersion {
+  @override
+  int build() => 0;
+}
 
 void main() {
   Widget buildSubject({
@@ -650,9 +661,144 @@ void main() {
           ogDivinerEligibilityProvider.overrideWith(
             (ref, pubkey) async => false,
           ),
+          contentFilterVersionProvider.overrideWith(
+            _TestContentFilterVersion.new,
+          ),
         ],
       );
       addTearDown(container.dispose);
+    });
+
+    for (final (change, bump) in <(String, void Function())>[
+      (
+        'content preferences',
+        () => container.read(contentFilterVersionProvider.notifier).increment(),
+      ),
+      (
+        'age verification',
+        () => container
+            .read(adultContentVerificationVersionProvider.notifier)
+            .increment(),
+      ),
+    ]) {
+      testWidgets('a change of $change drops what it hides and reloads', (
+        tester,
+      ) async {
+        final reload = Completer<CategoryVideosPage>();
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: CategoryGalleryScreen(category: category),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Blocked Video'), findsOneWidget);
+        expect(find.text('Allowed Video'), findsOneWidget);
+
+        when(
+          () => categoriesRepository.applyViewerFilters(any()),
+        ).thenReturn([allowedVideo]);
+        when(
+          () => categoriesRepository.getVideosForCategory(
+            category: 'animals',
+            before: any(named: 'before'),
+            sort: any(named: 'sort'),
+            platform: any(named: 'platform'),
+          ),
+        ).thenAnswer((_) => reload.future);
+        bump();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Blocked Video'), findsNothing);
+        expect(find.text('Allowed Video'), findsOneWidget);
+
+        reload.complete(
+          CategoryVideosPage(
+            videos: [blockedVideo, allowedVideo],
+            hasMore: false,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Blocked Video'), findsOneWidget);
+      });
+    }
+
+    testWidgets('lists a video hosted elsewhere while the viewer shows only '
+        'Divine-hosted videos, and still applies the age gate', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        DivineHostFilterService.showDivineHostedOnlyStorageKey: true,
+      });
+      final preferences = await SharedPreferences.getInstance();
+      VideoStats stats(String id, String title, {List<String>? labels}) =>
+          VideoStats(
+            id: id,
+            pubkey: 'b' * 64,
+            createdAt: DateTime(2026),
+            kind: 34236,
+            dTag: id,
+            title: title,
+            thumbnail: '',
+            videoUrl: 'https://videos.example.com/$id.mp4',
+            reactions: 0,
+            comments: 0,
+            reposts: 0,
+            engagementScore: 0,
+            contentWarningLabels: labels ?? const [],
+          );
+      final api = _MockFunnelcakeApiClient();
+      when(() => api.isAvailable).thenReturn(false);
+      when(
+        () => api.getVideosByCategory(
+          category: 'animals',
+          before: any(named: 'before'),
+          sort: any(named: 'sort'),
+          platform: any(named: 'platform'),
+        ),
+      ).thenAnswer(
+        (_) async => [
+          stats('1' * 64, 'Hosted Elsewhere'),
+          stats('2' * 64, 'Labeled Elsewhere', labels: ['nudity']),
+        ],
+      );
+      final realContainer = ProviderContainer(
+        overrides: [
+          ...getStandardTestOverrides(mockSharedPreferences: preferences),
+          funnelcakeApiClientProvider.overrideWithValue(api),
+          subscribedListVideoCacheProvider.overrideWithValue(null),
+          ogDivinerEligibilityProvider.overrideWith(
+            (ref, pubkey) async => false,
+          ),
+        ],
+      );
+      addTearDown(realContainer.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: realContainer,
+          child: const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: CategoryGalleryScreen(category: category)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        realContainer
+            .read(divineHostFilterServiceProvider)
+            .showDivineHostedOnly,
+        isTrue,
+      );
+      expect(find.text('Hosted Elsewhere'), findsOneWidget);
+      expect(find.text('Labeled Elsewhere'), findsNothing);
     });
 
     testWidgets('removes blocked videos when blocklistVersion increments', (

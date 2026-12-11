@@ -1272,6 +1272,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
     if (controller == null || !mounted) return;
     if (controller != widget.controller) return;
     if (!widget.isActive || !widget.isFeedActive) return;
+    // A warning that arrived during the hold keeps the video paused.
+    if (_isContentWarningBlocking) return;
     runDetached(
       controller.play(),
       'resume video after hold',
@@ -1396,6 +1398,16 @@ class __OverlayState extends ConsumerState<_Overlay> {
     }.toList();
   }
 
+  /// Whether a warning the viewer has not tapped past covers the video.
+  bool get _isContentWarningBlocking =>
+      shouldShowContentWarningOverlay(
+        contentWarningLabels: widget.video.contentWarningLabels,
+        warnLabels: _effectiveWarnLabels(
+          ref.read(communityContentLabelServiceProvider),
+        ),
+      ) &&
+      !widget.contentWarningRevealed;
+
   void _handleDoubleTapLike(
     BuildContext context,
     TapDownDetails details, {
@@ -1404,19 +1416,10 @@ class __OverlayState extends ConsumerState<_Overlay> {
     // Fires while the previous touch's flag is still set, so a tap that lands
     // within the double-tap window of a pinch cannot read as a double tap.
     if (_touchWasMultiTouch) return;
-    final contentWarningBlocking =
-        shouldShowContentWarningOverlay(
-          contentWarningLabels: widget.video.contentWarningLabels,
-          warnLabels: _effectiveWarnLabels(
-            ref.read(communityContentLabelServiceProvider),
-          ),
-        ) &&
-        !widget.contentWarningRevealed;
-
     final bloc = context.read<VideoInteractionsBloc>();
     final action = resolveDoubleTapLikeAction(
       isOwnVideo: isOwnVideo,
-      contentWarningBlocking: contentWarningBlocking,
+      contentWarningBlocking: _isContentWarningBlocking,
       alreadyLiked: bloc.state.isLiked,
     );
 
