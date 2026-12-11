@@ -9994,6 +9994,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectButterflies => 'ቢራቢሮዎች';
 
   @override
+  String get videoEditorEffectFlames => 'ነበልባል';
+
+  @override
+  String get videoEditorEffectShootingStars => 'ተወርዋሪ ኮከቦች';
+
+  @override
   String get videoEditorEffectTiltShift => 'ቲልት-ሺፍት';
 
   @override

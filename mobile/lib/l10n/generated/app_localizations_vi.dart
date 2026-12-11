@@ -10179,6 +10179,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Bướm';
 
   @override
+  String get videoEditorEffectFlames => 'Ngọn lửa';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Sao băng';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override

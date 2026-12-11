@@ -10222,6 +10222,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectButterflies => 'تتلیاں';
 
   @override
+  String get videoEditorEffectFlames => 'شعلے';
+
+  @override
+  String get videoEditorEffectShootingStars => 'ٹوٹتے تارے';
+
+  @override
   String get videoEditorEffectTiltShift => 'ٹلٹ شفٹ';
 
   @override

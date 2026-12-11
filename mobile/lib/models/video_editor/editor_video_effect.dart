@@ -131,6 +131,8 @@ const balloonsVideoEffectId = 'divine.balloons';
 const fireworksVideoEffectId = 'divine.fireworks';
 const fogVideoEffectId = 'divine.fog';
 const butterfliesVideoEffectId = 'divine.butterflies';
+const flamesVideoEffectId = 'divine.flames';
+const shootingStarsVideoEffectId = 'divine.shootingStars';
 
 /// The id Divine's emoji rain is registered under with pro_video_editor, by
 /// the native `EmojiRainVideoEffect` on Android, iOS and macOS. Unlike the
@@ -728,6 +730,19 @@ class EditorEffectType {
   /// Butterflies: butterflies flutter across the picture.
   static const butterflies = EditorEffectType.custom(butterfliesVideoEffectId);
 
+  /// Flames: flickering flames lick up from the bottom edge, with a warm glow
+  /// above them and the odd spark rising off them. The flames move all over
+  /// but the glow only brightens and dims a little, slowly, so they do not
+  /// flash.
+  static const flames = EditorEffectType.custom(flamesVideoEffectId);
+
+  /// Shooting stars: now and then a meteor streaks down across the picture at
+  /// a slant, its bright head trailing a fading tail. Each is a thin streak
+  /// that lights little of the picture, so they do not flash.
+  static const shootingStars = EditorEffectType.custom(
+    shootingStarsVideoEffectId,
+  );
+
   /// Emoji rain: an emoji the creator picks falls, or floats up, over the
   /// picture.
   static const emojiRain = EditorEffectType.custom(emojiRainVideoEffectId);
@@ -1030,8 +1045,10 @@ class EditorEffectType {
     notes,
     sparkles,
     fireworks,
+    shootingStars,
     bokeh,
     fireflies,
+    flames,
     embers,
     tiltShift,
     swirl,
@@ -1242,6 +1259,8 @@ class EditorEffectType {
       fireworksVideoEffectId ||
       fogVideoEffectId ||
       butterfliesVideoEffectId ||
+      flamesVideoEffectId ||
+      shootingStarsVideoEffectId ||
       emojiRainVideoEffectId => EditorEffectCategory.particles,
       colorSplashVideoEffectId => EditorEffectCategory.looks,
       final id? when lookTableAssets.containsKey(id) =>

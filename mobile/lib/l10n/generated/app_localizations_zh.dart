@@ -9644,6 +9644,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectButterflies => '蝴蝶';
 
   @override
+  String get videoEditorEffectFlames => '火焰';
+
+  @override
+  String get videoEditorEffectShootingStars => '流星';
+
+  @override
   String get videoEditorEffectTiltShift => '移轴';
 
   @override
