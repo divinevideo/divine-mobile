@@ -413,9 +413,10 @@ class PushNotificationService {
   /// publishes a kind [pushPreferencesKind] event to the push service pubkey.
   ///
   /// When [dmTickets] is given, this publishes only DM push-ticket fields,
-  /// omitting kinds and campaign consent. Background maintenance must not
-  /// overwrite a newer preference choice another device published. The
-  /// push service must support ticket-only updates before issuance is enabled.
+  /// omitting kinds, campaign consent and the delivery mode. Background
+  /// maintenance must not overwrite a newer preference choice another device
+  /// published. The push service must support ticket-only updates before
+  /// issuance is enabled.
   /// The fields are: `dmTicketHashes`, the hashes the push service accepts a DM alert
   /// for, and `dmTicketRevokedHashes`, the hashes no device may register
   /// again. Only a ticket publish passes them. Without them the payload has

@@ -486,8 +486,9 @@ class _DeliveryModeCard extends StatelessWidget {
             subtitle,
             style: VineTheme.bodyMediumFont(color: colors.mutedText),
           ),
-          // The tick is the only mark of the chosen card, so it uses the
-          // token that clears contrast on the selected fill in both themes.
+          // The selected fill is too faint to mark the choice on its own, so
+          // the tick does, in the token that clears contrast on that fill in
+          // both themes.
           trailing: isSelected
               ? DivineIcon(
                   icon: DivineIconName.check,
