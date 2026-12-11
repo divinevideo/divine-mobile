@@ -141,6 +141,7 @@ void main() {
       required CollaboratorConfirmationRepository repo,
       required CollaboratorInviteActionsCubit cubit,
       String? collaboratorPubkey = _inviteePubkey,
+      bool isCreatorHidden = false,
     }) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -148,6 +149,9 @@ void main() {
             nostrServiceProvider.overrideWithValue(createMockNostrService()),
             videosRepositoryProvider.overrideWithValue(videosRepository),
             collaboratorConfirmationRepositoryProvider.overrideWithValue(repo),
+            hiddenAuthorFilterProvider.overrideWithValue(
+              (_) => isCreatorHidden,
+            ),
           ],
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -656,6 +660,63 @@ void main() {
             findsOneWidget,
           );
           expect(find.text(l10n.inboxCollabInviteCoPostButton), findsNothing);
+        });
+
+        testWidgets("Accepted when the video's account is hidden after the "
+            'relay holds one', (tester) async {
+          await build();
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final accepted = find.text(l10n.inboxCollabInviteAcceptedStatus);
+
+          await pumpCard(
+            tester,
+            isSent: false,
+            repo: repo,
+            cubit: actionsCubit,
+          );
+          await deliver(tester, [_acceptance()]);
+          expect(accepted, findsOneWidget);
+
+          await pumpCard(
+            tester,
+            isSent: false,
+            repo: repo,
+            cubit: actionsCubit,
+            isCreatorHidden: true,
+          );
+
+          expect(
+            find.text(l10n.notificationsVideoUnavailable),
+            findsOneWidget,
+          );
+          expect(accepted, findsOneWidget);
+          expect(find.text(l10n.inboxCollabInviteNotMineButton), findsNothing);
+        });
+
+        testWidgets("Accepted on a card opened with the video's account hidden "
+            'once the relay holds one', (tester) async {
+          await build();
+          final l10n = lookupAppLocalizations(const Locale('en'));
+
+          await pumpCard(
+            tester,
+            isSent: false,
+            repo: repo,
+            cubit: actionsCubit,
+            isCreatorHidden: true,
+          );
+          expect(
+            find.text(l10n.inboxCollabInviteNotMineButton),
+            findsOneWidget,
+          );
+
+          await deliver(tester, [_acceptance()]);
+
+          expect(
+            find.text(l10n.inboxCollabInviteAcceptedStatus),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.inboxCollabInviteNotMineButton), findsNothing);
         });
 
         testWidgets('Ignored over any relay acceptance', (tester) async {

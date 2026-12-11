@@ -89,7 +89,7 @@ class _CollaboratorInviteCardState extends State<CollaboratorInviteCard> {
         isSent: true,
         collaboratorPubkey: widget.collaboratorPubkey,
         senderDisplayName: widget.senderDisplayName,
-        actionBuilder: (relayStatus) =>
+        actionBuilder: (relayStatus, {required canCoPost}) =>
             _SentInviteStatus(relayStatus: relayStatus),
       );
     }
@@ -98,7 +98,7 @@ class _CollaboratorInviteCardState extends State<CollaboratorInviteCard> {
       isSent: false,
       collaboratorPubkey: widget.collaboratorPubkey,
       senderDisplayName: widget.senderDisplayName,
-      actionBuilder: (relayStatus) =>
+      actionBuilder: (relayStatus, {required canCoPost}) =>
           BlocSelector<
             CollaboratorInviteActionsCubit,
             CollaboratorInviteActionsState,
@@ -108,8 +108,11 @@ class _CollaboratorInviteCardState extends State<CollaboratorInviteCard> {
               widget.invite,
               relayStatus: relayStatus,
             ),
-            builder: (context, inviteState) =>
-                _InviteActions(invite: widget.invite, state: inviteState),
+            builder: (context, inviteState) => _InviteActions(
+              invite: widget.invite,
+              state: inviteState,
+              canCoPost: canCoPost,
+            ),
           ),
     );
   }
@@ -119,7 +122,13 @@ class _CollaboratorInviteCardState extends State<CollaboratorInviteCard> {
 /// for the invitee. For the viewer that status already folds in this device's
 /// stored accept or ignore. Null while nothing is watched: the video has not
 /// resolved, is not the invite's, or no longer tags the invitee.
-typedef _InviteActionBuilder = Widget Function(CollaboratorStatus? relayStatus);
+///
+/// `canCoPost` is false while the video's account is hidden from the viewer:
+/// a received card then offers only Not mine.
+typedef _InviteActionBuilder = Widget Function(
+  CollaboratorStatus? relayStatus, {
+  required bool canCoPost,
+});
 
 class _CardChrome extends ConsumerWidget {
   const _CardChrome({
@@ -174,6 +183,16 @@ class _CardChrome extends ConsumerWidget {
     // yields a fresh instance when filter/aspect/host preferences change.
     final videosRepository = ref.watch(videosRepositoryProvider);
 
+    // The route lookup keeps a hidden account's video so its detail screen
+    // can offer an unblock; this card has no such screen. Checked on the
+    // invite's creator rather than the resolved video, so the thumbnail and
+    // title the invite carries stay hidden too, while loading and after.
+    // Lowercased as that lookup does it, since the filter matches exactly.
+    // Watched, so a block or mute updates the card in place.
+    final isCreatorHidden = ref.watch(hiddenAuthorFilterProvider)(
+      invite.creatorPubkey.toLowerCase(),
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Align(
@@ -205,6 +224,7 @@ class _CardChrome extends ConsumerWidget {
             ),
             child: _InviteVideoContent(
               invite: invite,
+              isCreatorHidden: isCreatorHidden,
               collaboratorPubkey: collaboratorPubkey,
               inviteThumbnailUrl: _inviteThumbnailUrl,
               title: _titleText(context),
@@ -221,6 +241,7 @@ class _CardChrome extends ConsumerWidget {
 class _InviteVideoContent extends StatelessWidget {
   const _InviteVideoContent({
     required this.invite,
+    required this.isCreatorHidden,
     required this.collaboratorPubkey,
     required this.inviteThumbnailUrl,
     required this.title,
@@ -229,6 +250,10 @@ class _InviteVideoContent extends StatelessWidget {
   });
 
   final CollaboratorInvite invite;
+
+  /// Whether the viewer sees nothing of the video. It is still looked up, so
+  /// an invite the relay holds an answer to keeps showing that answer.
+  final bool isCreatorHidden;
   final String? collaboratorPubkey;
   final String? inviteThumbnailUrl;
   final String title;
@@ -247,20 +272,30 @@ class _InviteVideoContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            _InvitePreviewSurface(
-              inviteThumbnailUrl: inviteThumbnailUrl,
-              resolvedVideo: resolvedVideo,
-              isLoading: state is VideoLinkPreviewLoading,
-              title: title,
-              previewTitle: previewTitle,
-            ),
+            if (isCreatorHidden)
+              _InviteThumbnailPreview(
+                thumbnailUrl: null,
+                title: context.l10n.notificationsVideoUnavailable,
+                previewTitle: previewTitle,
+                isLoading: false,
+                showPlayBadge: false,
+              )
+            else
+              _InvitePreviewSurface(
+                inviteThumbnailUrl: inviteThumbnailUrl,
+                resolvedVideo: resolvedVideo,
+                isLoading: state is VideoLinkPreviewLoading,
+                title: title,
+                previewTitle: previewTitle,
+              ),
             Padding(
               padding: const EdgeInsets.all(12),
               child: _InviteRelayStatusScope(
                 invite: invite,
                 video: resolvedVideo,
                 collaboratorPubkey: collaboratorPubkey,
-                builder: actionBuilder,
+                builder: (relayStatus) =>
+                    actionBuilder(relayStatus, canCoPost: !isCreatorHidden),
               ),
             ),
           ],
@@ -289,7 +324,7 @@ class _InviteRelayStatusScope extends ConsumerWidget {
   final CollaboratorInvite invite;
   final VideoEvent? video;
   final String? collaboratorPubkey;
-  final _InviteActionBuilder builder;
+  final Widget Function(CollaboratorStatus? relayStatus) builder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -343,7 +378,7 @@ class _InviteRelayStatus extends StatelessWidget {
 
   final String videoAddress;
   final String collaboratorPubkey;
-  final _InviteActionBuilder builder;
+  final Widget Function(CollaboratorStatus? relayStatus) builder;
 
   @override
   Widget build(BuildContext context) {
@@ -465,12 +500,14 @@ class _InviteThumbnailPreview extends StatelessWidget {
     required this.title,
     required this.previewTitle,
     required this.isLoading,
+    this.showPlayBadge = true,
   });
 
   final String? thumbnailUrl;
   final String title;
   final String previewTitle;
   final bool isLoading;
+  final bool showPlayBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -512,6 +549,7 @@ class _InviteThumbnailPreview extends StatelessWidget {
             ),
           _InvitePreviewOverlay(
             showLoading: isLoading,
+            showPlayBadge: showPlayBadge,
             title: title,
             previewTitle: previewTitle,
           ),
@@ -524,11 +562,15 @@ class _InviteThumbnailPreview extends StatelessWidget {
 class _InvitePreviewOverlay extends StatelessWidget {
   const _InvitePreviewOverlay({
     required this.showLoading,
+    required this.showPlayBadge,
     required this.title,
     required this.previewTitle,
   });
 
   final bool showLoading;
+
+  /// False when there is no video to play.
+  final bool showPlayBadge;
   final String title;
   final String previewTitle;
 
@@ -558,7 +600,9 @@ class _InvitePreviewOverlay extends StatelessWidget {
                     color: VineTheme.primary,
                   ),
                 )
-              : const _InvitePlayBadge(),
+              : showPlayBadge
+              ? const _InvitePlayBadge()
+              : null,
         ),
         PositionedDirectional(
           start: 12,
@@ -680,10 +724,12 @@ class _InviteActions extends StatelessWidget {
   const _InviteActions({
     required this.invite,
     required this.state,
+    required this.canCoPost,
   });
 
   final CollaboratorInvite invite;
   final CollaboratorInviteState state;
+  final bool canCoPost;
 
   @override
   Widget build(BuildContext context) {
@@ -697,7 +743,8 @@ class _InviteActions extends StatelessWidget {
         label: l10n.inboxCollabInviteIgnoredStatus,
         color: context.vineColors.onSurfaceMuted,
       ),
-      CollaboratorInviteState.failed => Column(
+      // Without Co-post there is nothing to try again.
+      CollaboratorInviteState.failed when canCoPost => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -706,16 +753,19 @@ class _InviteActions extends StatelessWidget {
             color: VineTheme.error,
           ),
           const SizedBox(height: 12),
-          _ActionRow(invite: invite, isAccepting: false),
+          _ActionRow(invite: invite, isAccepting: false, canCoPost: true),
         ],
       ),
       CollaboratorInviteState.accepting => _ActionRow(
         invite: invite,
         isAccepting: true,
+        canCoPost: canCoPost,
       ),
-      CollaboratorInviteState.pending => _ActionRow(
+      CollaboratorInviteState.pending ||
+      CollaboratorInviteState.failed => _ActionRow(
         invite: invite,
         isAccepting: false,
+        canCoPost: canCoPost,
       ),
     };
   }
@@ -725,36 +775,39 @@ class _ActionRow extends StatelessWidget {
   const _ActionRow({
     required this.invite,
     required this.isAccepting,
+    required this.canCoPost,
   });
 
   final CollaboratorInvite invite;
   final bool isAccepting;
+  final bool canCoPost;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Row(
+      spacing: 8,
       children: [
-        Expanded(
-          child: DivineButton(
-            label: l10n.inboxCollabInviteCoPostButton,
-            size: DivineButtonSize.small,
-            isLoading: isAccepting,
-            onPressed: isAccepting
-                ? null
-                : () {
-                    runDetached(
-                      context
-                          .read<CollaboratorInviteActionsCubit>()
-                          .acceptInvite(invite),
-                      'accept collaborator invite',
-                      logName: 'CollaboratorInviteCard',
-                      category: LogCategory.ui,
-                    );
-                  },
+        if (canCoPost)
+          Expanded(
+            child: DivineButton(
+              label: l10n.inboxCollabInviteCoPostButton,
+              size: DivineButtonSize.small,
+              isLoading: isAccepting,
+              onPressed: isAccepting
+                  ? null
+                  : () {
+                      runDetached(
+                        context
+                            .read<CollaboratorInviteActionsCubit>()
+                            .acceptInvite(invite),
+                        'accept collaborator invite',
+                        logName: 'CollaboratorInviteCard',
+                        category: LogCategory.ui,
+                      );
+                    },
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
         Expanded(
           child: DivineButton(
             label: l10n.inboxCollabInviteNotMineButton,
