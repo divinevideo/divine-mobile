@@ -123,9 +123,9 @@ VideoErrorType classifyVideoError({
   String? errorMessage,
   String? source,
 }) {
-  // The typed native code is authoritative when the platform supplied one:
-  // it survives localisation and platform wording, unlike the message scan
-  // below, which stays as the fallback for paths that carry no typed code.
+  // A typed native code decides when it maps to an error type: it survives
+  // localisation and platform wording. Other codes, httpClientError included,
+  // fall through to the message scan below.
   final typedErrorType = switch (errorCode) {
     NativePlayerErrorCode.authRequired => VideoErrorType.ageRestricted,
     NativePlayerErrorCode.forbidden => VideoErrorType.forbidden,
@@ -144,10 +144,9 @@ VideoErrorType classifyVideoError({
   if (lower.contains('404') || lower.contains('not found')) {
     return VideoErrorType.notFound;
   }
-  // Divine derivative URLs can legitimately return HTTP 202/422 while MP4/HLS
-  // processing catches up after upload, or HTTP 416 when a byte-range request
-  // fails on an existing derivative. Treat those as generic playback failures,
-  // not as proof that the blob is missing.
+  // Divine derivatives return HTTP 202/422 while MP4/HLS processing catches up
+  // after upload, and any file returns 416 for a range past its end. None of
+  // them proves the blob is missing.
   if (_mentionsHttpStatus(lower, 202) ||
       _mentionsHttpStatus(lower, 416) ||
       _mentionsHttpStatus(lower, 422)) {
@@ -208,11 +207,11 @@ bool _mentionsHttpStatus(String lower, int status) {
 /// Blocks a canary ladder on a policy denial or unknown client error.
 ///
 /// A Bunny ladder includes canonical 404 responses because Blossom also
-/// uses that status for moderated media. Explicit HTTP 416 (Range Not
-/// Satisfiable) responses are byte-range framing failures on an existing
-/// rendition rather than policy denials, so they keep canonical failover
-/// (while B2 and Bunny canary sources still fail closed via
-/// [canFailOverB2Original] and [canFailOverBunny]).
+/// uses that status for moderated media. A message naming HTTP 416 does not
+/// block: the file exists and only the requested range is past its end. A
+/// bare [NativePlayerErrorCode.httpClientError] still does. A B2 or Bunny
+/// source decides its own failover through [canFailOverB2Original] and
+/// [canFailOverBunny].
 bool blocksCanaryFallback({
   required bool denyNotFound,
   NativePlayerErrorCode? errorCode,
