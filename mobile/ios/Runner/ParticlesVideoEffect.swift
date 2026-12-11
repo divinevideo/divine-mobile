@@ -29,8 +29,9 @@ import pro_video_editor
 /// with the time since the effect started, so they follow the same path in the
 /// preview and in the export. For the fog `intensity` is how thick it is, for
 /// the fireworks how many rockets go up at once, for the flames how high they
-/// reach and for the shooting stars how often one streaks by; the fireworks'
-/// `beatsUs`, the beats since the effect started, send rockets up on each beat.
+/// reach and how many sparks rise off them, and for the shooting stars how
+/// often one streaks by; the fireworks' `beatsUs`, the beats since the effect
+/// started, send rockets up on each beat.
 /// `fadeInUs`, `fadeOutUs` and `durationUs` fade the particles in and out.
 final class ParticlesVideoEffect: ShaderVideoEffect {
   /// What the particles are; the raw value is what the shader branches on.

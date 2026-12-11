@@ -24,9 +24,9 @@
 uniform vec2 uSize;
 
 // How many of the cells hold a particle, 0 to 1; for the fog how thick it is,
-// for the flames how high they reach, and for the shooting stars how often
-// one streaks by. The fireworks take it in how many rockets go up at once,
-// which the renderers count into the bursts.
+// for the flames how high they reach and how many sparks rise off them, and
+// for the shooting stars how often one streaks by. The fireworks take it in
+// how many rockets go up at once, which the renderers count into the bursts.
 uniform float uIntensity;
 
 // Seconds since the effect started.
