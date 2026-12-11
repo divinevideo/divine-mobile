@@ -172,6 +172,15 @@ void main() {
           expect(await watch().first, DmDeliveryState.cancelled);
         });
 
+        test('emits cancelled once the recipient is withheld '
+            '(#8353)', () async {
+          await enqueue();
+          expect(await watch().first, DmDeliveryState.queued);
+          await db.outgoingDmsDao.markRecipientWithheld(rumorId);
+
+          expect(await watch().first, DmDeliveryState.cancelled);
+        });
+
         test('emits an $UnknownOutgoingWrapStatusException for a recipient '
             'status this build does not know', () async {
           await enqueue();

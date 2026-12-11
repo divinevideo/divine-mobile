@@ -2434,6 +2434,7 @@
   "dmSendPartialMessage": "Gönderildi, ama diğer cihazlarınla eşitlenmedi",
   "dmStatusFailed": "Gönderilemedi",
   "dmStatusNotSentToEveryone": "Herkese gönderilmedi",
+  "dmStatusNotSent": "Gönderilmedi",
   "dmConversationLoadError": "Mesajlar yüklenemedi",
   "dmMessageInputHint": "Bir şeyler yaz…",
   "dmMessageSendLabel": "Mesaj gönder",

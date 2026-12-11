@@ -6969,6 +6969,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'لم يتم الإرسال إلى الجميع';
 
   @override
+  String get dmStatusNotSent => 'لم يتم الإرسال';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'إجراءات المحادثة';
 
   @override

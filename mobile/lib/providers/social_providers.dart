@@ -355,12 +355,14 @@ OutgoingDmRetryService? outgoingDmRetryService(Ref ref) {
   // charged, and that is the event it waits for, including a relay server
   // that comes back while the phone stayed online (#8516).
   final nostrClient = ref.watch(nostrServiceProvider);
+  final blocklist = ref.watch(contentBlocklistRepositoryProvider);
   final retryTriggerStream = StreamGroup.merge<void>([
     ref.watch(connectivityRelayReconnectProvider).map<void>((_) {}),
     relayConnectedTransitions(
       nostrClient.relayStatusStream,
       initial: nostrClient.relayStatuses,
     ),
+    blocklist.stateStream.map<void>((_) {}),
   ]);
 
   final service = OutgoingDmRetryService(
@@ -506,10 +508,14 @@ DmReactionRetryService? dmReactionRetryService(Ref ref) {
   // also fires when a relay server comes back while the phone stayed online,
   // and never before a relay can take the send (#8516).
   final nostrClient = ref.watch(nostrServiceProvider);
-  final retryTriggerStream = relayConnectedTransitions(
-    nostrClient.relayStatusStream,
-    initial: nostrClient.relayStatuses,
-  );
+  final blocklist = ref.watch(contentBlocklistRepositoryProvider);
+  final retryTriggerStream = StreamGroup.merge<void>([
+    relayConnectedTransitions(
+      nostrClient.relayStatusStream,
+      initial: nostrClient.relayStatuses,
+    ),
+    blocklist.stateStream.map<void>((_) {}),
+  ]);
 
   final service = DmReactionRetryService(
     crashReporting: ref.read(crashReportingServiceProvider),

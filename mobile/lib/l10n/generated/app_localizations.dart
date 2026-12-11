@@ -11723,6 +11723,12 @@ abstract class AppLocalizations {
   /// **'Not sent to everyone'**
   String get dmStatusNotSentToEveryone;
 
+  /// Caption under a sent 1:1 DM bubble whose recipient the sender blocked or muted before the message reached them, so it never will; the sender's own copy is kept. Informational only: there is nothing to retry. Also read out by itself to screen readers, so it has to make sense with no sentence around it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get dmStatusNotSent;
+
   /// Accessibility label announced by screen readers when the long-press actions bottom sheet for a conversation row opens.
   ///
   /// In en, this message translates to:

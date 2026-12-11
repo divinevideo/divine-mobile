@@ -4,6 +4,8 @@
 
 import 'dart:async';
 
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:content_policy/content_policy.dart';
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +17,7 @@ import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/relay_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
@@ -38,6 +41,9 @@ class _MockDmReactionsRepository extends Mock
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockOutgoingDmsDao extends Mock implements OutgoingDmsDao {}
+
+class _MockContentBlocklistRepository extends Mock
+    implements ContentBlocklistRepository {}
 
 class _ReadyNostrSession extends NostrSession {
   _ReadyNostrSession(this._readiness);
@@ -106,6 +112,7 @@ void main() {
 
     late StreamController<ConnectivityTransition> transitions;
     late StreamController<Map<String, RelayConnectionStatus>> relayStatuses;
+    late StreamController<ContentPolicyState> blocklistStates;
     late _MockOutgoingDmsDao dao;
     late _MockNostrClient client;
     late ProviderContainer container;
@@ -120,6 +127,13 @@ void main() {
       relayStatuses =
           StreamController<Map<String, RelayConnectionStatus>>.broadcast();
       addTearDown(relayStatuses.close);
+      blocklistStates = StreamController<ContentPolicyState>.broadcast();
+      addTearDown(blocklistStates.close);
+
+      final blocklist = _MockContentBlocklistRepository();
+      when(
+        () => blocklist.stateStream,
+      ).thenAnswer((_) => blocklistStates.stream);
 
       client = _clientWithRelayStatuses(relayStatuses);
       when(client.forceReconnectAll).thenAnswer(
@@ -170,6 +184,7 @@ void main() {
           ),
           nostrServiceProvider.overrideWith(() => _FixedNostrService(client)),
           dmRepositoryProvider.overrideWithValue(dmRepository),
+          contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
           databaseProvider.overrideWithValue(database),
           crashReportingServiceProvider.overrideWithValue(
             _MockCrashReportingService(),
@@ -241,9 +256,34 @@ void main() {
 
       verifyNever(client.forceReconnectAll);
     });
+
+    test('sweeps when blocklist state settles after adoption', () async {
+      container.listen(outgoingDmRetryServiceProvider, (_, _) {});
+      await pumpEventQueue();
+
+      blocklistStates.add(
+        const ContentPolicyState(
+          currentUserPubkey: pubkey,
+          mutedPubkeys: {},
+          blockedPubkeys: {},
+          pubkeysBlockingUs: {},
+          pubkeysMutingUs: {},
+        ),
+      );
+      await pumpEventQueue();
+
+      verify(
+        () => dao.getRetryableForOwner(
+          ownerPubkey: pubkey,
+          maxRetries: any(named: 'maxRetries'),
+          environment: any(named: 'environment'),
+        ),
+      ).called(1);
+    });
   });
   group('dmReactionRetryServiceProvider', () {
     late StreamController<Map<String, RelayConnectionStatus>> relayStatuses;
+    late StreamController<ContentPolicyState> blocklistStates;
     late _MockDmReactionsRepository reactions;
     late ProviderContainer container;
 
@@ -252,6 +292,12 @@ void main() {
       relayStatuses =
           StreamController<Map<String, RelayConnectionStatus>>.broadcast();
       addTearDown(relayStatuses.close);
+      blocklistStates = StreamController<ContentPolicyState>.broadcast();
+      addTearDown(blocklistStates.close);
+      final blocklist = _MockContentBlocklistRepository();
+      when(
+        () => blocklist.stateStream,
+      ).thenAnswer((_) => blocklistStates.stream);
       final client = _clientWithRelayStatuses(relayStatuses);
 
       reactions = _MockDmReactionsRepository();
@@ -277,6 +323,7 @@ void main() {
           nostrServiceProvider.overrideWith(() => _FixedNostrService(client)),
           dmRepositoryProvider.overrideWithValue(_MockDmRepository()),
           dmReactionsRepositoryProvider.overrideWithValue(reactions),
+          contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
           crashReportingServiceProvider.overrideWithValue(
             _MockCrashReportingService(),
           ),

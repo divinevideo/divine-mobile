@@ -6,6 +6,8 @@ import 'dart:async';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
+import 'package:db_client/db_client.dart' show AppDatabase;
+import 'package:dm_repository/dm_repository.dart' show DmRepository;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:models/models.dart' show VideoEvent;
@@ -294,6 +296,38 @@ ModerationLabelService moderationLabelService(Ref ref) {
   return service;
 }
 
+/// What hiding [peers] from [owner]'s DMs does to the stored DM state: their
+/// push tickets are revoked (#11842), and nothing queued in a 1:1 with them
+/// reaches them afterwards. Messages keep only the sender's own copy owed,
+/// reactions stop, removals still go out, and group sends are left to #10150
+/// (#8353).
+Future<void> applyDmPeersHidden(
+  AppDatabase db, {
+  required String owner,
+  required Set<String> peers,
+  required int? through,
+  required Set<String> knownHashes,
+}) async {
+  await db.dmPushTicketsDao.hardRevokePeers(
+    ownerPubkey: owner,
+    peers: peers,
+    through: through,
+    knownHashes: knownHashes,
+  );
+  final conversations = {
+    for (final peer in peers)
+      DmRepository.computeConversationId([owner, peer]..sort()),
+  };
+  await db.outgoingDmsDao.withholdUndeliveredInConversations(
+    ownerPubkey: owner,
+    conversationIds: conversations,
+  );
+  await db.dmReactionsDao.blockUndeliveredInConversations(
+    ownerPubkey: owner,
+    conversationIds: conversations,
+  );
+}
+
 /// Content blocklist service for filtering unwanted content from feeds
 ///
 /// Injects SharedPreferences for local block persistence across restarts.
@@ -318,13 +352,13 @@ ContentBlocklistRepository contentBlocklistRepository(Ref ref) {
       ))
         dmPushTicketHash(row.ticket),
     },
-    onDmPeersHidden: (owner, peers, through, knownHashes) =>
-        db.dmPushTicketsDao.hardRevokePeers(
-          ownerPubkey: owner,
-          peers: peers,
-          through: through,
-          knownHashes: knownHashes,
-        ),
+    onDmPeersHidden: (owner, peers, through, knownHashes) => applyDmPeersHidden(
+      db,
+      owner: owner,
+      peers: peers,
+      through: through,
+      knownHashes: knownHashes,
+    ),
     onChanged: () {
       if (!ref.mounted) return;
       ref.read(blocklistVersionProvider.notifier).increment();

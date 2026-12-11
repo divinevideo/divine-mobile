@@ -6964,6 +6964,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'Inte skickat till alla';
 
   @override
+  String get dmStatusNotSent => 'Inte skickat';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'Konversationsåtgärder';
 
   @override

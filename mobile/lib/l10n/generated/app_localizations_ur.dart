@@ -6971,6 +6971,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'سب کو نہیں بھیجا گیا';
 
   @override
+  String get dmStatusNotSent => 'نہیں بھیجا گیا';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'گفتگو کارروائیاں';
 
   @override

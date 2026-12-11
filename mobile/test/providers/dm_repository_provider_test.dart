@@ -1152,6 +1152,44 @@ void main() {
         row.ticket,
     ];
 
+    test('hands both DM repositories the account’s DM hides (#8353)', () async {
+      await prefs.setString('blocklist_active_pubkey', testPubkey);
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: testPubkey,
+          client: mockNostrClient,
+        ),
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+      final reactions = container.read(dmReactionsRepositoryProvider);
+      expect(repository.isDmRecipientHidden!(testPubkey, contact), isFalse);
+      expect(reactions.isDmRecipientHidden!(testPubkey, contact), isFalse);
+
+      await container
+          .read(contentBlocklistRepositoryProvider)
+          .blockUser(contact);
+
+      expect(repository.isDmRecipientHidden!(testPubkey, contact), isTrue);
+      expect(
+        repository.isDmRecipientHidden!(testPubkey, contact.toUpperCase()),
+        isTrue,
+      );
+      expect(reactions.isDmRecipientHidden!(testPubkey, contact), isTrue);
+      expect(
+        repository.isDmRecipientHidden!(testPubkey, _ordinaryPeerPubkey),
+        isFalse,
+      );
+      expect(
+        repository.isDmRecipientHidden!(_ordinaryPeerPubkey, contact),
+        isNull,
+        reason:
+            'another account must defer until blocklist adopts its identity '
+            '(neither inheriting active hides nor failing open)',
+      );
+    });
+
     test('blocking a contact revokes their ticket', () async {
       await prefs.setString('blocklist_active_pubkey', testPubkey);
       await issue(contact, '1' * 64);

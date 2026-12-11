@@ -6969,6 +6969,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'Tidak dihantar kepada semua orang';
 
   @override
+  String get dmStatusNotSent => 'Tidak dihantar';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'Tindakan perbualan';
 
   @override

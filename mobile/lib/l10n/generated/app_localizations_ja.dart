@@ -6605,6 +6605,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dmStatusNotSentToEveryone => '全員には送信されていません';
 
   @override
+  String get dmStatusNotSent => '送信されていません';
+
+  @override
   String get inboxConversationActionsSheetLabel => '会話の操作';
 
   @override

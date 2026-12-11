@@ -90,6 +90,11 @@ enum DmDeliveryStatus {
   /// through). The bubble stays for the members who have the message and says
   /// so; there is nothing to retry.
   notSentToEveryone,
+
+  /// The sender hid the recipient of this 1:1 message from DMs before it
+  /// reached them, so it never will; only the sender's own copy goes out
+  /// (#8353). There is nothing to retry.
+  notSent,
 }
 
 /// Snapshot of the rumor ids whose recipient publish landed but whose
@@ -293,7 +298,8 @@ class ConversationState extends Equatable {
   List<String> undeliveredSiblingRumorIdsFor(String id) => [
     for (final q in _siblingRowsFor(id))
       if (q.recipientWrapStatus != OutgoingWrapStatus.sent &&
-          q.recipientWrapStatus != OutgoingWrapStatus.cancelled)
+          q.recipientWrapStatus != OutgoingWrapStatus.cancelled &&
+          q.recipientWrapStatus != OutgoingWrapStatus.withheld)
         q.id,
   ];
 
@@ -304,7 +310,8 @@ class ConversationState extends Equatable {
   ///
   /// Group bubbles aggregate their whole fan-out batch, worst first:
   /// any sibling blocked → [DmDeliveryStatus.blocked]; else any sibling
-  /// hard-failed → [DmDeliveryStatus.failed]; else any sibling the sender
+  /// hard-failed → [DmDeliveryStatus.failed]; a withheld 1:1 row →
+  /// [DmDeliveryStatus.notSent]; else any sibling the sender
   /// stopped → [DmDeliveryStatus.notSentToEveryone]; else any still pending →
   /// [DmDeliveryStatus.pending]; else any self-wrap failure →
   /// [DmDeliveryStatus.deliveredSelfFailed]. Failed outranks stopped because
@@ -329,6 +336,11 @@ class ConversationState extends Equatable {
       }
       if (q.recipientWrapStatus == OutgoingWrapStatus.failed) {
         return DmDeliveryStatus.failed;
+      }
+      // Only a 1:1 row is ever withheld (#8353), so it is the bubble's only
+      // row.
+      if (q.recipientWrapStatus == OutgoingWrapStatus.withheld) {
+        return DmDeliveryStatus.notSent;
       }
       if (q.recipientWrapStatus == OutgoingWrapStatus.cancelled) {
         anyStopped = true;
@@ -391,10 +403,13 @@ class ConversationState extends Equatable {
   /// ([_batchKeyOf]) against persisted messages, not surviving queue-row
   /// ids; [statusFor] then surfaces remaining sibling failures on the
   /// persisted bubble.
+  static bool _isSettledRecordOnly(OutgoingDm row) =>
+      row.recipientWrapStatus == OutgoingWrapStatus.cancelled ||
+      (row.recipientWrapStatus == OutgoingWrapStatus.withheld &&
+          row.selfWrapStatus == OutgoingWrapStatus.sent);
+
   List<DmMessage> get displayedMessages {
-    if (pendingOutgoing.every(
-      (q) => q.recipientWrapStatus == OutgoingWrapStatus.cancelled,
-    )) {
+    if (pendingOutgoing.every(_isSettledRecordOnly)) {
       return messages;
     }
     final persistedIds = messages.map((m) => m.id).toSet();
@@ -405,10 +420,11 @@ class ConversationState extends Equatable {
     final grouped = <String, List<OutgoingDm>>{};
     final pendingBubbles = <DmMessage>[];
     for (final q in pendingOutgoing) {
-      // A stopped row is a record for a stored bubble, never a bubble of its
-      // own: once that bubble has left the thread (a confirmed delete for
-      // everyone) projecting the row would put the message back on screen.
-      if (q.recipientWrapStatus == OutgoingWrapStatus.cancelled) continue;
+      // A stopped or settled-withheld row is a record for a stored bubble,
+      // never a bubble of its own: once that bubble has left the thread (a
+      // confirmed delete for everyone) projecting the row would put the
+      // message back on screen.
+      if (_isSettledRecordOnly(q)) continue;
       if (persistedIds.contains(q.rumorId)) continue;
       if (_isGroupRow(q)) {
         grouped.putIfAbsent(_batchKeyOf(q), () => []).add(q);

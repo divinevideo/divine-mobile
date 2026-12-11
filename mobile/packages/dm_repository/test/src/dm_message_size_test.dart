@@ -69,7 +69,13 @@ void main() {
 
       when(() => nostrClient.connectedRelayCount).thenReturn(2);
       when(() => nostrClient.configuredRelayCount).thenReturn(2);
-      when(() => outgoingDao.enqueue(any())).thenAnswer((_) async {});
+      OutgoingDm? enqueuedRow;
+      when(() => outgoingDao.enqueue(any())).thenAnswer((invocation) async {
+        enqueuedRow = invocation.positionalArguments.first as OutgoingDm;
+      });
+      when(
+        () => outgoingDao.getById(any()),
+      ).thenAnswer((_) async => enqueuedRow);
       // Setting credentials starts post-auth maintenance, which reads the
       // queue to drop self-addressed rows (#8363). Left unstubbed, that read
       // throws inside the pass and is swallowed there.
@@ -85,6 +91,7 @@ void main() {
       when(
         () => messageService.sendRumor(
           sessionRefusal: any(named: 'sessionRefusal'),
+          publishRefusal: any(named: 'publishRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -174,6 +181,7 @@ void main() {
       verifyNever(
         () => messageService.sendRumor(
           sessionRefusal: any(named: 'sessionRefusal'),
+          publishRefusal: any(named: 'publishRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -251,6 +259,7 @@ void main() {
       verify(
         () => messageService.sendRumor(
           sessionRefusal: any(named: 'sessionRefusal'),
+          publishRefusal: any(named: 'publishRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),

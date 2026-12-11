@@ -773,6 +773,29 @@ void main() {
         expect(find.text(strings.dmStatusFailed), findsNothing);
       });
 
+      testWidgets('renders the not-sent caption for a 1:1 message withheld '
+          'from a hidden recipient (#8353)', (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: MessageBubble(
+                message: 'Queued before the block',
+                timestamp: '2:30 PM',
+                isSent: true,
+                deliveryStatus: DmDeliveryStatus.notSent,
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text(strings.dmStatusNotSent), findsOneWidget);
+        // Nothing can be resent, and it is not a group message.
+        expect(find.text(strings.dmStatusFailed), findsNothing);
+        expect(find.text(strings.dmStatusNotSentToEveryone), findsNothing);
+      });
+
       testWidgets('renders closed-thread copy for blocked status', (
         tester,
       ) async {

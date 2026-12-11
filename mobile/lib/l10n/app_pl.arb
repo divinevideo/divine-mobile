@@ -2437,6 +2437,7 @@
   "dmSendPartialMessage": "Wysłano, ale nie zsynchronizowano z twoimi innymi urządzeniami",
   "dmStatusFailed": "Nie udało się wysłać",
   "dmStatusNotSentToEveryone": "Nie wysłano do wszystkich",
+  "dmStatusNotSent": "Nie wysłano",
   "dmConversationLoadError": "Nie udało się wczytać wiadomości",
   "dmMessageInputHint": "Napisz coś…",
   "dmMessageSendLabel": "Wyślij wiadomość",

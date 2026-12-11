@@ -57,6 +57,12 @@ enum OutgoingWrapStatus {
   /// it. The row is kept only as the record that this recipient was not
   /// reached, for as long as the message it belongs to is still shown.
   cancelled,
+
+  /// The sender hid this recipient from DMs (a block or a mute) before the
+  /// wrap went out, so it never will (#8353). Terminal for the recipient wrap
+  /// only: the sender's own copy is still sent, and the row stays as the
+  /// record that this recipient was not reached.
+  withheld,
 }
 
 /// Thrown when [OutgoingDmsDao] reads a row whose persisted wrap-status
@@ -434,6 +440,12 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
       t.id.equals(id) &
       t.recipientWrapStatus.equals(OutgoingWrapStatus.cancelled.name).not();
 
+  /// [_unstopped], and still a delivery to its recipient: a row whose
+  /// recipient was withheld only takes writes for the sender's own copy.
+  Expression<bool> _recipientOpen($OutgoingDmsTable t, String id) =>
+      _unstopped(t, id) &
+      t.recipientWrapStatus.equals(OutgoingWrapStatus.withheld.name).not();
+
   /// Whether this account still owns an unstopped delivery for [id].
   Future<bool> hasLiveParent({
     required String id,
@@ -442,7 +454,7 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
     final query = selectOnly(outgoingDms)
       ..addColumns([outgoingDms.id])
       ..where(
-        _unstopped(outgoingDms, id) &
+        _recipientOpen(outgoingDms, id) &
             outgoingDms.ownerPubkey.equals(ownerPubkey),
       );
     return await query.getSingleOrNull() != null;
@@ -456,26 +468,34 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
   /// to [OutgoingWrapStatus.failed]; it lands in `recipient_wrap_last_error`
   /// so the self-wrap's own error history is never overwritten.
   ///
-  /// Changes nothing and returns `false` for a delivery the sender stopped.
+  /// Changes nothing and returns `false` for a delivery the sender stopped,
+  /// and for a withheld recipient unless [status] is
+  /// [OutgoingWrapStatus.sent]: an attempt that reached them before they were
+  /// hidden is still recorded, a later failure never reopens the row.
   Future<bool> markRecipientWrapStatus({
     required String id,
     required OutgoingWrapStatus status,
     String? eventId,
     String? lastError,
   }) async {
-    final rows = await (update(outgoingDms)..where((t) => _unstopped(t, id)))
-        .write(
-          OutgoingDmsCompanion(
-            recipientWrapStatus: Value(status.name),
-            recipientWrapEventId: eventId != null
-                ? Value(eventId)
-                : const Value.absent(),
-            recipientWrapLastError: lastError != null
-                ? Value(lastError)
-                : const Value.absent(),
-            lastAttemptAt: Value(DateTime.now()),
-          ),
-        );
+    final rows =
+        await (update(outgoingDms)..where(
+              (t) => status == OutgoingWrapStatus.sent
+                  ? _unstopped(t, id)
+                  : _recipientOpen(t, id),
+            ))
+            .write(
+              OutgoingDmsCompanion(
+                recipientWrapStatus: Value(status.name),
+                recipientWrapEventId: eventId != null
+                    ? Value(eventId)
+                    : const Value.absent(),
+                recipientWrapLastError: lastError != null
+                    ? Value(lastError)
+                    : const Value.absent(),
+                lastAttemptAt: Value(DateTime.now()),
+              ),
+            );
     return rows > 0;
   }
 
@@ -485,13 +505,14 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
   /// row when either wrap is pending, and a recipient refusal means the
   /// self-wrap was never attempted.
   ///
-  /// Changes nothing and returns `false` for a delivery the sender stopped.
+  /// Changes nothing and returns `false` for a delivery the sender stopped,
+  /// and for a withheld recipient, whose own copy is still owed.
   Future<bool> markRecipientBlocked({
     required String id,
     required String lastError,
   }) async {
-    final rows = await (update(outgoingDms)..where((t) => _unstopped(t, id)))
-        .write(
+    final rows =
+        await (update(outgoingDms)..where((t) => _recipientOpen(t, id))).write(
           OutgoingDmsCompanion(
             recipientWrapStatus: Value(OutgoingWrapStatus.blocked.name),
             selfWrapStatus: Value(OutgoingWrapStatus.blocked.name),
@@ -531,6 +552,77 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
     await attachedDatabase.dmNotifyRequestsDao.discardKept(id);
     return true;
   });
+
+  /// Stop the recipient wrap of [id] for good because the sender hid its
+  /// recipient from DMs (#8353), keeping the sender's own copy owed.
+  ///
+  /// Applies only while the recipient wrap is `pending` or `failed`. A
+  /// never-attempted own copy moves from `pending` to `failed`, so the
+  /// failed-wrap sweep publishes it, and the retry budget starts again for it.
+  /// A kept recipient wrap and its alert request are dropped. Returns whether
+  /// the row was withheld.
+  Future<bool> markRecipientWithheld(String id) => transaction(() async {
+    final rows =
+        await (update(outgoingDms)..where(
+              (t) =>
+                  t.id.equals(id) &
+                  t.recipientWrapStatus.isIn([
+                    OutgoingWrapStatus.pending.name,
+                    OutgoingWrapStatus.failed.name,
+                  ]),
+            ))
+            .write(
+              OutgoingDmsCompanion(
+                recipientWrapStatus: Value(OutgoingWrapStatus.withheld.name),
+                unconfirmedRecipientWrapJson: const Value(null),
+                retryCount: const Value(0),
+              ),
+            );
+    if (rows == 0) return false;
+    await (update(outgoingDms)..where(
+          (t) =>
+              t.id.equals(id) &
+              t.selfWrapStatus.equals(OutgoingWrapStatus.pending.name),
+        ))
+        .write(
+          OutgoingDmsCompanion(
+            selfWrapStatus: Value(OutgoingWrapStatus.failed.name),
+          ),
+        );
+    await attachedDatabase.dmNotifyRequestsDao.discardKept(id);
+    return true;
+  });
+
+  /// [markRecipientWithheld] for every undelivered 1:1 DM row [ownerPubkey]
+  /// queued in [conversationIds]. Video shares are left to their own
+  /// share-sheet refusal. Returns how many rows were withheld.
+  Future<int> withholdUndeliveredInConversations({
+    required String ownerPubkey,
+    required Set<String> conversationIds,
+  }) async {
+    if (conversationIds.isEmpty) return 0;
+    return transaction(() async {
+      final ids =
+          await (selectOnly(outgoingDms)
+                ..addColumns([outgoingDms.id])
+                ..where(
+                  outgoingDms.ownerPubkey.equals(ownerPubkey) &
+                      outgoingDms.conversationId.isIn(conversationIds) &
+                      outgoingDms.isVideoShare.equals(false) &
+                      outgoingDms.recipientWrapStatus.isIn([
+                        OutgoingWrapStatus.pending.name,
+                        OutgoingWrapStatus.failed.name,
+                      ]),
+                ))
+              .map((row) => row.read(outgoingDms.id)!)
+              .get();
+      var withheld = 0;
+      for (final id in ids) {
+        if (await markRecipientWithheld(id)) withheld++;
+      }
+      return withheld;
+    });
+  }
 
   /// Update the self-addressed gift-wrap status for [id]. Same per-wrap
   /// error semantics as [markRecipientWrapStatus] — [lastError] writes to

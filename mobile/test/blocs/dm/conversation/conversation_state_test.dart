@@ -636,6 +636,55 @@ void main() {
       );
     });
 
+    group('a recipient hidden from DMs (#8353)', () {
+      final directConversationId = DmRepository.computeConversationId(
+        [_owner, _recipientB]..sort(),
+      );
+      OutgoingDm withheld({
+        OutgoingWrapStatus selfWrap = OutgoingWrapStatus.failed,
+      }) => _outgoingDm(
+        id: 'rumor-w',
+        conversationId: directConversationId,
+        recipientWrap: OutgoingWrapStatus.withheld,
+        selfWrap: selfWrap,
+      );
+
+      test('a withheld message still only in the queue reads notSent', () {
+        final state = ConversationState(pendingOutgoing: [withheld()]);
+
+        expect(state.displayedMessages.map((m) => m.id), ['rumor-w']);
+        expect(state.statusFor('rumor-w'), DmDeliveryStatus.notSent);
+      });
+
+      test('a withheld message whose own copy landed still reads notSent', () {
+        final state = ConversationState(
+          messages: [_message(id: 'rumor-w')],
+          pendingOutgoing: [withheld(selfWrap: OutgoingWrapStatus.sent)],
+        );
+
+        expect(state.displayedMessages.map((m) => m.id), ['rumor-w']);
+        expect(state.statusFor('rumor-w'), DmDeliveryStatus.notSent);
+      });
+
+      test('a withheld row has nothing left to cancel', () {
+        final state = ConversationState(pendingOutgoing: [withheld()]);
+
+        expect(state.undeliveredSiblingRumorIdsFor('rumor-w'), isEmpty);
+      });
+
+      test(
+        'a settled withheld row never projects a bubble after its message '
+        'leaves the thread',
+        () {
+          final state = ConversationState(
+            pendingOutgoing: [withheld(selfWrap: OutgoingWrapStatus.sent)],
+          );
+
+          expect(state.displayedMessages, isEmpty);
+        },
+      );
+    });
+
     group('sibling id helpers', () {
       ConversationState mixedBatch() => ConversationState(
         messages: [_message(id: 'rumor-b')],

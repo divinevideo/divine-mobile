@@ -1265,7 +1265,7 @@ final class DmReactionsRepositoryProvider
 }
 
 String _$dmReactionsRepositoryHash() =>
-    r'ce55cb453011831518838b328e5b548c64f5357e';
+    r'80f489444377dc331cba02b48b934d09ed8c4ebb';
 
 /// Provider for [FeedTuningRepository] — publishes swipe "more/less like this"
 /// feed-tuning signals.
@@ -1380,7 +1380,7 @@ final class DmRepositoryProvider
   }
 }
 
-String _$dmRepositoryHash() => r'378ae22953804aafeeb6dd37985660ad0a290a7f';
+String _$dmRepositoryHash() => r'023b1ffff9c5b02d1be75e771679e74129deeec6';
 
 /// Provider for CommentsRepository instance
 ///

@@ -2427,6 +2427,34 @@ class ContentBlocklistRepository {
     return false;
   }
 
+  /// Whether [pubkey] is in [dmHiddenPubkeys] for [accountPubkey], or `null`
+  /// when [accountPubkey]'s DM hide state is not ready yet (either the
+  /// repository is still bound to another account during a switch, or a
+  /// persisted DM-hide write for [accountPubkey] is still committing).
+  ///
+  /// Matches [dmHiddenPubkeysForAccount]'s readiness contract and compares
+  /// pubkeys case-insensitively.
+  bool? isHiddenFromDmsForAccount(String accountPubkey, String pubkey) {
+    if (accountPubkey.isEmpty ||
+        _activeAccountPubkey == null ||
+        _activeAccountPubkey!.toLowerCase() != accountPubkey.toLowerCase()) {
+      return null;
+    }
+    final normalized = pubkey.toLowerCase();
+    for (var i = 0; i < _viewerHideBuckets.length; i++) {
+      final bucket = _viewerHideBuckets[i];
+      if (bucket.contains(pubkey) ||
+          bucket.contains(normalized) ||
+          bucket.any((entry) => entry.toLowerCase() == normalized)) {
+        return true;
+      }
+    }
+    if (_dmHideWrites.containsKey(_activeAccountPubkey)) {
+      return null;
+    }
+    return false;
+  }
+
   /// Check if we muted another user via our own kind 10000 mute list.
   ///
   /// Mutes are authored from other Nostr clients (this app has no mute

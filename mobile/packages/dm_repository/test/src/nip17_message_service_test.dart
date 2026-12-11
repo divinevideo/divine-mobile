@@ -2836,6 +2836,14 @@ void main() {
               'doing so would double-deliver the message',
         );
         expect(captured.single.kind, equals(EventKind.giftWrap));
+        expect(
+          result.messageEventId,
+          equals(captured.single.id),
+          reason:
+              'publishSelfWrap reports the published self-wrap event id so '
+              'DirectMessagesDao does not misclassify the NIP-17 row as NIP-04',
+        );
+        expect(result.messageEventId, isNot(equals(rumor.id)));
       });
 
       test('publishes a prebuilt copy as given instead of building '

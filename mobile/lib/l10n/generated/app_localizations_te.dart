@@ -7167,6 +7167,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'అందరికీ పంపబడలేదు';
 
   @override
+  String get dmStatusNotSent => 'పంపబడలేదు';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'సంభాషణ చర్యలు';
 
   @override
