@@ -1,5 +1,6 @@
 import 'package:analytics/analytics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/models/auth_result.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -161,6 +162,68 @@ void main() {
         });
       },
     );
+
+    group('recordNostrSignInResult', () {
+      late _RecordingAnalyticsSink sink;
+      late AuthAnalyticsTracker tracker;
+
+      setUp(() {
+        sink = _RecordingAnalyticsSink();
+        tracker = AuthAnalyticsTracker(
+          analytics: sink,
+          collectionAllowed: () => true,
+        );
+      });
+
+      test('records a sign-in that is never a new registration', () async {
+        tracker.recordNostrSignInResult(
+          method: AuthAnalyticsMethod.nostrKey,
+          success: true,
+        );
+        await pumpEventQueue();
+
+        expect(sink.events.single['parameters'], {
+          'method': 'nostr_key',
+          'flow': 'sign_in',
+          'outcome': 'success',
+          'newly_registered': 0,
+        });
+      });
+
+      test(
+        'falls back to a generic reason for an unexplained failure',
+        () async {
+          tracker.recordNostrSignInResult(
+            method: AuthAnalyticsMethod.nostrAmber,
+            success: false,
+          );
+          await pumpEventQueue();
+
+          expect(sink.events.single['parameters'], {
+            'method': 'nostr_amber',
+            'flow': 'sign_in',
+            'outcome': 'failure',
+            'failure_reason': 'nostr_sign_in_failed',
+          });
+        },
+      );
+
+      test('keeps the reason the sign-in reported', () async {
+        tracker.recordNostrSignInResult(
+          method: AuthAnalyticsMethod.nostrBunker,
+          success: false,
+          failureReason: AuthFailureReason.accountCleanupFailed,
+        );
+        await pumpEventQueue();
+
+        expect(sink.events.single['parameters'], {
+          'method': 'nostr_bunker',
+          'flow': 'sign_in',
+          'outcome': 'failure',
+          'failure_reason': 'accountCleanupFailed',
+        });
+      });
+    });
 
     test('keeps sending after a delivery fails', () async {
       final sink = _RecordingAnalyticsSink()..failuresLeft = 1;
