@@ -250,6 +250,10 @@
   "privacySettingsShareUsage": "Chia sẻ dữ liệu sử dụng",
   "privacySettingsShareUsageSubtitle": "Giúp bọn mình thấy mọi người thực sự dùng gì. Nếu bạn tắt, dữ liệu đang chờ trên thiết bị này sẽ bị xóa. Báo cáo sự cố vẫn được gửi để bọn mình sửa lỗi.",
   "privacySettingsSaveFailed": "Chúng tôi không lưu được. Dữ liệu sử dụng tạm thời vẫn tắt.",
+  "privacySettingsMessagesSection": "Tin nhắn",
+  "privacySettingsTypingIndicators": "Chỉ báo đang nhập",
+  "privacySettingsTypingIndicatorsSubtitle": "Xem khi có ai đang nhập tin nhắn cho bạn. Khi một bản cập nhật cho phép Divine chia sẻ điều này, họ cũng sẽ thấy khi bạn đang nhập.",
+  "privacySettingsTypingSaveFailed": "Chúng tôi không lưu được. Chỉ báo đang nhập vẫn giữ nguyên như trước.",
   "generalSettingsSectionIntegrations": "TÍCH HỢP",
   "generalSettingsSectionViewing": "XEM",
   "generalSettingsSectionCreating": "SÁNG TẠO",
@@ -3162,6 +3166,7 @@
   "@dmConversationLoadError": {
     "description": "Error text shown in place of the message list when DmRepository.watchMessages emits an error (e.g. local DB read failure). Distinct from send failures (which use `dmSendFailedMessage`)."
   },
+  "dmConversationTyping": "Đang nhập…",
   "dmMessageInputHint": "Nói gì đó đi…",
   "@dmMessageInputHint": {
     "description": "Placeholder text shown inside the compose field at the bottom of a DM conversation when the user hasn't typed anything yet."
@@ -3343,6 +3348,7 @@
     "description": "Accessibility label / tooltip on the error indicator at the bottom of a sent DM bubble whose recipient gift wrap publish has failed and is awaiting retry."
   },
   "dmStatusNotSentToEveryone": "Không phải ai cũng nhận được",
+  "dmStatusNotSent": "Không được gửi",
   "@dmStatusNotSentToEveryone": {
     "description": "Caption under a sent group DM bubble that reached some members but not all, after delivery to the rest stopped: the sender chose Stop trying, a delete for everyone has not gone through, or the app gave up on a member whose inbox could not be read once its retries ran out. Informational only: there is nothing to retry. Also read out by itself to screen readers when it appears, so it has to make sense with no sentence around it."
   },
@@ -8314,5 +8320,9 @@
   "libraryBackupNotABackup": "Tệp này không phải bản sao lưu của Divine.",
   "libraryBackupNewerVersion": "Bản sao lưu này từ phiên bản Divine mới hơn. Hãy cập nhật ứng dụng rồi thử lại.",
   "libraryBackupDamaged": "Bản sao lưu này bị hỏng. Không có gì được khôi phục.",
-  "libraryBackupStorageFailed": "Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại."
+  "libraryBackupStorageFailed": "Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại.",
+  "contentFiltersWebManagedNsfwMessage": "Cài đặt nội dung NSFW được quản lý trên divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Video này bị giới hạn độ tuổi. Hãy quản lý cài đặt nội dung người lớn trên divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine không dung thứ cho nội dung phản cảm hoặc người dùng lạm dụng."
 }

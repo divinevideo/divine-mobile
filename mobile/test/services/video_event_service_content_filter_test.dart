@@ -379,6 +379,50 @@ void main() {
       expect(result.$2, ['drugs']);
     });
 
+    for (final historical in [false, true]) {
+      test(
+        'keeps a video with a known trusted warning during '
+        '${historical ? 'historical' : 'live'} relay ingestion',
+        () async {
+          final event = Event(
+            otherPubkey,
+            34236,
+            const [
+              ['d', 'trusted-warning'],
+              ['url', 'https://media.divine.video/trusted-warning.mp4'],
+              ['content-warning', 'flashing images'],
+            ],
+            '',
+            createdAt: 1700000000,
+          )..id = 'a' * 64;
+          await seedModerationLabels([
+            ['L', 'content-warning'],
+            ['l', 'flashing-lights', 'content-warning'],
+            ['e', event.id],
+          ]);
+          final parsed = VideoEvent.fromNostrEvent(event);
+          expect(
+            videoEventService.filterVideoList([parsed]).single.warnLabels,
+            equals(['flashing-lights']),
+          );
+
+          const subscription = SubscriptionType.homeFeed;
+          if (historical) {
+            videoEventService.handleHistoricalEventForTesting(
+              event,
+              subscription,
+            );
+          } else {
+            videoEventService.handleEventForTesting(event, subscription);
+          }
+
+          final videos = videoEventService.getVideos(subscription);
+          expect(videos.map((video) => video.id), equals([event.id]));
+          expect(videos.single.warnLabels, equals(['flashing-lights']));
+        },
+      );
+    }
+
     test('non-owner remains hidden by an age-restricted self-label', () {
       final result = videoEventService.filterVideoList([
         _createVideo(

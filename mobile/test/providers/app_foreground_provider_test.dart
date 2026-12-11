@@ -183,4 +183,80 @@ void main() {
       },
     );
   });
+
+  group('dmTypingAppActiveStreamProvider', () {
+    // A backgrounded app sits in paused. It returns through hidden and
+    // inactive, or is detached from its view and can only return through
+    // resumed. Nothing before resumed may reopen a read that hidden closed.
+    testWidgets('stays closed through paused, detached and inactive', (
+      tester,
+    ) async {
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final active = <bool>[];
+      final subscription = container
+          .read(dmTypingAppActiveStreamProvider)
+          .listen(active.add);
+      addTearDown(subscription.cancel);
+      await tester.pump();
+      expect(active, equals([true]));
+
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(active, equals([true, false]));
+
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(active, equals([true, false]));
+
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.detached);
+      await tester.pump();
+      expect(active, equals([true, false]));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(active, equals([true, false, true]));
+    });
+
+    // Flutter applies the first lifecycle state it is told without the steps
+    // before it, so a read can start while the app is already paused or
+    // detached, with no hidden to have closed it.
+    for (final state in [
+      AppLifecycleState.paused,
+      AppLifecycleState.detached,
+    ]) {
+      testWidgets('starts closed when the app is already ${state.name}', (
+        tester,
+      ) async {
+        addTearDown(() {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        });
+        tester.binding.handleAppLifecycleStateChanged(state);
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final active = <bool>[];
+        final subscription = container
+            .read(dmTypingAppActiveStreamProvider)
+            .listen(active.add);
+        addTearDown(subscription.cancel);
+        await tester.pump();
+
+        expect(active, equals([false]));
+      });
+    }
+  });
 }

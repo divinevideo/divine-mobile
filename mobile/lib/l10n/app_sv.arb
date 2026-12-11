@@ -2450,7 +2450,9 @@
   "dmSendPartialMessage": "Skickat, men inte synkat till dina andra enheter",
   "dmStatusFailed": "Kunde inte skicka",
   "dmStatusNotSentToEveryone": "Inte skickat till alla",
+  "dmStatusNotSent": "Inte skickat",
   "dmConversationLoadError": "Det gick inte att läsa in meddelandena",
+  "dmConversationTyping": "Skriver…",
   "dmMessageInputHint": "Säg något…",
   "dmMessageSendLabel": "Skicka meddelande",
   "routerInvalidCreator": "Ogiltig skapare",
@@ -4015,6 +4017,10 @@
   "privacySettingsShareUsage": "Dela användningsdata",
   "privacySettingsShareUsageSubtitle": "Hjälper oss att se vad folk faktiskt använder. Stänger du av raderas data som väntar på den här enheten. Kraschrapporter skickas fortfarande så att vi kan rätta buggar.",
   "privacySettingsSaveFailed": "Vi kunde inte spara det. Användningsdata är avstängt tills vidare.",
+  "privacySettingsMessagesSection": "Meddelanden",
+  "privacySettingsTypingIndicators": "Skrivindikatorer",
+  "privacySettingsTypingIndicatorsSubtitle": "Se när någon skriver till dig. När en uppdatering låter Divine dela det ser de också när du skriver.",
+  "privacySettingsTypingSaveFailed": "Vi kunde inte spara det. Skrivindikatorerna är kvar som de var.",
   "generalSettingsSectionIntegrations": "INTEGRATIONER",
   "generalSettingsSectionViewing": "VISNING",
   "generalSettingsSectionCreating": "SKAPANDE",
@@ -7069,5 +7075,9 @@
   "libraryBackupNotABackup": "Den här filen är ingen säkerhetskopia från Divine.",
   "libraryBackupNewerVersion": "Den här säkerhetskopian kommer från en nyare version av Divine. Uppdatera appen och försök igen.",
   "libraryBackupDamaged": "Den här säkerhetskopian är skadad. Inget återställdes.",
-  "libraryBackupStorageFailed": "Det gick inte att läsa eller skriva filen. Kontrollera att det finns tillräckligt med utrymme och försök igen."
+  "libraryBackupStorageFailed": "Det gick inte att läsa eller skriva filen. Kontrollera att det finns tillräckligt med utrymme och försök igen.",
+  "contentFiltersWebManagedNsfwMessage": "Inställningar för NSFW-innehåll hanteras på divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Den här videon är åldersbegränsad. Hantera inställningar för vuxeninnehåll på divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine har nolltolerans mot stötande innehåll och kränkande användare."
 }

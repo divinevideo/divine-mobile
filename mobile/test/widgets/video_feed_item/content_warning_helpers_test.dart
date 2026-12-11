@@ -2,10 +2,19 @@
 // ABOUTME: Verifies shouldShowContentWarningOverlay, contentWarningOverlayLabels,
 // ABOUTME: and humanizeContentLabel behavior.
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_label.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
+
+import '../../helpers/test_provider_overrides.dart';
+
+class _MockContentFilterService extends Mock implements ContentFilterService {}
 
 void main() {
   group('shouldShowContentWarningOverlay', () {
@@ -178,6 +187,83 @@ void main() {
 
       expect(find.byType(BackdropFilter), findsOneWidget);
       expect(_scrimColor(tester).a, lessThan(1));
+    });
+  });
+
+  group('hideContentWarningsLikeThese', () {
+    late _MockContentFilterService filterService;
+
+    setUpAll(() {
+      registerFallbackValue(ContentLabel.nudity);
+      registerFallbackValue(ContentFilterPreference.show);
+    });
+
+    setUp(() {
+      filterService = _MockContentFilterService();
+      when(filterService.initialize).thenAnswer((_) async {});
+      when(
+        () => filterService.setPreference(any(), any()),
+      ).thenAnswer((_) async {});
+    });
+
+    Future<AppLocalizations> hideLikeThese(
+      WidgetTester tester,
+      List<String> labels,
+    ) async {
+      await tester.pumpWidget(
+        testMaterialApp(
+          additionalOverrides: [
+            contentFilterServiceProvider.overrideWithValue(filterService),
+          ],
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => GestureDetector(
+                onTap: () => hideContentWarningsLikeThese(
+                  context: context,
+                  ref: ref,
+                  labels: labels,
+                ),
+                child: const Text('hide similar'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('hide similar'));
+      await tester.pumpAndSettle();
+      return AppLocalizations.of(tester.element(find.byType(Scaffold)));
+    }
+
+    testWidgets(
+      'hides Sensitive Content for a reason-less warning',
+      (tester) async {
+        final l10n = await hideLikeThese(tester, ['content-warning']);
+
+        verify(
+          () => filterService.setPreference(
+            ContentLabel.other,
+            ContentFilterPreference.hide,
+          ),
+        ).called(1);
+        expect(
+          find.text(l10n.contentWarningHiddenConfirmation),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('hides the named category for a known label (control)', (
+      tester,
+    ) async {
+      final l10n = await hideLikeThese(tester, ['flashing-lights']);
+
+      verify(
+        () => filterService.setPreference(
+          ContentLabel.flashingLights,
+          ContentFilterPreference.hide,
+        ),
+      ).called(1);
+      expect(find.text(l10n.contentWarningHiddenConfirmation), findsOneWidget);
     });
   });
 }

@@ -1993,7 +1993,9 @@
   "dmSendPartialMessage": "보냈지만 다른 기기에 동기화되지 않았어요",
   "dmStatusFailed": "보내지 못했어요",
   "dmStatusNotSentToEveryone": "모두에게 보내지는 못했어요",
+  "dmStatusNotSent": "보내지 못했어요",
   "dmConversationLoadError": "메시지를 불러오지 못했어요",
+  "dmConversationTyping": "입력 중…",
   "dmMessageInputHint": "한마디 남겨보세요…",
   "dmMessageSendLabel": "메시지 보내기",
   "routerInvalidCreator": "유효하지 않은 크리에이터",
@@ -3561,6 +3563,10 @@
   "privacySettingsShareUsage": "사용 데이터 공유",
   "privacySettingsShareUsageSubtitle": "사람들이 실제로 무엇을 쓰는지 파악하는 데 도움이 돼요. 끄면 이 기기에서 전송을 기다리던 데이터는 삭제돼요. 충돌 보고서는 버그를 고칠 수 있도록 계속 전송돼요.",
   "privacySettingsSaveFailed": "저장하지 못했어요. 사용 데이터는 당분간 꺼진 상태예요.",
+  "privacySettingsMessagesSection": "메시지",
+  "privacySettingsTypingIndicators": "입력 중 표시",
+  "privacySettingsTypingIndicatorsSubtitle": "누군가 나에게 메시지를 입력 중일 때 확인할 수 있어요. 업데이트로 Divine이 공유할 수 있게 되면, 내가 입력 중일 때도 상대에게 보여요.",
+  "privacySettingsTypingSaveFailed": "저장하지 못했어요. 입력 중 표시는 그대로예요.",
   "generalSettingsSectionIntegrations": "연동",
   "generalSettingsSectionViewing": "시청",
   "generalSettingsSectionCreating": "만들기",
@@ -6622,5 +6628,9 @@
   "libraryBackupNotABackup": "이 파일은 Divine 백업이 아니에요.",
   "libraryBackupNewerVersion": "이 백업은 더 새로운 버전의 Divine에서 만들어졌어요. 앱을 업데이트하고 다시 시도해 주세요.",
   "libraryBackupDamaged": "이 백업은 손상됐어요. 아무것도 복원되지 않았어요.",
-  "libraryBackupStorageFailed": "파일을 읽거나 쓸 수 없어요. 저장 공간이 충분한지 확인하고 다시 시도해 주세요."
+  "libraryBackupStorageFailed": "파일을 읽거나 쓸 수 없어요. 저장 공간이 충분한지 확인하고 다시 시도해 주세요.",
+  "contentFiltersWebManagedNsfwMessage": "NSFW 콘텐츠 설정은 divine.video에서 관리됩니다.",
+  "videoErrorAgeRestrictedWebOnlyBody": "이 영상은 연령 제한이 적용되어 있습니다. 성인 콘텐츠 설정은 divine.video에서 관리하세요.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine은 불쾌감을 주는 콘텐츠나 악의적인 사용자를 일절 용납하지 않습니다."
 }

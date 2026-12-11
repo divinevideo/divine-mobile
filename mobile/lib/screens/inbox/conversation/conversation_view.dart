@@ -897,6 +897,10 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                                 ? null
                                 : () => _openChatWithoutBlocked(currentPubkey),
                           ),
+                        DmTypingIndicatorSlot(
+                          conversationId: widget.conversationId,
+                          participantPubkeys: widget.participantPubkeys,
+                        ),
                         _SendBar(
                           participantPubkeys: widget.participantPubkeys,
                         ),
@@ -2107,10 +2111,9 @@ class _MessageList extends StatelessWidget {
   /// the composer. On a retired thread a terminal queue state preserves the
   /// bubble without exposing a retry action.
   ///
-  /// This closes the user-initiated path only. TODO(#7047): Decide whether a
-  /// block cancels queued outgoing sends; the reconnect sweep still re-drives
-  /// a failed row that is under `maxRetries`
-  /// (`OutgoingDmsDao.getRetryableForOwner`).
+  /// This closes the user-initiated path. The background retries cannot
+  /// deliver either: blocking withholds the thread's queued sends, which keep
+  /// only the sender's own copy owed, and stops its queued reactions (#8353).
   final bool sendRecoveryEnabled;
 
   /// Whether the viewer blocked every member. The thread is then read-only
@@ -2170,7 +2173,8 @@ class _MessageList extends StatelessWidget {
         retractionStatus == DmRetractionStatus.none &&
         !(isSent &&
             (deliveryStatus == DmDeliveryStatus.failed ||
-                deliveryStatus == DmDeliveryStatus.blocked));
+                deliveryStatus == DmDeliveryStatus.blocked ||
+                deliveryStatus == DmDeliveryStatus.notSent));
     // Offered for every received encrypted video, not only tagged clips:
     // the tag is sender-asserted, and the C2PA check decides admission.
     final canAddToClips =
@@ -2693,7 +2697,8 @@ class _MessageList extends StatelessWidget {
                   message.retractionStatus != DmRetractionStatus.none ||
                   (isSent &&
                       (status == DmDeliveryStatus.failed ||
-                          status == DmDeliveryStatus.blocked))
+                          status == DmDeliveryStatus.blocked ||
+                          status == DmDeliveryStatus.notSent))
               ? null
               : () => _likeOnDoubleTap(context, message),
           deliveryStatus: status,

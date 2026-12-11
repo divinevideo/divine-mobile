@@ -218,13 +218,17 @@ class DmReactionsDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// Mark an outgoing row as `'failed'` after a publish attempt threw.
-  /// Keeps the `rumorEventJson` for retry.
+  /// Keeps the `rumorEventJson` for retry. Never overwrites a terminal
+  /// `'blocked'` row (e.g. stopped concurrently by a DM hide).
   Future<void> markFailed({
     required String placeholderId,
     required String ownerPubkey,
   }) async {
     await (update(dmMessageReactions)..where(
-          (t) => t.id.equals(placeholderId) & t.ownerPubkey.equals(ownerPubkey),
+          (t) =>
+              t.id.equals(placeholderId) &
+              t.ownerPubkey.equals(ownerPubkey) &
+              t.publishStatus.isNotValue('blocked'),
         ))
         .write(
           const DmMessageReactionsCompanion(publishStatus: Value('failed')),
@@ -234,15 +238,20 @@ class DmReactionsDao extends DatabaseAccessor<AppDatabase>
   /// Mark an outgoing row as `'pending'` — used by retry to surface
   /// in-flight state in the persistent layer so a cubit rebuild
   /// (auth flip, hot-restart, navigation) recovers the correct UI.
+  /// Never overwrites a terminal `'blocked'` row.
   Future<void> markPending({
     required String id,
     required String ownerPubkey,
   }) async {
-    await (update(
-      dmMessageReactions,
-    )..where((t) => t.id.equals(id) & t.ownerPubkey.equals(ownerPubkey))).write(
-      const DmMessageReactionsCompanion(publishStatus: Value('pending')),
-    );
+    await (update(dmMessageReactions)..where(
+          (t) =>
+              t.id.equals(id) &
+              t.ownerPubkey.equals(ownerPubkey) &
+              t.publishStatus.isNotValue('blocked'),
+        ))
+        .write(
+          const DmMessageReactionsCompanion(publishStatus: Value('pending')),
+        );
   }
 
   /// Record that automatic retries ran out for the own reaction [id] while it
@@ -285,6 +294,32 @@ class DmReactionsDao extends DatabaseAccessor<AppDatabase>
         heldReactionWraps: Value(null),
       ),
     );
+  }
+
+  /// Stop, as [markBlocked] does, every own reaction [ownerPubkey] has not
+  /// yet delivered in [conversationIds], because the sender hid the other
+  /// party from DMs (#8353). Removals are left to go through. Returns how many
+  /// reactions were stopped.
+  Future<int> blockUndeliveredInConversations({
+    required String ownerPubkey,
+    required Set<String> conversationIds,
+  }) async {
+    if (conversationIds.isEmpty) return 0;
+    return (update(dmMessageReactions)..where(
+          (t) =>
+              t.ownerPubkey.equals(ownerPubkey) &
+              t.reactorPubkey.equals(ownerPubkey) &
+              t.isDeleted.equals(false) &
+              t.conversationId.isIn(conversationIds) &
+              t.publishStatus.isIn(_retryableReactionStatuses),
+        ))
+        .write(
+          const DmMessageReactionsCompanion(
+            publishStatus: Value(_blockedStatus),
+            rumorEventJson: Value(null),
+            heldReactionWraps: Value(null),
+          ),
+        );
   }
 
   /// Record that a fallback-pool relay accepted [wrapEventId], a gift wrap of

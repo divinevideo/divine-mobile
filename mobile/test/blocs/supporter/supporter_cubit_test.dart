@@ -682,6 +682,46 @@ void main() {
       ]);
     });
 
+    test('records cancelled purchase separately from failure', () async {
+      final events = <String>[];
+      final repo = _FakeRepository(controller)
+        ..validator.purchaseError = const PurchaseFailedException(
+          'cancelled',
+          'Purchase was cancelled.',
+        );
+      final cubit = SupporterCubit(repository: repo, trackEvent: events.add);
+      addTearDown(cubit.close);
+
+      await cubit.subscribe('divine.supporter.monthly');
+      await pumpEventQueue();
+
+      expect(cubit.state.status, SupporterStatus.idle);
+      expect(events, [
+        'supporter_subscribe_tapped',
+        'supporter_subscribe_cancelled',
+      ]);
+    });
+
+    test('records non-cancelled store error as subscribe failure', () async {
+      final events = <String>[];
+      final repo = _FakeRepository(controller)
+        ..validator.purchaseError = const PurchaseFailedException(
+          'billing_error',
+          'Store checkout failed.',
+        );
+      final cubit = SupporterCubit(repository: repo, trackEvent: events.add);
+      addTearDown(cubit.close);
+
+      await cubit.subscribe('divine.supporter.monthly');
+      await pumpEventQueue();
+
+      expect(cubit.state.status, SupporterStatus.idle);
+      expect(events, [
+        'supporter_subscribe_tapped',
+        'supporter_subscribe_failed',
+      ]);
+    });
+
     test('analytics failures cannot prevent a purchase', () async {
       final repo = _FakeRepository(controller);
       repo.validator.purchaseResult = const SupporterEntitlement(

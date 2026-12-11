@@ -293,6 +293,10 @@
   "privacySettingsShareUsage": "የአጠቃቀም ውሂብ ያጋሩ",
   "privacySettingsShareUsageSubtitle": "ሰዎች በእውነት ምን እንደሚጠቀሙ እንድናይ ይረዳናል። ካጠፉት በዚህ መሣሪያ ላይ የተሰለፈው ውሂብ ይሰረዛል። ስህተቶችን ለማስተካከል የብልሽት ሪፖርቶች አሁንም ይላካሉ።",
   "privacySettingsSaveFailed": "ይህን ማስቀመጥ አልቻልንም። የአጠቃቀም መረጃ ለጊዜው ጠፍቶ ይቆያል።",
+  "privacySettingsMessagesSection": "መልእክቶች",
+  "privacySettingsTypingIndicators": "የመተየብ አመልካቾች",
+  "privacySettingsTypingIndicatorsSubtitle": "አንድ ሰው ወደ እርስዎ ሲተይብ ይመልከቱ። ዝማኔ Divine ይህን እንዲያጋራ ሲፈቅድ፣ እርስዎ ሲተይቡም እነሱ ያያሉ።",
+  "privacySettingsTypingSaveFailed": "ይህን ማስቀመጥ አልቻልንም። የመተየብ አመልካቾች እንደነበሩ ይቆያሉ።",
   "generalSettingsSectionIntegrations": "ውህደቶች",
   "generalSettingsSectionViewing": "ማየት",
   "generalSettingsSectionCreating": "መፍጠር",
@@ -2694,7 +2698,9 @@
   "dmSendPartialMessage": "ተልኳል፣ ግን ወደ ሌሎች መሣሪያዎች አልተመሳሰለም",
   "dmStatusFailed": "መላክ አልተሳካም",
   "dmStatusNotSentToEveryone": "ለሁሉም ሰው አልተላከም",
+  "dmStatusNotSent": "አልተላከም",
   "dmConversationLoadError": "መልዕክቶችን መጫን አልተቻለም",
+  "dmConversationTyping": "በመተየብ ላይ…",
   "dmMessageInputHint": "አንድ ነገር በል…",
   "dmMessageSendLabel": "መልእክት ላክ",
   "exploreVideoId": "ID: {id}",
@@ -7122,5 +7128,9 @@
   "libraryBackupNotABackup": "ይህ ፋይል የDivine ምትኬ አይደለም።",
   "libraryBackupNewerVersion": "ይህ ምትኬ ከአዲስ የDivine ስሪት የመጣ ነው። መተግበሪያውን ያዘምኑና እንደገና ይሞክሩ።",
   "libraryBackupDamaged": "ይህ ምትኬ ተበላሽቷል። ምንም ነገር አልተመለሰም።",
-  "libraryBackupStorageFailed": "ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።"
+  "libraryBackupStorageFailed": "ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።",
+  "contentFiltersWebManagedNsfwMessage": "የNSFW ይዘት ቅንብሮች በdivine.video ላይ ይተዳደራሉ።",
+  "videoErrorAgeRestrictedWebOnlyBody": "ይህ ቪዲዮ በዕድሜ የተገደበ ነው። የአዋቂዎች ይዘት ቅንብሮችን በdivine.video ላይ ያስተዳድሩ።",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine ለተቃውሞ የሚዳርግ ይዘት ወይም ተሳዳቢ ተጠቃሚዎች ምንም ትዕግሥት የለውም።"
 }

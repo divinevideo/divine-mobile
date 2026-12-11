@@ -79,7 +79,10 @@ void main() {
       );
     });
 
-    Widget buildTestWidget({List<String> pubkeys = _allPubkeys}) {
+    Widget buildTestWidget({
+      List<String> pubkeys = _allPubkeys,
+      bool isRefreshing = false,
+    }) {
       return MaterialApp(
         theme: VineTheme.theme,
         localizationsDelegates: appLocalizationsDelegates,
@@ -94,6 +97,7 @@ void main() {
             ),
             child: SearchableFollowList(
               pubkeys: pubkeys,
+              isRefreshing: isRefreshing,
               onRefresh: () async {},
               itemBuilder: (context, pubkey, index) => Text(pubkey),
             ),
@@ -269,6 +273,47 @@ void main() {
         );
       },
     );
+
+    group('progress bar', () {
+      testWidgets('shows one while the list refreshes', (tester) async {
+        await tester.pumpWidget(buildTestWidget(isRefreshing: true));
+
+        expect(find.byType(DivineLinearProgressIndicator), findsOneWidget);
+      });
+
+      testWidgets('shows none when nothing is loading', (tester) async {
+        await tester.pumpWidget(buildTestWidget());
+
+        expect(find.byType(DivineLinearProgressIndicator), findsNothing);
+      });
+
+      testWidgets('shows only one while a search runs during a refresh', (
+        tester,
+      ) async {
+        when(
+          () => followRepository.searchFollowList(
+            pubkey: any(named: 'pubkey'),
+            query: any(named: 'query'),
+            kind: any(named: 'kind'),
+          ),
+        ).thenAnswer((_) => Completer<List<String>?>().future);
+        await tester.pumpWidget(buildTestWidget(isRefreshing: true));
+
+        await tester.enterText(find.byType(TextField), 'zzz');
+        await tester.pump(_pastDebounce);
+        await tester.pump();
+
+        expect(find.byType(DivineLinearProgressIndicator), findsOneWidget);
+        expect(
+          tester
+              .widget<DivineLinearProgressIndicator>(
+                find.byType(DivineLinearProgressIndicator),
+              )
+              .semanticsLabel,
+          lookupAppLocalizations(const Locale('en')).searchPeopleLoadingLabel,
+        );
+      });
+    });
 
     testWidgets('keeps the state of a row that moves up in the results', (
       tester,

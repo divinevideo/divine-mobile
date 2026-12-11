@@ -338,6 +338,20 @@ class AppLocalizationsUr extends AppLocalizations {
       'ہم اسے محفوظ نہیں کر سکے۔ استعمال کا ڈیٹا فی الحال بند رہے گا۔';
 
   @override
+  String get privacySettingsMessagesSection => 'پیغامات';
+
+  @override
+  String get privacySettingsTypingIndicators => 'ٹائپنگ انڈیکیٹرز';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'دیکھیں جب کوئی آپ کو ٹائپ کر رہا ہو۔ جب کوئی اپ ڈیٹ Divine کو اسے شیئر کرنے دے گی، تو دوسرے بھی دیکھ سکیں گے کہ آپ کب ٹائپ کر رہے ہیں۔';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'ہم اسے محفوظ نہیں کر سکے۔ ٹائپنگ انڈیکیٹرز پہلے جیسے ہی رہیں گے۔';
+
+  @override
   String get generalSettingsSectionIntegrations => 'انضمام';
 
   @override
@@ -6867,6 +6881,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get dmConversationLoadError => 'پیغامات لوڈ نہیں ہو سکے';
 
   @override
+  String get dmConversationTyping => 'ٹائپنگ جاری ہے…';
+
+  @override
   String get dmMessageInputHint => 'کچھ کہیں…';
 
   @override
@@ -7012,6 +7029,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'سب کو نہیں بھیجا گیا';
+
+  @override
+  String get dmStatusNotSent => 'نہیں بھیجا گیا';
 
   @override
   String get inboxConversationActionsSheetLabel => 'گفتگو کارروائیاں';
@@ -18733,4 +18753,19 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'فائل پڑھی یا لکھی نہیں جا سکی۔ چیک کریں کہ کافی جگہ موجود ہے اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW مواد کی ترتیبات divine.video پر منظم کی جاتی ہیں۔';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'یہ ویڈیو عمر کی حد کے تحت ہے۔ بالغوں کے مواد کی ترتیبات divine.video پر منظم کریں۔';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine قابل اعتراض مواد یا بدسلوکی کرنے والے صارفین کے لیے کوئی رواداری نہیں رکھتا۔';
 }

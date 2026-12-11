@@ -348,6 +348,20 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się tego zapisać. Dane o użytkowaniu na razie pozostają wyłączone.';
 
   @override
+  String get privacySettingsMessagesSection => 'Wiadomości';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Wskaźniki pisania';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Zobacz, kiedy ktoś do Ciebie pisze. Gdy aktualizacja pozwoli Divine to udostępniać, inni też zobaczą, kiedy Ty piszesz.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Nie udało się tego zapisać. Wskaźniki pisania zostają bez zmian.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRACJE';
 
   @override
@@ -7042,6 +7056,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get dmConversationLoadError => 'Nie udało się wczytać wiadomości';
 
   @override
+  String get dmConversationTyping => 'Pisze…';
+
+  @override
   String get dmMessageInputHint => 'Napisz coś…';
 
   @override
@@ -7187,6 +7204,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Nie wysłano do wszystkich';
+
+  @override
+  String get dmStatusNotSent => 'Nie wysłano';
 
   @override
   String get inboxConversationActionsSheetLabel => 'Akcje rozmowy';
@@ -19098,4 +19118,19 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Nie udało się odczytać ani zapisać pliku. Sprawdź, czy jest dość miejsca, i spróbuj ponownie.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Ustawienia treści NSFW są zarządzane na divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Ten film ma ograniczenie wiekowe. Zarządzaj ustawieniami treści dla dorosłych na divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine nie toleruje obraźliwych treści ani nadużywających użytkowników.';
 }

@@ -267,6 +267,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get privacySettingsSaveFailed => '저장하지 못했어요. 사용 데이터는 당분간 꺼진 상태예요.';
 
   @override
+  String get privacySettingsMessagesSection => '메시지';
+
+  @override
+  String get privacySettingsTypingIndicators => '입력 중 표시';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      '누군가 나에게 메시지를 입력 중일 때 확인할 수 있어요. 업데이트로 Divine이 공유할 수 있게 되면, 내가 입력 중일 때도 상대에게 보여요.';
+
+  @override
+  String get privacySettingsTypingSaveFailed => '저장하지 못했어요. 입력 중 표시는 그대로예요.';
+
+  @override
   String get generalSettingsSectionIntegrations => '연동';
 
   @override
@@ -6523,6 +6536,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dmConversationLoadError => '메시지를 불러오지 못했어요';
 
   @override
+  String get dmConversationTyping => '입력 중…';
+
+  @override
   String get dmMessageInputHint => '한마디 남겨보세요…';
 
   @override
@@ -6666,6 +6682,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => '모두에게 보내지는 못했어요';
+
+  @override
+  String get dmStatusNotSent => '보내지 못했어요';
 
   @override
   String get inboxConversationActionsSheetLabel => '대화 작업';
@@ -17893,4 +17912,19 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       '파일을 읽거나 쓸 수 없어요. 저장 공간이 충분한지 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW 콘텐츠 설정은 divine.video에서 관리됩니다.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      '이 영상은 연령 제한이 적용되어 있습니다. 성인 콘텐츠 설정은 divine.video에서 관리하세요.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine은 불쾌감을 주는 콘텐츠나 악의적인 사용자를 일절 용납하지 않습니다.';
 }

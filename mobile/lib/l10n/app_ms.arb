@@ -250,6 +250,10 @@
   "privacySettingsShareUsage": "Kongsi data penggunaan",
   "privacySettingsShareUsageSubtitle": "Membantu kami melihat apa yang benar-benar digunakan orang. Jika anda matikan, data yang menunggu pada peranti ini dipadam. Laporan ranap tetap dihantar supaya kami boleh membaiki pepijat.",
   "privacySettingsSaveFailed": "Kami tidak dapat menyimpannya. Data penggunaan kekal dimatikan buat masa ini.",
+  "privacySettingsMessagesSection": "Mesej",
+  "privacySettingsTypingIndicators": "Penunjuk menaip",
+  "privacySettingsTypingIndicatorsSubtitle": "Lihat apabila seseorang sedang menaip kepada anda. Setelah kemas kini membolehkan Divine berkongsinya, mereka juga akan nampak apabila anda sedang menaip.",
+  "privacySettingsTypingSaveFailed": "Kami tidak dapat menyimpannya. Penunjuk menaip kekal seperti sebelumnya.",
   "generalSettingsSectionIntegrations": "INTEGRASI",
   "generalSettingsSectionViewing": "TONTONAN",
   "generalSettingsSectionCreating": "PENCIPTAAN",
@@ -3162,6 +3166,7 @@
   "@dmConversationLoadError": {
     "description": "Error text shown in place of the message list when DmRepository.watchMessages emits an error (e.g. local DB read failure). Distinct from send failures (which use `dmSendFailedMessage`)."
   },
+  "dmConversationTyping": "Sedang menaip…",
   "dmMessageInputHint": "Katakan sesuatu…",
   "@dmMessageInputHint": {
     "description": "Placeholder text shown inside the compose field at the bottom of a DM conversation when the user hasn't typed anything yet."
@@ -3343,6 +3348,7 @@
     "description": "Accessibility label / tooltip on the error indicator at the bottom of a sent DM bubble whose recipient gift wrap publish has failed and is awaiting retry."
   },
   "dmStatusNotSentToEveryone": "Tidak dihantar kepada semua orang",
+  "dmStatusNotSent": "Tidak dihantar",
   "@dmStatusNotSentToEveryone": {
     "description": "Caption under a sent group DM bubble that reached some members but not all, after delivery to the rest stopped: the sender chose Stop trying, a delete for everyone has not gone through, or the app gave up on a member whose inbox could not be read once its retries ran out. Informational only: there is nothing to retry. Also read out by itself to screen readers when it appears, so it has to make sense with no sentence around it."
   },
@@ -8314,5 +8320,9 @@
   "libraryBackupNotABackup": "Fail ini bukan sandaran Divine.",
   "libraryBackupNewerVersion": "Sandaran ini daripada versi Divine yang lebih baharu. Kemas kini aplikasi dan cuba lagi.",
   "libraryBackupDamaged": "Sandaran ini rosak. Tiada apa-apa dipulihkan.",
-  "libraryBackupStorageFailed": "Fail tidak dapat dibaca atau ditulis. Pastikan ruang mencukupi dan cuba lagi."
+  "libraryBackupStorageFailed": "Fail tidak dapat dibaca atau ditulis. Pastikan ruang mencukupi dan cuba lagi.",
+  "contentFiltersWebManagedNsfwMessage": "Tetapan kandungan NSFW diuruskan di divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Video ini terhad mengikut umur. Urus tetapan kandungan dewasa di divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine tidak bertolak ansur terhadap kandungan yang tidak wajar atau pengguna yang menyalahgunakan platform."
 }

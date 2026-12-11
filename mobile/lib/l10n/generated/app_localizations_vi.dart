@@ -307,6 +307,20 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chúng tôi không lưu được. Dữ liệu sử dụng tạm thời vẫn tắt.';
 
   @override
+  String get privacySettingsMessagesSection => 'Tin nhắn';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Chỉ báo đang nhập';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Xem khi có ai đang nhập tin nhắn cho bạn. Khi một bản cập nhật cho phép Divine chia sẻ điều này, họ cũng sẽ thấy khi bạn đang nhập.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Chúng tôi không lưu được. Chỉ báo đang nhập vẫn giữ nguyên như trước.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'TÍCH HỢP';
 
   @override
@@ -6819,6 +6833,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dmConversationLoadError => 'Không tải được tin nhắn';
 
   @override
+  String get dmConversationTyping => 'Đang nhập…';
+
+  @override
   String get dmMessageInputHint => 'Nói gì đó đi…';
 
   @override
@@ -6963,6 +6980,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Không phải ai cũng nhận được';
+
+  @override
+  String get dmStatusNotSent => 'Không được gửi';
 
   @override
   String get inboxConversationActionsSheetLabel =>
@@ -18658,4 +18678,19 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Cài đặt nội dung NSFW được quản lý trên divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Video này bị giới hạn độ tuổi. Hãy quản lý cài đặt nội dung người lớn trên divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine không dung thứ cho nội dung phản cảm hoặc người dùng lạm dụng.';
 }

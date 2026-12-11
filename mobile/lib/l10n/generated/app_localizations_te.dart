@@ -344,6 +344,20 @@ class AppLocalizationsTe extends AppLocalizations {
       'దీన్ని సేవ్ చేయలేకపోయాం. వినియోగ డేటా ప్రస్తుతానికి ఆఫ్‌లోనే ఉంటుంది.';
 
   @override
+  String get privacySettingsMessagesSection => 'సందేశాలు';
+
+  @override
+  String get privacySettingsTypingIndicators => 'టైపింగ్ సూచికలు';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'ఎవరైనా మీకు టైప్ చేస్తున్నప్పుడు చూడండి. ఒక అప్‌డేట్ ద్వారా Divine దీన్ని షేర్ చేయగలిగాక, మీరు టైప్ చేస్తున్నప్పుడు వారికి కూడా కనిపిస్తుంది.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'దీన్ని సేవ్ చేయలేకపోయాం. టైపింగ్ సూచికలు ఇంతకు ముందులాగే ఉంటాయి.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'ఇంటిగ్రేషన్‌లు';
 
   @override
@@ -7059,6 +7073,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get dmConversationLoadError => 'సందేశాలను లోడ్ చేయడం సాధ్యపడలేదు';
 
   @override
+  String get dmConversationTyping => 'టైప్ చేస్తున్నారు…';
+
+  @override
   String get dmMessageInputHint => 'ఏదైనా చెప్పండి...';
 
   @override
@@ -7207,6 +7224,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'అందరికీ పంపబడలేదు';
+
+  @override
+  String get dmStatusNotSent => 'పంపబడలేదు';
 
   @override
   String get inboxConversationActionsSheetLabel => 'సంభాషణ చర్యలు';
@@ -19120,4 +19140,19 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'ఫైల్‌ను చదవడం లేదా రాయడం సాధ్యం కాలేదు. తగినంత స్థలం ఉందో లేదో తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW కంటెంట్ సెట్టింగ్‌లు divine.video లో నిర్వహించబడతాయి.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'ఈ వీడియో వయోపరిమితి కలిగినది. వయోజన కంటెంట్ సెట్టింగ్‌లను divine.video లో నిర్వహించండి.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' అభ్యంతరకరమైన కంటెంట్ లేదా దుర్వినియోగ వినియోగదారుల పట్ల Divine కు ఎటువంటి సహనం లేదు.';
 }

@@ -2450,7 +2450,9 @@
   "dmSendPartialMessage": "Trimis, dar nu s-a sincronizat cu celelalte dispozitive",
   "dmStatusFailed": "N-am putut trimite",
   "dmStatusNotSentToEveryone": "Nu a fost trimis tuturor",
+  "dmStatusNotSent": "Nu a fost trimis",
   "dmConversationLoadError": "Mesajele nu au putut fi încărcate",
+  "dmConversationTyping": "Scrie…",
   "dmMessageInputHint": "Spune ceva…",
   "dmMessageSendLabel": "Trimite mesajul",
   "routerInvalidCreator": "Creator invalid",
@@ -4015,6 +4017,10 @@
   "privacySettingsShareUsage": "Partajează datele de utilizare",
   "privacySettingsShareUsageSubtitle": "Ne ajută să vedem ce folosesc oamenii cu adevărat. Dacă îl oprești, datele aflate în așteptare pe acest dispozitiv sunt șterse. Rapoartele de blocare sunt trimise în continuare, ca să putem repara erorile.",
   "privacySettingsSaveFailed": "Nu am putut salva. Datele de utilizare rămân dezactivate deocamdată.",
+  "privacySettingsMessagesSection": "Mesaje",
+  "privacySettingsTypingIndicators": "Indicatori de scriere",
+  "privacySettingsTypingIndicatorsSubtitle": "Vezi când îți scrie cineva. După ce o actualizare va permite ca Divine să partajeze asta, vor vedea și ei când scrii tu.",
+  "privacySettingsTypingSaveFailed": "Nu am putut salva. Indicatorii de scriere rămân cum erau.",
   "generalSettingsSectionIntegrations": "INTEGRĂRI",
   "generalSettingsSectionViewing": "VIZIONARE",
   "generalSettingsSectionCreating": "CREAȚIE",
@@ -7069,5 +7075,9 @@
   "libraryBackupNotABackup": "Acest fișier nu este o copie Divine.",
   "libraryBackupNewerVersion": "Această copie e dintr-o versiune mai nouă de Divine. Actualizează aplicația și încearcă din nou.",
   "libraryBackupDamaged": "Această copie este deteriorată. Nu s-a restaurat nimic.",
-  "libraryBackupStorageFailed": "Fișierul nu a putut fi citit sau scris. Verifică dacă ai destul spațiu și încearcă din nou."
+  "libraryBackupStorageFailed": "Fișierul nu a putut fi citit sau scris. Verifică dacă ai destul spațiu și încearcă din nou.",
+  "contentFiltersWebManagedNsfwMessage": "Setările de conținut NSFW sunt gestionate pe divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Acest videoclip are restricție de vârstă. Gestionează setările de conținut pentru adulți pe divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine nu tolerează conținutul inacceptabil sau utilizatorii abuzivi."
 }

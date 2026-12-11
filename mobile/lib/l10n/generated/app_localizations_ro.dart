@@ -358,6 +358,20 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu am putut salva. Datele de utilizare rămân dezactivate deocamdată.';
 
   @override
+  String get privacySettingsMessagesSection => 'Mesaje';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Indicatori de scriere';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Vezi când îți scrie cineva. După ce o actualizare va permite ca Divine să partajeze asta, vor vedea și ei când scrii tu.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Nu am putut salva. Indicatorii de scriere rămân cum erau.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRĂRI';
 
   @override
@@ -7037,6 +7051,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get dmConversationLoadError => 'Mesajele nu au putut fi încărcate';
 
   @override
+  String get dmConversationTyping => 'Scrie…';
+
+  @override
   String get dmMessageInputHint => 'Spune ceva…';
 
   @override
@@ -7182,6 +7199,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Nu a fost trimis tuturor';
+
+  @override
+  String get dmStatusNotSent => 'Nu a fost trimis';
 
   @override
   String get inboxConversationActionsSheetLabel => 'Acțiuni pentru conversație';
@@ -19078,4 +19098,19 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Fișierul nu a putut fi citit sau scris. Verifică dacă ai destul spațiu și încearcă din nou.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Setările de conținut NSFW sunt gestionate pe divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Acest videoclip are restricție de vârstă. Gestionează setările de conținut pentru adulți pe divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine nu tolerează conținutul inacceptabil sau utilizatorii abuzivi.';
 }

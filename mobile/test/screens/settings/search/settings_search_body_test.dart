@@ -218,6 +218,52 @@ void main() {
       }
     });
 
+    // The switch is hidden for accounts without typing indicators, so search
+    // must not offer a result that opens onto nothing.
+    for (final available in [true, false]) {
+      testWidgets(
+        '${available ? 'finds' : 'does not find'} the typing indicators '
+        'switch when typing indicators are '
+        '${available ? 'available' : 'unavailable'}',
+        (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          const item = SettingsSearchItem.privacySettingsTypingIndicators;
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                settingsSearchAvailabilityProvider.overrideWithValue({
+                  for (final requirement in SettingsSearchRequirement.values)
+                    if (available ||
+                        requirement !=
+                            SettingsSearchRequirement.typingIndicators)
+                      requirement,
+                }),
+              ],
+              child: MaterialApp(
+                theme: VineTheme.theme,
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: SettingsSearchBody(
+                    children: [Text(l10n.settingsConnectionsTitle)],
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.enterText(find.byType(TextField), item.title(l10n));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byKey(ValueKey(item.name)),
+            available ? findsOneWidget : findsNothing,
+          );
+        },
+      );
+    }
+
     group('floating search bar', () {
       final rows = [
         for (var i = 0; i < 40; i++)

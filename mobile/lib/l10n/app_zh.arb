@@ -250,6 +250,10 @@
   "privacySettingsShareUsage": "分享使用数据",
   "privacySettingsShareUsageSubtitle": "帮我们了解大家实际在用什么。关闭后，这台设备上排队等待的数据会被删除。崩溃报告仍会发送，方便我们修复问题。",
   "privacySettingsSaveFailed": "没能保存。使用数据暂时保持关闭。",
+  "privacySettingsMessagesSection": "消息",
+  "privacySettingsTypingIndicators": "输入状态提示",
+  "privacySettingsTypingIndicatorsSubtitle": "看到有人正在给你输入消息。待后续更新让 Divine 能分享这项功能后，对方也会看到你正在输入。",
+  "privacySettingsTypingSaveFailed": "没能保存。输入状态提示保持原样。",
   "generalSettingsSectionIntegrations": "集成",
   "generalSettingsSectionViewing": "观看",
   "generalSettingsSectionCreating": "创作",
@@ -3162,6 +3166,7 @@
   "@dmConversationLoadError": {
     "description": "Error text shown in place of the message list when DmRepository.watchMessages emits an error (e.g. local DB read failure). Distinct from send failures (which use `dmSendFailedMessage`)."
   },
+  "dmConversationTyping": "正在输入…",
   "dmMessageInputHint": "说点什么…",
   "@dmMessageInputHint": {
     "description": "Placeholder text shown inside the compose field at the bottom of a DM conversation when the user hasn't typed anything yet."
@@ -3343,6 +3348,7 @@
     "description": "Accessibility label / tooltip on the error indicator at the bottom of a sent DM bubble whose recipient gift wrap publish has failed and is awaiting retry."
   },
   "dmStatusNotSentToEveryone": "未发送给所有人",
+  "dmStatusNotSent": "未发送",
   "@dmStatusNotSentToEveryone": {
     "description": "Caption under a sent group DM bubble that reached some members but not all, after delivery to the rest stopped: the sender chose Stop trying, a delete for everyone has not gone through, or the app gave up on a member whose inbox could not be read once its retries ran out. Informational only: there is nothing to retry. Also read out by itself to screen readers when it appears, so it has to make sense with no sentence around it."
   },
@@ -8314,5 +8320,9 @@
   "libraryBackupNotABackup": "这个文件不是 Divine 备份。",
   "libraryBackupNewerVersion": "这个备份来自更新版本的 Divine。请更新应用后再试。",
   "libraryBackupDamaged": "这个备份已损坏，没有恢复任何内容。",
-  "libraryBackupStorageFailed": "无法读取或写入文件。请确认存储空间足够后再试。"
+  "libraryBackupStorageFailed": "无法读取或写入文件。请确认存储空间足够后再试。",
+  "contentFiltersWebManagedNsfwMessage": "NSFW 内容设置可在 divine.video 上管理。",
+  "videoErrorAgeRestrictedWebOnlyBody": "此视频受年龄限制。请在 divine.video 上管理成人内容设置。",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine 对不当内容和滥用行为的用户零容忍。"
 }

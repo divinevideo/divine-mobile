@@ -2440,7 +2440,9 @@
   "dmSendPartialMessage": "送信したけど、ほかのデバイスには同期できなかった",
   "dmStatusFailed": "送信できなかった",
   "dmStatusNotSentToEveryone": "全員には送信されていません",
+  "dmStatusNotSent": "送信されていません",
   "dmConversationLoadError": "メッセージを読み込めなかった",
+  "dmConversationTyping": "入力中…",
   "dmMessageInputHint": "何か書いてみましょう…",
   "dmMessageSendLabel": "メッセージを送信",
   "routerInvalidCreator": "無効なクリエイター",
@@ -4008,6 +4010,10 @@
   "privacySettingsShareUsage": "利用データを共有",
   "privacySettingsShareUsageSubtitle": "何が実際に使われているかを把握するのに役立ちます。オフにすると、この端末で送信待ちのデータは削除されます。不具合を修正するため、クラッシュレポートは引き続き送信されます。",
   "privacySettingsSaveFailed": "保存できませんでした。利用データは今のところオフのままです。",
+  "privacySettingsMessagesSection": "メッセージ",
+  "privacySettingsTypingIndicators": "入力中の表示",
+  "privacySettingsTypingIndicatorsSubtitle": "相手があなたにメッセージを入力しているときに表示されます。今後のアップデートでDivineが共有できるようになると、あなたが入力中のときも相手に表示されます。",
+  "privacySettingsTypingSaveFailed": "保存できませんでした。入力中の表示は元のままです。",
   "generalSettingsSectionIntegrations": "連携",
   "generalSettingsSectionViewing": "視聴",
   "generalSettingsSectionCreating": "作成",
@@ -7069,5 +7075,9 @@
   "libraryBackupNotABackup": "このファイルはDivineのバックアップではありません。",
   "libraryBackupNewerVersion": "このバックアップは新しいバージョンのDivineで作成されました。アプリをアップデートして、もう一度お試しください。",
   "libraryBackupDamaged": "このバックアップは破損しています。何も復元されていません。",
-  "libraryBackupStorageFailed": "ファイルを読み書きできませんでした。空き容量を確認して、もう一度お試しください。"
+  "libraryBackupStorageFailed": "ファイルを読み書きできませんでした。空き容量を確認して、もう一度お試しください。",
+  "contentFiltersWebManagedNsfwMessage": "NSFWコンテンツ設定はdivine.videoで管理されます。",
+  "videoErrorAgeRestrictedWebOnlyBody": "この動画には年齢制限があります。成人向けコンテンツ設定はdivine.videoで管理してください。",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divineは不適切なコンテンツや悪質なユーザーを一切容認しません。"
 }

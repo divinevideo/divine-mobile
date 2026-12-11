@@ -276,6 +276,22 @@
   "@privacySettingsSaveFailed": {
     "description": "Snackbar shown when the analytics consent switch could not be saved. Both failure directions settle as opted out, so the second sentence is true either way."
   },
+  "privacySettingsMessagesSection": "Messages",
+  "@privacySettingsMessagesSection": {
+    "description": "Section header above the typing indicators switch on the Privacy screen. Shown uppercase like the other settings section headers."
+  },
+  "privacySettingsTypingIndicators": "Typing indicators",
+  "@privacySettingsTypingIndicators": {
+    "description": "Label of the switch that turns typing indicators in direct messages on or off. Off by default."
+  },
+  "privacySettingsTypingIndicatorsSubtitle": "See when someone's typing to you. Once an update lets Divine share it, they'll see when you're typing too.",
+  "@privacySettingsTypingIndicatorsSubtitle": {
+    "description": "Supporting copy under the typing indicators switch. Receiving works today; sending does not ship yet, so the second sentence is a promise about a later update and must not claim that others already see the person typing."
+  },
+  "privacySettingsTypingSaveFailed": "We couldn't save that. Typing indicators stay as they were.",
+  "@privacySettingsTypingSaveFailed": {
+    "description": "Snackbar shown when the typing indicators switch could not be saved. The choice is rolled back, so the second sentence is true either way."
+  },
   "generalSettingsSectionIntegrations": "INTEGRATIONS",
   "generalSettingsSectionViewing": "VIEWING",
   "generalSettingsSectionCreating": "CREATING",
@@ -4977,8 +4993,14 @@
   "@inboxVoiceMessagePositionValue": {
     "description": "What a screen reader announces as the playback position of a voice message: how far it has played, then its whole length, each as minutes and seconds such as 0:05.",
     "placeholders": {
-      "position": {"type": "String", "example": "0:05"},
-      "duration": {"type": "String", "example": "0:12"}
+      "position": {
+        "type": "String",
+        "example": "0:05"
+      },
+      "duration": {
+        "type": "String",
+        "example": "0:12"
+      }
     }
   },
   "inboxVoiceMessageFailed": "Couldn't load this voice message. Tap play to try again.",
@@ -5114,6 +5136,10 @@
   "dmConversationLoadError": "Could not load messages",
   "@dmConversationLoadError": {
     "description": "Error text shown in place of the message list when DmRepository.watchMessages emits an error (e.g. local DB read failure). Distinct from send failures (which use `dmSendFailedMessage`)."
+  },
+  "dmConversationTyping": "Typing…",
+  "@dmConversationTyping": {
+    "description": "Shown above the message box in a one-to-one DM while the other person is typing, for up to 30 seconds after their last typing signal. Status text with no subject: it describes the other person, so avoid a gendered verb form."
   },
   "dmMessageInputHint": "Say something…",
   "@dmMessageInputHint": {
@@ -5330,6 +5356,10 @@
   "dmStatusNotSentToEveryone": "Not sent to everyone",
   "@dmStatusNotSentToEveryone": {
     "description": "Caption under a sent group DM bubble that reached some members but not all, after delivery to the rest stopped: the sender chose Stop trying, a delete for everyone has not gone through, or the app gave up on a member whose inbox could not be read once its retries ran out. Informational only: there is nothing to retry. Also read out by itself to screen readers when it appears, so it has to make sense with no sentence around it."
+  },
+  "dmStatusNotSent": "Not sent",
+  "@dmStatusNotSent": {
+    "description": "Caption under a sent 1:1 DM bubble whose recipient the sender blocked or muted before the message reached them, so it never will; the sender's own copy is kept. Informational only: there is nothing to retry. Also read out by itself to screen readers, so it has to make sense with no sentence around it."
   },
   "inboxConversationActionsSheetLabel": "Conversation actions",
   "@inboxConversationActionsSheetLabel": {
@@ -16707,5 +16737,21 @@
   "libraryBackupStorageFailed": "Couldn't read or write the file. Check there's enough space and try again.",
   "@libraryBackupStorageFailed": {
     "description": "Shown when reading or writing the backup file failed, for example because the device is full."
+  },
+  "contentFiltersWebManagedNsfwMessage": "NSFW content settings are managed on divine.video.",
+  "@contentFiltersWebManagedNsfwMessage": {
+    "description": "Read-only notice shown in Content Filters on Apple storefronts explaining that NSFW access is managed on the website."
+  },
+  "videoErrorAgeRestrictedWebOnlyBody": "This video is age-restricted. Manage adult content settings on divine.video.",
+  "@videoErrorAgeRestrictedWebOnlyBody": {
+    "description": "Overlay message shown on age-restricted videos on Apple storefronts where in-app NSFW toggles are not permitted."
+  },
+  "contentWarningNsfwBadge": "NSFW",
+  "@contentWarningNsfwBadge": {
+    "description": "Short visible tag displayed on NSFW videos and their warning overlays."
+  },
+  "authTermsZeroToleranceNotice": " Divine has no tolerance for objectionable content or abusive users.",
+  "@authTermsZeroToleranceNotice": {
+    "description": "Sentence appended to the onboarding Terms/EULA notice stating zero tolerance for objectionable content or abusive users."
   }
 }

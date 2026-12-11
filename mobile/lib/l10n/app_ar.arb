@@ -2440,7 +2440,9 @@
   "dmSendPartialMessage": "أُرسلت، لكنّها لم تُزامَن مع أجهزتك الأخرى",
   "dmStatusFailed": "فشل الإرسال",
   "dmStatusNotSentToEveryone": "لم يتم الإرسال إلى الجميع",
+  "dmStatusNotSent": "لم يتم الإرسال",
   "dmConversationLoadError": "تعذّر تحميل الرسائل",
+  "dmConversationTyping": "جارٍ الكتابة…",
   "dmMessageInputHint": "قل شيئًا…",
   "dmMessageSendLabel": "إرسال رسالة",
   "routerInvalidCreator": "منشئ غير صالح",
@@ -4008,6 +4010,10 @@
   "privacySettingsShareUsage": "مشاركة بيانات الاستخدام",
   "privacySettingsShareUsageSubtitle": "تساعدنا على معرفة ما يستخدمه الناس فعلاً. عند الإيقاف، تُحذف البيانات المنتظرة على هذا الجهاز. لا تزال تقارير الأعطال تُرسَل حتى نتمكن من إصلاح الأخطاء.",
   "privacySettingsSaveFailed": "تعذّر حفظ هذا التغيير. تبقى بيانات الاستخدام معطّلة في الوقت الحالي.",
+  "privacySettingsMessagesSection": "الرسائل",
+  "privacySettingsTypingIndicators": "مؤشرات الكتابة",
+  "privacySettingsTypingIndicatorsSubtitle": "معرفة وقت كتابة أحدهم إليك. وبعد أن يتيح تحديث قادم مشاركة ذلك في Divine، سيتمكن الآخرون أيضًا من معرفة وقت كتابتك.",
+  "privacySettingsTypingSaveFailed": "تعذّر حفظ هذا التغيير. تبقى مؤشرات الكتابة على حالها.",
   "generalSettingsSectionIntegrations": "التكاملات",
   "generalSettingsSectionViewing": "المشاهدة",
   "generalSettingsSectionCreating": "الإنشاء",
@@ -7069,5 +7075,9 @@
   "libraryBackupNotABackup": "هذا الملف ليس نسخة احتياطية من Divine.",
   "libraryBackupNewerVersion": "هذه النسخة الاحتياطية من إصدار أحدث من Divine. يُرجى تحديث التطبيق والمحاولة مرة أخرى.",
   "libraryBackupDamaged": "هذه النسخة الاحتياطية تالفة، ولم تتم استعادة أي شيء.",
-  "libraryBackupStorageFailed": "تعذّرت قراءة الملف أو كتابته. يُرجى التحقق من وجود مساحة كافية والمحاولة مرة أخرى."
+  "libraryBackupStorageFailed": "تعذّرت قراءة الملف أو كتابته. يُرجى التحقق من وجود مساحة كافية والمحاولة مرة أخرى.",
+  "contentFiltersWebManagedNsfwMessage": "تُدار إعدادات محتوى NSFW على divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "هذا الفيديو مقيّد بالعمر. يمكنك إدارة إعدادات محتوى البالغين على divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " لا تتسامح Divine مطلقاً مع المحتوى المرفوض أو المستخدمين المسيئين."
 }

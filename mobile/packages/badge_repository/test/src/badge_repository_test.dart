@@ -49,6 +49,7 @@ void main() {
 
   group('BadgeRepository', () {
     late _MockNostrClient nostrClient;
+    late String viewerPubkey;
     late SharedPreferences preferences;
     late Event? Function() lastSignedEvent;
     late BadgeRepository repository;
@@ -66,6 +67,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       preferences = await SharedPreferences.getInstance();
       nostrClient = _MockNostrClient();
+      viewerPubkey = _pubkey(1);
       signedEvent = null;
       accountClosers = {};
       dismissalSigner = LocalNostrSigner(_eventId(101));
@@ -109,7 +111,7 @@ void main() {
         signer: () => dismissalSigner,
         onAccountCreated: (owner, close) => accountClosers[owner] = close,
         sharedPreferences: preferences,
-        currentPubkey: () => _pubkey(1),
+        currentPubkey: () => viewerPubkey,
         signEvent:
             ({
               required kind,
@@ -4932,6 +4934,31 @@ void main() {
     );
 
     test(
+      'loads a dashboard roster with a single batch of recipient profiles',
+      () async {
+        final recipients = List.generate(50, (i) => _pubkey(i + 2));
+        final calls = _stubQueries(nostrClient, {
+          'issued': [
+            _awardEvent(
+              id: _eventId(32),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: '30009:${_pubkey(1)}:community',
+              recipients: recipients,
+            ),
+          ],
+        });
+        final dashboard = await repository.loadDashboard();
+        expect(
+          dashboard.issued.single.recipients.map((r) => r.pubkey),
+          recipients,
+        );
+        expect(calls['profileCurrentBatch:${recipients.join(',')}'], 1);
+        expect(calls['profileLegacyBatch:${recipients.join(',')}'], 1);
+        expect(calls['profileCurrent:${recipients.first}'], isNull);
+      },
+    );
+
+    test(
       'loadDashboard shares the own profile badges lookup between halves',
       () async {
         final awardedAward = _awardEvent(
@@ -4960,6 +4987,51 @@ void main() {
       },
     );
 
+    test(
+      'dashboard shares a pending own profile with a partially overlapping batch',
+      () async {
+        final coordinate = '30009:${_pubkey(1)}:community';
+        final award = _awardEvent(
+          id: _eventId(201),
+          issuerPubkey: _pubkey(1),
+          definitionCoordinate: coordinate,
+          recipients: [_pubkey(1), _pubkey(2), _pubkey(3)],
+        );
+        Event profile(int n) => _profileBadgesEvent(
+          id: _eventId(210 + n),
+          pubkey: _pubkey(n),
+          tags: [
+            ['a', coordinate],
+            ['e', award.id],
+          ],
+        );
+        final counts = _stubQueries(nostrClient, {
+          'awarded': [award],
+          'issued': [award],
+          'profileCurrent:${_pubkey(1)}': [profile(1)],
+          'profileCurrentBatch:${_pubkey(2)},${_pubkey(3)}': [
+            profile(2),
+            profile(3),
+          ],
+        });
+        final dashboard = await repository.loadDashboard();
+        expect(dashboard.awarded.single.isAccepted, isTrue);
+        expect(dashboard.issued.single.recipients.map((r) => r.isAccepted), [
+          true,
+          true,
+          true,
+        ]);
+        expect(counts['profileCurrent:${_pubkey(1)}'], 1);
+        expect(counts['profileLegacy:${_pubkey(1)}'], 1);
+        expect(counts['profileCurrentBatch:${_pubkey(2)},${_pubkey(3)}'], 1);
+        expect(counts['profileLegacyBatch:${_pubkey(2)},${_pubkey(3)}'], 1);
+        expect(
+          counts.keys.where((k) => k.contains('${_pubkey(1)},${_pubkey(2)}')),
+          isEmpty,
+        );
+      },
+    );
+
     test('loadAwardedBadges rethrows when a definition query fails', () async {
       final coordinate = '30009:${_pubkey(2)}:daily-diviner';
       final award = _awardEvent(
@@ -4982,7 +5054,7 @@ void main() {
     });
 
     test(
-      'loadIssuedBadges preserves recipient order under concurrency',
+      'loadIssuedBadges preserves recipient order after batched acceptance reads',
       () async {
         final coordinate = '30009:${_pubkey(1)}:creator-badge';
         final award = _awardEvent(
@@ -5003,11 +5075,7 @@ void main() {
           nostrClient,
           {
             'issued': [award],
-            'profileCurrent:${_pubkey(3)}': [acceptance],
-          },
-          delaysByQueryKey: {
-            'profileCurrent:${_pubkey(2)}': const Duration(milliseconds: 40),
-            'profileCurrent:${_pubkey(3)}': const Duration(milliseconds: 1),
+            'profileCurrentBatch:${_pubkey(2)},${_pubkey(3)}': [acceptance],
           },
         );
 
@@ -5967,6 +6035,31 @@ void main() {
         );
       });
 
+      test('the badge page shows it accepted right after accepting', () async {
+        _stubQueries(nostrClient, {
+          'awardsFor:$coordinate': [award],
+          'profileCurrent:${_pubkey(1)}': [
+            _signed(
+              _profileBadgesEvent(
+                id: _eventId(71),
+                pubkey: _pubkey(1),
+                tags: const [],
+                createdAt: 500,
+              ),
+            ),
+          ],
+        });
+
+        await repository.acceptAward(
+          BadgeAwardViewData(award: Nip58BadgeParser.parseAward(award)!),
+        );
+        final detail = await repository.loadViewerDetail(
+          BadgeCoordinate(pubkey: _pubkey(2), identifier: 'daily-diviner'),
+        );
+
+        expect(detail.viewerAward?.isAccepted, isTrue);
+      });
+
       test('a genuinely newer list from another device still wins', () async {
         _stubQueries(nostrClient, {
           'awarded': [award],
@@ -6056,7 +6149,7 @@ void main() {
         stubStaleDefinition();
         await publishEdit();
 
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
 
         expect(detail.definition?.name, 'New Name');
       });
@@ -6093,7 +6186,7 @@ void main() {
               ),
             ],
           });
-          final detail = await repository.loadBadgeDetail(coordinate);
+          final detail = await repository.loadViewerDetail(coordinate);
           expect(detail.definition?.event.id, published.id);
         },
       );
@@ -6104,7 +6197,7 @@ void main() {
           await publishEdit();
           lastSignedEvent()!.content = 'changed after signing';
           stubStaleDefinition();
-          final detail = await repository.loadBadgeDetail(coordinate);
+          final detail = await repository.loadViewerDetail(coordinate);
           expect(detail.definition?.name, 'Old Name');
         },
       );
@@ -6126,7 +6219,7 @@ void main() {
           ],
         });
 
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
 
         expect(detail.definition?.name, 'Newer Elsewhere');
       });
@@ -6301,13 +6394,13 @@ void main() {
       });
     });
 
-    group('loadBadgeDetail', () {
+    group('loadViewerDetail', () {
       final coordinate = BadgeCoordinate(
         pubkey: _pubkey(2),
         identifier: 'scene-stealer',
       );
 
-      test('resolves definition, awardees, and viewer acceptance', () async {
+      test("resolves the definition and the visitor's own award", () async {
         _stubQueries(nostrClient, {
           'definition:${coordinate.value}': [
             _signed(
@@ -6338,43 +6431,222 @@ void main() {
           ],
         });
 
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
 
         expect(detail.definition?.name, 'Scene Stealer');
         expect(detail.isOwner, isFalse);
-        expect(detail.recipients.map((r) => r.pubkey), [
-          _pubkey(1),
-          _pubkey(3),
-        ]);
+        expect(detail.recipients.map((r) => r.pubkey), [_pubkey(1)]);
         expect(detail.recipients.first.isAccepted, isTrue);
         expect(detail.recipients.first.awardEventId, _eventId(70));
-        expect(detail.recipients.last.isAccepted, isFalse);
         expect(detail.viewerAward?.awardEventId, _eventId(70));
         expect(detail.viewerAward?.isAccepted, isTrue);
+      });
+
+      test('a visitor only reads their own award and acceptance', () async {
+        final calls = _stubQueries(nostrClient, {
+          'awardsFor:${coordinate.value}': [
+            _awardEvent(
+              id: _eventId(70),
+              issuerPubkey: coordinate.pubkey,
+              definitionCoordinate: coordinate.value,
+              recipients: [_pubkey(1), _pubkey(3)],
+            ),
+          ],
+          'profileCurrent:${_pubkey(1)}': [
+            _profileBadgesEvent(
+              id: _eventId(71),
+              pubkey: _pubkey(1),
+              tags: [
+                ['a', coordinate.value],
+                ['e', _eventId(70)],
+              ],
+            ),
+          ],
+        });
+
+        final detail = await repository.loadViewerDetail(coordinate);
+        expect(detail.viewerAward?.awardEventId, _eventId(70));
+        expect(detail.viewerAward?.isAccepted, isTrue);
+        expect(detail.recipients.single.isAccepted, isTrue);
+        expect(detail.recipients.map((r) => r.pubkey), [_pubkey(1)]);
+        expect(calls.keys.where((key) => key.startsWith('profileCurrent')), [
+          'profileCurrent:${_pubkey(1)}',
+        ]);
+        final filters = verify(
+          () => nostrClient.queryEvents(captureAny()),
+        ).captured.cast<List<Filter>>().expand((filters) => filters);
+        final awards = filters.singleWhere(
+          (filter) => filter.kinds?.contains(EventKind.badgeAward) ?? false,
+        );
+        expect(awards.p, [_pubkey(1)]);
+      });
+
+      for (final owner in [false, true]) {
+        test(
+          'detail profile reads use the configured public relay, issuer $owner',
+          () async {
+            const relay = 'wss://relay.example.test';
+            if (owner) viewerPubkey = coordinate.pubkey;
+            final configured = BadgeRepository(
+              nostrClient: nostrClient,
+              signer: () => dismissalSigner,
+              sharedPreferences: preferences,
+              currentPubkey: () => viewerPubkey,
+              definitionRelayUrl: relay,
+              signEvent:
+                  ({
+                    required kind,
+                    required content,
+                    required tags,
+                    createdAt,
+                  }) async => null,
+            );
+            addTearDown(configured.dispose);
+            _stubQueries(nostrClient, {
+              'awardsFor:${coordinate.value}': [
+                _awardEvent(
+                  id: _eventId(70),
+                  issuerPubkey: coordinate.pubkey,
+                  definitionCoordinate: coordinate.value,
+                  recipients: [viewerPubkey],
+                ),
+              ],
+              'profileCurrent:$viewerPubkey': [
+                _profileBadgesEvent(
+                  id: _eventId(71),
+                  pubkey: viewerPubkey,
+                  tags: [
+                    ['a', coordinate.value],
+                    ['e', _eventId(70)],
+                  ],
+                ),
+              ],
+            });
+            final detail = await configured.loadViewerDetail(coordinate);
+            expect(detail.viewerAward?.isAccepted, isTrue);
+            final captured = verify(
+              () => nostrClient.queryEvents(
+                captureAny(),
+                tempRelays: captureAny(named: 'tempRelays'),
+              ),
+            ).captured;
+            final profileKinds = <int>[];
+            for (var i = 0; i < captured.length; i += 2) {
+              final filters = captured[i] as List<Filter>;
+              final kinds = filters.expand((f) => f.kinds ?? <int>[]).toList();
+              if (kinds.contains(EventKind.profileBadges) ||
+                  kinds.contains(EventKind.badgeSet)) {
+                profileKinds.addAll(kinds);
+                expect(captured[i + 1], [relay]);
+              }
+            }
+            expect(profileKinds, [EventKind.profileBadges, EventKind.badgeSet]);
+          },
+        );
+      }
+
+      test('batches both profile badge kinds for the issuer roster', () async {
+        final own = BadgeCoordinate(
+          pubkey: _pubkey(1),
+          identifier: 'community',
+        );
+        final recipients = [_pubkey(2), _pubkey(3)];
+        final calls = _stubQueries(nostrClient, {
+          'awardsFor:${own.value}': [
+            _awardEvent(
+              id: _eventId(70),
+              issuerPubkey: own.pubkey,
+              definitionCoordinate: own.value,
+              recipients: recipients,
+            ),
+          ],
+        });
+        final detail = await repository.loadViewerDetail(own);
+        expect(detail.isOwner, isTrue);
+        expect(detail.recipients.map((r) => r.pubkey), recipients);
+        expect(calls['profileCurrentBatch:${recipients.join(',')}'], 1);
+        expect(calls['profileLegacyBatch:${recipients.join(',')}'], 1);
+        final awardRead = verify(() => nostrClient.queryEvents(captureAny()))
+            .captured
+            .cast<List<Filter>>()
+            .expand((filters) => filters)
+            .singleWhere(
+              (f) => f.kinds?.contains(EventKind.badgeAward) ?? false,
+            );
+        expect(awardRead.p, isNull);
+      });
+
+      test('reads each profile badge list kind as its own query', () async {
+        // NostrClient answers only single-filter queries from its local cache,
+        // so a combined read would lose acceptance when the relays are silent.
+        final own = BadgeCoordinate(
+          pubkey: _pubkey(1),
+          identifier: 'community',
+        );
+        final award = _awardEvent(
+          id: _eventId(70),
+          issuerPubkey: own.pubkey,
+          definitionCoordinate: own.value,
+          recipients: [_pubkey(2), _pubkey(3)],
+        );
+        final tags = [
+          ['a', own.value],
+          ['e', award.id],
+        ];
+        _stubQueries(nostrClient, {
+          'awardsFor:${own.value}': [award],
+          'profileCurrentBatch:${_pubkey(2)},${_pubkey(3)}': [
+            _profileBadgesEvent(
+              id: _eventId(71),
+              pubkey: _pubkey(2),
+              tags: tags,
+            ),
+          ],
+          'profileLegacyBatch:${_pubkey(2)},${_pubkey(3)}': [
+            _profileBadgesEvent(
+              id: _eventId(72),
+              pubkey: _pubkey(3),
+              kind: EventKind.badgeSet,
+              tags: [
+                ['d', 'profile_badges'],
+                ...tags,
+              ],
+            ),
+          ],
+        });
+
+        final detail = await repository.loadViewerDetail(own);
+
+        expect(detail.recipients.map((r) => r.isAccepted), [true, true]);
+        final reads = verify(
+          () => nostrClient.queryEvents(captureAny()),
+        ).captured.cast<List<Filter>>();
+        expect(reads, everyElement(hasLength(1)));
       });
 
       test('marks the viewer among the recipients', () async {
         // The confirmation copy differs for your own award, and the UI should
         // not have to look up the signed-in pubkey to find that out.
+        viewerPubkey = coordinate.pubkey;
         _stubQueries(nostrClient, {
           'awardsFor:${coordinate.value}': [
             _awardEvent(
               id: _eventId(79),
-              issuerPubkey: _pubkey(2),
+              issuerPubkey: coordinate.pubkey,
               definitionCoordinate: coordinate.value,
-              recipients: [_pubkey(1), _pubkey(3)],
+              recipients: [coordinate.pubkey, _pubkey(3)],
             ),
           ],
         });
 
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
 
         expect(
           {
             for (final recipient in detail.recipients)
               recipient.pubkey: recipient.isViewer,
           },
-          {_pubkey(1): true, _pubkey(3): false},
+          {coordinate.pubkey: true, _pubkey(3): false},
         );
       });
 
@@ -6416,7 +6688,7 @@ void main() {
           ],
         });
 
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
 
         expect(detail.viewerAward?.awardEventId, _eventId(71));
         expect(detail.viewerAward?.isAccepted, isTrue);
@@ -6438,7 +6710,7 @@ void main() {
           ],
         });
 
-        final detail = await repository.loadBadgeDetail(ownCoordinate);
+        final detail = await repository.loadViewerDetail(ownCoordinate);
 
         expect(detail.isOwner, isTrue);
         expect(detail.definition, isNull);
@@ -6454,19 +6726,19 @@ void main() {
                 id: _eventId(73),
                 issuerPubkey: _pubkey(2),
                 definitionCoordinate: coordinate.value,
-                recipients: [_pubkey(3)],
+                recipients: [_pubkey(1)],
               ),
               _awardEvent(
                 id: _eventId(74),
                 issuerPubkey: _pubkey(2),
                 definitionCoordinate: coordinate.value,
-                recipients: [_pubkey(3)],
+                recipients: [_pubkey(1)],
                 createdAt: 5000,
               ),
             ],
           });
 
-          final detail = await repository.loadBadgeDetail(coordinate);
+          final detail = await repository.loadViewerDetail(coordinate);
 
           expect(detail.recipients.single.awardEventId, _eventId(74));
         },
@@ -6484,49 +6756,54 @@ void main() {
           ],
         });
 
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
 
         expect(detail.recipients, isEmpty);
       });
 
-      test('caps acceptance checks but always includes the viewer', () async {
-        _stubQueries(nostrClient, {
-          'awardsFor:${coordinate.value}': [
-            _awardEvent(
-              id: _eventId(76),
-              issuerPubkey: _pubkey(2),
-              definitionCoordinate: coordinate.value,
-              recipients: [_pubkey(3), _pubkey(4), _pubkey(1)],
-            ),
-          ],
-          'profileCurrent:${_pubkey(1)}': [
-            _profileBadgesEvent(
-              id: _eventId(77),
-              pubkey: _pubkey(1),
-              tags: [
-                ['a', coordinate.value],
-                ['e', _eventId(76)],
-              ],
-            ),
-          ],
-        });
-
-        final detail = await repository.loadBadgeDetail(
-          coordinate,
-          recipientCheckLimit: 1,
-        );
-
-        // Everyone is listed. Acceptance is resolved for the first one and
-        // for the viewer; the one in between is left unknown rather than
-        // reported as waiting.
-        expect(detail.recipients.map((r) => r.pubkey), [
-          _pubkey(3),
-          _pubkey(4),
-          _pubkey(1),
-        ]);
-        expect(detail.recipients.map((r) => r.isAccepted), [false, null, true]);
-        expect(detail.viewerAward?.isAccepted, isTrue);
-      });
+      test(
+        'caps issuer acceptance checks but always includes the issuer',
+        () async {
+          viewerPubkey = coordinate.pubkey;
+          final recipients = [
+            for (var n = 3; n < 55; n++) _pubkey(n),
+            viewerPubkey,
+          ];
+          _stubQueries(nostrClient, {
+            'awardsFor:${coordinate.value}': [
+              _awardEvent(
+                id: _eventId(76),
+                issuerPubkey: coordinate.pubkey,
+                definitionCoordinate: coordinate.value,
+                recipients: recipients,
+              ),
+            ],
+            'profileCurrentBatch:${[...recipients.take(50), viewerPubkey].join(',')}':
+                [
+                  _profileBadgesEvent(
+                    id: _eventId(77),
+                    pubkey: viewerPubkey,
+                    tags: [
+                      ['a', coordinate.value],
+                      ['e', _eventId(76)],
+                    ],
+                  ),
+                ],
+          });
+          final detail = await repository.loadViewerDetail(coordinate);
+          expect(detail.recipients.map((r) => r.pubkey), recipients);
+          expect(
+            detail.recipients.take(50).every((r) => r.isAccepted == false),
+            isTrue,
+          );
+          expect(detail.recipients.skip(50).take(2).map((r) => r.isAccepted), [
+            null,
+            null,
+          ]);
+          expect(detail.recipients.last.isAccepted, isTrue);
+          expect(detail.viewerAward?.isAccepted, isTrue);
+        },
+      );
 
       test('reports no viewer award when signed out', () async {
         final anonymous = BadgeRepository(
@@ -6553,11 +6830,15 @@ void main() {
           ],
         });
 
-        final detail = await anonymous.loadBadgeDetail(coordinate);
-
-        expect(detail.isOwner, isFalse);
-        expect(detail.viewerAward, isNull);
-        expect(detail.recipients, hasLength(1));
+        final guestPage = await anonymous.loadViewerDetail(coordinate);
+        expect(guestPage.recipients, isEmpty);
+        expect(guestPage.viewerAward, isNull);
+        final guestFilters = verify(
+          () => nostrClient.queryEvents(captureAny()),
+        ).captured.cast<List<Filter>>().expand((filters) => filters);
+        expect(guestFilters.expand((filter) => filter.kinds ?? <int>[]), [
+          EventKind.badgeDefinition,
+        ]);
       });
     });
 
@@ -7906,20 +8187,15 @@ void _stubPagedReads(
 Map<String, int> _stubQueries(
   _MockNostrClient nostrClient,
   Map<String, List<Event>> eventsByQueryKey, {
-  Map<String, Duration> delaysByQueryKey = const {},
   Map<String, Exception> errorsByQueryKey = const {},
 }) {
   final callCounts = <String, int>{};
-  when(() => nostrClient.queryEvents(any())).thenAnswer((invocation) async {
+  Future<List<Event>> answer(Invocation invocation) async {
     final filters = invocation.positionalArguments.single as List<Filter>;
     final events = <Event>[];
     for (final filter in filters) {
       final key = _queryKey(filter);
       callCounts.update(key, (count) => count + 1, ifAbsent: () => 1);
-      final delay = delaysByQueryKey[key];
-      if (delay != null) {
-        await Future<void>.delayed(delay);
-      }
       final error = errorsByQueryKey[key];
       if (error != null) {
         throw error;
@@ -7927,20 +8203,32 @@ Map<String, int> _stubQueries(
       events.addAll(eventsByQueryKey[key] ?? const <Event>[]);
     }
     return events;
-  });
+  }
+
+  when(() => nostrClient.queryEvents(any())).thenAnswer(answer);
+  when(
+    () => nostrClient.queryEvents(any(), tempRelays: any(named: 'tempRelays')),
+  ).thenAnswer(answer);
+  Future<QueryResult> read(Invocation call) async => QueryResult(
+    events: await nostrClient.queryEvents(
+      call.positionalArguments.single as List<Filter>,
+      tempRelays: call.namedArguments[#tempRelays] as List<String>?,
+    ),
+    endedBy: QueryEnd.complete,
+  );
   when(
     () => nostrClient.readEvents(
       any(),
       maxCollectedEvents: any(named: 'maxCollectedEvents'),
     ),
-  ).thenAnswer(
-    (call) async => QueryResult(
-      events: await nostrClient.queryEvents(
-        call.positionalArguments.single as List<Filter>,
-      ),
-      endedBy: QueryEnd.complete,
+  ).thenAnswer(read);
+  when(
+    () => nostrClient.readEvents(
+      any(),
+      tempRelays: any(named: 'tempRelays'),
+      maxCollectedEvents: any(named: 'maxCollectedEvents'),
     ),
-  );
+  ).thenAnswer(read);
   return callCounts;
 }
 

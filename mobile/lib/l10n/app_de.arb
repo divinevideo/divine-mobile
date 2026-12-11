@@ -2450,7 +2450,9 @@
   "dmSendPartialMessage": "Gesendet, aber nicht mit deinen anderen Geräten synchronisiert",
   "dmStatusFailed": "Senden fehlgeschlagen",
   "dmStatusNotSentToEveryone": "Nicht an alle gesendet",
+  "dmStatusNotSent": "Nicht gesendet",
   "dmConversationLoadError": "Nachrichten konnten nicht geladen werden",
+  "dmConversationTyping": "Tippt…",
   "dmMessageInputHint": "Sag was …",
   "dmMessageSendLabel": "Nachricht senden",
   "routerInvalidCreator": "Ungültiger Ersteller",
@@ -4015,6 +4017,10 @@
   "privacySettingsShareUsage": "Nutzungsdaten teilen",
   "privacySettingsShareUsageSubtitle": "Hilft uns zu sehen, was wirklich genutzt wird. Schaltest du es aus, werden wartende Daten auf diesem Gerät gelöscht. Absturzberichte werden weiter gesendet, damit wir Fehler beheben können.",
   "privacySettingsSaveFailed": "Wir konnten das nicht speichern. Nutzungsdaten bleiben vorerst aus.",
+  "privacySettingsMessagesSection": "Nachrichten",
+  "privacySettingsTypingIndicators": "Tippanzeigen",
+  "privacySettingsTypingIndicatorsSubtitle": "Sieh, wenn dir jemand gerade schreibt. Sobald ein Update es Divine erlaubt, das zu teilen, sehen andere auch, wenn du tippst.",
+  "privacySettingsTypingSaveFailed": "Wir konnten das nicht speichern. Die Tippanzeigen bleiben, wie sie waren.",
   "generalSettingsSectionIntegrations": "INTEGRATIONEN",
   "generalSettingsSectionViewing": "ANSEHEN",
   "generalSettingsSectionCreating": "ERSTELLEN",
@@ -7069,5 +7075,9 @@
   "libraryBackupNotABackup": "Diese Datei ist kein Divine-Backup.",
   "libraryBackupNewerVersion": "Dieses Backup stammt aus einer neueren Version von Divine. Aktualisiere die App und versuch es nochmal.",
   "libraryBackupDamaged": "Dieses Backup ist beschädigt. Es wurde nichts wiederhergestellt.",
-  "libraryBackupStorageFailed": "Die Datei konnte nicht gelesen oder geschrieben werden. Prüf, ob genug Speicher frei ist, und versuch es nochmal."
+  "libraryBackupStorageFailed": "Die Datei konnte nicht gelesen oder geschrieben werden. Prüf, ob genug Speicher frei ist, und versuch es nochmal.",
+  "contentFiltersWebManagedNsfwMessage": "NSFW-Inhaltseinstellungen werden auf divine.video verwaltet.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Dieses Video ist altersbeschränkt. Verwalte Einstellungen für Inhalte für Erwachsene auf divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine toleriert weder anstößige Inhalte noch missbräuchliche Nutzer."
 }

@@ -1715,7 +1715,9 @@
   "dmSendPartialMessage": "Naipadala, pero hindi nag-sync sa iba mong device",
   "dmStatusFailed": "Nabigong ipadala",
   "dmStatusNotSentToEveryone": "Hindi lahat nakatanggap",
+  "dmStatusNotSent": "Hindi naipadala",
   "dmConversationLoadError": "Hindi na-load ang mga message",
+  "dmConversationTyping": "Nagta-type…",
   "dmMessageInputHint": "Magsabi ng kahit ano…",
   "dmMessageSendLabel": "Ipadala ang mensahe",
   "inboxBlockedUser": "Na-block si {displayName}",
@@ -3338,6 +3340,10 @@
   "privacySettingsShareUsage": "I-share ang usage data",
   "privacySettingsShareUsageSubtitle": "Nakakatulong para makita namin kung ano talaga ang ginagamit ng mga tao. Kapag na-off mo, mabubura ang naka-queue na data sa device na ito. Ipinapadala pa rin ang mga crash report para maayos namin ang mga bug.",
   "privacySettingsSaveFailed": "Hindi namin ito na-save. Naka-off muna ang usage data.",
+  "privacySettingsMessagesSection": "Mga Mensahe",
+  "privacySettingsTypingIndicators": "Typing indicators",
+  "privacySettingsTypingIndicatorsSubtitle": "Makita kapag may nagta-type sa iyo. Kapag pinayagan na ng isang update ang Divine na i-share ito, makikita rin nila kapag nagta-type ka.",
+  "privacySettingsTypingSaveFailed": "Hindi namin ito na-save. Mananatili ang typing indicators sa dati.",
   "contentFiltersAdultContent": "NILALAMAN PARA SA MATATANDA",
   "contentFiltersViolenceGore": "KARAHASAN AT GORE",
   "contentFiltersSubstances": "MGA SUBSTANSIYA",
@@ -6106,5 +6112,9 @@
   "libraryBackupNotABackup": "Hindi Divine backup ang file na ito.",
   "libraryBackupNewerVersion": "Galing ang backup na ito sa mas bagong bersyon ng Divine. I-update ang app at subukan ulit.",
   "libraryBackupDamaged": "Sira ang backup na ito. Walang na-restore.",
-  "libraryBackupStorageFailed": "Hindi mabasa o maisulat ang file. Tingnan kung may sapat na space at subukan ulit."
+  "libraryBackupStorageFailed": "Hindi mabasa o maisulat ang file. Tingnan kung may sapat na space at subukan ulit.",
+  "contentFiltersWebManagedNsfwMessage": "Pinamamahalaan ang mga setting ng NSFW content sa divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Ang video na ito ay may limitasyon sa edad. Pamahalaan ang mga setting ng pang-adultong content sa divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Walang toleransiya ang Divine sa hindi katanggap-tanggap na content o mapang-abusong user."
 }

@@ -276,6 +276,20 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bunu kaydedemedik. Kullanım verileri şimdilik kapalı kalıyor.';
 
   @override
+  String get privacySettingsMessagesSection => 'Mesajlar';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Yazıyor göstergeleri';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Biri sana yazarken gör. Bir güncelleme Divine\'ın bunu paylaşmasına izin verdiğinde, sen yazarken onlar da görecek.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Bunu kaydedemedik. Yazıyor göstergeleri olduğu gibi kalıyor.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'ENTEGRASYONLAR';
 
   @override
@@ -6798,6 +6812,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmConversationLoadError => 'Mesajlar yüklenemedi';
 
   @override
+  String get dmConversationTyping => 'Yazıyor…';
+
+  @override
   String get dmMessageInputHint => 'Bir şeyler yaz…';
 
   @override
@@ -6943,6 +6960,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Herkese gönderilmedi';
+
+  @override
+  String get dmStatusNotSent => 'Gönderilmedi';
 
   @override
   String get inboxConversationActionsSheetLabel => 'Sohbet işlemleri';
@@ -18636,4 +18656,19 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Dosya okunamadı veya yazılamadı. Yeterli alan olup olmadığını kontrol et ve tekrar dene.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW içerik ayarları divine.video üzerinden yönetilir.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Bu video yaş kısıtlamalıdır. Yetişkin içeriği ayarlarını divine.video üzerinden yönetin.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine, sakıncalı içeriğe veya kötüye kullanan kullanıcılara kesinlikle tolerans göstermez.';
 }

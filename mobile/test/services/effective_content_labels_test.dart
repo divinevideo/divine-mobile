@@ -1,7 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
+import 'package:openvine/models/content_label.dart';
+import 'package:openvine/services/age_verification_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/effective_content_labels.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/test_pubkeys.dart';
 
 /// Fake exposing only the four lookup getters that
 /// the effective-label resolvers consume; all other members are unused and
@@ -376,6 +382,86 @@ void main() {
           equals(['nudity', 'sexual', 'violence', 'porn', 'hate']),
         );
       });
+    });
+  });
+
+  group('resolveEffectiveContentFilterDecision', () {
+    late ContentFilterService contentFilterService;
+    late AgeVerificationService ageVerification;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      ageVerification = AgeVerificationService(
+        preferences: preferences,
+        currentPubkeyHex: () => syntheticTestPubkey,
+      );
+      await ageVerification.initialize();
+      contentFilterService = ContentFilterService(
+        ageVerificationService: ageVerification,
+      );
+      await contentFilterService.initialize();
+    });
+
+    EffectiveContentFilterDecision decide({
+      List<String> creator = const [],
+      List<String> trusted = const [],
+      List<String> moderation = const [],
+    }) => resolveEffectiveContentFilterDecision(
+      sources: (creator: creator, trusted: trusted),
+      moderationLabels: moderation,
+      contentFilterService: contentFilterService,
+      isOwner: false,
+    );
+
+    test('treats a video whose only warning Divine has no label for as '
+        'nudity', () {
+      expect(
+        decide(creator: ['flashing images']).preference,
+        equals(ContentFilterPreference.hide),
+      );
+    });
+
+    test('warns as nudity for an adult who warns on nudity', () async {
+      await ageVerification.setAdultContentVerified(true);
+      await contentFilterService.setPreference(
+        ContentLabel.nudity,
+        ContentFilterPreference.warn,
+      );
+
+      final decision = decide(creator: ['flashing images']);
+
+      expect(decision.preference, equals(ContentFilterPreference.warn));
+      expect(decision.warnLabels, equals(['nudity']));
+    });
+
+    test('lets a label it knows decide beside one it does not', () {
+      final decision = decide(creator: ['flashing images', 'flashing-lights']);
+
+      expect(decision.preference, equals(ContentFilterPreference.warn));
+      expect(decision.warnLabels, equals(['flashing-lights']));
+    });
+
+    test("treats a trusted labeler's unknown-only label as nudity", () {
+      expect(
+        decide(trusted: ['some-new-label']).preference,
+        equals(ContentFilterPreference.hide),
+      );
+    });
+
+    test('treats a reason-less creator warning as Sensitive Content, not '
+        'nudity', () {
+      final decision = decide(creator: ['content-warning']);
+
+      expect(decision.preference, equals(ContentFilterPreference.warn));
+      expect(decision.warnLabels, equals(['content-warning']));
+    });
+
+    test('ignores an unknown server moderation label', () {
+      expect(
+        decide(moderation: ['some-new-label']).preference,
+        equals(ContentFilterPreference.show),
+      );
     });
   });
 }

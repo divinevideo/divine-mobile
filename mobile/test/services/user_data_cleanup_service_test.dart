@@ -31,6 +31,7 @@ import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/creator_sync/prefs_sync_state_store.dart';
 import 'package:openvine/services/curated_lists/curated_list_session_coordinator.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
+import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
 import 'package:openvine/services/language_preference_service.dart';
 import 'package:openvine/services/messages_preference_service.dart';
@@ -2011,6 +2012,31 @@ void main() {
           ).blurVideoPreviews,
           isTrue,
         );
+      });
+
+      test("forgets only that account's typing indicator choice", () async {
+        final deletedPubkey = 'a' * 64;
+        final otherPubkey = testPubkeyFromSeed(206);
+        await DmTypingPreferenceService(
+          prefs,
+          account: deletedPubkey,
+        ).setSharesTyping(true);
+        await DmTypingPreferenceService(
+          prefs,
+          account: otherPubkey,
+        ).setSharesTyping(true);
+
+        await service.deleteAccountData(
+          deletedPubkey,
+          userNpub: NostrKeyUtils.encodePubKey(deletedPubkey),
+          preserveActiveSession: true,
+        );
+
+        expect(
+          DmTypingPreferenceService.isShared(prefs, deletedPubkey),
+          isFalse,
+        );
+        expect(DmTypingPreferenceService.isShared(prefs, otherPubkey), isTrue);
       });
 
       test('deletes device-wide user data when no session is active', () async {

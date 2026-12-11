@@ -595,6 +595,30 @@ abstract class AppLocalizations {
   /// **'We couldn\'t save that. Usage data stays off for now.'**
   String get privacySettingsSaveFailed;
 
+  /// Section header above the typing indicators switch on the Privacy screen. Shown uppercase like the other settings section headers.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get privacySettingsMessagesSection;
+
+  /// Label of the switch that turns typing indicators in direct messages on or off. Off by default.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing indicators'**
+  String get privacySettingsTypingIndicators;
+
+  /// Supporting copy under the typing indicators switch. Receiving works today; sending does not ship yet, so the second sentence is a promise about a later update and must not claim that others already see the person typing.
+  ///
+  /// In en, this message translates to:
+  /// **'See when someone\'s typing to you. Once an update lets Divine share it, they\'ll see when you\'re typing too.'**
+  String get privacySettingsTypingIndicatorsSubtitle;
+
+  /// Snackbar shown when the typing indicators switch could not be saved. The choice is rolled back, so the second sentence is true either way.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t save that. Typing indicators stay as they were.'**
+  String get privacySettingsTypingSaveFailed;
+
   /// No description provided for @generalSettingsSectionIntegrations.
   ///
   /// In en, this message translates to:
@@ -11549,6 +11573,12 @@ abstract class AppLocalizations {
   /// **'Could not load messages'**
   String get dmConversationLoadError;
 
+  /// Shown above the message box in a one-to-one DM while the other person is typing, for up to 30 seconds after their last typing signal. Status text with no subject: it describes the other person, so avoid a gendered verb form.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing…'**
+  String get dmConversationTyping;
+
   /// Placeholder text shown inside the compose field at the bottom of a DM conversation when the user hasn't typed anything yet.
   ///
   /// In en, this message translates to:
@@ -11800,6 +11830,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not sent to everyone'**
   String get dmStatusNotSentToEveryone;
+
+  /// Caption under a sent 1:1 DM bubble whose recipient the sender blocked or muted before the message reached them, so it never will; the sender's own copy is kept. Informational only: there is nothing to retry. Also read out by itself to screen readers, so it has to make sense with no sentence around it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get dmStatusNotSent;
 
   /// Accessibility label announced by screen readers when the long-press actions bottom sheet for a conversation row opens.
   ///
@@ -31372,6 +31408,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t read or write the file. Check there\'s enough space and try again.'**
   String get libraryBackupStorageFailed;
+
+  /// Read-only notice shown in Content Filters on Apple storefronts explaining that NSFW access is managed on the website.
+  ///
+  /// In en, this message translates to:
+  /// **'NSFW content settings are managed on divine.video.'**
+  String get contentFiltersWebManagedNsfwMessage;
+
+  /// Overlay message shown on age-restricted videos on Apple storefronts where in-app NSFW toggles are not permitted.
+  ///
+  /// In en, this message translates to:
+  /// **'This video is age-restricted. Manage adult content settings on divine.video.'**
+  String get videoErrorAgeRestrictedWebOnlyBody;
+
+  /// Short visible tag displayed on NSFW videos and their warning overlays.
+  ///
+  /// In en, this message translates to:
+  /// **'NSFW'**
+  String get contentWarningNsfwBadge;
+
+  /// Sentence appended to the onboarding Terms/EULA notice stating zero tolerance for objectionable content or abusive users.
+  ///
+  /// In en, this message translates to:
+  /// **' Divine has no tolerance for objectionable content or abusive users.'**
+  String get authTermsZeroToleranceNotice;
 }
 
 class _AppLocalizationsDelegate

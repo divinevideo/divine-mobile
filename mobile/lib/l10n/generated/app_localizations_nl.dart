@@ -337,6 +337,20 @@ class AppLocalizationsNl extends AppLocalizations {
       'We konden dit niet opslaan. Gebruiksgegevens blijven voorlopig uit.';
 
   @override
+  String get privacySettingsMessagesSection => 'Berichten';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Typindicatoren';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Zie wanneer iemand aan het typen is naar jou. Zodra een update Divine dit laat delen, zien zij ook wanneer jij typt.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'We konden dit niet opslaan. De typindicatoren blijven zoals ze waren.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRATIES';
 
   @override
@@ -6897,6 +6911,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get dmConversationLoadError => 'Berichten konden niet worden geladen';
 
   @override
+  String get dmConversationTyping => 'Aan het typen…';
+
+  @override
   String get dmMessageInputHint => 'Zeg iets…';
 
   @override
@@ -7042,6 +7059,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Niet naar iedereen verstuurd';
+
+  @override
+  String get dmStatusNotSent => 'Niet verstuurd';
 
   @override
   String get inboxConversationActionsSheetLabel => 'Gespreksacties';
@@ -18831,4 +18851,19 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Het bestand kon niet worden gelezen of geschreven. Controleer of er genoeg ruimte is en probeer het opnieuw.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Instellingen voor NSFW-inhoud worden beheerd op divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Deze video heeft een leeftijdsbeperking. Beheer instellingen voor inhoud voor volwassenen op divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine tolereert geen aanstootgevende inhoud of grensoverschrijdende gebruikers.';
 }

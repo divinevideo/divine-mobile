@@ -482,9 +482,7 @@ class VideosRepository {
       maxHiddenPerPage: hideSeen ? maxSeenOnlyFeedPages * 100 : null,
       transform: (stats) => _transformVideoStats(stats, sortByCreatedAt: false),
       isVisible: (video) =>
-          !(_blockFilter?.call(video.pubkey) ?? false) &&
-          !(_deletedFilter?.call(video) ?? false) &&
-          !(hideSeen && _wasSeen(video)),
+          !_isBlockedOrDeleted(video) && !(hideSeen && _wasSeen(video)),
     );
   }
 
@@ -2247,6 +2245,58 @@ class VideosRepository {
       }
     }
 
+    final page = await _legacyPopularPage(
+      limit: limit,
+      until: until,
+      fetchMultiplier: fetchMultiplier,
+      // Checked above.
+      skipCache: true,
+    );
+    return page.videos;
+  }
+
+  /// A page of the legacy popular feed: Funnelcake's watching sort, else
+  /// relay sorting.
+  ///
+  /// The page can be empty while more videos follow, when every video the
+  /// source returned was left out here, for example by someone the viewer
+  /// blocked. `sourceOldest` is the oldest event `created_at` among the
+  /// videos the source returned, before any were left out, the clock the
+  /// source pages by, so a walk can go on past such a page. It is null only
+  /// when the source returned none.
+  Future<({List<VideoEvent> videos, int? sourceOldest})> _legacyPopularPage({
+    required int limit,
+    required int? until,
+    required bool skipCache,
+    int fetchMultiplier = 4,
+  }) async {
+    if (!skipCache && until == null) {
+      final cached = _inMemoryFeedCache?.get(_popularCacheKey);
+      if (cached != null) {
+        // Only a first page is cached, and the walk after it starts at the
+        // catalog head, so this timestamp only says the page wasn't empty.
+        return (
+          videos: cached.videos,
+          sourceOldest: _oldest(cached.videos.map((video) => video.createdAt)),
+        );
+      }
+    }
+
+    ({List<VideoEvent> videos, int? sourceOldest}) page(
+      List<VideoEvent> videos,
+      Iterable<int> sourceTimestamps,
+    ) {
+      // An empty page is not kept: it may be empty only because every video
+      // on it was left out here, and a kept empty page reads as the end.
+      if (until == null && videos.isNotEmpty) {
+        _inMemoryFeedCache?.set(
+          _popularCacheKey,
+          HomeFeedResult(videos: videos),
+        );
+      }
+      return (videos: videos, sourceOldest: _oldest(sourceTimestamps));
+    }
+
     // 1. Try Funnelcake API first (best engagement data).
     // Popular tab uses sort=watching (24h CDN view count, no age decay):
     // surfaces what people are looking at right now, including classic
@@ -2260,11 +2310,14 @@ class VideosRepository {
         );
 
         // Preserve API order.
-        final videos = _transformVideoStats(videoStats, sortByCreatedAt: false);
-        if (until == null) {
-          _inMemoryFeedCache?.set(cacheKey, HomeFeedResult(videos: videos));
-        }
-        return videos;
+        return page(
+          _transformVideoStats(videoStats, sortByCreatedAt: false),
+          // The event's created_at, which Funnelcake's `before` compares, not
+          // the publish date: a classic Vine's is years older.
+          videoStats.map(
+            (stats) => stats.createdAt.millisecondsSinceEpoch ~/ 1000,
+          ),
+        );
       } on FunnelcakeException {
         // Fall through to NIP-50
       }
@@ -2286,11 +2339,10 @@ class VideosRepository {
     if (nip50Events.isNotEmpty) {
       // NIP-50 worked - relay returned sorted results
       // Preserve relay order (don't re-sort by createdAt)
-      final videos = _transformAndFilter(nip50Events, sortByCreatedAt: false);
-      if (until == null) {
-        _inMemoryFeedCache?.set(cacheKey, HomeFeedResult(videos: videos));
-      }
-      return videos;
+      return page(
+        _transformAndFilter(nip50Events, sortByCreatedAt: false),
+        nip50Events.map((event) => event.createdAt),
+      );
     }
 
     // 3. Fallback: relay doesn't support NIP-50, use client-side sorting
@@ -2310,12 +2362,15 @@ class VideosRepository {
       ..sort(VideoEvent.compareByEngagementScore);
 
     // Return only the requested limit
-    final result = videos.take(limit).toList();
-    if (until == null) {
-      _inMemoryFeedCache?.set(cacheKey, HomeFeedResult(videos: result));
-    }
-    return result;
+    return page(
+      videos.take(limit).toList(),
+      events.map((event) => event.createdAt),
+    );
   }
+
+  /// The earliest of [timestamps], or null when there are none.
+  static int? _oldest(Iterable<int> timestamps) =>
+      timestamps.isEmpty ? null : timestamps.reduce(min);
 
   /// Fetches videos by their event IDs.
   ///
@@ -2980,8 +3035,7 @@ class VideosRepository {
 
       final video = stats.toVideoEvent();
 
-      if (_blockFilter?.call(video.pubkey) ?? false) continue;
-      if (_deletedFilter?.call(video) ?? false) continue;
+      if (_isBlockedOrDeleted(video)) continue;
 
       // Skip videos without a playable URL. List reads can still repair
       // missing media without treating a policy refusal as a missing answer.
@@ -3265,8 +3319,7 @@ class VideosRepository {
   }) {
     final out = <VideoEvent>[];
     for (final video in videos) {
-      if (_blockFilter?.call(video.pubkey) ?? false) continue;
-      if (_deletedFilter?.call(video) ?? false) continue;
+      if (_isBlockedOrDeleted(video)) continue;
       if (!_hasAllowedTransportScheme(video)) continue;
       final processed = _applyContentPreferences(
         video,
@@ -4927,14 +4980,14 @@ class VideosRepository {
       final cached = _inMemoryFeedCache?.get(cacheKey);
       if (cached != null) {
         await _seenVideoLookup?.ensureInitialized();
-        final unseen = _withoutSeenVideosInResult(cached);
-        // Once every cached video has been seen, fetch rather than replay it.
+        final visible = _filterSavedRecommendationPage(cached);
+        // Fetch again if the cached page no longer has a visible video.
         // A first page that returned early serves only callers that return
         // early too.
-        if (unseen.videos.isNotEmpty &&
+        if (visible.videos.isNotEmpty &&
             (readsFirstPageRestInBackground ||
                 _firstPagesReturnedEarly[cached] != true)) {
-          return unseen;
+          return visible;
         }
       }
     }
@@ -4964,8 +5017,6 @@ class VideosRepository {
         until: effectiveUntil,
         skipCache: skipCache || isFallbackContinuation,
         revalidate: revalidate,
-        preferredLanguages: preferredLanguages,
-        viewerCountry: viewerCountry,
         recommendationsExhausted: decodedFallback.recommendationsExhausted,
         seedVideoId: effectiveSeedVideoId,
       );
@@ -5032,13 +5083,21 @@ class VideosRepository {
         final readAhead = _takeRecommendationsReadAhead(
           pageKey(recommendationCursor),
         );
-        // Videos seen since the read are left out, as for the cached first
-        // page. If that leaves none, the page is read again so the walk can
-        // go on from its cursor; a read that found nothing is final.
+        // Videos seen, blocked or deleted since the read are left out, as
+        // for the cached first page. If that leaves none, the page is read
+        // again so the walk can go on from its cursor; a read that found
+        // nothing is final.
         if (readAhead != null) {
-          final page = await readAhead;
-          final unseen = _withoutSeenVideosInResult(page);
-          if (unseen.videos.isNotEmpty || page.videos.isEmpty) return unseen;
+          try {
+            final page = await readAhead;
+            final visible = _filterSavedRecommendationPage(page);
+            if (visible.videos.isNotEmpty || page.videos.isEmpty) {
+              return visible;
+            }
+          } on FunnelcakeException {
+            // The read failed after this request took it, so this request
+            // sends its own, as when the failure landed before.
+          }
         }
         return readPage(
           recommendationCursor,
@@ -5069,8 +5128,6 @@ class VideosRepository {
         until: effectiveUntil,
         skipCache: skipCache || isFallbackContinuation || isInvalidCursor,
         revalidate: revalidate,
-        preferredLanguages: preferredLanguages,
-        viewerCountry: viewerCountry,
         seedVideoId: effectiveSeedVideoId,
       );
     }
@@ -5082,8 +5139,6 @@ class VideosRepository {
         until: effectiveUntil,
         skipCache: skipCache || isFallbackContinuation,
         revalidate: revalidate,
-        preferredLanguages: preferredLanguages,
-        viewerCountry: viewerCountry,
         seedVideoId: effectiveSeedVideoId,
       );
     }
@@ -5201,8 +5256,6 @@ class VideosRepository {
     required int? until,
     required bool skipCache,
     required bool revalidate,
-    required List<String> preferredLanguages,
-    required String? viewerCountry,
     bool recommendationsExhausted = false,
     String? seedVideoId,
   }) async {
@@ -5221,16 +5274,16 @@ class VideosRepository {
 
     while (true) {
       pageCount++;
-      final popular = await getPopularVideos(
+      final page = await _legacyPopularPage(
         limit: limit,
         until: pageUntil,
         // This legacy, no-variant popular call has no heavier refresh
         // semantics, so revalidation bypasses its cache like manual refresh.
         skipCache: skipCache || revalidate || pageUntil != null,
-        preferredLanguages: preferredLanguages,
-        viewerCountry: viewerCountry,
       );
-      if (popular.isEmpty) {
+      final popular = page.videos;
+      final sourceOldest = page.sourceOldest;
+      if (sourceOldest == null) {
         nextUntil = null;
         break;
       }
@@ -5238,7 +5291,11 @@ class VideosRepository {
       // Funnelcake switches from ranking to recency on timestamp requests.
       // Start that walk at the catalog head, since every ranked item could
       // be an archive clip. Subsequent pages advance on their own timestamps.
-      final oldest = popular.map((video) => video.createdAt).reduce(min);
+      // A page with nothing left to show, for example every video by someone
+      // the viewer blocked, advances on the timestamps of what it left out.
+      final oldest = popular.isEmpty
+          ? sourceOldest
+          : popular.map((video) => video.createdAt).reduce(min);
       final candidateNextUntil = pageUntil == null
           ? DateTime.now().millisecondsSinceEpoch ~/ 1000 + 1
           // Funnelcake's before bound is exclusive. Only subtract a second
@@ -5248,14 +5305,17 @@ class VideosRepository {
           : pageUntil - 1;
       nextUntil = candidateNextUntil > 0 ? candidateNextUntil : null;
 
+      // A first page can come from the session's cache, read before the
+      // viewer blocked someone or a video was deleted.
+      final visible = _withoutHiddenVideos(popular);
       _appendUniqueVideos(
         collected,
-        _withoutSeenVideos(popular),
+        _withoutSeenVideos(visible),
         seenVideoKeys: seenVideoKeys,
       );
 
+      // Keep walking when the current filters remove the whole page.
       if (collected.isNotEmpty ||
-          _seenVideoLookup == null ||
           pageCount >= maxSeenOnlyFeedPages ||
           nextUntil == null) {
         break;
@@ -5335,6 +5395,15 @@ class VideosRepository {
 
     while (true) {
       candidatesRead += currentResponse.videos.length;
+      // A block or deletion can arrive during the fetch. Release hidden
+      // videos' keys before merging so a newer revision can take their place.
+      final previousCount = videos.length;
+      videos.removeWhere((video) {
+        if (!_isBlockedOrDeleted(video)) return false;
+        seenVideoKeys.remove(video.feedDedupKey);
+        return true;
+      });
+      final keptEarlierVideos = videos.length == previousCount;
       _appendUniqueVideos(
         videos,
         _transformVideoStats(currentResponse.videos),
@@ -5342,11 +5411,13 @@ class VideosRepository {
       );
 
       final unseenCount = videos.where((video) => !_wasSeen(video)).length;
-      if (videos.isEmpty ||
-          _seenVideoLookup == null ||
+      if ((videos.isEmpty && currentResponse.videos.isEmpty) ||
           unseenCount >= minUnseen ||
-          // Nothing was seen: a short page is all the server has right now.
-          unseenCount == videos.length ||
+          // Stop on a short usable page if there is no seen filter or nothing
+          // was filtered. A nonempty batch filtered to zero can still advance.
+          (unseenCount > 0 &&
+              (_seenVideoLookup == null ||
+                  (keptEarlierVideos && unseenCount == videos.length))) ||
           candidatesRead >= candidateBudget ||
           pageCount >= maxSeenOnlyFeedPages ||
           !hasMore ||
@@ -5389,14 +5460,17 @@ class VideosRepository {
           viewerCountry: viewerCountry,
         );
       } on FunnelcakeException catch (e) {
-        // Without an unseen video there is nothing to show, so the caller
-        // handles the failure as before.
-        if (unseenCount == 0) rethrow;
+        // Eligibility may have changed during the failed fetch. Propagate
+        // the error when there is nothing to show so the caller can retry.
+        final remainingUnseen = videos
+            .where((video) => !_isBlockedOrDeleted(video) && !_wasSeen(video))
+            .length;
+        if (remainingUnseen == 0) rethrow;
         // The page already has new videos: show them, and resume from the
         // last cursor the server answered.
         Log.warning(
           'For You recommendations top-up failed, keeping '
-          '$unseenCount unseen videos: $e',
+          '$remainingUnseen unseen videos: $e',
           name: 'VideosRepository',
           category: LogCategory.video,
         );
@@ -5407,8 +5481,10 @@ class VideosRepository {
       hasMore = currentResponse.hasMore;
     }
 
+    // A batch read before a later one was filtered when it arrived. Someone
+    // blocked or a video deleted while the walk waited is left out now.
     final result = HomeFeedResult(
-      videos: _withoutSeenVideos(videos),
+      videos: _withoutSeenVideos(_withoutHiddenVideos(videos)),
       paginationCursor: nextCursor,
       hasMore: hasMore,
       recommendationPageCount: pageCount,
@@ -5456,23 +5532,24 @@ class VideosRepository {
         retainAllWhenAllSeen: false,
       );
 
-  /// [result] without the videos the viewer has already seen, keeping its
-  /// pagination and attribution.
-  HomeFeedResult _withoutSeenVideosInResult(HomeFeedResult result) {
-    final unseen = _withoutSeenVideos(result.videos);
-    if (unseen.length == result.videos.length) return result;
-    return HomeFeedResult(
-      videos: unseen,
-      videoListSources: result.videoListSources,
-      listOnlyVideoIds: result.listOnlyVideoIds,
-      consumedItemCount: result.consumedItemCount,
-      nextCursor: result.nextCursor,
-      paginationCursor: result.paginationCursor,
-      hasMore: result.hasMore,
-      recommendationPageCount: result.recommendationPageCount,
-      followingPageCount: result.followingPageCount,
-    );
+  /// Rechecks a saved page for blocks, deletions and recently seen videos,
+  /// retaining its pagination and attribution.
+  HomeFeedResult _filterSavedRecommendationPage(HomeFeedResult result) {
+    final visible = _withoutSeenVideos(_withoutHiddenVideos(result.videos));
+    return visible.length == result.videos.length
+        ? result
+        : result.withVideos(visible);
   }
+
+  /// [videos] without those by blocked authors and those known deleted.
+  List<VideoEvent> _withoutHiddenVideos(List<VideoEvent> videos) => [
+    for (final video in videos)
+      if (!_isBlockedOrDeleted(video)) video,
+  ];
+
+  bool _isBlockedOrDeleted(VideoEvent video) =>
+      (_blockFilter?.call(video.pubkey) ?? false) ||
+      (_deletedFilter?.call(video) ?? false);
 
   /// Fetches personalized video recommendations.
   ///

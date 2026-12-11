@@ -266,6 +266,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get privacySettingsSaveFailed => '保存できませんでした。利用データは今のところオフのままです。';
 
   @override
+  String get privacySettingsMessagesSection => 'メッセージ';
+
+  @override
+  String get privacySettingsTypingIndicators => '入力中の表示';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      '相手があなたにメッセージを入力しているときに表示されます。今後のアップデートでDivineが共有できるようになると、あなたが入力中のときも相手に表示されます。';
+
+  @override
+  String get privacySettingsTypingSaveFailed => '保存できませんでした。入力中の表示は元のままです。';
+
+  @override
   String get generalSettingsSectionIntegrations => '連携';
 
   @override
@@ -6500,6 +6513,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dmConversationLoadError => 'メッセージを読み込めなかった';
 
   @override
+  String get dmConversationTyping => '入力中…';
+
+  @override
   String get dmMessageInputHint => '何か書いてみましょう…';
 
   @override
@@ -6644,6 +6660,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => '全員には送信されていません';
+
+  @override
+  String get dmStatusNotSent => '送信されていません';
 
   @override
   String get inboxConversationActionsSheetLabel => '会話の操作';
@@ -17877,4 +17896,19 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'ファイルを読み書きできませんでした。空き容量を確認して、もう一度お試しください。';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFWコンテンツ設定はdivine.videoで管理されます。';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'この動画には年齢制限があります。成人向けコンテンツ設定はdivine.videoで管理してください。';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divineは不適切なコンテンツや悪質なユーザーを一切容認しません。';
 }

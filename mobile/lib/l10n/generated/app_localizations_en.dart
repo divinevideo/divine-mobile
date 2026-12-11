@@ -342,6 +342,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'We couldn\'t save that. Usage data stays off for now.';
 
   @override
+  String get privacySettingsMessagesSection => 'Messages';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Typing indicators';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'See when someone\'s typing to you. Once an update lets Divine share it, they\'ll see when you\'re typing too.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'We couldn\'t save that. Typing indicators stay as they were.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRATIONS';
 
   @override
@@ -6945,6 +6959,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dmConversationLoadError => 'Could not load messages';
 
   @override
+  String get dmConversationTyping => 'Typing…';
+
+  @override
   String get dmMessageInputHint => 'Say something…';
 
   @override
@@ -7089,6 +7106,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Not sent to everyone';
+
+  @override
+  String get dmStatusNotSent => 'Not sent';
 
   @override
   String get inboxConversationActionsSheetLabel => 'Conversation actions';
@@ -18848,4 +18868,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Couldn\'t read or write the file. Check there\'s enough space and try again.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW content settings are managed on divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'This video is age-restricted. Manage adult content settings on divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine has no tolerance for objectionable content or abusive users.';
 }

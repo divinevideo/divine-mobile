@@ -296,6 +296,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get privacySettingsSaveFailed => '没能保存。使用数据暂时保持关闭。';
 
   @override
+  String get privacySettingsMessagesSection => '消息';
+
+  @override
+  String get privacySettingsTypingIndicators => '输入状态提示';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      '看到有人正在给你输入消息。待后续更新让 Divine 能分享这项功能后，对方也会看到你正在输入。';
+
+  @override
+  String get privacySettingsTypingSaveFailed => '没能保存。输入状态提示保持原样。';
+
+  @override
   String get generalSettingsSectionIntegrations => '集成';
 
   @override
@@ -6459,6 +6472,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dmConversationLoadError => '无法加载消息';
 
   @override
+  String get dmConversationTyping => '正在输入…';
+
+  @override
   String get dmMessageInputHint => '说点什么…';
 
   @override
@@ -6602,6 +6618,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => '未发送给所有人';
+
+  @override
+  String get dmStatusNotSent => '未发送';
 
   @override
   String get inboxConversationActionsSheetLabel => '会话操作';
@@ -17644,4 +17663,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get libraryBackupStorageFailed => '无法读取或写入文件。请确认存储空间足够后再试。';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW 内容设置可在 divine.video 上管理。';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      '此视频受年龄限制。请在 divine.video 上管理成人内容设置。';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice => ' Divine 对不当内容和滥用行为的用户零容忍。';
 }

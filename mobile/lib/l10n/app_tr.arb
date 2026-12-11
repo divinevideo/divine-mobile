@@ -2447,7 +2447,9 @@
   "dmSendPartialMessage": "Gönderildi, ama diğer cihazlarınla eşitlenmedi",
   "dmStatusFailed": "Gönderilemedi",
   "dmStatusNotSentToEveryone": "Herkese gönderilmedi",
+  "dmStatusNotSent": "Gönderilmedi",
   "dmConversationLoadError": "Mesajlar yüklenemedi",
+  "dmConversationTyping": "Yazıyor…",
   "dmMessageInputHint": "Bir şeyler yaz…",
   "dmMessageSendLabel": "Mesaj gönder",
   "routerInvalidCreator": "Geçersiz içerik üretici",
@@ -4015,6 +4017,10 @@
   "privacySettingsShareUsage": "Kullanım verilerini paylaş",
   "privacySettingsShareUsageSubtitle": "İnsanların gerçekte neyi kullandığını görmemize yardımcı olur. Kapatırsan bu cihazda sırada bekleyen veriler silinir. Hataları düzeltebilmemiz için çökme raporları gönderilmeye devam eder.",
   "privacySettingsSaveFailed": "Bunu kaydedemedik. Kullanım verileri şimdilik kapalı kalıyor.",
+  "privacySettingsMessagesSection": "Mesajlar",
+  "privacySettingsTypingIndicators": "Yazıyor göstergeleri",
+  "privacySettingsTypingIndicatorsSubtitle": "Biri sana yazarken gör. Bir güncelleme Divine'ın bunu paylaşmasına izin verdiğinde, sen yazarken onlar da görecek.",
+  "privacySettingsTypingSaveFailed": "Bunu kaydedemedik. Yazıyor göstergeleri olduğu gibi kalıyor.",
   "generalSettingsSectionIntegrations": "ENTEGRASYONLAR",
   "generalSettingsSectionViewing": "İZLEME",
   "generalSettingsSectionCreating": "OLUŞTURMA",
@@ -7069,5 +7075,9 @@
   "libraryBackupNotABackup": "Bu dosya bir Divine yedeği değil.",
   "libraryBackupNewerVersion": "Bu yedek, Divine'ın daha yeni bir sürümünden. Uygulamayı güncelle ve tekrar dene.",
   "libraryBackupDamaged": "Bu yedek bozuk. Hiçbir şey geri yüklenmedi.",
-  "libraryBackupStorageFailed": "Dosya okunamadı veya yazılamadı. Yeterli alan olup olmadığını kontrol et ve tekrar dene."
+  "libraryBackupStorageFailed": "Dosya okunamadı veya yazılamadı. Yeterli alan olup olmadığını kontrol et ve tekrar dene.",
+  "contentFiltersWebManagedNsfwMessage": "NSFW içerik ayarları divine.video üzerinden yönetilir.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Bu video yaş kısıtlamalıdır. Yetişkin içeriği ayarlarını divine.video üzerinden yönetin.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine, sakıncalı içeriğe veya kötüye kullanan kullanıcılara kesinlikle tolerans göstermez."
 }

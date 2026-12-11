@@ -13,6 +13,7 @@ import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit
 import 'package:openvine/extensions/video_event_content_type_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
@@ -83,8 +84,8 @@ class _PooledVideoErrorOverlayState
     return widget.isSquare ? BoxFit.contain : BoxFit.cover;
   }
 
-  void _maybeAutoRetryAgeRestricted({required bool showVerifyAge}) {
-    if (!showVerifyAge || widget.isVerifying || widget.onVerifyAge == null) {
+  void _maybeAutoRetryAgeRestricted({required bool canAutoRetry}) {
+    if (!canAutoRetry || widget.isVerifying || widget.onVerifyAge == null) {
       return;
     }
 
@@ -93,7 +94,7 @@ class _PooledVideoErrorOverlayState
       final playbackStatusCubit = context.read<VideoPlaybackStatusCubit>();
       if (!await playbackStatusCubit.consumeAgeRestrictedAutoRetryIfEligible(
         widget.video.id,
-        isAgeRestricted: showVerifyAge,
+        isAgeRestricted: canAutoRetry,
         hasVerifyAction: widget.onVerifyAge != null,
         isConsumerActive: () => mounted,
       )) {
@@ -186,28 +187,35 @@ class _PooledVideoErrorOverlayState
     // so it may only wall off age-restricted media. An unrelated playback
     // error on any other video stays retryable for the same account.
     final isAdultContentWalled = isAgeRestricted && widget.isAdultContentLocked;
+    final isWebManagedAgeGate =
+        isAgeRestricted && !isAdultContentWalled && usesWebOnlyNsfwControls;
     final body = isUnavailableAfterAuthRetry
         ? context.l10n.videoErrorUnavailableBody
         : isAdultContentWalled
         ? context.l10n.videoErrorAdultContentLocked
+        : isWebManagedAgeGate
+        ? context.l10n.videoErrorAgeRestrictedWebOnlyBody
         : isAgeRestricted
         ? context.l10n.videoErrorVerifyAgeBody
         : isModerationRestricted
         ? context.l10n.videoErrorContentRestrictedBody
         : null;
-    final showVerifyAge =
+    final canAutoRetryAgeRestricted =
         isAgeRestricted && !isAdultContentWalled && widget.onVerifyAge != null;
+    final showVerifyAge = canAutoRetryAgeRestricted && !usesWebOnlyNsfwControls;
     final showSkip =
         (isUnavailableAfterAuthRetry ||
+            isWebManagedAgeGate ||
             (isModerationRestricted && !isAgeRestricted)) &&
         widget.onSkip != null;
     final showRetry =
         (!isModerationRestricted || (isAgeRestricted && !showVerifyAge)) &&
         !isUnavailableAfterAuthRetry &&
+        !isWebManagedAgeGate &&
         !showSkip &&
         !showVerifyAge &&
         !isAdultContentWalled;
-    _maybeAutoRetryAgeRestricted(showVerifyAge: showVerifyAge);
+    _maybeAutoRetryAgeRestricted(canAutoRetry: canAutoRetryAgeRestricted);
 
     // Hard-walled states (forbidden / moderation-blocked / age-restricted)
     // withhold the frame entirely. While a Divine notFound moderation lookup is

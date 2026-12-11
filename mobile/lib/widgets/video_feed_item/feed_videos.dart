@@ -48,6 +48,7 @@ import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/ui/feed_keyboard_shortcuts.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/utils/scroll_driven_opacity.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
@@ -1610,13 +1611,23 @@ class __OverlayState extends ConsumerState<_Overlay> {
       isReady: isReady,
     );
 
-    // A pin carried from another video must not hide its warning badge or
+    final effectiveBadgeLabels = ref.watch(
+      effectiveVideoBadgeLabelsProvider(video),
+    );
+    final isServerAgeRestricted = context.select(
+      (VideoPlaybackStatusCubit cubit) =>
+          cubit.state.hasViewerAuthAuthorized(video.id),
+    );
+
+    // A pin carried from another video must not hide its warning/NSFW badge or
     // leave Report hidden after revealing a warning. Off-screen prefetched
     // items must not change the current video's chrome preference.
     final safetySurface =
         widget.isActive &&
             (video.hasContentWarning ||
                 effectiveWarnLabels.isNotEmpty ||
+                hasNsfwLabels(effectiveBadgeLabels) ||
+                isServerAgeRestricted ||
                 mode is! _OverlayInteractiveMode)
         ? (video.id, mode is! _OverlayInteractiveMode)
         : null;
@@ -1640,13 +1651,22 @@ class __OverlayState extends ConsumerState<_Overlay> {
           child: ModeratedContentOverlay(
             status: playbackStatus,
             onSkip: _skipToNextVideo,
-            onVerifyAge: mode is _OverlayAgeRestrictedMode
+            onVerifyAge:
+                mode is _OverlayAgeRestrictedMode && !usesWebOnlyNsfwControls
                 ? _verifyAgeForVideo
                 : null,
+            allowWebOnlyAgeGate: usesWebOnlyNsfwControls,
             isVerifying: isVerifyingAge,
           ),
         );
       case _OverlayContentWarningMode(:final labels):
+        final hideableLabels = contentWarningOverlayLabels(
+          contentWarningLabels: video.contentWarningLabels,
+          warnLabels: video.warnLabels,
+        );
+        final canHideSimilar =
+            !usesWebOnlyNsfwControls ||
+            hideableLabels.any((label) => !isNsfwContentLabel(label));
         return VideoTileTransitionTarget.safetyOverlay(
           videoId: video.id,
           isActive: widget.isActive,
@@ -1657,21 +1677,20 @@ class __OverlayState extends ConsumerState<_Overlay> {
             // must never become a persisted global hide (#4771 warn-only v1).
             labels: labels,
             onReveal: widget.onContentWarningRevealed,
-            onHideSimilar: () {
-              runDetached(
-                hideContentWarningsLikeThese(
-                  context: context,
-                  ref: ref,
-                  labels: contentWarningOverlayLabels(
-                    contentWarningLabels: video.contentWarningLabels,
-                    warnLabels: video.warnLabels,
-                  ),
-                ),
-                'hide similar content warnings',
-                logName: 'FeedVideos',
-                category: LogCategory.ui,
-              );
-            },
+            onHideSimilar: canHideSimilar
+                ? () {
+                    runDetached(
+                      hideContentWarningsLikeThese(
+                        context: context,
+                        ref: ref,
+                        labels: hideableLabels,
+                      ),
+                      'hide similar content warnings',
+                      logName: 'FeedVideos',
+                      category: LogCategory.ui,
+                    );
+                  }
+                : null,
           ),
         );
       case _OverlayInteractiveMode(isReady: final interactiveReady):
@@ -2135,7 +2154,7 @@ class ScrollFadeOverlay extends StatelessWidget {
   }
 }
 
-class _FeedItemOverlayActions extends StatelessWidget {
+class _FeedItemOverlayActions extends ConsumerWidget {
   const _FeedItemOverlayActions({
     required this.video,
     required this.contextTitle,
@@ -2153,7 +2172,14 @@ class _FeedItemOverlayActions extends StatelessWidget {
   final Widget? subtitleLayer;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final effectiveBadgeLabels = ref.watch(
+      effectiveVideoBadgeLabelsProvider(video),
+    );
+    final isServerAgeRestricted = context.select(
+      (VideoPlaybackStatusCubit cubit) =>
+          cubit.state.hasViewerAuthAuthorized(video.id),
+    );
     // Rendered at full opacity; the scroll-driven fade is applied by the
     // enclosing ValueListenableBuilder so this subtree stays stable across
     // page-position ticks.
@@ -2168,6 +2194,8 @@ class _FeedItemOverlayActions extends StatelessWidget {
       topOffset: isOwnVideo ? 64 : 8,
       onInteracted: onSuppressAutoAdvance,
       subtitleLayer: subtitleLayer,
+      effectiveBadgeLabels: effectiveBadgeLabels,
+      isServerAgeRestricted: isServerAgeRestricted,
     );
   }
 }

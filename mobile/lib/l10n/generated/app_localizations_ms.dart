@@ -307,6 +307,20 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kami tidak dapat menyimpannya. Data penggunaan kekal dimatikan buat masa ini.';
 
   @override
+  String get privacySettingsMessagesSection => 'Mesej';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Penunjuk menaip';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Lihat apabila seseorang sedang menaip kepada anda. Setelah kemas kini membolehkan Divine berkongsinya, mereka juga akan nampak apabila anda sedang menaip.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Kami tidak dapat menyimpannya. Penunjuk menaip kekal seperti sebelumnya.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRASI';
 
   @override
@@ -6863,6 +6877,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get dmConversationLoadError => 'Tidak dapat memuatkan mesej';
 
   @override
+  String get dmConversationTyping => 'Sedang menaip…';
+
+  @override
   String get dmMessageInputHint => 'Katakan sesuatu…';
 
   @override
@@ -7009,6 +7026,9 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Tidak dihantar kepada semua orang';
+
+  @override
+  String get dmStatusNotSent => 'Tidak dihantar';
 
   @override
   String get inboxConversationActionsSheetLabel => 'Tindakan perbualan';
@@ -18719,4 +18739,19 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Fail tidak dapat dibaca atau ditulis. Pastikan ruang mencukupi dan cuba lagi.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Tetapan kandungan NSFW diuruskan di divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Video ini terhad mengikut umur. Urus tetapan kandungan dewasa di divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine tidak bertolak ansur terhadap kandungan yang tidak wajar atau pengguna yang menyalahgunakan platform.';
 }

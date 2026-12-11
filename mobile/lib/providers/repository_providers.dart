@@ -25,6 +25,7 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart'
     show LatestAddressableEvents, NostrClient;
 import 'package:nostr_sdk/event.dart' as nostr;
+import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 import 'package:nostr_sdk/nostr_sdk.dart'
     show EventVerifyIsolate, NativeEventVerifyWorker;
 import 'package:openvine/config/app_config.dart';
@@ -51,6 +52,7 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/notifications_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
+import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/profile_api_cache_provider.dart';
 import 'package:openvine/providers/profile_pins_signer_adapter.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -72,6 +74,7 @@ import 'package:openvine/services/curated_lists/curated_list_default_signed_inte
 import 'package:openvine/services/curated_lists/curated_list_draft_archive.dart';
 import 'package:openvine/services/curated_lists/curated_list_session_coordinator.dart';
 import 'package:openvine/services/dm_notify_http_client.dart';
+import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:openvine/services/hive_box_opener.dart';
 import 'package:openvine/services/immediate_completion_helper.dart';
 import 'package:openvine/services/notification_preferences_service.dart';
@@ -1113,6 +1116,9 @@ DmReactionsRepository dmReactionsRepository(Ref ref) {
     reactionsDao: db.dmReactionsDao,
     conversationsDao: db.conversationsDao,
     directMessagesDao: db.directMessagesDao,
+    isDmRecipientHidden: ref
+        .watch(contentBlocklistRepositoryProvider)
+        .isHiddenFromDmsForAccount,
     errorReporter: (error, stackTrace, {required site}) {
       unawaited(
         ref
@@ -1348,6 +1354,30 @@ final Provider<BehaviorSubject<DmTicketFeed>> dmTicketHashFeedProvider =
       return feed;
     });
 
+/// What the DM repository asks the app before it adds the typing marker or
+/// reads typing signals (#11817).
+///
+/// Sharing is read from the stored choice of the account the repository
+/// names, and counts only while [dmTypingAvailableProvider] holds, both at the
+/// moment of use. That and restriction are read through the container, as
+/// the notify wiring does, so a rebuild never leaves them reading a retired
+/// Ref.
+final dmTypingPolicyProvider = Provider<DmTypingPolicy>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  final container = ref.container;
+  return DmTypingPolicy(
+    sharesTyping: (owner) =>
+        DmTypingPreferenceService.isShared(prefs, owner) &&
+        container.read(dmTypingAvailableProvider),
+    isOfficialAccount: (pubkey) =>
+        isModerationAccount(pubkey) ||
+        kPinnedOfficialAccounts.any(
+          (account) => pubkeysEqual(account.pubkeyHex, pubkey),
+        ),
+    isRestricted: () => container.read(isDmRestrictedProvider),
+  );
+});
+
 @Riverpod(keepAlive: true)
 DmRepository dmRepository(Ref ref) {
   final nostrService = ref.watch(nostrServiceProvider);
@@ -1387,6 +1417,8 @@ DmRepository dmRepository(Ref ref) {
       isRestricted: () => container.read(isDmRestrictedProvider),
     ),
     notifyRequestsDao: db.dmNotifyRequestsDao,
+    typingPolicy: ref.watch(dmTypingPolicyProvider),
+    watchTypingActive: () => container.read(dmTypingAppActiveStreamProvider),
     // Off until other NIP-17 clients are checked to ignore the hidden
     // handoff rumor. Unknown until the flags load, so queued handoffs wait
     // rather than being dropped as switched off.
@@ -1394,6 +1426,7 @@ DmRepository dmRepository(Ref ref) {
         ? featureFlagService.isEnabled(FeatureFlag.dmPushTicketHandoff)
         : null,
     isShareRecipientHidden: blocklist.shouldFilterFromFeeds,
+    isDmRecipientHidden: blocklist.isHiddenFromDmsForAccount,
     directMessagesDao: db.directMessagesDao,
     conversationsDao: db.conversationsDao,
     outgoingDmsDao: db.outgoingDmsDao,

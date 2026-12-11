@@ -337,6 +337,20 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህን ማስቀመጥ አልቻልንም። የአጠቃቀም መረጃ ለጊዜው ጠፍቶ ይቆያል።';
 
   @override
+  String get privacySettingsMessagesSection => 'መልእክቶች';
+
+  @override
+  String get privacySettingsTypingIndicators => 'የመተየብ አመልካቾች';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'አንድ ሰው ወደ እርስዎ ሲተይብ ይመልከቱ። ዝማኔ Divine ይህን እንዲያጋራ ሲፈቅድ፣ እርስዎ ሲተይቡም እነሱ ያያሉ።';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'ይህን ማስቀመጥ አልቻልንም። የመተየብ አመልካቾች እንደነበሩ ይቆያሉ።';
+
+  @override
   String get generalSettingsSectionIntegrations => 'ውህደቶች';
 
   @override
@@ -6702,6 +6716,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get dmConversationLoadError => 'መልዕክቶችን መጫን አልተቻለም';
 
   @override
+  String get dmConversationTyping => 'በመተየብ ላይ…';
+
+  @override
   String get dmMessageInputHint => 'አንድ ነገር በል…';
 
   @override
@@ -6846,6 +6863,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'ለሁሉም ሰው አልተላከም';
+
+  @override
+  String get dmStatusNotSent => 'አልተላከም';
 
   @override
   String get inboxConversationActionsSheetLabel => 'የውይይት እርምጃዎች';
@@ -18291,4 +18311,19 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'የNSFW ይዘት ቅንብሮች በdivine.video ላይ ይተዳደራሉ።';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'ይህ ቪዲዮ በዕድሜ የተገደበ ነው። የአዋቂዎች ይዘት ቅንብሮችን በdivine.video ላይ ያስተዳድሩ።';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine ለተቃውሞ የሚዳርግ ይዘት ወይም ተሳዳቢ ተጠቃሚዎች ምንም ትዕግሥት የለውም።';
 }

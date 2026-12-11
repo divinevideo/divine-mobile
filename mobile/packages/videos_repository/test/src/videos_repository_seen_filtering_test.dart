@@ -47,6 +47,7 @@ VideoStats _stats(
   String id, {
   String? pubkey,
   int? createdAt,
+  String? dTag,
   String? platform,
   String? videoUrl,
 }) => VideoStats(
@@ -58,7 +59,7 @@ VideoStats _stats(
     (createdAt ?? 1704067200) * 1000,
   ),
   kind: EventKind.videoVertical,
-  dTag: 'dtag-$id',
+  dTag: dTag ?? 'dtag-$id',
   title: 'Test',
   thumbnail: 'https://example.com/thumb.jpg',
   videoUrl: videoUrl ?? 'https://example.com/$id.mp4',
@@ -1606,6 +1607,63 @@ void main() {
       );
 
       test(
+        'keeps a new revision when the previous revision is deleted during '
+        'top-up',
+        () async {
+          final deleted = <String>{};
+          final topUp = Completer<RecommendationsResponse>();
+          final author = 'a' * 64;
+          const coordinate = 'clip';
+          responses['c1'] = [
+            () async => response([
+              for (var i = 0; i < 9; i++) _stats('seen-next-$i'),
+              _stats('prior-revision', pubkey: author, dTag: coordinate),
+            ], nextCursor: 'c2'),
+          ];
+          responses['c2'] = [() => topUp.future];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            deletedFilter: (video) => deleted.contains(video.id),
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          await pumpEventQueue();
+          expect(requestedLimits['c2'], hasLength(1));
+          deleted.add('prior-revision');
+          topUp.complete(
+            response([
+              _stats(
+                'new-revision',
+                pubkey: author,
+                dTag: coordinate,
+                createdAt: 1704067201,
+              ),
+              for (var i = 0; i < 5; i++) _stats('fresh-rest-$i'),
+            ], nextCursor: 'c3'),
+          );
+          final result = await nextPage;
+
+          expect(
+            result.videos.map((video) => video.id),
+            contains('new-revision'),
+          );
+          expect(
+            result.videos.map((video) => video.id),
+            isNot(contains('prior-revision')),
+          );
+        },
+      );
+
+      test(
         'requests the next page again when reading the rest of the page '
         'failed',
         () async {
@@ -1757,6 +1815,67 @@ void main() {
       );
 
       test(
+        'the cached first page leaves out authors blocked since it was read',
+        () async {
+          final blocked = <String>{};
+          responses[null] = [
+            () async => response([
+              _stats('kept'),
+              _stats('blocked-later'),
+            ], nextCursor: 'c1'),
+          ];
+          responses['c1'] = [() => Completer<RecommendationsResponse>().future];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            blockFilter: blocked.contains,
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          blocked.add('pubkey-blocked-later');
+          final cached = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+          );
+
+          expect(cached.videos.map((v) => v.id), equals(['kept']));
+          expect(cached.paginationCursor, equals('c1'));
+          expect(requestedLimits[null], hasLength(1));
+        },
+      );
+
+      test(
+        'the cached first page leaves out videos deleted since it was read',
+        () async {
+          final deleted = <String>{};
+          responses[null] = [
+            () async => response([
+              _stats('kept'),
+              _stats('deleted-later'),
+            ], nextCursor: 'c1'),
+          ];
+          responses['c1'] = [() => Completer<RecommendationsResponse>().future];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            deletedFilter: (video) => deleted.contains(video.id),
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          deleted.add('deleted-later');
+          final cached = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+          );
+
+          expect(cached.videos.map((v) => v.id), equals(['kept']));
+          expect(requestedLimits[null], hasLength(1));
+        },
+      );
+
+      test(
         'fetches a first page that returned early again for a caller that '
         'reads on',
         () async {
@@ -1781,6 +1900,360 @@ void main() {
           expect(cachedEarly.videos.map((v) => v.id), equals(['fresh-first']));
           expect(readOn.videos, hasLength(6));
           expect(requestedLimits[null], equals([10, 10]));
+        },
+      );
+
+      test(
+        'the next page leaves out authors blocked since the rest of the page '
+        'was read',
+        () async {
+          final blocked = <String>{};
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [() async => restOfPage(5)];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            blockFilter: blocked.contains,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          await pumpEventQueue();
+          blocked.add('pubkey-fresh-rest-0');
+          final result = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+
+          expect(
+            result.videos.map((v) => v.id),
+            equals([for (var i = 1; i < 5; i++) 'fresh-rest-$i']),
+          );
+        },
+      );
+
+      test(
+        'follows the next cursor when every video read ahead was blocked',
+        () async {
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [
+            () async => restOfPage(1),
+            () async => restOfPage(1),
+          ];
+          responses['c2'] = [
+            () async => response([_stats('fresh-later')], nextCursor: 'c3'),
+          ];
+          when(
+            () => mockFunnelcake.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((_) async => [_stats('popular-unseen')]);
+          final blocked = <String>{};
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            blockFilter: blocked.contains,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          await pumpEventQueue();
+          blocked.add('pubkey-fresh-rest-0');
+          final result = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+
+          expect(requestedLimits['c1'], equals([50, 10]));
+          expect(
+            result.videos.map((video) => video.id),
+            equals(['fresh-later']),
+          );
+          expect(result.paginationCursor, equals('c3'));
+        },
+      );
+
+      test(
+        'the next page leaves out videos deleted since the rest of the page '
+        'was read',
+        () async {
+          final deleted = <String>{};
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [() async => restOfPage(5)];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            deletedFilter: (video) => deleted.contains(video.id),
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          await pumpEventQueue();
+          deleted.add('fresh-rest-0');
+          final result = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+
+          expect(
+            result.videos.map((v) => v.id),
+            equals([for (var i = 1; i < 5; i++) 'fresh-rest-$i']),
+          );
+        },
+      );
+
+      test(
+        'a next page reads on to replace a video blocked during top-up',
+        () async {
+          final blocked = <String>{};
+          final topUp = Completer<RecommendationsResponse>();
+          responses['c1'] = [
+            () async => response([
+              for (var i = 0; i < 9; i++) _stats('seen-next-$i'),
+              _stats('blocked-mid-read'),
+            ], nextCursor: 'c2'),
+          ];
+          responses['c2'] = [() => topUp.future];
+          responses['c3'] = [
+            () async => response([_stats('fresh-later')], nextCursor: 'c4'),
+          ];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            blockFilter: blocked.contains,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          await pumpEventQueue();
+          expect(requestedLimits['c2'], hasLength(1));
+          blocked.add('pubkey-blocked-mid-read');
+          topUp.complete(
+            response([
+              for (var i = 0; i < 4; i++) _stats('fresh-rest-$i'),
+            ], nextCursor: 'c3'),
+          );
+          final result = await nextPage;
+
+          expect(
+            result.videos.map((v) => v.id),
+            equals([
+              for (var i = 0; i < 4; i++) 'fresh-rest-$i',
+              'fresh-later',
+            ]),
+          );
+          expect(result.paginationCursor, equals('c4'));
+        },
+      );
+
+      test(
+        'requests the next page again when reading the rest of the page '
+        'fails after the request took it',
+        () async {
+          final rest = Completer<RecommendationsResponse>();
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [() => rest.future, () async => restOfPage(5)];
+          final repo = buildRepository();
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          rest.completeError(
+            const FunnelcakeException('recommendations failed'),
+          );
+          final result = await nextPage;
+
+          expect(requestedLimits['c1'], equals([50, 10]));
+          expect(result.videos, hasLength(5));
+          expect(result.paginationCursor, equals('c2'));
+        },
+      );
+
+      test('hands the rest of the page to one request only', () async {
+        responses[null] = [mostlySeenFirstPage];
+        responses['c1'] = [
+          () async => restOfPage(5),
+          () async => restOfPage(5),
+        ];
+        final repo = buildRepository();
+
+        await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+        for (var i = 0; i < 2; i++) {
+          await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+        }
+
+        expect(requestedLimits['c1'], equals([50, 10]));
+      });
+
+      test(
+        'leaves out an author blocked while a top-up that then failed was '
+        'in flight',
+        () async {
+          final blocked = <String>{};
+          final topUp = Completer<RecommendationsResponse>();
+          responses['c1'] = [
+            () async => response([
+              for (var i = 0; i < 8; i++) _stats('seen-next-$i'),
+              _stats('blocked-mid-read'),
+              _stats('kept'),
+            ], nextCursor: 'c2'),
+          ];
+          responses['c2'] = [() => topUp.future];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            blockFilter: blocked.contains,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          await pumpEventQueue();
+          expect(requestedLimits['c2'], hasLength(1));
+          blocked.add('pubkey-blocked-mid-read');
+          topUp.completeError(const FunnelcakeException('top-up failed'));
+          final result = await nextPage;
+
+          expect(result.videos.map((v) => v.id), equals(['kept']));
+        },
+      );
+
+      test(
+        'reads on when a block during top-up leaves a short page with '
+        'nothing seen',
+        () async {
+          final blocked = <String>{};
+          final topUp = Completer<RecommendationsResponse>();
+          responses['c1'] = [
+            () async => response([
+              for (var i = 0; i < 9; i++)
+                _stats('seen-next-$i', pubkey: 'pubkey-blocked'),
+              _stats('fresh-0'),
+            ], nextCursor: 'c2'),
+          ];
+          responses['c2'] = [() => topUp.future];
+          responses['c3'] = [
+            () async => response([
+              for (var i = 1; i < 5; i++) _stats('fresh-$i'),
+            ], nextCursor: 'c4'),
+          ];
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            blockFilter: blocked.contains,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          await pumpEventQueue();
+          expect(requestedLimits['c2'], hasLength(1));
+          blocked.add('pubkey-blocked');
+          topUp.complete(
+            response([_stats('fresh-later')], nextCursor: 'c3'),
+          );
+          final result = await nextPage;
+
+          expect(
+            result.videos.map((v) => v.id),
+            unorderedEquals([
+              'fresh-0',
+              'fresh-later',
+              for (var i = 1; i < 5; i++) 'fresh-$i',
+            ]),
+          );
+          expect(result.paginationCursor, equals('c4'));
+        },
+      );
+
+      test(
+        'retries a failed read-ahead top-up when its only unseen video was '
+        'blocked',
+        () async {
+          final topUp = Completer<RecommendationsResponse>();
+          final blocked = <String>{};
+          responses[null] = [mostlySeenFirstPage];
+          responses['c1'] = [
+            () async => response([
+              for (var i = 0; i < 9; i++) _stats('seen-next-$i'),
+              _stats('blocked-mid-read'),
+            ], nextCursor: 'c2'),
+            () async => response([_stats('fresh-later')], nextCursor: 'c3'),
+          ];
+          responses['c2'] = [() => topUp.future];
+          when(
+            () => mockFunnelcake.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((_) async => [_stats('popular-unseen')]);
+          final repo = VideosRepository(
+            nostrClient: mockNostr,
+            funnelcakeApiClient: mockFunnelcake,
+            blockFilter: blocked.contains,
+            seenVideoLookup: SeenVideoLookup(
+              wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                  id.startsWith('seen-'),
+            ),
+          );
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          await pumpEventQueue();
+          expect(requestedLimits['c2'], hasLength(1));
+          final nextPage = repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            cursor: 'c1',
+          );
+          blocked.add('pubkey-blocked-mid-read');
+          topUp.completeError(const FunnelcakeException('top-up failed'));
+          final result = await nextPage;
+
+          expect(requestedLimits['c1'], equals([50, 10]));
+          expect(
+            result.videos.map((video) => video.id),
+            equals(['fresh-later']),
+          );
+          expect(result.paginationCursor, equals('c3'));
         },
       );
 

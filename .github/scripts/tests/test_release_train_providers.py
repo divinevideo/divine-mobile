@@ -169,15 +169,13 @@ class ArtifactRedirectTest(unittest.TestCase):
             request, None, 302, "", {}, "https://storage.googleapis.com/signed-artifact"
         )
         self.assertFalse(redirected.headers)
-        with self.assertRaises(ProviderError):
-            ArtifactRedirect().redirect_request(
-                request,
-                None,
-                302,
-                "",
-                {},
-                "http://storage.googleapis.com/signed-artifact",
-            )
+        for url in (
+            "http://storage.googleapis.com/signed-artifact",
+            "https://unexpected.example/signed-artifact",
+            "https://storage.googleapis.com:8443/signed-artifact",
+        ):
+            with self.subTest(url=url), self.assertRaises(ProviderError):
+                ArtifactRedirect().redirect_request(request, None, 302, "", {}, url)
 
 
 if __name__ == "__main__":
@@ -360,3 +358,58 @@ class PlayUploadTransportTest(unittest.TestCase):
                         Play('token').upload(artifact, 123, digest, notes=play_notes())
                 self.assertNotIn('secret transport details', str(error.exception))
                 self.assertEqual(len(calls), 2)
+
+
+class AppleErrorDiagnosticTest(unittest.TestCase):
+    def test_request_json_parses_apple_errors_array_into_diagnostic(self):
+        payload = json.dumps({
+            'errors': [{
+                'status': '409',
+                'code': 'ENTITY_ERROR.ATTRIBUTE.INVALID',
+                'title': 'An attribute value is invalid.',
+                'detail': 'Private Apple review prose that must not leak into logs',
+            }]
+        }).encode()
+        http_error = urllib.error.HTTPError(
+            'https://api.appstoreconnect.apple.com/v1/reviewSubmissions',
+            409,
+            'Conflict',
+            {},
+            io.BytesIO(payload),
+        )
+
+        class Transport:
+            def open(self, request, timeout):
+                raise http_error
+
+        with (
+            patch('release_train.providers.urllib.request.build_opener', return_value=Transport()),
+            self.assertRaises(ProviderError) as ctx,
+        ):
+            request_json('POST', 'https://api.appstoreconnect.apple.com/v1/reviewSubmissions')
+        self.assertIn('Provider request failed (HTTP 409)', str(ctx.exception))
+        self.assertEqual(ctx.exception.diagnostic['code'], 409)
+        self.assertEqual(ctx.exception.diagnostic['reasons'], ['ENTITY_ERROR.ATTRIBUTE.INVALID'])
+        self.assertEqual(ctx.exception.diagnostic['status'], '409')
+        self.assertNotIn('Private Apple review prose', str(ctx.exception))
+
+    def test_apple_call_includes_safe_operation_and_validated_code_only(self):
+        for code, expect_code in [
+            ('ENTITY_ERROR.ATTRIBUTE.INVALID', True),
+            ('BAD CODE WITH SPACES / PROSE', False),
+        ]:
+            with self.subTest(code=code):
+                def fail_http(method, url, headers=None, body=None, *, code=code):
+                    raise ProviderError(
+                        'Provider request failed (HTTP 409)',
+                        diagnostic={'code': 409, 'status': '409', 'reasons': [code], 'message': 'Sensitive prose'},
+                    )
+
+                apple = Apple('token', 'group', request=fail_http)
+                with self.assertRaises(ProviderError) as ctx:
+                    apple.call('POST', '/reviewSubmissions', {'data': {}})
+                message = str(ctx.exception)
+                self.assertIn('App Store Connect review submission failed', message)
+                self.assertIn('HTTP 409', message)
+                self.assertNotIn('Sensitive prose', message)
+                self.assertEqual(code in message, expect_code)

@@ -341,6 +341,20 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wir konnten das nicht speichern. Nutzungsdaten bleiben vorerst aus.';
 
   @override
+  String get privacySettingsMessagesSection => 'Nachrichten';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Tippanzeigen';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Sieh, wenn dir jemand gerade schreibt. Sobald ein Update es Divine erlaubt, das zu teilen, sehen andere auch, wenn du tippst.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Wir konnten das nicht speichern. Die Tippanzeigen bleiben, wie sie waren.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRATIONEN';
 
   @override
@@ -6955,6 +6969,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nachrichten konnten nicht geladen werden';
 
   @override
+  String get dmConversationTyping => 'Tippt…';
+
+  @override
   String get dmMessageInputHint => 'Sag was …';
 
   @override
@@ -7100,6 +7117,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Nicht an alle gesendet';
+
+  @override
+  String get dmStatusNotSent => 'Nicht gesendet';
 
   @override
   String get inboxConversationActionsSheetLabel => 'Unterhaltungsaktionen';
@@ -18943,4 +18963,19 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Die Datei konnte nicht gelesen oder geschrieben werden. Prüf, ob genug Speicher frei ist, und versuch es nochmal.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW-Inhaltseinstellungen werden auf divine.video verwaltet.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Dieses Video ist altersbeschränkt. Verwalte Einstellungen für Inhalte für Erwachsene auf divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine toleriert weder anstößige Inhalte noch missbräuchliche Nutzer.';
 }

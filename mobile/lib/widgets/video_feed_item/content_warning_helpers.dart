@@ -12,6 +12,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/services/content_filter_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 
 /// Whether a video should be gated behind the full-screen content warning UI.
 ///
@@ -44,6 +45,11 @@ Future<void> hideContentWarningsLikeThese({
   final matchedLabels = labels
       .map(ContentLabel.fromValue)
       .whereType<ContentLabel>()
+      .where(
+        (label) =>
+            !usesWebOnlyNsfwControls ||
+            !ContentFilterService.adultCategories.contains(label),
+      )
       .toSet();
 
   if (matchedLabels.isEmpty) {
@@ -108,6 +114,32 @@ class ContentWarningBlurOverlay extends StatelessWidget {
                 color: VineTheme.contentWarningAmber,
                 size: 48,
               ),
+              if (hasNsfwLabels(labels)) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: VineTheme.contentWarningAmber.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: VineTheme.contentWarningAmber,
+                    ),
+                  ),
+                  child: Text(
+                    context.l10n.contentWarningNsfwBadge,
+                    style:
+                        VineTheme.labelSmallFont(
+                          color: VineTheme.contentWarningAmber,
+                        ).copyWith(
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                        ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               Text(
                 context.l10n.contentWarningSensitiveContent,

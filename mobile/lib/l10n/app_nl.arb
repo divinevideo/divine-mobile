@@ -2450,7 +2450,9 @@
   "dmSendPartialMessage": "Verzonden, maar niet gesynchroniseerd met je andere apparaten",
   "dmStatusFailed": "Versturen mislukt",
   "dmStatusNotSentToEveryone": "Niet naar iedereen verstuurd",
+  "dmStatusNotSent": "Niet verstuurd",
   "dmConversationLoadError": "Berichten konden niet worden geladen",
+  "dmConversationTyping": "Aan het typen…",
   "dmMessageInputHint": "Zeg iets…",
   "dmMessageSendLabel": "Bericht versturen",
   "routerInvalidCreator": "Ongeldige maker",
@@ -4015,6 +4017,10 @@
   "privacySettingsShareUsage": "Gebruiksgegevens delen",
   "privacySettingsShareUsageSubtitle": "Helpt ons te zien wat mensen echt gebruiken. Zet je het uit, dan worden wachtende gegevens op dit apparaat verwijderd. Crashrapporten worden nog wel verstuurd, zodat we bugs kunnen oplossen.",
   "privacySettingsSaveFailed": "We konden dit niet opslaan. Gebruiksgegevens blijven voorlopig uit.",
+  "privacySettingsMessagesSection": "Berichten",
+  "privacySettingsTypingIndicators": "Typindicatoren",
+  "privacySettingsTypingIndicatorsSubtitle": "Zie wanneer iemand aan het typen is naar jou. Zodra een update Divine dit laat delen, zien zij ook wanneer jij typt.",
+  "privacySettingsTypingSaveFailed": "We konden dit niet opslaan. De typindicatoren blijven zoals ze waren.",
   "generalSettingsSectionIntegrations": "INTEGRATIES",
   "generalSettingsSectionViewing": "BEKIJKEN",
   "generalSettingsSectionCreating": "MAKEN",
@@ -7069,5 +7075,9 @@
   "libraryBackupNotABackup": "Dit bestand is geen Divine-back-up.",
   "libraryBackupNewerVersion": "Deze back-up komt uit een nieuwere versie van Divine. Werk de app bij en probeer het opnieuw.",
   "libraryBackupDamaged": "Deze back-up is beschadigd. Er is niets teruggezet.",
-  "libraryBackupStorageFailed": "Het bestand kon niet worden gelezen of geschreven. Controleer of er genoeg ruimte is en probeer het opnieuw."
+  "libraryBackupStorageFailed": "Het bestand kon niet worden gelezen of geschreven. Controleer of er genoeg ruimte is en probeer het opnieuw.",
+  "contentFiltersWebManagedNsfwMessage": "Instellingen voor NSFW-inhoud worden beheerd op divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Deze video heeft een leeftijdsbeperking. Beheer instellingen voor inhoud voor volwassenen op divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine tolereert geen aanstootgevende inhoud of grensoverschrijdende gebruikers."
 }

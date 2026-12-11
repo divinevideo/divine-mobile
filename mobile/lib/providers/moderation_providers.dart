@@ -6,7 +6,11 @@ import 'dart:async';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
+import 'package:db_client/db_client.dart' show AppDatabase;
+import 'package:dm_repository/dm_repository.dart' show DmRepository;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+import 'package:models/models.dart' show VideoEvent;
 import 'package:nostr_sdk/nip59/dm_push_ticket_hash.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
@@ -25,6 +29,7 @@ import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/blocklist_content_filter.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
+import 'package:openvine/services/effective_content_labels.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/utils/open_vine_image_cache.dart';
@@ -164,6 +169,7 @@ AgeVerificationService ageVerificationService(Ref ref) {
   final authService = ref.read(authServiceProvider);
   final service = AgeVerificationService(
     preferences: ref.watch(sharedPreferencesProvider),
+    accountPreferences: ref.watch(accountPreferenceStoreProvider),
     isProtectedMinor: () => ref.read(isProtectedMinorProvider),
     currentPubkeyHex: () => authService.currentPublicKeyHex,
     onAdultMediaAccessRevoked: () => _clearAdultMediaAccessCaches(ref),
@@ -178,6 +184,7 @@ AgeVerificationService ageVerificationService(Ref ref) {
     'initialize age verification',
     logName: 'AgeVerificationService',
   );
+  ref.onDispose(service.dispose);
   return service;
 }
 
@@ -289,6 +296,38 @@ ModerationLabelService moderationLabelService(Ref ref) {
   return service;
 }
 
+/// What hiding [peers] from [owner]'s DMs does to the stored DM state: their
+/// push tickets are revoked (#11842), and nothing queued in a 1:1 with them
+/// reaches them afterwards. Messages keep only the sender's own copy owed,
+/// reactions stop, removals still go out, and group sends are left to #10150
+/// (#8353).
+Future<void> applyDmPeersHidden(
+  AppDatabase db, {
+  required String owner,
+  required Set<String> peers,
+  required int? through,
+  required Set<String> knownHashes,
+}) async {
+  await db.dmPushTicketsDao.hardRevokePeers(
+    ownerPubkey: owner,
+    peers: peers,
+    through: through,
+    knownHashes: knownHashes,
+  );
+  final conversations = {
+    for (final peer in peers)
+      DmRepository.computeConversationId([owner, peer]..sort()),
+  };
+  await db.outgoingDmsDao.withholdUndeliveredInConversations(
+    ownerPubkey: owner,
+    conversationIds: conversations,
+  );
+  await db.dmReactionsDao.blockUndeliveredInConversations(
+    ownerPubkey: owner,
+    conversationIds: conversations,
+  );
+}
+
 /// Content blocklist service for filtering unwanted content from feeds
 ///
 /// Injects SharedPreferences for local block persistence across restarts.
@@ -313,13 +352,13 @@ ContentBlocklistRepository contentBlocklistRepository(Ref ref) {
       ))
         dmPushTicketHash(row.ticket),
     },
-    onDmPeersHidden: (owner, peers, through, knownHashes) =>
-        db.dmPushTicketsDao.hardRevokePeers(
-          ownerPubkey: owner,
-          peers: peers,
-          through: through,
-          knownHashes: knownHashes,
-        ),
+    onDmPeersHidden: (owner, peers, through, knownHashes) => applyDmPeersHidden(
+      db,
+      owner: owner,
+      peers: peers,
+      through: through,
+      knownHashes: knownHashes,
+    ),
     onChanged: () {
       if (!ref.mounted) return;
       ref.read(blocklistVersionProvider.notifier).increment();
@@ -745,3 +784,23 @@ final hiddenAuthorFilterProvider = Provider<BlockedVideoFilter>((ref) {
   ref.watch(blocklistVersionProvider);
   return createBlockedAuthorFilter(ref);
 });
+
+/// Effective content and moderation labels for [VideoEvent] playback badges.
+///
+/// Merges creator self-labels, trusted kind-1985 labeler labels, `#nsfw` /
+/// `#adult` hashtags, warn labels, and server moderation labels without
+/// requiring UI widgets to import the service layer directly.
+final ProviderFamily<List<String>, VideoEvent>
+effectiveVideoBadgeLabelsProvider = Provider.autoDispose
+    .family<List<String>, VideoEvent>((ref, video) {
+      final moderationLabelService = ref.watch(moderationLabelServiceProvider);
+      final effective = resolveEffectiveContentLabels(
+        video,
+        moderationLabelService: moderationLabelService,
+      );
+      return <String>{
+        ...effective,
+        ...video.warnLabels,
+        ...video.moderationLabels,
+      }.toList();
+    });

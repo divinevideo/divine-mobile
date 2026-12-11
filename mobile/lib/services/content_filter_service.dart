@@ -10,6 +10,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/legacy_content_filter_preferences.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/age_verification_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -361,6 +362,17 @@ class ContentFilterService extends ChangeNotifier {
       return;
     }
 
+    // Apple Guideline 1.2: adult/NSFW preferences cannot be enabled or disabled
+    // in-app on Apple storefronts; they are synced from divine.video.
+    if (usesWebOnlyNsfwControls && adultCategories.contains(label)) {
+      Log.warning(
+        'Cannot change adult category $label in-app on this storefront',
+        name: 'ContentFilterService',
+        category: LogCategory.system,
+      );
+      return;
+    }
+
     // Enforce age gate for restricted categories.
     if (ageRestrictedCategories.contains(label) &&
         !ageVerificationService.isAdultContentVerified &&
@@ -397,10 +409,15 @@ class ContentFilterService extends ChangeNotifier {
   /// Returns the most restrictive match:
   /// hide > warn > show
   ///
-  /// Returns [ContentFilterPreference.show] if no labels match.
+  /// Labels that all name no category count as nudity
+  /// ([ContentLabel.namesNoCategory]), as in the feeds. Returns
+  /// [ContentFilterPreference.show] when no labels are given.
   ContentFilterPreference getPreferenceForLabels(List<String> labelValues) {
-    var mostRestrictive = ContentFilterPreference.show;
+    if (ContentLabel.namesNoCategory(labelValues)) {
+      return getPreference(ContentLabel.nudity);
+    }
 
+    var mostRestrictive = ContentFilterPreference.show;
     for (final value in labelValues) {
       final label = ContentLabel.fromValue(value);
       if (label == null) continue;

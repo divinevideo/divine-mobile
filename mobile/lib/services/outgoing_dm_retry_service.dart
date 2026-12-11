@@ -427,15 +427,19 @@ class OutgoingDmRetryService {
           }
         }
 
-        if (row.recipientWrapStatus == OutgoingWrapStatus.sent &&
+        if ((row.recipientWrapStatus == OutgoingWrapStatus.sent ||
+                row.recipientWrapStatus == OutgoingWrapStatus.withheld) &&
             row.selfWrapStatus == OutgoingWrapStatus.failed) {
           // State A: recipient delivered, self-wrap missing. The
-          // canonical case #4124 is closing.
+          // canonical case #4124 is closing. A recipient the sender hid
+          // from DMs is never sent to again, so only their own copy is
+          // owed (#8353).
           dispatchedIds.add(row.id);
           try {
             final result = await _dmRepository.recoverSelfWrap(rumorId: row.id);
             if (result.success) {
-              // recoverSelfWrap deleted the row on success.
+              // recoverSelfWrap deleted the row on success, or retained a
+              // withheld row as withheld/sent behind its "Not sent" bubble.
               processedSelfWrap++;
             } else if (result.blocked) {
               // Terminal: recoverSelfWrap refused the row for good. It is

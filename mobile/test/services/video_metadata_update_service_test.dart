@@ -2276,33 +2276,79 @@ void main() {
         },
       );
 
-      test('keeps a content warning that names no reason', () async {
-        final video = _testVideo(
-          extraTags: const [
-            ['content-warning'],
-          ],
-        );
+      test(
+        'keeps a reasonless warning as Sensitive Content on an unrelated edit',
+        () async {
+          final video = _testVideo(
+            extraTags: const [
+              ['content-warning'],
+            ],
+          );
 
-        final result = await updateFromRelay(
-          originalVideo: video,
-          editorState: VideoEditorProviderState(title: 'Retitled'),
-          initialCollaboratorPubkeys: const {},
-        );
+          final result = await updateFromRelay(
+            originalVideo: video,
+            editorState: editorStateFromPublishedVideo(
+              video,
+            ).copyWith(title: 'Retitled'),
+            initialCollaboratorPubkeys: const {},
+          );
 
-        expect(result, isA<VideoUpdateSuccess>());
-        expect(
-          capturedTags.where(
-            (t) => t.isNotEmpty && t.first == 'content-warning',
-          ),
-          equals([
-            ['content-warning'],
-          ]),
-        );
-        expect(
-          capturedTags,
-          isNot(contains(equals(['L', 'content-warning']))),
-        );
-      });
+          expect(result, isA<VideoUpdateSuccess>());
+          expect(
+            capturedTags.where(
+              (t) => t.isNotEmpty && t.first == 'content-warning',
+            ),
+            equals([
+              ['content-warning', 'content-warning'],
+            ]),
+          );
+          expect(
+            capturedTags,
+            contains(equals(['L', 'content-warning'])),
+          );
+          expect(
+            capturedTags,
+            contains(equals(['l', 'content-warning', 'content-warning'])),
+          );
+        },
+      );
+
+      test(
+        'removes a reasonless content warning when Sensitive Content is cleared',
+        () async {
+          final video = _testVideo(
+            extraTags: const [
+              ['content-warning'],
+            ],
+          );
+
+          final result = await updateFromRelay(
+            originalVideo: video,
+            editorState: editorStateFromPublishedVideo(
+              video,
+            ).copyWith(contentWarnings: const {}),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(result, isA<VideoUpdateSuccess>());
+          expect(
+            capturedTags.where(
+              (t) => t.isNotEmpty && t.first == 'content-warning',
+            ),
+            isEmpty,
+          );
+          expect(
+            capturedTags,
+            isNot(contains(equals(['L', 'content-warning']))),
+          );
+          expect(
+            capturedTags.where(
+              (t) => t.length >= 3 && t[0] == 'l' && t[2] == 'content-warning',
+            ),
+            isEmpty,
+          );
+        },
+      );
 
       test('keeps a reasonless warning alongside a named one', () async {
         final opened = _testVideo(
@@ -2322,7 +2368,16 @@ void main() {
         );
 
         expect(result, isA<VideoUpdateSuccess>());
-        expect(capturedTags, contains(equals(['content-warning'])));
+        expect(
+          capturedTags.where(
+            (t) => t.isNotEmpty && t.first == 'content-warning',
+          ),
+          hasLength(1),
+        );
+        expect(
+          capturedTags,
+          contains(equals(['l', 'content-warning', 'content-warning'])),
+        );
         expect(
           capturedTags,
           contains(equals(['l', 'nudity', 'content-warning'])),
@@ -2330,7 +2385,7 @@ void main() {
       });
 
       test(
-        'keeps a blank warning reason as a warning with no reason',
+        'keeps a blank warning reason as Sensitive Content on an unrelated edit',
         () async {
           final video = _testVideo(
             extraTags: const [
@@ -2340,7 +2395,9 @@ void main() {
 
           final result = await updateFromRelay(
             originalVideo: video,
-            editorState: VideoEditorProviderState(title: 'Retitled'),
+            editorState: editorStateFromPublishedVideo(
+              video,
+            ).copyWith(title: 'Retitled'),
             initialCollaboratorPubkeys: const {},
           );
 
@@ -2350,12 +2407,12 @@ void main() {
               (t) => t.isNotEmpty && t.first == 'content-warning',
             ),
             equals([
-              ['content-warning'],
+              ['content-warning', 'content-warning'],
             ]),
           );
           expect(
-            capturedTags.where((t) => t.isNotEmpty && t.first == 'l'),
-            isEmpty,
+            capturedTags,
+            contains(equals(['l', 'content-warning', 'content-warning'])),
           );
         },
       );

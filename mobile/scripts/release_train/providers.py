@@ -46,11 +46,38 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def validate_artifact_url(url, *, authenticated=False):
+    error = (
+        "Unexpected authenticated artifact origin" if authenticated
+        else "Unexpected signed artifact origin"
+    )
+    if not isinstance(url, str):
+        raise ProviderError(error)
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        port = parsed.port
+    except ValueError:
+        raise ProviderError(error) from None
+    host = parsed.hostname or ""
+    if (
+        parsed.scheme != "https"
+        or parsed.username is not None
+        or parsed.password is not None
+        or port not in {None, 443}
+    ):
+        raise ProviderError(error)
+    if authenticated:
+        if host not in {"api.codemagic.io", "codemagic.io"} or not parsed.path.startswith("/artifacts/"):
+            raise ProviderError(error)
+    elif host not in {"codemagic.io", "storage.googleapis.com"} and not host.endswith(
+        (".codemagic.io", ".storage.googleapis.com")
+    ):
+        raise ProviderError(error)
+
+
 class ArtifactRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        parsed = urllib.parse.urlsplit(newurl)
-        if parsed.scheme != "https" or parsed.username or parsed.password:
-            raise ProviderError("Refusing insecure retained artifact redirect")
+        validate_artifact_url(newurl)
         # A signed storage URL may be returned by the authenticated provider.
         # No provider credentials accompany that redirect, including same-origin.
         return urllib.request.Request(newurl, method="GET")
@@ -84,19 +111,48 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
         error.close()
         diagnostic = None
         try:
-            detail = json.loads(raw).get("error", {})
-            reasons = [
-                d.get("reason")
-                for d in detail.get("details", []) + detail.get("errors", [])
-                if isinstance(d, dict)
-            ]
-            # Retain only error fields; no headers, request bodies or metadata.
-            diagnostic = {
-                "code": status,
-                "status": str(detail.get("status", ""))[:100],
-                "message": str(detail.get("message", ""))[:2000],
-                "reasons": [r[:100] for r in reasons if isinstance(r, str)][:20],
-            }
+            payload = json.loads(raw)
+            if isinstance(payload, dict) and isinstance(payload.get("error"), dict):
+                detail = payload["error"]
+                reasons = [
+                    d.get("reason")
+                    for d in detail.get("details", []) + detail.get("errors", [])
+                    if isinstance(d, dict)
+                ]
+                # Retain only error fields; no headers, request bodies or metadata.
+                diagnostic = {
+                    "code": status,
+                    "status": str(detail.get("status", ""))[:100],
+                    "message": str(detail.get("message", ""))[:2000],
+                    "reasons": [r[:100] for r in reasons if isinstance(r, str)][:20],
+                }
+            elif isinstance(payload, dict) and isinstance(payload.get("errors"), list):
+                # Apple App Store Connect error envelope: {"errors": [{"status", "code", "title", "detail"}]}
+                apple_errors = [e for e in payload["errors"] if isinstance(e, dict)]
+                codes = [
+                    str(e.get("code", ""))[:100]
+                    for e in apple_errors
+                    if isinstance(e.get("code"), str) and e.get("code")
+                ]
+                titles = [
+                    str(e.get("title", ""))[:200]
+                    for e in apple_errors
+                    if isinstance(e.get("title"), str) and e.get("title")
+                ]
+                details = [
+                    str(e.get("detail", ""))[:500]
+                    for e in apple_errors
+                    if isinstance(e.get("detail"), str) and e.get("detail")
+                ]
+                reasons = codes
+                diagnostic = {
+                    "code": status,
+                    "status": str(apple_errors[0].get("status", status))[:100] if apple_errors else str(status),
+                    "message": "; ".join(details or titles)[:2000],
+                    "reasons": codes[:20],
+                }
+            else:
+                reasons = []
         except (ValueError, TypeError, AttributeError):
             reasons = []
         if (
@@ -448,7 +504,38 @@ class Apple:
         self.groups = [group]
 
     def call(self, method, path, body=None):
-        return self.request(method, self.base + path, self.headers, body)
+        try:
+            return self.request(method, self.base + path, self.headers, body)
+        except (NotFound, BeforeStoreMutationError, DeferredReview):
+            raise
+        except ProviderError as error:
+            # Fixed operation labels + validated Apple error codes locate failures
+            # without exposing resource IDs or free-form provider prose.
+            operation = (
+                "beta localization" if "/betaBuildLocalizations" in path else
+                "beta build detail" if "/buildBetaDetail" in path else
+                "beta review submission" if "/betaAppReviewSubmissions" in path else
+                "beta group attachment" if "/relationships/builds" in path else
+                "beta group lookup" if "/betaGroups" in path else
+                "version build attachment" if "/appStoreVersions/" in path and "/relationships/build" in path else
+                "phased release" if "PhasedRelease" in path else
+                "version localization" if "/appStoreVersionLocalizations" in path else
+                "app store version" if "/appStoreVersions" in path else
+                "review submission item" if "/reviewSubmissionItems" in path else
+                "review submission" if "/reviewSubmissions" in path else
+                "app info" if "/appInfos" in path else
+                "build inventory" if path.startswith("/builds") else "request"
+            )
+            safe_codes = [
+                code
+                for code in (error.diagnostic or {}).get("reasons", [])
+                if isinstance(code, str) and re.fullmatch(r"[A-Z0-9_.-]{1,100}", code)
+            ]
+            suffix = f" [{', '.join(safe_codes[:3])}]" if safe_codes else ""
+            raise ProviderError(
+                f"App Store Connect {operation} failed: {error}{suffix}",
+                diagnostic=error.diagnostic,
+            ) from None
 
     def pages(self, path):
         return self.pages_including(path)[0]

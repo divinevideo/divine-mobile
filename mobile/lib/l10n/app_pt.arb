@@ -2450,7 +2450,9 @@
   "dmSendPartialMessage": "Enviado, mas não sincronizou com seus outros dispositivos",
   "dmStatusFailed": "Falha ao enviar",
   "dmStatusNotSentToEveryone": "Não enviado para todos",
+  "dmStatusNotSent": "Não enviado",
   "dmConversationLoadError": "Não foi possível carregar as mensagens",
+  "dmConversationTyping": "Digitando…",
   "dmMessageInputHint": "Diga alguma coisa…",
   "dmMessageSendLabel": "Enviar mensagem",
   "routerInvalidCreator": "Criador inválido",
@@ -4015,6 +4017,10 @@
   "privacySettingsShareUsage": "Compartilhar dados de uso",
   "privacySettingsShareUsageSubtitle": "Ajuda a gente a ver o que as pessoas realmente usam. Se você desligar, os dados na fila neste dispositivo são apagados. Os relatórios de falhas continuam sendo enviados para a gente corrigir bugs.",
   "privacySettingsSaveFailed": "Não deu para salvar. Os dados de uso ficam desativados por enquanto.",
+  "privacySettingsMessagesSection": "Mensagens",
+  "privacySettingsTypingIndicators": "Indicadores de digitação",
+  "privacySettingsTypingIndicatorsSubtitle": "Veja quando alguém está digitando para você. Quando uma atualização permitir que o Divine compartilhe isso, as pessoas também vão ver quando você estiver digitando.",
+  "privacySettingsTypingSaveFailed": "Não deu para salvar. Os indicadores de digitação ficam como estavam.",
   "generalSettingsSectionIntegrations": "INTEGRAÇÕES",
   "generalSettingsSectionViewing": "VISUALIZAÇÃO",
   "generalSettingsSectionCreating": "CRIAÇÃO",
@@ -7069,5 +7075,9 @@
   "libraryBackupNotABackup": "Este arquivo não é um backup do Divine.",
   "libraryBackupNewerVersion": "Este backup é de uma versão mais nova do Divine. Atualize o app e tente de novo.",
   "libraryBackupDamaged": "Este backup está danificado. Nada foi restaurado.",
-  "libraryBackupStorageFailed": "Não foi possível ler ou gravar o arquivo. Confira se há espaço suficiente e tente de novo."
+  "libraryBackupStorageFailed": "Não foi possível ler ou gravar o arquivo. Confira se há espaço suficiente e tente de novo.",
+  "contentFiltersWebManagedNsfwMessage": "As configurações de conteúdo NSFW são gerenciadas em divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Este vídeo tem restrição de idade. Gerencie as configurações de conteúdo adulto em divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " O Divine não tolera conteúdo impróprio nem usuários abusivos."
 }

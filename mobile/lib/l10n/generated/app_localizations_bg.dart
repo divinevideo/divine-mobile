@@ -343,6 +343,20 @@ class AppLocalizationsBg extends AppLocalizations {
       'Не успяхме да запазим това. Данните за употреба засега остават изключени.';
 
   @override
+  String get privacySettingsMessagesSection => 'Съобщения';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Индикатори за писане';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Виждай кога някой ти пише. Когато бъдеща актуализация позволи на Divine да го споделя, и другите ще виждат кога пишеш ти.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Не успяхме да запазим това. Индикаторите за писане остават както бяха.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'ИНТЕГРАЦИИ';
 
   @override
@@ -6924,6 +6938,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get dmConversationLoadError => 'Съобщенията не се заредиха';
 
   @override
+  String get dmConversationTyping => 'Пише…';
+
+  @override
   String get dmMessageInputHint => 'Кажи нещо…';
 
   @override
@@ -7069,6 +7086,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Не е изпратено до всички';
+
+  @override
+  String get dmStatusNotSent => 'Не е изпратено';
 
   @override
   String get inboxConversationActionsSheetLabel => 'Действия за разговора';
@@ -18885,4 +18905,19 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Файлът не може да се прочете или запише. Провери дали има достатъчно място и опитай пак.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Настройките за NSFW съдържание се управляват на divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Това видео е с възрастово ограничение. Управлявайте настройките за съдържание за възрастни на divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine има нулева толерантност към неприемливо съдържание и злоупотребяващи потребители.';
 }

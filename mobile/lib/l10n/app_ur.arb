@@ -250,6 +250,10 @@
   "privacySettingsShareUsage": "استعمال کا ڈیٹا شیئر کریں",
   "privacySettingsShareUsageSubtitle": "یہ ہمیں دیکھنے میں مدد دیتا ہے کہ لوگ واقعی کیا استعمال کرتے ہیں۔ بند کرنے پر اس ڈیوائس پر قطار میں موجود ڈیٹا حذف ہو جاتا ہے۔ خرابیاں ٹھیک کرنے کے لیے کریش رپورٹس اب بھی بھیجی جاتی ہیں۔",
   "privacySettingsSaveFailed": "ہم اسے محفوظ نہیں کر سکے۔ استعمال کا ڈیٹا فی الحال بند رہے گا۔",
+  "privacySettingsMessagesSection": "پیغامات",
+  "privacySettingsTypingIndicators": "ٹائپنگ انڈیکیٹرز",
+  "privacySettingsTypingIndicatorsSubtitle": "دیکھیں جب کوئی آپ کو ٹائپ کر رہا ہو۔ جب کوئی اپ ڈیٹ Divine کو اسے شیئر کرنے دے گی، تو دوسرے بھی دیکھ سکیں گے کہ آپ کب ٹائپ کر رہے ہیں۔",
+  "privacySettingsTypingSaveFailed": "ہم اسے محفوظ نہیں کر سکے۔ ٹائپنگ انڈیکیٹرز پہلے جیسے ہی رہیں گے۔",
   "generalSettingsSectionIntegrations": "انضمام",
   "generalSettingsSectionViewing": "دیکھنا",
   "generalSettingsSectionCreating": "تخلیق",
@@ -3162,6 +3166,7 @@
   "@dmConversationLoadError": {
     "description": "Error text shown in place of the message list when DmRepository.watchMessages emits an error (e.g. local DB read failure). Distinct from send failures (which use `dmSendFailedMessage`)."
   },
+  "dmConversationTyping": "ٹائپنگ جاری ہے…",
   "dmMessageInputHint": "کچھ کہیں…",
   "@dmMessageInputHint": {
     "description": "Placeholder text shown inside the compose field at the bottom of a DM conversation when the user hasn't typed anything yet."
@@ -3343,6 +3348,7 @@
     "description": "Accessibility label / tooltip on the error indicator at the bottom of a sent DM bubble whose recipient gift wrap publish has failed and is awaiting retry."
   },
   "dmStatusNotSentToEveryone": "سب کو نہیں بھیجا گیا",
+  "dmStatusNotSent": "نہیں بھیجا گیا",
   "@dmStatusNotSentToEveryone": {
     "description": "Caption under a sent group DM bubble that reached some members but not all, after delivery to the rest stopped: the sender chose Stop trying, a delete for everyone has not gone through, or the app gave up on a member whose inbox could not be read once its retries ran out. Informational only: there is nothing to retry. Also read out by itself to screen readers when it appears, so it has to make sense with no sentence around it."
   },
@@ -8314,5 +8320,9 @@
   "libraryBackupNotABackup": "یہ فائل Divine کا بیک اپ نہیں ہے۔",
   "libraryBackupNewerVersion": "یہ بیک اپ Divine کے نئے ورژن کا ہے۔ ایپ اپ ڈیٹ کریں اور دوبارہ کوشش کریں۔",
   "libraryBackupDamaged": "یہ بیک اپ خراب ہے۔ کچھ بھی بحال نہیں ہوا۔",
-  "libraryBackupStorageFailed": "فائل پڑھی یا لکھی نہیں جا سکی۔ چیک کریں کہ کافی جگہ موجود ہے اور دوبارہ کوشش کریں۔"
+  "libraryBackupStorageFailed": "فائل پڑھی یا لکھی نہیں جا سکی۔ چیک کریں کہ کافی جگہ موجود ہے اور دوبارہ کوشش کریں۔",
+  "contentFiltersWebManagedNsfwMessage": "NSFW مواد کی ترتیبات divine.video پر منظم کی جاتی ہیں۔",
+  "videoErrorAgeRestrictedWebOnlyBody": "یہ ویڈیو عمر کی حد کے تحت ہے۔ بالغوں کے مواد کی ترتیبات divine.video پر منظم کریں۔",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine قابل اعتراض مواد یا بدسلوکی کرنے والے صارفین کے لیے کوئی رواداری نہیں رکھتا۔"
 }

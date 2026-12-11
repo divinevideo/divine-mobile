@@ -2447,7 +2447,9 @@
   "dmSendPartialMessage": "Terkirim, tapi tidak tersinkron ke perangkat lainmu",
   "dmStatusFailed": "Gagal mengirim",
   "dmStatusNotSentToEveryone": "Tidak terkirim ke semua orang",
+  "dmStatusNotSent": "Tidak terkirim",
   "dmConversationLoadError": "Pesan tidak dapat dimuat",
+  "dmConversationTyping": "Sedang mengetik…",
   "dmMessageInputHint": "Tulis sesuatu…",
   "dmMessageSendLabel": "Kirim pesan",
   "routerInvalidCreator": "Kreator tidak valid",
@@ -4015,6 +4017,10 @@
   "privacySettingsShareUsage": "Bagikan data penggunaan",
   "privacySettingsShareUsageSubtitle": "Membantu kami melihat apa yang benar-benar dipakai orang. Kalau kamu matikan, data yang masih antre di perangkat ini dihapus. Laporan crash tetap dikirim supaya kami bisa memperbaiki bug.",
   "privacySettingsSaveFailed": "Kami tidak bisa menyimpannya. Data penggunaan tetap nonaktif untuk saat ini.",
+  "privacySettingsMessagesSection": "Pesan",
+  "privacySettingsTypingIndicators": "Indikator mengetik",
+  "privacySettingsTypingIndicatorsSubtitle": "Lihat saat seseorang sedang mengetik untukmu. Setelah pembaruan memungkinkan Divine membagikannya, mereka juga akan melihat saat kamu mengetik.",
+  "privacySettingsTypingSaveFailed": "Kami tidak bisa menyimpannya. Indikator mengetik tetap seperti semula.",
   "generalSettingsSectionIntegrations": "INTEGRASI",
   "generalSettingsSectionViewing": "MENONTON",
   "generalSettingsSectionCreating": "MEMBUAT",
@@ -7069,5 +7075,9 @@
   "libraryBackupNotABackup": "File ini bukan cadangan Divine.",
   "libraryBackupNewerVersion": "Cadangan ini dari versi Divine yang lebih baru. Perbarui aplikasinya dan coba lagi.",
   "libraryBackupDamaged": "Cadangan ini rusak. Tidak ada yang dipulihkan.",
-  "libraryBackupStorageFailed": "File tidak bisa dibaca atau ditulis. Pastikan ruang penyimpanan cukup dan coba lagi."
+  "libraryBackupStorageFailed": "File tidak bisa dibaca atau ditulis. Pastikan ruang penyimpanan cukup dan coba lagi.",
+  "contentFiltersWebManagedNsfwMessage": "Pengaturan konten NSFW dikelola di divine.video.",
+  "videoErrorAgeRestrictedWebOnlyBody": "Video ini dibatasi usia. Kelola pengaturan konten dewasa di divine.video.",
+  "contentWarningNsfwBadge": "NSFW",
+  "authTermsZeroToleranceNotice": " Divine tidak menoleransi konten yang tidak pantas atau pengguna yang menyalahgunakan layanan."
 }

@@ -341,6 +341,20 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não deu para salvar. Os dados de uso ficam desativados por enquanto.';
 
   @override
+  String get privacySettingsMessagesSection => 'Mensagens';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Indicadores de digitação';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Veja quando alguém está digitando para você. Quando uma atualização permitir que o Divine compartilhe isso, as pessoas também vão ver quando você estiver digitando.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Não deu para salvar. Os indicadores de digitação ficam como estavam.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRAÇÕES';
 
   @override
@@ -6926,6 +6940,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível carregar as mensagens';
 
   @override
+  String get dmConversationTyping => 'Digitando…';
+
+  @override
   String get dmMessageInputHint => 'Diga alguma coisa…';
 
   @override
@@ -7072,6 +7089,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Não enviado para todos';
+
+  @override
+  String get dmStatusNotSent => 'Não enviado';
 
   @override
   String get inboxConversationActionsSheetLabel => 'Ações da conversa';
@@ -18930,4 +18950,19 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Não foi possível ler ou gravar o arquivo. Confira se há espaço suficiente e tente de novo.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'As configurações de conteúdo NSFW são gerenciadas em divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Este vídeo tem restrição de idade. Gerencie as configurações de conteúdo adulto em divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' O Divine não tolera conteúdo impróprio nem usuários abusivos.';
 }

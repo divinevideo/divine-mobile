@@ -348,6 +348,20 @@ class AppLocalizationsFr extends AppLocalizations {
       'Nous n\'avons pas pu enregistrer ça. Les données d\'usage restent désactivées pour l\'instant.';
 
   @override
+  String get privacySettingsMessagesSection => 'Messages';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Indicateurs de saisie';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Vois quand quelqu\'un t\'écrit. Quand une mise à jour permettra à Divine de le partager, les autres verront aussi quand tu écris.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Nous n\'avons pas pu enregistrer ça. Les indicateurs de saisie restent comme avant.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTÉGRATIONS';
 
   @override
@@ -6962,6 +6976,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dmConversationLoadError => 'Impossible de charger les messages';
 
   @override
+  String get dmConversationTyping => 'En train d\'écrire…';
+
+  @override
   String get dmMessageInputHint => 'Dis quelque chose…';
 
   @override
@@ -7107,6 +7124,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Non envoyé à tout le monde';
+
+  @override
+  String get dmStatusNotSent => 'Non envoyé';
 
   @override
   String get inboxConversationActionsSheetLabel => 'Actions de la conversation';
@@ -19022,4 +19042,19 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Impossible de lire ou d\'écrire le fichier. Vérifie qu\'il reste assez d\'espace et réessaie.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Les paramètres de contenu NSFW sont gérés sur divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Cette vidéo est soumise à une limite d’âge. Gérez les paramètres de contenu pour adultes sur divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine ne tolère aucun contenu répréhensible ni aucun utilisateur abusif.';
 }

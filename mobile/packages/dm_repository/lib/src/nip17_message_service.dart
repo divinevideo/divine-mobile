@@ -1454,8 +1454,8 @@ class NIP17MessageService {
   /// before each signer or relay call. A publish already accepted still counts.
   ///
   /// Returns [NIP17SendResult.success] on a successful self-wrap
-  /// publish (the `messageEventId` slot carries the rumor id since no
-  /// new recipient-wrap event id is produced on this path) or
+  /// publish (the `messageEventId` slot carries the published self-wrap
+  /// gift-wrap event id) or
   /// [NIP17SendResult.failure] when the self-wrap could not be built
   /// or did not reach a relay. The failure carries `reachedNoRelay` when
   /// nothing left the device — offline, or no relay connected — so a retry
@@ -1504,13 +1504,13 @@ class NIP17MessageService {
         prebuiltSelfWrap: _ownCopyOrNull(prebuiltSelfWrap),
         targetRelays: targetRelays,
       );
-      if (published != _SelfWrapPublish.published) {
+      if (published.status != _SelfWrapPublish.published) {
         if (sessionRefusal?.call() case final ended?) return ended;
       }
-      return switch (published) {
+      return switch (published.status) {
         _SelfWrapPublish.published => NIP17SendResult.success(
           rumorEventId: rumorEvent.id,
-          messageEventId: rumorEvent.id,
+          messageEventId: published.eventId ?? rumorEvent.id,
           recipientPubkey: _senderPublicKey,
         ),
         _SelfWrapPublish.reachedNoRelay => const NIP17SendResult.failure(
@@ -1623,7 +1623,7 @@ class NIP17MessageService {
       prebuiltSelfWrap: prebuiltSelfWrap,
       targetRelays: targetRelays,
     );
-    return published == _SelfWrapPublish.published;
+    return published.status == _SelfWrapPublish.published;
   }
 
   /// Build and publish the sender self-addressed gift wrap for
@@ -1639,7 +1639,7 @@ class NIP17MessageService {
   /// recipient has already received the message and an exception must
   /// not crash the result) and the recovery path (where an exception
   /// is just another failure mode the caller surfaces).
-  Future<_SelfWrapPublish> _publishSelfWrap({
+  Future<({_SelfWrapPublish status, String? eventId})> _publishSelfWrap({
     required Nostr nostr,
     required Event rumorEvent,
     required Duration? wrapBuildTimeout,
@@ -1681,14 +1681,16 @@ class NIP17MessageService {
             ? await build
             : await build.timeout(wrapBuildTimeout, onTimeout: () => null);
       }
-      if (canContinue?.call() == false) return _SelfWrapPublish.failed;
+      if (canContinue?.call() == false) {
+        return (status: _SelfWrapPublish.failed, eventId: null);
+      }
       if (selfWrapEvent == null) {
         Log.warning(
           'Self-wrap creation returned null — the sender will not see '
           'this message on other devices or after a reinstall.',
           category: LogCategory.system,
         );
-        return _SelfWrapPublish.failed;
+        return (status: _SelfWrapPublish.failed, eventId: null);
       }
       // Bounded: publishEvent is frame-accept with no timeout of its own, so
       // a stalled socket would hang the send's tail past the caller's outer
@@ -1735,24 +1737,28 @@ class NIP17MessageService {
         );
         // Named relays skip publishEvent's PublishNoRelays check, so the
         // pool is read directly — the same test sendRumor applies (#8516).
-        return published is PublishNoRelays ||
-                _nostrService.connectedRelayCount == 0
-            ? _SelfWrapPublish.reachedNoRelay
-            : _SelfWrapPublish.failed;
+        return (
+          status:
+              published is PublishNoRelays ||
+                  _nostrService.connectedRelayCount == 0
+              ? _SelfWrapPublish.reachedNoRelay
+              : _SelfWrapPublish.failed,
+          eventId: null,
+        );
       }
       Log.info(
         'Self-wrap published (event=${selfWrapEvent.id}, '
         'requested=$destinationForLog)',
         category: LogCategory.system,
       );
-      return _SelfWrapPublish.published;
+      return (status: _SelfWrapPublish.published, eventId: selfWrapEvent.id);
     } on Object catch (e) {
       Log.error(
         'Self-wrap failed (non-fatal): the sender will not see this '
         'message on other devices or after a reinstall: $e',
         category: LogCategory.system,
       );
-      return _SelfWrapPublish.failed;
+      return (status: _SelfWrapPublish.failed, eventId: null);
     }
   }
 

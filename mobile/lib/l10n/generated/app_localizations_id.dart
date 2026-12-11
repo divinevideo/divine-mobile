@@ -277,6 +277,20 @@ class AppLocalizationsId extends AppLocalizations {
       'Kami tidak bisa menyimpannya. Data penggunaan tetap nonaktif untuk saat ini.';
 
   @override
+  String get privacySettingsMessagesSection => 'Pesan';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Indikator mengetik';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Lihat saat seseorang sedang mengetik untukmu. Setelah pembaruan memungkinkan Divine membagikannya, mereka juga akan melihat saat kamu mengetik.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Kami tidak bisa menyimpannya. Indikator mengetik tetap seperti semula.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRASI';
 
   @override
@@ -6784,6 +6798,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get dmConversationLoadError => 'Pesan tidak dapat dimuat';
 
   @override
+  String get dmConversationTyping => 'Sedang mengetik…';
+
+  @override
   String get dmMessageInputHint => 'Tulis sesuatu…';
 
   @override
@@ -6928,6 +6945,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Tidak terkirim ke semua orang';
+
+  @override
+  String get dmStatusNotSent => 'Tidak terkirim';
 
   @override
   String get inboxConversationActionsSheetLabel => 'Tindakan percakapan';
@@ -18607,4 +18627,19 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'File tidak bisa dibaca atau ditulis. Pastikan ruang penyimpanan cukup dan coba lagi.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Pengaturan konten NSFW dikelola di divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Video ini dibatasi usia. Kelola pengaturan konten dewasa di divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine tidak menoleransi konten yang tidak pantas atau pengguna yang menyalahgunakan layanan.';
 }

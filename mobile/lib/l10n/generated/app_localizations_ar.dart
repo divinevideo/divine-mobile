@@ -324,6 +324,20 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر حفظ هذا التغيير. تبقى بيانات الاستخدام معطّلة في الوقت الحالي.';
 
   @override
+  String get privacySettingsMessagesSection => 'الرسائل';
+
+  @override
+  String get privacySettingsTypingIndicators => 'مؤشرات الكتابة';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'معرفة وقت كتابة أحدهم إليك. وبعد أن يتيح تحديث قادم مشاركة ذلك في Divine، سيتمكن الآخرون أيضًا من معرفة وقت كتابتك.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'تعذّر حفظ هذا التغيير. تبقى مؤشرات الكتابة على حالها.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'التكاملات';
 
   @override
@@ -6865,6 +6879,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dmConversationLoadError => 'تعذّر تحميل الرسائل';
 
   @override
+  String get dmConversationTyping => 'جارٍ الكتابة…';
+
+  @override
   String get dmMessageInputHint => 'قل شيئًا…';
 
   @override
@@ -7009,6 +7026,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'لم يتم الإرسال إلى الجميع';
+
+  @override
+  String get dmStatusNotSent => 'لم يتم الإرسال';
 
   @override
   String get inboxConversationActionsSheetLabel => 'إجراءات المحادثة';
@@ -18795,4 +18815,19 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'تعذّرت قراءة الملف أو كتابته. يُرجى التحقق من وجود مساحة كافية والمحاولة مرة أخرى.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'تُدار إعدادات محتوى NSFW على divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'هذا الفيديو مقيّد بالعمر. يمكنك إدارة إعدادات محتوى البالغين على divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' لا تتسامح Divine مطلقاً مع المحتوى المرفوض أو المستخدمين المسيئين.';
 }

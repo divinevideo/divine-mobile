@@ -326,6 +326,20 @@ class AppLocalizationsSv extends AppLocalizations {
       'Vi kunde inte spara det. Användningsdata är avstängt tills vidare.';
 
   @override
+  String get privacySettingsMessagesSection => 'Meddelanden';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Skrivindikatorer';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Se när någon skriver till dig. När en uppdatering låter Divine dela det ser de också när du skriver.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Vi kunde inte spara det. Skrivindikatorerna är kvar som de var.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRATIONER';
 
   @override
@@ -6859,6 +6873,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att läsa in meddelandena';
 
   @override
+  String get dmConversationTyping => 'Skriver…';
+
+  @override
   String get dmMessageInputHint => 'Säg något…';
 
   @override
@@ -7005,6 +7022,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get dmStatusNotSentToEveryone => 'Inte skickat till alla';
+
+  @override
+  String get dmStatusNotSent => 'Inte skickat';
 
   @override
   String get inboxConversationActionsSheetLabel => 'Konversationsåtgärder';
@@ -18761,4 +18781,19 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Det gick inte att läsa eller skriva filen. Kontrollera att det finns tillräckligt med utrymme och försök igen.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Inställningar för NSFW-innehåll hanteras på divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Den här videon är åldersbegränsad. Hantera inställningar för vuxeninnehåll på divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine har nolltolerans mot stötande innehåll och kränkande användare.';
 }
