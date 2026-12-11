@@ -12381,10 +12381,9 @@ class DmRepository {
   /// [rumorId] is settled as sent or blocked, unless the preview shows a
   /// newer message.
   ///
-  /// A retraction can only move a preview that showed its message. After an
-  /// account switch the newer message may not be downloaded again yet, and a
-  /// refresh that finds no newer row would clear the conversation's kept stamp
-  /// (#9772, #10276).
+  /// After an account switch the newer preview message may not be downloaded
+  /// again yet (#9772, #10276). Keep that preview while refreshing the name
+  /// if the retraction removed a message that carried a subject.
   Future<void> _refreshPreviewAfterRetractionSettles({
     required String rumorId,
     required String conversationId,
@@ -12398,9 +12397,27 @@ class DmRepository {
       ownerPubkey: _ownerPubkey,
     );
     final previewTimestamp = conversation?.lastMessageTimestamp;
-    if (retracted != null &&
+    if (conversation != null &&
+        retracted != null &&
         previewTimestamp != null &&
         previewTimestamp > retracted.createdAt) {
+      if (conversation.isGroup &&
+          retracted.isDeleted &&
+          normalizedDmSubject(retracted.subject) != null) {
+        final owner = conversation.ownerPubkey;
+        await _conversationsDao.runInTransaction(() async {
+          final subject = await _directMessagesDao.newestSubject(
+            conversationId: conversationId,
+            ownerPubkey: owner,
+          );
+          if (subject == null) return;
+          await _conversationsDao.updateSubject(
+            id: conversationId,
+            ownerPubkey: owner,
+            subject: subject,
+          );
+        });
+      }
       return;
     }
     await _refreshConversationPreview(conversationId);
@@ -13112,84 +13129,62 @@ class DmRepository {
   /// sender's own retraction stays there until it is confirmed, so a delete
   /// for everyone moves the preview only when this runs after confirmation.
   ///
-  /// This is a preview-only operation: it forwards the conversation's current
-  /// `isRead` back through the upsert so read state is never changed here.
+  /// This refresh forwards the conversation's current `isRead` through the
+  /// upsert to preserve its read state.
   /// Because `forceUpdateLastMessage` bypasses the timestamp guard, omitting
   /// `isRead` would let the gate's default (`true`) overwrite an unread
   /// conversation whenever the refreshed preview is strictly newer than the
   /// stored timestamp — e.g. a stale-preview canonical row right after a
   /// duplicate merge. Passing the current value makes preservation explicit
   /// and immune to timestamp ordering.
-  Future<void> _refreshConversationPreview(String conversationId) async {
-    final remaining = await _directMessagesDao.getMessagesForConversation(
-      conversationId,
-      limit: 1,
-      ownerPubkey: _ownerPubkey,
-    );
-
-    final conversation = await _conversationsDao.getConversation(
-      conversationId,
-      ownerPubkey: _ownerPubkey,
-    );
-    if (conversation == null) return;
-    // The deleted message may have been the rename that named the room. With
-    // no name left this is null, and the upsert keeps the stored one.
-    final subject = await _directMessagesDao.newestSubject(
-      conversationId: conversationId,
-      ownerPubkey: conversation.ownerPubkey,
-    );
-
-    if (remaining.isEmpty) {
-      // All messages deleted — clear the preview. Force the update so the
-      // conditional timestamp check in upsertConversation does not block
-      // a null timestamp from overwriting the existing value.
-      await _conversationsDao.upsertConversation(
-        id: conversationId,
-        participantPubkeys: conversation.participantPubkeys,
-        isGroup: conversation.isGroup,
-        createdAt: conversation.createdAt,
-        // Explicit nulls clear the previous preview after deletion.
-        // ignore: avoid_redundant_argument_values, clears preview
-        lastMessageContent: null,
-        // ignore: avoid_redundant_argument_values, clears preview
-        lastMessageTimestamp: null,
-        // ignore: avoid_redundant_argument_values, clears preview
-        lastMessageSenderPubkey: null,
-        subject: subject,
-        // Preview-only refresh — preserve the current read state explicitly.
-        isRead: conversation.isRead,
-        currentUserHasSent: conversation.currentUserHasSent,
-        ownerPubkey: conversation.ownerPubkey,
-        dmProtocol: conversation.dmProtocol,
-        forceUpdateLastMessage: true,
+  Future<void> _refreshConversationPreview(String conversationId) {
+    final owner = _ownerPubkey;
+    // Keep reads and the title write together so a newly received rename
+    // cannot be overwritten by a refresh computed from an older snapshot.
+    return _conversationsDao.runInTransaction(() async {
+      final remaining = await _directMessagesDao.getMessagesForConversation(
+        conversationId,
+        limit: 1,
+        ownerPubkey: owner,
       );
-    } else {
-      final latest = remaining.first;
-      final previewContent = latest.messageKind == EventKind.fileMessage
-          ? _filePreviewToken(latest.fileType)
-          : latest.content;
 
-      // Force the update: after a deletion the replacement message is the
-      // newest *remaining* one, but its timestamp may be older than the
-      // deleted message that was previously shown.
+      final conversation = await _conversationsDao.getConversation(
+        conversationId,
+        ownerPubkey: owner,
+      );
+      if (conversation == null) return;
+      // The deleted message may have been the rename that named the room. With
+      // no name left this is null, and the upsert keeps the stored one.
+      final subject = conversation.isGroup
+          ? await _directMessagesDao.newestSubject(
+              conversationId: conversationId,
+              ownerPubkey: conversation.ownerPubkey,
+            )
+          : null;
+
+      final latest = remaining.firstOrNull;
+      final previewContent = latest?.messageKind == EventKind.fileMessage
+          ? _filePreviewToken(latest?.fileType)
+          : latest?.content;
+      // Force the preview update because the newest remaining message can
+      // be older than the deleted one, and the preview may now be empty.
       await _conversationsDao.upsertConversation(
         id: conversationId,
         participantPubkeys: conversation.participantPubkeys,
         isGroup: conversation.isGroup,
         createdAt: conversation.createdAt,
-        lastMessageId: latest.id,
+        lastMessageId: latest?.id,
         lastMessageContent: previewContent,
-        lastMessageTimestamp: latest.createdAt,
-        lastMessageSenderPubkey: latest.senderPubkey,
+        lastMessageTimestamp: latest?.createdAt,
+        lastMessageSenderPubkey: latest?.senderPubkey,
         subject: subject,
-        // Preview-only refresh — preserve the current read state explicitly.
         isRead: conversation.isRead,
         currentUserHasSent: conversation.currentUserHasSent,
         ownerPubkey: conversation.ownerPubkey,
         dmProtocol: conversation.dmProtocol,
         forceUpdateLastMessage: true,
       );
-    }
+    });
   }
 
   // -------------------------------------------------------------------------

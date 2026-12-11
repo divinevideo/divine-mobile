@@ -1110,10 +1110,10 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
   ///
   /// NIP-17: the newest `subject` in a room is the room's name. Messages
   /// arrive out of order, so the newest by `created_at` decides, not the one
-  /// stored last. Deleted messages do not count, nor does a subject that is
-  /// only whitespace, as rows stored before subjects were trimmed can hold; a
-  /// tie on `created_at` goes to the larger id, so the pick does not depend on
-  /// the order rows were stored.
+  /// stored last. A name is eligible while its message is visible in the
+  /// thread, including during the sender's unconfirmed retraction. Legacy
+  /// whitespace-only subjects do not count. Ties on `created_at` go to the
+  /// larger id.
   Future<String?> newestSubject({
     required String conversationId,
     required String ownerPubkey,
@@ -1122,7 +1122,7 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
       ..where(
         directMessages.conversationId.equals(conversationId) &
             directMessages.ownerPubkey.equals(ownerPubkey) &
-            directMessages.isDeleted.equals(false) &
+            _visibleInThread(directMessages, ownerPubkey) &
             // SQLite's one-argument TRIM strips spaces only.
             FunctionCallExpression<String>('TRIM', [
               directMessages.subject,

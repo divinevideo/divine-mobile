@@ -67,6 +67,7 @@ void main() {
 
     /// While set, relays refuse every wrap sent to a member.
     late bool failPublishes;
+    Completer<void>? publishGate;
 
     setUp(() async {
       db = AppDatabase.test(NativeDatabase.memory());
@@ -76,6 +77,7 @@ void main() {
       relay = StreamController<Event>();
       published = [];
       failPublishes = false;
+      publishGate = null;
 
       when(() => nostrClient.connectedRelayCount).thenReturn(1);
       when(() => nostrClient.configuredRelayCount).thenReturn(1);
@@ -120,6 +122,7 @@ void main() {
       ).thenAnswer((invocation) async {
         final event = invocation.positionalArguments.first as Event;
         published.add(event);
+        await publishGate?.future;
         return PublishOutcome(
           eventId: event.id,
           acceptedBy: failPublishes ? const [] : const [_pool],
@@ -359,6 +362,37 @@ void main() {
 
         expect(await roomName(), equals('Pier crew'));
       });
+    });
+
+    test('keeps a pending rename and retitles after its confirmed deletion '
+        'without replacing a newer preview', () async {
+      await deliver(
+        roomMessage(author: _alice, content: '', subject: 'Old name'),
+        authorSecret: _aliceSecret,
+      );
+      final rename = roomMessage(
+        author: _owner,
+        content: '',
+        subject: 'Pier crew',
+        createdAt: _sentAt + 30,
+      );
+      await deliver(rename, authorSecret: _ownerSecret);
+      final latest = roomMessage(author: _bob, createdAt: _sentAt + 60);
+      await deliver(latest, authorSecret: _bobSecret);
+
+      final gate = publishGate = Completer<void>();
+      try {
+        await repository.deleteMessageForEveryone(rename.id);
+        expect(await roomName(), equals('Pier crew'));
+      } finally {
+        gate.complete();
+      }
+
+      final updated = await conversationsDao
+          .watchConversation(_roomId, ownerPubkey: _owner)
+          .firstWhere((row) => row?.subject == 'Old name')
+          .timeout(_settleTimeout);
+      expect(updated?.lastMessageId, equals(latest.id));
     });
 
     group('renameGroup', () {

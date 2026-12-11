@@ -417,6 +417,18 @@ END
         .getSingleOrNull();
   }
 
+  /// Refreshes the stored group name without changing the inbox preview.
+  Future<void> updateSubject({
+    required String id,
+    required String ownerPubkey,
+    required String subject,
+  }) async {
+    await (update(conversations)..where(
+          (t) => t.id.equals(id) & t.ownerPubkey.equals(ownerPubkey),
+        ))
+        .write(ConversationsCompanion(subject: Value(subject)));
+  }
+
   /// Watch a single conversation by ID.
   Stream<ConversationRow?> watchConversation(String id, {String? ownerPubkey}) {
     return (select(conversations)..where(
