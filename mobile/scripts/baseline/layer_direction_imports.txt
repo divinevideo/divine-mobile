@@ -10,7 +10,6 @@ lib/providers/route_feed_providers.dart # reads pageContextProvider (route parse
 lib/providers/storage_providers.dart # uses VineCachedImage cache manager; belongs in a media package
 lib/providers/swap_account.dart # rebuilds the router on account swap; needs a router-layer home
 lib/providers/video_publish_provider.dart # navigates after publish; needs a navigation port
-lib/router/providers/redirect_provider.dart # ExploreScreen.pathForTab carries tab-slug grammar, not just a location
 lib/services/age_verification_service.dart # shows a dialog; belongs behind a UI callback
 lib/services/back_button_handler.dart # inspects the route stack; belongs in the router layer
 lib/services/email_verification_listener.dart # navigates via goRouterProvider; belongs in the router layer
