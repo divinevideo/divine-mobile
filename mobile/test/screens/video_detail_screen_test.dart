@@ -1054,27 +1054,111 @@ void main() {
         variant: applePlatforms,
       );
 
+      void expectWebsiteNotice(WidgetTester tester) {
+        expect(find.text(l10n.videoErrorAgeRestricted), findsOneWidget);
+        expect(
+          find.text(l10n.videoErrorAgeRestrictedWebOnlyBody),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.videoErrorVerifyAgeButton), findsNothing);
+        expectNoOverride();
+        expect(
+          find.bySemanticsLabel(l10n.videoDetailCloseSemanticLabel),
+          findsOneWidget,
+        );
+      }
+
+      for (final (name, video, hostingHides) in [
+        (
+          'a nudity label',
+          () => labeledVideo(contentWarningLabels: const ['nudity']),
+          false,
+        ),
+        (
+          'a sexual label from the server',
+          () => labeledVideo(moderationLabels: const ['sexual']),
+          false,
+        ),
+        (
+          'an #nsfw hashtag',
+          () => labeledVideo().copyWith(hashtags: const ['nsfw']),
+          false,
+        ),
+        (
+          'an #adult hashtag',
+          () => labeledVideo().copyWith(hashtags: const ['Adult']),
+          false,
+        ),
+        (
+          'a label that names no category',
+          () => labeledVideo(contentWarningLabels: const ['unlisted words']),
+          false,
+        ),
+        (
+          'a nudity label on a video another choice hides too',
+          () => labeledVideo(
+            contentWarningLabels: const ['alcohol', 'nudity'],
+            videoUrl: 'https://separately-robust-roughy.edgecompute.app/a',
+          ),
+          true,
+        ),
+      ]) {
+        testWidgets(
+          'on Apple platforms a verified adult who hides adult content is '
+          'pointed to the website for $name',
+          (tester) async {
+            await tester.runAsync(() async {
+              final viewer = await setUpSyncedViewer();
+              await viewer.receive({
+                'adult_content_verified': true,
+                'content_filter/nudity': 'hide',
+                'content_filter/alcohol': 'hide',
+              });
+            });
+
+            await openHidden(tester, video(), hostingHides: hostingHides);
+
+            expectWebsiteNotice(tester);
+
+            // The cubit refuses too, not just the missing button.
+            tester
+                .element(find.text(l10n.videoErrorAgeRestricted))
+                .read<VideoDetailCubit>()
+                .showHiddenVideoAnyway();
+            await tester.pump();
+
+            expectWebsiteNotice(tester);
+            expect(
+              find.byKey(const Key('video-feed-placeholder')),
+              findsNothing,
+            );
+          },
+          variant: applePlatforms,
+        );
+      }
+
       testWidgets(
-        'on Apple platforms an adult verified on the website can show what '
-        'they hide',
+        'on Apple platforms a verified adult can still show a video another '
+        'category hides',
         (tester) async {
           await tester.runAsync(() async {
             final viewer = await setUpSyncedViewer();
             await viewer.receive({
               'adult_content_verified': true,
-              'content_filter/nudity': 'hide',
+              'content_filter/alcohol': 'hide',
             });
           });
 
           await openHidden(
             tester,
-            labeledVideo(contentWarningLabels: const ['nudity']),
+            labeledVideo(contentWarningLabels: const ['alcohol']),
           );
 
           expect(
             find.text(l10n.videoDetailHiddenByContentFilterBody),
             findsOneWidget,
           );
+          expect(find.text(l10n.videoDetailHiddenOpenSettings), findsOneWidget);
           await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
           await tester.pump();
 

@@ -2,6 +2,7 @@ import 'package:models/models.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 
 /// Content-warning labels separated by who applied them.
 typedef EffectiveContentLabelSources = ({
@@ -25,6 +26,10 @@ enum ContentFilterHideReason {
 
   /// A preference the viewer chose hides it.
   viewerPreference,
+
+  /// A preference the viewer chose hides an adult category, which this
+  /// storefront manages on the website only.
+  adultPreferenceOnWebsite,
 
   /// The age gate hides it until the viewer confirms they are an adult.
   ageVerificationRequired,
@@ -52,6 +57,11 @@ ContentFilterHideReason _hideReasonFor(
     if (!age.isAdultContentVerified) {
       return ContentFilterHideReason.ageVerificationRequired;
     }
+  }
+  // The label that hides the video is already resolved from hashtags and
+  // unrecognized values, so this agrees with the NSFW badge.
+  if (usesWebOnlyNsfwControls && isNsfwContentLabel(label.value)) {
+    return ContentFilterHideReason.adultPreferenceOnWebsite;
   }
   return ContentFilterHideReason.viewerPreference;
 }

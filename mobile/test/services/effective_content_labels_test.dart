@@ -5,8 +5,10 @@ import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/effective_content_labels.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/synced_viewer.dart';
 import '../helpers/test_pubkeys.dart';
 
 /// Fake exposing only the four lookup getters that
@@ -598,6 +600,115 @@ void main() {
           ContentFilterHideReason.ageVerificationRequired,
         );
       }
+    });
+
+    group('where the website manages adult content settings', () {
+      setUp(() {
+        debugUsesWebOnlyNsfwControlsOverride = true;
+        addTearDown(() => debugUsesWebOnlyNsfwControlsOverride = null);
+      });
+
+      Future<ContentFilterService> syncedFilters({
+        bool verified = true,
+        bool protectedMinor = false,
+        Map<String, String> choices = const {},
+      }) async {
+        final viewer = await createSyncedViewer(
+          pubkey: syntheticTestPubkey,
+          protectedMinor: protectedMinor,
+        );
+        await viewer.receive({
+          'adult_content_verified': verified,
+          for (final MapEntry(:key, :value) in choices.entries)
+            'content_filter/$key': value,
+        });
+        return viewer.filters;
+      }
+
+      for (final (name, creator, trusted, moderation) in const [
+        ('a creator', ['nudity'], <String>[], <String>[]),
+        ('a trusted', <String>[], ['sexual'], <String>[]),
+        ('a server', <String>[], <String>[], ['nudity']),
+        ('an unrecognized', ['flashing images'], <String>[], <String>[]),
+      ]) {
+        test('names the website for $name label in an adult category the '
+            'viewer hides', () async {
+          final filters = await syncedFilters();
+
+          expect(
+            reasonFor(
+              filters,
+              creator: creator,
+              trusted: trusted,
+              moderation: moderation,
+            ),
+            ContentFilterHideReason.adultPreferenceOnWebsite,
+          );
+        });
+      }
+
+      test('lets an adult category outrank another choice', () async {
+        final filters = await syncedFilters(
+          choices: {'flashing-lights': 'hide'},
+        );
+
+        for (final creator in [
+          ['flashing-lights', 'nudity'],
+          ['nudity', 'flashing-lights'],
+        ]) {
+          expect(
+            reasonFor(filters, creator: creator),
+            ContentFilterHideReason.adultPreferenceOnWebsite,
+          );
+        }
+      });
+
+      test("keeps a category outside adult content the viewer's own "
+          'choice', () async {
+        final filters = await syncedFilters(
+          choices: {
+            'flashing-lights': 'hide',
+            'alcohol': 'hide',
+            'nudity': 'show',
+          },
+        );
+
+        for (final creator in [
+          ['flashing-lights'],
+          ['alcohol'],
+          ['drugs'],
+          // Shown, so it is not what hides the video.
+          ['nudity', 'alcohol'],
+        ]) {
+          expect(
+            reasonFor(filters, creator: creator),
+            ContentFilterHideReason.viewerPreference,
+          );
+        }
+      });
+
+      test('does not outrank the age gate or an always-filtered '
+          'label', () async {
+        final unverified = await syncedFilters(verified: false);
+        expect(
+          reasonFor(unverified, creator: ['nudity']),
+          ContentFilterHideReason.ageVerificationRequired,
+        );
+        final minor = await syncedFilters(protectedMinor: true);
+        expect(
+          reasonFor(minor, creator: ['nudity']),
+          ContentFilterHideReason.protectedMinor,
+        );
+        final adult = await syncedFilters();
+        expect(
+          reasonFor(adult, creator: ['nudity'], trusted: ['violence']),
+          ContentFilterHideReason.alwaysFiltered,
+        );
+        expect(
+          reasonFor(adult, moderation: ['porn']),
+          ContentFilterHideReason.alwaysFiltered,
+        );
+      });
     });
 
     test("allows an override only for none and the viewer's own choice", () {

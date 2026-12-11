@@ -14,6 +14,10 @@ enum HiddenVideoReason {
   verifiedOnly,
   otherContentFilter,
 
+  /// The viewer's own choice about adult content, where the storefront keeps
+  /// that setting on the website.
+  adultPreferenceOnWebsite,
+
   /// The age gate, for a viewer who has not confirmed they are an adult.
   ageVerificationRequired,
 
@@ -26,7 +30,10 @@ enum HiddenVideoReason {
   /// Whether the viewer chose the filter and may override it for one video.
   bool get allowsOverride => switch (this) {
     divineHostedOnly || verifiedOnly || otherContentFilter => true,
-    ageVerificationRequired || protectedMinor || alwaysFiltered => false,
+    adultPreferenceOnWebsite ||
+    ageVerificationRequired ||
+    protectedMinor ||
+    alwaysFiltered => false,
   };
 }
 
@@ -54,6 +61,8 @@ final hiddenVideoReasonProvider =
             return HiddenVideoReason.protectedMinor;
           case ContentFilterHideReason.ageVerificationRequired:
             return HiddenVideoReason.ageVerificationRequired;
+          case ContentFilterHideReason.adultPreferenceOnWebsite:
+            return HiddenVideoReason.adultPreferenceOnWebsite;
           case ContentFilterHideReason.viewerPreference:
           case ContentFilterHideReason.none:
             break;

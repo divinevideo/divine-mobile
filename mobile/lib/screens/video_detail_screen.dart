@@ -404,9 +404,10 @@ class _BlockedAuthorScreen extends StatelessWidget {
 
 /// Explains that a content filter, not a missing video, is why nothing
 /// played. For a filter the viewer chose, offers both ways out: change the
-/// setting, or override it for this one video. The age gate offers age
-/// verification instead, or names the website where the storefront keeps that
-/// setting there. A protected minor or a category Divine always filters gets
+/// setting, or override it for this one video. Where the storefront keeps
+/// adult content settings on the website, a choice about adult content names
+/// the website instead. So does the age gate there; elsewhere it offers age
+/// verification. A protected minor or a category Divine always filters gets
 /// no way past.
 class _HiddenBySettingsScreen extends StatelessWidget {
   const _HiddenBySettingsScreen({
@@ -438,6 +439,7 @@ class _HiddenBySettingsScreen extends StatelessWidget {
     return TvStaticMessageScreen(
       sticker: .alert,
       title: switch (reason) {
+        HiddenVideoReason.adultPreferenceOnWebsite ||
         HiddenVideoReason.ageVerificationRequired ||
         HiddenVideoReason.protectedMinor => l10n.videoErrorAgeRestricted,
         HiddenVideoReason.alwaysFiltered => l10n.videoErrorContentRestricted,
@@ -454,6 +456,8 @@ class _HiddenBySettingsScreen extends StatelessWidget {
           usesWebOnlyNsfwControls
               ? l10n.videoErrorAgeRestrictedWebOnlyBody
               : l10n.videoErrorVerifyAgeBody,
+        HiddenVideoReason.adultPreferenceOnWebsite =>
+          l10n.videoErrorAgeRestrictedWebOnlyBody,
         HiddenVideoReason.protectedMinor => l10n.videoErrorAdultContentLocked,
         HiddenVideoReason.alwaysFiltered => l10n.videoErrorUnavailableBody,
       },
