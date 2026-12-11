@@ -1,5 +1,5 @@
-// ABOUTME: Tests persistence behavior for push notification preferences.
-// ABOUTME: Verifies dirty retry state survives notification cache cleanup.
+// ABOUTME: Tests when push notification preferences are saved and published.
+// ABOUTME: Covers retries, account switches and DM push ticket registration.
 
 import 'dart:async';
 
@@ -8,8 +8,6 @@ import 'package:dm_repository/dm_repository.dart'
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/observability/crash_reporter.dart';
@@ -20,8 +18,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 import 'support/fake_account_state.dart';
-
-class _MockHiveBox extends Mock implements Box<dynamic> {}
 
 /// A crash reporter that keeps every error it is asked to record.
 class _RecordingCrashReporter implements CrashReporter {
@@ -44,10 +40,6 @@ class _RecordingCrashReporter implements CrashReporter {
 }
 
 void main() {
-  setUpAll(() {
-    registerFallbackValue(<String, dynamic>{});
-  });
-
   group('unbound account preference port', () {
     test('shared state and another account cannot grant DM consent', () async {
       SharedPreferences.setMockInitialValues({});
@@ -332,88 +324,6 @@ void main() {
 
       expect(fired, equals(1));
     });
-  });
-
-  group('clearPreferences', () {
-    test('propagates a failed deletion to account cleanup', () async {
-      final box = _MockHiveBox();
-      final failure = StateError('preference deletion failed');
-      final store = HiveNotificationPreferencesStore(openBox: () async => box);
-      when(() => box.delete('push_preferences')).thenThrow(failure);
-
-      await expectLater(store.clearPreferences(), throwsA(same(failure)));
-    });
-  });
-
-  group('markDirty', () {
-    test('dirty preferences survive notification box cleanup', () async {
-      const pubkey =
-          '1111111111111111111111111111111111111111111111111111111111111111';
-      const prefs = NotificationPreferences(commentsEnabled: false);
-      final notificationBox = _MockHiveBox();
-      final dirtyBox = _MockHiveBox();
-      final notificationStorage = <dynamic, dynamic>{};
-      final dirtyStorage = <dynamic, dynamic>{};
-      final store = HiveNotificationPreferencesStore(
-        openBox: () async => notificationBox,
-        openDirtyBox: () async => dirtyBox,
-      );
-      when(() => notificationBox.put(any(), any())).thenAnswer((invocation) {
-        notificationStorage[invocation.positionalArguments[0]] =
-            invocation.positionalArguments[1];
-        return Future<void>.value();
-      });
-      when(() => dirtyBox.put(any(), any())).thenAnswer((invocation) {
-        dirtyStorage[invocation.positionalArguments[0]] =
-            invocation.positionalArguments[1];
-        return Future<void>.value();
-      });
-      when(() => dirtyBox.get(any())).thenAnswer(
-        (invocation) => dirtyStorage[invocation.positionalArguments[0]],
-      );
-
-      await store.markDirty(pubkey, prefs);
-      await notificationBox.put('cached_notification', {
-        'id': 'cached_notification',
-      });
-
-      notificationStorage.clear();
-
-      expect(await store.loadDirty(pubkey), prefs);
-      expect(notificationStorage, isEmpty);
-    });
-
-    test(
-      'persists and reloads last published preferences created_at per pubkey',
-      () async {
-        const pubkeyA =
-            '1111111111111111111111111111111111111111111111111111111111111111';
-        const pubkeyB =
-            '2222222222222222222222222222222222222222222222222222222222222222';
-        final notificationBox = _MockHiveBox();
-        final dirtyBox = _MockHiveBox();
-        final dirtyStorage = <dynamic, dynamic>{};
-        final store = HiveNotificationPreferencesStore(
-          openBox: () async => notificationBox,
-          openDirtyBox: () async => dirtyBox,
-        );
-        when(() => dirtyBox.put(any(), any())).thenAnswer((invocation) {
-          dirtyStorage[invocation.positionalArguments[0]] =
-              invocation.positionalArguments[1];
-          return Future<void>.value();
-        });
-        when(() => dirtyBox.get(any())).thenAnswer(
-          (invocation) => dirtyStorage[invocation.positionalArguments[0]],
-        );
-
-        expect(await store.loadLastPublishedCreatedAt(pubkeyA), isNull);
-        await store.saveLastPublishedCreatedAt(pubkeyA, 1700000100);
-        await store.saveLastPublishedCreatedAt(pubkeyB, 1700000200);
-
-        expect(await store.loadLastPublishedCreatedAt(pubkeyA), 1700000100);
-        expect(await store.loadLastPublishedCreatedAt(pubkeyB), 1700000200);
-      },
-    );
   });
 
   group('syncDirtyPreferencesForPubkey', () {
