@@ -2052,6 +2052,32 @@ void main() {
           expect(player, findsOneWidget);
         });
 
+        testWidgets('forgets the label once the video '
+            'plays', (tester) async {
+          final viewer = await setUpViewer();
+          await open(
+            tester,
+            viewer.filters,
+            lookups: [VideoRouteFound(video())],
+          );
+          arrive('alcohol');
+          await tester.pump();
+          await tester.pump();
+          expect(ageNotice, findsOneWidget);
+          expect(await viewer.age.setAdultContentVerified(true), isTrue);
+          reportVerificationChange(tester);
+          await tester.pump();
+          expect(player, findsOneWidget);
+
+          // The labeler withdraws the label, so nothing is left to hide.
+          await loseLabels(tester);
+          expect(await viewer.age.setAdultContentVerified(false), isTrue);
+          reportVerificationChange(tester);
+          await tester.pump();
+
+          expect(player, findsOneWidget);
+        });
+
         testWidgets('keeps playing a video the viewer chose to '
             'see', (tester) async {
           final viewer = await setUpViewer(verifiedAdult: true);
