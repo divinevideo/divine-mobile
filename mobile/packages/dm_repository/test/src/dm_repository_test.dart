@@ -374,6 +374,16 @@ void _stubBuildDeletionRumor(_MockNIP17MessageService service) {
   );
 }
 
+/// No stored message names the room, so a preview refresh keeps its name.
+void _stubNoNewestSubject(_MockDirectMessagesDao dao) {
+  when(
+    () => dao.newestSubject(
+      conversationId: any(named: 'conversationId'),
+      ownerPubkey: any(named: 'ownerPubkey'),
+    ),
+  ).thenAnswer((_) async => null);
+}
+
 class _MockDirectMessagesDao extends Mock implements DirectMessagesDao {}
 
 class _MockConversationsDao extends Mock implements ConversationsDao {}
@@ -20988,7 +20998,10 @@ void main() {
     // -----------------------------------------------------------------
 
     group('deleteMessageForEveryone', () {
-      setUp(() => _stubBuildDeletionRumor(mockMessageService));
+      setUp(() {
+        _stubBuildDeletionRumor(mockMessageService);
+        _stubNoNewestSubject(mockDirectMessagesDao);
+      });
 
       final conversationId = DmRepository.computeConversationId(
         [_validPubkeyA, _validPubkeyB],
@@ -21830,7 +21843,10 @@ void main() {
     });
 
     group('retryMessageDeletion', () {
-      setUp(() => _stubBuildDeletionRumor(mockMessageService));
+      setUp(() {
+        _stubBuildDeletionRumor(mockMessageService);
+        _stubNoNewestSubject(mockDirectMessagesDao);
+      });
 
       final conversationId = DmRepository.computeConversationId(
         [_validPubkeyA, _validPubkeyB],
@@ -26671,7 +26687,10 @@ void main() {
     });
 
     group('_refreshConversationPreview', () {
-      setUp(() => _stubBuildDeletionRumor(mockMessageService));
+      setUp(() {
+        _stubBuildDeletionRumor(mockMessageService);
+        _stubNoNewestSubject(mockDirectMessagesDao);
+      });
 
       final participants = [_validPubkeyA, _validPubkeyB]..sort();
       final convId = DmRepository.computeConversationId(participants);

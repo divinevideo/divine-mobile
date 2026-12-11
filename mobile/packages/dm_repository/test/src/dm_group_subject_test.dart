@@ -287,6 +287,38 @@ void main() {
         expect(row?.lastMessageSenderPubkey, equals(_bob));
         expect(row?.lastMessageSubject, isNull);
       });
+
+      test('falls back to the earlier name when the newer rename is '
+          'deleted', () async {
+        await deliver(
+          roomMessage(author: _alice, content: '', subject: 'Pier crew'),
+          authorSecret: _aliceSecret,
+        );
+        final renamedAgain = roomMessage(
+          author: _alice,
+          content: '',
+          subject: 'Night owls',
+          createdAt: _sentAt + 60,
+        );
+        await deliver(renamedAgain, authorSecret: _aliceSecret);
+        expect(await roomName(), equals('Night owls'));
+
+        await deliver(
+          Event(
+            _alice,
+            EventKind.eventDeletion,
+            [
+              ['e', renamedAgain.id],
+              ['k', '${EventKind.privateDirectMessage}'],
+            ],
+            '',
+            createdAt: _sentAt + 120,
+          ),
+          authorSecret: _aliceSecret,
+        );
+
+        expect(await roomName(), equals('Pier crew'));
+      });
     });
 
     group('renameGroup', () {

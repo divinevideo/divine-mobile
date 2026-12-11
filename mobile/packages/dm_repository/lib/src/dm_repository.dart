@@ -13101,8 +13101,9 @@ class DmRepository {
     }
   }
 
-  /// Refreshes the denormalized preview columns of [conversationId] from its
-  /// actual messages (called after a deletion and after a duplicate merge).
+  /// Refreshes the denormalized preview columns of [conversationId], and its
+  /// name, from its actual messages (called after a deletion and after a
+  /// duplicate merge).
   ///
   /// The preview becomes the newest message still shown in the thread. The
   /// sender's own retraction stays there until it is confirmed, so a delete
@@ -13128,6 +13129,12 @@ class DmRepository {
       ownerPubkey: _ownerPubkey,
     );
     if (conversation == null) return;
+    // The deleted message may have been the rename that named the room. With
+    // no name left this is null, and the upsert keeps the stored one.
+    final subject = await _directMessagesDao.newestSubject(
+      conversationId: conversationId,
+      ownerPubkey: conversation.ownerPubkey,
+    );
 
     if (remaining.isEmpty) {
       // All messages deleted — clear the preview. Force the update so the
@@ -13145,6 +13152,7 @@ class DmRepository {
         lastMessageTimestamp: null,
         // ignore: avoid_redundant_argument_values, clears preview
         lastMessageSenderPubkey: null,
+        subject: subject,
         // Preview-only refresh — preserve the current read state explicitly.
         isRead: conversation.isRead,
         currentUserHasSent: conversation.currentUserHasSent,
@@ -13170,6 +13178,7 @@ class DmRepository {
         lastMessageContent: previewContent,
         lastMessageTimestamp: latest.createdAt,
         lastMessageSenderPubkey: latest.senderPubkey,
+        subject: subject,
         // Preview-only refresh — preserve the current read state explicitly.
         isRead: conversation.isRead,
         currentUserHasSent: conversation.currentUserHasSent,
