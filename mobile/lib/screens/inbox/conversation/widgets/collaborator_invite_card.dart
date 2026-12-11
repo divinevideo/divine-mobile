@@ -183,12 +183,8 @@ class _CardChrome extends ConsumerWidget {
     // yields a fresh instance when filter/aspect/host preferences change.
     final videosRepository = ref.watch(videosRepositoryProvider);
 
-    // The route lookup keeps a hidden account's video so its detail screen
-    // can offer an unblock; this card has no such screen. Checked on the
-    // invite's creator rather than the resolved video, so the thumbnail and
-    // title the invite carries stay hidden too, while loading and after.
-    // Lowercased as that lookup does it, since the filter matches exactly.
-    // Watched, so a block or mute updates the card in place.
+    // The lookup returns hidden accounts' videos on purpose, so check the
+    // invite's creator here. Lowercased because the filter matches exactly.
     final isCreatorHidden = ref.watch(hiddenAuthorFilterProvider)(
       invite.creatorPubkey.toLowerCase(),
     );
@@ -278,7 +274,7 @@ class _InviteVideoContent extends StatelessWidget {
                 title: context.l10n.notificationsVideoUnavailable,
                 previewTitle: previewTitle,
                 isLoading: false,
-                showPlayBadge: false,
+                isUnavailable: true,
               )
             else
               _InvitePreviewSurface(
@@ -500,14 +496,14 @@ class _InviteThumbnailPreview extends StatelessWidget {
     required this.title,
     required this.previewTitle,
     required this.isLoading,
-    this.showPlayBadge = true,
+    this.isUnavailable = false,
   });
 
   final String? thumbnailUrl;
   final String title;
   final String previewTitle;
   final bool isLoading;
-  final bool showPlayBadge;
+  final bool isUnavailable;
 
   @override
   Widget build(BuildContext context) {
@@ -549,7 +545,7 @@ class _InviteThumbnailPreview extends StatelessWidget {
             ),
           _InvitePreviewOverlay(
             showLoading: isLoading,
-            showPlayBadge: showPlayBadge,
+            isUnavailable: isUnavailable,
             title: title,
             previewTitle: previewTitle,
           ),
@@ -562,15 +558,15 @@ class _InviteThumbnailPreview extends StatelessWidget {
 class _InvitePreviewOverlay extends StatelessWidget {
   const _InvitePreviewOverlay({
     required this.showLoading,
-    required this.showPlayBadge,
+    required this.isUnavailable,
     required this.title,
     required this.previewTitle,
   });
 
   final bool showLoading;
 
-  /// False when there is no video to play.
-  final bool showPlayBadge;
+  /// Whether there is no video to play or co-post.
+  final bool isUnavailable;
   final String title;
   final String previewTitle;
 
@@ -600,9 +596,9 @@ class _InvitePreviewOverlay extends StatelessWidget {
                     color: VineTheme.primary,
                   ),
                 )
-              : showPlayBadge
-              ? const _InvitePlayBadge()
-              : null,
+              : isUnavailable
+              ? null
+              : const _InvitePlayBadge(),
         ),
         PositionedDirectional(
           start: 12,
@@ -611,7 +607,9 @@ class _InvitePreviewOverlay extends StatelessWidget {
           child: _InviteCopy(
             previewTitle: previewTitle,
             title: title,
-            consequence: context.l10n.inboxCollabInviteTimelineConsequence,
+            consequence: isUnavailable
+                ? null
+                : context.l10n.inboxCollabInviteTimelineConsequence,
           ),
         ),
       ],
@@ -689,7 +687,9 @@ class _InviteCopy extends StatelessWidget {
 
   final String previewTitle;
   final String title;
-  final String consequence;
+
+  /// What co-posting does, or null when the invite can't be co-posted.
+  final String? consequence;
 
   @override
   Widget build(BuildContext context) {
@@ -710,11 +710,13 @@ class _InviteCopy extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: 4),
-        Text(
-          consequence,
-          style: VineTheme.bodySmallFont(color: VineTheme.onSurfaceMuted),
-        ),
+        if (consequence case final consequence?) ...[
+          const SizedBox(height: 4),
+          Text(
+            consequence,
+            style: VineTheme.bodySmallFont(color: VineTheme.onSurfaceMuted),
+          ),
+        ],
       ],
     );
   }

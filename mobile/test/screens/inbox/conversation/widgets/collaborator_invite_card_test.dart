@@ -229,6 +229,9 @@ void main() {
       final thumbnail = find.byKey(
         const ValueKey('collaborator_invite_thumbnail'),
       );
+      final coPostExplanation = find.text(
+        l10n.inboxCollabInviteTimelineConsequence,
+      );
       final playBadge = find.byWidgetPredicate(
         (widget) =>
             widget is DivineIcon && widget.icon == DivineIconName.playFill,
@@ -354,6 +357,7 @@ void main() {
 
         expect(inlinePlayer, findsOneWidget);
         expect(find.text(title), findsOneWidget);
+        expect(coPostExplanation, findsOneWidget);
       });
 
       testWidgets('shows the video as unavailable', (tester) async {
@@ -365,6 +369,7 @@ void main() {
         expect(inlinePlayer, findsNothing);
         expect(thumbnail, findsNothing);
         expect(playBadge, findsNothing);
+        expect(coPostExplanation, findsNothing);
         expect(find.text(title), findsNothing);
         expect(find.text(l10n.notificationsVideoUnavailable), findsOneWidget);
       });
@@ -412,6 +417,7 @@ void main() {
           await pumpCard(tester, container, invite());
           expect(thumbnail, findsOneWidget);
           expect(find.text(title), findsOneWidget);
+          expect(coPostExplanation, findsOneWidget);
 
           container.read(_hiddenAccountsProvider.notifier).hide(creator);
           await tester.pump();
@@ -424,6 +430,32 @@ void main() {
           );
         });
       }
+
+      testWidgets('keeps its text inside the card on a small screen with '
+          'large text', (tester) async {
+        await tester.binding.setSurfaceSize(const Size(375, 667));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final container = containerWithVideoOnRelay();
+        container.read(_hiddenAccountsProvider.notifier).hide(creator);
+
+        await pumpCard(
+          tester,
+          container,
+          invite(),
+          textScaler: const TextScaler.linear(3),
+        );
+
+        final preview = tester.getRect(
+          find.byKey(const ValueKey('collaborator_invite_video_placeholder')),
+        );
+        for (final text in [
+          l10n.inboxCollabInvitePreviewTitle,
+          l10n.notificationsVideoUnavailable,
+        ]) {
+          final line = tester.getRect(find.text(text));
+          expect(preview.expandToInclude(line), preview, reason: text);
+        }
+      });
 
       testWidgets('drops the video once its account is hidden', (
         tester,

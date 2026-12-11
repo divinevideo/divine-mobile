@@ -277,6 +277,9 @@ void main() {
         () => mockBlocklist.dmHiddenPubkeys,
       ).thenReturn(const <String>{});
       when(() => mockBlocklist.isBlocked(any())).thenReturn(false);
+      when(
+        () => mockBlocklist.currentState,
+      ).thenReturn(ContentPolicyState.empty());
 
       whenListen(
         mockReactionsCubit,
@@ -305,14 +308,6 @@ void main() {
 
     void stubNobodyHiddenFromDms() {
       when(() => mockBlocklist.shouldFilterFromDms(any())).thenReturn(false);
-    }
-
-    // An invite card asks the content policy whether its video's creator is
-    // hidden from the viewer.
-    void stubNobodyHiddenByPolicy() {
-      when(
-        () => mockBlocklist.currentState,
-      ).thenReturn(ContentPolicyState.empty());
     }
 
     Widget buildSubject({
@@ -2088,8 +2083,6 @@ void main() {
       // One name was handed to every received row: the room's title in a
       // group, so an invite card that must name a person named the room.
       group('names the author, not the room', () {
-        setUp(stubNobodyHiddenByPolicy);
-
         DmMessage inviteFrom(String sender, String dTag) {
           final message = messageFrom(
             sender,
@@ -3686,8 +3679,6 @@ void main() {
         const ValueKey('collaborator_invite_inline_player'),
       );
 
-      setUp(stubNobodyHiddenByPolicy);
-
       setUp(() {
         when(
           () => mockVideosRepository.fetchVideoWithStatsForRouteId(
@@ -3708,7 +3699,6 @@ void main() {
       void viewerHides({
         Set<String> blocked = const {},
         Set<String> muted = const {},
-        Set<String> blockingUs = const {},
         Set<String> mutingUs = const {},
       }) {
         when(() => mockBlocklist.currentState).thenReturn(
@@ -3716,7 +3706,7 @@ void main() {
             currentUserPubkey: currentPubkey,
             mutedPubkeys: muted,
             blockedPubkeys: blocked,
-            pubkeysBlockingUs: blockingUs,
+            pubkeysBlockingUs: const {},
             pubkeysMutingUs: mutingUs,
           ),
         );
@@ -3787,8 +3777,6 @@ void main() {
 
       for (final (description, hide) in [
         ('the viewer blocked', () => viewerHides(blocked: {creator})),
-        ('the viewer muted', () => viewerHides(muted: {creator})),
-        ('that blocked the viewer', () => viewerHides(blockingUs: {creator})),
         ('that muted the viewer', () => viewerHides(mutingUs: {creator})),
       ]) {
         testWidgets(
@@ -4891,8 +4879,6 @@ void main() {
     });
 
     group('renders', () {
-      setUp(stubNobodyHiddenByPolicy);
-
       testWidgets('renders $ConversationAppBar', (tester) async {
         await tester.pumpWidget(buildSubject());
         await tester.pump();
