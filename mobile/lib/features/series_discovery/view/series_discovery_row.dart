@@ -12,6 +12,7 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart'
     show ListSkeletonizer;
 import 'package:openvine/widgets/series/series_shelf_card.dart';
+import 'package:openvine/widgets/series/series_tap_target.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/vanished_account_identity.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
@@ -120,8 +121,9 @@ class _SeriesHeader extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         button: true,
-        child: InkWell(
+        child: SeriesTapTarget(
           onTap: onTap,
+          borderRadius: BorderRadius.circular(_coverRadius),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: _sidePadding),
             child: Column(
@@ -313,9 +315,9 @@ class _EpisodeCover extends StatelessWidget {
           : l10n.seriesDiscoveryEpisodeWithTitle(status, episode.title),
       excludeSemantics: true,
       onTap: onTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: SeriesTapTarget(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(_coverRadius),
         child: SizedBox(
           width: width,
           child: Column(

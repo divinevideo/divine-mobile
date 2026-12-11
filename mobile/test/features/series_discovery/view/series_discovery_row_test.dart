@@ -4,6 +4,7 @@
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
@@ -73,6 +74,35 @@ void main() {
           isTrue,
         );
         handle.dispose();
+      });
+    });
+
+    group('keyboard', () {
+      testWidgets('Tab reaches the header, then each episode, and Enter '
+          'opens them', (tester) async {
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTraditional;
+        addTearDown(
+          () => FocusManager.instance.highlightStrategy =
+              FocusHighlightStrategy.automatic,
+        );
+        var openedSeries = 0;
+        final openedEpisodes = <int>[];
+        await tester.pumpWidget(
+          buildRow(
+            onOpenSeries: () => openedSeries++,
+            onOpenEpisode: (episode) => openedEpisodes.add(episode.number),
+          ),
+        );
+
+        for (var stop = 0; stop < 3; stop++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        }
+        await tester.pump();
+
+        expect(openedSeries, 1);
+        expect(openedEpisodes, [1, 2]);
       });
     });
   });
