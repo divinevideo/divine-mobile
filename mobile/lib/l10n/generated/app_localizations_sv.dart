@@ -10149,6 +10149,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectPoliceLights => 'Blåljus';
 
   @override
+  String get videoEditorEffectAurora => 'Norrsken';
+
+  @override
   String get videoEditorEffectSnow => 'Snö';
 
   @override

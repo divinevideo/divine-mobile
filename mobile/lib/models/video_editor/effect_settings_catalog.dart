@@ -20,7 +20,8 @@ abstract final class EffectSettingKeys {
   /// How far a hit spreads: at 1 a ring passes the farthest corner, and a
   /// subwoofer's cone is half the shorter side wide. For the speed lines, how
   /// far in from the edge the longest of them reach, as a share of the way to
-  /// their centre.
+  /// their centre. For the aurora, how far down its front curtain hangs, as a
+  /// share of the height from the top.
   static const reach = 'reach';
 
   /// How hard a hit rattles the picture, how far it punches in and how far
@@ -188,6 +189,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       lightningVideoEffectId => _lightningSettings,
       lensFlareVideoEffectId => _lensFlareSettings,
       policeLightsVideoEffectId => _policeLightsSettings,
+      auroraVideoEffectId => _auroraSettings,
       snowVideoEffectId ||
       confettiVideoEffectId ||
       heartsVideoEffectId ||
@@ -1002,6 +1004,30 @@ const _policeLightsSettings = <EffectSetting>[
     defaultColor: 0xFF1F4FFF,
   ),
   _lightSize,
+];
+
+/// How far the aurora's colours turn from green and violet, how far down its
+/// front curtain hangs (the curtains behind it hang higher), and how fast the
+/// curtains ripple and drift.
+const _auroraSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.hue,
+    label: EffectSettingLabel.hue,
+    group: EffectSettingGroup.look,
+    defaultValue: 0,
+    max: 360,
+    divisions: 72,
+    unit: EffectSliderUnit.degrees,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.reach,
+    label: EffectSettingLabel.reach,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.45,
+    min: 0.2,
+    max: 0.8,
+  ),
+  _lightSpeed,
 ];
 
 /// Every kind of particle: how large, how fast they fall or rise, and how

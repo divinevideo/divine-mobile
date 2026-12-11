@@ -16986,6 +16986,12 @@ abstract class AppLocalizations {
   /// **'Police lights'**
   String get videoEditorEffectPoliceLights;
 
+  /// Name of a video effect: soft curtains of green and violet light, like the northern lights, ripple and drift slowly across the upper part of the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Aurora'**
+  String get videoEditorEffectAurora;
+
   /// Name of a video effect: snowflakes fall over the picture.
   ///
   /// In en, this message translates to:

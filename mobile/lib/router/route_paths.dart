@@ -48,6 +48,7 @@ abstract final class RoutePaths {
   static const dmInboxTabsPrototype = '/developer-options/dm-inbox-tabs';
   static const emailVerification = '/verify-email';
   static const explore = '/explore';
+  static const explorePopular = '$explore/tab/popular';
   static const followersBase = '/followers';
   static const followedHashtags = '/followed-hashtags';
   static const followingBase = '/following';

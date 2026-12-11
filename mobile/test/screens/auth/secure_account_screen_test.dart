@@ -538,7 +538,9 @@ void main() {
             authState: AuthState.authenticated,
             isAnonymous: true,
             currentPublicKeyHex: automaticOwnerPublicKeyHex,
-            currentPath: '/welcome',
+            // Startup usually reads the pending record after the router has
+            // moved a signed-in account off Welcome to the feed.
+            currentPath: '/home/0',
           );
           expect(coldStartLocation, isNotNull);
           expect(coldStartLocation, isNot(contains('test-device-code')));

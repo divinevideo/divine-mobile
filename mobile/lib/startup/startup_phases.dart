@@ -14,6 +14,7 @@ import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/live_account_container.dart';
 import 'package:openvine/providers/native_proofmode_hooks.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/services/c2pa_debris_janitor.dart';
 import 'package:openvine/services/classic_viner_seed_preload_service.dart';
@@ -29,6 +30,7 @@ import 'package:openvine/startup/timed_startup_task.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/library_audio_migration.dart';
 import 'package:openvine/utils/open_vine_image_cache.dart';
+import 'package:openvine/utils/pending_verification_restore_policy.dart';
 import 'package:openvine/utils/startup_timing.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:path_provider/path_provider.dart';
@@ -107,18 +109,28 @@ Future<void> initializeCoreServices(ProviderContainer container) async {
 
 /// Restore the email-verification screen on a plain cold reopen (no deep link).
 ///
-/// Registration persists the deviceCode/verifier/email (24h TTL) but nothing
-/// consults it on a normal startup, so a user who killed the app to read the
-/// 6-digit PIN from their email would otherwise land on Welcome. When the user
-/// has an unexpired pending record belonging to the current startup identity,
-/// route them back to the polling-mode verification screen (PIN field visible)
-/// so they can finish. Verification deep links (token mode) are handled by
-/// [EmailVerificationListener]; this only fires from the Welcome landing and
-/// never overrides a screen a deep link already opened.
+/// When the user has an unexpired pending record belonging to the current
+/// startup identity, route them back to the PIN screen so they can finish.
+/// Verification deep links (token mode) are handled by
+/// [EmailVerificationListener]. This only fires while the router is still on
+/// Welcome or the landing Welcome redirects to, as
+/// [pendingEmailVerificationStartupLocation] checks, and leaves any other
+/// location alone. A signed-in account still on the minor-account review
+/// loading screen is not restored.
 Future<void> restorePendingEmailVerificationOnStartup(
   ProviderContainer container,
 ) async {
   final authService = container.read(authServiceProvider);
+  // An account that can own no pending record never goes back to
+  // verification. Skip the load: on Android it is a delete and five secure
+  // storage reads, and the rest of startup waits for this phase (#11991).
+  if (!mayRestorePendingEmailVerification(
+    authState: authService.authState,
+    isAnonymous: authService.isAnonymous,
+    currentPublicKeyHex: authService.currentPublicKeyHex,
+  )) {
+    return;
+  }
   final pending = await container
       .read(pendingVerificationServiceProvider)
       .load();
@@ -131,7 +143,28 @@ Future<void> restorePendingEmailVerificationOnStartup(
     currentPublicKeyHex: authService.currentPublicKeyHex,
     currentPath: currentPath,
   );
-  if (target == null) return;
+  if (target == null) {
+    if (pending != null) {
+      // Only report known startup destinations, not dynamic deep-link paths.
+      final startupPath =
+          currentPath == RoutePaths.welcome ||
+              isAuthEntryRedirectLanding(currentPath)
+          ? currentPath
+          : 'other';
+      Log.info(
+        'Pending email verification not restored from '
+        '$startupPath: '
+        'authState=${authService.authState.name}, '
+        'anonymous=${authService.isAnonymous}, '
+        'ownerBound=${pending.ownerPublicKeyHex != null}, '
+        'ownerMatches='
+        '${pending.ownerPublicKeyHex == authService.currentPublicKeyHex}',
+        name: 'Main',
+        category: LogCategory.auth,
+      );
+    }
+    return;
+  }
 
   Log.info(
     'Restoring pending email verification on cold start',
