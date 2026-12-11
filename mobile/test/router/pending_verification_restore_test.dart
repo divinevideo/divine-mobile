@@ -205,5 +205,44 @@ void main() {
         isNull,
       );
     });
+
+    group('after the authenticated redirect left Welcome', () {
+      for (final landing in ['/home/0', '/explore/tab/popular']) {
+        test('restores the owning automatic identity from $landing', () {
+          expect(
+            startupLocation(
+              pending: _pending(ownerPublicKeyHex: ownerPublicKeyHex),
+              authState: AuthState.authenticated,
+              isAnonymous: true,
+              currentPublicKeyHex: ownerPublicKeyHex,
+              currentPath: landing,
+            ),
+            isNotNull,
+          );
+        });
+
+        test('keeps a signed-out user on $landing', () {
+          expect(
+            startupLocation(pending: _pending(), currentPath: landing),
+            isNull,
+          );
+        });
+      }
+
+      for (final opened in ['/home/1', '/explore/tab/featured', '/inbox']) {
+        test('keeps $opened, which the redirect never lands on', () {
+          expect(
+            startupLocation(
+              pending: _pending(ownerPublicKeyHex: ownerPublicKeyHex),
+              authState: AuthState.authenticated,
+              isAnonymous: true,
+              currentPublicKeyHex: ownerPublicKeyHex,
+              currentPath: opened,
+            ),
+            isNull,
+          );
+        });
+      }
+    });
   });
 }

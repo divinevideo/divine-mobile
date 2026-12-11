@@ -538,7 +538,9 @@ void main() {
             authState: AuthState.authenticated,
             isAnonymous: true,
             currentPublicKeyHex: automaticOwnerPublicKeyHex,
-            currentPath: '/welcome',
+            // A signed-in account is already redirected off Welcome by the
+            // time startup reads the pending record.
+            currentPath: '/home/0',
           );
           expect(coldStartLocation, isNotNull);
           expect(coldStartLocation, isNot(contains('test-device-code')));

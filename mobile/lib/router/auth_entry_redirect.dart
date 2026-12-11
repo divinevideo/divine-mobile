@@ -1,6 +1,7 @@
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/auth/nostr_connect_screen.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
+import 'package:openvine/screens/explore/explore_screen.dart';
 
 /// Whether an authenticated user currently on [location] is one the router's
 /// authenticated auth-route redirect bounces home to the feed.
@@ -45,3 +46,14 @@ bool authenticatedRedirectsFromAuthEntry(
       path == WelcomeScreen.createAccountPath ||
       path == WelcomeScreen.loginOptionsPath;
 }
+
+/// Whether [path] is where that redirect lands an authenticated user it sends
+/// on from Welcome: the home feed, or Explore for an account that follows
+/// nobody.
+///
+/// On a cold start the redirect has already run by the time a later startup
+/// step looks at the router, so this is how that step tells the redirect's
+/// own landing apart from a screen a deep link opened.
+bool isAuthEntryRedirectLanding(String path) =>
+    path == RoutePaths.videoFeedForIndex(0) ||
+    path == ExploreScreen.pathForTab('popular');

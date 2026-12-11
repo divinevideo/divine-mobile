@@ -113,8 +113,11 @@ Future<void> initializeCoreServices(ProviderContainer container) async {
 /// has an unexpired pending record belonging to the current startup identity,
 /// route them back to the polling-mode verification screen (PIN field visible)
 /// so they can finish. Verification deep links (token mode) are handled by
-/// [EmailVerificationListener]; this only fires from the Welcome landing and
-/// never overrides a screen a deep link already opened.
+/// [EmailVerificationListener]; this only fires from where startup routing
+/// left the router and never overrides a screen a deep link already opened.
+/// For a signed-in automatic identity that is the feed, not Welcome: auth
+/// restore above has already reported `authenticated`, and the router has
+/// redirected off Welcome before the record is read.
 Future<void> restorePendingEmailVerificationOnStartup(
   ProviderContainer container,
 ) async {
