@@ -941,6 +941,33 @@ void main() {
         ).thenAnswer((_) async {});
       }
 
+      List<(String, Map<String, Object>)> submitPinAndRecord(
+        FakeAsync fake, {
+        bool newlyRegistered = true,
+      }) {
+        final sink = _RecordingSink();
+        final cubit =
+            EmailVerificationCubit(
+              oauthClient: mockOAuth,
+              authService: mockAuthService,
+              analyticsTracker: AuthAnalyticsTracker(
+                analytics: sink,
+                collectionAllowed: () => true,
+              ),
+            )..startPolling(
+              deviceCode: testDeviceCode,
+              verifier: testVerifier,
+              email: testEmail,
+              newlyRegistered: newlyRegistered,
+            );
+
+        unawaited(cubit.submitPin(pin));
+        fake.elapse(const Duration(seconds: 30));
+        unawaited(cubit.close());
+        fake.flushMicrotasks();
+        return sink.events;
+      }
+
       test('records successful activation after a registration PIN', () {
         stubExchangeSuccess();
         var authenticated = false;
@@ -987,6 +1014,47 @@ void main() {
           });
           unawaited(cubit.close());
           fake.flushMicrotasks();
+        });
+      });
+
+      test('records a refused cleanup with the shared cleanup reason', () {
+        stubExchangeSuccess();
+        when(
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
+        ).thenThrow(
+          const UserDataCleanupException('Could not clear account data'),
+        );
+
+        fakeAsync((fake) {
+          final (name, parameters) = submitPinAndRecord(fake).single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'failure',
+            'failure_reason': 'accountCleanupFailed',
+          });
+        });
+      });
+
+      test('records a rejected exchange with the shared OAuth reason', () {
+        stubExchangeSuccess();
+        when(
+          () => mockOAuth.exchangeCode(code: pinCode, verifier: testVerifier),
+        ).thenThrow(OAuthException('invalid_grant'));
+
+        fakeAsync((fake) {
+          final (name, parameters) = submitPinAndRecord(fake).single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'failure',
+            'failure_reason': 'oauth_exchange_failed',
+          });
         });
       });
 

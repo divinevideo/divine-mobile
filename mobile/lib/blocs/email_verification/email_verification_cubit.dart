@@ -1111,7 +1111,7 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
             newlyRegistered: newlyRegistered,
           );
         } on UserDataCleanupException {
-          recordRegistrationResult(EmailVerificationError.signInFailed);
+          recordRegistrationResult(AuthFailureReason.accountCleanupFailed);
           // The code is already redeemed and `_cleanup()` made this exchange
           // stale, so the generic handler below would drop the failure.
           Log.error(
@@ -1158,7 +1158,9 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
           return;
         }
         // OAuth errors are not retryable (e.g., invalid code, expired code)
-        recordRegistrationResult(EmailVerificationError.oauthExchange);
+        recordRegistrationResult(
+          AuthAnalyticsFailureReason.oauthExchangeFailed,
+        );
         Log.error(
           'OAuth exchange failed: ${e.message}',
           name: 'EmailVerificationCubit',
