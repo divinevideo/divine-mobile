@@ -681,7 +681,7 @@ void main() {
       }
     });
 
-    test('still blocks when a policy denial appears alongside HTTP 416', () {
+    test('still blocks a typed policy denial whose message names HTTP 416', () {
       expect(
         blocksCanaryFallback(
           denyNotFound: false,
@@ -690,14 +690,20 @@ void main() {
         ),
         isTrue,
       );
+    });
+
+    test('still blocks another 4xx that appears alongside HTTP 416', () {
       expect(
         blocksCanaryFallback(
           denyNotFound: false,
           errorCode: NativePlayerErrorCode.httpClientError,
-          errorMessage: 'HTTP 403 Forbidden (after HTTP 416)',
+          errorMessage: 'HTTP 410 Gone (after HTTP 416)',
         ),
         isTrue,
       );
+    });
+
+    test('still blocks HTTP 404 alongside HTTP 416 on a Bunny ladder', () {
       expect(
         blocksCanaryFallback(
           denyNotFound: true,
