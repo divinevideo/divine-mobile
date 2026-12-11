@@ -648,6 +648,25 @@ void main() {
       }
     });
 
+    test('still blocks a denial one separator after HTTP 416', () {
+      for (final message in ['HTTP 416 451', 'HTTP 416/403']) {
+        for (final errorCode in [
+          null,
+          NativePlayerErrorCode.httpClientError,
+        ]) {
+          expect(
+            blocksCanaryFallback(
+              denyNotFound: false,
+              errorCode: errorCode,
+              errorMessage: message,
+            ),
+            isTrue,
+            reason: '$errorCode: $message',
+          );
+        }
+      }
+    });
+
     test('still blocks when a policy denial appears alongside HTTP 416', () {
       expect(
         blocksCanaryFallback(

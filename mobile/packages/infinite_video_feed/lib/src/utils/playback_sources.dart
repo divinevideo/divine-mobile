@@ -231,10 +231,12 @@ bool blocksCanaryFallback({
       message.contains('http') ||
       message.contains('status') ||
       message.contains('response code');
+  // Lookarounds leave each separator free for the next status, so a status
+  // one character after a 416 is still read.
   final http4xxStatuses = hasExplicitHttpContext
       ? RegExp(
-          r'(^|[^0-9a-f])(4[0-9]{2})([^0-9a-f]|$)',
-        ).allMatches(message).map((match) => match.group(2)!).toList()
+          '(?<![0-9a-f])4[0-9]{2}(?![0-9a-f])',
+        ).allMatches(message).map((match) => match.group(0)!).toList()
       : const <String>[];
   if (http4xxStatuses.any(
     (status) => status != '416' && (denyNotFound || status != '404'),
