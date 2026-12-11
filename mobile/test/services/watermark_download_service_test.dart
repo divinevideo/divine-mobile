@@ -376,6 +376,59 @@ void main() {
       });
     });
 
+    group('renderWatermarkedCopy', () {
+      test('renders the watermarked copy without saving it to the '
+          'gallery', () async {
+        final videoFile = _arrangeWatermarkRender(
+          tempPrefix: 'watermark-copy-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        ).videoFile;
+
+        final stages = <WatermarkDownloadStage>[];
+        final result = await service.renderWatermarkedCopy(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: stages.add,
+        );
+
+        expect(result, isA<WatermarkDownloadSuccess>());
+        final outputPath = (result as WatermarkDownloadSuccess).filePath;
+        expect(outputPath, isNot(equals(videoFile.path)));
+        expect(File(outputPath).existsSync(), isTrue);
+        expect(stages, [
+          WatermarkDownloadStage.downloading,
+          WatermarkDownloadStage.watermarking,
+        ]);
+        verify(
+          () => mockC2pa.resignDerived(
+            outputPath: outputPath,
+            sourcePath: videoFile.path,
+            action: C2paEditActions.edited,
+          ),
+        ).called(1);
+        verifyNever(() => mockGallerySave.saveVideoToGallery(any()));
+      });
+
+      test('fails when the video cannot be downloaded', () async {
+        when(() => mockCache.getCachedFileSync(any())).thenReturn(null);
+        when(
+          () => mockCache.cacheFile(any(), key: any(named: 'key')),
+        ).thenAnswer((_) async => null);
+
+        final stages = <WatermarkDownloadStage>[];
+        final result = await service.renderWatermarkedCopy(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: stages.add,
+        );
+
+        expect(result, isA<WatermarkDownloadFailure>());
+        expect(stages, [WatermarkDownloadStage.downloading]);
+        verifyNever(() => mockGallerySave.saveVideoToGallery(any()));
+      });
+    });
+
     group('_getVideoFile (cached file fallback)', () {
       test(
         'returns cached file when extension is .mp4 and file exists',

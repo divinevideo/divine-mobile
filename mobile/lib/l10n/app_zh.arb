@@ -2058,6 +2058,7 @@
   "shareSheetAddToList": "加入列表",
   "shareSheetCopy": "复制",
   "shareSheetShareVia": "分享方式",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "事件 JSON",
   "shareSheetEventId": "事件 ID",
   "shareSheetMoreActions": "更多操作",
@@ -2107,6 +2108,8 @@
   "watermarkDownloadStageDownloadingDesc": "正在从网络获取视频...",
   "watermarkDownloadStageWatermarkingDesc": "正在盖上 Divine 水印...",
   "watermarkDownloadStageSavingDesc": "正在把带水印的视频保存到你的相册...",
+  "instagramStoryShareOpening": "正在打开 Instagram",
+  "instagramStoryShareFailed": "无法分享到 Instagram",
   "shareMenuBookmarks": "收藏",
   "shareMenuFollowSetsAvailable": "有 {count} 个关注集合可用",
   "@shareMenuFollowSetsAvailable": {

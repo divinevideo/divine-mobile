@@ -7445,6 +7445,12 @@ abstract class AppLocalizations {
   /// **'Share via'**
   String get shareSheetShareVia;
 
+  /// Share-sheet action that hands the video to Instagram's story composer. Instagram Stories is a product name; keep it as written.
+  ///
+  /// In en, this message translates to:
+  /// **'Instagram Stories'**
+  String get shareSheetInstagramStories;
+
   /// No description provided for @shareSheetEventJson.
   ///
   /// In en, this message translates to:
@@ -7696,6 +7702,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saving the watermarked video to your camera roll...'**
   String get watermarkDownloadStageSavingDesc;
+
+  /// Progress title while Divine hands a video to the Instagram app to post as a story. Follows the watermarkDownloadStage titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening Instagram'**
+  String get instagramStoryShareOpening;
+
+  /// Shown when a video could not be prepared for, or handed to, the Instagram app.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t share to Instagram'**
+  String get instagramStoryShareFailed;
 
   /// No description provided for @shareMenuBookmarks.
   ///

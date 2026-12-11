@@ -1542,6 +1542,7 @@
   "shareSheetAddToList": "Adaugă la listă",
   "shareSheetCopy": "Copiază",
   "shareSheetShareVia": "Partajează prin",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "JSON eveniment",
   "shareSheetEventId": "ID eveniment",
   "shareSheetMoreActions": "Mai multe acțiuni",
@@ -1591,6 +1592,8 @@
   "watermarkDownloadStageDownloadingDesc": "Se aduce videoclipul din rețea...",
   "watermarkDownloadStageWatermarkingDesc": "Se aplică filigranul Divine...",
   "watermarkDownloadStageSavingDesc": "Se salvează videoclipul cu filigran în galeria ta...",
+  "instagramStoryShareOpening": "Se deschide Instagram",
+  "instagramStoryShareFailed": "Partajarea pe Instagram a eșuat",
   "shareMenuBookmarks": "Semne de carte",
   "shareMenuFollowSetsAvailable": "{count, plural, one{1 set de urmărire disponibil} few{{count} seturi de urmărire disponibile} other{{count} de seturi de urmărire disponibile}}",
   "@shareMenuFollowSetsAvailable": {

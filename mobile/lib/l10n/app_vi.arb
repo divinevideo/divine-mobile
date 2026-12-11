@@ -2058,6 +2058,7 @@
   "shareSheetAddToList": "Thêm vào danh sách",
   "shareSheetCopy": "Sao chép",
   "shareSheetShareVia": "Chia sẻ qua",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "JSON sự kiện",
   "shareSheetEventId": "ID sự kiện",
   "shareSheetMoreActions": "Thao tác khác",
@@ -2107,6 +2108,8 @@
   "watermarkDownloadStageDownloadingDesc": "Đang lấy video từ mạng...",
   "watermarkDownloadStageWatermarkingDesc": "Đang áp watermark Divine...",
   "watermarkDownloadStageSavingDesc": "Đang lưu video đã gắn watermark vào thư viện ảnh của bạn...",
+  "instagramStoryShareOpening": "Đang mở Instagram",
+  "instagramStoryShareFailed": "Không chia sẻ được lên Instagram",
   "shareMenuBookmarks": "Dấu trang",
   "shareMenuFollowSetsAvailable": "Có {count} nhóm theo dõi",
   "@shareMenuFollowSetsAvailable": {

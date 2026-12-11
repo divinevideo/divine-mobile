@@ -183,6 +183,9 @@ class MainActivity : FlutterFragmentActivity() {
         // Library backups, streamed to and from the document the user picks (#11841).
         flutterEngine.plugins.add(LibraryBackupFilesPlugin())
 
+        // Hands a video to Instagram's story composer.
+        flutterEngine.plugins.add(InstagramStorySharePlugin())
+
         // Divine's own video effects, for the editor preview and the export (#9708).
         // An effect limited to a shape draws it in the preview as the export
         // does (#11692).

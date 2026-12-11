@@ -4427,6 +4427,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get shareSheetShareVia => 'Chia sẻ qua';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'JSON sự kiện';
 
   @override
@@ -4565,6 +4568,12 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Đang lưu video đã gắn watermark vào thư viện ảnh của bạn...';
+
+  @override
+  String get instagramStoryShareOpening => 'Đang mở Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Không chia sẻ được lên Instagram';
 
   @override
   String get shareMenuBookmarks => 'Dấu trang';

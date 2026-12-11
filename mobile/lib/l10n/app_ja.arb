@@ -1532,6 +1532,7 @@
   "shareSheetAddToList": "リストに追加",
   "shareSheetCopy": "コピー",
   "shareSheetShareVia": "他のアプリで共有",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "イベント JSON",
   "shareSheetEventId": "イベント ID",
   "shareSheetMoreActions": "その他のアクション",
@@ -1581,6 +1582,8 @@
   "watermarkDownloadStageDownloadingDesc": "ネットワークから動画を取ってるよ...",
   "watermarkDownloadStageWatermarkingDesc": "Divine ウォーターマークを追加してるよ...",
   "watermarkDownloadStageSavingDesc": "ウォーターマーク付き動画をカメラロールに保存してるよ...",
+  "instagramStoryShareOpening": "Instagramを開いています",
+  "instagramStoryShareFailed": "Instagramへの共有がうまくいかなかった",
   "shareMenuBookmarks": "ブックマーク",
   "shareMenuFollowSetsAvailable": "フォローセット{count}個あるよ",
   "@shareMenuFollowSetsAvailable": {

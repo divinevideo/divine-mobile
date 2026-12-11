@@ -1542,6 +1542,7 @@
   "shareSheetAddToList": "Zur Liste hinzufügen",
   "shareSheetCopy": "Kopieren",
   "shareSheetShareVia": "Teilen via",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "Event-JSON",
   "shareSheetEventId": "Event-ID",
   "shareSheetMoreActions": "Weitere Aktionen",
@@ -1591,6 +1592,8 @@
   "watermarkDownloadStageDownloadingDesc": "Video wird aus dem Netzwerk geladen...",
   "watermarkDownloadStageWatermarkingDesc": "Divine-Wasserzeichen wird angewendet...",
   "watermarkDownloadStageSavingDesc": "Video mit Wasserzeichen wird in deinen Aufnahmen gespeichert...",
+  "instagramStoryShareOpening": "Instagram wird geöffnet",
+  "instagramStoryShareFailed": "Teilen auf Instagram fehlgeschlagen",
   "shareMenuBookmarks": "Lesezeichen",
   "shareMenuFollowSetsAvailable": "{count} Follow-Sets verfügbar",
   "@shareMenuFollowSetsAvailable": {

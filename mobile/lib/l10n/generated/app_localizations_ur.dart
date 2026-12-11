@@ -4465,6 +4465,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get shareSheetShareVia => 'کے ذریعے شیئر کریں';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'ایونٹ JSON';
 
   @override
@@ -4604,6 +4607,12 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'واٹر مارک والی ویڈیو آپ کے کیمرہ رول میں محفوظ ہو رہی ہے...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram کھل رہا ہے';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagram پر شیئر نہیں ہو سکا';
 
   @override
   String get shareMenuBookmarks => 'بک مارکس';

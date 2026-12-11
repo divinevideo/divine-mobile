@@ -1542,6 +1542,7 @@
   "shareSheetAddToList": "Dodaj do listy",
   "shareSheetCopy": "Kopiuj",
   "shareSheetShareVia": "Udostępnij przez",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "JSON zdarzenia",
   "shareSheetEventId": "ID zdarzenia",
   "shareSheetMoreActions": "Więcej akcji",
@@ -1591,6 +1592,8 @@
   "watermarkDownloadStageDownloadingDesc": "Pobieranie filmu z sieci...",
   "watermarkDownloadStageWatermarkingDesc": "Nakładanie znaku wodnego Divine...",
   "watermarkDownloadStageSavingDesc": "Zapisywanie filmu ze znakiem wodnym w rolce aparatu...",
+  "instagramStoryShareOpening": "Otwieranie Instagrama",
+  "instagramStoryShareFailed": "Nie udało się udostępnić na Instagramie",
   "shareMenuBookmarks": "Zakładki",
   "shareMenuFollowSetsAvailable": "{count, plural, one{1 zestaw obserwowanych dostępny} few{{count} zestawy obserwowanych dostępne} many{{count} zestawów obserwowanych dostępnych} other{{count} zestawu obserwowanych dostępne}}",
   "@shareMenuFollowSetsAvailable": {

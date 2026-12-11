@@ -1542,6 +1542,7 @@
   "shareSheetAddToList": "Toevoegen aan lijst",
   "shareSheetCopy": "Kopiëren",
   "shareSheetShareVia": "Delen via",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "Event-JSON",
   "shareSheetEventId": "Event-ID",
   "shareSheetMoreActions": "Meer acties",
@@ -1591,6 +1592,8 @@
   "watermarkDownloadStageDownloadingDesc": "Video ophalen van het netwerk...",
   "watermarkDownloadStageWatermarkingDesc": "Het Divine-watermerk toepassen...",
   "watermarkDownloadStageSavingDesc": "De video met watermerk in je camerarol opslaan...",
+  "instagramStoryShareOpening": "Instagram openen",
+  "instagramStoryShareFailed": "Delen op Instagram mislukt",
   "shareMenuBookmarks": "Bladwijzers",
   "shareMenuFollowSetsAvailable": "{count} volgsets beschikbaar",
   "@shareMenuFollowSetsAvailable": {

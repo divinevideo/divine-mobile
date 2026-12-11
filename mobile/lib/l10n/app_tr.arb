@@ -1539,6 +1539,7 @@
   "shareSheetAddToList": "Listeye Ekle",
   "shareSheetCopy": "Kopyala",
   "shareSheetShareVia": "Şununla paylaş",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "Olay JSON'u",
   "shareSheetEventId": "Olay Kimliği",
   "shareSheetMoreActions": "Daha fazla işlem",
@@ -1588,6 +1589,8 @@
   "watermarkDownloadStageDownloadingDesc": "Video ağdan alınıyor...",
   "watermarkDownloadStageWatermarkingDesc": "Divine filigranı uygulanıyor...",
   "watermarkDownloadStageSavingDesc": "Filigranlı video kamera rulosuna kaydediliyor...",
+  "instagramStoryShareOpening": "Instagram Açılıyor",
+  "instagramStoryShareFailed": "Instagram'da paylaşılamadı",
   "shareMenuBookmarks": "Yer İmleri",
   "shareMenuFollowSetsAvailable": "{count} takip seti mevcut",
   "@shareMenuFollowSetsAvailable": {

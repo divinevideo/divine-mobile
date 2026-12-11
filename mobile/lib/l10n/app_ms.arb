@@ -2058,6 +2058,7 @@
   "shareSheetAddToList": "Tambah ke Senarai",
   "shareSheetCopy": "Salin",
   "shareSheetShareVia": "Kongsi melalui",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "JSON Acara",
   "shareSheetEventId": "ID Acara",
   "shareSheetMoreActions": "Lagi tindakan",
@@ -2107,6 +2108,8 @@
   "watermarkDownloadStageDownloadingDesc": "Mengambil video daripada rangkaian...",
   "watermarkDownloadStageWatermarkingDesc": "Mengenakan tera air Divine...",
   "watermarkDownloadStageSavingDesc": "Menyimpan video tera air ke rol kamera anda...",
+  "instagramStoryShareOpening": "Membuka Instagram",
+  "instagramStoryShareFailed": "Gagal berkongsi ke Instagram",
   "shareMenuBookmarks": "Penanda Buku",
   "shareMenuFollowSetsAvailable": "{count} set ikutan tersedia",
   "@shareMenuFollowSetsAvailable": {

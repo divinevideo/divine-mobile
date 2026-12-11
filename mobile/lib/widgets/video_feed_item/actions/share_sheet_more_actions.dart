@@ -17,6 +17,7 @@ class _MoreActionsSection extends ConsumerWidget {
     this.onEditVideo,
     this.onDeleteVideo,
     this.onSaveOriginal,
+    this.onShareToInstagramStories,
     this.onCrosspost,
   });
 
@@ -28,6 +29,7 @@ class _MoreActionsSection extends ConsumerWidget {
   final Future<void> Function() onAddToList;
   final VoidCallback onCopyLink;
   final VoidCallback onShareVia;
+  final Future<void> Function()? onShareToInstagramStories;
   final Future<void> Function()? onEditVideo;
   final Future<void> Function()? onDeleteVideo;
   final Future<void> Function()? onCrosspost;
@@ -103,6 +105,12 @@ class _MoreActionsSection extends ConsumerWidget {
         label: context.l10n.shareSheetShareVia,
         onTap: onShareVia,
       ),
+      if (onShareToInstagramStories case final onShareToInstagramStories?)
+        VideoActionRowItem(
+          icon: DivineIconName.instagramLogo,
+          label: context.l10n.shareSheetInstagramStories,
+          onTap: () => unawaited(onShareToInstagramStories()),
+        ),
       if (showDebugTools) ...[
         copyEventJsonActionItem(context, bloc: contentActions),
         copyEventIdActionItem(context, bloc: contentActions),

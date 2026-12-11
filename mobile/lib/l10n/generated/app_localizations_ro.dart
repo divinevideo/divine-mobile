@@ -4586,6 +4586,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get shareSheetShareVia => 'Partajează prin';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'JSON eveniment';
 
   @override
@@ -4724,6 +4727,12 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Se salvează videoclipul cu filigran în galeria ta...';
+
+  @override
+  String get instagramStoryShareOpening => 'Se deschide Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Partajarea pe Instagram a eșuat';
 
   @override
   String get shareMenuBookmarks => 'Semne de carte';

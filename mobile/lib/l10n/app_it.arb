@@ -1542,6 +1542,7 @@
   "shareSheetAddToList": "Aggiungi a lista",
   "shareSheetCopy": "Copia",
   "shareSheetShareVia": "Condividi tramite",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "JSON evento",
   "shareSheetEventId": "ID evento",
   "shareSheetMoreActions": "Altre azioni",
@@ -1591,6 +1592,8 @@
   "watermarkDownloadStageDownloadingDesc": "Recupero del video dalla rete...",
   "watermarkDownloadStageWatermarkingDesc": "Applicazione della filigrana Divine...",
   "watermarkDownloadStageSavingDesc": "Salvataggio del video con filigrana nel tuo rullino...",
+  "instagramStoryShareOpening": "Apertura di Instagram",
+  "instagramStoryShareFailed": "Condivisione su Instagram fallita",
   "shareMenuBookmarks": "Segnalibri",
   "shareMenuFollowSetsAvailable": "{count} set di follow disponibili",
   "@shareMenuFollowSetsAvailable": {

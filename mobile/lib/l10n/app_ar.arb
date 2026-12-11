@@ -1532,6 +1532,7 @@
   "shareSheetAddToList": "إضافة إلى قائمة",
   "shareSheetCopy": "نسخ",
   "shareSheetShareVia": "مشاركة عبر",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "JSON الحدث",
   "shareSheetEventId": "معرّف الحدث",
   "shareSheetMoreActions": "إجراءات إضافية",
@@ -1581,6 +1582,8 @@
   "watermarkDownloadStageDownloadingDesc": "جاري جلب الفيديو من الشبكة...",
   "watermarkDownloadStageWatermarkingDesc": "جاري تطبيق علامة Divine المائية...",
   "watermarkDownloadStageSavingDesc": "جاري حفظ الفيديو في ألبوم الكاميرا...",
+  "instagramStoryShareOpening": "جاري فتح Instagram",
+  "instagramStoryShareFailed": "تعذّرت المشاركة على Instagram",
   "shareMenuBookmarks": "الإشارات المرجعية",
   "shareMenuFollowSetsAvailable": "{count} مجموعة متابعة متاحة",
   "@shareMenuFollowSetsAvailable": {

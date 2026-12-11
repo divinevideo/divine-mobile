@@ -3418,6 +3418,10 @@
   "shareSheetAddToList": "Add to List",
   "shareSheetCopy": "Copy",
   "shareSheetShareVia": "Share via",
+  "shareSheetInstagramStories": "Instagram Stories",
+  "@shareSheetInstagramStories": {
+    "description": "Share-sheet action that hands the video to Instagram's story composer. Instagram Stories is a product name; keep it as written."
+  },
   "shareSheetEventJson": "Event JSON",
   "shareSheetEventId": "Event ID",
   "shareSheetMoreActions": "More actions",
@@ -3481,6 +3485,14 @@
   "watermarkDownloadStageDownloadingDesc": "Fetching the video from the network...",
   "watermarkDownloadStageWatermarkingDesc": "Applying the Divine watermark...",
   "watermarkDownloadStageSavingDesc": "Saving the watermarked video to your camera roll...",
+  "instagramStoryShareOpening": "Opening Instagram",
+  "@instagramStoryShareOpening": {
+    "description": "Progress title while Divine hands a video to the Instagram app to post as a story. Follows the watermarkDownloadStage titles."
+  },
+  "instagramStoryShareFailed": "Couldn't share to Instagram",
+  "@instagramStoryShareFailed": {
+    "description": "Shown when a video could not be prepared for, or handed to, the Instagram app."
+  },
   "shareMenuBookmarks": "Bookmarks",
   "shareMenuFollowSetsAvailable": "{count, plural, =1{{count} follow set available} other{{count} follow sets available}}",
   "@shareMenuFollowSetsAvailable": {

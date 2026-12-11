@@ -4365,6 +4365,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get shareSheetShareVia => 'በ በኩል አጋራ';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'ክስተት JSON';
 
   @override
@@ -4500,6 +4503,12 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'በውሃ ምልክት የተደረገበትን ቪዲዮ ወደ ካሜራ ጥቅልዎ በማስቀመጥ ላይ...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram በመክፈት ላይ';
+
+  @override
+  String get instagramStoryShareFailed => 'ወደ Instagram ማጋራት አልተሳካም።';
 
   @override
   String get shareMenuBookmarks => 'ዕልባቶች';

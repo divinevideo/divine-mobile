@@ -1539,6 +1539,7 @@
   "shareSheetAddToList": "Tambah ke Daftar",
   "shareSheetCopy": "Salin",
   "shareSheetShareVia": "Bagikan via",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "Event JSON",
   "shareSheetEventId": "ID Event",
   "shareSheetMoreActions": "Aksi lainnya",
@@ -1588,6 +1589,8 @@
   "watermarkDownloadStageDownloadingDesc": "Mengambil video dari jaringan...",
   "watermarkDownloadStageWatermarkingDesc": "Menerapkan watermark Divine...",
   "watermarkDownloadStageSavingDesc": "Menyimpan video ber-watermark ke camera roll-mu...",
+  "instagramStoryShareOpening": "Membuka Instagram",
+  "instagramStoryShareFailed": "Gagal membagikan ke Instagram",
   "shareMenuBookmarks": "Bookmark",
   "shareMenuFollowSetsAvailable": "{count} set ikuti tersedia",
   "@shareMenuFollowSetsAvailable": {

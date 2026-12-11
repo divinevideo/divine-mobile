@@ -164,6 +164,11 @@ extension FlutterError: @retroactive Error {}
       messenger: engineBridge.applicationRegistrar.messenger()
     )
 
+    // Hands a video to Instagram's story composer.
+    InstagramStoryShareChannel.setup(
+      messenger: engineBridge.applicationRegistrar.messenger()
+    )
+
     NSLog("✅ AppDelegate: Implicit Flutter engine initialized with UIScene lifecycle")
   }
 
@@ -1029,5 +1034,88 @@ final class LibraryBackupFilesChannel: NSObject, UIDocumentPickerDelegate {
       top = presented
     }
     return top
+  }
+}
+
+/// The iOS side of `InstagramStoryShareService`.
+///
+/// Instagram takes a story background from the general pasteboard: the app
+/// puts the video there under Instagram's own type, then opens the
+/// `instagram-stories` scheme, and Instagram shows it in its story composer.
+/// Nothing is published until the user posts the story there.
+enum InstagramStoryShareChannel {
+  static let channelName = "divine/instagram_story_share"
+
+  /// The pasteboard type Instagram reads a story's background video from.
+  static let backgroundVideoType = "com.instagram.sharedSticker.backgroundVideo"
+
+  /// Instagram's documented time to live for the shared pasteboard items.
+  private static let pasteboardLifetime: TimeInterval = 5 * 60
+
+  private static let scheme = "instagram-stories"
+
+  static func setup(messenger: FlutterBinaryMessenger) {
+    FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        switch call.method {
+        case "isAvailable":
+          result(isAvailable)
+        case "shareVideo":
+          let args = call.arguments as? [String: Any]
+          shareVideo(
+            path: args?["path"] as? String,
+            appId: args?["appId"] as? String,
+            result: result
+          )
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+  }
+
+  /// The story composer's URL, which names the sharing app to Instagram.
+  static func shareURL(appId: String) -> URL? {
+    var components = URLComponents()
+    components.scheme = scheme
+    components.host = "share"
+    components.queryItems = [URLQueryItem(name: "source_application", value: appId)]
+    return components.url
+  }
+
+  // True only when Instagram is installed: `canOpenURL` needs the scheme in
+  // `LSApplicationQueriesSchemes`.
+  private static var isAvailable: Bool {
+    guard let url = URL(string: "\(scheme)://share") else { return false }
+    return UIApplication.shared.canOpenURL(url)
+  }
+
+  private static func shareVideo(path: String?, appId: String?, result: @escaping FlutterResult) {
+    guard let path, let appId, !appId.isEmpty, let url = shareURL(appId: appId) else {
+      return result(error("INVALID_ARGUMENT", "A video path and an app id are required"))
+    }
+    guard isAvailable else {
+      return result(error("UNAVAILABLE", "Instagram is not installed"))
+    }
+    // Mapped, not read: the pasteboard copies the bytes itself.
+    guard let video = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe),
+          !video.isEmpty
+    else {
+      return result(error("FILE_UNREADABLE", "The video file could not be read"))
+    }
+    UIPasteboard.general.setItems(
+      [[backgroundVideoType: video]],
+      options: [.expirationDate: Date().addingTimeInterval(pasteboardLifetime)]
+    )
+    UIApplication.shared.open(url, options: [:]) { opened in
+      if opened {
+        result(nil)
+      } else {
+        result(error("LAUNCH_FAILED", "Instagram did not open"))
+      }
+    }
+  }
+
+  private static func error(_ code: String, _ message: String) -> FlutterError {
+    FlutterError(code: code, message: message, details: nil)
   }
 }
