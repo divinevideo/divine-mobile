@@ -1351,12 +1351,16 @@ void main() {
       });
 
       Future<({AgeVerificationService age, ContentFilterService filters})>
-      setUpViewer({bool verifiedAdult = false}) async {
+      setUpViewer({
+        bool verifiedAdult = false,
+        bool protectedMinor = false,
+      }) async {
         SharedPreferences.setMockInitialValues({});
         final preferences = await SharedPreferences.getInstance();
         final age = AgeVerificationService(
           preferences: preferences,
           currentPubkeyHex: () => testPubkeyFromSeed(7),
+          isProtectedMinor: () => protectedMinor,
         );
         await age.initialize();
         if (verifiedAdult) {
@@ -1386,6 +1390,14 @@ void main() {
           ),
         ];
         labelChanges.add(null);
+      }
+
+      // A replaced service starts without labels until it loads them again.
+      Future<void> loseLabels(WidgetTester tester) async {
+        trustedLabels = [];
+        labelChanges.add(null);
+        await tester.pump();
+        await tester.pump();
       }
 
       void stubLookups(List<VideoRouteLookupResult> results) {
@@ -1714,17 +1726,21 @@ void main() {
             WidgetTester tester,
             List<VideoRouteLookupResult> lookups, {
             bool on = false,
+            ContentFilterService? filters,
           }) async {
             provenance = _MockVideoProvenanceFilterService();
             stubChoice(on: on);
-            final viewer = await setUpViewer(verifiedAdult: true);
-            await viewer.filters.setPreference(
-              ContentLabel.alcohol,
-              ContentFilterPreference.hide,
-            );
+            final viewerFilters =
+                filters ?? (await setUpViewer(verifiedAdult: true)).filters;
+            if (filters == null) {
+              await viewerFilters.setPreference(
+                ContentLabel.alcohol,
+                ContentFilterPreference.hide,
+              );
+            }
             await open(
               tester,
-              viewer.filters,
+              viewerFilters,
               lookups: lookups,
               extraOverrides: [
                 videoProvenanceFilterServiceProvider.overrideWithValue(
@@ -1776,6 +1792,102 @@ void main() {
             expect(body, findsOneWidget);
             await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
             await tester.pump();
+            expect(player, findsOneWidget);
+          });
+
+          for (final (who, protectedMinor, notice) in [
+            ('an unverified viewer', false, l10n.videoErrorVerifyAgeBody),
+            ('a protected minor', true, l10n.videoErrorAdultContentLocked),
+          ]) {
+            for (final playing in const [false, true]) {
+              testWidgets('does not take over from the age notice of '
+                  '${playing ? 'an open' : 'a linked'} video while labels '
+                  'reload for $who', (tester) async {
+                final viewer = await setUpViewer(
+                  protectedMinor: protectedMinor,
+                );
+                final hosted = video(videoUrl: url);
+                if (!playing) arrive('nudity');
+                await openWith(
+                  tester,
+                  [
+                    if (playing)
+                      VideoRouteFound(hosted)
+                    else
+                      VideoRouteHiddenByFilter(hosted),
+                  ],
+                  on: !playing,
+                  filters: viewer.filters,
+                );
+                if (playing) {
+                  expect(player, findsOneWidget);
+                  arrive('nudity');
+                  await turn(tester, on: true);
+                }
+                expect(find.text(notice), findsOneWidget);
+
+                await loseLabels(tester);
+                expect(player, findsNothing);
+                expect(body, findsNothing);
+                expect(
+                  find.text(l10n.videoDetailHiddenShowAnyway),
+                  findsNothing,
+                );
+                expect(find.text(l10n.videoDetailLoadError), findsOneWidget);
+
+                arrive('nudity');
+                await tester.pump();
+                await tester.pump();
+                expect(find.text(notice), findsOneWidget);
+              });
+            }
+          }
+
+          testWidgets('takes over once the settings allow the label that is '
+              'reloading', (tester) async {
+            final viewer = await setUpViewer();
+            arrive('alcohol');
+            await openWith(
+              tester,
+              [VideoRouteHiddenByFilter(video(videoUrl: url))],
+              on: true,
+              filters: viewer.filters,
+            );
+            await loseLabels(tester);
+            expect(body, findsNothing);
+
+            expect(await viewer.age.setAdultContentVerified(true), isTrue);
+            reportVerificationChange(tester);
+            await tester.pump();
+            await tester.pump();
+
+            expect(body, findsOneWidget);
+          });
+
+          testWidgets('stays overridden once the settings allow the label that '
+              'is reloading', (tester) async {
+            final viewer = await setUpViewer();
+            await openWith(
+              tester,
+              [VideoRouteHiddenByFilter(video(videoUrl: url))],
+              on: true,
+              filters: viewer.filters,
+            );
+            await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+            await tester.pump();
+            expect(player, findsOneWidget);
+            arrive('alcohol');
+            await tester.pump();
+            await tester.pump();
+            expect(find.text(l10n.videoErrorVerifyAgeBody), findsOneWidget);
+            await loseLabels(tester);
+            expect(player, findsNothing);
+
+            expect(await viewer.age.setAdultContentVerified(true), isTrue);
+            reportVerificationChange(tester);
+            await tester.pump();
+            await tester.pump();
+
             expect(player, findsOneWidget);
           });
 
@@ -1933,14 +2045,6 @@ void main() {
 
       group('when the label service loses the label that hid the '
           'video', () {
-        // A replaced service starts without labels until it loads them again.
-        Future<void> loseLabels(WidgetTester tester) async {
-          trustedLabels = [];
-          labelChanges.add(null);
-          await tester.pump();
-          await tester.pump();
-        }
-
         final ageNotice = find.text(l10n.videoErrorVerifyAgeBody);
         final loadError = find.text(l10n.videoDetailLoadError);
 
@@ -2030,27 +2134,37 @@ void main() {
           expect(played?.id, next.id);
         });
 
-        testWidgets('plays once the settings allow the label', (tester) async {
-          final viewer = await setUpViewer();
-          arrive('alcohol');
-          await open(
-            tester,
-            viewer.filters,
-            lookups: [
-              VideoRouteHiddenByFilter(video()),
-              VideoRouteFound(video()),
-            ],
-          );
-          await loseLabels(tester);
-          expect(player, findsNothing);
+        for (final playing in const [false, true]) {
+          testWidgets('plays ${playing ? 'an open' : 'a linked'} video once '
+              'the settings allow the label', (tester) async {
+            final viewer = await setUpViewer();
+            if (!playing) arrive('alcohol');
+            await open(
+              tester,
+              viewer.filters,
+              lookups: [
+                if (!playing) VideoRouteHiddenByFilter(video()),
+                VideoRouteFound(video()),
+              ],
+            );
+            if (playing) {
+              expect(player, findsOneWidget);
+              arrive('alcohol');
+              await tester.pump();
+              await tester.pump();
+            }
+            expect(ageNotice, findsOneWidget);
+            await loseLabels(tester);
+            expect(player, findsNothing);
 
-          expect(await viewer.age.setAdultContentVerified(true), isTrue);
-          reportVerificationChange(tester);
-          await tester.pump();
-          await tester.pump();
+            expect(await viewer.age.setAdultContentVerified(true), isTrue);
+            reportVerificationChange(tester);
+            await tester.pump();
+            await tester.pump();
 
-          expect(player, findsOneWidget);
-        });
+            expect(player, findsOneWidget);
+          });
+        }
 
         testWidgets('forgets the label once the video '
             'plays', (tester) async {

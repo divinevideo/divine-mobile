@@ -285,7 +285,8 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
             final reason = visibility.hiddenReason;
             // Nothing known explains it, so there is no choice to name or
             // override.
-            if (reason == null) {
+            if (reason == null ||
+                _lostLabels(state, ref.read(videoVisibilityProvider))) {
               return _LoadFailedScreen(onClose: () => _handleExit(context));
             }
             return _noticeFor(state, reason, visibility);
@@ -320,12 +321,12 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
               }
               return _NotFoundScreen(onClose: () => _handleExit(context));
             }
+            if (_lostLabels(state, ref.read(videoVisibilityProvider))) {
+              return _LoadFailedScreen(onClose: () => _handleExit(context));
+            }
             final reason = state.hiddenReasonIn(visibility);
             if (reason != null) {
               return _noticeFor(state, reason, visibility);
-            }
-            if (_lostLabels(state, ref.read(videoVisibilityProvider))) {
-              return _LoadFailedScreen(onClose: () => _handleExit(context));
             }
             _noticeLabels = null;
             final builder = screen.videoFeedBuilder;
@@ -381,10 +382,10 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
     );
   }
 
-  /// Whether the labels behind the current notice are gone while the settings
-  /// would still hide the video for them. A replaced label service starts
-  /// empty, so the video does not play on its own until they are back; Retry
-  /// looks it up again.
+  /// Whether labels behind the current notice are gone that would still change
+  /// why the settings hide the video. A replaced label service starts empty,
+  /// so until they are back the video does not play on its own, and no notice
+  /// names only what is left; Retry looks the video up again.
   bool _lostLabels(
     VideoDetailState state,
     VideoVisibility Function(VideoEvent) visibilityOf,
@@ -398,7 +399,8 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
         for (final label in labels) label.value,
       ],
     );
-    return state.hiddenReasonIn(visibilityOf(labeled)) != null;
+    return state.hiddenReasonIn(visibilityOf(labeled)) !=
+        state.hiddenReasonIn(visibilityOf(video));
   }
 
   VideoEvent _withWarnLabels(VideoEvent video, List<String> labels) =>
