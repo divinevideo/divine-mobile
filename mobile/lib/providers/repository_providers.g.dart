@@ -1380,7 +1380,7 @@ final class DmRepositoryProvider
   }
 }
 
-String _$dmRepositoryHash() => r'9be18117288a12f8a544c49bbf4b28c27dd5d34d';
+String _$dmRepositoryHash() => r'db36e445ca60e0662e4f13e7172b83a638acec40';
 
 /// Provider for CommentsRepository instance
 ///
