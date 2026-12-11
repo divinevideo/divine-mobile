@@ -11684,8 +11684,10 @@ class DmRepository {
             site: DmRepositoryReportableSites.sendGroupMessageEnqueueSibling,
           );
 
+          // The type, not the text: a database error prints the statement
+          // with its values, and a result's error reaches the app's log.
           final failure = NIP17SendResult.failure(
-            'could not queue send for recipient: $e',
+            'could not queue send for recipient: ${e.runtimeType}',
           );
           final unwindResults = List<NIP17SendResult>.filled(
             recipientPubkeys.length,
