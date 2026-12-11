@@ -24,15 +24,18 @@ import kotlin.math.roundToLong
  * rolls through a whole number of times and the flickers sit at the same
  * places in each pass, so an effect over the whole video loops without a jump.
  *
- * It does not flash (WCAG 2.3.1). The band is under a fifth of the picture's
- * height, so it covers under a quarter of any 10 degree field, and passes any
- * one place at most once every [Hologram.BAND_GAP_US] of a longer window. A
- * flicker dims the beam by at most 3 %, jumps it sideways by at most 0.6 % of
- * the shorter side and adds interference stripes whose mean is zero, which
- * together move the brightness by under the tenth of the relative luminance
- * WCAG counts as a flash. Flickers are also at least [Hologram.FLICKER_SLOT_US]
- * apart, so even where the jump moves fine detail it flickers at most twice a
- * second.
+ * It keeps its flicker and band gentle and slow (WCAG 2.3.1). The band
+ * passes any one place at most once every [Hologram.BAND_GAP_US] of a longer
+ * window, or once a loop in a shorter one. A flicker dims the beam by at
+ * most 3 %, jumps it sideways by at most 0.6 % of the shorter side and adds
+ * interference stripes whose mean is zero, and flickers are at least
+ * [Hologram.FLICKER_SLOT_US] apart, so even where the jump moves fine detail it
+ * flickers at most twice a second. With a bright beam colour on a frame up
+ * to 540 pixels on its shorter side, the scanlines are exactly 3 pixels
+ * apart and the beam clips at full brightness, so the picture's mean
+ * brightness can swing by about a tenth as they drift. That, and a loop
+ * under a second, is left to the flash check every video goes through
+ * before posting.
  *
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how far
  * the picture turns into the hologram), `color` (the beam's colour, as an ARGB
