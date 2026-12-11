@@ -1,6 +1,8 @@
 // ABOUTME: Tests for Explore's Series tab view: loading, empty and error
 // ABOUTME: states, series rows with watched and next episodes, and taps.
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
@@ -15,6 +17,7 @@ import 'package:openvine/features/series_discovery/view/series_discovery_row.dar
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/screens/explore/tabs/explore_series_tab.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 
@@ -232,6 +235,89 @@ void main() {
     });
 
     group('navigation', () {
+      testWidgets('refreshes watched episodes once back from the series', (
+        tester,
+      ) async {
+        final back = Completer<void>();
+        when(
+          () => goRouter.push<void>(any(), extra: any(named: 'extra')),
+        ).thenAnswer((_) => back.future);
+        givenState(
+          SeriesDiscoveryState(
+            status: SeriesDiscoveryStatus.success,
+            pages: [
+              [_series()],
+            ],
+          ),
+        );
+        await tester.pumpWidget(buildView());
+
+        await tester.tap(find.text('Night markets'));
+        await tester.pump();
+        verifyNever(cubit.refreshProgress);
+
+        back.complete();
+        await tester.pump();
+        verify(cubit.refreshProgress).called(1);
+      });
+
+      testWidgets('a summary hands the series page no list to play from', (
+        tester,
+      ) async {
+        givenState(
+          SeriesDiscoveryState(
+            status: SeriesDiscoveryStatus.success,
+            pages: [
+              [_series()],
+            ],
+          ),
+        );
+        await tester.pumpWidget(buildView());
+
+        await tester.tap(find.text('Market two'));
+        await tester.pump();
+
+        final extra =
+            verify(
+                  () => goRouter.push<void>(
+                    any(),
+                    extra: captureAny(named: 'extra'),
+                  ),
+                ).captured.single
+                as CuratedListRouteExtra;
+        expect(extra.list, isNull);
+        expect(extra.videoIds, isNull);
+      });
+
+      testWidgets('a completed series hands the series page its list', (
+        tester,
+      ) async {
+        final series = _series(complete: true);
+        givenState(
+          SeriesDiscoveryState(
+            status: SeriesDiscoveryStatus.success,
+            pages: [
+              [series],
+            ],
+          ),
+        );
+        await tester.pumpWidget(buildView());
+
+        await tester.tap(find.text('Market two'));
+        await tester.pump();
+
+        final extra =
+            verify(
+                  () => goRouter.push<void>(
+                    any(),
+                    extra: captureAny(named: 'extra'),
+                  ),
+                ).captured.single
+                as CuratedListRouteExtra;
+        expect(extra.list, equals(series.list));
+        expect(extra.videoIds, equals(series.list.videoEventIds));
+      });
+
       testWidgets('the header opens the series page', (tester) async {
         givenState(
           SeriesDiscoveryState(
