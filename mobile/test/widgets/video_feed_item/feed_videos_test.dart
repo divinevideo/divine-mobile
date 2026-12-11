@@ -42,6 +42,7 @@ import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/bunny_playback_provider.dart';
 import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/playback_telemetry_provider.dart';
@@ -1473,6 +1474,22 @@ void main() {
       await tester.pump();
       expect(feed().bunnyPlaybackSelector, isNotNull);
     });
+
+    testWidgets('desktop feed does not create a Bunny selector', (
+      tester,
+    ) async {
+      final container = await _pumpFeedVideos(
+        tester,
+        videos: [_makeVideo()],
+        additionalOverrides: [
+          isFeatureEnabledProvider(
+            FeatureFlag.bunnyPlayback,
+          ).overrideWithValue(true),
+        ],
+      );
+      expect(find.byType(InfiniteVideoFeed), findsOneWidget);
+      expect(container.exists(bunnyPlaybackSelectorProvider), isFalse);
+    }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
     testWidgets('Bunny exposes configured paths only while opted in', (
       tester,
