@@ -29,6 +29,7 @@ import 'package:openvine/startup/timed_startup_task.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/library_audio_migration.dart';
 import 'package:openvine/utils/open_vine_image_cache.dart';
+import 'package:openvine/utils/sensitive_uri_for_logs.dart';
 import 'package:openvine/utils/startup_timing.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:path_provider/path_provider.dart';
@@ -113,11 +114,11 @@ Future<void> initializeCoreServices(ProviderContainer container) async {
 /// has an unexpired pending record belonging to the current startup identity,
 /// route them back to the polling-mode verification screen (PIN field visible)
 /// so they can finish. Verification deep links (token mode) are handled by
-/// [EmailVerificationListener]; this only fires from where startup routing
-/// left the router and never overrides a screen a deep link already opened.
-/// For a signed-in automatic identity that is the feed, not Welcome: auth
-/// restore above has already reported `authenticated`, and the router has
-/// redirected off Welcome before the record is read.
+/// [EmailVerificationListener]. This only fires while the router is still on
+/// Welcome or the landing Welcome redirects to, as
+/// [pendingEmailVerificationStartupLocation] checks, and leaves any other
+/// location alone. A signed-in account still on the minor-account review
+/// loading screen is not restored.
 Future<void> restorePendingEmailVerificationOnStartup(
   ProviderContainer container,
 ) async {
@@ -134,7 +135,22 @@ Future<void> restorePendingEmailVerificationOnStartup(
     currentPublicKeyHex: authService.currentPublicKeyHex,
     currentPath: currentPath,
   );
-  if (target == null) return;
+  if (target == null) {
+    if (pending != null) {
+      Log.info(
+        'Pending email verification not restored from '
+        '${redactUriStringForLogs(currentPath)}: '
+        'authState=${authService.authState.name}, '
+        'anonymous=${authService.isAnonymous}, '
+        'ownerBound=${pending.ownerPublicKeyHex != null}, '
+        'ownerMatches='
+        '${pending.ownerPublicKeyHex == authService.currentPublicKeyHex}',
+        name: 'Main',
+        category: LogCategory.auth,
+      );
+    }
+    return;
+  }
 
   Log.info(
     'Restoring pending email verification on cold start',

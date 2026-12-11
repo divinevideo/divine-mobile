@@ -57,13 +57,12 @@ String pendingEmailVerificationLocation({required String attemptId}) {
 }
 
 /// Returns the secret-free verification location when a pending transaction
-/// belongs to the startup identity and the router still shows where startup
-/// routing put it.
+/// belongs to the startup identity and [currentPath] is still Welcome or, for
+/// a signed-in identity, a landing [isAuthEntryRedirectLanding] matches.
 ///
-/// That is Welcome, or for a signed-in identity the feed the router redirects
-/// it to from Welcome: auth restore reports `authenticated` before the pending
-/// record is read, so that redirect has always run by then. Any other location
-/// was opened by something else, such as a deep link, and is kept.
+/// Both count: the router reports its redirect off Welcome only after a
+/// frame, so a signed-in identity can still read as Welcome. Any other
+/// location is kept.
 String? pendingEmailVerificationStartupLocation({
   required PendingVerification? pending,
   required AuthState authState,

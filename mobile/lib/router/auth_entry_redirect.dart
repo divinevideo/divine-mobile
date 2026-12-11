@@ -47,13 +47,12 @@ bool authenticatedRedirectsFromAuthEntry(
       path == WelcomeScreen.loginOptionsPath;
 }
 
-/// Whether [path] is where that redirect lands an authenticated user it sends
-/// on from Welcome: the home feed, or Explore for an account that follows
-/// nobody.
-///
-/// On a cold start the redirect has already run by the time a later startup
-/// step looks at the router, so this is how that step tells the redirect's
-/// own landing apart from a screen a deep link opened.
+/// Whether [path] is where `appRouterRedirect` sends an authenticated user
+/// on from Welcome: `/home/0`, or `/explore/tab/popular` from
+/// `checkEmptyFollowingRedirectProvider` for an account that follows nobody
+/// and is not in the Classics warm-up. The values are copied, so change them
+/// with the redirect; `pending_email_verification_startup_test` runs the real
+/// redirect against them.
 bool isAuthEntryRedirectLanding(String path) =>
     path == RoutePaths.videoFeedForIndex(0) ||
     path == ExploreScreen.pathForTab('popular');
