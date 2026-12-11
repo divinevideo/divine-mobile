@@ -54,6 +54,9 @@ class _DmComposerAttachmentsState extends State<DmComposerAttachments>
   void _sync(DmComposerState state) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final waiting = {for (final a in state.attachments) a.id: a};
+    // What was sent closes over its flight, at the pace the thread opens the
+    // sent rows, so the bubble the picture flies to moves one way only.
+    var sent = false;
     setState(() {
       for (final shown in _shown) {
         final current = waiting[shown.attachment.id];
@@ -64,11 +67,18 @@ class _DmComposerAttachmentsState extends State<DmComposerAttachments>
           shown.leaving = true;
           // Sending is the only time attachments leave without their X.
           if (state.isSending) {
-            shown.sent = true;
+            shown.sent = sent = true;
             _launchFlight(shown);
           }
           unawaited(
-            _animate(shown.controller, 0, reduceMotion).whenComplete(() {
+            _animate(
+              shown.controller,
+              0,
+              reduceMotion,
+              duration: shown.sent
+                  ? DmSendFlightScopeState.flightDuration
+                  : null,
+            ).whenComplete(() {
               if (!mounted) return;
               setState(() => _shown.remove(shown));
               shown.controller.dispose();
@@ -90,6 +100,10 @@ class _DmComposerAttachmentsState extends State<DmComposerAttachments>
         _row,
         _shown.any((shown) => !shown.leaving) ? 1 : 0,
         reduceMotion,
+        duration: sent ? DmSendFlightScopeState.flightDuration : null,
+        // Eased on the controller, so the row closes fast first, as it opens;
+        // a curve on top of animateTo(0) would close it slowly first.
+        curve: Curves.easeOutCubic,
       ),
     );
   }
@@ -108,13 +122,15 @@ class _DmComposerAttachmentsState extends State<DmComposerAttachments>
   static TickerFuture _animate(
     AnimationController controller,
     double target,
-    bool reduceMotion,
-  ) {
+    bool reduceMotion, {
+    Duration? duration,
+    Curve curve = Curves.linear,
+  }) {
     if (reduceMotion) {
       controller.value = target;
       return TickerFuture.complete();
     }
-    return controller.animateTo(target);
+    return controller.animateTo(target, duration: duration, curve: curve);
   }
 
   void _launchFlight(_Shown shown) {
@@ -173,7 +189,7 @@ class _DmComposerAttachmentsState extends State<DmComposerAttachments>
           previous.isSending != current.isSending,
       listener: (_, state) => _sync(state),
       child: SizeTransition(
-        sizeFactor: CurvedAnimation(parent: _row, curve: Curves.easeOutCubic),
+        sizeFactor: _row,
         alignment: AlignmentDirectional.bottomStart,
         child: _shown.isEmpty
             ? const SizedBox.shrink()

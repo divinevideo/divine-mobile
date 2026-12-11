@@ -8,6 +8,7 @@ import 'package:models/models.dart'
     show LocalizedText, StickerData, StickerPackData;
 import 'package:openvine/blocs/dm/composer/dm_composer_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_composer_attachments.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 import 'package:openvine/services/draft_dm_sender.dart';
@@ -141,6 +142,87 @@ void main() {
       await tester.pumpAndSettle();
       expect(stickerPictures(), findsNothing);
     });
+
+    testWidgets(
+      'flies a sent sticker to its bubble without turning back, while the '
+      'field closes and the thread opens its row',
+      (tester) async {
+        final name = DmSticker.fromAssetPath(_balloonDog.assetPath)!;
+        final showRow = ValueNotifier(false);
+        addTearDown(showRow.dispose);
+        cubit.addSticker(_balloonDog);
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: DmSendFlightScope(
+                child: BlocProvider.value(
+                  value: cubit,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.bottomRight,
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: showRow,
+                            builder: (_, show, _) => show
+                                ? DmSendFlightTarget(
+                                    flightKey: DmSendFlightKeys.message(
+                                      DmSticker.contentFor(name),
+                                    ),
+                                    canShowFirst: false,
+                                    child: DmSendFlightTarget(
+                                      flightKey: DmSendFlightKeys.sticker(
+                                        name.fileName,
+                                      ),
+                                      child: const SizedBox.square(
+                                        dimension: 120,
+                                        child: Text('bubble'),
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                      const DmComposerAttachments(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await cubit.send();
+        await tester.pump();
+        showRow.value = true;
+        await tester.pump();
+
+        // The flying picture is the last one: the field's own is hidden in
+        // its closing place, before the flight in the tree.
+        double flyingTop() => tester.getTopLeft(stickerPictures().last).dy;
+        final tops = [flyingTop()];
+        while (tops.length * 16 <
+            DmSendFlightScopeState.flightDuration.inMilliseconds) {
+          await tester.pump(const Duration(milliseconds: 16));
+          tops.add(flyingTop());
+        }
+        final steps = [
+          for (var i = 1; i < tops.length; i++) tops[i] - tops[i - 1],
+        ];
+        final direction = (tops.last - tops.first).sign;
+        expect(direction, isNot(0));
+        expect(
+          steps.where((step) => step * direction < -0.5),
+          isEmpty,
+          reason: 'the sticker turned back on its way: $tops',
+        );
+
+        await tester.pumpAndSettle();
+      },
+    );
 
     testWidgets('takes a pick out at once under reduced motion', (
       tester,
