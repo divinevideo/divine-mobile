@@ -1498,9 +1498,10 @@ class EditorVideoEffect extends Equatable {
   /// [tunnelPeriodUs].
   static const periodParam = 'periodUs';
 
-  /// The param the camcorder reads its date stamp from, when it is rendered:
-  /// the glyphs of [dateStampGlyphsAsset] it writes, in order. See
-  /// [camcorderStampGlyphs].
+  /// The param the camcorder reads its date stamp from, when it is rendered,
+  /// and the security cam the day of its timestamp: the glyphs of
+  /// [dateStampGlyphsAsset] it writes, in order. See [camcorderStampGlyphs]
+  /// and [cctvTimestampParams].
   static const stampParam = 'stamp';
 
   /// The param an intro or outro, and an effect that fades, reads how long
