@@ -50,7 +50,7 @@ class ExploreScreen extends ConsumerWidget {
 
   /// Path for selecting a specific tab by name (grid mode).
   /// Valid URL slugs: 'classics', 'latest', 'new', 'popular', 'categories',
-  /// 'for-you', 'lists', 'badges', 'apps'.
+  /// 'for-you', 'lists', 'series', 'badges', 'apps'.
   static const pathTabSubpath = '/explore/tab/:name';
 
   /// Build path for grid mode or specific index.
