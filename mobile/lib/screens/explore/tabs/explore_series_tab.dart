@@ -182,9 +182,10 @@ class _SeriesList extends StatelessWidget {
 /// Opens [series]: its page, or the series player at [episode].
 ///
 /// Before the series is read from its own event, where an episode sits in
-/// the list is not known, so it opens at the episode's own place, which is
-/// right unless the list holds other creators' videos before it; the page
-/// shows the grid instead when that place holds no episode.
+/// the list is not known, so it opens at the episode's own place. That is
+/// right unless the list holds other videos before it, which put a different
+/// video there. Once read, an episode the list no longer holds opens the
+/// page instead.
 void _openSeries(
   BuildContext context,
   DiscoveredSeries series, {
@@ -196,7 +197,9 @@ void _openSeries(
   final cubit = context.read<SeriesDiscoveryCubit>();
   final position = episode == null
       ? null
-      : series.listPositionOf(episode) ?? episode.number - 1;
+      : series.isComplete
+      ? series.listPositionOf(episode)
+      : episode.number - 1;
   Log.info(
     'Opening discovered series ${list.id} by ${pubkeyForLogs(author)}'
     '${position == null ? '' : ' at $position'}',

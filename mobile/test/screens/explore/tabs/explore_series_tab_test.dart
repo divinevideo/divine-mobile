@@ -293,6 +293,41 @@ void main() {
           expect(Uri.parse(location).queryParameters['play'], '2');
         },
       );
+
+      testWidgets(
+        'an episode a completed series no longer holds opens its page',
+        (tester) async {
+          final summary = _series();
+          givenState(
+            SeriesDiscoveryState(
+              status: SeriesDiscoveryStatus.success,
+              pages: [
+                [
+                  summary.completedWith(
+                    summary.list.copyWith(
+                      videoEventIds: ['guest', '34236:$_author:episode-1'],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+          await tester.pumpWidget(buildView());
+
+          await tester.tap(find.text('Market two'));
+          await tester.pump();
+
+          final location =
+              verify(
+                    () => goRouter.push<void>(
+                      captureAny(),
+                      extra: any(named: 'extra'),
+                    ),
+                  ).captured.single
+                  as String;
+          expect(Uri.parse(location).queryParameters, isNot(contains('play')));
+        },
+      );
     });
   });
 }
