@@ -14,6 +14,7 @@ import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
+import 'package:nostr_sdk/nostr.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 
@@ -219,6 +220,17 @@ void main() {
       ownerPubkey: _owner,
     ))?.subject;
 
+    /// The rumor inside [wrap], opened with [secret], the key it was sealed to.
+    Future<Event?> openWrap(Event wrap, {required String secret}) =>
+        GiftWrapUtil.getRumorEvent(
+          Nostr(
+            LocalNostrSigner(secret),
+            [],
+            (url) => throw UnimplementedError('no relays in this test'),
+          ),
+          wrap,
+        );
+
     group('received', () {
       test('names the room, trimmed', () async {
         await deliver(
@@ -344,7 +356,27 @@ void main() {
         expect(stored!.content, isEmpty);
         expect(stored.subject, equals('Pier crew'));
         expect(await roomName(), equals('Pier crew'));
-        expect(published, isNotEmpty);
+        // The members get the trimmed name too, not only this device's copy.
+        final toAlice = [
+          for (final event in published)
+            if (event.tags.any(
+              (tag) => tag.length >= 2 && tag[0] == 'p' && tag[1] == _alice,
+            ))
+              event,
+        ];
+        expect(toAlice, hasLength(1));
+        final rumor = await openWrap(toAlice.single, secret: _aliceSecret);
+        expect(rumor, isNotNull);
+        expect(rumor!.content, isEmpty);
+        expect(
+          [
+            for (final tag in rumor.tags)
+              if (tag.isNotEmpty && tag.first == 'subject') tag,
+          ],
+          equals([
+            ['subject', 'Pier crew'],
+          ]),
+        );
       });
 
       test(
@@ -376,28 +408,32 @@ void main() {
           ),
           throwsArgumentError,
         );
+        // A send started before the refusal publishes turns later.
+        await pumpEventQueue();
         expect(published, isEmpty);
       });
 
-      test('refuses a blank name and sends nothing', () {
-        expect(
+      test('refuses a blank name and sends nothing', () async {
+        await expectLater(
           () => repository.renameGroup(
             recipientPubkeys: [_alice, _bob],
             subject: '   ',
           ),
           throwsArgumentError,
         );
+        await pumpEventQueue();
         expect(published, isEmpty);
       });
 
-      test('refuses a name longer than the limit and sends nothing', () {
-        expect(
+      test('refuses a name longer than the limit and sends nothing', () async {
+        await expectLater(
           () => repository.renameGroup(
             recipientPubkeys: [_alice, _bob],
             subject: 'a' * (maxDmGroupSubjectLength + 1),
           ),
           throwsArgumentError,
         );
+        await pumpEventQueue();
         expect(published, isEmpty);
       });
 
