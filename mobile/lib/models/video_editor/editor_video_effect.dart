@@ -228,8 +228,8 @@ const handheldVideoEffectId = 'divine.handheld';
 
 /// The id Divine's film burn is registered under with pro_video_editor, by
 /// the native `FilmBurnVideoEffect` on Android, iOS and macOS. It burns
-/// through over its window (see [loopingEffectWindowUs]) and only brightens
-/// on the way, so it does not flash; see [isFlashingCustomVideoEffect].
+/// through over its window (see [loopingEffectWindowUs]) and does not flash;
+/// see [isFlashingCustomVideoEffect].
 const filmBurnVideoEffectId = 'divine.filmBurn';
 
 /// The id Divine's LED wall is registered under with pro_video_editor, by
@@ -2835,9 +2835,10 @@ bool isFlashingVideoEffect(VideoEffectType type) =>
 /// wash over large parts of the picture in turn, a red flash in the sense of
 /// WCAG 2.3.1 each time the red comes on. See [isFlashingVideoEffect].
 ///
-/// The film burn does not flash: its glowing holes only grow over its window,
-/// so the picture brightens once rather than in pairs of opposing changes,
-/// and the glow along their rims ripples slowly and over small areas.
+/// The film burn does not flash: its glowing holes grow over its window and
+/// shrink only as it fades out or follows the sound, which pulses at most
+/// twice a second (see `audioLoudnessLevels`), and the glow along their rims
+/// ripples slowly and over small areas.
 bool isFlashingCustomVideoEffect(String id) =>
     id == lightningVideoEffectId ||
     id == policeLightsVideoEffectId ||

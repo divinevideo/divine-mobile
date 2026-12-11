@@ -16,9 +16,9 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * yellower near the front; along the front glows a hot orange rim, and beyond
  * it the picture scorches brown.
  *
- * The holes only grow, so the picture brightens once over the window rather
- * than in pairs of opposing changes, and the drift is far slower than three
- * changes a second: it does not flash (see the Dart
+ * The holes grow over the window and shrink only as the effect fades out or
+ * follows the sound, which pulses at most twice a second, and the drift is far
+ * slower than three changes a second: it does not flash (see the Dart
  * `isFlashingCustomVideoEffect`).
  *
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
