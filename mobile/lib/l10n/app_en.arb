@@ -7927,6 +7927,10 @@
   "@videoEditorEffectPoliceLights": {
     "description": "Name of a video effect: red and blue light, like the flashing lights on a police car, washes in from the left and the right edge of the picture in turn."
   },
+  "videoEditorEffectAurora": "Aurora",
+  "@videoEditorEffectAurora": {
+    "description": "Name of a video effect: soft curtains of green and violet light, like the northern lights, ripple and drift slowly across the upper part of the picture."
+  },
   "videoEditorEffectSnow": "Snow",
   "@videoEditorEffectSnow": {
     "description": "Name of a video effect: snowflakes fall over the picture."

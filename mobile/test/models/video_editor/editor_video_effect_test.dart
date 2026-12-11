@@ -1691,7 +1691,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(109));
+      expect(custom, hasLength(110));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1937,8 +1937,8 @@ void main() {
     });
 
     test('lists the light rays, anamorphic, prism, window light, spotlight, '
-        'disco, laser, lightning, lens flare and police lights under light, '
-        'after the light leak', () {
+        'disco, laser, lightning, lens flare, police lights and aurora under '
+        'light, after the light leak', () {
       expect(EditorEffectCategory.light.types, [
         const EditorEffectType.builtIn(VideoEffectType.strobe),
         const EditorEffectType.builtIn(VideoEffectType.negativeFlash),
@@ -1955,6 +1955,7 @@ void main() {
         EditorEffectType.lightning,
         EditorEffectType.lensFlare,
         EditorEffectType.policeLights,
+        EditorEffectType.aurora,
       ]);
     });
 
