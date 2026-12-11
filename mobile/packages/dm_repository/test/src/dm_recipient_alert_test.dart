@@ -543,6 +543,10 @@ void main() {
     late DmPushTickets tickets;
     late DmRepository repository;
 
+    /// The repositories [buildRepository] made in this test on the real clock,
+    /// stopped in [tearDown] so no alert timer outlives the database.
+    late List<DmRepository> built;
+
     List<Event> wrapsTo(String pubkey) => [
       for (final event in published)
         if (event.kind == EventKind.giftWrap &&
@@ -561,6 +565,12 @@ void main() {
       isolateGiftWrapBatchBuilder: buildGiftWrapBatch,
     );
 
+    /// A repository on this test's database.
+    ///
+    /// Pass [onFakeClock] when building inside `testWidgets` or `fakeAsync`:
+    /// [tearDown] then leaves the repository alone. Its timers run only while
+    /// that clock is driven, so none outlives the test, and once the test has
+    /// ended its stop can wait forever on work only that clock could finish.
     DmRepository buildRepository({
       bool withNotify = true,
       _FakeNotifyClient? client,
@@ -568,12 +578,13 @@ void main() {
       Uri? notifyUrl,
       DateTime Function() alertNow = DateTime.now,
       List<Duration> retryDelays = const [Duration.zero, Duration.zero],
+      bool onFakeClock = false,
     }) {
       // Bound to this test's list, not read through the shared variable: alert
       // work a finished test left running fails on its closed database, and
       // must not count among the next test's reports.
       final testReports = reported;
-      return DmRepository(
+      final made = DmRepository(
         nostrClient: nostrClient,
         messageService: messageService ?? messageServiceFor(_ownerKey),
         directMessagesDao: DirectMessagesDao(db),
@@ -596,6 +607,8 @@ void main() {
         alertRetryDelays: retryDelays,
         alertNow: alertNow,
       );
+      if (!onFakeClock) built.add(made);
+      return made;
     }
 
     Future<void> receiveTicket(
@@ -667,6 +680,7 @@ void main() {
       watches = [];
       holdDivineAck = null;
       reported = [];
+      built = [];
       alertStatus = null;
       ackGates = null;
       gatedRequests = null;
@@ -789,6 +803,11 @@ void main() {
     });
 
     tearDown(() async {
+      // Stopping cancels the alert retries and ACK deadlines, which would
+      // otherwise fire into the closed database after the test.
+      for (final made in built) {
+        await made.stopListening();
+      }
       await db.close();
     });
 
@@ -2131,7 +2150,7 @@ void main() {
         final deadline = now().millisecondsSinceEpoch ~/ 1000 + 5;
         await storeAwaitingAck(deadline);
         final observed = gatedRequests = _GatedNotifyRequestsDao(db);
-        final restarted = buildRepository(alertNow: now);
+        final restarted = buildRepository(alertNow: now, onFakeClock: true);
         await restarted.resumeRecipientAlerts();
         await restarted.resumeRecipientAlerts();
         final remaining = DateTime.fromMillisecondsSinceEpoch(
@@ -2154,7 +2173,10 @@ void main() {
           final held = gatedRequests = _GatedNotifyRequestsDao(db)
             ..holdRead = 2
             ..gate = Completer<void>();
-          await buildRepository(alertNow: now).resumeRecipientAlerts();
+          await buildRepository(
+            alertNow: now,
+            onFakeClock: true,
+          ).resumeRecipientAlerts();
           await tester.pump(const Duration(seconds: 5));
           expect(held.reading.isCompleted, isTrue);
           await storeAwaitingAck(first + 5);
@@ -2180,7 +2202,10 @@ void main() {
           ..gate = Completer<void>();
         // Hold off posting so the acknowledged row can be inspected.
         alertStatus = DmNotifyStatus.unknown;
-        await buildRepository(alertNow: now).resumeRecipientAlerts();
+        await buildRepository(
+          alertNow: now,
+          onFakeClock: true,
+        ).resumeRecipientAlerts();
         await tester.pump(const Duration(seconds: 5));
         expect(held.reading.isCompleted, isTrue);
         expect(await requests.markAcked(owner, restoredWrap), isTrue);
@@ -2204,7 +2229,7 @@ void main() {
             final observed = gatedRequests = _GatedNotifyRequestsDao(db)
               ..holdRead = 2
               ..gate = Completer<void>();
-            final restarted = buildRepository(alertNow: now);
+            final restarted = buildRepository(alertNow: now, onFakeClock: true);
             await restarted.resumeRecipientAlerts();
             if (duringRead) {
               await tester.pump(const Duration(seconds: 5));
@@ -2442,7 +2467,7 @@ void main() {
           unawaited(receiveTicket(peer, peerTicket));
           relay = _Relay.otherOnly;
           holdDivineAck = Completer<bool>();
-          final stopped = buildRepository();
+          final stopped = buildRepository(onFakeClock: true);
           NIP17SendResult? sent;
           unawaited(
             stopped
@@ -2454,7 +2479,10 @@ void main() {
           unawaited(stopped.stopListening());
 
           final resumedClient = _FakeNotifyClient();
-          final resumed = buildRepository(client: resumedClient);
+          final resumed = buildRepository(
+            client: resumedClient,
+            onFakeClock: true,
+          );
           unawaited(resumed.resumeRecipientAlerts());
           async.flushMicrotasks();
           // The stopped instance's watch still records the ACK, but posts
@@ -2484,7 +2512,7 @@ void main() {
           holdDivineAck = Completer<bool>();
           NIP17SendResult? sent;
           unawaited(
-            buildRepository()
+            buildRepository(onFakeClock: true)
                 .sendMessage(recipientPubkey: peer, content: 'hello')
                 .then((result) => sent = result),
           );
@@ -2493,7 +2521,10 @@ void main() {
 
           final reading = gatedRequests = _GatedNotifyRequestsDao(db)
             ..gate = Completer<void>();
-          final stopped = buildRepository(client: _FakeNotifyClient());
+          final stopped = buildRepository(
+            client: _FakeNotifyClient(),
+            onFakeClock: true,
+          );
           unawaited(stopped.resumeRecipientAlerts());
           async.flushMicrotasks();
           expect(reading.calls, equals(['deliveredFor', 'find']));
@@ -2818,6 +2849,7 @@ void main() {
           notifyClient.outcome = DmNotifyOutcome.retryable;
           final counting = gatedRequests = _GatedNotifyRequestsDao(db);
           final flaky = buildRepository(
+            onFakeClock: true,
             retryDelays: const [Duration(seconds: 5), Duration(seconds: 30)],
           );
 
