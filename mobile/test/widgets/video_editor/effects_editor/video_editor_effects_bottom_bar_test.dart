@@ -528,19 +528,28 @@ void main() {
           .ancestor(of: tile(label), matching: find.byType(GestureDetector))
           .first;
 
-      /// The name of the first effect whose tile the navigation bar cuts.
-      String tileUnderNavigationBar(WidgetTester tester) {
+      /// The name of the first effect whose tile the navigation bar cuts,
+      /// once the grid is scrolled a little where a section's title or the
+      /// gap between two rows lies under the bar's edge instead.
+      Future<String> tileUnderNavigationBar(WidgetTester tester) async {
         final context = tester.element(
           find.byType(VideoEditorEffectsBottomBar),
         );
-        return EditorEffectType.values
-            .map((type) => videoEffectLabel(context, type))
-            .firstWhere((label) {
-              if (!tester.any(tile(label))) return false;
-              final rect = tester.getRect(wholeTile(label));
-              return rect.top < navigationBarTop &&
-                  rect.bottom > navigationBarTop;
-            });
+        final labels = [
+          for (final type in EditorEffectType.values)
+            videoEffectLabel(context, type),
+        ];
+        for (var nudge = 0; nudge < 4; nudge++) {
+          for (final label in labels) {
+            if (!tester.any(tile(label))) continue;
+            final rect = tester.getRect(wholeTile(label));
+            if (rect.top < navigationBarTop && rect.bottom > navigationBarTop) {
+              return label;
+            }
+          }
+          await scrollGridBy(tester, -24);
+        }
+        fail('No tile lies under the navigation bar');
       }
 
       testWidgets('scrolls fully clear of the system navigation bar', (
@@ -550,7 +559,7 @@ void main() {
         await tester.pumpWidget(
           buildWidget(navigationBarHeight: navigationBarHeight),
         );
-        final label = tileUnderNavigationBar(tester);
+        final label = await tileUnderNavigationBar(tester);
         final before = tester.getRect(wholeTile(label));
 
         await tester.tapAt(
@@ -835,6 +844,9 @@ void main() {
           l10n.videoEditorEffectAnaglyph,
           l10n.videoEditorEffectCamcorder,
           l10n.videoEditorEffectHandheld,
+          l10n.videoEditorEffectFilmBurn,
+          l10n.videoEditorEffectLedWall,
+          l10n.videoEditorEffectCctv,
           l10n.videoEditorEffectRiso,
           l10n.videoEditorEffectWatercolor,
           l10n.videoEditorEffectOilPaint,
@@ -973,16 +985,18 @@ void main() {
           reason: type.name,
         );
       }
-      // The ASCII and camcorder tiles read the glyphs their native effects
-      // draw from; no other effect reads a second texture.
+      // The ASCII, camcorder and security cam tiles read the glyphs their
+      // native effects draw from; no other effect reads a second texture.
       expect(shaderTileTextureOf(EditorEffectType.ascii), asciiGlyphsAsset);
       expect(
         shaderTileTextureOf(EditorEffectType.camcorder),
         dateStampGlyphsAsset,
       );
+      expect(shaderTileTextureOf(EditorEffectType.cctv), dateStampGlyphsAsset);
       for (final type in EditorEffectType.values) {
         if (type == EditorEffectType.ascii ||
             type == EditorEffectType.camcorder ||
+            type == EditorEffectType.cctv ||
             lookTableAssets.containsKey(type.customId)) {
           continue;
         }
@@ -1016,6 +1030,41 @@ void main() {
         1.0, 1.0, 1.0, //
         155 / 255, 188 / 255, 15 / 255, //
         15 / 255, 56 / 255, 15 / 255, //
+      ]);
+      // The film burn halfway through its window, its first spots open and
+      // its default arrangement; the LED wall at its default light size.
+      expect(shaderTileOf(EditorEffectType.filmBurn)!.values, [
+        1.0,
+        filmBurnTileProgress,
+        0.0,
+        0.0,
+      ]);
+      expect(shaderTileOf(EditorEffectType.ledWall)!.values, [1.0, 1.0]);
+      // The security cam tile at full strength, with its first noise
+      // pattern, its default noise and tint, the timestamp's length, and the
+      // day, a space and the clock at the time the video was recorded, -1
+      // after its last glyph.
+      expect(
+        shaderTileOf(
+          EditorEffectType.cctv,
+          dateStamp: const DateStampDefaults(
+            day: 19981224,
+            layout: DateStampLayout.monthDayYearSlashes,
+            secondOfDay: 51785,
+          ),
+        )!.values,
+        [
+          1.0, 0.0, 1.0, 0.35, 19.0, //
+          1.0, 2.0, 11.0, 2.0, 4.0, 11.0, 1.0, 9.0, 9.0, 8.0, -1.0, //
+          1.0, 4.0, 18.0, 2.0, 3.0, 18.0, 0.0, 5.0, -1.0, //
+        ],
+      );
+      // Before the editor knows when the video was recorded, the clock
+      // stands alone at midnight.
+      expect(cctvTileValues(null).skip(4), [
+        8.0,
+        0.0, 0.0, 18.0, 0.0, 0.0, 18.0, 0.0, 0.0, //
+        ...List.filled(12, -1.0),
       ]);
       // The colour splash at full strength, keeping its default red, 2.2°
       // below 0° on the colour wheel, within 15° and fading over 10° more.

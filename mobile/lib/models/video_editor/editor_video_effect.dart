@@ -226,6 +226,21 @@ const camcorderVideoEffectId = 'divine.camcorder';
 /// macOS.
 const handheldVideoEffectId = 'divine.handheld';
 
+/// The id Divine's film burn is registered under with pro_video_editor, by
+/// the native `FilmBurnVideoEffect` on Android, iOS and macOS. It burns
+/// through over its window (see [loopingEffectWindowUs]) and only brightens
+/// on the way, so it does not flash; see [isFlashingCustomVideoEffect].
+const filmBurnVideoEffectId = 'divine.filmBurn';
+
+/// The id Divine's LED wall is registered under with pro_video_editor, by
+/// the native `LedWallVideoEffect` on Android, iOS and macOS.
+const ledWallVideoEffectId = 'divine.ledWall';
+
+/// The id Divine's security cam is registered under with pro_video_editor,
+/// by the native `CctvVideoEffect` on Android, iOS and macOS, which draws its
+/// CAM 01 and its running timestamp from [dateStampGlyphsAsset].
+const cctvVideoEffectId = 'divine.cctv';
+
 /// The id Divine's red-cyan 3D look is registered under with
 /// pro_video_editor, by the native `AnaglyphVideoEffect` on Android, iOS and
 /// macOS.
@@ -864,6 +879,18 @@ class EditorEffectType {
   /// as on the screen of an early handheld console.
   static const handheld = EditorEffectType.custom(handheldVideoEffectId);
 
+  /// Film burn: glowing orange-white holes open in the picture and eat
+  /// through it, as film melting in a projector's gate.
+  static const filmBurn = EditorEffectType.custom(filmBurnVideoEffectId);
+
+  /// LED wall: the picture as round glowing lights on a dark grid, as on a
+  /// stadium screen.
+  static const ledWall = EditorEffectType.custom(ledWallVideoEffectId);
+
+  /// Security cam: the picture grey or faintly green, slightly bulged and
+  /// noisy, with CAM 01 and a running timestamp over it.
+  static const cctv = EditorEffectType.custom(cctvVideoEffectId);
+
   /// 3D glasses: a red and a cyan copy of the picture laid over each other,
   /// slightly apart, as in a 3D film for red-cyan glasses.
   static const anaglyph = EditorEffectType.custom(anaglyphVideoEffectId);
@@ -1044,6 +1071,9 @@ class EditorEffectType {
     anaglyph,
     camcorder,
     handheld,
+    filmBurn,
+    ledWall,
+    cctv,
     watercolor,
     oilPaint,
     pencilSketch,
@@ -1156,7 +1186,10 @@ class EditorEffectType {
       eightBitVideoEffectId ||
       anaglyphVideoEffectId ||
       camcorderVideoEffectId ||
-      handheldVideoEffectId => EditorEffectCategory.retro,
+      handheldVideoEffectId ||
+      filmBurnVideoEffectId ||
+      ledWallVideoEffectId ||
+      cctvVideoEffectId => EditorEffectCategory.retro,
       watercolorVideoEffectId ||
       oilPaintVideoEffectId ||
       pencilSketchVideoEffectId ||
@@ -1863,13 +1896,15 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// An effect that plays all through its window keeps its own; a tunnel also
 /// gets how long one step takes, under [EditorVideoEffect.periodParam] (see
 /// [tunnelPeriodUs]), the camcorder the glyphs of its date stamp, under
-/// [EditorVideoEffect.stampParam] (see [camcorderStampGlyphs]), and an intro
-/// or outro how long its window lasts, under
-/// [EditorVideoEffect.durationParam] (see [introOutroDurationUs]), as do the
-/// handheld sway and the speed lines, which repeat over it (see
-/// [loopingEffectWindowUs]). One on the beat also gets the times it fires
-/// at, under [EditorVideoEffect.beatsParam]: the [beats] of the exported
-/// video that fall in its window, as microseconds after its start.
+/// [EditorVideoEffect.stampParam] (see [camcorderStampGlyphs]), the security
+/// cam those of its timestamp and when its clock starts (see
+/// [cctvTimestampParams]), and an intro or outro how long its window lasts,
+/// under [EditorVideoEffect.durationParam] (see [introOutroDurationUs]), as
+/// do the handheld sway and the speed lines, which repeat over it, and the
+/// film burn, which burns through over it (see [loopingEffectWindowUs]). One
+/// on the beat also gets the times it fires at, under
+/// [EditorVideoEffect.beatsParam]: the [beats] of the exported video that
+/// fall in its window, as microseconds after its start.
 /// It moves with the time since it started in the preview as in the export,
 /// so the beats are counted the same way. For a player whose
 /// timeline is not the exported video's, [toPlayer] maps a time on the editor
@@ -1998,6 +2033,43 @@ List<int> camcorderStampGlyphs(Map<String, Object?> params) {
   return layout.glyphs(values[EffectSettingKeys.date]! as int);
 }
 
+/// [params] of a security cam as its renderer draws them: the glyphs of
+/// [dateStampGlyphsAsset] its timestamp writes before the clock, under
+/// [EditorVideoEffect.stampParam], its day written its way or none when it
+/// has no day, and the time of day its clock starts at, under
+/// [EffectSettingKeys.time]. While its timestamp is off it gets neither, and
+/// draws only its CAM 01.
+Map<String, Object?> cctvTimestampParams(Map<String, Object?> params) {
+  final values = effectSettingValuesOf(EditorEffectType.cctv, params);
+  final shown = values[EffectSettingKeys.stamp] == true;
+  final layout =
+      DateStampLayout.values[values[EffectSettingKeys.dateFormat]! as int];
+  return {
+    for (final MapEntry(:key, :value) in params.entries)
+      if (key != EffectSettingKeys.time) key: value,
+    EditorVideoEffect.stampParam: shown
+        ? layout.glyphs(values[EffectSettingKeys.date]! as int)
+        : const <int>[],
+    if (shown) EffectSettingKeys.time: values[EffectSettingKeys.time],
+  };
+}
+
+/// How many glyphs of a security cam's timestamp the renderers can draw:
+/// five vectors of four. A day, a space and the clock take nineteen.
+const int cctvTimestampSlots = 20;
+
+/// The glyphs of [dateStampGlyphsAsset] a security cam's timestamp writes
+/// with the clock standing at [second], as its renderers draw it at the
+/// effect's start: [day], a space (-1) and the clock as `hh:mm:ss`, or the
+/// clock alone without a [day]; none without a [second].
+List<int> cctvTimestampGlyphs(List<int> day, int? second) => second == null
+    ? const []
+    : [
+        ...day,
+        if (day.isNotEmpty) -1,
+        ...dateStampTimeGlyphs(second),
+      ];
+
 /// A fade stored in an effect's params: whole microseconds (see
 /// [EditorVideoEffect.fadeInParam]), and [Duration.zero] for none or anything
 /// unreadable.
@@ -2115,6 +2187,9 @@ Map<String, Object?>? _customVideoEffectRenderParams(
         EditorVideoEffect.stampParam: camcorderStampGlyphs(effect.params),
       };
     }
+    if (effect.id == cctvVideoEffectId) {
+      return cctvTimestampParams(effect.params);
+    }
     if (_loopingVideoEffectIds.contains(effect.id)) {
       return {
         ...effect.params,
@@ -2177,13 +2252,14 @@ List<Duration> _spacedForFireworks(List<Duration> beats) {
   return kept;
 }
 
-/// The custom effects that repeat over their window when they play all
-/// through it, so one over the whole video ends where it began and loops
-/// without a jump: the handheld sway and the speed lines; see
-/// [loopingEffectWindowUs].
+/// The custom effects timed to their window when they play all through it:
+/// the handheld sway and the speed lines, which repeat over it, so one over
+/// the whole video ends where it began and loops without a jump, and the film
+/// burn, which burns through once over it; see [loopingEffectWindowUs].
 const Set<String> _loopingVideoEffectIds = {
   handheldSwayVideoEffectId,
   speedLinesVideoEffectId,
+  filmBurnVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the
@@ -2425,13 +2501,16 @@ int introOutroDurationUs(
   ).rendered.inMicroseconds,
 );
 
-/// How long the window of the handheld sway or the speed lines [effect]
-/// lasts, in microseconds, on the time its renderer counts in: the exported
-/// video, or the player's timeline when [toPlayer] maps onto one.
+/// How long the window of the handheld sway, the speed lines or the film
+/// burn [effect] lasts, in microseconds, on the time its renderer counts in:
+/// the exported video, or the player's timeline when [toPlayer] maps onto
+/// one.
 ///
-/// Both repeat over exactly this long when they play all through it: the
-/// sway drifts along a closed path through its noise (see the native
+/// The first two repeat over exactly this long when they play all through
+/// it: the sway drifts along a closed path through its noise (see the native
 /// `HandheldSway`), and the speed lines fit a whole number of rushes into it.
+/// The film burn spreads from its first spots at the window's start to its
+/// widest at its end.
 /// The window ends where the export stops at the latest, also in a preview
 /// that plays past it, so one over the whole video ends where it began and
 /// loops without a jump, and moves in the preview as in the export.
@@ -2755,6 +2834,10 @@ bool isFlashingVideoEffect(VideoEffectType type) =>
 /// the picture at once, and the police lights, whose saturated red and blue
 /// wash over large parts of the picture in turn, a red flash in the sense of
 /// WCAG 2.3.1 each time the red comes on. See [isFlashingVideoEffect].
+///
+/// The film burn does not flash: its glowing holes only grow over its window,
+/// so the picture brightens once rather than in pairs of opposing changes,
+/// and the glow along their rims ripples slowly and over small areas.
 bool isFlashingCustomVideoEffect(String id) =>
     id == lightningVideoEffectId ||
     id == policeLightsVideoEffectId ||

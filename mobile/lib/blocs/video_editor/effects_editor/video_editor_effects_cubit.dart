@@ -92,8 +92,8 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   }
 
   /// Mirrors what plays in the video, [sounds] over [clips], which the beats
-  /// of effects on the beat come from, and the day its first clip was
-  /// recorded on, which a new date stamp shows.
+  /// of effects on the beat come from, and the day and time its first clip
+  /// was recorded at, which a new date stamp shows.
   ///
   /// The beats run through every clip, as the preview plays them, also past
   /// where the export stops, and fall where the export's do before it (see
@@ -114,6 +114,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
             : DateStampDefaults(
                 day: dateStampDayOf(recordedAt.toLocal()),
                 layout: _dateStampLayout,
+                secondOfDay: dateStampSecondOf(recordedAt.toLocal()),
               ),
         beatInput: VideoEditorBeatInput(
           parts: beatSourceFor(

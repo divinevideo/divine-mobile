@@ -10178,6 +10178,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Layar Konsol Genggam';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Film Terbakar';
+
+  @override
+  String get videoEditorEffectLedWall => 'Layar LED';
+
+  @override
+  String get videoEditorEffectCctv => 'Kamera CCTV';
+
+  @override
   String get videoEditorEffectRiso => 'Cetak Riso';
 
   @override
@@ -10745,6 +10754,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Waktu';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Warna terang';

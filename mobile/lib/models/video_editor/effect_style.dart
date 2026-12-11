@@ -15,8 +15,9 @@ import 'package:pro_video_editor/pro_video_editor.dart' show CustomVideoEffect;
 /// Its windows are on the timeline of the video it was saved from, which ends
 /// at [videoEnd]; [placedOn] moves them onto another one. A shape mask is not
 /// part of the look: it outlines something in one video's picture, so the
-/// style leaves it out. Neither is the day a date stamp shows when it was the
-/// day that video was recorded: the style shows the other video's day there.
+/// style leaves it out. Neither is the day or time of day a date stamp shows
+/// when it was the day or time that video was recorded: the style shows the
+/// other video's there.
 @immutable
 class EffectStyle extends Equatable {
   /// Creates a style of [effects], saved from a video whose timeline ends at
@@ -26,8 +27,9 @@ class EffectStyle extends Equatable {
   /// The style of [effects], on a video whose timeline ends at [videoEnd] and
   /// that was recorded on [dateStamp]'s day.
   ///
-  /// Each effect loses its shape mask, and a date stamp showing that day
-  /// forgets it, so it shows the day of the video the style is put on.
+  /// Each effect loses its shape mask, and a date stamp showing that day, or
+  /// that time of day, forgets it, so it shows the day and time of the video
+  /// the style is put on.
   factory EffectStyle.of(
     List<EditorVideoEffect> effects, {
     Duration? videoEnd,
@@ -35,7 +37,7 @@ class EffectStyle extends Equatable {
   }) => EffectStyle(
     effects: List.unmodifiable([
       for (final effect in effects)
-        _withoutDay(effect.withShapeMask(null), dateStamp?.day),
+        _withoutRecording(effect.withShapeMask(null), dateStamp),
     ]),
     videoEnd: videoEnd,
   );
@@ -111,8 +113,8 @@ class EffectStyle extends Equatable {
   /// [withoutExclusiveOverlaps]). Others, flashing effects among them, may
   /// overlap.
   ///
-  /// A date stamp the style forgot the day of (see [EffectStyle.of]) shows
-  /// [dateStamp]'s day.
+  /// A date stamp the style forgot the day or time of (see [EffectStyle.of])
+  /// shows [dateStamp]'s.
   List<EditorVideoEffect> placedOn({
     required Duration? videoEnd,
     required String Function() createId,
@@ -122,11 +124,11 @@ class EffectStyle extends Equatable {
     final to = videoEnd != null && videoEnd > Duration.zero ? videoEnd : null;
     final placed = [
       for (final effect in effects)
-        _withDay(
+        _withRecording(
           from == null || to == null
               ? effect.withId(createId())
               : _placed(effect, from: from, to: to).withId(createId()),
-          dateStamp?.day,
+          dateStamp,
         ),
     ];
     return _withoutAnyExclusiveOverlaps(placed, createId: createId);
@@ -201,19 +203,38 @@ List<EditorVideoEffect> _withoutAnyExclusiveOverlaps(
   return result;
 }
 
-/// The keys of [effect]'s settings that store a day; see [EffectDateSetting].
-Iterable<String> _dayKeysOf(EditorVideoEffect effect) => [
+/// What [effect]'s settings that store when a video was recorded hold for
+/// one recorded at [dateStamp]'s day and time, by key: a day (see
+/// [EffectDateSetting]) and a time of day (see [EffectTimeSetting]), the
+/// latter only when [dateStamp] knows it.
+Map<String, int> _recordingValuesOf(
+  EditorVideoEffect effect,
+  DateStampDefaults dateStamp,
+) => {
   for (final setting in effectSettingsOf(effect.type))
-    if (setting is EffectDateSetting) setting.key,
-];
+    ...switch (setting) {
+      EffectDateSetting(:final key) => {key: dateStamp.day},
+      EffectTimeSetting(:final key) when dateStamp.secondOfDay != null => {
+        key: dateStamp.secondOfDay!,
+      },
+      _ => const <String, int>{},
+    },
+};
 
-/// [effect] without the days its settings store when they are [day].
-EditorVideoEffect _withoutDay(EditorVideoEffect effect, int? day) {
+/// [effect] without the days and times of day its settings store when they
+/// are [dateStamp]'s.
+EditorVideoEffect _withoutRecording(
+  EditorVideoEffect effect,
+  DateStampDefaults? dateStamp,
+) {
   final custom = effect.custom;
-  if (day == null || custom == null) return effect;
+  if (dateStamp == null || custom == null) return effect;
   final keys = {
-    for (final key in _dayKeysOf(effect))
-      if (custom.params[key] == day) key,
+    for (final MapEntry(:key, :value) in _recordingValuesOf(
+      effect,
+      dateStamp,
+    ).entries)
+      if (custom.params[key] == value) key,
   };
   if (keys.isEmpty) return effect;
   return _withParams(effect, {
@@ -222,19 +243,23 @@ EditorVideoEffect _withoutDay(EditorVideoEffect effect, int? day) {
   });
 }
 
-/// [effect] with [day] in the settings that store a day and have none.
-EditorVideoEffect _withDay(EditorVideoEffect effect, int? day) {
+/// [effect] with [dateStamp]'s day and time of day in the settings that
+/// store one and have none.
+EditorVideoEffect _withRecording(
+  EditorVideoEffect effect,
+  DateStampDefaults? dateStamp,
+) {
   final custom = effect.custom;
-  if (day == null || custom == null) return effect;
-  final missing = [
-    for (final key in _dayKeysOf(effect))
-      if (!custom.params.containsKey(key)) key,
-  ];
+  if (dateStamp == null || custom == null) return effect;
+  final missing = {
+    for (final MapEntry(:key, :value) in _recordingValuesOf(
+      effect,
+      dateStamp,
+    ).entries)
+      if (!custom.params.containsKey(key)) key: value,
+  };
   if (missing.isEmpty) return effect;
-  return _withParams(effect, {
-    ...custom.params,
-    for (final key in missing) key: day,
-  });
+  return _withParams(effect, {...custom.params, ...missing});
 }
 
 EditorVideoEffect _withParams(

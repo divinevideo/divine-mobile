@@ -3844,21 +3844,8 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertTrue(CamcorderVideoEffect.isLit(effectTimeUs: 499_999))
     XCTAssertFalse(CamcorderVideoEffect.isLit(effectTimeUs: 500_000))
     XCTAssertTrue(CamcorderVideoEffect.isLit(effectTimeUs: 1_000_000))
-    // The atlas as the kernel reads it: the app's asset, rendered without a
-    // colour space, its first row the glyphs' top.
-    let atlas = try XCTUnwrap(CamcorderVideoEffect.glyphs())
-    XCTAssertEqual(atlas.extent, CGRect(x: 0, y: 0, width: 192, height: 16))
-    let atlasWidth = Int(atlas.extent.width)
-    let atlasHeight = Int(atlas.extent.height)
-    var pixels = [Float](repeating: 0, count: atlasWidth * atlasHeight * 4)
-    pixels.withUnsafeMutableBytes {
-      context.render(
-        atlas, toBitmap: $0.baseAddress!, rowBytes: atlasWidth * 16,
-        bounds: atlas.extent, format: .RGBAf, colorSpace: nil)
-    }
-    let glyphs: [[Double]] = (0..<atlasWidth * atlasHeight).map {
-      [Double(pixels[$0 * 4]), Double(pixels[$0 * 4 + 1])]
-    }
+    let (glyphs, atlasWidth) = try glyphAtlas()
+    XCTAssertEqual(atlasWidth, 228)
     // 02.12.2026 and 2026-03-05, as the Dart editor writes them.
     let dots: [Int] = [0, 2, 10, 1, 2, 10, 2, 0, 2, 6]
     let dashes: [Int] = [2, 0, 2, 6, 12, 0, 3, 12, 0, 5]
@@ -3886,7 +3873,27 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
     // A stamp the atlas cannot draw whole is left out.
     XCTAssertEqual(
-      CamcorderVideoEffect.readStamp(["stamp": [1, 16]]), [Double](repeating: -1, count: 12))
+      CamcorderVideoEffect.readStamp(["stamp": [1, 19]]), [Double](repeating: -1, count: 12))
+  }
+
+  /// The camcorder's glyph atlas as the kernels read it: the app's asset,
+  /// rendered without a colour space, its first row the glyphs' top. Each
+  /// texel's red and green, and the atlas's width.
+  private func glyphAtlas() throws -> (glyphs: [[Double]], width: Int) {
+    let atlas = try XCTUnwrap(CamcorderVideoEffect.glyphs())
+    XCTAssertEqual(atlas.extent.height, 16)
+    let atlasWidth = Int(atlas.extent.width)
+    let atlasHeight = Int(atlas.extent.height)
+    var pixels = [Float](repeating: 0, count: atlasWidth * atlasHeight * 4)
+    pixels.withUnsafeMutableBytes {
+      context.render(
+        atlas, toBitmap: $0.baseAddress!, rowBytes: atlasWidth * 16,
+        bounds: atlas.extent, format: .RGBAf, colorSpace: nil)
+    }
+    let glyphs: [[Double]] = (0..<atlasWidth * atlasHeight).map {
+      [Double(pixels[$0 * 4]), Double(pixels[$0 * 4 + 1])]
+    }
+    return (glyphs, atlasWidth)
   }
 
   func testHandheldDrawsWhatTheAndroidShaderDraws() {
@@ -3905,6 +3912,105 @@ final class ShaderVideoEffectTests: XCTestCase {
       // dither, the shades or the gaps moves far more.
       XCTAssertLessThan(
         difference.share, 0.002, "intensity \(intensity), \(settings)")
+    }
+  }
+
+  func testFilmBurnDrawsWhatTheAndroidShaderDraws() {
+    // The holes grow over the effect's window, three seconds without one, and
+    // the seed picks one of 256 arrangements.
+    XCTAssertEqual(FilmBurnVideoEffect.readWindow([:]), 3_000_000)
+    XCTAssertEqual(FilmBurnVideoEffect.readWindow(["durationUs": 0]), 3_000_000)
+    XCTAssertEqual(FilmBurnVideoEffect.readWindow(["durationUs": 1_200_000]), 1_200_000)
+    XCTAssertEqual(FilmBurnVideoEffect.readSeed(["seed": 300]), 44)
+    XCTAssertEqual(FilmBurnVideoEffect.readSeed(["seed": -1]), 255)
+    XCTAssertEqual(FilmBurnVideoEffect.progress(effectTimeUs: 750_000, windowUs: 3_000_000), 0.25)
+    XCTAssertEqual(FilmBurnVideoEffect.progress(effectTimeUs: 4_000_000, windowUs: 3_000_000), 1)
+    let cases: [(intensity: Double, seconds: Double, settings: [String: Any])] = [
+      (1.0, 1.5, [:]),
+      (0.7, 2.7, ["seed": 42, "durationUs": 3_000_000]),
+      (0.4, 0.8, ["seed": 7, "durationUs": 1_000_000]),
+    ]
+    for (intensity, seconds, settings) in cases {
+      let params: [String: Any] = settings.merging(["intensity": intensity]) { $1 }
+      let effect = FilmBurnVideoEffect(params: params)
+      let windowUs: Int64 = FilmBurnVideoEffect.readWindow(params)
+      let progress: Double = FilmBurnVideoEffect.progress(
+        effectTimeUs: Int64(seconds * 1_000_000), windowUs: windowUs)
+      let seed: Double = FilmBurnVideoEffect.readSeed(params)
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.filmBurn(
+          px, py, intensity: intensity, progress: progress, seconds: seconds, seed: seed)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // A pixel right on a hole's front can fall either side of it, on the
+      // GPU and here; a change to the holes, the rim or the scorch moves far
+      // more.
+      XCTAssertLessThan(difference.share, 0.005, "intensity \(intensity), \(seconds) s")
+    }
+  }
+
+  func testLedWallDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, settings: [String: Any])] = [
+      (1.0, [:]), (0.6, ["size": 2.5]), (0.9, ["size": 1.8]),
+    ]
+    for (intensity, settings) in cases {
+      let effect = LedWallVideoEffect(params: settings.merging(["intensity": intensity]) { $1 })
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.ledWall(px, py, intensity: intensity, size: self.setting(settings, "size", 1))
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      XCTAssertLessThan(difference.worst, 0.006, "intensity \(intensity), \(settings)")
+    }
+  }
+
+  func testCctvDrawsWhatTheAndroidShaderDraws() throws {
+    // The day, a space and the clock, which runs on by whole seconds and
+    // wraps at midnight; without a time of day there is no timestamp.
+    let line: [Double] = CctvVideoEffect.line(
+      date: [0, 2, 10], time: 86_398, effectTimeUs: 1_500_000)
+    XCTAssertEqual(
+      line, [0, 2, 10, -1, 2, 3, 18, 5, 9, 18, 5, 9, -2, -2, -2, -2, -2, -2, -2, -2])
+    XCTAssertEqual(
+      CctvVideoEffect.line(date: [], time: 86_399, effectTimeUs: 2_000_000).prefix(9),
+      [0, 0, 18, 0, 0, 18, 0, 1, -2])
+    XCTAssertEqual(
+      CctvVideoEffect.line(date: [1], time: nil, effectTimeUs: 0),
+      [Double](repeating: -2, count: 20))
+    // A day the atlas cannot draw, or too long to leave room for the clock,
+    // is left out; a time of day outside one day is none.
+    XCTAssertEqual(CctvVideoEffect.readDate(["stamp": [1, 19]]), [])
+    XCTAssertEqual(CctvVideoEffect.readDate(["stamp": [Int](repeating: 1, count: 12)]), [])
+    XCTAssertEqual(CctvVideoEffect.readDate(["stamp": [2, 0, 12]]), [2, 0, 12])
+    XCTAssertNil(CctvVideoEffect.readTime(["time": 86_400]))
+    XCTAssertNil(CctvVideoEffect.readTime(["time": -1]))
+    XCTAssertEqual(CctvVideoEffect.readTime(["time": 51_785]), 51_785)
+    let (glyphs, atlasWidth) = try glyphAtlas()
+    // 2026-03-05, as the Dart editor writes it, and 14:23:05.
+    let dashes: [Int] = [2, 0, 2, 6, 12, 0, 3, 12, 0, 5]
+    let cases: [(intensity: Double, seconds: Double, settings: [String: Any])] = [
+      (1.0, 0, ["stamp": dashes, "time": 51_785]),
+      (0.5, 2.6, ["time": 86_399, "grain": 2.5, "tint": 1.0]),
+      (0.15, 0.3, ["stamp": dashes, "tint": 0.0]),
+    ]
+    for (intensity, seconds, settings) in cases {
+      let params: [String: Any] = settings.merging(["intensity": intensity]) { $1 }
+      let effect = CctvVideoEffect(params: params)
+      let effectTimeUs = Int64(seconds * 1_000_000)
+      let noiseFrame: Double = CamcorderVideoEffect.noiseFrame(effectTimeUs: effectTimeUs)
+      let stamp: [Double] = CctvVideoEffect.line(
+        date: CctvVideoEffect.readDate(params), time: CctvVideoEffect.readTime(params),
+        effectTimeUs: effectTimeUs
+      ).filter { $0 != CctvVideoEffect.empty }
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.cctv(
+          px, py, intensity: intensity, noiseFrame: noiseFrame, stamp: stamp, glyphs: glyphs,
+          glyphsWidth: atlasWidth, settings: settings)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // The noise hashes each pixel, and a hash right on a whole number wraps
+      // to either end, on the GPU and here; a change to the lens, the grade,
+      // the noise or the text moves far more.
+      XCTAssertLessThan(difference.share, 0.003, "intensity \(intensity), \(seconds) s")
     }
   }
 
@@ -4267,6 +4373,9 @@ final class ShaderVideoEffectTests: XCTestCase {
       AnaglyphVideoEffect(params: ["intensity": 0]),
       CamcorderVideoEffect(params: ["intensity": 0]),
       HandheldVideoEffect(params: ["intensity": 0]),
+      FilmBurnVideoEffect(params: ["intensity": 0]),
+      LedWallVideoEffect(params: ["intensity": 0]),
+      CctvVideoEffect(params: ["intensity": 0, "time": 3_600]),
       RisoVideoEffect(params: ["intensity": 0]),
       ColorSplashVideoEffect(params: ["intensity": 0]),
       PaintVideoEffect(style: .watercolor, params: ["intensity": 0]),
@@ -6941,6 +7050,203 @@ final class ShaderVideoEffectTests: XCTestCase {
     let gap: Double = inX >= cell - w || inY <= w ? 1 : 0
     lcd = mix(lcd, light, min(1, 0.35 * setting(settings, "pixelGrid", 1)) * gap)
     return mix(color, lcd, intensity)
+  }
+
+  /// The film burn's shader, in single precision as on the GPU: its hashes
+  /// keep only the fraction of their products.
+  private func filmBurn(
+    _ px: Double, _ py: Double, intensity: Double, progress: Double, seconds: Double,
+    seed: Double
+  ) -> [Double] {
+    func fract(_ x: Float) -> Float { x - x.rounded(.down) }
+    func mix(_ a: Float, _ b: Float, _ t: Float) -> Float { a + (b - a) * t }
+    func smoothstep(_ edge0: Float, _ edge1: Float, _ x: Float) -> Float {
+      let v: Float = min(max((x - edge0) / (edge1 - edge0), 0), 1)
+      return v * v * (3 - 2 * v)
+    }
+    func hash(_ x: Float, _ y: Float) -> Float {
+      var r0: Float = fract(x * 0.1031)
+      var r1: Float = fract(y * 0.1031)
+      var r2: Float = r0
+      let d: Float = r0 * (r1 + 3.33) + r1 * (r2 + 3.33) + r2 * (r0 + 3.33)
+      r0 += d
+      r1 += d
+      r2 += d
+      return fract((r0 + r1) * r2)
+    }
+    func rowOf(_ y: Float) -> Float { y - 256 * (y / 256).rounded(.down) }
+    func noise(_ x: Float, _ y: Float) -> Float {
+      let ix: Float = x.rounded(.down)
+      let iy: Float = y.rounded(.down)
+      var fx: Float = x - ix
+      var fy: Float = y - iy
+      fx = fx * fx * (3 - 2 * fx)
+      fy = fy * fy * (3 - 2 * fy)
+      let y0: Float = rowOf(iy)
+      let y1: Float = rowOf(iy + 1)
+      let bottom: Float = mix(hash(ix, y0), hash(ix + 1, y0), fx)
+      let top: Float = mix(hash(ix, y1), hash(ix + 1, y1), fx)
+      return mix(bottom, top, fy)
+    }
+    func fbm(_ x: Float, _ y: Float) -> Float {
+      let a: Float = 0.5 * noise(x, y)
+      let b: Float = 0.3 * noise(2.03 * x + 17, 2.03 * y + 17)
+      let c: Float = 0.2 * noise(4.01 * x + 41, 4.01 * y + 41)
+      return a + b + c
+    }
+    let color: [Double] = tap(px, py)
+    let s = Float(min(width, height))
+    let sizeX: Float = Float(width) / s
+    let sizeY: Float = Float(height) / s
+    let qx: Float = Float(px) / s
+    let qy: Float = Float(py) / s
+    let ox: Float = Float(seed) * 0.37
+    let oy: Float = Float(seed) * 0.61
+    let drift: Float = 0.2 * Float(seconds)
+    let wx: Float = fbm(3 * qx + ox, 3 * qy + oy + drift) - 0.5
+    let wy: Float = fbm(3 * qx + ox + 5.2, 3 * qy + oy + 1.3 - drift) - 0.5
+    let rx: Float = qx + 0.12 * wx
+    let ry: Float = qy + 0.12 * wy
+    let rough: Float = noise(14 * qx + ox + drift, 14 * qy + oy) - 0.5
+    let reach: Float = 0.45 * Float(intensity)
+    var d0: Float = 1000
+    var glow: Float = 0
+    var scorch: Float = 0
+    for k in 0..<3 {
+      let n = Float(k)
+      let cx: Float = 0.15 + (sizeX - 0.3) * hash(n + 1, Float(seed) + 3)
+      let cy: Float = 0.15 + (sizeY - 0.3) * hash(n + 7, Float(seed) + 11)
+      let start: Float = n / 3
+      let grow: Float = min(max((Float(progress) - start) / (1 - start), 0), 1)
+      let radius: Float = reach * (1 - 0.25 * n) * grow * (3 - 2 * grow) * grow
+      let alive: Float = smoothstep(0, 0.03, radius)
+      let d: Float = hypot(rx - cx, ry - cy) - radius + 0.035 * rough * alive
+      d0 = min(d0, d)
+      glow = max(glow, alive * (1 - smoothstep(0, 0.06, d)))
+      scorch = max(scorch, alive * (1 - smoothstep(0, 0.16, d)))
+    }
+    let edgeGrow: Float = min(max((Float(progress) - 0.3) / 0.7, 0), 1)
+    let tongue: Float = smoothstep(0.52, 0.64, fbm(1.3 * rx + ox + 9, 1.3 * ry + oy + 9))
+    let edgeReach: Float = 0.6 * reach * edgeGrow * tongue
+    let edgeAlive: Float = smoothstep(0, 0.02, edgeReach)
+    let inside: Float = min(min(rx, sizeX - rx), min(ry, sizeY - ry))
+    let e: Float = inside - edgeReach + 0.03 * rough * edgeAlive + 0.1 * (1 - edgeAlive)
+    d0 = min(d0, e)
+    glow = max(glow, edgeAlive * (1 - smoothstep(0, 0.06, e)))
+    scorch = max(scorch, edgeAlive * (1 - smoothstep(0, 0.16, e)))
+    let scorched: [Double] = [0.45, 0.28, 0.16]
+    let hot: [Double] = [1.2, 0.5, 0.1]
+    let rim: [Double] = [1.0, 0.72, 0.3]
+    let white: [Double] = [1.0, 0.97, 0.9]
+    let warm = Double(smoothstep(0, 0.08, -d0))
+    let hole = Double(1 - smoothstep(-0.01, 0, d0))
+    let heat = Double(glow * glow)
+    return (0..<3).map { k -> Double in
+      let tinted: Double = 1 + (scorched[k] - 1) * 0.85 * Double(scorch)
+      let burnt: Double = color[k] * tinted + heat * hot[k]
+      let lamp: Double = rim[k] + (white[k] - rim[k]) * warm
+      return self.clamp(burnt + (lamp - burnt) * hole)
+    }
+  }
+
+  private func ledWall(_ px: Double, _ py: Double, intensity: Double, size: Double)
+    -> [Double]
+  {
+    let s = Double(min(width, height))
+    let cell: Double = max(3, s / 64 * size)
+    let cx: Double = ((px / cell).rounded(.down) + 0.5) * cell
+    let cy: Double = ((py / cell).rounded(.down) + 0.5) * cell
+    let q: Double = 0.25 * cell
+    let color: [Double] = tap(px, py)
+    let taps: [[Double]] = [
+      tap(cx - q, cy - q), tap(cx + q, cy - q), tap(cx - q, cy + q), tap(cx + q, cy + q),
+    ]
+    let d: Double = hypot(px - cx, py - cy) / cell
+    let lens: Double = clamp((0.38 - d) * cell + 0.5)
+    let hot: Double = 1 + 0.3 * (1 - smoothstep(0, 0.38, d))
+    let halo: Double = 0.35 * (1 - smoothstep(0.3, 0.7, d))
+    let dark: [Double] = [0.012, 0.012, 0.016]
+    let wall: [Double] = (0..<3).map { k -> Double in
+      let block: Double = 0.25 * (taps[0][k] + taps[1][k] + taps[2][k] + taps[3][k])
+      let led: Double = self.clamp(1.2 * block - 0.02)
+      let lit: Double = lens * (0.05 + led * hot)
+      return self.clamp(dark[k] + lit + (1 - lens) * halo * led)
+    }
+    return mix(color, wall, intensity)
+  }
+
+  /// One line of text from the camcorder's atlas, its glyphs `line`, at a
+  /// pixel: the character and its outline. A glyph below 0 is a space.
+  private func glyphLine(
+    _ px: Double, _ py: Double, ox: Double, oy: Double, unit: Double, line: [Double],
+    glyphs: [[Double]], glyphsWidth: Int
+  ) -> [Double] {
+    let count = Double(line.count)
+    let tx: Double = (px - ox) / unit
+    let ty: Double = (py - oy) / unit
+    let slot: Double = min(max((tx / 12).rounded(.down), 0), max(count - 1, 0))
+    let glyph: Double = line.isEmpty ? -1 : line[Int(slot)]
+    let cellX: Double = tx - slot * 12
+    let cellY: Double = 16 - ty
+    let texelX: Double = min(
+      max(cellX.rounded(.down) + 0.5 + min(max((fract(cellX) - 0.5) * unit, -0.5), 0.5), 0.5),
+      11.5)
+    let texelY: Double = min(
+      max(cellY.rounded(.down) + 0.5 + min(max((fract(cellY) - 0.5) * unit, -0.5), 0.5), 0.5),
+      15.5)
+    let inside: Bool = tx >= 0 && tx <= count * 12 && ty >= 0 && ty <= 16 && glyph >= 0
+    guard inside else { return [0, 0] }
+    return atlasTap(glyphs, width: glyphsWidth, glyph * 12 + texelX, texelY)
+  }
+
+  private func cctv(
+    _ px: Double, _ py: Double, intensity: Double, noiseFrame: Double, stamp: [Double],
+    glyphs: [[Double]], glyphsWidth: Int, settings: [String: Any]
+  ) -> [Double] {
+    let w = Double(width)
+    let h = Double(height)
+    let s = Double(min(width, height))
+    let e: Double = max(1, s / 540)
+    let cx: Double = 0.5 * w
+    let cy: Double = 0.5 * h
+    let half: Double = 0.5 * hypot(w, h)
+    let rx: Double = (px - cx) / half
+    let ry: Double = (py - cy) / half
+    let k: Double = 0.12 * intensity
+    let bulge: Double = (1 + k * (rx * rx + ry * ry)) / (1 + k)
+    let qx: Double = cx + (px - cx) * bulge
+    let qy: Double = cy + (py - cy) * bulge
+    let color: [Double] = tap(qx, qy)
+    let around: [[Double]] = [tap(qx + e, qy), tap(qx - e, qy), tap(qx, qy + e), tap(qx, qy - e)]
+    let soft: [Double] = (0..<3).map { c -> Double in
+      let sides: Double = around[0][c] + around[1][c] + around[2][c] + around[3][c]
+      return 0.5 * color[c] + 0.125 * sides
+    }
+    let contrast: Double = clamp(1.15 * (luma(soft) - 0.5) + 0.5)
+    let grainX: Double = (px / e).rounded(.down) + noiseFrame * 37
+    let grainY: Double = (py / e).rounded(.down) + noiseFrame * 17
+    let grain: Double = noise(grainX, grainY) - 0.5
+    let corner: Double = hypot(px / w - 0.5, py / h - 0.5)
+    let darker: Double = 1 - 0.35 * smoothstep(0.4, 0.85, corner)
+    let amount: Double = setting(settings, "grain", 1)
+    let grey: Double = (0.05 + 0.88 * contrast + 0.1 * amount * grain) * darker
+    let tint: Double = setting(settings, "tint", 0.35)
+    let green: [Double] = [0.8, 1.04, 0.82]
+    let footage: [Double] = (0..<3).map { c -> Double in
+      self.clamp(grey * (1 + (green[c] - 1) * tint))
+    }
+    let look: [Double] = mix(color, footage, intensity)
+    let unit: Double = s / 480
+    let m: Double = 20 * unit
+    let a: Double = min(1, 4 * intensity)
+    let time: [Double] = glyphLine(
+      px, py, ox: m, oy: h - m - 16 * unit, unit: unit, line: stamp, glyphs: glyphs,
+      glyphsWidth: glyphsWidth)
+    let cam: [Double] = glyphLine(
+      px, py, ox: m, oy: m, unit: unit, line: [15, 16, 17, -1, 0, 1], glyphs: glyphs,
+      glyphsWidth: glyphsWidth)
+    let drawn: [Double] = mix(look, [0, 0, 0], 0.75 * a * max(time[1], cam[1]))
+    return mix(drawn, [0.94, 0.94, 0.94], a * max(time[0], cam[0]))
   }
 
   private func anaglyph(

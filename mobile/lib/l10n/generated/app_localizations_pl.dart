@@ -10497,6 +10497,15 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Ekran konsoli przenośnej';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Przepalona taśma';
+
+  @override
+  String get videoEditorEffectLedWall => 'Ściana LED';
+
+  @override
+  String get videoEditorEffectCctv => 'Kamera monitoringu';
+
+  @override
   String get videoEditorEffectRiso => 'Risograf';
 
   @override
@@ -11066,6 +11075,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Godzina';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Jasny odcień';

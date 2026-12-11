@@ -294,6 +294,7 @@ String effectSettingLabel(
   EffectSettingLabel.dateStamp => l10n.videoEditorEffectSettingDateStamp,
   EffectSettingLabel.date => l10n.videoEditorEffectSettingDate,
   EffectSettingLabel.dateFormat => l10n.videoEditorEffectSettingDateFormat,
+  EffectSettingLabel.time => l10n.videoEditorEffectSettingTime,
   EffectSettingLabel.lightShade => l10n.videoEditorEffectSettingLightShade,
   EffectSettingLabel.darkShade => l10n.videoEditorEffectSettingDarkShade,
   EffectSettingLabel.range => l10n.videoEditorEffectSettingRange,
@@ -422,6 +423,11 @@ class VideoEditorSettingControl extends StatelessWidget {
             DateStampLayout.values[index].order,
           _ => null,
         },
+        onChanged: onChanged,
+      ),
+      EffectTimeSetting() => _TimeControl(
+        label: label,
+        second: value as int,
         onChanged: onChanged,
       ),
       EffectDateFormatSetting() => Padding(
@@ -744,6 +750,93 @@ class _DateControlState extends State<_DateControl> {
                 final day = dateStampDayOf(date);
                 _turnedTo = day;
                 widget.onChanged(day);
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A labelled wheel to pick a time of day on, in hours and minutes of a
+/// 24-hour clock, as a date stamp writes it. The seconds [second] holds stay
+/// as they are, so the clock keeps the second the video was recorded at.
+///
+/// The wheel reads its start only once, so it starts over when [second]
+/// changes from outside, as a reset does, but not while it is turned.
+class _TimeControl extends StatefulWidget {
+  const _TimeControl({
+    required this.label,
+    required this.second,
+    required this.onChanged,
+  });
+
+  final String label;
+
+  /// The time of day, as [dateStampSecondOf] gives it.
+  final int second;
+
+  final ValueChanged<Object> onChanged;
+
+  @override
+  State<_TimeControl> createState() => _TimeControlState();
+}
+
+class _TimeControlState extends State<_TimeControl> {
+  /// The time the wheel last reported.
+  int? _turnedTo;
+
+  /// Bumped to start the wheel over.
+  int _start = 0;
+
+  @override
+  void didUpdateWidget(_TimeControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.second != oldWidget.second && widget.second != _turnedTo) {
+      _start++;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    final second = widget.second % dateStampSecondsPerDay;
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 8,
+      children: [
+        ExcludeSemantics(
+          child: Padding(
+            padding: const .symmetric(horizontal: 16),
+            child: Text(
+              widget.label,
+              style: VineTheme.bodyMediumFont(color: colors.onSurface),
+            ),
+          ),
+        ),
+        Semantics(
+          label: widget.label,
+          container: true,
+          child: SizedBox(
+            height: 160,
+            child: CupertinoDatePicker(
+              key: ValueKey(_start),
+              mode: CupertinoDatePickerMode.time,
+              use24hFormat: true,
+              initialDateTime: DateTime(
+                2000,
+                1,
+                1,
+                second ~/ 3600,
+                second ~/ 60 % 60,
+              ),
+              backgroundColor: colors.surfaceContainer,
+              onDateTimeChanged: (time) {
+                final turned =
+                    time.hour * 3600 + time.minute * 60 + second % 60;
+                _turnedTo = turned;
+                widget.onChanged(turned);
               },
             ),
           ),

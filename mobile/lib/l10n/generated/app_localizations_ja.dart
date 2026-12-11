@@ -9788,6 +9788,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectHandheld => '携帯ゲーム機の画面';
 
   @override
+  String get videoEditorEffectFilmBurn => 'フィルム焼け';
+
+  @override
+  String get videoEditorEffectLedWall => 'LEDビジョン';
+
+  @override
+  String get videoEditorEffectCctv => '防犯カメラ';
+
+  @override
   String get videoEditorEffectRiso => 'リソグラフ';
 
   @override
@@ -10349,6 +10358,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => '表示形式';
+
+  @override
+  String get videoEditorEffectSettingTime => '時刻';
 
   @override
   String get videoEditorEffectSettingLightShade => '明るい色';

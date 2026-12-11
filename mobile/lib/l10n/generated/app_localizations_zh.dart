@@ -9691,6 +9691,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectHandheld => '掌机屏幕';
 
   @override
+  String get videoEditorEffectFilmBurn => '胶片灼烧';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED大屏';
+
+  @override
+  String get videoEditorEffectCctv => '监控摄像头';
+
+  @override
   String get videoEditorEffectRiso => '孔版印刷';
 
   @override
@@ -10251,6 +10260,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => '格式';
+
+  @override
+  String get videoEditorEffectSettingTime => '时间';
 
   @override
   String get videoEditorEffectSettingLightShade => '浅色';

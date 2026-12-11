@@ -53,6 +53,9 @@
 		3183B7429CE6DC961D9A0841 /* EffectShapeMasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 576381D2454C8862A37B0262 /* EffectShapeMasks.swift */; };
 		86AEDCBE2E213658C258D8BA /* CamcorderVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3727BAD796DE9115267CD825 /* CamcorderVideoEffect.swift */; };
 		69796312128204EA5708D841 /* HandheldVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B2D47926F19D8FF247E98B /* HandheldVideoEffect.swift */; };
+		81B9EABE2AD1F16A98A3179A /* FilmBurnVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F371E45A6C07EE40D09C0 /* FilmBurnVideoEffect.swift */; };
+		E695A39B567DD92EE090286D /* LedWallVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31142992F3C62F825EF509A8 /* LedWallVideoEffect.swift */; };
+		6BF1BFA1EFF8952A1AFBA0C1 /* CctvVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84F1700BD957E8445AFE837F /* CctvVideoEffect.swift */; };
 		2E4C63F3BB9F74C5994D2BC2 /* RisoVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B0E391A2AD90BB4C5B817CC /* RisoVideoEffect.swift */; };
 		B799A8AE650DA77B87E3D418 /* PaintVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00CDB533594846410303D25D /* PaintVideoEffect.swift */; };
 		51E88872CA11283E7BF2CABD /* PencilSketchVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5EBFD9902AB59EB26C494F8 /* PencilSketchVideoEffect.swift */; };
@@ -245,6 +248,9 @@
 		576381D2454C8862A37B0262 /* EffectShapeMasks.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EffectShapeMasks.swift; sourceTree = "<group>"; };
 		3727BAD796DE9115267CD825 /* CamcorderVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CamcorderVideoEffect.swift; sourceTree = "<group>"; };
 		E4B2D47926F19D8FF247E98B /* HandheldVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HandheldVideoEffect.swift; sourceTree = "<group>"; };
+		1A4F371E45A6C07EE40D09C0 /* FilmBurnVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FilmBurnVideoEffect.swift; sourceTree = "<group>"; };
+		31142992F3C62F825EF509A8 /* LedWallVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LedWallVideoEffect.swift; sourceTree = "<group>"; };
+		84F1700BD957E8445AFE837F /* CctvVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CctvVideoEffect.swift; sourceTree = "<group>"; };
 		6B0E391A2AD90BB4C5B817CC /* RisoVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RisoVideoEffect.swift; sourceTree = "<group>"; };
 		00CDB533594846410303D25D /* PaintVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PaintVideoEffect.swift; sourceTree = "<group>"; };
 		E5EBFD9902AB59EB26C494F8 /* PencilSketchVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PencilSketchVideoEffect.swift; sourceTree = "<group>"; };
@@ -575,6 +581,9 @@
 				576381D2454C8862A37B0262 /* EffectShapeMasks.swift */,
 				3727BAD796DE9115267CD825 /* CamcorderVideoEffect.swift */,
 				E4B2D47926F19D8FF247E98B /* HandheldVideoEffect.swift */,
+				1A4F371E45A6C07EE40D09C0 /* FilmBurnVideoEffect.swift */,
+				31142992F3C62F825EF509A8 /* LedWallVideoEffect.swift */,
+				84F1700BD957E8445AFE837F /* CctvVideoEffect.swift */,
 				6B0E391A2AD90BB4C5B817CC /* RisoVideoEffect.swift */,
 				00CDB533594846410303D25D /* PaintVideoEffect.swift */,
 				E5EBFD9902AB59EB26C494F8 /* PencilSketchVideoEffect.swift */,
@@ -1151,6 +1160,9 @@
 				3183B7429CE6DC961D9A0841 /* EffectShapeMasks.swift in Sources */,
 				86AEDCBE2E213658C258D8BA /* CamcorderVideoEffect.swift in Sources */,
 				69796312128204EA5708D841 /* HandheldVideoEffect.swift in Sources */,
+				81B9EABE2AD1F16A98A3179A /* FilmBurnVideoEffect.swift in Sources */,
+				E695A39B567DD92EE090286D /* LedWallVideoEffect.swift in Sources */,
+				6BF1BFA1EFF8952A1AFBA0C1 /* CctvVideoEffect.swift in Sources */,
 				2E4C63F3BB9F74C5994D2BC2 /* RisoVideoEffect.swift in Sources */,
 				B799A8AE650DA77B87E3D418 /* PaintVideoEffect.swift in Sources */,
 				51E88872CA11283E7BF2CABD /* PencilSketchVideoEffect.swift in Sources */,

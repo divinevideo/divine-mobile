@@ -603,6 +603,7 @@ flutter:
     - shaders/blast.frag
     - shaders/bricks.frag
     - shaders/camcorder.frag
+    - shaders/cctv.frag
     - shaders/chroma_key.frag
     - shaders/clone_trail.frag
     - shaders/color_splash.frag
@@ -613,6 +614,7 @@ flutter:
     - shaders/drops.frag
     - shaders/eight_bit.frag
     - shaders/emoji_rain.frag
+    - shaders/film_burn.frag
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
     - shaders/focus_peaking.frag
@@ -621,6 +623,7 @@ flutter:
     - shaders/heat_haze.frag
     - shaders/intro_outro.frag
     - shaders/laser.frag
+    - shaders/led_wall.frag
     - shaders/lens_flare.frag
     - shaders/light_leak.frag
     - shaders/light_leak_transition.frag

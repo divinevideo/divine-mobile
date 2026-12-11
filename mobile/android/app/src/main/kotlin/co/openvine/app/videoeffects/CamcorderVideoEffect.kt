@@ -19,8 +19,8 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * the export.
  *
  * The REC and the date are drawn from the glyph atlas in the Flutter assets,
- * which `tools/generate_date_stamp_glyphs.dart` writes: sixteen cells of 12×16
- * texels side by side, `0123456789./-REC`, each a 5×7 dot character two
+ * which `tools/generate_date_stamp_glyphs.dart` writes: nineteen cells of
+ * 12×16 texels side by side, `0123456789./-RECAM:`, each a 5×7 dot character two
  * texels to a dot, red the character and green its outline, a texel wide. It is uploaded as a second texture and read at its texel centres,
  * blended across a frame pixel at their edges, as the Swift
  * `CamcorderVideoEffect` and the picker tile's `shaders/camcorder.frag` read
@@ -86,7 +86,7 @@ class CamcorderVideoEffect(glyphs: Bitmap, params: Map<String, Any?>) : ShaderVi
         const val BLINK_US = 500_000L
 
         /** How many glyphs of the atlas there are. */
-        const val GLYPHS = 16
+        const val GLYPHS = 19
 
         /** How many glyphs of a date stamp the shader draws. */
         const val SLOTS = 12
@@ -104,8 +104,9 @@ class CamcorderVideoEffect(glyphs: Bitmap, params: Map<String, Any?>) : ShaderVi
             VideoFrameEffects.register(ID) { params -> CamcorderVideoEffect(glyphsOf(assets), params) }
         }
 
+        /** The atlas, which the security cam draws its text from too. */
         @Synchronized
-        private fun glyphsOf(assets: AssetManager): Bitmap = glyphs
+        fun glyphsOf(assets: AssetManager): Bitmap = glyphs
             ?: AssetTextures.bitmapOf(assets, "assets/effects/date_stamp_glyphs.png").also { glyphs = it }
 
         /** Which grain pattern shows [effectTimeUs] after the effect started. */
@@ -147,7 +148,7 @@ uniform vec4 uStamp1;
 uniform vec4 uStamp2;
 uniform sampler2D uGlyphs;
 
-const float kGlyphs = 16.0;
+const float kGlyphs = 19.0;
 const float kCellWidth = 12.0;
 const float kCellHeight = 16.0;
 

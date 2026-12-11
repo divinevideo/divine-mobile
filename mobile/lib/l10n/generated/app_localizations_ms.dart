@@ -10273,6 +10273,15 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Skrin Konsol Genggam';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Filem Terbakar';
+
+  @override
+  String get videoEditorEffectLedWall => 'Dinding LED';
+
+  @override
+  String get videoEditorEffectCctv => 'Kamera CCTV';
+
+  @override
   String get videoEditorEffectRiso => 'Cetakan Riso';
 
   @override
@@ -10841,6 +10850,9 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Masa';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Warna cerah';

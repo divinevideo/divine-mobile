@@ -17232,6 +17232,24 @@ abstract class AppLocalizations {
   /// **'Handheld Screen'**
   String get videoEditorEffectHandheld;
 
+  /// Name of a video effect: glowing orange and white holes open in the picture and spread across it, like old film melting from the heat of a projector's lamp. Use the term your language uses for a burning or melting film strip.
+  ///
+  /// In en, this message translates to:
+  /// **'Film Burn'**
+  String get videoEditorEffectFilmBurn;
+
+  /// Name of a video effect: the picture is shown as round glowing lights on a dark grid, like a giant LED screen in a stadium or on a building.
+  ///
+  /// In en, this message translates to:
+  /// **'LED Wall'**
+  String get videoEditorEffectLedWall;
+
+  /// Name of a video effect: the picture looks like footage from a security or surveillance camera, grey and grainy, with a camera number and a running date and time over it. Use the everyday word your language uses for such cameras.
+  ///
+  /// In en, this message translates to:
+  /// **'Security Cam'**
+  String get videoEditorEffectCctv;
+
   /// Name of a video effect: the picture looks printed on a risograph, in grainy pink and blue ink on paper, slightly out of register. Keep Riso or use your language's word for risograph printing.
   ///
   /// In en, this message translates to:
@@ -18323,6 +18341,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Format'**
   String get videoEditorEffectSettingDateFormat;
+
+  /// Label of a time wheel in the Security Cam video effect's settings: the time of day the camera's clock shows when the video starts, in hours and minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get videoEditorEffectSettingTime;
 
   /// Colour picker label in the Handheld Screen video effect's settings: the lightest of the four shades the screen shows.
   ///

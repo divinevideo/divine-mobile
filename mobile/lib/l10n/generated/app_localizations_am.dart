@@ -10040,6 +10040,15 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectHandheld => 'የእጅ ጌም ስክሪን';
 
   @override
+  String get videoEditorEffectFilmBurn => 'የተቃጠለ ፊልም';
+
+  @override
+  String get videoEditorEffectLedWall => 'የLED ግድግዳ';
+
+  @override
+  String get videoEditorEffectCctv => 'የደህንነት ካሜራ';
+
+  @override
   String get videoEditorEffectRiso => 'ሪሶ ህትመት';
 
   @override
@@ -10604,6 +10613,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'ቅርጸት';
+
+  @override
+  String get videoEditorEffectSettingTime => 'ሰዓት';
 
   @override
   String get videoEditorEffectSettingLightShade => 'ፈዛዛ ቀለም';

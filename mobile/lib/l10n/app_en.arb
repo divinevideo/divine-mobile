@@ -8091,6 +8091,18 @@
   "@videoEditorEffectHandheld": {
     "description": "Name of a video effect: the picture is shown in four shades of green with large pixels, like the screen of an early handheld video game console. Avoid brand names."
   },
+  "videoEditorEffectFilmBurn": "Film Burn",
+  "@videoEditorEffectFilmBurn": {
+    "description": "Name of a video effect: glowing orange and white holes open in the picture and spread across it, like old film melting from the heat of a projector's lamp. Use the term your language uses for a burning or melting film strip."
+  },
+  "videoEditorEffectLedWall": "LED Wall",
+  "@videoEditorEffectLedWall": {
+    "description": "Name of a video effect: the picture is shown as round glowing lights on a dark grid, like a giant LED screen in a stadium or on a building."
+  },
+  "videoEditorEffectCctv": "Security Cam",
+  "@videoEditorEffectCctv": {
+    "description": "Name of a video effect: the picture looks like footage from a security or surveillance camera, grey and grainy, with a camera number and a running date and time over it. Use the everyday word your language uses for such cameras."
+  },
   "videoEditorEffectRiso": "Riso Print",
   "@videoEditorEffectRiso": {
     "description": "Name of a video effect: the picture looks printed on a risograph, in grainy pink and blue ink on paper, slightly out of register. Keep Riso or use your language's word for risograph printing."
@@ -8862,6 +8874,10 @@
   "videoEditorEffectSettingDateFormat": "Format",
   "@videoEditorEffectSettingDateFormat": {
     "description": "Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026."
+  },
+  "videoEditorEffectSettingTime": "Time",
+  "@videoEditorEffectSettingTime": {
+    "description": "Label of a time wheel in the Security Cam video effect's settings: the time of day the camera's clock shows when the video starts, in hours and minutes."
   },
   "videoEditorEffectSettingLightShade": "Light shade",
   "@videoEditorEffectSettingLightShade": {

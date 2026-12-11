@@ -80,6 +80,7 @@ enum EffectSettingLabel {
   dateStamp,
   date,
   dateFormat,
+  time,
   lightShade,
   darkShade,
   range,
@@ -394,6 +395,32 @@ final class EffectDateFormatSetting extends EffectSetting {
     final index = param is num ? param.round() : null;
     return index != null && index >= 0 && index < DateStampLayout.values.length
         ? index
+        : defaultParam;
+  }
+}
+
+/// A setting the user picks a time of day for, stored as whole seconds since
+/// midnight (see [dateStampSecondOf]).
+///
+/// A new effect starts at the time of day the video was recorded, when the
+/// editor knows it (see [DateStampDefaults]), rather than at [defaultParam],
+/// midnight.
+final class EffectTimeSetting extends EffectSetting {
+  const EffectTimeSetting({
+    required super.key,
+    required super.label,
+    super.group,
+    super.shownWhen,
+  });
+
+  @override
+  Object get defaultParam => 0;
+
+  @override
+  Object read(Object? param) {
+    final second = param is num && param.isFinite ? param.round() : null;
+    return second != null && second >= 0 && second < dateStampSecondsPerDay
+        ? second
         : defaultParam;
   }
 }

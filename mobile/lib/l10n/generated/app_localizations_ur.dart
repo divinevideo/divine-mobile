@@ -10268,6 +10268,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectHandheld => 'ہینڈہیلڈ گیم اسکرین';
 
   @override
+  String get videoEditorEffectFilmBurn => 'جلی ہوئی فلم';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED وال';
+
+  @override
+  String get videoEditorEffectCctv => 'سی سی ٹی وی کیمرا';
+
+  @override
   String get videoEditorEffectRiso => 'ریسو پرنٹ';
 
   @override
@@ -10837,6 +10846,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'فارمیٹ';
+
+  @override
+  String get videoEditorEffectSettingTime => 'وقت';
 
   @override
   String get videoEditorEffectSettingLightShade => 'ہلکا رنگ';

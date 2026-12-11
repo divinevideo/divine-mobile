@@ -10225,6 +10225,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Màn hình máy chơi game cầm tay';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Phim cháy';
+
+  @override
+  String get videoEditorEffectLedWall => 'Màn hình LED';
+
+  @override
+  String get videoEditorEffectCctv => 'Camera an ninh';
+
+  @override
   String get videoEditorEffectRiso => 'In Riso';
 
   @override
@@ -10792,6 +10801,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Định dạng';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Giờ';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Tông sáng';
