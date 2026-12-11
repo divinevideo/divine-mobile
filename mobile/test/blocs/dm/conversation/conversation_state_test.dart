@@ -1131,6 +1131,84 @@ void main() {
       });
 
       test(
+        'ignores an unpersisted blocked rename and keeps the prior name',
+        () {
+          final state = ConversationState(
+            messages: [
+              _message(
+                id: 'persisted-old',
+                content: '',
+                subject: 'Old name',
+              ),
+            ],
+            pendingOutgoing: [
+              _outgoingDm(
+                id: 'q-blocked',
+                content: '',
+                createdAtSec: 1700000060,
+                recipientWrap: OutgoingWrapStatus.blocked,
+                selfWrap: OutgoingWrapStatus.blocked,
+                sendBatchId: 'batch-blocked',
+                rumorEventJson: renameRumorJson(
+                  'rumor-blocked',
+                  'Blocked name',
+                ),
+              ),
+            ],
+          );
+
+          expect(
+            state.displayedMessages.map((message) => message.subject),
+            contains('Blocked name'),
+          );
+          expect(
+            state.statusFor('rumor-blocked'),
+            equals(DmDeliveryStatus.blocked),
+          );
+          expect(state.newestSubject, equals('Old name'));
+        },
+      );
+
+      // Stored once one member got it, a rename names the group even while
+      // another member's copy has failed.
+      test('keeps a stored rename whose sibling failed', () {
+        final state = ConversationState(
+          messages: [
+            _message(
+              id: 'rumor-renamed',
+              content: '',
+              createdAtSec: 1700000060,
+              sendBatchId: 'batch-renamed',
+              subject: 'Pier crew',
+            ),
+            _message(
+              id: 'persisted-old',
+              content: '',
+              subject: 'Old name',
+            ),
+          ],
+          pendingOutgoing: [
+            _outgoingDm(
+              id: 'q-sibling',
+              recipientPubkey: _recipientC,
+              content: '',
+              createdAtSec: 1700000060,
+              recipientWrap: OutgoingWrapStatus.failed,
+              selfWrap: OutgoingWrapStatus.failed,
+              sendBatchId: 'batch-renamed',
+              rumorEventJson: renameRumorJson('rumor-renamed', 'Pier crew'),
+            ),
+          ],
+        );
+
+        expect(
+          state.statusFor('rumor-renamed'),
+          equals(DmDeliveryStatus.failed),
+        );
+        expect(state.newestSubject, equals('Pier crew'));
+      });
+
+      test(
         'breaks a createdAt tie by the larger id even with pending rows',
         () {
           final state = ConversationState(
