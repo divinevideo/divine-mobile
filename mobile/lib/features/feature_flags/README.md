@@ -221,7 +221,8 @@ Turning the flag off rebuilds live and queued sources and ignores late selection
 responses. Disk prefetch is suspended while server selection is active. Uploads
 continue through the canonical upload flow, and signed post URLs remain canonical;
 a newly published video can select Bunny after server enrollment is verified.
-Deploy the selection endpoint and verified publisher before testing this flag.
+Server-side `bunny_playback_rollout_percent` (`0–100`) controls live rollout and
+acts as the kill-switch when the client flag is enabled.
 There is no visual change outside the developer flag entry.
 
 ## Song catalog
