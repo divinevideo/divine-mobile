@@ -670,6 +670,7 @@ Widget testProviderScope({
 /// Standard fixtures a caller's own override replaces instead of duplicating.
 final List<Object> _replaceableStandardOverrides = [
   analyticsServiceProvider,
+  bunnyPlaybackSelectorProvider,
   userRankingSignalsLoaderProvider,
   ownFollowListRankingSignalsLoaderProvider,
   profileFeedRetryTriggersProvider,
