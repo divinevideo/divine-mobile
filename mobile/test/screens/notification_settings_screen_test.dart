@@ -407,6 +407,30 @@ void main() {
         expect(checkedState(tester, summarized), CheckedState.isFalse);
       });
 
+      testWidgets('announces both cards as one single-choice group', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildSubject(repo: mockRepo));
+        await tester.pumpAndSettle();
+
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(NotificationSettingsScreen)),
+        );
+        for (final title in [
+          l10n.notificationSettingsDeliveryInstant,
+          l10n.notificationSettingsDeliverySummarized,
+        ]) {
+          expect(
+            tester
+                .getSemantics(deliveryCard(title))
+                .flagsCollection
+                .isInMutuallyExclusiveGroup,
+            isTrue,
+            reason: title,
+          );
+        }
+      });
+
       testWidgets('picking summarized saves the summarized choice', (
         tester,
       ) async {
