@@ -102,6 +102,7 @@ void main() {
       repository: repository,
       authService: authService,
       displayOrder: displayOrder,
+      analyticsTracker: const AuthAnalyticsTracker.noop(),
     );
 
     const inProgressApple = SocialSignInState(

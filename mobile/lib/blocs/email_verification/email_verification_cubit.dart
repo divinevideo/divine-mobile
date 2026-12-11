@@ -58,7 +58,7 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
   EmailVerificationCubit({
     required KeycastOAuth oauthClient,
     required AuthService authService,
-    AuthAnalyticsTracker analyticsTracker = const AuthAnalyticsTracker.noop(),
+    required AuthAnalyticsTracker analyticsTracker,
   }) : _oauthClient = oauthClient,
        _authService = authService,
        _analyticsTracker = analyticsTracker,

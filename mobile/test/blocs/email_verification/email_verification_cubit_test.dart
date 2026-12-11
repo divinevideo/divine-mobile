@@ -64,6 +64,7 @@ void main() {
       return EmailVerificationCubit(
         oauthClient: mockOAuth,
         authService: mockAuthService,
+        analyticsTracker: const AuthAnalyticsTracker.noop(),
       );
     }
 
@@ -516,6 +517,7 @@ void main() {
           final cubit2 = EmailVerificationCubit(
             oauthClient: zombieOAuth,
             authService: zombieAuthService,
+            analyticsTracker: const AuthAnalyticsTracker.noop(),
           );
           cubit2.startPolling(
             deviceCode: testDeviceCode,
@@ -582,6 +584,7 @@ void main() {
           final cubit2 = EmailVerificationCubit(
             oauthClient: newOAuth,
             authService: newAuthService,
+            analyticsTracker: const AuthAnalyticsTracker.noop(),
           );
           cubit2.startPolling(
             deviceCode: newDeviceCode,
