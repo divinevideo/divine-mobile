@@ -11,6 +11,7 @@ import Flutter
 import ImageIO
 import Metal
 import ObjectivePGP
+import UIKit
 @testable import Runner
 
 /// Native coverage for the Nostr bridge frame-attestation plugin. The plugin's
@@ -9650,6 +9651,13 @@ final class MetalPreviewEffectTests: XCTestCase {
 /// here on purpose, so a changed scheme, query name or pasteboard type fails
 /// a test, not a share on someone's phone.
 final class InstagramStoryShareChannelTests: XCTestCase {
+  private func temporaryPasteboard() throws -> UIPasteboard {
+    let name = UIPasteboard.Name(rawValue: UUID().uuidString)
+    let pasteboard = try XCTUnwrap(UIPasteboard(name: name, create: true))
+    addTeardownBlock { UIPasteboard.remove(withName: name) }
+    return pasteboard
+  }
+
   private func temporaryFile(holding bytes: Data) throws -> String {
     let url = FileManager.default.temporaryDirectory
       .appendingPathComponent("instagram-story-share-\(UUID().uuidString).mp4")
@@ -9679,6 +9687,30 @@ final class InstagramStoryShareChannelTests: XCTestCase {
       items.first?["com.instagram.sharedSticker.backgroundVideo"] as? Data,
       video
     )
+  }
+
+  func testFailedLaunchClearsTheVideoStillOnThePasteboard() throws {
+    let pasteboard = try temporaryPasteboard()
+    let video = Data([1, 2, 3, 4])
+    let changeCount = InstagramStoryShareChannel.writeVideo(video, to: pasteboard)
+    XCTAssertEqual(
+      pasteboard.data(forPasteboardType: InstagramStoryShareChannel.backgroundVideoType),
+      video
+    )
+
+    InstagramStoryShareChannel.clearVideo(from: pasteboard, ifUnchangedSince: changeCount)
+
+    XCTAssertEqual(pasteboard.numberOfItems, 0)
+  }
+
+  func testFailedLaunchLeavesNewerPasteboardContentAlone() throws {
+    let pasteboard = try temporaryPasteboard()
+    let changeCount = InstagramStoryShareChannel.writeVideo(Data([1]), to: pasteboard)
+    pasteboard.string = "new clipboard content"
+
+    InstagramStoryShareChannel.clearVideo(from: pasteboard, ifUnchangedSince: changeCount)
+
+    XCTAssertEqual(pasteboard.string, "new clipboard content")
   }
 
   func testReadVideoReturnsTheFilesBytes() throws {

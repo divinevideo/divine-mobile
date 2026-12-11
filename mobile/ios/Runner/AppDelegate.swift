@@ -1095,6 +1095,22 @@ enum InstagramStoryShareChannel {
     [[backgroundVideoType: video]]
   }
 
+  static func writeVideo(_ video: Data, to pasteboard: UIPasteboard) -> Int {
+    pasteboard.setItems(
+      pasteboardItems(video: video),
+      options: [
+        .localOnly: true,
+        .expirationDate: Date().addingTimeInterval(pasteboardLifetime)
+      ]
+    )
+    return pasteboard.changeCount
+  }
+
+  static func clearVideo(from pasteboard: UIPasteboard, ifUnchangedSince changeCount: Int) {
+    guard pasteboard.changeCount == changeCount else { return }
+    pasteboard.items = []
+  }
+
   /// The bytes of the video at `path`, for the pasteboard.
   ///
   /// Throws when the file is missing, unreadable or empty.
@@ -1132,14 +1148,13 @@ enum InstagramStoryShareChannel {
     } catch let readError {
       return result(error("FILE_UNREADABLE", errorDetail(readError)))
     }
-    UIPasteboard.general.setItems(
-      pasteboardItems(video: video),
-      options: [.expirationDate: Date().addingTimeInterval(pasteboardLifetime)]
-    )
+    let pasteboard = UIPasteboard.general
+    let changeCount = writeVideo(video, to: pasteboard)
     UIApplication.shared.open(url, options: [:]) { opened in
       if opened {
         result(nil)
       } else {
+        clearVideo(from: pasteboard, ifUnchangedSince: changeCount)
         result(error("LAUNCH_FAILED", "Instagram did not open"))
       }
     }
