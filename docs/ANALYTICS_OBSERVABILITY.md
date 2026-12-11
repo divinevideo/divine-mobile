@@ -346,8 +346,10 @@ does not make them queryable as dimensions retroactively.
    parameters without them.
 4. Create event-scoped custom dimensions `method`, `flow`, `outcome`,
    `newly_registered`, and `failure_reason` for `auth_method_started` /
-   `auth_method_completed` if breakdowns are needed in the GA4 UI. BigQuery
-   reads raw event parameters without them.
+   `auth_method_completed` if breakdowns are needed in the GA4 UI. Skip
+   `outcome` if step 3 already created it: GA4 keeps one dimension per
+   parameter name, and that one covers both events. BigQuery reads raw event
+   parameters without them.
 
 The GA4 reporting identity setting does not gate the BigQuery `user_id` field;
 use BigQuery as the campaign source of truth.
