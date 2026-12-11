@@ -22,20 +22,26 @@ void main() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    // ageVerificationServiceProvider consults isProtectedMinorProvider (needs
-    // sharedPreferencesProvider and an auth state) and scopes verification to
-    // the active account's pubkey (#7816). Pin auth to unauthenticated so the
-    // protected-minor signal resolves to false without a network fetch, and
-    // supply a mock AuthService pubkey so per-account writes persist.
+    // ageVerificationServiceProvider consults the protected-minor providers
+    // (which need sharedPreferencesProvider, an auth state and a sign-in type)
+    // and scopes verification to the active account's pubkey (#7816). Sign in
+    // with an imported key: Keycast has no answer for it, so the account is
+    // cleared without a network fetch.
     Future<ProviderContainer> buildContainer() async {
       final prefs = await SharedPreferences.getInstance();
       final authService = _MockAuthService();
       when(() => authService.currentPublicKeyHex).thenReturn(pubkey);
+      when(
+        () => authService.authenticationSource,
+      ).thenReturn(AuthenticationSource.importedKeys);
+      when(
+        authService.activeAccountKeycastToken,
+      ).thenAnswer((_) async => null);
       final container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           authServiceProvider.overrideWithValue(authService),
-          currentAuthStateProvider.overrideWithValue(AuthState.unauthenticated),
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
         ],
       );
       addTearDown(container.dispose);
@@ -153,12 +159,18 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final authService = _MockAuthService();
       when(() => authService.currentPublicKeyHex).thenReturn(pubkey);
+      when(
+        () => authService.authenticationSource,
+      ).thenReturn(AuthenticationSource.importedKeys);
+      when(
+        authService.activeAccountKeycastToken,
+      ).thenAnswer((_) async => null);
 
       final container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           authServiceProvider.overrideWithValue(authService),
-          currentAuthStateProvider.overrideWithValue(AuthState.unauthenticated),
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
         ],
       );
       addTearDown(container.dispose);
@@ -171,14 +183,19 @@ void main() {
       // Account swap: the service reads through the live pubkey accessor, so it
       // does not need a provider rebuild or an asynchronous cache reload.
       when(() => authService.currentPublicKeyHex).thenReturn(pubkeyB);
-      container.updateOverrides([
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        authServiceProvider.overrideWithValue(authService),
-        currentAuthStateProvider.overrideWithValue(AuthState.authenticating),
-      ]);
+      for (final state in [AuthState.authenticating, AuthState.authenticated]) {
+        container.updateOverrides([
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          authServiceProvider.overrideWithValue(authService),
+          currentAuthStateProvider.overrideWithValue(state),
+        ]);
+        await pumpEventQueue();
+      }
 
       final serviceB = container.read(ageVerificationServiceProvider);
       await serviceB.initialize();
+      // Only the account it belongs to keeps the verification, not a lock.
+      expect(serviceB.isAwaitingAccountStatus, isFalse);
 
       expect(
         identical(serviceA, serviceB),

@@ -336,15 +336,17 @@ final hasConfirmedDmRestrictionProvider = Provider<bool>(
   (ref) => ref.watch(isDmRestrictedProvider),
 );
 
-/// The #182 key-management seam — gates nsec export ("copy private key") and
-/// key import/change (swapping the account to a self-held key) for protected
-/// minors.
+/// Whether the current account is cleared of protected-minor status.
 ///
-/// Key management intentionally retains its fail-closed posture independently
-/// of the DM policy: a protected minor — or any Keycast-backed account whose
-/// status cannot be positively cleared — cannot export or replace its key.
-/// Pure self-custody accounts that Keycast has never known remain unrestricted.
-final isKeyManagementRestrictedProvider = Provider<bool>((ref) {
+/// `true` once Keycast says the account is not a protected minor, when that was
+/// its last answer on this device, or for a self-custody account Keycast can
+/// never answer for. A protected minor, and any account Keycast could answer
+/// for but has not, read as `false`.
+///
+/// Gates that must stay closed on an unknown answer read this. It does not mean
+/// the opposite of [isProtectedMinorProvider]: while the answer is unknown both
+/// are `false`, so use that one to say an account *is* a protected minor.
+final protectedMinorClearanceProvider = Provider<bool>((ref) {
   final authState = ref.watch(currentAuthStateProvider);
   final authService = ref.watch(authServiceProvider);
   final pubkey = authService.currentPublicKeyHex;
@@ -373,23 +375,35 @@ final isKeyManagementRestrictedProvider = Provider<bool>((ref) {
     // there and here; whichever seam resolves first records the verdict).
     runProviderDetached(
       store.applyLiveStatus(pubkey, trusted),
-      'persist key-management minor status',
+      'persist protected-minor clearance',
       logName: 'ProtectedMinorProviders',
     );
-    if (trusted.kind == ProtectedMinorStatusKind.protected) return true;
-    if (trusted.kind == ProtectedMinorStatusKind.notProtected) return false;
+    if (trusted.kind == ProtectedMinorStatusKind.protected) return false;
+    if (trusted.kind == ProtectedMinorStatusKind.notProtected) return true;
   }
   // No trusted answer: an explicit persisted verdict wins. Otherwise, fail
   // closed only when Keycast could apply to this account now or historically.
   final lastKnown = store.lastKnownFor(pubkey);
-  if (lastKnown != null) return lastKnown;
-  if (authState != AuthState.authenticated || pubkey == null) return true;
+  if (lastKnown != null) return !lastKnown;
+  if (authState != AuthState.authenticated || pubkey == null) return false;
 
   // The auth source is restored asynchronously after the pubkey, so `none`
   // means we do not yet know whether Keycast applies to this account. Fail
   // closed rather than guess in the permissive direction.
-  if (authSource == AuthenticationSource.none) return true;
+  if (authSource == AuthenticationSource.none) return false;
 
   // Fail closed only when Keycast signals are applicable to this account.
-  return keycastApplicable;
+  return !keycastApplicable;
 });
+
+/// The #182 key-management seam — gates nsec export ("copy private key") and
+/// key import/change (swapping the account to a self-held key) for protected
+/// minors.
+///
+/// Key management intentionally retains its fail-closed posture independently
+/// of the DM policy: a protected minor — or any Keycast-backed account whose
+/// status cannot be positively cleared — cannot export or replace its key.
+/// Pure self-custody accounts that Keycast has never known remain unrestricted.
+final isKeyManagementRestrictedProvider = Provider<bool>(
+  (ref) => !ref.watch(protectedMinorClearanceProvider),
+);

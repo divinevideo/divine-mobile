@@ -160,15 +160,15 @@ Future<void> retryAgeRestrictedPooledVideo({
         // spinner clears as the sheet opens rather than when it closes.
         unawaited(_promptAdultContentHidden(context));
       case ViewerAuthUnavailable():
-        // Unavailable covers both a deliberate decline (stay silent) and an
-        // accept-then-no-header case (surface feedback). Distinguish the two by
-        // the persisted verification flag so an auth failure isn't silent.
-        final accepted = ref
-            .read(ageVerificationServiceProvider)
-            .isAdultContentVerified;
-        if (accepted) {
+        // Unavailable covers a deliberate decline (stay silent), an
+        // accept-then-no-header case, and an account whose status is not known
+        // yet, so it was never asked. Surface feedback for the last two, so
+        // neither is a silent no-op.
+        final ageVerification = ref.read(ageVerificationServiceProvider);
+        if (ageVerification.isAdultContentVerified ||
+            ageVerification.isAwaitingAccountStatus) {
           Log.warning(
-            'Age-gated playback auth unavailable after verification for '
+            'Age-gated playback auth unavailable for '
             'event ${video.id}',
             name: _logName,
             category: LogCategory.video,

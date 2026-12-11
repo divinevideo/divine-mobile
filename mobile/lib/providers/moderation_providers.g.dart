@@ -244,7 +244,7 @@ final class AgeVerificationServiceProvider
 }
 
 String _$ageVerificationServiceHash() =>
-    r'80541b75fbdf7f68bad4574ab5fe7bf11dc1b74c';
+    r'79293d30be0397ced9c8573f5d5c79e6a91b0432';
 
 /// Content filter service for per-category Show/Warn/Hide preferences.
 /// keepAlive ensures preferences persist and are consistent across the app.
@@ -300,7 +300,7 @@ final class ContentFilterServiceProvider
 }
 
 String _$contentFilterServiceHash() =>
-    r'355ce0d4807cf4631db9b8765b45afc6fc0b8670';
+    r'547dea8df340ba85d783c3c327d8f2639cd613d7';
 
 /// Account label service for self-labeling content (NIP-32 Kind 1985).
 

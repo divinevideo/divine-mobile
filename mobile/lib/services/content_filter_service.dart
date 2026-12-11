@@ -46,25 +46,36 @@ class ContentFilterService extends ChangeNotifier {
   ContentFilterPreference _lastAccountAdultPreference =
       ContentFilterPreference.hide;
   late Map<ContentLabel, ContentFilterPreference> _lastEffectivePreferences;
+  late bool _lastProtectedMinor;
   Future<void>? _pendingRevocation;
 
   void _captureEffectivePreferences() {
     if (_disposed) return;
     _lastEffectivePreferences = allPreferences;
+    _lastProtectedMinor = ageVerificationService.isProtectedMinor;
     _lastAccountAdultPreference = adultPlaybackPreference;
   }
 
   void _reloadAccountPreferences() => unawaited(_refreshEffectivePreferences());
 
+  /// Re-evaluates the filters after the account's protected-minor status
+  /// changed, which no preference change announces.
+  void refreshAccountStatus() => unawaited(_refreshEffectivePreferences());
+
   Future<void> _refreshEffectivePreferences() {
     if (_disposed) return _pendingRevocation ?? Future<void>.value();
     _publishPreferenceReadiness();
     final current = allPreferences;
-    if (mapEquals(current, _lastEffectivePreferences)) {
+    // [getCreatorSelfLabelPreference] also depends on this, without a category
+    // preference changing.
+    final protectedMinor = ageVerificationService.isProtectedMinor;
+    if (protectedMinor == _lastProtectedMinor &&
+        mapEquals(current, _lastEffectivePreferences)) {
       return _pendingRevocation ?? Future<void>.value();
     }
     final previous = _lastAccountAdultPreference;
     _lastEffectivePreferences = current;
+    _lastProtectedMinor = protectedMinor;
     _lastAccountAdultPreference = adultPlaybackPreference;
     // Both the stream and a local setter can observe the same durable write.
     // Reconcile once, including the awaited adult-media revocation callback.

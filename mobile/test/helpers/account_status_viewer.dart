@@ -1,0 +1,214 @@
+// ABOUTME: A signed-in viewer wired through the real providers, with Keycast and
+// ABOUTME: the account's synced settings replaced by test doubles.
+
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:keycast_flutter/keycast_flutter.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/models/content_label.dart';
+import 'package:openvine/providers/account_preferences_provider.dart';
+import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/moderation_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/services/age_verification_service.dart';
+import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockAuthService extends Mock implements AuthService {}
+
+class _Session extends NostrSession {
+  _Session(this._initial);
+
+  final NostrSessionReadiness _initial;
+
+  @override
+  NostrSessionReadiness build() => _initial;
+}
+
+class _AuthStateNotifier extends CurrentAuthState {
+  _AuthStateNotifier(this._initial);
+
+  final AuthState _initial;
+
+  @override
+  AuthState build() => _initial;
+
+  void change(AuthState next) => state = next;
+}
+
+const _viewerPubkey =
+    '1111111111111111111111111111111111111111111111111111111111111111';
+
+typedef KeycastHandler = Future<http.Response> Function(http.Request request);
+
+http.Response _account({required bool verifiedMinor}) => http.Response(
+  jsonEncode({
+    'email': 'viewer@example.com',
+    'email_verified': true,
+    'public_key': _viewerPubkey,
+    'verified_minor': verifiedMinor,
+    'verified_minor_at': verifiedMinor ? '2026-06-30T12:00:00Z' : null,
+  }),
+  200,
+);
+
+http.Response protectedMinorResponse() => _account(verifiedMinor: true);
+
+http.Response notProtectedMinorResponse() => _account(verifiedMinor: false);
+
+/// A viewer built over the production provider graph.
+class AccountStatusViewer {
+  AccountStatusViewer._(this.container, this.preferences, this._auth);
+
+  static const String pubkey = _viewerPubkey;
+
+  /// Synced settings of an account that verified and opted into both
+  /// configurable adult categories.
+  static const Map<String, Object> verifiedSettings = {
+    'adult_content_verified': true,
+    'content_filter/nudity': 'show',
+    'content_filter/sexual': 'show',
+  };
+
+  final ProviderContainer container;
+  final SharedPreferences preferences;
+  final _MockAuthService _auth;
+
+  int filterRefreshes = 0;
+  int verificationRefreshes = 0;
+  int mediaClears = 0;
+
+  AgeVerificationService get age =>
+      container.read(ageVerificationServiceProvider);
+  ContentFilterService get filters =>
+      container.read(contentFilterServiceProvider);
+  ContentFilterPreference get nudity =>
+      filters.getPreference(ContentLabel.nudity);
+
+  /// Attaches the account's synced settings, as the app does at sign-in.
+  Future<void> loadAccountSettings() async {
+    container.listen(accountPreferenceSyncProvider, (_, _) {});
+    await settle();
+  }
+
+  /// Counts what feeds, filters and media caches are told from here on.
+  void countRefreshes() {
+    container
+      ..listen(contentFilterVersionProvider, (_, _) => filterRefreshes++)
+      ..listen(
+        adultContentVerificationVersionProvider,
+        (_, _) => verificationRefreshes++,
+      )
+      ..listen(
+        adultMediaAccessRevocationVersionProvider,
+        (_, _) => mediaClears++,
+      );
+  }
+
+  /// Signs [next] in through the non-authenticated state every account swap
+  /// passes through.
+  Future<void> switchTo(
+    String next, {
+    AuthenticationSource source = AuthenticationSource.divineOAuth,
+  }) async {
+    setAuthState(AuthState.authenticating);
+    await settle();
+    when(() => _auth.currentPublicKeyHex).thenReturn(next);
+    when(() => _auth.authenticationSource).thenReturn(source);
+    setAuthState(AuthState.authenticated);
+    await settle();
+  }
+
+  /// Moves the sign-in state without waiting for anything to react.
+  void setAuthState(AuthState next) =>
+      (container.read(currentAuthStateProvider.notifier) as _AuthStateNotifier)
+          .change(next);
+
+  Future<void> settle() async {
+    for (var i = 0; i < 10; i++) {
+      await pumpEventQueue();
+    }
+  }
+}
+
+/// Opens a viewer whose device holds [preferences] and whose account holds
+/// [synced]. Nothing is read until the test does, so tests choose the order in
+/// which services start.
+Future<AccountStatusViewer> openAccountStatusViewer({
+  required TargetPlatform platform,
+  required KeycastHandler keycast,
+  Map<String, Object> synced = AccountStatusViewer.verifiedSettings,
+  Map<String, Object> preferences = const {},
+  AuthenticationSource source = AuthenticationSource.divineOAuth,
+  AuthState authState = AuthState.authenticated,
+  String? token = 'token',
+}) async {
+  debugDefaultTargetPlatformOverride = platform;
+  addTearDown(() => debugDefaultTargetPlatformOverride = null);
+  SharedPreferences.setMockInitialValues({
+    if (synced.isNotEmpty)
+      'account_state_divine/preferences/v1_${_viewerPubkey}_state': jsonEncode({
+        'version': 1,
+        'entries': {
+          for (final entry in synced.entries)
+            entry.key: {'value': entry.value, 'updated_at': 1000},
+        },
+        'pending': false,
+        'events': <Object>[],
+      }),
+    ...preferences,
+  });
+  final prefs = await SharedPreferences.getInstance();
+
+  final client = _MockNostrClient();
+  when(
+    () => client.signer,
+  ).thenReturn(LocalNostrSigner('1'.padLeft(64, '0')));
+  final auth = _MockAuthService();
+  when(() => auth.currentPublicKeyHex).thenReturn(_viewerPubkey);
+  when(() => auth.authenticationSource).thenReturn(source);
+  when(auth.activeAccountKeycastToken).thenAnswer((_) async => token);
+
+  final container = ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      nostrServiceProvider.overrideWithValue(client),
+      authServiceProvider.overrideWithValue(auth),
+      currentAuthStateProvider.overrideWith(
+        () => _AuthStateNotifier(authState),
+      ),
+      nostrSessionProvider.overrideWith(
+        () => _Session(
+          const NostrSessionReadiness.identityKnown(pubkey: _viewerPubkey),
+        ),
+      ),
+      oauthClientProvider.overrideWithValue(
+        KeycastOAuth(
+          config: const OAuthConfig(
+            serverUrl: 'https://login.example',
+            clientId: 'test',
+            redirectUri: 'divine://callback',
+          ),
+          storage: MemoryKeycastStorage(),
+          httpClient: MockClient(keycast),
+        ),
+      ),
+    ],
+  );
+  addTearDown(() async {
+    container.dispose();
+    await pumpEventQueue();
+  });
+  return AccountStatusViewer._(container, prefs, auth);
+}

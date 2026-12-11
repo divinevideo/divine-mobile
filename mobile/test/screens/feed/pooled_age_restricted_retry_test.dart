@@ -95,9 +95,15 @@ String get _adultContentHiddenAction => lookupAppLocalizations(
 String get _notNowText =>
     lookupAppLocalizations(const Locale('en')).commonNotNow;
 
-AgeVerificationService _ageService({required bool verified}) {
+AgeVerificationService _ageService({
+  required bool verified,
+  bool awaitingAccountStatus = false,
+}) {
   final service = _MockAgeVerificationService();
   when(() => service.isAdultContentVerified).thenReturn(verified);
+  when(
+    () => service.isAwaitingAccountStatus,
+  ).thenReturn(awaitingAccountStatus);
   return service;
 }
 
@@ -304,6 +310,47 @@ void main() {
       );
       // A deliberate decline must not surface a failure message.
       expect(find.text(_failureText), findsNothing);
+    });
+
+    testWidgets('asks the viewer to try again while the account status is '
+        'unknown', (tester) async {
+      final mediaAuthInterceptor = _MockMediaAuthInterceptor();
+      final playbackStatusCubit = VideoPlaybackStatusCubit();
+      addTearDown(playbackStatusCubit.close);
+
+      when(
+        () => mediaAuthInterceptor.handleUnauthorizedMedia(
+          context: any(named: 'context'),
+          sha256Hash: _sha256,
+          url: _videoUrl,
+          serverUrl: 'https://media.divine.video',
+          category: 'video',
+        ),
+      ).thenAnswer((_) async => const ViewerAuthUnavailable());
+
+      await tester.pumpWidget(
+        _RetryHarness(
+          mediaAuthInterceptor: mediaAuthInterceptor,
+          playbackStatusCubit: playbackStatusCubit,
+          ageVerificationService: _ageService(
+            verified: false,
+            awaitingAccountStatus: true,
+          ),
+          retryPlayback: (_) => _retryRecovered,
+        ),
+      );
+
+      playbackStatusCubit.report(_videoId, PlaybackStatus.ageRestricted);
+
+      await tester.tap(find.text('Verify'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        playbackStatusCubit.state.statusFor(_videoId),
+        PlaybackStatus.ageRestricted,
+      );
+      expect(find.text(_failureText), findsOneWidget);
     });
 
     testWidgets(

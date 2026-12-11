@@ -28,6 +28,7 @@ class ContentFiltersCubit extends Cubit<ContentFiltersState>
 
   void _refresh() => emitIfOpen(
     state.copyWith(
+      isAgeVerified: _ageVerificationService.isAdultContentVerified,
       preferences: {
         for (final label in ContentLabel.values)
           label: _contentFilterService.getPreference(label),
