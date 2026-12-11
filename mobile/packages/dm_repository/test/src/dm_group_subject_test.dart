@@ -64,6 +64,9 @@ void main() {
     late DmRepository repository;
     late List<Event> published;
 
+    /// While set, relays refuse every wrap sent to a member.
+    late bool failPublishes;
+
     setUp(() async {
       db = AppDatabase.test(NativeDatabase.memory());
       conversationsDao = ConversationsDao(db);
@@ -71,6 +74,7 @@ void main() {
       nostrClient = _MockNostrClient();
       relay = StreamController<Event>();
       published = [];
+      failPublishes = false;
 
       when(() => nostrClient.connectedRelayCount).thenReturn(1);
       when(() => nostrClient.configuredRelayCount).thenReturn(1);
@@ -117,8 +121,10 @@ void main() {
         published.add(event);
         return PublishOutcome(
           eventId: event.id,
-          acceptedBy: const [_pool],
-          rejectedBy: const {},
+          acceptedBy: failPublishes ? const [] : const [_pool],
+          rejectedBy: failPublishes
+              ? const {_pool: 'error: temporarily unavailable'}
+              : const {},
           noResponseFrom: const [],
         );
       });
@@ -428,6 +434,72 @@ void main() {
           ),
           throwsArgumentError,
         );
+      });
+    });
+
+    // A rename whose first try reached no member is stored by the retry that
+    // delivers it, not by the send.
+    group('recoverFullSend', () {
+      late OutgoingDmsDao outgoingDao;
+      late DmRepository withQueue;
+
+      setUp(() {
+        outgoingDao = OutgoingDmsDao(db);
+        final signer = LocalNostrSigner(_ownerSecret);
+        withQueue = DmRepository(
+          nostrClient: nostrClient,
+          messageService: NIP17MessageService(
+            signer: signer,
+            senderPublicKey: _owner,
+            nostrService: nostrClient,
+          ),
+          directMessagesDao: messagesDao,
+          conversationsDao: conversationsDao,
+          outgoingDmsDao: outgoingDao,
+          userPubkey: _owner,
+          signer: signer,
+        );
+      });
+
+      tearDown(() => withQueue.stopListening());
+
+      test('stores the name on the message and the room', () async {
+        // An older name, which the room keeps if the retry stores none.
+        await deliver(
+          roomMessage(author: _alice, content: '', subject: 'Old name'),
+          authorSecret: _aliceSecret,
+        );
+        failPublishes = true;
+        final queued = await withQueue.renameGroup(
+          recipientPubkeys: [_alice, _bob],
+          subject: 'Pier crew',
+          backgroundDelivery: true,
+        );
+        final rowId = queued.first.queuedRumorId!;
+        expect(
+          (await withQueue.recoverFullSend(rumorId: rowId)).success,
+          isFalse,
+        );
+        final rumorId = (await outgoingDao.getById(rowId))!.rumorId;
+        expect(
+          await messagesDao.getMessageById(rumorId, ownerPubkey: _owner),
+          isNull,
+          reason: 'precondition: the first try stored nothing',
+        );
+        expect(await roomName(), equals('Old name'));
+
+        failPublishes = false;
+        expect(
+          (await withQueue.recoverFullSend(rumorId: rowId)).success,
+          isTrue,
+        );
+
+        final stored = await messagesDao.getMessageById(
+          rumorId,
+          ownerPubkey: _owner,
+        );
+        expect(stored?.subject, equals('Pier crew'));
+        expect(await roomName(), equals('Pier crew'));
       });
     });
 
