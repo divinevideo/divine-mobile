@@ -12392,36 +12392,56 @@ class DmRepository {
     required String rumorId,
     required String conversationId,
   }) async {
+    final owner = _ownerPubkey;
     final conversation = await _conversationsDao.getConversation(
       conversationId,
-      ownerPubkey: _ownerPubkey,
+      ownerPubkey: owner,
     );
     final retracted = await _directMessagesDao.getMessageById(
       rumorId,
-      ownerPubkey: _ownerPubkey,
+      ownerPubkey: owner,
     );
     final previewTimestamp = conversation?.lastMessageTimestamp;
     if (conversation != null &&
         retracted != null &&
         previewTimestamp != null &&
         previewTimestamp > retracted.createdAt) {
-      if (conversation.isGroup &&
-          retracted.isDeleted &&
-          normalizedDmSubject(retracted.subject) != null) {
-        final owner = conversation.ownerPubkey;
-        await _conversationsDao.runInTransaction(() async {
-          final subject = await _directMessagesDao.newestSubject(
-            conversationId: conversationId,
-            ownerPubkey: owner,
-          );
-          if (subject == null) return;
-          await _conversationsDao.updateSubject(
-            id: conversationId,
-            ownerPubkey: owner,
-            subject: subject,
-          );
-        });
+      final removedSubject = normalizedDmSubject(retracted.subject);
+      if (!conversation.isGroup ||
+          !retracted.isDeleted ||
+          removedSubject == null) {
+        return;
       }
+      final conversationOwner = conversation.ownerPubkey;
+      await _conversationsDao.runInTransaction(() async {
+        final current = await _conversationsDao.getConversation(
+          conversationId,
+          ownerPubkey: conversationOwner,
+        );
+        if (normalizedDmSubject(current?.subject) != removedSubject) return;
+        // A newer rename with identical text may still be absent after
+        // switching accounts. Keep the saved title until the preview's own
+        // message has been restored.
+        final previewId = current?.lastMessageId;
+        if (previewId != null &&
+            await _directMessagesDao.getMessageById(
+                  previewId,
+                  ownerPubkey: conversationOwner,
+                ) ==
+                null) {
+          return;
+        }
+        final subject = await _directMessagesDao.newestSubject(
+          conversationId: conversationId,
+          ownerPubkey: conversationOwner,
+        );
+        if (subject == null) return;
+        await _conversationsDao.updateSubject(
+          id: conversationId,
+          ownerPubkey: conversationOwner,
+          subject: subject,
+        );
+      });
       return;
     }
     await _refreshConversationPreview(conversationId);

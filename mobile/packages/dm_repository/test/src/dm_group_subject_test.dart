@@ -2,6 +2,7 @@
 // ABOUTME: the name with no text, and a rename that arrives late loses.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
@@ -394,6 +395,66 @@ void main() {
           .timeout(_settleTimeout);
       expect(updated?.lastMessageId, equals(latest.id));
     });
+
+    for (final latestName in ['Pier crew', 'Earlier name']) {
+      test('settling an older retraction after account switch keeps the '
+          'newer saved name $latestName until history is restored', () async {
+        Future<Event> receivedName(String subject, int createdAt) async {
+          final message = roomMessage(
+            author: _owner,
+            content: '',
+            subject: subject,
+            createdAt: createdAt,
+          );
+          await deliver(message, authorSecret: _ownerSecret);
+          return message;
+        }
+
+        Future<void> queueRetraction(Event message) async {
+          final deletion = Event(
+            _owner,
+            EventKind.eventDeletion,
+            [
+              ['e', message.id],
+              ['k', '${EventKind.privateDirectMessage}'],
+            ],
+            '',
+          );
+          await messagesDao.markMessageDeletionPending(
+            message.id,
+            deletionRumorJson: jsonEncode(deletion.toJson()),
+            ownerPubkey: _owner,
+          );
+        }
+
+        final oldest = await receivedName('Old name', _sentAt);
+        final retracted = await receivedName('Earlier name', _sentAt + 30);
+        final latest = await receivedName(latestName, _sentAt + 60);
+        await queueRetraction(oldest);
+        await messagesDao.markMessageDeletionBlocked(
+          oldest.id,
+          ownerPubkey: _owner,
+          restoreToThread: true,
+        );
+        await queueRetraction(retracted);
+        await messagesDao.clearForAccountSwitch(
+          _owner,
+          keepQueuedRetractions: true,
+        );
+        expect(await roomName(), equals(latestName));
+        expect(
+          await messagesDao.getMessageById(latest.id, ownerPubkey: _owner),
+          isNull,
+        );
+
+        final outcome = await repository.retryMessageDeletion(
+          rumorId: retracted.id,
+        );
+
+        expect(outcome, DmMessageDeletionOutcome.sent);
+        expect(await roomName(), equals(latestName));
+      });
+    }
 
     group('renameGroup', () {
       test('sends the name with no text and names the room', () async {
