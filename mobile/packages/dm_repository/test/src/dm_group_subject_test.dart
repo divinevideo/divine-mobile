@@ -298,6 +298,19 @@ void main() {
         },
       );
 
+      // A group is the sender and at least two others: one other member is a
+      // one-to-one, which a rename would send an empty message to.
+      test('refuses a single member and sends nothing', () async {
+        await expectLater(
+          () => repository.renameGroup(
+            recipientPubkeys: [_alice],
+            subject: 'Pier crew',
+          ),
+          throwsArgumentError,
+        );
+        expect(published, isEmpty);
+      });
+
       test('refuses a blank name and sends nothing', () {
         expect(
           () => repository.renameGroup(

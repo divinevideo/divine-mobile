@@ -119,8 +119,15 @@ class RenameGroupCubit extends Cubit<RenameGroupState>
   }
 
   /// Sends the typed name to [recipientPubkeys], the group's other members.
+  ///
+  /// Fails without sending when they are fewer than two: that is a
+  /// one-to-one, or no conversation the screen could resolve.
   Future<void> save(List<String> recipientPubkeys) async {
-    if (!state.canSave || recipientPubkeys.isEmpty) return;
+    if (!state.canSave) return;
+    if (recipientPubkeys.length < 2) {
+      emit(state.copyWith(status: RenameGroupStatus.failed));
+      return;
+    }
     emit(state.copyWith(status: RenameGroupStatus.saving));
     try {
       final results = await _dmRepository.renameGroup(

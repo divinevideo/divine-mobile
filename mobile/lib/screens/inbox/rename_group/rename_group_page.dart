@@ -131,8 +131,11 @@ class RenameGroupView extends StatelessWidget {
     if (participants.status == ConversationParticipantsStatus.denied) {
       return const DeniedConversationRedirect();
     }
+    // A group is the viewer and at least two others: one other member is a
+    // one-to-one, and none is a conversation that could not be resolved.
     final canRename =
         participants.status == ConversationParticipantsStatus.ready &&
+        participants.participantPubkeys.length >= 2 &&
         resolveDmThreadWritability(
               participantPubkeys: participants.participantPubkeys,
               isBlockedByUs: isBlockedByUs,
@@ -201,7 +204,7 @@ class RenameGroupView extends StatelessWidget {
 class _RenameForm extends StatefulWidget {
   const _RenameForm({required this.canRename});
 
-  /// Whether the members are known and the group can be written to.
+  /// Whether the members are known, form a group, and can be written to.
   final bool canRename;
 
   @override

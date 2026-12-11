@@ -361,6 +361,13 @@ void main() {
         );
       });
 
+      // A one-to-one's id reaches this screen by link too.
+      testWidgets('is off in a one-to-one conversation', (tester) async {
+        await typeNewName(tester, participantPubkeys: [_alice]);
+
+        expect(onSave(tester), isNull);
+      });
+
       testWidgets('is off when no member could be resolved', (tester) async {
         when(
           () => dmRepository.getConversation(_conversationId),

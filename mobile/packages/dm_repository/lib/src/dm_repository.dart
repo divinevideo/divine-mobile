@@ -11389,7 +11389,9 @@ class DmRepository {
   /// name. It goes through [sendGroupMessage], with the same queue, retry and
   /// results: [recipientPubkeys] are the other members.
   ///
-  /// Throws [ArgumentError] if [subject] is blank once trimmed, or longer than
+  /// Throws [ArgumentError] if [recipientPubkeys] holds fewer than two
+  /// members (a group is the sender and at least two others; one other is a
+  /// one-to-one), if [subject] is blank once trimmed, or longer than
   /// [maxDmGroupSubjectLength], and for every input [sendGroupMessage] refuses.
   @useResult
   Future<List<NIP17SendResult>> renameGroup({
@@ -11397,6 +11399,13 @@ class DmRepository {
     required String subject,
     bool backgroundDelivery = false,
   }) {
+    if (recipientPubkeys.length < 2) {
+      throw ArgumentError.value(
+        recipientPubkeys,
+        'recipientPubkeys',
+        'must hold at least two members',
+      );
+    }
     final name = subject.trim();
     if (name.isEmpty) {
       throw ArgumentError.value(subject, 'subject', 'must not be blank');

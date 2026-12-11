@@ -294,6 +294,57 @@ void main() {
       );
 
       blocTest<RenameGroupCubit, RenameGroupState>(
+        'fails, sending nothing, when no member is known',
+        build: () => build(currentName: 'Old'),
+        seed: () => const RenameGroupState(
+          status: RenameGroupStatus.editing,
+          name: 'Pier crew',
+          currentName: 'Old',
+        ),
+        act: (cubit) => cubit.save(const []),
+        expect: () => const [
+          RenameGroupState(
+            status: RenameGroupStatus.failed,
+            name: 'Pier crew',
+            currentName: 'Old',
+          ),
+        ],
+        verify: (_) => verifyNever(
+          () => dmRepository.renameGroup(
+            recipientPubkeys: any(named: 'recipientPubkeys'),
+            subject: any(named: 'subject'),
+            backgroundDelivery: any(named: 'backgroundDelivery'),
+          ),
+        ),
+      );
+
+      // A group is the viewer and at least two others; one is a one-to-one.
+      blocTest<RenameGroupCubit, RenameGroupState>(
+        'fails, sending nothing, with a single member',
+        build: () => build(currentName: 'Old'),
+        seed: () => const RenameGroupState(
+          status: RenameGroupStatus.editing,
+          name: 'Pier crew',
+          currentName: 'Old',
+        ),
+        act: (cubit) => cubit.save(const ['member-a']),
+        expect: () => const [
+          RenameGroupState(
+            status: RenameGroupStatus.failed,
+            name: 'Pier crew',
+            currentName: 'Old',
+          ),
+        ],
+        verify: (_) => verifyNever(
+          () => dmRepository.renameGroup(
+            recipientPubkeys: any(named: 'recipientPubkeys'),
+            subject: any(named: 'subject'),
+            backgroundDelivery: any(named: 'backgroundDelivery'),
+          ),
+        ),
+      );
+
+      blocTest<RenameGroupCubit, RenameGroupState>(
         'sends nothing for a name Save refuses',
         build: () => build(currentName: 'Old'),
         act: (cubit) async {
