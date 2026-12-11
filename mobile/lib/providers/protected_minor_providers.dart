@@ -418,6 +418,10 @@ const _statusRetryDelays = [
   Duration(minutes: 5),
 ];
 
+/// How long someone who asked for the answer waits for it. The check's own
+/// limits are longer, and much longer when the sign-in needs a refresh first.
+const _askNowLimit = Duration(seconds: 10);
+
 /// Asks Keycast again when it could not say whether the account is a protected
 /// minor and this device has no earlier answer to go by.
 ///
@@ -494,15 +498,18 @@ class ProtectedMinorStatusRetry {
     });
   }
 
-  /// Asks now instead of at the next scheduled check, and completes with the
-  /// answer in. Joins a check that is already running, and does nothing when
-  /// there is an answer to go by.
+  /// Asks now instead of at the next scheduled check, and completes once the
+  /// answer is in or [_askNowLimit] has passed. The check carries on after
+  /// that, so a late answer still counts. Joins a check that is already
+  /// running, and does nothing when there is an answer to go by.
   Future<void> askNow() async {
     if (!_needsAnswer) return;
     if (!_ref.read(protectedMinorStatusProvider).isLoading) {
       _ref.invalidate(protectedMinorStatusProvider);
     }
-    await _ref.read(protectedMinorStatusProvider.future);
+    await _ref
+        .read(protectedMinorStatusProvider.future)
+        .timeout(_askNowLimit, onTimeout: ProtectedMinorStatus.unknown);
   }
 }
 

@@ -17,6 +17,7 @@ import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/screens/feed/pooled_age_restricted_retry.dart';
 import 'package:openvine/services/media_viewer_auth_service.dart';
 import 'package:openvine/widgets/age_verification_dialog.dart';
@@ -48,6 +49,7 @@ void main() {
     ).videoErrorVerifyAgeFailed;
     late int checks;
     late int played;
+    late VideoPlaybackStatusCubit playback;
 
     setUp(() {
       checks = 0;
@@ -89,13 +91,13 @@ void main() {
       await viewer.settle();
       expect(viewer.age.isAwaitingAccountStatus, isTrue);
 
-      final cubit = VideoPlaybackStatusCubit();
-      addTearDown(cubit.close);
+      playback = VideoPlaybackStatusCubit();
+      addTearDown(playback.close);
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: viewer.container,
           child: BlocProvider<VideoPlaybackStatusCubit>.value(
-            value: cubit,
+            value: playback,
             child: MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
@@ -170,6 +172,74 @@ void main() {
       expect(find.byType(AgeVerificationDialog), findsNothing);
       expect(find.text(failureText), findsOneWidget);
       await close(tester, viewer);
+    });
+
+    group('and Keycast does not reply', () {
+      late Completer<http.Response> answer;
+
+      // Created in the test, so it completes on the test's clock.
+      Future<AccountStatusViewer> tapWithoutReply(WidgetTester tester) {
+        answer = Completer<http.Response>();
+        return pumpVerify(tester, onTap: () => answer.future);
+      }
+
+      testWidgets('asks to try again after ten seconds, and a late answer '
+          'still counts', (tester) async {
+        final viewer = await tapWithoutReply(tester);
+
+        await tester.pump(const Duration(seconds: 9));
+        expect(playback.state.isVerifying(_video.id), isTrue);
+        expect(find.text(failureText), findsNothing);
+
+        await tester.pump(const Duration(seconds: 2));
+        await viewer.settle();
+        expect(playback.state.isVerifying(_video.id), isFalse);
+        expect(find.text(failureText), findsOneWidget);
+        expect(find.byType(AgeVerificationDialog), findsNothing);
+        expect(
+          viewer.container.read(protectedMinorStatusProvider).isLoading,
+          isTrue,
+        );
+
+        answer.complete(notProtectedMinorResponse());
+        await viewer.settle();
+        expect(viewer.age.isAdultContentVerified, isTrue);
+        expect(checks, 2);
+        await close(tester, viewer);
+      });
+
+      testWidgets('waits on the same check when tapped again', (tester) async {
+        final viewer = await tapWithoutReply(tester);
+        await tester.pump(const Duration(seconds: 11));
+        await viewer.settle();
+        expect(playback.state.isVerifying(_video.id), isFalse);
+
+        await tester.tap(find.text('Verify'));
+        await viewer.settle();
+        expect(playback.state.isVerifying(_video.id), isTrue);
+        expect(checks, 2);
+
+        answer.complete(notProtectedMinorResponse());
+        await viewer.settle();
+        expect(played, 1);
+        expect(checks, 2);
+        await close(tester, viewer);
+      });
+
+      testWidgets('plays for a verified adult when it replies in time', (
+        tester,
+      ) async {
+        final viewer = await tapWithoutReply(tester);
+        await tester.pump(const Duration(seconds: 9));
+
+        answer.complete(notProtectedMinorResponse());
+        await viewer.settle();
+
+        expect(played, 1);
+        expect(checks, 2);
+        expect(find.text(failureText), findsNothing);
+        await close(tester, viewer);
+      });
     });
 
     testWidgets('stops when the video is gone before the answer', (
