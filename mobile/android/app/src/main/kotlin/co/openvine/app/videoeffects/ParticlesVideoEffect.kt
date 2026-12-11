@@ -545,11 +545,11 @@ vec3 fog(vec3 color, vec2 p, float height, float s, float scale, float t, float 
 
 // Flames licking up from the bottom of a picture [size] large, whose shorter
 // side is s: tongues of value noise rising [speed] times as fast as the
-// default, [scale] times the default size and leaning with the [wind], as
-// high as [reach] of the picture on average and never above 2.6 times that,
-// over a warm glow that fades higher up and brightens and dims slowly; [alpha]
-// of them. The glow changes by a tenth of its light at most, far too little
-// and too slowly to flash.
+// default, [scale] times the default size and leaning with the [wind], on
+// average about four fifths as high as [reach] of the picture and never above
+// 2.6 times [reach], over a warm glow that fades higher up and brightens and
+// dims slowly; [alpha] of them. The glow changes by a tenth of its light at
+// most, far too little and too slowly to flash.
 vec3 flames(vec3 color, vec2 p, vec2 size, float s, float scale, float speed, float wind, float t, float reach, float alpha) {
   float top = size.y * reach;
   float y = p.y / top;

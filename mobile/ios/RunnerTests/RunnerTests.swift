@@ -5702,8 +5702,8 @@ final class ShaderVideoEffectTests: XCTestCase {
     return mix(color, [0.85, 0.87, 0.9], 0.9 * thickness * (0.2 + 0.8 * density))
   }
 
-  /// Flames rising from the bottom edge, as high as `reach` of the picture on
-  /// average, over a warm glow that fades higher up.
+  /// Flames rising from the bottom edge, on average about four fifths as high
+  /// as `reach` of the picture, over a warm glow that fades higher up.
   private func flames(
     _ color: [Double], _ px: Double, _ py: Double, s: Double, scale: Double, speed: Double,
     wind: Double, seconds t: Double, reach: Double
