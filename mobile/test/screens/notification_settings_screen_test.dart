@@ -546,6 +546,28 @@ void main() {
         );
       });
 
+      testWidgets('the first heading sits at the same height without the '
+          'delivery section', (tester) async {
+        Future<double> firstHeadingTop({required bool isProtectedMinor}) async {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(
+            buildSubject(repo: mockRepo, isProtectedMinor: isProtectedMinor),
+          );
+          await tester.pumpAndSettle();
+          final heading = find.byType(DivineSectionHeader).first;
+          return tester
+              .getTopLeft(
+                find.descendant(of: heading, matching: find.byType(Text)),
+              )
+              .dy;
+        }
+
+        expect(
+          await firstHeadingTop(isProtectedMinor: true),
+          await firstHeadingTop(isProtectedMinor: false),
+        );
+      });
+
       testWidgets('tapping the chosen card saves nothing', (tester) async {
         await tester.pumpWidget(buildSubject(repo: mockRepo));
         await tester.pumpAndSettle();
