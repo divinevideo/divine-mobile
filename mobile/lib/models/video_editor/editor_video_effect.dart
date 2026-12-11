@@ -107,6 +107,10 @@ const lensFlareVideoEffectId = 'divine.lensFlare';
 /// by the native `PoliceLightsVideoEffect` on Android, iOS and macOS.
 const policeLightsVideoEffectId = 'divine.policeLights';
 
+/// The id Divine's aurora is registered under with pro_video_editor, by the
+/// native `AuroraVideoEffect` on Android, iOS and macOS.
+const auroraVideoEffectId = 'divine.aurora';
+
 /// The ids Divine's falling and floating particles are registered under with
 /// pro_video_editor, one per style, all drawn by the native
 /// `ParticlesVideoEffect` on Android, iOS and macOS.
@@ -668,6 +672,11 @@ class EditorEffectType {
     policeLightsVideoEffectId,
   );
 
+  /// Aurora: soft curtains of green light, violet towards their tops, ripple
+  /// and drift slowly across the upper part of the picture, as if the night
+  /// sky above the scene were glowing.
+  static const aurora = EditorEffectType.custom(auroraVideoEffectId);
+
   /// Snow: soft flakes fall over the picture.
   static const snow = EditorEffectType.custom(snowVideoEffectId);
 
@@ -1016,6 +1025,7 @@ class EditorEffectType {
     lightning,
     lensFlare,
     policeLights,
+    aurora,
     snow,
     rain,
     fog,
@@ -1207,7 +1217,8 @@ class EditorEffectType {
       laserVideoEffectId ||
       lightningVideoEffectId ||
       lensFlareVideoEffectId ||
-      policeLightsVideoEffectId => EditorEffectCategory.light,
+      policeLightsVideoEffectId ||
+      auroraVideoEffectId => EditorEffectCategory.light,
       handheldSwayVideoEffectId ||
       zoomBlurVideoEffectId ||
       spinBlurVideoEffectId ||

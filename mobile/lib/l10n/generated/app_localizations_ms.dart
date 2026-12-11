@@ -10150,6 +10150,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectPoliceLights => 'Lampu polis';
 
   @override
+  String get videoEditorEffectAurora => 'Aurora';
+
+  @override
   String get videoEditorEffectSnow => 'Salji';
 
   @override

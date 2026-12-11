@@ -599,6 +599,7 @@ flutter:
     - shaders/anaglyph.frag
     - shaders/anamorphic.frag
     - shaders/ascii.frag
+    - shaders/aurora.frag
     - shaders/bass_hit.frag
     - shaders/blast.frag
     - shaders/bricks.frag

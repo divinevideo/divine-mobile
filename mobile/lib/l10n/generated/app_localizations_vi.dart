@@ -10102,6 +10102,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectPoliceLights => 'Đèn cảnh sát';
 
   @override
+  String get videoEditorEffectAurora => 'Cực quang';
+
+  @override
   String get videoEditorEffectSnow => 'Tuyết';
 
   @override
