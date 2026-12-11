@@ -568,29 +568,35 @@ void main() {
       Uri? notifyUrl,
       DateTime Function() alertNow = DateTime.now,
       List<Duration> retryDelays = const [Duration.zero, Duration.zero],
-    }) => DmRepository(
-      nostrClient: nostrClient,
-      messageService: messageService ?? messageServiceFor(_ownerKey),
-      directMessagesDao: DirectMessagesDao(db),
-      conversationsDao: ConversationsDao(db),
-      outgoingDmsDao: outgoingDao,
-      userPubkey: owner,
-      signer: _IsolateSigner(_ownerKey),
-      pushTickets: tickets,
-      notifyRequestsDao: gatedRequests ?? requests,
-      errorReporter: (error, stackTrace, {required site}) =>
-          reported.add((error: error, site: site)),
-      notify: withNotify
-          ? DmNotifyConfig(
-              client: client ?? notifyClient,
-              url: notifyUrl ?? _notifyUrl,
-              relayUrl: _divineRelay,
-              status: () => alertStatus ?? (alertsOn ? on : off),
-            )
-          : null,
-      alertRetryDelays: retryDelays,
-      alertNow: alertNow,
-    );
+    }) {
+      // Bound to this test's list, not read through the shared variable: alert
+      // work a finished test left running fails on its closed database, and
+      // must not count among the next test's reports.
+      final testReports = reported;
+      return DmRepository(
+        nostrClient: nostrClient,
+        messageService: messageService ?? messageServiceFor(_ownerKey),
+        directMessagesDao: DirectMessagesDao(db),
+        conversationsDao: ConversationsDao(db),
+        outgoingDmsDao: outgoingDao,
+        userPubkey: owner,
+        signer: _IsolateSigner(_ownerKey),
+        pushTickets: tickets,
+        notifyRequestsDao: gatedRequests ?? requests,
+        errorReporter: (error, stackTrace, {required site}) =>
+            testReports.add((error: error, site: site)),
+        notify: withNotify
+            ? DmNotifyConfig(
+                client: client ?? notifyClient,
+                url: notifyUrl ?? _notifyUrl,
+                relayUrl: _divineRelay,
+                status: () => alertStatus ?? (alertsOn ? on : off),
+              )
+            : null,
+        alertRetryDelays: retryDelays,
+        alertNow: alertNow,
+      );
+    }
 
     Future<void> receiveTicket(
       String from,
