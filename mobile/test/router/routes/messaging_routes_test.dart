@@ -11,6 +11,7 @@ import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/inbox/group_members/group_members_page.dart';
 import 'package:openvine/screens/inbox/message_requests/message_requests_page.dart';
 import 'package:openvine/screens/inbox/message_requests/request_preview_page.dart';
+import 'package:openvine/screens/inbox/rename_group/rename_group_page.dart';
 
 class _FakeGoRouterState extends Fake implements GoRouterState {
   _FakeGoRouterState({
@@ -88,6 +89,13 @@ void main() {
         expect(
           const GroupMembersRouteData(id: _conversationId).location,
           equals(RoutePaths.groupMembersForId(_conversationId)),
+        );
+      });
+
+      test('renaming a group sits under its conversation', () {
+        expect(
+          const RenameGroupRouteData(id: _conversationId).location,
+          equals(RoutePaths.renameGroupForId(_conversationId)),
         );
       });
 
@@ -181,6 +189,57 @@ void main() {
             'participantPubkeys',
             isEmpty,
           ),
+        );
+      });
+
+      testWidgets('renaming a group reads its members and name', (
+        tester,
+      ) async {
+        await captureContext(tester);
+
+        final screen = build(
+          RenameGroupPage.routeName,
+          RenameGroupPage.pathForId(_conversationId),
+          extra: const {
+            'participantPubkeys': [_peer],
+            'subject': 'Weekend',
+          },
+        );
+
+        expect(
+          screen,
+          isA<RenameGroupPage>()
+              .having(
+                (s) => s.conversationId,
+                'conversationId',
+                _conversationId,
+              )
+              .having((s) => s.participantPubkeys, 'participantPubkeys', [
+                _peer,
+              ])
+              .having((s) => s.currentName, 'currentName', 'Weekend'),
+        );
+      });
+
+      testWidgets('renaming a group opened from a link reads both later', (
+        tester,
+      ) async {
+        await captureContext(tester);
+
+        final screen = build(
+          RenameGroupPage.routeName,
+          RenameGroupPage.pathForId(_conversationId),
+        );
+
+        expect(
+          screen,
+          isA<RenameGroupPage>()
+              .having(
+                (s) => s.participantPubkeys,
+                'participantPubkeys',
+                isEmpty,
+              )
+              .having((s) => s.currentName, 'currentName', isNull),
         );
       });
 

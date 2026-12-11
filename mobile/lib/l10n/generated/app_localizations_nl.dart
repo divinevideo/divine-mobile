@@ -3331,6 +3331,23 @@ class AppLocalizationsNl extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Terug naar standaard';
 
   @override
+  String get notificationSettingsDelivery => 'Bezorging';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Direct';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Elke melding, zodra het gebeurt';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Samengevat';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Minder pings: we bundelen likes en reposts en blijven \'s nachts stil';
+
+  @override
   String get notificationSettingsTypes => 'Soorten meldingen';
 
   @override
@@ -10254,6 +10271,12 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectButterflies => 'Vlinders';
+
+  @override
+  String get videoEditorEffectFlames => 'Vlammen';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Vallende sterren';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -17734,6 +17757,34 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Groepsleden';
+
+  @override
+  String get inboxRenameGroup => 'Groep hernoemen';
+
+  @override
+  String get inboxGroupNameLabel => 'Groepsnaam';
+
+  @override
+  String get inboxRenameGroupSave => 'Opslaan';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'De groep kon niet worden hernoemd. Probeer het opnieuw.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Je hebt de groep hernoemd naar ‘$name’';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender heeft de groep hernoemd naar ‘$name’';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'De groep heet nu ‘$name’';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Groep verlaten?';

@@ -5527,6 +5527,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       case 13: (cell, speed, sway, density) = (0.2, -0.2, 0.1, 0.45)
       case 14: (cell, speed, sway, density) = (0.3, 0.1, 0.06, 0.35)
       case 17: (cell, speed, sway, density) = (0.22, 0.04, 0.07, 0.8)
+      case 18: (cell, speed, sway, density) = (0.14, 0.45, 0.08, 0.25)
       default: break
       }
       // How fast the cells move sideways, for the rain and petals the wind
@@ -5562,6 +5563,19 @@ final class ShaderVideoEffectTests: XCTestCase {
     if look.style == 16 {
       return fog(color, px, py, s: s, scale: scale, seconds: t, drift: drift, thickness: intensity)
     }
+    if look.style == 19 {
+      return meteors(
+        color, px, py, s: s, scale: scale, speed: speed, wind: wind, seconds: t,
+        chance: 0.9 * intensity)
+    }
+    // The flames' sparks die out a little above them.
+    let reach: Double = 0.08 + 0.22 * intensity
+    var sparks: Double = 1
+    if look.style == 18 {
+      color = flames(
+        color, px, py, s: s, scale: scale, speed: speed, wind: wind, seconds: t, reach: reach)
+      sparks = 1 - smoothstep(0.5, 2.4, py / (Double(height) * reach))
+    }
     let rise: Double = look.speed * speed
     let fallLength: Double = hypot(drift, rise)
     let fallX: Double = drift / fallLength
@@ -5593,9 +5607,9 @@ final class ShaderVideoEffectTests: XCTestCase {
       case 9: color = note(color, dx, dy, g, alpha: alpha, seconds: t)
       case 10: color = starParticle(color, dx, dy, h, g, alpha: alpha, seconds: t)
       case 11: color = firefly(color, dx, dy, g, alpha: alpha, seconds: t)
-      case 12:
+      case 12, 18:
         let height: Double = py / Double(self.height)
-        color = ember(color, dx, dy, g, alpha: alpha, seconds: t, height: height)
+        color = ember(color, dx, dy, g, alpha: alpha * sparks, seconds: t, height: height)
       case 13: color = banknote(color, dx, dy, h, g, alpha: alpha, seconds: t)
       case 14: color = balloon(color, dx, dy, g, alpha: alpha, seconds: t)
       case 17:
@@ -5817,6 +5831,86 @@ final class ShaderVideoEffectTests: XCTestCase {
     let low: Double = 1 - 0.45 * py / Double(height)
     let density: Double = smoothstep(0.35, 0.8, 0.55 * far + 0.45 * near) * low
     return mix(color, [0.85, 0.87, 0.9], 0.9 * thickness * (0.2 + 0.8 * density))
+  }
+
+  /// Flames rising from the bottom edge, on average about four fifths as high
+  /// as `reach` of the picture, over a warm glow that fades higher up.
+  private func flames(
+    _ color: [Double], _ px: Double, _ py: Double, s: Double, scale: Double, speed: Double,
+    wind: Double, seconds t: Double, reach: Double
+  ) -> [Double] {
+    let top: Double = Double(height) * reach
+    let y: Double = py / top
+    let rise: Double = speed * t
+    let flicker: Double = 0.9 + 0.1 * fogNoise(1.7 * rise, 5.3)
+    let warm: Double = 0.42 * exp(-1.6 * max(y - 0.4, 0)) * flicker
+    let lit: [Double] = glow(color, scaled([1.0, 0.45, 0.12], warm))
+    if y >= 2.6 { return lit }
+    let unit: Double = s * 0.09 * scale
+    let x: Double = (px - wind * 0.4 * y * y * top) / unit
+    let qy: Double = 0.4 * py / unit - 1.3 * rise
+    let qx: Double = x + 0.5 * (fogNoise(0.6 * x + 3.1, 0.6 * qy) - 0.5)
+    let n: Double = min(max(clouds(qx, qy), 0.2), 0.85)
+    let column: Double = 0.7 + 0.5 * fogNoise(0.3 * x, 0.35 * rise + 9.1)
+    let bend: Double = (n - 0.2) * (n - 0.2) / 0.65
+    let tongue: Double = column * (0.45 + 2.4 * bend)
+    let base: Double = 0.7 + 0.45 * fogNoise(0.8 * x + 4.7, 1.1 * rise)
+    let heat: Double = (1 - y / tongue) * base
+    var fire: [Double] = mix([0.75, 0.1, 0.02], [1.0, 0.42, 0.05], smoothstep(0, 0.3, heat))
+    fire = mix(fire, [1.0, 0.75, 0.22], smoothstep(0.3, 0.7, heat))
+    fire = mix(fire, [1.0, 0.93, 0.65], smoothstep(0.75, 1.1, heat))
+    let body: Double = smoothstep(0, 0.3, heat) * (0.7 + 0.25 * min(heat, 1))
+    return mix(lit, fire, body)
+  }
+
+  /// Shooting stars: each of three lanes sends a meteor down across the
+  /// picture now and then, at a moment, place and slant a hash picks.
+  private func meteors(
+    _ color: [Double], _ px: Double, _ py: Double, s: Double, scale: Double, speed: Double,
+    wind: Double, seconds t: Double, chance: Double
+  ) -> [Double] {
+    let life: Double = 0.7
+    let w: Double = 0.005 * s * scale
+    var out: [Double] = color
+    for i in 0..<3 {
+      let lane = Double(i)
+      let period: Double = 2.3 + 0.7 * lane
+      let own: Double = t * speed + 0.9 * lane
+      let cycle: Double = (own / period).rounded(.down)
+      let r: [Double] = hash3(cycle, 5 + 7 * lane)
+      if r[2] >= chance { continue }
+      let age: Double = own - cycle * period - r[0] * (period - life)
+      if age < 0 || age >= life { continue }
+      let k: [Double] = hash3(cycle, 11 + 7 * lane)
+      let side: Double = r[1] < 0.5 + 0.5 * wind ? 1 : -1
+      let slope: Double = -0.45 - 0.5 * k[0]
+      let wayLength: Double = hypot(side, slope)
+      let wx: Double = side / wayLength
+      let wy: Double = slope / wayLength
+      let sx: Double = (0.5 - side * (0.5 - 0.5 * k[1])) * Double(width)
+      let sy: Double = (0.6 + 0.35 * k[2]) * Double(height)
+      let u: Double = age / life
+      let travelled: Double = 1.1 * s * u
+      let ex: Double = px - sx - wx * travelled
+      let ey: Double = py - sy - wy * travelled
+      let behind: Double = -(ex * wx + ey * wy)
+      let across: Double = abs(ex * wy - ey * wx)
+      let tail: Double = max(min(0.4 * s * scale, travelled), 0.001)
+      let back: Double = clamp(behind / tail)
+      let thick: Double = w * (1 - 0.6 * back)
+      let d: Double = hypot(across, max(-behind, 0))
+      let streak: Double = exp(-d * d / (thick * thick)) * (1 - back) * (1 - back)
+      let r2: Double = (ex * ex + ey * ey) / (w * w)
+      let head: Double = 1.4 * exp(-r2 / 6)
+      let halo: Double = exp(-r2 / 60)
+      let flare: Double = smoothstep(0, 0.12, u) * (1 - smoothstep(0.55, 1, u))
+      let tint: [Double] = [0.7, 0.82, 1.0]
+      let haze: [Double] = [0.14, 0.16, 0.18]
+      var light: [Double] = [0, 0, 0]
+      for c in 0..<3 { light[c] = (tint[c] * streak + head + haze[c] * halo) * flare }
+      out = glow(out, light)
+    }
+    return out
   }
 
   /// A butterfly with its wings beating, turned towards `heading`.

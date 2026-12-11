@@ -3120,6 +3120,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get notificationSettingsResetTooltip => '기본값으로 재설정';
 
   @override
+  String get notificationSettingsDelivery => '전달 방식';
+
+  @override
+  String get notificationSettingsDeliveryInstant => '즉시';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      '모든 알림을 일어나는 순간 바로 보내요';
+
+  @override
+  String get notificationSettingsDeliverySummarized => '요약';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      '알림을 줄여요: 좋아요와 리포스트를 모아 보내고 밤에는 조용히 해요';
+
+  @override
   String get notificationSettingsTypes => '알림 종류';
 
   @override
@@ -9739,6 +9756,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectButterflies => '나비';
+
+  @override
+  String get videoEditorEffectFlames => '불길';
+
+  @override
+  String get videoEditorEffectShootingStars => '별똥별';
 
   @override
   String get videoEditorEffectTiltShift => '틸트 시프트';
@@ -16848,6 +16871,33 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => '그룹 멤버';
+
+  @override
+  String get inboxRenameGroup => '그룹 이름 변경';
+
+  @override
+  String get inboxGroupNameLabel => '그룹 이름';
+
+  @override
+  String get inboxRenameGroupSave => '저장';
+
+  @override
+  String get inboxRenameGroupFailed => '그룹 이름을 바꾸지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return '그룹 이름을 ‘$name’(으)로 바꿨어요';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender님이 그룹 이름을 ‘$name’(으)로 바꿨어요';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return '그룹 이름이 ‘$name’(으)로 바뀌었어요';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => '그룹에서 나갈까요?';

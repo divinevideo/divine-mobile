@@ -3109,6 +3109,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notificationSettingsResetTooltip => '既定値にリセット';
 
   @override
+  String get notificationSettingsDelivery => '配信方法';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'すぐに届ける';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle => '通知をその瞬間にお届けします';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'まとめて届ける';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      '通知を控えめに：いいねとリポストをまとめ、夜間は静かにします';
+
+  @override
   String get notificationSettingsTypes => '通知の種類';
 
   @override
@@ -9723,6 +9739,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectButterflies => '蝶';
+
+  @override
+  String get videoEditorEffectFlames => '炎';
+
+  @override
+  String get videoEditorEffectShootingStars => '流れ星';
 
   @override
   String get videoEditorEffectTiltShift => 'ティルトシフト';
@@ -16835,6 +16857,33 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'グループのメンバー';
+
+  @override
+  String get inboxRenameGroup => 'グループ名を変更';
+
+  @override
+  String get inboxGroupNameLabel => 'グループ名';
+
+  @override
+  String get inboxRenameGroupSave => '保存';
+
+  @override
+  String get inboxRenameGroupFailed => 'グループ名を変更できませんでした。もう一度お試しください。';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'グループ名を「$name」に変更しました';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$senderさんがグループ名を「$name」に変更しました';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'グループ名が「$name」に変更されました';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'グループから退出しますか？';

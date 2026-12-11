@@ -3364,6 +3364,23 @@ class AppLocalizationsIt extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Ripristina predefiniti';
 
   @override
+  String get notificationSettingsDelivery => 'Consegna';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Istantanea';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Ogni notifica, nel momento in cui succede';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Riassunta';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Meno avvisi: raggruppiamo mi piace e repost e restiamo in silenzio di notte';
+
+  @override
   String get notificationSettingsTypes => 'Tipi di notifica';
 
   @override
@@ -10333,6 +10350,12 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorEffectButterflies => 'Farfalle';
+
+  @override
+  String get videoEditorEffectFlames => 'Fiamme';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Stelle cadenti';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -17881,6 +17904,34 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Membri del gruppo';
+
+  @override
+  String get inboxRenameGroup => 'Rinomina il gruppo';
+
+  @override
+  String get inboxGroupNameLabel => 'Nome del gruppo';
+
+  @override
+  String get inboxRenameGroupSave => 'Salva';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Non è stato possibile rinominare il gruppo. Riprova.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Hai rinominato il gruppo in “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender ha rinominato il gruppo in “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Il gruppo ora si chiama “$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Uscire dal gruppo?';

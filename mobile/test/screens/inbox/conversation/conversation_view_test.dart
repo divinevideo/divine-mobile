@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:content_policy/content_policy.dart' show ContentPolicyState;
 // `ProfileStats` here is the domain model from `models`, not the Drift
 // table class of the same name — the repository hides it the same way.
 import 'package:db_client/db_client.dart' hide ProfileStats;
@@ -54,6 +55,7 @@ import 'package:openvine/screens/inbox/conversation/dm_clip_picker.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
+import 'package:openvine/screens/inbox/widgets/dm_group_rename_notice.dart';
 import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/services/auth_service.dart' show AuthState;
@@ -305,6 +307,14 @@ void main() {
       when(() => mockBlocklist.shouldFilterFromDms(any())).thenReturn(false);
     }
 
+    // An invite card asks the content policy whether its video's creator is
+    // hidden from the viewer.
+    void stubNobodyHiddenByPolicy() {
+      when(
+        () => mockBlocklist.currentState,
+      ).thenReturn(ContentPolicyState.empty());
+    }
+
     Widget buildSubject({
       ConversationState? state,
       UserProfile? otherProfile,
@@ -471,6 +481,7 @@ void main() {
 
         expect(find.byType(GroupOptionsSheet), findsOneWidget);
         expect(find.text(l10n.inboxGroupMembers), findsOneWidget);
+        expect(find.text(l10n.inboxRenameGroup), findsOneWidget);
         expect(find.text(l10n.inboxActionLeaveGroup), findsOneWidget);
         expect(find.byType(MoreSheetContent), findsNothing);
         expect(find.text(l10n.profileCopyPublicKey), findsNothing);
@@ -497,6 +508,84 @@ void main() {
             extra: groupPeers,
           ),
         ).called(1);
+      });
+
+      group('Rename group', () {
+        Future<Object?> renameExtra(
+          WidgetTester tester, {
+          String? subject,
+          ConversationState state = const ConversationState(
+            status: ConversationStatus.loaded,
+          ),
+        }) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: groupPeers,
+              goRouter: goRouter,
+              subject: subject,
+              state: state,
+            ),
+          );
+          await tester.pump();
+          await tester.tap(
+            find.bySemanticsLabel(l10n.inboxConversationOptionsLabel),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.inboxRenameGroup));
+          await tester.pumpAndSettle();
+          return verify(
+            () => goRouter.push<void>(
+              RoutePaths.renameGroupForId(_conversationId),
+              extra: captureAny(named: 'extra'),
+            ),
+          ).captured.single;
+        }
+
+        testWidgets('opens the rename screen with the members and the name', (
+          tester,
+        ) async {
+          final extra = await renameExtra(tester, subject: 'Pier crew');
+
+          expect(
+            extra,
+            equals({'participantPubkeys': groupPeers, 'subject': 'Pier crew'}),
+          );
+        });
+
+        testWidgets('starts from a name the thread received after it opened', (
+          tester,
+        ) async {
+          final extra = await renameExtra(
+            tester,
+            subject: 'Pier crew',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: 'f' * 64,
+                  conversationId: _conversationId,
+                  senderPubkey: secondPeer,
+                  content: '',
+                  createdAt: 1700000000,
+                  giftWrapId: 'e' * 64,
+                  subject: 'Night swim',
+                ),
+              ],
+            ),
+          );
+
+          expect(
+            extra,
+            equals({'participantPubkeys': groupPeers, 'subject': 'Night swim'}),
+          );
+        });
+
+        testWidgets('sends no name for an unnamed group', (tester) async {
+          final extra = await renameExtra(tester);
+
+          expect(extra, equals({'participantPubkeys': groupPeers}));
+        });
       });
 
       testWidgets('Leave group asks first and leaves nothing on Cancel', (
@@ -571,6 +660,241 @@ void main() {
           find.textContaining(l10n.profileReportDisplayName('')),
           findsOneWidget,
         );
+      });
+    });
+
+    // NIP-17: the newest subject names the room. A rename is a message with
+    // no text, drawn as a line across the thread rather than a bubble.
+    group('a group rename', () {
+      const secondPeer =
+          'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+      const groupPeers = [otherPubkey, secondPeer];
+
+      setUp(stubNobodyHiddenFromDms);
+
+      DmMessage message({
+        required String id,
+        required String sender,
+        required int createdAt,
+        String content = '',
+        String? subject,
+      }) => DmMessage(
+        id: id * 64,
+        conversationId: _conversationId,
+        senderPubkey: sender,
+        content: content,
+        createdAt: createdAt,
+        giftWrapId: '${id}0' * 32,
+        subject: subject,
+      );
+
+      testWidgets('is a line, not a bubble, and retitles the thread', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            subject: 'Old name',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: currentPubkey,
+                  createdAt: 1700000060,
+                  subject: 'Pier crew',
+                ),
+                message(
+                  id: 'b',
+                  sender: secondPeer,
+                  createdAt: 1700000000,
+                  content: 'hello',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.byType(DmGroupRenameNotice), findsOneWidget);
+        expect(find.byType(MessageBubble), findsOneWidget);
+        expect(find.text('Pier crew'), findsOneWidget);
+        expect(find.text('Old name'), findsNothing);
+      });
+
+      testWidgets('marks a message with text that changes the name, above its '
+          'bubble', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: currentPubkey,
+                  createdAt: 1700000060,
+                  content: 'new name, same crew',
+                  subject: 'Pier crew',
+                ),
+                message(
+                  id: 'b',
+                  sender: currentPubkey,
+                  createdAt: 1700000000,
+                  content: 'hello',
+                  subject: 'Old name',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Old name')),
+          findsNothing,
+        );
+        expect(find.byType(MessageBubble), findsNWidgets(2));
+      });
+
+      testWidgets('is not drawn in a 1:1 thread', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: otherPubkey,
+                  createdAt: 1700000000,
+                  content: 'hi',
+                  subject: 'Topic',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(DmGroupRenameNotice), findsNothing);
+      });
+
+      testWidgets(
+        'marks a failed own rename, keeps the old title, and opens retry/delete on tap',
+        (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final rumorId = 'f' * 64;
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: groupPeers,
+              subject: 'Old name',
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                pendingOutgoing: [
+                  OutgoingDm(
+                    id: 'q-failed-rename',
+                    conversationId: _conversationId,
+                    recipientPubkey: otherPubkey,
+                    content: '',
+                    createdAt: 1700000060,
+                    rumorEventJson:
+                        '{"id":"$rumorId","tags":[["subject","Pier crew"]]}',
+                    recipientWrapStatus: OutgoingWrapStatus.failed,
+                    selfWrapStatus: OutgoingWrapStatus.failed,
+                    queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                      1700000060 * 1000,
+                    ),
+                    ownerPubkey: currentPubkey,
+                    sendBatchId: 'batch-rename-fail',
+                  ),
+                ],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(
+            find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.dmStatusFailed), findsOneWidget);
+          expect(find.text('Old name'), findsOneWidget);
+
+          await tester.tap(find.byType(DmGroupRenameNotice));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.dmSendFailedMessage), findsOneWidget);
+          expect(find.text(l10n.dmMessageActionRetrySend), findsOneWidget);
+          expect(find.text(l10n.dmMessageActionCancelSend), findsOneWidget);
+        },
+      );
+
+      testWidgets('marks a rename that did not reach every member', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final msg = message(
+          id: 'a',
+          sender: currentPubkey,
+          createdAt: 1700000060,
+          subject: 'Pier crew',
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            subject: 'Old name',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: msg.id,
+                  conversationId: msg.conversationId,
+                  senderPubkey: msg.senderPubkey,
+                  content: msg.content,
+                  createdAt: msg.createdAt,
+                  giftWrapId: msg.giftWrapId,
+                  subject: msg.subject,
+                  sendBatchId: 'batch-partial',
+                ),
+              ],
+              pendingOutgoing: [
+                OutgoingDm(
+                  id: 'q-stopped',
+                  conversationId: _conversationId,
+                  recipientPubkey: secondPeer,
+                  content: '',
+                  createdAt: 1700000060,
+                  rumorEventJson:
+                      '{"id":"${'e' * 64}","tags":[["subject","Pier crew"]]}',
+                  recipientWrapStatus: OutgoingWrapStatus.cancelled,
+                  selfWrapStatus: OutgoingWrapStatus.sent,
+                  queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                    1700000060 * 1000,
+                  ),
+                  ownerPubkey: currentPubkey,
+                  sendBatchId: 'batch-partial',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.dmStatusNotSentToEveryone), findsOneWidget);
       });
     });
 
@@ -1764,6 +2088,8 @@ void main() {
       // One name was handed to every received row: the room's title in a
       // group, so an invite card that must name a person named the room.
       group('names the author, not the room', () {
+        setUp(stubNobodyHiddenByPolicy);
+
         DmMessage inviteFrom(String sender, String dTag) {
           final message = messageFrom(
             sender,
@@ -3350,6 +3676,157 @@ void main() {
       });
     });
 
+    // An invite card plays the video it names. One by an account the viewer
+    // blocked or muted shows as unavailable, as a video shared by them does,
+    // even in a one-to-one with them that stays readable in full.
+    group("a collaborator invite to a hidden account's video", () {
+      final creator = testPubkeyFromSeed(3);
+      const title = 'Hidden loop';
+      final inlinePlayer = find.byKey(
+        const ValueKey('collaborator_invite_inline_player'),
+      );
+
+      setUp(stubNobodyHiddenByPolicy);
+
+      setUp(() {
+        when(
+          () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+            '34236:$creator:hidden-loop',
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          ),
+        ).thenAnswer(
+          (_) async => VideoEventBuilder(
+            id: '7' * 64,
+            pubkey: creator,
+            title: title,
+            videoUrl: 'https://cdn.divine.video/videos/hidden-loop.mp4',
+            thumbnailUrl: 'https://cdn.divine.video/thumbs/hidden-loop.jpg',
+          ).build(),
+        );
+      });
+
+      void viewerHides({
+        Set<String> blocked = const {},
+        Set<String> muted = const {},
+        Set<String> mutingUs = const {},
+      }) {
+        when(() => mockBlocklist.currentState).thenReturn(
+          ContentPolicyState(
+            currentUserPubkey: currentPubkey,
+            mutedPubkeys: muted,
+            blockedPubkeys: blocked,
+            pubkeysBlockingUs: const {},
+            pubkeysMutingUs: mutingUs,
+          ),
+        );
+        for (final pubkey in blocked) {
+          when(() => mockBlocklist.isBlocked(pubkey)).thenReturn(true);
+        }
+      }
+
+      Future<void> pumpInvite(
+        WidgetTester tester, {
+        required String author,
+      }) async {
+        await tester.binding.setSurfaceSize(const Size(1800, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparty: creator,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: '8' * 64,
+                  conversationId: 'f' * 64,
+                  senderPubkey: creator,
+                  content: 'Want to co-post this?',
+                  createdAt: now.millisecondsSinceEpoch ~/ 1000,
+                  giftWrapId: 'b' * 64,
+                ),
+                DmMessage(
+                  id: '9' * 64,
+                  conversationId: 'f' * 64,
+                  senderPubkey: author,
+                  content: 'You were invited to collaborate.',
+                  createdAt: now.millisecondsSinceEpoch ~/ 1000,
+                  giftWrapId: 'a' * 64,
+                  tags: [
+                    const ['divine', 'collab-invite'],
+                    [
+                      'a',
+                      '34236:$author:hidden-loop',
+                      'wss://relay.divine.video',
+                    ],
+                    ['p', author],
+                    const ['role', 'Collaborator'],
+                    const ['title', title],
+                    const [
+                      'thumb',
+                      'https://cdn.divine.video/thumbs/hidden-loop.jpg',
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('plays the video of an account the viewer does not hide', (
+        tester,
+      ) async {
+        await pumpInvite(tester, author: creator);
+
+        expect(inlinePlayer, findsOneWidget);
+        expect(find.textContaining(title), findsOneWidget);
+      });
+
+      for (final (description, hide) in [
+        ('the viewer blocked', () => viewerHides(blocked: {creator})),
+        ('that muted the viewer', () => viewerHides(mutingUs: {creator})),
+      ]) {
+        testWidgets(
+          'shows the video of an account $description as unavailable in a '
+          'thread that stays readable',
+          (tester) async {
+            hide();
+
+            await pumpInvite(tester, author: creator);
+
+            expect(inlinePlayer, findsNothing);
+            expect(find.textContaining(title), findsNothing);
+            expect(
+              find.text(l10n.notificationsVideoUnavailable),
+              findsOneWidget,
+            );
+            expect(find.text('Want to co-post this?'), findsOneWidget);
+            expect(
+              find.text(l10n.inboxCollabInviteNotMineButton),
+              findsOneWidget,
+            );
+            expect(find.text(l10n.inboxCollabInviteCoPostButton), findsNothing);
+          },
+        );
+      }
+
+      testWidgets("keeps the viewer's own sent invite as it was", (
+        tester,
+      ) async {
+        viewerHides(muted: {creator, currentPubkey});
+
+        await pumpInvite(tester, author: currentPubkey);
+
+        expect(find.textContaining(title), findsOneWidget);
+        expect(find.text(l10n.notificationsVideoUnavailable), findsNothing);
+        expect(find.text(l10n.inboxCollabInviteSentStatus), findsOneWidget);
+        expect(find.text(l10n.inboxCollabInviteNotMineButton), findsNothing);
+        expect(find.text(l10n.inboxCollabInviteCoPostButton), findsNothing);
+      });
+    });
+
     // #6416. Nothing has read a retired moderation key since the rotation, so
     // an appeal typed here published, turned the bubble green, and reached
     // nobody. Replace the composer rather than disable it: `MessageInputBar`
@@ -4411,6 +4888,8 @@ void main() {
     });
 
     group('renders', () {
+      setUp(stubNobodyHiddenByPolicy);
+
       testWidgets('renders $ConversationAppBar', (tester) async {
         await tester.pumpWidget(buildSubject());
         await tester.pump();

@@ -3116,6 +3116,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notificationSettingsResetTooltip => '重置为默认';
 
   @override
+  String get notificationSettingsDelivery => '推送方式';
+
+  @override
+  String get notificationSettingsDeliveryInstant => '即时';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle => '每条通知都在发生的那一刻送达';
+
+  @override
+  String get notificationSettingsDeliverySummarized => '汇总';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      '减少打扰：合并点赞和转发，夜间保持安静';
+
+  @override
   String get notificationSettingsTypes => '通知类型';
 
   @override
@@ -9626,6 +9642,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectButterflies => '蝴蝶';
+
+  @override
+  String get videoEditorEffectFlames => '火焰';
+
+  @override
+  String get videoEditorEffectShootingStars => '流星';
 
   @override
   String get videoEditorEffectTiltShift => '移轴';
@@ -16624,6 +16646,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => '群成员';
+
+  @override
+  String get inboxRenameGroup => '修改群聊名称';
+
+  @override
+  String get inboxGroupNameLabel => '群聊名称';
+
+  @override
+  String get inboxRenameGroupSave => '保存';
+
+  @override
+  String get inboxRenameGroupFailed => '无法修改群聊名称，再试一次。';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return '你将群聊名称改为“$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender 将群聊名称改为“$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return '群聊名称已改为“$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => '退出群聊？';
