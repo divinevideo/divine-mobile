@@ -19,6 +19,7 @@ import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/startup/startup_phases.dart' as app;
 
@@ -85,9 +86,9 @@ void main() {
       },
     );
 
-    // On a device, AuthService.initialize() reports `authenticated` before
-    // this phase reads the pending record, and the router has already sent
-    // the account from Welcome to the feed by then.
+    // The order seen on device: a frame runs between auth reporting
+    // `authenticated` and the pending record being read, so the router
+    // already reports the feed or Explore instead of Welcome.
     group('after the router has left Welcome', () {
       final ownerPublicKeyHex = testPubkeyFromSeed(1);
 
@@ -134,10 +135,18 @@ void main() {
       Future<GoRouter> coldStart(
         WidgetTester tester, {
         required bool hasFollowing,
+        bool classicsEnrolled = false,
       }) async {
+        final prefs = createMockSharedPreferences();
+        when(
+          () => prefs.containsKey(ClassicsWarmup.storageKey(ownerPublicKeyHex)),
+        ).thenReturn(classicsEnrolled);
         container = ProviderContainer(
           overrides: [
-            ...getStandardTestOverrides(mockAuthService: authService),
+            ...getStandardTestOverrides(
+              mockAuthService: authService,
+              mockSharedPreferences: prefs,
+            ),
             pendingVerificationServiceProvider.overrideWithValue(
               pendingService,
             ),
@@ -159,8 +168,8 @@ void main() {
                 routes: [
                   for (final path in [
                     WelcomeScreen.path,
-                    VideoFeedPage.pathForIndex(0),
-                    ExploreScreen.pathForTab('popular'),
+                    VideoFeedPage.pathWithIndex,
+                    ExploreScreen.pathTabSubpath,
                     EmailVerificationScreen.path,
                     SupportCenterScreen.path,
                   ])
@@ -205,14 +214,22 @@ void main() {
         return router;
       }
 
-      for (final (hasFollowing, landing) in [
-        (true, VideoFeedPage.pathForIndex(0)),
-        (false, ExploreScreen.pathForTab('popular')),
+      for (final (hasFollowing, classicsEnrolled, landing) in [
+        (true, false, VideoFeedPage.pathForIndex(0)),
+        (false, false, ExploreScreen.pathForTab('popular')),
+        // Generated keys join the Classics warm-up, so this is where most
+        // app-created accounts land.
+        (false, true, VideoFeedPage.pathForIndex(0)),
       ]) {
         testWidgets(
-          'restores the owning automatic identity from the $landing landing',
+          'restores the owning automatic identity from the $landing landing'
+          '${classicsEnrolled ? ' of a Classics warm-up account' : ''}',
           (tester) async {
-            final router = await coldStart(tester, hasFollowing: hasFollowing);
+            final router = await coldStart(
+              tester,
+              hasFollowing: hasFollowing,
+              classicsEnrolled: classicsEnrolled,
+            );
             expect(_path(router), landing);
 
             await app.restorePendingEmailVerificationOnStartup(container);

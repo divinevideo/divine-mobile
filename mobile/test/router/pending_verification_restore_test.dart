@@ -229,7 +229,12 @@ void main() {
         });
       }
 
-      for (final opened in ['/home/1', '/explore/tab/featured', '/inbox']) {
+      for (final opened in [
+        '/home/1',
+        '/explore',
+        '/explore/tab/featured',
+        '/inbox',
+      ]) {
         test('keeps $opened, which the redirect never lands on', () {
           expect(
             startupLocation(

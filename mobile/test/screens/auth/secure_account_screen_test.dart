@@ -538,8 +538,8 @@ void main() {
             authState: AuthState.authenticated,
             isAnonymous: true,
             currentPublicKeyHex: automaticOwnerPublicKeyHex,
-            // A signed-in account is already redirected off Welcome by the
-            // time startup reads the pending record.
+            // Startup usually reads the pending record after the router has
+            // moved a signed-in account off Welcome to the feed.
             currentPath: '/home/0',
           );
           expect(coldStartLocation, isNotNull);
