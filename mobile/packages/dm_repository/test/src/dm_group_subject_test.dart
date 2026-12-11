@@ -469,6 +469,23 @@ void main() {
         expect(published, isEmpty);
       });
 
+      for (final (description, recipients) in [
+        ('an owner and one peer', [_owner, _alice]),
+        ('the same peer twice', [_alice, _alice.toUpperCase()]),
+      ]) {
+        test('refuses to rename a group with $description', () async {
+          await expectLater(
+            () => repository.renameGroup(
+              recipientPubkeys: recipients,
+              subject: 'Pier crew',
+            ),
+            throwsArgumentError,
+          );
+          await pumpEventQueue();
+          expect(published, isEmpty);
+        });
+      }
+
       test('refuses a blank name and sends nothing', () async {
         await expectLater(
           () => repository.renameGroup(

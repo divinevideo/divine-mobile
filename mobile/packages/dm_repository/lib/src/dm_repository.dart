@@ -11393,8 +11393,8 @@ class DmRepository {
   ///
   /// Throws [StateError] if the repository has not been initialized.
   /// Throws [ArgumentError] if [recipientPubkeys] holds fewer than two
-  /// members (a group is the sender and at least two others; one other is a
-  /// one-to-one), if [subject] is blank once trimmed, or longer than
+  /// members, repeats a member or includes the sender, if [subject] is blank
+  /// once trimmed or longer than
   /// [maxDmGroupSubjectLength], and for every input [sendGroupMessage] refuses.
   @useResult
   Future<List<NIP17SendResult>> renameGroup({
@@ -11402,11 +11402,15 @@ class DmRepository {
     required String subject,
     bool backgroundDelivery = false,
   }) {
-    if (recipientPubkeys.length < 2) {
-      throw ArgumentError.value(
-        recipientPubkeys,
+    final recipients = {
+      for (final pubkey in recipientPubkeys) pubkey.toLowerCase(),
+    };
+    if (recipients.length < 2 ||
+        recipients.length != recipientPubkeys.length ||
+        recipients.any(_isSelf)) {
+      throw ArgumentError(
+        'must hold at least two distinct members other than the sender',
         'recipientPubkeys',
-        'must hold at least two members',
       );
     }
     final name = subject.trim();
@@ -11421,7 +11425,7 @@ class DmRepository {
       );
     }
     return sendGroupMessage(
-      recipientPubkeys: recipientPubkeys,
+      recipientPubkeys: recipients.toList(),
       content: '',
       additionalTags: [
         ['subject', name],
