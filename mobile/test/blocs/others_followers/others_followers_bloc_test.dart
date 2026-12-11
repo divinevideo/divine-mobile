@@ -429,7 +429,7 @@ void main() {
       );
 
       blocTest<OthersFollowersBloc, OthersFollowersState>(
-        'fetches when forceRefresh is true even if data is fresh',
+        'shows refresh progress without replacing visible followers',
         setUp: () {
           when(
             () => mockFollowRepository.watchOthersFollowersCached(
@@ -440,8 +440,8 @@ void main() {
             (_) => Stream<CacheResult<FollowersSnapshot>>.value(
               CacheResult.live(
                 FollowersSnapshot(
-                  pubkeys: [validPubkey('follower1')],
-                  count: 1,
+                  pubkeys: [validPubkey('follower1'), validPubkey('follower2')],
+                  count: 2,
                 ),
               ),
             ),
@@ -451,6 +451,7 @@ void main() {
         seed: () => OthersFollowersState(
           status: OthersFollowersStatus.success,
           followersPubkeys: [validPubkey('follower1')],
+          rawFollowersPubkeys: [validPubkey('follower1')],
           authoritativeFollowerCount: 1,
           targetPubkey: validPubkey('target'),
         ),
@@ -460,11 +461,34 @@ void main() {
             forceRefresh: true,
           ),
         ),
+        expect: () => [
+          OthersFollowersState(
+            status: OthersFollowersStatus.success,
+            followersPubkeys: [validPubkey('follower1')],
+            rawFollowersPubkeys: [validPubkey('follower1')],
+            authoritativeFollowerCount: 1,
+            targetPubkey: validPubkey('target'),
+            isRefreshing: true,
+          ),
+          OthersFollowersState(
+            status: OthersFollowersStatus.success,
+            followersPubkeys: [
+              validPubkey('follower1'),
+              validPubkey('follower2'),
+            ],
+            rawFollowersPubkeys: [
+              validPubkey('follower1'),
+              validPubkey('follower2'),
+            ],
+            authoritativeFollowerCount: 2,
+            targetPubkey: validPubkey('target'),
+          ),
+        ],
         verify: (bloc) {
           verify(
             () => mockFollowRepository.watchOthersFollowersCached(
-              any(),
-              forceRefresh: any(named: 'forceRefresh'),
+              validPubkey('target'),
+              forceRefresh: true,
             ),
           ).called(1);
           expect(bloc.state.status, OthersFollowersStatus.success);

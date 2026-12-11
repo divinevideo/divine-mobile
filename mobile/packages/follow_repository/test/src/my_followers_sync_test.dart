@@ -1010,11 +1010,42 @@ void main() {
           expect(results.first.data.pubkeys, [second]);
           expect(results.last.isLive, isTrue);
           expect(results.last.data.pubkeys, [first, second]);
+          // The service lists followers newest first, so the added one joins
+          // the dated prefix ahead of the stored one.
+          expect(results.last.data.datedCount, 2);
 
           indexersAnswer.complete();
           await done;
 
           expect(results.last.data.pubkeys, [second, first]);
+        },
+      );
+
+      test(
+        'skips the REST followers when the relays answer while the count '
+        'is still loading',
+        () async {
+          final countAnswer = Completer<SocialCounts>();
+          when(
+            () => api.getSocialCounts(owner),
+          ).thenAnswer((_) => countAnswer.future);
+
+          final results = <CacheResult<FollowersSnapshot>>[];
+          final done = repository
+              .watchMyFollowersCached()
+              .listen(results.add)
+              .asFuture<void>();
+          indexersAnswer.complete();
+          await pumpEventQueue();
+          expect(results, isEmpty);
+
+          countAnswer.complete(
+            SocialCounts(pubkey: owner, followerCount: 2, followingCount: 3),
+          );
+          await done;
+
+          expect(results, hasLength(1));
+          expect(results.single.data.pubkeys, [second, first]);
         },
       );
 

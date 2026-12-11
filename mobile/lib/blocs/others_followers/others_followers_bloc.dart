@@ -66,7 +66,8 @@ class OthersFollowersBloc
   /// stale-while-revalidate: cached pubkeys are served immediately
   /// ([isRefreshing] = true) while the live fetch runs. A cache entry still
   /// within its TTL ends the stream without a fetch, so [isRefreshing] is
-  /// cleared once the stream is done.
+  /// cleared once the stream is done. Pull to refresh keeps the visible list
+  /// and shows progress until the merged result arrives.
   Future<void> _onLoadRequested(
     OthersFollowersListLoadRequested event,
     Emitter<OthersFollowersState> emit,
@@ -89,6 +90,8 @@ class OthersFollowersBloc
               : 0,
         ),
       );
+    } else if (event.forceRefresh) {
+      emit(state.copyWith(isRefreshing: true));
     }
 
     try {
