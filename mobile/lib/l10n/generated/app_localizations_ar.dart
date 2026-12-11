@@ -10271,6 +10271,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectSubwoofer => 'مضخم الجهير';
 
   @override
+  String get videoEditorEffectHeartbeat => 'نبض القلب';
+
+  @override
   String get videoEditorEffectPlasma => 'بلازما';
 
   @override

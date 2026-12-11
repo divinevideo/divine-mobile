@@ -240,6 +240,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       pixelSortVideoEffectId => _pixelSortSettings,
       shockwaveVideoEffectId => _shockwaveSettings,
       subwooferVideoEffectId => _subwooferSettings,
+      heartbeatVideoEffectId => _heartbeatSettings,
       plasmaVideoEffectId => _plasmaSettings,
       energyWaveVideoEffectId => _energyWaveSettings,
       smokeBurstVideoEffectId => _smokeBurstSettings,
@@ -502,6 +503,40 @@ const _subwooferSettings = <EffectSetting>[
   _centerY,
   _subwooferSize,
   _hitShake,
+];
+
+/// How long a heartbeat lasts and how long after one the next comes: 0.7 s,
+/// about 86 beats a minute, as its [EditorEffectType.hitTiming] says.
+const _heartbeatDuration = EffectSliderSetting(
+  key: HitTimingSettings.hitParam,
+  label: EffectSettingLabel.duration,
+  group: EffectSettingGroup.timing,
+  defaultValue: 0.7,
+  min: 0.2,
+  max: 3,
+  divisions: 28,
+  unit: EffectSliderUnit.seconds,
+);
+
+const _heartbeatInterval = EffectSliderSetting(
+  key: HitTimingSettings.intervalParam,
+  label: EffectSettingLabel.interval,
+  group: EffectSettingGroup.timing,
+  defaultValue: 0.7,
+  min: 0.4,
+  max: 4,
+  divisions: 36,
+  unit: EffectSliderUnit.seconds,
+  shownWhen: _whenRepeating,
+);
+
+/// How far the heartbeat pumps the picture in; the corner vignette has no
+/// separate setting.
+const _heartbeatSettings = <EffectSetting>[
+  _heartbeatDuration,
+  _hitRepeat,
+  _heartbeatInterval,
+  _hitPunch,
 ];
 
 /// The colour of a blast's glow, liquid or smoke: electric blue for the
