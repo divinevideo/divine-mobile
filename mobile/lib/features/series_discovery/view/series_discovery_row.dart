@@ -116,15 +116,14 @@ class _SeriesHeader extends StatelessWidget {
     final colors = context.vineColors;
     final description = series.list.description;
     final creator = series.list.pubkey;
-    return Semantics(
-      button: true,
-      container: true,
-      onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: _sidePadding),
-          child: MergeSemantics(
+    // One node, so a screen reader names the button by the series.
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: _sidePadding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 4,
