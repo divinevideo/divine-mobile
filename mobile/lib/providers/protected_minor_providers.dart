@@ -1,9 +1,12 @@
 // ABOUTME: Riverpod providers exposing the non-blocking protected-minor (13-15)
 // ABOUTME: state from Keycast's verified_minor flag, for #175/#176 to consume.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/models/protected_minor_status.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -406,4 +409,104 @@ final protectedMinorClearanceProvider = Provider<bool>((ref) {
 /// Pure self-custody accounts that Keycast has never known remain unrestricted.
 final isKeyManagementRestrictedProvider = Provider<bool>(
   (ref) => !ref.watch(protectedMinorClearanceProvider),
+);
+
+/// How long to wait before each repeated check when Keycast gave no answer.
+const _statusRetryDelays = [
+  Duration(seconds: 10),
+  Duration(minutes: 1),
+  Duration(minutes: 5),
+];
+
+/// Asks Keycast again when it could not say whether the account is a protected
+/// minor and this device has no earlier answer to go by.
+///
+/// [protectedMinorStatusProvider] reports a failed check as unknown instead of
+/// throwing, so nothing else repeats it, and an unknown account is not cleared
+/// (see [protectedMinorClearanceProvider]). The checks are few and spaced out,
+/// stop at the first real answer, and only run while the app is in the
+/// foreground. Signing in, or coming back to the app, starts them over.
+///
+/// A repeated check is an ordinary reload: it never counts as the fresh answer
+/// [ProtectedMinorRecheck.requireFreshAnswer] waits for unless Keycast gives
+/// one.
+class ProtectedMinorStatusRetry {
+  ProtectedMinorStatusRetry._(this._ref) {
+    // The container's listeners, because this has to run even while nothing
+    // listens to the services that start it.
+    final container = _ref.container;
+    final subscriptions = [
+      // Signing out or switching accounts also reloads the status below, which
+      // cancels the pending check.
+      container.listen(currentAuthStateProvider, (_, next) {
+        if (next != AuthState.authenticated) _attempts = 0;
+      }),
+      container.listen(appForegroundProvider, (_, isForeground) {
+        if (isForeground) _attempts = 0;
+        _schedule();
+      }),
+      container.listen(protectedMinorStatusProvider, (_, _) => _schedule()),
+    ];
+    _ref.onDispose(() {
+      _timer?.cancel();
+      for (final subscription in subscriptions) {
+        subscription.close();
+      }
+    });
+    _schedule();
+  }
+
+  final Ref _ref;
+  Timer? _timer;
+  int _attempts = 0;
+
+  /// Whether Keycast could answer for this account but never has. Signed out
+  /// counts as answered.
+  bool get _needsAnswer =>
+      _ref.read(keycastSignalApplicableProvider) &&
+      _ref
+              .read(protectedMinorStickyStoreProvider)
+              .lastKnownFor(
+                _ref.read(authServiceProvider).currentPublicKeyHex,
+              ) ==
+          null &&
+      !_hasLiveAnswer;
+
+  /// While a check runs, the status still carries the previous answer, which
+  /// may be another account's.
+  bool get _hasLiveAnswer {
+    final status = _ref.read(protectedMinorStatusProvider);
+    return !status.isLoading && (status.value?.isKnown ?? false);
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    _timer = null;
+    if (_attempts >= _statusRetryDelays.length ||
+        !_ref.read(appForegroundProvider) ||
+        !_needsAnswer ||
+        _ref.read(protectedMinorStatusProvider).isLoading) {
+      return;
+    }
+    _timer = Timer(_statusRetryDelays[_attempts], () {
+      _attempts++;
+      _ref.invalidate(protectedMinorStatusProvider);
+    });
+  }
+
+  /// Asks now instead of at the next scheduled check, and completes with the
+  /// answer in. Joins a check that is already running, and does nothing when
+  /// there is an answer to go by.
+  Future<void> askNow() async {
+    if (!_needsAnswer) return;
+    if (!_ref.read(protectedMinorStatusProvider).isLoading) {
+      _ref.invalidate(protectedMinorStatusProvider);
+    }
+    await _ref.read(protectedMinorStatusProvider.future);
+  }
+}
+
+/// See [ProtectedMinorStatusRetry].
+final protectedMinorStatusRetryProvider = Provider<ProtectedMinorStatusRetry>(
+  ProtectedMinorStatusRetry._,
 );

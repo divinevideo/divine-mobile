@@ -13,6 +13,7 @@ import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
 import 'package:openvine/utils/blossom_blob_hash.dart';
@@ -99,6 +100,13 @@ Future<void> retryAgeRestrictedPooledVideo({
       );
       _showPlaybackStartFailed(context);
       return;
+    }
+
+    // Without an answer about the account, the viewer can be neither let in nor
+    // asked, so get one first.
+    if (ref.read(ageVerificationServiceProvider).isAwaitingAccountStatus) {
+      await ref.read(protectedMinorStatusRetryProvider).askNow();
+      if (!context.mounted) return;
     }
 
     final authResult = await ref

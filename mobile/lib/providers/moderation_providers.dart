@@ -186,6 +186,8 @@ AgeVerificationService ageVerificationService(Ref ref) {
     logName: 'AgeVerificationService',
   );
   _listenForAccountStatus(ref, service.refreshEffectiveVerification);
+  // An 18+ confirmation waits on this answer, so keep asking for it.
+  ref.watch(protectedMinorStatusRetryProvider);
   ref.onDispose(service.dispose);
   return service;
 }

@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -69,7 +70,12 @@ http.Response notProtectedMinorResponse() => _account(verifiedMinor: false);
 
 /// A viewer built over the production provider graph.
 class AccountStatusViewer {
-  AccountStatusViewer._(this.container, this.preferences, this._auth);
+  AccountStatusViewer._(
+    this.container,
+    this.preferences,
+    this._auth,
+    this._settle,
+  );
 
   static const String pubkey = _viewerPubkey;
 
@@ -84,6 +90,7 @@ class AccountStatusViewer {
   final ProviderContainer container;
   final SharedPreferences preferences;
   final _MockAuthService _auth;
+  final Future<void> Function() _settle;
 
   int filterRefreshes = 0;
   int verificationRefreshes = 0;
@@ -135,16 +142,21 @@ class AccountStatusViewer {
       (container.read(currentAuthStateProvider.notifier) as _AuthStateNotifier)
           .change(next);
 
-  Future<void> settle() async {
-    for (var i = 0; i < 10; i++) {
-      await pumpEventQueue();
-    }
+  /// Lets work that needs no time to pass finish.
+  Future<void> settle() => _settle();
+}
+
+Future<void> _drainEventQueue() async {
+  for (var i = 0; i < 10; i++) {
+    await pumpEventQueue();
   }
 }
 
 /// Opens a viewer whose device holds [preferences] and whose account holds
 /// [synced]. Nothing is read until the test does, so tests choose the order in
 /// which services start.
+///
+/// Widget tests pass [settle], because their clock only moves when pumped.
 Future<AccountStatusViewer> openAccountStatusViewer({
   required TargetPlatform platform,
   required KeycastHandler keycast,
@@ -153,6 +165,8 @@ Future<AccountStatusViewer> openAccountStatusViewer({
   AuthenticationSource source = AuthenticationSource.divineOAuth,
   AuthState authState = AuthState.authenticated,
   String? token = 'token',
+  List<Override> overrides = const [],
+  Future<void> Function() settle = _drainEventQueue,
 }) async {
   debugDefaultTargetPlatformOverride = platform;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -204,11 +218,12 @@ Future<AccountStatusViewer> openAccountStatusViewer({
           httpClient: MockClient(keycast),
         ),
       ),
+      ...overrides,
     ],
   );
   addTearDown(() async {
     container.dispose();
     await pumpEventQueue();
   });
-  return AccountStatusViewer._(container, prefs, auth);
+  return AccountStatusViewer._(container, prefs, auth, settle);
 }
