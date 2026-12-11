@@ -640,23 +640,27 @@ void main() {
       );
     }
 
-    test('still blocks opaque httpClientError without HTTP 416', () {
-      for (final message in [
-        null,
-        'Synthetic policy denial',
-        'HTTP 410 Gone',
-        'HTTP 451 Unavailable For Legal Reasons',
-      ]) {
-        expect(
-          blocksCanaryFallback(
-            denyNotFound: false,
-            errorCode: NativePlayerErrorCode.httpClientError,
-            errorMessage: message,
-          ),
-          isTrue,
-        );
-      }
-    });
+    test(
+      'still blocks httpClientError whose message does not name HTTP 416',
+      () {
+        for (final message in [
+          null,
+          'Synthetic policy denial',
+          'HTTP 410 Gone',
+          'HTTP 451 Unavailable For Legal Reasons',
+        ]) {
+          expect(
+            blocksCanaryFallback(
+              denyNotFound: false,
+              errorCode: NativePlayerErrorCode.httpClientError,
+              errorMessage: message,
+            ),
+            isTrue,
+            reason: '$message',
+          );
+        }
+      },
+    );
 
     test('still blocks a denial one separator after HTTP 416', () {
       for (final message in ['HTTP 416 451', 'HTTP 416/403']) {
