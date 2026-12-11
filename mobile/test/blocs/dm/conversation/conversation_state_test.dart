@@ -2,6 +2,8 @@
 // ABOUTME: displayedMessages batch collapsing/suppression, reply linkage,
 // ABOUTME: and the sibling helpers that drive group-bubble status + actions.
 
+import 'dart:convert';
+
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +43,7 @@ OutgoingDm _outgoingDm({
   OutgoingWrapStatus recipientWrap = OutgoingWrapStatus.pending,
   OutgoingWrapStatus selfWrap = OutgoingWrapStatus.pending,
   String? sendBatchId,
+  String? rumorEventJson,
 }) {
   return OutgoingDm(
     id: id,
@@ -48,7 +51,8 @@ OutgoingDm _outgoingDm({
     recipientPubkey: recipientPubkey,
     content: content,
     createdAt: createdAtSec,
-    rumorEventJson: rumorId == null ? '{}' : '{"id":"$rumorId"}',
+    rumorEventJson:
+        rumorEventJson ?? (rumorId == null ? '{}' : '{"id":"$rumorId"}'),
     replyToId: replyToId,
     recipientWrapStatus: recipientWrap,
     selfWrapStatus: selfWrap,
@@ -67,6 +71,7 @@ DmMessage _message({
   int createdAtSec = 1700000000,
   String conversationId = _groupConversationId,
   String? sendBatchId,
+  String? subject,
 }) {
   return DmMessage(
     id: id,
@@ -76,6 +81,7 @@ DmMessage _message({
     createdAt: createdAtSec,
     giftWrapId: 'wrap-$id',
     sendBatchId: sendBatchId,
+    subject: subject,
   );
 }
 
@@ -196,6 +202,78 @@ void main() {
           );
           expect(afterRow.displayedVideoSends, equals([third, second]));
         });
+      });
+    });
+
+    // NIP-17: the newest subject names the room. A rename still in the queue
+    // names it too, so the thread is retitled the moment the user saves.
+    group('newestSubject', () {
+      test('is the newest non-blank name, trimmed', () {
+        final state = ConversationState(
+          messages: [
+            _message(id: 'blank', createdAtSec: 1700000300, subject: '  '),
+            _message(id: 'plain', createdAtSec: 1700000200),
+            _message(
+              id: 'named',
+              createdAtSec: 1700000100,
+              subject: ' Pier crew ',
+            ),
+            _message(id: 'older', subject: 'Old name'),
+          ],
+        );
+
+        expect(state.newestSubject, equals('Pier crew'));
+      });
+
+      test('is null when no message names the group', () {
+        final state = ConversationState(messages: [_message(id: 'plain')]);
+
+        expect(state.newestSubject, isNull);
+      });
+
+      test('reads a rename still waiting in the outgoing queue', () {
+        final queued = _outgoingDm(
+          id: 'rename',
+          content: '',
+          createdAtSec: 1700000100,
+          rumorEventJson: jsonEncode({
+            'id': 'rename',
+            'tags': [
+              ['p', _recipientB],
+              ['subject', 'Night swim'],
+            ],
+          }),
+        );
+        final state = ConversationState(
+          messages: [
+            _message(id: 'named', subject: 'Pier crew'),
+          ],
+          pendingOutgoing: [queued],
+        );
+
+        expect(
+          state.displayedMessages
+              .firstWhere((message) => message.id == 'rename')
+              .subject,
+          equals('Night swim'),
+        );
+        expect(state.newestSubject, equals('Night swim'));
+      });
+
+      test('ignores a queued row whose rumor is not readable', () {
+        final queued = _outgoingDm(
+          id: 'broken',
+          createdAtSec: 1700000100,
+          rumorEventJson: 'not json',
+        );
+        final state = ConversationState(
+          messages: [
+            _message(id: 'named', subject: 'Pier crew'),
+          ],
+          pendingOutgoing: [queued],
+        );
+
+        expect(state.newestSubject, equals('Pier crew'));
       });
     });
 

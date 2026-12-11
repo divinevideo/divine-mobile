@@ -17783,6 +17783,34 @@ class AppLocalizationsFil extends AppLocalizations {
   String get inboxGroupMembers => 'Mga miyembro ng group';
 
   @override
+  String get inboxRenameGroup => 'Palitan ang pangalan ng group';
+
+  @override
+  String get inboxGroupNameLabel => 'Pangalan ng group';
+
+  @override
+  String get inboxRenameGroupSave => 'I-save';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Hindi napalitan ang pangalan ng group. Subukan ulit.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Pinalitan mo ang pangalan ng group ng “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return 'Pinalitan ni $sender ang pangalan ng group ng “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Pinalitan ang pangalan ng group ng “$name”';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Umalis sa group?';
 
   @override

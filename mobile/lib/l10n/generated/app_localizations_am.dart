@@ -17226,6 +17226,33 @@ class AppLocalizationsAm extends AppLocalizations {
   String get inboxGroupMembers => 'የቡድን አባላት';
 
   @override
+  String get inboxRenameGroup => 'የቡድን ስም ቀይር';
+
+  @override
+  String get inboxGroupNameLabel => 'የቡድን ስም';
+
+  @override
+  String get inboxRenameGroupSave => 'አስቀምጥ';
+
+  @override
+  String get inboxRenameGroupFailed => 'የቡድኑን ስም መቀየር አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'የቡድኑን ስም ወደ “$name” ቀይረዋል';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender የቡድኑን ስም ወደ “$name” ቀይረዋል';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'የቡድኑ ስም ወደ “$name” ተቀይሯል';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'ከቡድኑ ይውጡ?';
 
   @override

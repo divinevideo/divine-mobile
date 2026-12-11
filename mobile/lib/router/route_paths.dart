@@ -161,6 +161,9 @@ abstract final class RoutePaths {
   static String groupMembersForId(String id) =>
       '${conversationForId(id)}/members';
 
+  /// The screen that renames the group conversation [id].
+  static String renameGroupForId(String id) => '${conversationForId(id)}/name';
+
   /// A curated list at the web's address, `/list/{pubkey}/{listId}`. With
   /// [play], the list opens playing the video at that position in the list.
   static String curatedListByAuthorFor({

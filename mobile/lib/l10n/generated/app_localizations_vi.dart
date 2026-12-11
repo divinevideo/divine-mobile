@@ -17559,6 +17559,33 @@ class AppLocalizationsVi extends AppLocalizations {
   String get inboxGroupMembers => 'Thành viên nhóm';
 
   @override
+  String get inboxRenameGroup => 'Đổi tên nhóm';
+
+  @override
+  String get inboxGroupNameLabel => 'Tên nhóm';
+
+  @override
+  String get inboxRenameGroupSave => 'Lưu';
+
+  @override
+  String get inboxRenameGroupFailed => 'Không đổi được tên nhóm. Thử lại nhé.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Bạn đã đổi tên nhóm thành “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender đã đổi tên nhóm thành “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Nhóm đã được đổi tên thành “$name”';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Rời nhóm?';
 
   @override

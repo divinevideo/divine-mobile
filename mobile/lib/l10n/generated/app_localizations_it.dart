@@ -17871,6 +17871,34 @@ class AppLocalizationsIt extends AppLocalizations {
   String get inboxGroupMembers => 'Membri del gruppo';
 
   @override
+  String get inboxRenameGroup => 'Rinomina il gruppo';
+
+  @override
+  String get inboxGroupNameLabel => 'Nome del gruppo';
+
+  @override
+  String get inboxRenameGroupSave => 'Salva';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Non è stato possibile rinominare il gruppo. Riprova.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Hai rinominato il gruppo in “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender ha rinominato il gruppo in “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Il gruppo ora si chiama “$name”';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Uscire dal gruppo?';
 
   @override

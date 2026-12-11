@@ -1,0 +1,382 @@
+// ABOUTME: A group's name is the newest NIP-17 `subject` in it: renaming sends
+// ABOUTME: the name with no text, and a rename that arrives late loses.
+
+import 'dart:async';
+
+import 'package:db_client/db_client.dart';
+import 'package:dm_repository/dm_repository.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/client_utils/keys.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
+import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
+import 'package:nostr_sdk/relay/publish_outcome.dart';
+import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+
+import 'support/live_dm_reads.dart';
+
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    stubQuietLiveDeletions(this);
+  }
+}
+
+class _FakeEvent extends Fake implements Event {}
+
+// Real key pairs: every gift wrap below is sealed, signed and decrypted for
+// real, so each pubkey has to belong to its secret.
+final String _ownerSecret = '1' * 64;
+final String _aliceSecret = '2' * 64;
+final String _bobSecret = '3' * 64;
+final String _owner = getPublicKey(_ownerSecret);
+final String _alice = getPublicKey(_aliceSecret);
+final String _bob = getPublicKey(_bobSecret);
+
+final String _roomId = DmRepository.computeConversationId([
+  _owner,
+  _alice,
+  _bob,
+]);
+
+const _sentAt = 1700000000;
+const _pool = 'wss://relay.divine.video';
+
+/// Watchdog for a wrap the receive path never settles; nothing waits this
+/// long on a passing run.
+const _settleTimeout = Duration(seconds: 20);
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(Duration.zero);
+    registerFallbackValue(_FakeEvent());
+  });
+
+  group('a group name', () {
+    late AppDatabase db;
+    late ConversationsDao conversationsDao;
+    late DirectMessagesDao messagesDao;
+    late _MockNostrClient nostrClient;
+    late StreamController<Event> relay;
+    late DmRepository repository;
+    late List<Event> published;
+
+    setUp(() async {
+      db = AppDatabase.test(NativeDatabase.memory());
+      conversationsDao = ConversationsDao(db);
+      messagesDao = DirectMessagesDao(db);
+      nostrClient = _MockNostrClient();
+      relay = StreamController<Event>();
+      published = [];
+
+      when(() => nostrClient.connectedRelayCount).thenReturn(1);
+      when(() => nostrClient.configuredRelayCount).thenReturn(1);
+      when(() => nostrClient.configuredRelays).thenReturn(const [_pool]);
+      when(() => nostrClient.isRelayAllowed(any())).thenReturn(true);
+      when(
+        () => nostrClient.queryEventsDetailed(
+          any(),
+          subscriptionId: any(named: 'subscriptionId'),
+          useCache: any(named: 'useCache'),
+          tempRelays: any(named: 'tempRelays'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          acceptRelayClosedWhenOthersAnswered: any(
+            named: 'acceptRelayClosedWhenOthersAnswered',
+          ),
+          timeout: any(named: 'timeout'),
+          silentRelayTimeout: any(named: 'silentRelayTimeout'),
+        ),
+      ).thenAnswer(
+        (_) async =>
+            (events: const <Event>[], timedOut: false, noRelays: false),
+      );
+      when(() => nostrClient.unsubscribe(any())).thenAnswer((_) async {});
+      when(
+        () => nostrClient.subscribe(
+          any(that: isLiveDmRead),
+          subscriptionId: any(named: 'subscriptionId'),
+          tempRelays: any(named: 'tempRelays'),
+          targetRelays: any(named: 'targetRelays'),
+          onStoredEventsStart: any(named: 'onStoredEventsStart'),
+          onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+        ),
+      ).thenAnswer((_) => relay.stream);
+      when(
+        () => nostrClient.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+          timeout: any(named: 'timeout'),
+          diagnosticTag: any(named: 'diagnosticTag'),
+          canPublish: any(named: 'canPublish'),
+        ),
+      ).thenAnswer((invocation) async {
+        final event = invocation.positionalArguments.first as Event;
+        published.add(event);
+        return PublishOutcome(
+          eventId: event.id,
+          acceptedBy: const [_pool],
+          rejectedBy: const {},
+          noResponseFrom: const [],
+        );
+      });
+      when(
+        () => nostrClient.publishEvent(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
+        ),
+      ).thenAnswer((invocation) async {
+        final event = invocation.positionalArguments.first as Event;
+        published.add(event);
+        return PublishSuccess(event: event);
+      });
+
+      final signer = LocalNostrSigner(_ownerSecret);
+      repository = DmRepository(
+        nostrClient: nostrClient,
+        messageService: NIP17MessageService(
+          signer: signer,
+          senderPublicKey: _owner,
+          nostrService: nostrClient,
+        ),
+        directMessagesDao: messagesDao,
+        conversationsDao: conversationsDao,
+        processedGiftWrapsDao: ProcessedGiftWrapsDao(db),
+        removedConversationsDao: RemovedConversationsDao(db),
+        userPubkey: _owner,
+        signer: signer,
+        receivesPeerRooms: () => true,
+      );
+      await repository.startListening();
+    });
+
+    tearDown(() async {
+      await repository.stopListening();
+      await relay.close();
+      await db.close();
+    });
+
+    /// A kind-14 rumor by [author] to the rest of the room.
+    Event roomMessage({
+      required String author,
+      String content = 'a room message',
+      String? subject,
+      int createdAt = _sentAt,
+    }) => Event(
+      author,
+      EventKind.privateDirectMessage,
+      [
+        for (final pubkey in [_owner, _alice, _bob])
+          if (pubkey != author) ['p', pubkey],
+        if (subject != null) ['subject', subject],
+      ],
+      content,
+      createdAt: createdAt,
+    );
+
+    Future<void> settled(String id) => db
+        .customSelect(
+          '''
+          SELECT EXISTS (
+            SELECT 1 FROM direct_messages WHERE gift_wrap_id = ?1
+          ) OR EXISTS (
+            SELECT 1 FROM processed_gift_wraps WHERE gift_wrap_id = ?1
+          ) AS settled
+          ''',
+          variables: [Variable.withString(id)],
+          readsFrom: {db.directMessages, db.processedGiftWraps},
+        )
+        .watchSingle()
+        .firstWhere((row) => row.read<bool>('settled'))
+        .timeout(
+          _settleTimeout,
+          onTimeout: () => fail('gift wrap $id was never settled'),
+        );
+
+    /// Gift-wraps [rumor] from [authorSecret] to the owner and feeds it to
+    /// the live subscription.
+    Future<void> deliver(Event rumor, {required String authorSecret}) async {
+      final wrap = await buildGiftWrapFromHex(
+        senderPrivateKeyHex: authorSecret,
+        rumorJson: rumor.toJson(),
+        receiverPublicKey: _owner,
+      );
+      relay.add(wrap!);
+      await settled(wrap.id);
+    }
+
+    Future<String?> roomName() async => (await conversationsDao.getConversation(
+      _roomId,
+      ownerPubkey: _owner,
+    ))?.subject;
+
+    group('received', () {
+      test('names the room, trimmed', () async {
+        await deliver(
+          roomMessage(author: _alice, subject: '  Pier crew  '),
+          authorSecret: _aliceSecret,
+        );
+
+        expect(await roomName(), equals('Pier crew'));
+      });
+
+      test('keeps the newest name when an older rename arrives late', () async {
+        await deliver(
+          roomMessage(
+            author: _alice,
+            subject: 'Pier crew',
+            createdAt: _sentAt + 60,
+          ),
+          authorSecret: _aliceSecret,
+        );
+        await deliver(
+          roomMessage(author: _bob, subject: 'Old name'),
+          authorSecret: _bobSecret,
+        );
+
+        expect(await roomName(), equals('Pier crew'));
+      });
+
+      test('keeps the name through messages that carry none, or a blank '
+          'one', () async {
+        await deliver(
+          roomMessage(author: _alice, subject: 'Pier crew'),
+          authorSecret: _aliceSecret,
+        );
+        await deliver(
+          roomMessage(author: _bob, createdAt: _sentAt + 30),
+          authorSecret: _bobSecret,
+        );
+        await deliver(
+          roomMessage(author: _bob, subject: '   ', createdAt: _sentAt + 60),
+          authorSecret: _bobSecret,
+        );
+
+        expect(await roomName(), equals('Pier crew'));
+      });
+    });
+
+    group('renameGroup', () {
+      test('sends the name with no text and names the room', () async {
+        final results = await repository.renameGroup(
+          recipientPubkeys: [_alice, _bob],
+          subject: '  Pier crew ',
+        );
+
+        expect(results, hasLength(2));
+        expect(results.every((result) => result.success), isTrue);
+        final stored = await messagesDao.getMessageById(
+          results.first.rumorEventId!,
+          ownerPubkey: _owner,
+        );
+        expect(stored, isNotNull);
+        expect(stored!.content, isEmpty);
+        expect(stored.subject, equals('Pier crew'));
+        expect(await roomName(), equals('Pier crew'));
+        expect(published, isNotEmpty);
+      });
+
+      test(
+        'keeps the name through a later message that carries none',
+        () async {
+          final renamed = await repository.renameGroup(
+            recipientPubkeys: [_alice, _bob],
+            subject: 'Pier crew',
+          );
+          expect(renamed.every((result) => result.success), isTrue);
+
+          final sent = await repository.sendGroupMessage(
+            recipientPubkeys: [_alice, _bob],
+            content: 'see you there',
+          );
+          expect(sent.every((result) => result.success), isTrue);
+
+          expect(await roomName(), equals('Pier crew'));
+        },
+      );
+
+      test('refuses a blank name and sends nothing', () {
+        expect(
+          () => repository.renameGroup(
+            recipientPubkeys: [_alice, _bob],
+            subject: '   ',
+          ),
+          throwsArgumentError,
+        );
+        expect(published, isEmpty);
+      });
+
+      test('refuses a name longer than the limit and sends nothing', () {
+        expect(
+          () => repository.renameGroup(
+            recipientPubkeys: [_alice, _bob],
+            subject: 'a' * (maxDmGroupSubjectLength + 1),
+          ),
+          throwsArgumentError,
+        );
+        expect(published, isEmpty);
+      });
+
+      test('accepts a name exactly at the limit', () async {
+        final name = 'a' * maxDmGroupSubjectLength;
+
+        final results = await repository.renameGroup(
+          recipientPubkeys: [_alice, _bob],
+          subject: name,
+        );
+
+        expect(results.every((result) => result.success), isTrue);
+        expect(await roomName(), equals(name));
+      });
+    });
+
+    group('sendGroupMessage', () {
+      test('still refuses a message with no text and no name', () {
+        expect(
+          () => repository.sendGroupMessage(
+            recipientPubkeys: [_alice, _bob],
+            content: '  ',
+          ),
+          throwsArgumentError,
+        );
+      });
+    });
+  });
+
+  group(dmSubjectOfTags, () {
+    test('reads the last subject tag, trimmed', () {
+      expect(
+        dmSubjectOfTags([
+          ['p', 'x'],
+          ['subject', 'First'],
+          ['subject', ' Second '],
+        ]),
+        equals('Second'),
+      );
+    });
+
+    test('is null with no subject tag, or a blank one', () {
+      expect(
+        dmSubjectOfTags([
+          ['p', 'x'],
+        ]),
+        isNull,
+      );
+      expect(
+        dmSubjectOfTags([
+          ['subject', '  '],
+        ]),
+        isNull,
+      );
+      expect(
+        dmSubjectOfTags([
+          ['subject'],
+        ]),
+        isNull,
+      );
+    });
+  });
+}

@@ -16614,6 +16614,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inboxGroupMembers => '群成员';
 
   @override
+  String get inboxRenameGroup => '修改群聊名称';
+
+  @override
+  String get inboxGroupNameLabel => '群聊名称';
+
+  @override
+  String get inboxRenameGroupSave => '保存';
+
+  @override
+  String get inboxRenameGroupFailed => '无法修改群聊名称，再试一次。';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return '你将群聊名称改为“$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender 将群聊名称改为“$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return '群聊名称已改为“$name”';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => '退出群聊？';
 
   @override

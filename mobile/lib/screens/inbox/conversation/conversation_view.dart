@@ -27,6 +27,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
+import 'package:openvine/blocs/dm/conversation/dm_group_renames.dart';
 import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubit.dart';
 import 'package:openvine/blocs/dm/dm_hidden_members.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
@@ -62,6 +63,7 @@ import 'package:openvine/screens/inbox/conversation/widgets/editable_draft_card.
 import 'package:openvine/screens/inbox/conversation/widgets/sound_request_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/inbox_page.dart';
+import 'package:openvine/screens/inbox/widgets/dm_group_rename_notice.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_name_builder.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
@@ -154,7 +156,28 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     );
   }
 
-  /// The "…" sheet of a group: its members, and Leave.
+  /// Opens the screen that renames the group, starting from its name.
+  void _openRenameGroup() {
+    runDetached(
+      RenameGroupRouteData(
+        id: widget.conversationId,
+        $extra: {
+          'participantPubkeys': widget.participantPubkeys,
+          'subject': ?_currentSubject(),
+        },
+      ).push<void>(context),
+      'open rename group',
+      logName: 'ConversationView',
+      category: LogCategory.ui,
+    );
+  }
+
+  /// The group's name: the newest one in the thread, else the one the inbox
+  /// row passed in.
+  String? _currentSubject() =>
+      context.read<ConversationBloc>().state.newestSubject ?? widget.subject;
+
+  /// The "…" sheet of a group: its members, Rename, and Leave.
   ///
   /// A group gets its own sheet because the one-to-one sheet acts on a single
   /// account, and a group has none: it used to act on whichever member sorted
@@ -168,6 +191,8 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
       switch (result) {
         case GroupOptionsResult.members:
           _openGroupMembers();
+        case GroupOptionsResult.rename:
+          _openRenameGroup();
         case GroupOptionsResult.leaveConfirmed:
           await _leaveGroup();
       }
@@ -409,6 +434,12 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
   Widget build(BuildContext context) {
     final authService = ref.watch(authServiceProvider);
     final currentPubkey = authService.currentPublicKeyHex ?? '';
+    // A rename sent or received while the thread is open retitles it at once.
+    final subject =
+        context.select(
+          (ConversationBloc bloc) => bloc.state.newestSubject,
+        ) ??
+        widget.subject;
 
     // Reactors to hide from the reaction pill + who-reacted sheet: the
     // repository's DM-hide set (blocked ∪ muted), the same union
@@ -543,7 +574,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                 isHidden: blockedReactors.contains,
               )
             : const [],
-        subject: widget.subject,
+        subject: subject,
       );
       // Derived from the room title, not the peer name: a titled group
       // resolves without a profile and must not skeleton, while an untitled
@@ -2204,6 +2235,10 @@ class _MessageList extends StatelessWidget {
         _pendingVideoKey(pendingVideoSends[index]): index,
     };
     final isGroup = _isGroup;
+    // Each message that renames the group, and the name it gives (NIP-17).
+    final renames = isGroup
+        ? dmGroupRenames(messages)
+        : const <String, String>{};
 
     // A 1:1 thread's title is the author, so [senderDisplayName] names them.
     // A group's title names the room, so a message from someone else resolves
@@ -2320,6 +2355,33 @@ class _MessageList extends StatelessWidget {
         Widget keyedRow(WidgetBuilder builder) => isCollapsed
             ? _HiddenMessageGate(key: messageKey, builder: builder)
             : KeyedSubtree(key: messageKey, child: builder(context));
+
+        // A rename is a line across the thread. One with no text is only the
+        // line; one with text keeps its bubble, under the line.
+        final renamedTo = renames[message.id];
+        if (renamedTo != null && message.content.trim().isEmpty) {
+          return keyedRow(
+            (_) => DmGroupRenameNotice(
+              name: renamedTo,
+              senderPubkey: message.senderPubkey,
+              isMine: isSent,
+            ),
+          );
+        }
+        Widget underRenameLine(Widget bubble) => renamedTo == null
+            ? bubble
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DmGroupRenameNotice(
+                    name: renamedTo,
+                    senderPubkey: message.senderPubkey,
+                    isMine: isSent,
+                  ),
+                  bubble,
+                ],
+              );
 
         // A collaborative room's invite shows as a card; the rest of its
         // traffic (answers, snapshots, parts) is room bookkeeping and stays
@@ -2600,27 +2662,26 @@ class _MessageList extends StatelessWidget {
         // to `delivered`.
         if (!isSent) {
           return keyedRow(
-            (_) => withAuthor(
-              message,
-              isSent: isSent,
-              builder: (author) => buildBubbleWithReactions(
-                DmDeliveryStatus.delivered,
-                author: author,
+            (_) => underRenameLine(
+              withAuthor(
+                message,
+                isSent: isSent,
+                builder: (author) => buildBubbleWithReactions(
+                  DmDeliveryStatus.delivered,
+                  author: author,
+                ),
               ),
             ),
           );
         }
         return KeyedSubtree(
           key: messageKey,
-          child:
-              BlocSelector<
-                ConversationBloc,
-                ConversationState,
-                DmDeliveryStatus
-              >(
-                selector: (state) => state.statusFor(message.id),
-                builder: (_, status) => buildBubbleWithReactions(status),
-              ),
+          child: underRenameLine(
+            BlocSelector<ConversationBloc, ConversationState, DmDeliveryStatus>(
+              selector: (state) => state.statusFor(message.id),
+              builder: (_, status) => buildBubbleWithReactions(status),
+            ),
+          ),
         );
       },
     );

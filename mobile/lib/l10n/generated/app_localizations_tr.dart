@@ -17541,6 +17541,34 @@ class AppLocalizationsTr extends AppLocalizations {
   String get inboxGroupMembers => 'Grup üyeleri';
 
   @override
+  String get inboxRenameGroup => 'Grubu yeniden adlandır';
+
+  @override
+  String get inboxGroupNameLabel => 'Grup adı';
+
+  @override
+  String get inboxRenameGroupSave => 'Kaydet';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Grup yeniden adlandırılamadı. Tekrar dene.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Grubun adını “$name” olarak değiştirdin';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender, grubun adını “$name” olarak değiştirdi';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Grubun adı artık “$name”';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Gruptan çıkılsın mı?';
 
   @override

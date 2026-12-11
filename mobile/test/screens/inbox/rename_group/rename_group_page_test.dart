@@ -1,0 +1,266 @@
+// ABOUTME: Tests RenameGroupView: the name field, when Save works, and what
+// ABOUTME: a saved, failed or denied rename does, from mocked cubits.
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:divine_ui/divine_ui.dart';
+import 'package:dm_repository/dm_repository.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/dm/conversation/conversation_participants_cubit.dart';
+import 'package:openvine/blocs/dm/rename_group/rename_group_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
+import 'package:openvine/screens/inbox/rename_group/rename_group_page.dart';
+
+import '../../../helpers/go_router.dart';
+import '../../../helpers/test_provider_overrides.dart';
+import '../../../helpers/test_pubkeys.dart';
+
+class _MockParticipantsCubit extends MockCubit<ConversationParticipantsState>
+    implements ConversationParticipantsCubit {}
+
+class _MockRenameGroupCubit extends MockCubit<RenameGroupState>
+    implements RenameGroupCubit {}
+
+const _conversationId =
+    'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+final String _alice = testPubkeyFromSeed(2);
+final String _bob = testPubkeyFromSeed(3);
+
+void main() {
+  group(RenameGroupView, () {
+    late _MockParticipantsCubit participantsCubit;
+    late _MockRenameGroupCubit renameCubit;
+    late MockGoRouter goRouter;
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    setUp(() {
+      participantsCubit = _MockParticipantsCubit();
+      renameCubit = _MockRenameGroupCubit();
+      goRouter = MockGoRouter();
+      when(() => participantsCubit.conversationId).thenReturn(_conversationId);
+      when(() => participantsCubit.state).thenReturn(
+        ConversationParticipantsState(
+          status: ConversationParticipantsStatus.ready,
+          participantPubkeys: [_alice, _bob],
+        ),
+      );
+      when(() => goRouter.canPop()).thenReturn(true);
+      when(() => goRouter.pop<Object?>()).thenReturn(null);
+      when(() => goRouter.go(any())).thenReturn(null);
+      when(() => renameCubit.save(any())).thenAnswer((_) async {});
+    });
+
+    void givenRename(
+      RenameGroupState state, {
+      Stream<RenameGroupState>? stream,
+    }) {
+      whenListen(
+        renameCubit,
+        stream ?? const Stream<RenameGroupState>.empty(),
+        initialState: state,
+      );
+    }
+
+    Widget buildSubject() => MockGoRouterProvider(
+      goRouter: goRouter,
+      child: testMaterialApp(
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<ConversationParticipantsCubit>.value(
+              value: participantsCubit,
+            ),
+            BlocProvider<RenameGroupCubit>.value(value: renameCubit),
+          ],
+          child: const RenameGroupView(),
+        ),
+      ),
+    );
+
+    DivineButton saveButton(WidgetTester tester) => tester.widget<DivineButton>(
+      find.widgetWithText(DivineButton, l10n.inboxRenameGroupSave),
+    );
+
+    group('renders', () {
+      testWidgets('the title, and a progress indicator while the name loads', (
+        tester,
+      ) async {
+        givenRename(const RenameGroupState());
+        await tester.pumpWidget(buildSubject());
+
+        expect(find.text(l10n.inboxRenameGroup), findsOneWidget);
+        expect(find.byType(DivineCircularProgressIndicator), findsOneWidget);
+        expect(find.byType(DivineTextField), findsNothing);
+      });
+
+      testWidgets('the field filled with the group name, limited to the '
+          'longest name a group can have', (tester) async {
+        givenRename(
+          const RenameGroupState(
+            status: RenameGroupStatus.editing,
+            name: 'Pier crew',
+            currentName: 'Pier crew',
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+
+        expect(find.text(l10n.inboxGroupNameLabel), findsOneWidget);
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text,
+          equals('Pier crew'),
+        );
+        expect(
+          tester
+              .widget<DivineTextField>(find.byType(DivineTextField))
+              .maxLength,
+          equals(maxDmGroupSubjectLength),
+        );
+      });
+
+      testWidgets('the members screen redirect when the group is denied', (
+        tester,
+      ) async {
+        when(() => participantsCubit.state).thenReturn(
+          const ConversationParticipantsState(
+            status: ConversationParticipantsStatus.denied,
+          ),
+        );
+        givenRename(const RenameGroupState());
+        await tester.pumpWidget(buildSubject());
+
+        expect(find.byType(DeniedConversationRedirect), findsOneWidget);
+        expect(find.byType(DivineTextField), findsNothing);
+      });
+    });
+
+    group('interactions', () {
+      testWidgets('typing goes to the cubit', (tester) async {
+        givenRename(const RenameGroupState(status: RenameGroupStatus.editing));
+        await tester.pumpWidget(buildSubject());
+
+        await tester.enterText(find.byType(EditableText), 'Night swim');
+
+        verify(() => renameCubit.nameChanged('Night swim')).called(1);
+      });
+
+      testWidgets('Save is off for a name Save refuses', (tester) async {
+        givenRename(
+          const RenameGroupState(
+            status: RenameGroupStatus.editing,
+            name: 'Pier crew',
+            currentName: 'Pier crew',
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+
+        expect(saveButton(tester).onPressed, isNull);
+      });
+
+      testWidgets('Save is off until the members are known', (tester) async {
+        when(
+          () => participantsCubit.state,
+        ).thenReturn(const ConversationParticipantsState());
+        givenRename(
+          const RenameGroupState(
+            status: RenameGroupStatus.editing,
+            name: 'Night swim',
+            currentName: 'Pier crew',
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+
+        expect(saveButton(tester).onPressed, isNull);
+      });
+
+      testWidgets('Save sends the name to the other members', (tester) async {
+        givenRename(
+          const RenameGroupState(
+            status: RenameGroupStatus.editing,
+            name: 'Night swim',
+            currentName: 'Pier crew',
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+
+        await tester.tap(find.text(l10n.inboxRenameGroupSave));
+        await tester.pump();
+
+        verify(() => renameCubit.save([_alice, _bob])).called(1);
+      });
+
+      testWidgets('Done on the keyboard saves too', (tester) async {
+        givenRename(
+          const RenameGroupState(
+            status: RenameGroupStatus.editing,
+            name: 'Night swim',
+            currentName: 'Pier crew',
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+
+        await tester.showKeyboard(find.byType(EditableText));
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+
+        verify(() => renameCubit.save([_alice, _bob])).called(1);
+      });
+
+      testWidgets('a saved rename closes the screen', (tester) async {
+        const editing = RenameGroupState(
+          status: RenameGroupStatus.editing,
+          name: 'Night swim',
+          currentName: 'Pier crew',
+        );
+        givenRename(
+          editing,
+          stream: Stream.value(
+            editing.copyWith(status: RenameGroupStatus.saved),
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+        await tester.pump();
+
+        verify(() => goRouter.pop<Object?>()).called(1);
+      });
+
+      testWidgets('a failed rename says so and stays open', (tester) async {
+        const editing = RenameGroupState(
+          status: RenameGroupStatus.editing,
+          name: 'Night swim',
+          currentName: 'Pier crew',
+        );
+        givenRename(
+          editing,
+          stream: Stream.value(
+            editing.copyWith(status: RenameGroupStatus.failed),
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+        await tester.pump();
+
+        expect(find.text(l10n.inboxRenameGroupFailed), findsOneWidget);
+        verifyNever(() => goRouter.pop<Object?>());
+      });
+
+      testWidgets('back from a screen opened by link goes to the group', (
+        tester,
+      ) async {
+        when(() => goRouter.canPop()).thenReturn(false);
+        givenRename(const RenameGroupState(status: RenameGroupStatus.editing));
+        await tester.pumpWidget(buildSubject());
+
+        await tester.tap(find.byType(DiVineAppBarLeading));
+        await tester.pump();
+
+        verify(
+          () => goRouter.go(ConversationPage.pathForId(_conversationId)),
+        ).called(1);
+      });
+    });
+  });
+}

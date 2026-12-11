@@ -18017,6 +18017,34 @@ class AppLocalizationsTe extends AppLocalizations {
   String get inboxGroupMembers => 'గ్రూప్ సభ్యులు';
 
   @override
+  String get inboxRenameGroup => 'గ్రూప్ పేరు మార్చండి';
+
+  @override
+  String get inboxGroupNameLabel => 'గ్రూప్ పేరు';
+
+  @override
+  String get inboxRenameGroupSave => 'సేవ్ చేయండి';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'గ్రూప్ పేరు మార్చడం సాధ్యపడలేదు. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'మీరు గ్రూప్ పేరును “$name”గా మార్చారు';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender గ్రూప్ పేరును “$name”గా మార్చారు';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'గ్రూప్ పేరు “$name”గా మారింది';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'గ్రూప్ నుండి నిష్క్రమించాలా?';
 
   @override

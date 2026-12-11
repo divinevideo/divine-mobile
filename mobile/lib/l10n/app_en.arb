@@ -15365,6 +15365,56 @@
   "@inboxGroupMembers": {
     "description": "Title of the screen that lists the people in a group conversation, and the row in a group conversation's options menu that opens it."
   },
+  "inboxRenameGroup": "Rename group",
+  "@inboxRenameGroup": {
+    "description": "Row in a group conversation's options menu, and the title of the screen it opens, where any member gives the group a new name. Every member sees the new name."
+  },
+  "inboxGroupNameLabel": "Group name",
+  "@inboxGroupNameLabel": {
+    "description": "Label of the text field holding a group conversation's name on the Rename group screen."
+  },
+  "inboxRenameGroupSave": "Save",
+  "@inboxRenameGroupSave": {
+    "description": "Button on the Rename group screen that sends the new name to the group."
+  },
+  "inboxRenameGroupFailed": "Couldn't rename the group. Try again.",
+  "@inboxRenameGroupFailed": {
+    "description": "Shown when a new group name could not be sent. The screen stays open with the name typed, so the user can try again."
+  },
+  "inboxGroupRenamedByYou": "You renamed the group to “{name}”",
+  "@inboxGroupRenamedByYou": {
+    "description": "Line in a group conversation, and the inbox preview, when the viewer renamed the group.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Pier crew"
+      }
+    }
+  },
+  "inboxGroupRenamedBy": "{sender} renamed the group to “{name}”",
+  "@inboxGroupRenamedBy": {
+    "description": "Line in a group conversation, and the inbox preview, when another member renamed the group.",
+    "placeholders": {
+      "sender": {
+        "type": "String",
+        "example": "Maya"
+      },
+      "name": {
+        "type": "String",
+        "example": "Pier crew"
+      }
+    }
+  },
+  "inboxGroupRenamed": "The group was renamed to “{name}”",
+  "@inboxGroupRenamed": {
+    "description": "Line in a group conversation, and the inbox preview, when the group was renamed and the name of who renamed it is not known yet.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Pier crew"
+      }
+    }
+  },
   "inboxLeaveGroupConfirmTitle": "Leave group?",
   "@inboxLeaveGroupConfirmTitle": {
     "description": "Title of the confirmation shown before leaving a group conversation."

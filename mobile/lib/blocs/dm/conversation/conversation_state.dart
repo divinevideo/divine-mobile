@@ -455,6 +455,19 @@ class ConversationState extends Equatable {
     return List.unmodifiable(merged);
   }
 
+  /// The group's name: the newest name among [displayedMessages], or null
+  /// when none of them carries one.
+  ///
+  /// NIP-17 names a room with its newest `subject`, so a rename shows in the
+  /// thread's title as soon as it is sent or received.
+  String? get newestSubject {
+    for (final message in displayedMessages) {
+      final subject = message.subject?.trim();
+      if (subject != null && subject.isNotEmpty) return subject;
+    }
+    return null;
+  }
+
   ConversationState copyWith({
     ConversationStatus? status,
     List<DmMessage>? messages,
@@ -506,5 +519,26 @@ DmMessage _outgoingToBubble(OutgoingDm row) {
     replyToId: row.replyToId,
     // Keep the projected group bubble's own batch key well-formed.
     sendBatchId: row.sendBatchId,
+    // A rename is a message with no text that carries the group's new name,
+    // so the pending row names it too, or it would render as an empty bubble.
+    subject: _subjectOfRumorJson(row.rumorEventJson),
   );
+}
+
+/// The group name the queued rumor [rumorJson] carries, or null. Legacy rows
+/// store no rumor JSON, and carry no name.
+String? _subjectOfRumorJson(String rumorJson) {
+  final Object? rumor;
+  try {
+    rumor = jsonDecode(rumorJson);
+  } on FormatException {
+    return null;
+  }
+  if (rumor is! Map<String, dynamic>) return null;
+  final tags = rumor['tags'];
+  if (tags is! List) return null;
+  return dmSubjectOfTags([
+    for (final tag in tags)
+      if (tag is List) [for (final value in tag) '$value'],
+  ]);
 }

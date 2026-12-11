@@ -17784,6 +17784,34 @@ class AppLocalizationsBg extends AppLocalizations {
   String get inboxGroupMembers => 'Членове на групата';
 
   @override
+  String get inboxRenameGroup => 'Преименувай групата';
+
+  @override
+  String get inboxGroupNameLabel => 'Име на групата';
+
+  @override
+  String get inboxRenameGroupSave => 'Запази';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Групата не можа да се преименува. Опитай пак.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Ти преименува групата на „$name“';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender преименува групата на „$name“';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Групата е преименувана на „$name“';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Да напуснеш групата?';
 
   @override
