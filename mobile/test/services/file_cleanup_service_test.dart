@@ -1,10 +1,12 @@
 // ABOUTME: Tests for FileCleanupService file-existence guard behavior.
 // ABOUTME: Keeps cleanup from touching shared database state when no file exists.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model show AspectRatio;
@@ -17,6 +19,7 @@ import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockDraftsDao extends Mock implements DraftsDao {}
 
@@ -234,6 +237,61 @@ void main() {
       File writeFile(String name) =>
           File(p.join(tempDir.path, name))
             ..writeAsBytesSync(const [0, 1, 2, 3]);
+
+      group('reference check logging', () {
+        late File take;
+
+        setUp(() async {
+          await LogCaptureService().clearAllLogs();
+          take = writeFile('take.mp4');
+        });
+
+        tearDown(() => LogCaptureService().clearAllLogs());
+
+        List<LogEntry> slowCheckWarnings() => LogCaptureService()
+            .getRecentLogs(minLevel: LogLevel.warning)
+            .where((entry) => entry.message.contains('Reference check'))
+            .toList();
+
+        void runCheckTaking(Duration duration) {
+          fakeAsync((async) {
+            // Made inside the fake zone, so its completion runs on the fake
+            // microtask queue that flushMicrotasks drains.
+            final lookup = Completer<Set<String>>();
+            when(
+              () => clipsDao.referencedFilenames(any()),
+            ).thenAnswer((_) => lookup.future);
+            unawaited(
+              FileCleanupService.deleteFilesIfUnreferenced(
+                [take.path],
+                draftsDao: draftsDao,
+                clipsDao: clipsDao,
+              ),
+            );
+            async.elapse(duration);
+            lookup.complete({'take.mp4'});
+            async.flushMicrotasks();
+          });
+        }
+
+        test('warns when the check takes too long, with its size', () {
+          runCheckTaking(FileCleanupService.slowReferenceCheck);
+
+          expect(slowCheckWarnings(), hasLength(1));
+          expect(
+            slowCheckWarnings().single.message,
+            allOf(contains('1 file(s)'), contains('1 still referenced')),
+          );
+          expect(take.existsSync(), isTrue);
+        });
+
+        test('does not warn about a quick check', () {
+          runCheckTaking(const Duration(milliseconds: 10));
+
+          expect(slowCheckWarnings(), isEmpty);
+          expect(take.existsSync(), isTrue);
+        });
+      });
 
       test('checks a whole batch with one query per table', () async {
         final takes = [for (var i = 0; i < 3; i++) writeFile('take_$i.mp4')];

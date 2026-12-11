@@ -926,6 +926,12 @@ class ClipLibraryService {
       ownerPubkey: ownerPubkey,
     );
     if (expired.isEmpty) return 0;
+    Log.info(
+      '🧹 Purging ${expired.length} trashed clip(s) older than '
+      '${retention.inDays}d',
+      name: 'ClipLibraryService',
+      category: LogCategory.video,
+    );
 
     final documentsPath = await getDocumentsPath();
     final purgedClips = <DivineVideoClip>[];
@@ -995,6 +1001,12 @@ class ClipLibraryService {
       keepDraftIds: const {VideoEditorConstants.autoSaveId},
     );
     if (orphans.isEmpty) return 0;
+    Log.info(
+      '🧹 Removed ${orphans.length} clip row(s) of deleted drafts, deleting '
+      'their files',
+      name: 'ClipLibraryService',
+      category: LogCategory.video,
+    );
 
     final documentsPath = await getDocumentsPath();
     final clips = [
@@ -1008,7 +1020,7 @@ class ClipLibraryService {
     );
 
     Log.info(
-      '🧹 Removed ${orphans.length} clip row(s) of deleted drafts',
+      '🧹 Deleted the files of ${orphans.length} clip row(s) of deleted drafts',
       name: 'ClipLibraryService',
       category: LogCategory.video,
     );

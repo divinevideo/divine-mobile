@@ -4,6 +4,7 @@
 
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:path/path.dart' as p;
@@ -17,6 +18,10 @@ import 'package:unified_logger/unified_logger.dart';
 /// References are resolved for a whole batch at once, by the DAOs' set
 /// queries; asking per file pays for a scan of both tables each time.
 class FileCleanupService {
+  /// A reference check that takes this long is logged as a warning, so a
+  /// cleanup that holds up the database shows in a user's log.
+  static const slowReferenceCheck = Duration(milliseconds: 250);
+
   /// The subset of [filenames] that a clip or draft still references.
   ///
   /// One query per table however many files are asked about: each reads the
@@ -27,13 +32,44 @@ class FileCleanupService {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
   }) async {
+    final stopwatch = clock.stopwatch()..start();
     final referencedByClips = await clipsDao.referencedFilenames(filenames);
     final unresolved = filenames.difference(referencedByClips);
-    if (unresolved.isEmpty) return referencedByClips;
-    return {
-      ...referencedByClips,
-      ...await draftsDao.referencedDraftFilenames(unresolved),
-    };
+    final referenced = unresolved.isEmpty
+        ? referencedByClips
+        : {
+            ...referencedByClips,
+            ...await draftsDao.referencedDraftFilenames(unresolved),
+          };
+    _logReferenceCheck(
+      fileCount: filenames.length,
+      referencedCount: referenced.length,
+      elapsed: stopwatch.elapsed,
+    );
+    return referenced;
+  }
+
+  static void _logReferenceCheck({
+    required int fileCount,
+    required int referencedCount,
+    required Duration elapsed,
+  }) {
+    final summary =
+        'Reference check for $fileCount file(s) took '
+        '${elapsed.inMilliseconds} ms ($referencedCount still referenced)';
+    if (elapsed >= slowReferenceCheck) {
+      Log.warning(
+        '🐢 Slow $summary',
+        name: 'FileCleanupService',
+        category: LogCategory.video,
+      );
+    } else {
+      Log.debug(
+        '🔎 $summary',
+        name: 'FileCleanupService',
+        category: LogCategory.video,
+      );
+    }
   }
 
   /// Deletes every file in [filePaths] that exists and nothing references,
