@@ -10300,6 +10300,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectSubwoofer => 'Subwoofer';
 
   @override
+  String get videoEditorEffectHeartbeat => 'Hartslag';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override

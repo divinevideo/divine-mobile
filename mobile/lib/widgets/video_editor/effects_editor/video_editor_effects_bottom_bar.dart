@@ -24,6 +24,7 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
+import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/local_search.dart';
@@ -637,6 +638,21 @@ List<double> _windowSlantOf(double degrees) {
 /// is halfway out.
 const _shockwaveTileSeconds = 0.12;
 
+/// The uniforms of the heartbeat's tile, [type]: full strength, the picture
+/// pumped in and the vignette swollen as [HeartbeatPulse.tileSeconds] into a
+/// beat, at the default punch.
+@visibleForTesting
+List<double> heartbeatTileValues(EditorEffectType type) => [
+  1,
+  effectSettingDefaultOf<double>(
+        type,
+        EffectSettingKeys.punch,
+        fallback: 1,
+      ) *
+      HeartbeatPulse.pumpAt(HeartbeatPulse.tileSeconds),
+  HeartbeatPulse.swellAt(HeartbeatPulse.tileSeconds),
+];
+
 /// The shader the plasma, energy wave and smoke burst tiles draw with, the
 /// one the native `BlastVideoEffect` runs; its last value is the style.
 const _blastShader = 'shaders/blast.frag';
@@ -756,7 +772,8 @@ List<double> cctvTileValues(DateStampDefaults? dateStamp) {
 /// sensitivity, so a dim one shows it too; the police lights show the
 /// left light lit and the right one going dark;
 /// the shockwave shows its ring halfway out and the subwoofer its cone bulged
-/// out, right as they hit, the plasma and energy wave their core opened into
+/// out, right as they hit, the heartbeat its lub at its strongest (see
+/// [heartbeatTileValues]), the plasma and energy wave their core opened into
 /// a ring and the smoke burst its smoke halfway out; the particles' third value
 /// is the style the native `ParticlesVideoEffect` draws; watercolour and oil
 /// paint share one shader, told apart by their second value; the bass hits
@@ -1192,6 +1209,10 @@ ShaderTile? shaderTileOf(
   subwooferVideoEffectId => (
     asset: _bassHitShader,
     values: hitTileValues(type, seconds: 0, style: 1),
+  ),
+  heartbeatVideoEffectId => (
+    asset: 'shaders/heartbeat.frag',
+    values: heartbeatTileValues(type),
   ),
   plasmaVideoEffectId => (
     asset: _blastShader,
@@ -1797,6 +1818,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     speedLinesVideoEffectId => context.l10n.videoEditorEffectSpeedLines,
     shockwaveVideoEffectId => context.l10n.videoEditorEffectShockwave,
     subwooferVideoEffectId => context.l10n.videoEditorEffectSubwoofer,
+    heartbeatVideoEffectId => context.l10n.videoEditorEffectHeartbeat,
     plasmaVideoEffectId => context.l10n.videoEditorEffectPlasma,
     energyWaveVideoEffectId => context.l10n.videoEditorEffectEnergyWave,
     smokeBurstVideoEffectId => context.l10n.videoEditorEffectSmokeBurst,
