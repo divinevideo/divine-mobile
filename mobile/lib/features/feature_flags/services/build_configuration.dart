@@ -76,8 +76,7 @@ class BuildConfiguration {
         // else starts as a room.
         return const bool.fromEnvironment('FF_GROUP_MESSAGES');
       case FeatureFlag.bunnyPlayback:
-        // Enabled by default; server-side bunny_playback_rollout_percent
-        // controls the live cohort (0-100%) and acts as the instant kill switch.
+        // The server controls which lookups return Bunny sources.
         return const bool.fromEnvironment(
           'FF_BUNNY_PLAYBACK',
           defaultValue: true,

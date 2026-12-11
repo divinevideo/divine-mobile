@@ -199,8 +199,9 @@ sources without waiting for DNS.
 
 `bunnyPlayback` is an internal flag, enabled by default (override with
 `--dart-define=FF_BUNNY_PLAYBACK=false` or per device in Developer Mode).
-Server-side `bunny_playback_rollout_percent` (`0`–`100`) controls the live
-cohort and acts as the instant kill switch.
+
+Server-side `bunny_playback_rollout_percent` (`0`–`100`) controls which new lookups can return Bunny sources. At `0`, new server responses contain no Bunny paths. The lookup cache can reuse a prior result for 30 seconds, and existing players can continue using their current source.
+
 Android and iOS feeds query the canonical media service for each public parent;
 the server controls readiness, market and cohort selection. This includes exact
 original, 720p/480p MP4 and HLS master paths, without changing rendition order.
@@ -217,13 +218,9 @@ disk cache for every Bunny request. iOS HLS uses a direct AVURLAsset rather than
 the progressive download cache; native streaming-cache behavior still needs
 device validation.
 
-Turning the flag off rebuilds live and queued sources and ignores late selection
-responses. Disk prefetch is suspended while server selection is active. Uploads
-continue through the canonical upload flow, and signed post URLs remain canonical;
-a newly published video can select Bunny after server enrollment is verified.
-Server-side `bunny_playback_rollout_percent` (`0–100`) controls live rollout and
-acts as the kill-switch when the client flag is enabled.
-There is no visual change outside the developer flag entry.
+With the client flag on, eligible videos still perform selection before opening cached bytes, even at `0` rollout. Disk prefetch skips those videos. Turning the client flag off restores their normal cache and prefetch paths, rebuilds live and queued sources, and ignores late selection responses.
+
+Uploads continue through the canonical upload flow, and signed post URLs remain canonical. A newly published video can select Bunny after server enrollment is verified.
 
 ## Song catalog
 
