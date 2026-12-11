@@ -149,5 +149,51 @@ void main() {
         );
       });
     });
+
+    // A display name is whatever its owner chose, like the group name.
+    group("the sender's name", () {
+      String renamedBy(String senderName) => dmGroupRenameText(
+        l10n,
+        name: 'Pier crew',
+        isMine: false,
+        senderName: senderName,
+      );
+
+      test('cannot start a second line that reads as your own rename', () {
+        final forged = '${l10n.inboxGroupRenamedBy('Eve', 'Support')}\nYou';
+
+        final text = renamedBy(forged);
+
+        expect(text, isNot(contains('\n')));
+        expect(
+          text,
+          equals(
+            l10n.inboxGroupRenamedBy(
+              '${l10n.inboxGroupRenamedBy('Eve', 'Support')} You',
+              'Pier crew',
+            ),
+          ),
+        );
+      });
+
+      test('drops U+202E', () {
+        final text = renamedBy('Eve\u202E');
+
+        expect(text, isNot(contains('\u202E')));
+        expect(text, equals(l10n.inboxGroupRenamedBy('Eve', 'Pier crew')));
+      });
+
+      for (final (label, senderName) in const [
+        ('bidi controls', '\u202E\u2067\u200F'),
+        ('line breaks', '\r\n\u2028\u0085'),
+      ]) {
+        test('names no sender when it is only $label', () {
+          expect(
+            renamedBy(senderName),
+            equals(l10n.inboxGroupRenamed('Pier crew')),
+          );
+        });
+      }
+    });
   });
 }

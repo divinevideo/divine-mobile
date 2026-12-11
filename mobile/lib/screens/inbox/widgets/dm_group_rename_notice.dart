@@ -14,20 +14,21 @@ import 'package:text_sanitizer/text_sanitizer.dart';
 /// The sentence that says the group was renamed to [name].
 ///
 /// Names the viewer as "You" when [isMine], else [senderName]; without a
-/// sender name yet it says only that the group was renamed. [name] is shown
-/// as bounded plain text on one line, since any member's client sets it.
+/// sender name, or with one that is empty once cleaned, it says only that the
+/// group was renamed. [name] and [senderName] are shown as bounded plain text
+/// on one line: any member's client sets the name, and a display name is
+/// whatever its owner chose.
 String dmGroupRenameText(
   AppLocalizations l10n, {
   required String name,
   required bool isMine,
   String? senderName,
 }) {
-  final safeName = _plainGroupName(name);
+  final safeName = _plainOneLine(name);
   if (isMine) return l10n.inboxGroupRenamedByYou(safeName);
-  if (senderName == null || senderName.isEmpty) {
-    return l10n.inboxGroupRenamed(safeName);
-  }
-  return l10n.inboxGroupRenamedBy(senderName, safeName);
+  final safeSender = _plainOneLine(senderName ?? '').trim();
+  if (safeSender.isEmpty) return l10n.inboxGroupRenamed(safeName);
+  return l10n.inboxGroupRenamedBy(safeSender, safeName);
 }
 
 /// Every hard break Flutter's text layout honours, in runs.
@@ -43,9 +44,9 @@ final _bidiControls = RegExp(
   unicode: true,
 );
 
-/// [name] as one line that cannot pass for, or rearrange, the text around it.
-String _plainGroupName(String name) {
-  final bounded = sliceDmDisplayText(name, dmPreviewDisplayCodeUnits).text;
+/// [text] as one line that cannot pass for, or rearrange, the text around it.
+String _plainOneLine(String text) {
+  final bounded = sliceDmDisplayText(text, dmPreviewDisplayCodeUnits).text;
   // Unpaired surrogates crash the paragraph builder during layout.
   final wellFormed = StringUtils.sanitizeUtf16(bounded);
   // Controls go before the combining-mark cap: each one would let two more
