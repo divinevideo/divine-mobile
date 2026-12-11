@@ -409,7 +409,7 @@ void main() {
   });
 
   group('openVineImageCacheClearProvider', () {
-    test('clears the real image cache unless a test replaces it', () {
+    test('defaults to the production image cache clear callback', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
