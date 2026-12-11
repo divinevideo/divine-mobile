@@ -426,11 +426,21 @@ void main() {
       );
     });
 
-    test('does not let a hash-like 416 mask explicit HTTP 404', () {
+    test('does not let HTTP 416 mask an explicit HTTP 404', () {
+      expect(
+        classifyVideoError(
+          errorMessage: 'HTTP 404 Not Found (after HTTP 416)',
+          source: 'https://media.divine.video/$_hash/720p.mp4',
+        ),
+        equals(VideoErrorType.notFound),
+      );
+    });
+
+    test('does not read a 416 inside a hash as HTTP 416', () {
       expect(
         classifyVideoError(
           errorMessage:
-              'HTTP 404 Not Found: https://media.divine.video/a416b/720p.mp4',
+              'HTTP 410 Gone: https://media.divine.video/a416b/720p.mp4',
           source: 'https://media.divine.video/$_hash/720p.mp4',
         ),
         equals(VideoErrorType.notFound),
@@ -691,6 +701,37 @@ void main() {
           errorMessage: 'HTTP 404 Not Found (HTTP 416)',
         ),
         isTrue,
+      );
+    });
+
+    test('does not block a canonical HTTP 404 on a B2 ladder', () {
+      expect(
+        blocksCanaryFallback(
+          denyNotFound: false,
+          errorMessage: 'HTTP 404 Not Found',
+        ),
+        isFalse,
+      );
+    });
+
+    test('does not read a 416 inside a hash as HTTP 416', () {
+      expect(
+        blocksCanaryFallback(
+          denyNotFound: false,
+          errorCode: NativePlayerErrorCode.httpClientError,
+          errorMessage: 'http_client_error for /a416b/720p.mp4',
+        ),
+        isTrue,
+      );
+    });
+
+    test('ignores a 4xx-like number when the message has no HTTP context', () {
+      expect(
+        blocksCanaryFallback(
+          denyNotFound: false,
+          errorMessage: 'Decoder failed at frame 451',
+        ),
+        isFalse,
       );
     });
   });
