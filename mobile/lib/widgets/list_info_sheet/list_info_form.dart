@@ -13,6 +13,7 @@ import 'package:openvine/widgets/list_info_sheet/list_info_collaborators_row.dar
 import 'package:openvine/widgets/list_info_sheet/list_info_failure_message.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_recovery_pending_message.dart';
+import 'package:openvine/widgets/series/continuous_playback_switch_tile.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// The form inside the list info sheet.
@@ -101,6 +102,7 @@ class _ListInfoFormState extends State<ListInfoForm> {
                     const _RowDivider(),
                     const _VisibilityTile(),
                     const _RowDivider(),
+                    const _SeriesPlaybackRow(),
                   ],
                 ),
               ),
@@ -274,6 +276,45 @@ class _DescriptionField extends StatelessWidget {
       controller: controller,
       enabled: !isSaving,
       onChanged: context.read<CuratedListInfoCubit>().descriptionChanged,
+    );
+  }
+}
+
+/// A series' choice to play as one video, and nothing for any other list.
+class _SeriesPlaybackRow extends StatelessWidget {
+  const _SeriesPlaybackRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final isSeries = context.select(
+      (CuratedListInfoCubit cubit) => cubit.state.isSeries,
+    );
+    if (!isSeries) return const SizedBox.shrink();
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [_ContinuousPlaybackTile(), _RowDivider()],
+    );
+  }
+}
+
+class _ContinuousPlaybackTile extends StatelessWidget {
+  const _ContinuousPlaybackTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final continuous = context.select(
+      (CuratedListInfoCubit cubit) => cubit.state.playsContinuously,
+    );
+    final isSaving = context.select(
+      (CuratedListInfoCubit cubit) => !cubit.state.canEdit,
+    );
+    return ContinuousPlaybackSwitchTile(
+      value: continuous,
+      onChanged: isSaving
+          ? null
+          : (value) => context
+                .read<CuratedListInfoCubit>()
+                .continuousPlaybackChanged(continuous: value),
     );
   }
 }

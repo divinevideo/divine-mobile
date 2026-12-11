@@ -57,6 +57,9 @@ class CuratedListInfoState extends Equatable {
     this.collaboratorsEdited = false,
     this.collaboratorEditBaseline,
     this.lastAttemptWasSync = false,
+    this.isSeries = false,
+    this.playsContinuously = false,
+    this.continuousPlaybackEdited = false,
   });
 
   /// Where the save stands.
@@ -105,6 +108,17 @@ class CuratedListInfoState extends Equatable {
 
   /// Whether delivery refresh may settle the most recent failed attempt.
   final bool lastAttemptWasSync;
+
+  /// Whether the list is a series, which alone can play as one video.
+  final bool isSeries;
+
+  /// Whether the series plays as one video, its episodes running on into
+  /// each other.
+  final bool playsContinuously;
+
+  /// Whether the owner changed [playsContinuously] in this form, so saving
+  /// sends it rather than leaving the saved choice alone.
+  final bool continuousPlaybackEdited;
 
   /// Whether fields and permissions may be edited.
   bool get canEdit =>
@@ -162,6 +176,9 @@ class CuratedListInfoState extends Equatable {
     bool? collaboratorsEdited,
     List<String>? collaboratorEditBaseline,
     bool? lastAttemptWasSync,
+    bool? isSeries,
+    bool? playsContinuously,
+    bool? continuousPlaybackEdited,
   }) {
     return CuratedListInfoState(
       status: status ?? this.status,
@@ -185,6 +202,10 @@ class CuratedListInfoState extends Equatable {
           ? null
           : collaboratorEditBaseline ?? this.collaboratorEditBaseline,
       lastAttemptWasSync: lastAttemptWasSync ?? this.lastAttemptWasSync,
+      isSeries: isSeries ?? this.isSeries,
+      playsContinuously: playsContinuously ?? this.playsContinuously,
+      continuousPlaybackEdited:
+          continuousPlaybackEdited ?? this.continuousPlaybackEdited,
     );
   }
 
@@ -207,5 +228,8 @@ class CuratedListInfoState extends Equatable {
     collaboratorsEdited,
     collaboratorEditBaseline,
     lastAttemptWasSync,
+    isSeries,
+    playsContinuously,
+    continuousPlaybackEdited,
   ];
 }

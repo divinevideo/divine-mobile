@@ -11,6 +11,8 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/utils/continuous_series_playback.dart';
+import 'package:openvine/widgets/series/series_continuous_player.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
 import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 import 'package:rxdart/rxdart.dart';
@@ -82,6 +84,10 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
   FeedRepository? _liveRepository;
   final _playbackProgress = ValueNotifier<PlaybackProgress?>(null);
 
+  /// Whether this series could not play as one video, so it plays one
+  /// episode at a time instead.
+  bool _continuousUnavailable = false;
+
   bool get _hasSelectedVideo =>
       widget.activeIndex >= 0 && widget.activeIndex < widget.videos.length;
 
@@ -143,28 +149,52 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
     } else {
       final series = widget.series;
       final lastSeenAt = widget.lastSeenAt;
-      final player = PooledFullscreenVideoFeedScreen(
-        source: VideoListViewSource(widget.videos),
-        feedRepository: liveRepository ?? StaticFeedRepository(),
-        initialIndex: liveRepository == null
-            ? widget.activeIndex
-            : _initialIndex,
-        initialVideoId: liveRepository == null ? null : _initialVideoId,
-        contextTitle: widget.listName,
-        trafficSource: widget.trafficSource,
-        onBack: widget.onExit,
-        bottomBarBuilder: series == null || lastSeenAt == null
-            ? null
-            : (context, player) => SeriesEpisodeStrip(
-                series: series,
-                player: player,
-                onOpenSeries: widget.onExit,
-                follow: widget.seriesFollow,
-                isThumbnailWarned:
-                    widget.isThumbnailWarned ??
-                    (video) => video.warnLabels.isNotEmpty,
-              ),
-      );
+      final isThumbnailWarned =
+          widget.isThumbnailWarned ?? (video) => video.warnLabels.isNotEmpty;
+      final FullscreenFeedBottomBarBuilder? bottomBarBuilder =
+          series == null || lastSeenAt == null
+          ? null
+          : (context, player) => SeriesEpisodeStrip(
+              series: series,
+              player: player,
+              onOpenSeries: widget.onExit,
+              follow: widget.seriesFollow,
+              isThumbnailWarned: isThumbnailWarned,
+            );
+      final startIndex = liveRepository == null
+          ? widget.activeIndex
+          : _initialIndex;
+      final playsAsOneVideo =
+          series != null &&
+          series.playsContinuously &&
+          !_continuousUnavailable &&
+          startIndex >= 0 &&
+          startIndex < widget.videos.length &&
+          canPlaySeriesContinuously(
+            widget.videos,
+            isWarned: isThumbnailWarned,
+          );
+      final player = playsAsOneVideo
+          ? SeriesContinuousPlayer(
+              episodes: widget.videos,
+              startIndex: startIndex,
+              listName: widget.listName,
+              onExit: widget.onExit,
+              onUnavailable: () =>
+                  setState(() => _continuousUnavailable = true),
+              trafficSource: widget.trafficSource,
+              bottomBarBuilder: bottomBarBuilder,
+            )
+          : PooledFullscreenVideoFeedScreen(
+              source: VideoListViewSource(widget.videos),
+              feedRepository: liveRepository ?? StaticFeedRepository(),
+              initialIndex: startIndex,
+              initialVideoId: liveRepository == null ? null : _initialVideoId,
+              contextTitle: widget.listName,
+              trafficSource: widget.trafficSource,
+              onBack: widget.onExit,
+              bottomBarBuilder: bottomBarBuilder,
+            );
       content = series == null || lastSeenAt == null
           ? player
           : BlocProvider(

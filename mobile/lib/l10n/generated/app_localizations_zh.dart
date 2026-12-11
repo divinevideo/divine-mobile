@@ -2240,6 +2240,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoSeriesNameLabel => '系列名称';
 
   @override
+  String get videoSeriesContinuousLabel => '作为一个视频播放';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle => '各集无缝衔接，连续播放';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle => '一次播放一集，滑动查看下一集';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -2431,6 +2431,17 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoSeriesNameLabel => 'Име на поредицата';
 
   @override
+  String get videoSeriesContinuousLabel => 'Пускане като едно видео';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Епизодите преминават един в друг без пауза';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'По един епизод, плъзни за следващия';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

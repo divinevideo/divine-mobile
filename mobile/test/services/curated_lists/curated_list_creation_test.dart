@@ -198,9 +198,80 @@ void main() {
         expect(event.pubkey, equals(_owner));
         final published = CuratedListConverter.fromEvent(event)!;
         expect(published.isSeries, isTrue);
+        expect(published.playsContinuously, isFalse);
         expect(published.name, equals('Road trip'));
         expect(published.id, equals((result as SeriesCreated).series.id));
       });
+
+      test('publishes and keeps the choice to play as one video', () async {
+        answerPublishes(acceptedOutcome);
+        final service = await buildService();
+
+        final result = await service.createSeries('Song', continuous: true);
+
+        expect((result as SeriesCreated).series.playsContinuously, isTrue);
+        expect(
+          sent.single.tags,
+          containsAll([
+            ['series', 'true'],
+            ['playback', 'continuous'],
+          ]),
+        );
+        final published = CuratedListConverter.fromEvent(sent.single)!;
+        expect(published.playsContinuously, isTrue);
+      });
+
+      test(
+        'switches a series between one video and one episode at a time',
+        () async {
+          answerPublishes(acceptedOutcome);
+          final service = await buildService();
+          final created = await service.createSeries('Song');
+          final series = (created as SeriesCreated).series;
+
+          expect(
+            await service.updateList(
+              listId: series.authorScopedId,
+              continuousPlayback: true,
+            ),
+            isTrue,
+          );
+
+          expect(service.getListById(series.id)!.playsContinuously, isTrue);
+          final switchedOn = CuratedListConverter.fromEvent(sent.last)!;
+          expect(switchedOn.isSeries, isTrue);
+          expect(switchedOn.playsContinuously, isTrue);
+
+          await service.updateList(
+            listId: series.authorScopedId,
+            continuousPlayback: false,
+          );
+
+          expect(service.getListById(series.id)!.playsContinuously, isFalse);
+          expect(sent.last.tags, isNot(contains(['playback', 'continuous'])));
+        },
+      );
+
+      test(
+        'keeps a list that is not a series out of one-video playback',
+        () async {
+          answerPublishes(acceptedOutcome);
+          final service = await buildService();
+          final list = (await service.createList(name: 'Favorites'))!;
+
+          await service.updateList(
+            listId: list.authorScopedId,
+            continuousPlayback: true,
+          );
+
+          final updated = service.getListById(list.id)!;
+          expect(updated.playsContinuously, isFalse);
+          expect(
+            updated.preservedTags,
+            isNot(contains(['playback', 'continuous'])),
+          );
+        },
+      );
 
       test('publishes and keeps the description it is given', () async {
         answerPublishes(acceptedOutcome);

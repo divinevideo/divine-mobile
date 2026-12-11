@@ -478,6 +478,30 @@ void main() {
         );
       });
 
+      testWidgets('posts into a new series set to play as one video', (
+        tester,
+      ) async {
+        final container = await pumpField(tester);
+        await openSheet(tester);
+        await openForm(tester);
+        expect(
+          find.text(l10n.videoSeriesContinuousOffSubtitle),
+          findsOneWidget,
+        );
+
+        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Song');
+        await tester.tap(find.text(l10n.videoSeriesContinuousLabel));
+        await tester.pump();
+        expect(find.text(l10n.videoSeriesContinuousOnSubtitle), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(
+          seriesOf(container),
+          const NewVideoSeries(name: 'Song', continuous: true),
+        );
+      });
+
       testWidgets('creates nothing until the post goes out', (tester) async {
         await pumpField(tester);
         await openSheet(tester);

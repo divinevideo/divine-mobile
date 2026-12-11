@@ -2458,6 +2458,17 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoSeriesNameLabel => 'Numele seriei';
 
   @override
+  String get videoSeriesContinuousLabel => 'Redă ca un singur videoclip';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Episoadele curg unul în altul, fără pauză';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Câte un episod, glisează pentru următorul';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

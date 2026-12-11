@@ -2465,6 +2465,17 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoSeriesNameLabel => 'Nazwa serii';
 
   @override
+  String get videoSeriesContinuousLabel => 'Odtwarzaj jako jeden film';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Odcinki płynnie przechodzą jeden w drugi';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Jeden odcinek naraz, przesuń, by obejrzeć następny';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

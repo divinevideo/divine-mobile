@@ -1,13 +1,15 @@
-// ABOUTME: The New series page of the series sheet: a name, which is required,
-// ABOUTME: and a description. Nothing is created until the post goes out.
+// ABOUTME: The New series page of the series sheet: a required name, a
+// ABOUTME: description, and one-video playback. Nothing is created until posting.
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_series_picker/new_video_series_form_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
+import 'package:openvine/widgets/series/continuous_playback_switch_tile.dart';
 
-/// The New series form: the series name and an optional description.
+/// The New series form: the series name, an optional description, and
+/// whether the series plays as one video.
 ///
 /// Starts from what [NewVideoSeriesFormCubit] holds, so leaving the page and
 /// coming back keeps what was typed.
@@ -55,7 +57,26 @@ class _NewVideoSeriesFormState extends State<NewVideoSeriesForm> {
           controller: _description,
           onChanged: form.descriptionChanged,
         ),
+        const SizedBox(height: 8),
+        const _ContinuousPlaybackTile(),
       ],
+    );
+  }
+}
+
+class _ContinuousPlaybackTile extends StatelessWidget {
+  const _ContinuousPlaybackTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final continuous = context.select(
+      (NewVideoSeriesFormCubit form) => form.state.continuous,
+    );
+    return ContinuousPlaybackSwitchTile(
+      value: continuous,
+      onChanged: (value) => context
+          .read<NewVideoSeriesFormCubit>()
+          .continuousChanged(continuous: value),
     );
   }
 }

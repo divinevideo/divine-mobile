@@ -38,6 +38,7 @@ class DivineVideoMetricsTracker extends ConsumerStatefulWidget {
     this.sourceDetail,
     this.fromMessage = false,
     this.loopCounts,
+    this.clipIndex,
     @visibleForTesting DateTime Function()? clock,
     super.key,
   }) : _clock = clock ?? DateTime.now;
@@ -72,6 +73,14 @@ class DivineVideoMetricsTracker extends ConsumerStatefulWidget {
 
   /// Shared with the overlay; omitted by hosts without a public loop count.
   final VideoLoopsCubit? loopCounts;
+
+  /// The clip [video] is in a [controller] that plays several videos one
+  /// after another, or null when the controller plays [video] alone.
+  ///
+  /// Given one, only that clip's playback counts, measured from the clip's
+  /// own start and length: the player moving on to the next clip ends the
+  /// session's playing as a pause would, and never as a loop.
+  final int? clipIndex;
   final DateTime Function() _clock;
 
   @override
@@ -263,12 +272,24 @@ class _DivineVideoMetricsTrackerState
     );
   }
 
-  void _handleState(DivineVideoPlayerState state) {
+  void _handleState(DivineVideoPlayerState playerState) {
     if (!_isTracking) return;
 
+    final clipIndex = widget.clipIndex;
+    // Another clip playing is this video paused.
+    final state =
+        clipIndex != null &&
+            playerState.currentClipIndex != clipIndex &&
+            playerState.isPlaying
+        ? playerState.copyWith(status: PlaybackStatus.paused)
+        : playerState;
     final now = widget._clock();
-    final position = state.position;
-    final duration = state.duration;
+    final position = clipIndex == null
+        ? state.position
+        : state.clipPosition ?? state.position;
+    final duration = clipIndex == null
+        ? state.duration
+        : state.clipDuration ?? Duration.zero;
     if (duration > Duration.zero) _lastKnownDuration = duration;
 
     if (state.isPlaying && !_isPlaying) {
@@ -420,7 +441,10 @@ class _DivineVideoMetricsTrackerState
     Duration? totalDuration = _lastKnownDuration;
     if (totalDuration == null) {
       try {
-        totalDuration = widget.controller?.state.duration;
+        final state = widget.controller?.state;
+        totalDuration = widget.clipIndex == null
+            ? state?.duration
+            : state?.clipDuration;
       } catch (_) {
         totalDuration = null;
       }
