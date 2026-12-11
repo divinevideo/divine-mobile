@@ -313,6 +313,38 @@ void main() {
         expect(_ids(cubit.state), ['a']);
       });
 
+      test(
+        'a failed refresh also drops a next page asked for during it',
+        () async {
+          var loads = 0;
+          final refresh = StreamController<SeriesDiscoveryPage>();
+          final more = StreamController<SeriesDiscoveryPage>();
+          answerFirstPage(
+            () => loads++ == 0
+                ? Stream.value(_page([_series('a')], nextCursor: 'c1'))
+                : refresh.stream,
+          );
+          answerPage('c1', () => more.stream);
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+          await cubit.load();
+
+          final refreshing = cubit.load();
+          final paging = cubit.loadMore();
+          refresh.addError(Exception('offline'));
+          await refresh.close();
+          await refreshing;
+          expect(cubit.state.isLoadingMore, isFalse);
+
+          more.add(_page([_series('b')], nextCursor: 'c2'));
+          await more.close();
+          await paging;
+
+          expect(_ids(cubit.state), ['a']);
+          expect(cubit.state.nextCursor, 'c1');
+        },
+      );
+
       test('a next page that fails after a refresh replaced it is '
           'ignored', () async {
         var loads = 0;

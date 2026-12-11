@@ -78,7 +78,9 @@ class SeriesDiscoveryCubit extends Cubit<SeriesDiscoveryState>
       if (!arrived && state.pages.isEmpty) {
         emit(state.copyWith(status: SeriesDiscoveryStatus.failure));
       } else if (!arrived && state.isLoadingMore) {
-        // The next page asked for before this refresh was dropped with it.
+        // Drop the next page on its way, asked for before or during this
+        // refresh, so that one asked for again is the only one.
+        _generation++;
         emit(state.copyWith(isLoadingMore: false));
       }
     }
