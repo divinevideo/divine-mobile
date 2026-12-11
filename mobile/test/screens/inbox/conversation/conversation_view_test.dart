@@ -2801,6 +2801,37 @@ void main() {
           );
         });
 
+        // A rename is a message to every member, so it would undo the block
+        // just as a reply would.
+        testWidgets('offers no Rename group when every member is blocked', (
+          tester,
+        ) async {
+          when(() => mockBlocklist.isBlocked(otherPubkey)).thenReturn(true);
+          when(() => mockBlocklist.isBlocked(bob)).thenReturn(true);
+          when(() => mockBlocklist.shouldFilterFromDms(any())).thenReturn(true);
+
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: const [otherPubkey, bob],
+              state: const ConversationState(
+                status: ConversationStatus.loaded,
+              ),
+              extraOverrides: memberOverrides(bob, name: 'Bob'),
+            ),
+          );
+          await tester.pump();
+          expect(find.byType(MessageInputBar), findsNothing);
+
+          await tester.tap(
+            find.bySemanticsLabel(l10n.inboxConversationOptionsLabel),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(GroupOptionsSheet), findsOneWidget);
+          expect(find.text(l10n.inboxGroupMembers), findsOneWidget);
+          expect(find.text(l10n.inboxRenameGroup), findsNothing);
+        });
+
         // A group with every member blocked reads like a blocked one-to-one:
         // the thread is read-only, so nothing collapses (#7025).
         testWidgets('shows messages in full when every member is blocked', (

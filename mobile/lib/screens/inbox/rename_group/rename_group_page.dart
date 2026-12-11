@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_participants_cubit.dart';
+import 'package:openvine/blocs/dm/dm_thread_writability.dart';
 import 'package:openvine/blocs/dm/rename_group/rename_group_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -23,7 +24,8 @@ import 'package:unified_logger/unified_logger.dart';
 ///
 /// Resolves the members through [ConversationParticipantsCubit], as the
 /// conversation does, so a link and a protected minor get the same answer
-/// here as in the thread.
+/// here as in the thread. A rename is a message to every member, so it is
+/// saved only where the thread could be written to.
 class RenameGroupPage extends ConsumerWidget {
   const RenameGroupPage({
     required this.conversationId,
@@ -60,6 +62,9 @@ class RenameGroupPage extends ConsumerWidget {
     );
     final isDmRestricted = ref.watch(isDmRestrictedProvider);
     final officialAccounts = ref.watch(officialAccountsServiceProvider);
+    // Rebuilds on a block or unblock, so Save follows it as the thread does.
+    ref.watch(blocklistVersionProvider);
+    final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
 
     return MultiBlocProvider(
       providers: [
@@ -106,7 +111,7 @@ class RenameGroupPage extends ConsumerWidget {
           },
         ),
       ],
-      child: const RenameGroupView(),
+      child: RenameGroupView(isBlockedByUs: blocklistRepository.isBlocked),
     );
   }
 }
@@ -114,7 +119,11 @@ class RenameGroupPage extends ConsumerWidget {
 /// The name field and Save, read from [RenameGroupCubit].
 class RenameGroupView extends StatelessWidget {
   @visibleForTesting
-  const RenameGroupView({super.key});
+  const RenameGroupView({required this.isBlockedByUs, super.key});
+
+  /// Whether the viewer blocked a member. A group with every member blocked
+  /// is read-only, here as in its thread (#7025, #10150).
+  final bool Function(String pubkey) isBlockedByUs;
 
   @override
   Widget build(BuildContext context) {
@@ -122,6 +131,13 @@ class RenameGroupView extends StatelessWidget {
     if (participants.status == ConversationParticipantsStatus.denied) {
       return const DeniedConversationRedirect();
     }
+    final canRename =
+        participants.status == ConversationParticipantsStatus.ready &&
+        resolveDmThreadWritability(
+              participantPubkeys: participants.participantPubkeys,
+              isBlockedByUs: isBlockedByUs,
+            ) ==
+            DmThreadWritability.writable;
     final isLoading = context.select(
       (RenameGroupCubit cubit) =>
           cubit.state.status == RenameGroupStatus.loading,
@@ -168,7 +184,7 @@ class RenameGroupView extends StatelessWidget {
             child: SizedBox.expand(
               child: isLoading
                   ? const Center(child: DivineCircularProgressIndicator())
-                  : const _RenameForm(),
+                  : _RenameForm(canRename: canRename),
             ),
           ),
         ),
@@ -183,7 +199,10 @@ class RenameGroupView extends StatelessWidget {
 }
 
 class _RenameForm extends StatefulWidget {
-  const _RenameForm();
+  const _RenameForm({required this.canRename});
+
+  /// Whether the members are known and the group can be written to.
+  final bool canRename;
 
   @override
   State<_RenameForm> createState() => _RenameFormState();
@@ -202,8 +221,9 @@ class _RenameFormState extends State<_RenameForm> {
   }
 
   void _save() {
+    // Done on the keyboard gets here even while Save is off.
+    if (!widget.canRename) return;
     final participants = context.read<ConversationParticipantsCubit>().state;
-    if (participants.status != ConversationParticipantsStatus.ready) return;
     runDetached(
       context.read<RenameGroupCubit>().save(participants.participantPubkeys),
       'rename group',
@@ -220,10 +240,6 @@ class _RenameFormState extends State<_RenameForm> {
     );
     final canSave = context.select(
       (RenameGroupCubit cubit) => cubit.state.canSave,
-    );
-    final membersReady = context.select(
-      (ConversationParticipantsCubit cubit) =>
-          cubit.state.status == ConversationParticipantsStatus.ready,
     );
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -249,7 +265,7 @@ class _RenameFormState extends State<_RenameForm> {
             label: context.l10n.inboxRenameGroupSave,
             expanded: true,
             isLoading: isSaving,
-            onPressed: canSave && membersReady ? _save : null,
+            onPressed: canSave && widget.canRename ? _save : null,
           ),
         ],
       ),

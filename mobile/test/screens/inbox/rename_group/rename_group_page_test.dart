@@ -2,6 +2,7 @@
 // ABOUTME: a saved, failed or denied rename does, from mocked cubits.
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,6 +12,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_participants_cubit.dart';
 import 'package:openvine/blocs/dm/rename_group/rename_group_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/inbox/rename_group/rename_group_page.dart';
 
@@ -23,6 +26,11 @@ class _MockParticipantsCubit extends MockCubit<ConversationParticipantsState>
 
 class _MockRenameGroupCubit extends MockCubit<RenameGroupState>
     implements RenameGroupCubit {}
+
+class _MockDmRepository extends Mock implements DmRepository {}
+
+class _MockContentBlocklistRepository extends Mock
+    implements ContentBlocklistRepository {}
 
 const _conversationId =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
@@ -74,7 +82,7 @@ void main() {
             ),
             BlocProvider<RenameGroupCubit>.value(value: renameCubit),
           ],
-          child: const RenameGroupView(),
+          child: RenameGroupView(isBlockedByUs: (_) => false),
         ),
       ),
     );
@@ -260,6 +268,106 @@ void main() {
         verify(
           () => goRouter.go(ConversationPage.pathForId(_conversationId)),
         ).called(1);
+      });
+    });
+  });
+
+  // The real page, so the blocklist it reads is the one Save obeys. A rename
+  // is a message to every member, so it is allowed only where the thread
+  // itself can be written (#7025, #10150).
+  group(RenameGroupPage, () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    group('Save', () {
+      late _MockDmRepository dmRepository;
+      late _MockContentBlocklistRepository blocklist;
+
+      setUp(() {
+        dmRepository = _MockDmRepository();
+        blocklist = _MockContentBlocklistRepository();
+        when(() => blocklist.isBlocked(any())).thenReturn(false);
+      });
+
+      Widget buildPage({List<String>? participantPubkeys}) => testMaterialApp(
+        home: RenameGroupPage(
+          conversationId: _conversationId,
+          participantPubkeys: participantPubkeys ?? [_alice, _bob],
+          currentName: 'Pier crew',
+        ),
+        additionalOverrides: [
+          dmRepositoryProvider.overrideWithValue(dmRepository),
+          isDmRestrictedProvider.overrideWithValue(false),
+          contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
+        ],
+      );
+
+      Future<void> typeNewName(
+        WidgetTester tester, {
+        List<String>? participantPubkeys,
+      }) async {
+        await tester.pumpWidget(
+          buildPage(participantPubkeys: participantPubkeys),
+        );
+        await tester.enterText(find.byType(EditableText), 'Night swim');
+        await tester.pump();
+      }
+
+      VoidCallback? onSave(WidgetTester tester) => tester
+          .widget<DivineButton>(
+            find.widgetWithText(DivineButton, l10n.inboxRenameGroupSave),
+          )
+          .onPressed;
+
+      testWidgets('works once a new name is typed', (tester) async {
+        await typeNewName(tester);
+
+        expect(onSave(tester), isNotNull);
+      });
+
+      testWidgets('stays on when only some members are blocked', (
+        tester,
+      ) async {
+        when(() => blocklist.isBlocked(_bob)).thenReturn(true);
+        await typeNewName(tester);
+
+        expect(onSave(tester), isNotNull);
+      });
+
+      testWidgets('is off in a group whose every member is blocked', (
+        tester,
+      ) async {
+        when(() => blocklist.isBlocked(_alice)).thenReturn(true);
+        when(() => blocklist.isBlocked(_bob)).thenReturn(true);
+        await typeNewName(tester);
+
+        expect(onSave(tester), isNull);
+      });
+
+      testWidgets('Done on the keyboard sends nothing to a group whose every '
+          'member is blocked', (tester) async {
+        when(() => blocklist.isBlocked(_alice)).thenReturn(true);
+        when(() => blocklist.isBlocked(_bob)).thenReturn(true);
+        await typeNewName(tester);
+
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+
+        verifyNever(
+          () => dmRepository.renameGroup(
+            recipientPubkeys: any(named: 'recipientPubkeys'),
+            subject: any(named: 'subject'),
+            backgroundDelivery: any(named: 'backgroundDelivery'),
+          ),
+        );
+      });
+
+      testWidgets('is off when no member could be resolved', (tester) async {
+        when(
+          () => dmRepository.getConversation(_conversationId),
+        ).thenAnswer((_) async => null);
+        await typeNewName(tester, participantPubkeys: const []);
+
+        expect(onSave(tester), isNull);
       });
     });
   });
