@@ -134,6 +134,16 @@ void main() {
         expect(editing('a' * maxDmGroupSubjectLength).canSave, isTrue);
       });
 
+      test('counts grapheme clusters like the text field', () {
+        // 50 emoji are 100 UTF-16 code units, but 50 grapheme clusters.
+        expect(editing('🎉' * 50).canSave, isTrue);
+        expect(editing('🎉' * maxDmGroupSubjectLength).canSave, isTrue);
+        expect(
+          editing('🎉' * (maxDmGroupSubjectLength + 1)).canSave,
+          isFalse,
+        );
+      });
+
       test('refuses while loading or saving, and retries after a failure', () {
         expect(
           editing(

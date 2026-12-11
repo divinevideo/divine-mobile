@@ -2360,12 +2360,35 @@ class _MessageList extends StatelessWidget {
         // line; one with text keeps its bubble, under the line.
         final renamedTo = renames[message.id];
         if (renamedTo != null && message.content.trim().isEmpty) {
-          return keyedRow(
-            (_) => DmGroupRenameNotice(
-              name: renamedTo,
-              senderPubkey: message.senderPubkey,
-              isMine: isSent,
-            ),
+          if (!isSent) {
+            return keyedRow(
+              (_) => DmGroupRenameNotice(
+                name: renamedTo,
+                senderPubkey: message.senderPubkey,
+                isMine: false,
+              ),
+            );
+          }
+          return KeyedSubtree(
+            key: messageKey,
+            child:
+                BlocSelector<
+                  ConversationBloc,
+                  ConversationState,
+                  DmDeliveryStatus
+                >(
+                  selector: (state) => state.statusFor(message.id),
+                  builder: (context, status) => DmGroupRenameNotice(
+                    name: renamedTo,
+                    senderPubkey: message.senderPubkey,
+                    isMine: true,
+                    deliveryStatus: status,
+                    onTap:
+                        sendRecoveryEnabled && status == DmDeliveryStatus.failed
+                        ? () => _onFailedMessageTap(context, message)
+                        : null,
+                  ),
+                ),
           );
         }
         Widget underRenameLine(Widget bubble) => renamedTo == null

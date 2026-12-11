@@ -459,13 +459,34 @@ class ConversationState extends Equatable {
   /// when none of them carries one.
   ///
   /// NIP-17 names a room with its newest `subject`, so a rename shows in the
-  /// thread's title as soon as it is sent or received.
+  /// thread's title as soon as it is sent or received. Unpersisted renames
+  /// that have terminally failed or been withheld do not retitle the thread,
+  /// and ties on `createdAt` go to the larger id to match
+  /// `DirectMessagesDao.newestSubject`.
   String? get newestSubject {
+    final persistedIds = {for (final m in messages) m.id};
+    DmMessage? best;
+    String? bestSubject;
     for (final message in displayedMessages) {
       final subject = message.subject?.trim();
-      if (subject != null && subject.isNotEmpty) return subject;
+      if (subject == null || subject.isEmpty) continue;
+      if (!persistedIds.contains(message.id)) {
+        final delivery = statusFor(message.id);
+        if (delivery == DmDeliveryStatus.failed ||
+            delivery == DmDeliveryStatus.blocked ||
+            delivery == DmDeliveryStatus.notSent) {
+          continue;
+        }
+      }
+      if (best == null ||
+          message.createdAt > best.createdAt ||
+          (message.createdAt == best.createdAt &&
+              message.id.compareTo(best.id) > 0)) {
+        best = message;
+        bestSubject = subject;
+      }
     }
-    return null;
+    return bestSubject;
   }
 
   ConversationState copyWith({

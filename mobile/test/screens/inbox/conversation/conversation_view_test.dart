@@ -779,6 +779,114 @@ void main() {
 
         expect(find.byType(DmGroupRenameNotice), findsNothing);
       });
+
+      testWidgets(
+        'marks a failed own rename, keeps the old title, and opens retry/delete on tap',
+        (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final rumorId = 'f' * 64;
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: groupPeers,
+              subject: 'Old name',
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                pendingOutgoing: [
+                  OutgoingDm(
+                    id: 'q-failed-rename',
+                    conversationId: _conversationId,
+                    recipientPubkey: otherPubkey,
+                    content: '',
+                    createdAt: 1700000060,
+                    rumorEventJson:
+                        '{"id":"$rumorId","tags":[["subject","Pier crew"]]}',
+                    recipientWrapStatus: OutgoingWrapStatus.failed,
+                    selfWrapStatus: OutgoingWrapStatus.failed,
+                    queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                      1700000060 * 1000,
+                    ),
+                    ownerPubkey: currentPubkey,
+                    sendBatchId: 'batch-rename-fail',
+                  ),
+                ],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(
+            find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.dmStatusFailed), findsOneWidget);
+          expect(find.text('Old name'), findsOneWidget);
+
+          await tester.tap(find.byType(DmGroupRenameNotice));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.dmSendFailedMessage), findsOneWidget);
+          expect(find.text(l10n.dmMessageActionRetrySend), findsOneWidget);
+          expect(find.text(l10n.dmMessageActionCancelSend), findsOneWidget);
+        },
+      );
+
+      testWidgets('marks a rename that did not reach every member', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final msg = message(
+          id: 'a',
+          sender: currentPubkey,
+          createdAt: 1700000060,
+          subject: 'Pier crew',
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            subject: 'Old name',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: msg.id,
+                  conversationId: msg.conversationId,
+                  senderPubkey: msg.senderPubkey,
+                  content: msg.content,
+                  createdAt: msg.createdAt,
+                  giftWrapId: msg.giftWrapId,
+                  subject: msg.subject,
+                  sendBatchId: 'batch-partial',
+                ),
+              ],
+              pendingOutgoing: [
+                OutgoingDm(
+                  id: 'q-stopped',
+                  conversationId: _conversationId,
+                  recipientPubkey: secondPeer,
+                  content: '',
+                  createdAt: 1700000060,
+                  rumorEventJson:
+                      '{"id":"${'e' * 64}","tags":[["subject","Pier crew"]]}',
+                  recipientWrapStatus: OutgoingWrapStatus.cancelled,
+                  selfWrapStatus: OutgoingWrapStatus.sent,
+                  queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                    1700000060 * 1000,
+                  ),
+                  ownerPubkey: currentPubkey,
+                  sendBatchId: 'batch-partial',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.dmStatusNotSentToEveryone), findsOneWidget);
+      });
     });
 
     // A note to yourself carries drafts between your own devices, so an own

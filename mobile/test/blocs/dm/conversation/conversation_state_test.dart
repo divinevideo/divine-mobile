@@ -1097,5 +1097,71 @@ void main() {
         },
       );
     });
+
+    group('newestSubject', () {
+      String renameRumorJson(String id, String subject) => jsonEncode({
+        'id': id,
+        'tags': [
+          ['subject', subject],
+        ],
+      });
+
+      test('ignores an unpersisted failed rename and keeps the prior name', () {
+        final state = ConversationState(
+          messages: [
+            _message(
+              id: 'persisted-old',
+              content: '',
+              subject: 'Old name',
+            ),
+          ],
+          pendingOutgoing: [
+            _outgoingDm(
+              id: 'q-fail',
+              content: '',
+              createdAtSec: 1700000060,
+              recipientWrap: OutgoingWrapStatus.failed,
+              sendBatchId: 'batch-fail',
+              rumorEventJson: renameRumorJson('rumor-fail', 'Failed name'),
+            ),
+          ],
+        );
+
+        expect(state.newestSubject, equals('Old name'));
+      });
+
+      test(
+        'breaks a createdAt tie by the larger id even with pending rows',
+        () {
+          final state = ConversationState(
+            messages: [
+              _message(
+                id: 'aaa',
+                content: '',
+                createdAtSec: 1700000060,
+                subject: 'From aaa',
+              ),
+              _message(
+                id: 'bbb',
+                content: '',
+                createdAtSec: 1700000060,
+                subject: 'From bbb',
+              ),
+            ],
+            pendingOutgoing: [
+              _outgoingDm(
+                id: 'q-other',
+                content: 'in flight',
+                createdAtSec: 1700000050,
+                rumorId: 'rumor-other',
+                sendBatchId: 'batch-other',
+              ),
+            ],
+          );
+
+          expect(state.newestSubject, equals('From bbb'));
+        },
+      );
+    });
   });
 }

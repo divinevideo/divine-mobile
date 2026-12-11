@@ -11401,7 +11401,7 @@ class DmRepository {
     if (name.isEmpty) {
       throw ArgumentError.value(subject, 'subject', 'must not be blank');
     }
-    if (name.length > maxDmGroupSubjectLength) {
+    if (dmGroupSubjectLength(name) > maxDmGroupSubjectLength) {
       throw ArgumentError.value(
         subject,
         'subject',

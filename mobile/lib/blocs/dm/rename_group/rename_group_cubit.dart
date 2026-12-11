@@ -48,7 +48,7 @@ class RenameGroupState extends Equatable {
     return (status == RenameGroupStatus.editing ||
             status == RenameGroupStatus.failed) &&
         trimmed.isNotEmpty &&
-        trimmed.length <= maxDmGroupSubjectLength &&
+        dmGroupSubjectLength(trimmed) <= maxDmGroupSubjectLength &&
         trimmed != currentName.trim();
   }
 

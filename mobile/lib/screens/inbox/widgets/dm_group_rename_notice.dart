@@ -4,6 +4,7 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_name_builder.dart';
 import 'package:openvine/utils/string_utils.dart';
@@ -34,6 +35,8 @@ class DmGroupRenameNotice extends ConsumerWidget {
     required this.name,
     required this.senderPubkey,
     required this.isMine,
+    this.deliveryStatus = DmDeliveryStatus.delivered,
+    this.onTap,
     super.key,
   });
 
@@ -46,27 +49,85 @@ class DmGroupRenameNotice extends ConsumerWidget {
   /// Whether the viewer renamed it.
   final bool isMine;
 
+  /// Delivery state for the viewer's own rename. Received notices ignore it.
+  final DmDeliveryStatus deliveryStatus;
+
+  /// Called when tapping a failed own rename to retry or remove it.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final senderName = isMine
         ? null
         : watchDmPeerName(context, ref, senderPubkey).name;
-    return Padding(
+    final statusLabel = isMine ? _statusLabel(context.l10n) : null;
+    final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-      child: Text(
-        dmGroupRenameText(
-          context.l10n,
-          name: name,
-          isMine: isMine,
-          senderName: senderName,
-        ),
-        textAlign: TextAlign.center,
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-        style: VineTheme.bodySmallFont(
-          color: context.vineColors.onSurfaceVariant,
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            dmGroupRenameText(
+              context.l10n,
+              name: name,
+              isMine: isMine,
+              senderName: senderName,
+            ),
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: VineTheme.bodySmallFont(
+              color: context.vineColors.onSurfaceVariant,
+            ),
+          ),
+          if (statusLabel != null) ...[
+            const SizedBox(height: 4),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                ExcludeSemantics(
+                  child: DivineIcon(
+                    icon: DivineIconName.warningCircle,
+                    size: 14,
+                    color: context.vineColors.onErrorContainer,
+                  ),
+                ),
+                Flexible(
+                  child: Text(
+                    statusLabel,
+                    textAlign: TextAlign.center,
+                    textWidthBasis: TextWidthBasis.longestLine,
+                    style: VineTheme.labelSmallFont(
+                      color: context.vineColors.onErrorContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return content;
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: content,
       ),
     );
   }
+
+  String? _statusLabel(AppLocalizations l10n) => switch (deliveryStatus) {
+    DmDeliveryStatus.failed => l10n.dmStatusFailed,
+    DmDeliveryStatus.blocked => l10n.dmSendBlockedRetiredMessage,
+    DmDeliveryStatus.notSentToEveryone => l10n.dmStatusNotSentToEveryone,
+    DmDeliveryStatus.notSent => l10n.dmStatusNotSent,
+    DmDeliveryStatus.pending ||
+    DmDeliveryStatus.delivered ||
+    DmDeliveryStatus.deliveredSelfFailed => null,
+  };
 }

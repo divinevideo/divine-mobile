@@ -331,6 +331,29 @@ void main() {
         expect(results.every((result) => result.success), isTrue);
         expect(await roomName(), equals(name));
       });
+
+      test('counts grapheme clusters, not UTF-16 code units', () async {
+        // Each emoji is 2 UTF-16 code units, so 50 emoji exceed 80 code units
+        // while staying well under the 80-grapheme-cluster limit.
+        final emojiName = '🎉' * 50;
+        expect(emojiName.length, greaterThan(maxDmGroupSubjectLength));
+
+        final results = await repository.renameGroup(
+          recipientPubkeys: [_alice, _bob],
+          subject: emojiName,
+        );
+
+        expect(results.every((result) => result.success), isTrue);
+        expect(await roomName(), equals(emojiName));
+
+        expect(
+          () => repository.renameGroup(
+            recipientPubkeys: [_alice, _bob],
+            subject: '🎉' * (maxDmGroupSubjectLength + 1),
+          ),
+          throwsArgumentError,
+        );
+      });
     });
 
     group('sendGroupMessage', () {
