@@ -60,6 +60,31 @@ void main() {
       }
     });
 
+    test('gives the heartbeat its timing and how far it pumps, and nothing '
+        'that would swell its vignette further', () {
+      expect(
+        [
+          for (final setting in effectSettingsOf(EditorEffectType.heartbeat))
+            setting.key,
+        ],
+        [
+          HitTimingSettings.hitParam,
+          HitTimingSettings.repeatParam,
+          HitTimingSettings.intervalParam,
+          EffectSettingKeys.punch,
+        ],
+      );
+      expect(
+        effectSettingValuesOf(EditorEffectType.heartbeat, const {}),
+        {
+          HitTimingSettings.hitParam: 700000,
+          HitTimingSettings.repeatParam: true,
+          HitTimingSettings.intervalParam: 700000,
+          EffectSettingKeys.punch: 1,
+        },
+      );
+    });
+
     test('starts the pinch smaller than the fisheye, so it stays inside the '
         'frame, at the same centre', () {
       final fisheye = effectSettingValuesOf(EditorEffectType.fisheye, const {});

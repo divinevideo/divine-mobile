@@ -3342,6 +3342,74 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertFalse(still === frame)
   }
 
+  func testHeartbeatDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(Double, Double, [String: Any])] = [
+      (1.0, 0.05, [:]), (1.0, 0.0, [:]), (0.6, 0.3, ["punch": 2.0]),
+      (1.0, 0.13, ["punch": 0.0]),
+    ]
+    for (intensity, seconds, look) in cases {
+      var params: [String: Any] = ["intensity": intensity, "strikesUs": [0]]
+      params.merge(look) { _, new in new }
+      let effect = HeartbeatVideoEffect(params: params)
+      let punch = HitLook(params, defaultColor: 0).punch
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.heartbeat(
+          px, py, intensity: intensity, pump: punch * HeartbeatPulse.pump(at: seconds),
+          swell: HeartbeatPulse.swell(at: seconds))
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      XCTAssertLessThan(difference.worst, 0.01, "\(intensity), \(seconds) s, \(look)")
+    }
+  }
+
+  func testHeartbeatPulsesAsTheAndroidAndDartPulsesDo() {
+    // Worked out independently of all three; the Android and Dart tests pin
+    // the same numbers, so the tile beats as the renderers do.
+    let cases: [(Double, Double, Double)] = [
+      (0.05, 0.9942659075715219, 0.9505087124623928),
+      (0.13, 0.4369148613280988, 0.7881209991143356),
+      (0.3, 0.6440563180737157, 0.9513610737876592),
+      (0.62, 0.0011433453410998199, 0.019446034716361006),
+    ]
+    for (seconds, pump, swell) in cases {
+      XCTAssertEqual(HeartbeatPulse.pump(at: seconds), pump, accuracy: 1e-12, "\(seconds) s")
+      XCTAssertEqual(HeartbeatPulse.swell(at: seconds), swell, accuracy: 1e-12, "\(seconds) s")
+    }
+    for seconds in [-0.1, 0, 0.7, 0.8] {
+      XCTAssertEqual(HeartbeatPulse.pump(at: seconds), 0, accuracy: 1e-12, "\(seconds) s")
+      XCTAssertEqual(HeartbeatPulse.swell(at: seconds), 0, accuracy: 1e-12, "\(seconds) s")
+    }
+  }
+
+  func testHeartbeatFinishesBeforeTheNextBeatStarts() throws {
+    let effect = HeartbeatVideoEffect(params: ["intensity": 1.0, "strikesUs": [0, 400_000]])
+    let dub = try XCTUnwrap(effect.values(effectTimeUs: 170_000))
+    XCTAssertGreaterThan(dub[1], 0.6)
+
+    let boundary = try XCTUnwrap(effect.values(effectTimeUs: 399_999))
+    XCTAssertEqual(boundary[1], 0, accuracy: 1e-6)
+    XCTAssertEqual(boundary[2], 0, accuracy: 1e-6)
+    XCTAssertEqual(effect.values(effectTimeUs: 400_000), [1, 0, 0])
+
+    // No next beat: the last beat still gets its full configured length.
+    let lastDub = try XCTUnwrap(effect.values(effectTimeUs: 700_000))
+    XCTAssertEqual(lastDub[1], HeartbeatPulse.pump(at: 0.3), accuracy: 1e-12)
+    XCTAssertEqual(lastDub[2], HeartbeatPulse.swell(at: 0.3), accuracy: 1e-12)
+  }
+
+  func testHeartbeatKeepsItsVignetteBetweenBeats() {
+    // Before the first beat the picture is not pumped, but the vignette is
+    // there, as on a beat at rest.
+    let effect = HeartbeatVideoEffect(params: ["intensity": 1.0, "strikesUs": [500_000]])
+    let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+      self.heartbeat(px, py, intensity: 1, pump: 0, swell: 0)
+    }
+    let difference = compare(effect, seconds: 0.1, expected)
+    XCTAssertLessThan(difference.worst, 0.01)
+    let still = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 100_000)
+    XCTAssertFalse(still === frame)
+  }
+
   func testBlastsDrawWhatTheAndroidShaderDraws() {
     let moved: [String: Any] = [
       "centerX": 0.65, "centerY": 0.3, "reach": 0.5, "shake": 0.5, "punch": 2.0,
@@ -4333,6 +4401,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       SpeedLinesVideoEffect(params: ["intensity": 0]),
       BassHitVideoEffect(style: .shockwave, params: ["intensity": 0]),
       BassHitVideoEffect(style: .subwoofer, params: ["intensity": 0]),
+      HeartbeatVideoEffect(params: ["intensity": 0, "strikesUs": [0]]),
       BlastVideoEffect(style: .plasma, params: ["intensity": 0, "strikesUs": [1_000_000]]),
       BlastVideoEffect(style: .energy, params: ["intensity": 0, "strikesUs": [1_000_000]]),
       BlastVideoEffect(style: .smoke, params: ["intensity": 0, "strikesUs": [1_000_000]]),
@@ -6819,6 +6888,24 @@ final class ShaderVideoEffectTests: XCTestCase {
     return [clamp(red * light), clamp(green * light), clamp(blue * light)]
   }
 
+
+  private func heartbeat(
+    _ px: Double, _ py: Double, intensity: Double, pump: Double, swell: Double
+  ) -> [Double] {
+    let w = Double(width)
+    let hgt = Double(height)
+    let zoom: Double = 1 + 0.04 * intensity * pump
+    let color: [Double] = tap(w / 2 + (px - w / 2) / zoom, hgt / 2 + (py - hgt / 2) / zoom)
+    let d: Double = hypot(px / w * 2 - 1, py / hgt * 2 - 1)
+    let mask: Double = smoothstep(0.9 - 0.1 * swell, 1.42, d)
+    let k: Double = intensity * (0.45 + 0.35 * swell) * mask * mask
+    let luma: Double = 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2]
+    let tint: [Double] = [0.75, 0.08, 0.1]
+    let glow: [Double] = [0.3, 0, 0.018]
+    return (0..<3).map { c in
+      clamp(color[c] * (1 + (tint[c] - 1) * k) + glow[c] * k * (1 - luma))
+    }
+  }
 
   /// The blasts' three-octave value noise.
   private func blastFbm(_ x: Double, _ y: Double) -> Double {

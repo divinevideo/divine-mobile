@@ -9671,6 +9671,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectSubwoofer => '低音炮';
 
   @override
+  String get videoEditorEffectHeartbeat => '心跳';
+
+  @override
   String get videoEditorEffectPlasma => '等离子';
 
   @override

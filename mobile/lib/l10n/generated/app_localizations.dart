@@ -17190,6 +17190,12 @@ abstract class AppLocalizations {
   /// **'Subwoofer'**
   String get videoEditorEffectSubwoofer;
 
+  /// Name of a video effect: the picture pumps in a double pulse, a strong beat and a weaker one, like a pounding heart in a tense moment, while a red vignette in the corners swells with each beat.
+  ///
+  /// In en, this message translates to:
+  /// **'Heartbeat'**
+  String get videoEditorEffectHeartbeat;
+
   /// Name of a video effect for heavy music: on each hit a white-hot blast bursts in the middle and spreads as a glowing ring of liquid that bends the picture like water. It flashes.
   ///
   /// In en, this message translates to:

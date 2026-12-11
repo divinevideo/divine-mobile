@@ -10408,6 +10408,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectSubwoofer => 'Caisson de basses';
 
   @override
+  String get videoEditorEffectHeartbeat => 'Battement de cœur';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override
