@@ -29,7 +29,8 @@ bq query --project_id=openvine-co --use_legacy_sql=false --max_rows=10000 < docs
 4. **`4_auth_methods_14d`**: Starts and reported outcomes by auth method and flow. Email registration and social sign-in can report a verification pause and a later session result within the same attempt.
 5. **`5_feed_latency_10d`**: Daily `feed_load_complete` p50/p95 (`total_load_time_ms`) by platform, app version, feed, and load reason (`appStart`, `sourceSwitch`, `refresh` or `pagination`), so a version that pages more does not look faster or slower. Home and Explore feed labels stay separate, including `classic` and `classics`, and `forYou` and `for_you`. Each row needs at least 50 loads.
 6. **`6_supporter_funnel_14d`**: `supporter_subscribe_tapped` vs `succeeded`,
-   `cancelled`, and `failed` by platform and app version.
+   `cancelled`, and `failed`, plus restore taps, completions and failures, by
+   platform and app version.
 
 ## Reading it carefully
 

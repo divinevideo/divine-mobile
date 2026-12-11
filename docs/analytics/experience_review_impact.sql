@@ -213,13 +213,15 @@ SELECT
   COUNTIF(event_name = 'supporter_subscribe_cancelled') AS cancelled,
   COUNTIF(event_name = 'supporter_subscribe_failed') AS failed,
   COUNTIF(event_name = 'supporter_restore_tapped') AS restore_tapped,
-  COUNTIF(event_name = 'supporter_restore_completed') AS restore_completed
+  COUNTIF(event_name = 'supporter_restore_completed') AS restore_completed,
+  COUNTIF(event_name = 'supporter_restore_failed') AS restore_failed
 FROM report_events
 WHERE d >= DATE_SUB(end_date, INTERVAL 13 DAY)
   AND event_name IN (
     'supporter_subscribe_tapped', 'supporter_subscribe_succeeded',
     'supporter_subscribe_cancelled', 'supporter_subscribe_failed',
-    'supporter_restore_tapped', 'supporter_restore_completed'
+    'supporter_restore_tapped', 'supporter_restore_completed',
+    'supporter_restore_failed'
   )
 GROUP BY 2, 3
 ORDER BY 2, 4 DESC;
