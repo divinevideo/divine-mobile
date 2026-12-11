@@ -1,22 +1,24 @@
-// ABOUTME: The camcorder effect's date stamp: the day it shows, how it writes
-// ABOUTME: that day, and the glyphs of its atlas the renderers draw it from.
+// ABOUTME: The date stamps of the camcorder and security cam effects: the day
+// ABOUTME: and time they show, how they write them, and the atlas glyphs.
 
 import 'package:equatable/equatable.dart';
 import 'package:intl/intl.dart';
 
 /// The glyph atlas the camcorder effect draws its date stamp and its REC
-/// from: [dateStampGlyphCount] cells of 12x16 texels side by side, each a 5x7
-/// dot character two texels to a dot, with a one-texel border around it. Red
+/// from, and the security cam its CAM 01 and its running timestamp:
+/// [dateStampGlyphCount] cells of 12x16 texels side by side, each a 5x7 dot
+/// character two texels to a dot, with a one-texel border around it. Red
 /// holds the character and green the character grown by a texel, half a dot,
 /// for its dark outline.
 /// `tools/generate_date_stamp_glyphs.dart` writes it. The native
-/// `CamcorderVideoEffect` reads the same asset, and the picker tile binds it
-/// to `shaders/camcorder.frag`.
+/// `CamcorderVideoEffect` and `CctvVideoEffect` read the same asset, and the
+/// picker tiles bind it to `shaders/camcorder.frag` and `shaders/cctv.frag`.
 const dateStampGlyphsAsset = 'assets/effects/date_stamp_glyphs.png';
 
 /// The characters of [dateStampGlyphsAsset], in atlas order: a character's
-/// index in this string is its glyph's.
-const dateStampGlyphCharacters = '0123456789./-REC';
+/// index in this string is its glyph's. New ones only ever go at the end, so
+/// the glyphs a renderer already draws keep their index.
+const dateStampGlyphCharacters = '0123456789./-RECAM:';
 
 /// How many glyphs [dateStampGlyphsAsset] holds.
 const int dateStampGlyphCount = dateStampGlyphCharacters.length;
@@ -145,17 +147,48 @@ DateTime? dateStampDateOf(int day) {
   return dateStampDayOf(date) == day ? date : null;
 }
 
-/// What a new camcorder's date stamp starts with: the [day] the video's
-/// first clip was recorded on, written in the [layout] of the creator's
-/// locale.
+/// How many seconds a day has, the range of a time of day a date stamp shows
+/// (see [dateStampSecondOf]).
+const int dateStampSecondsPerDay = 24 * 60 * 60;
+
+/// [date]'s time of day as a date stamp stores it: whole seconds since
+/// midnight, from 0 to [dateStampSecondsPerDay] - 1.
+int dateStampSecondOf(DateTime date) =>
+    date.hour * 3600 + date.minute * 60 + date.second;
+
+/// The atlas glyphs of the time of day [second] seconds after midnight,
+/// written `hh:mm:ss` on a 24-hour clock; a [second] past the end of the day
+/// carries on into the next.
+List<int> dateStampTimeGlyphs(int second) {
+  final time = second % dateStampSecondsPerDay;
+  String two(int value) => value.toString().padLeft(2, '0');
+  final text = '${two(time ~/ 3600)}:${two(time ~/ 60 % 60)}:${two(time % 60)}';
+  return [
+    for (final character in text.split(''))
+      dateStampGlyphCharacters.indexOf(character),
+  ];
+}
+
+/// What a new camcorder's or security cam's date stamp starts with: the
+/// [day] the video's first clip was recorded on, written in the [layout] of
+/// the creator's locale, and the time of day it was recorded at,
+/// [secondOfDay], when the editor knows it.
 class DateStampDefaults extends Equatable {
-  const DateStampDefaults({required this.day, required this.layout});
+  const DateStampDefaults({
+    required this.day,
+    required this.layout,
+    this.secondOfDay,
+  });
 
   /// The day, as [dateStampDayOf] gives it.
   final int day;
 
   final DateStampLayout layout;
 
+  /// The time of day, as [dateStampSecondOf] gives it, or `null` when the
+  /// editor does not know it.
+  final int? secondOfDay;
+
   @override
-  List<Object?> get props => [day, layout];
+  List<Object?> get props => [day, layout, secondOfDay];
 }

@@ -154,6 +154,27 @@ void main() {
     });
   });
 
+  group(EffectTimeSetting, () {
+    const time = EffectTimeSetting(
+      key: 'time',
+      label: EffectSettingLabel.time,
+      group: EffectSettingGroup.look,
+    );
+
+    test('reads a time of day in whole seconds, with midnight for anything '
+        'that is not one', () {
+      expect(time.read(51785), 51785);
+      expect(time.read(3600.4), 3600);
+      expect(time.read(86399), 86399);
+      expect(time.read(86400), 0);
+      expect(time.read(-1), 0);
+      expect(time.read(double.nan), 0);
+      expect(time.read('3600'), 0);
+      expect(time.read(null), 0);
+      expect(time.defaultParam, 0);
+    });
+  });
+
   group(EffectEmojiSetting, () {
     const emoji = EffectEmojiSetting(
       key: 'emoji',

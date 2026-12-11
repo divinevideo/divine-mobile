@@ -25,6 +25,7 @@ import co.openvine.app.videoeffects.BassHitVideoEffect
 import co.openvine.app.videoeffects.BlastVideoEffect
 import co.openvine.app.videoeffects.BricksVideoEffect
 import co.openvine.app.videoeffects.CamcorderVideoEffect
+import co.openvine.app.videoeffects.CctvVideoEffect
 import co.openvine.app.videoeffects.ColorSplashVideoEffect
 import co.openvine.app.videoeffects.ComicVideoEffect
 import co.openvine.app.videoeffects.CrossStitchVideoEffect
@@ -34,6 +35,7 @@ import co.openvine.app.videoeffects.EchoVideoEffect
 import co.openvine.app.videoeffects.EffectShapeMasks
 import co.openvine.app.videoeffects.EightBitVideoEffect
 import co.openvine.app.videoeffects.EmojiRainVideoEffect
+import co.openvine.app.videoeffects.FilmBurnVideoEffect
 import co.openvine.app.videoeffects.FisheyeVideoEffect
 import co.openvine.app.videoeffects.FlutedGlassVideoEffect
 import co.openvine.app.videoeffects.HandheldSwayVideoEffect
@@ -43,6 +45,7 @@ import co.openvine.app.videoeffects.HeatHazeVideoEffect
 import co.openvine.app.videoeffects.HologramVideoEffect
 import co.openvine.app.videoeffects.IntroOutroVideoEffect
 import co.openvine.app.videoeffects.LaserVideoEffect
+import co.openvine.app.videoeffects.LedWallVideoEffect
 import co.openvine.app.videoeffects.LensFlareVideoEffect
 import co.openvine.app.videoeffects.LightLeakVideoEffect
 import co.openvine.app.videoeffects.LightRaysVideoEffect
@@ -227,6 +230,9 @@ class MainActivity : FlutterFragmentActivity() {
         AnaglyphVideoEffect.register()
         CamcorderVideoEffect.register(applicationContext.assets)
         HandheldVideoEffect.register()
+        FilmBurnVideoEffect.register()
+        LedWallVideoEffect.register()
+        CctvVideoEffect.register(applicationContext.assets)
         RisoVideoEffect.register()
         PaintVideoEffect.register()
         PencilSketchVideoEffect.register()

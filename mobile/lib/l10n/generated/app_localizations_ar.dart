@@ -10352,6 +10352,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectHandheld => 'شاشة جهاز ألعاب محمول';
 
   @override
+  String get videoEditorEffectFilmBurn => 'احتراق الفيلم';
+
+  @override
+  String get videoEditorEffectLedWall => 'شاشة LED عملاقة';
+
+  @override
+  String get videoEditorEffectCctv => 'كاميرا مراقبة';
+
+  @override
   String get videoEditorEffectRiso => 'طباعة ريسو';
 
   @override
@@ -10925,6 +10934,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'التنسيق';
+
+  @override
+  String get videoEditorEffectSettingTime => 'الوقت';
 
   @override
   String get videoEditorEffectSettingLightShade => 'الدرجة الفاتحة';

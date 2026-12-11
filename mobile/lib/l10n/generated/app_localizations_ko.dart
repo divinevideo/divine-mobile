@@ -9864,6 +9864,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectHandheld => '휴대용 게임기 화면';
 
   @override
+  String get videoEditorEffectFilmBurn => '필름 번';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED 전광판';
+
+  @override
+  String get videoEditorEffectCctv => 'CCTV 화면';
+
+  @override
   String get videoEditorEffectRiso => '리소 인쇄';
 
   @override
@@ -10430,6 +10439,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => '형식';
+
+  @override
+  String get videoEditorEffectSettingTime => '시간';
 
   @override
   String get videoEditorEffectSettingLightShade => '밝은 색';

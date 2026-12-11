@@ -10419,6 +10419,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Екран на джобна конзола';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Изгоряла лента';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED стена';
+
+  @override
+  String get videoEditorEffectCctv => 'Охранителна камера';
+
+  @override
   String get videoEditorEffectRiso => 'Ризограф';
 
   @override
@@ -10991,6 +11000,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Формат';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Час';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Светъл нюанс';

@@ -446,6 +446,37 @@ void main() {
       expect(starts[EffectSettingKeys.grain], 1.0);
     });
 
+    test("starts a security cam's timestamp at the day and time of day the "
+        "video was recorded, written the creator's way", () {
+      final starts = effectSettingStartsOf(
+        EditorEffectType.cctv,
+        dateStamp: const DateStampDefaults(
+          day: 19981224,
+          layout: DateStampLayout.yearMonthDayDashes,
+          secondOfDay: 51785,
+        ),
+      );
+
+      expect(starts[EffectSettingKeys.date], 19981224);
+      expect(starts[EffectSettingKeys.time], 51785);
+      expect(
+        starts[EffectSettingKeys.dateFormat],
+        DateStampLayout.yearMonthDayDashes.index,
+      );
+      expect(starts[EffectSettingKeys.stamp], isTrue);
+    });
+
+    test('starts the clock at midnight while the editor does not know the '
+        'time of day', () {
+      final starts = effectSettingStartsOf(
+        EditorEffectType.cctv,
+        dateStamp: dateStamp,
+      );
+
+      expect(starts[EffectSettingKeys.date], 19981224);
+      expect(starts[EffectSettingKeys.time], 0);
+    });
+
     test('starts every other setting at its default', () {
       for (final type in EditorEffectType.values) {
         final starts = effectSettingStartsOf(type, dateStamp: dateStamp);
@@ -520,6 +551,56 @@ void main() {
       expect(starts[EffectSettingKeys.color2], 0xFF0F380F);
       expect(starts[EffectSettingKeys.size], 1.0);
       expect(starts[EffectSettingKeys.pixelGrid], 1.0);
+    });
+  });
+
+  group('film burn, LED wall and security cam settings', () {
+    test('let the film burn shuffle where its holes open', () {
+      final settings = effectSettingsOf(EditorEffectType.filmBurn);
+
+      expect(settings.single, isA<EffectShuffleSetting>());
+      expect(settings.single.key, DropsEffectSettings.seedParam);
+    });
+
+    test("keep the LED wall's lights between half and two and a half times "
+        'their default size', () {
+      final size = effectSettingsOf(EditorEffectType.ledWall).single;
+
+      expect(size.key, EffectSettingKeys.size);
+      expect(size.defaultParam, 1.0);
+      expect(size.read(0.1), 0.5);
+      expect(size.read(4), 2.5);
+    });
+
+    test("show the security cam's day, time and format only while its "
+        'timestamp shows, and its tint and noise always', () {
+      final settings = {
+        for (final setting in effectSettingsOf(EditorEffectType.cctv))
+          setting.key: setting,
+      };
+      final shown = effectSettingValuesOf(EditorEffectType.cctv, const {});
+      final noStamp = effectSettingValuesOf(EditorEffectType.cctv, const {
+        EffectSettingKeys.stamp: false,
+      });
+
+      for (final key in [
+        EffectSettingKeys.date,
+        EffectSettingKeys.time,
+        EffectSettingKeys.dateFormat,
+      ]) {
+        expect(settings[key]!.isShown(shown, onBeat: false), isTrue);
+        expect(settings[key]!.isShown(noStamp, onBeat: false), isFalse);
+      }
+      for (final key in [EffectSettingKeys.tint, EffectSettingKeys.grain]) {
+        expect(settings[key]!.isShown(noStamp, onBeat: false), isTrue);
+      }
+    });
+
+    test('start the security cam faintly green, at its default noise', () {
+      final starts = effectSettingStartsOf(EditorEffectType.cctv);
+
+      expect(starts[EffectSettingKeys.tint], 0.35);
+      expect(starts[EffectSettingKeys.grain], 1.0);
     });
   });
 

@@ -10333,6 +10333,15 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Handkonsolskärm';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Bränd film';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED-vägg';
+
+  @override
+  String get videoEditorEffectCctv => 'Övervakningskamera';
+
+  @override
   String get videoEditorEffectRiso => 'Risotryck';
 
   @override
@@ -10904,6 +10913,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Tid';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Ljus nyans';
