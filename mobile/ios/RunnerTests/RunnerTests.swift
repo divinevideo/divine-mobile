@@ -4127,6 +4127,58 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testHologramDrawsWhatTheAndroidShaderDraws() {
+    // Plain at the start, with the band above the top; halfway through its
+    // first pass, between flickers; and in its first flicker, a little
+    // jumped, dimmed and striped, with every setting moved.
+    let cases: [(Double, Double, [String: Any])] = [
+      (1.0, 0, [:]), (0.6, 1.575, [:]),
+      (
+        0.8, 0.2,
+        ["flicker": 2, "fringe": 2, "scanlines": 0.5, "color": 0xFFFF_60C0],
+      ),
+    ]
+    for (intensity, seconds, settings) in cases {
+      let effect = HologramVideoEffect(params: settings.merging(["intensity": intensity]) { $1 })
+      let clock = Hologram.clock(
+        effectTimeUs: Int64(seconds * 1_000_000), loopUs: 0,
+        flicker: setting(settings, "flicker", 1))
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.hologram(px, py, intensity: intensity, clock: clock, settings: settings)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      XCTAssertLessThan(
+        difference.worst, 0.006, "intensity \(intensity), \(seconds) s, \(settings)")
+    }
+  }
+
+  func testHologramRollsAndFlickersAsOnAndroid() {
+    // The values the Kotlin `HologramVideoEffectTest` pins, over 6.3 s.
+    let loop: Int64 = 6_300_000
+    func clock(_ at: Int64, _ flicker: Double = 1) -> [Double] {
+      Hologram.clock(effectTimeUs: at, loopUs: loop, flicker: flicker)
+    }
+    XCTAssertEqual(clock(loop / 26)[0], 0.5, accuracy: 1e-5)
+    XCTAssertEqual(clock(loop / 4)[1], 0.5, accuracy: 1e-9)
+    let first = clock(200_000)
+    XCTAssertEqual(first[3], 1 - 0.015 * 0.9, accuracy: 1e-9)
+    XCTAssertEqual(first[4], 0.003 * 0.9, accuracy: 1e-9)
+    XCTAssertEqual(first[5], 0.12 * 0.9, accuracy: 1e-9)
+    let other = clock(3 * 525_000 + 200_000)
+    XCTAssertEqual(other[4], -0.003 * 0.6, accuracy: 1e-9)
+    XCTAssertEqual(other[6], 0.854, accuracy: 1e-9)
+    XCTAssertEqual(clock(725_000)[3], 1)
+    XCTAssertEqual(clock(200_000, 0), [first[0], first[1], 0, 1, 0, 0, 0])
+    // A whole video loops without a jump, and a window shorter than a slot
+    // never flickers.
+    for (a, b) in zip(clock(200_000 + loop), first) {
+      XCTAssertEqual(a, b, accuracy: 1e-9)
+    }
+    for at in stride(from: Int64(0), to: 400_000, by: 1_000) {
+      XCTAssertEqual(Hologram.clock(effectTimeUs: at, loopUs: 400_000, flicker: 2)[3], 1)
+    }
+  }
+
   func testPopArtDrawsWhatTheAndroidShaderDraws() {
     let cases: [(intensity: Double, settings: [String: Any])] = [
       (1.0, [:]), (0.45, [:]), (0.8, ["grid": 3]),
@@ -4278,6 +4330,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       ThermalVideoEffect(params: ["intensity": 0]),
       NightVisionVideoEffect(params: ["intensity": 0]),
       XRayVideoEffect(params: ["intensity": 0]),
+      HologramVideoEffect(params: ["intensity": 0]),
       PopArtVideoEffect(params: ["intensity": 0]),
       BricksVideoEffect(params: ["intensity": 0]),
       CrossStitchVideoEffect(params: ["intensity": 0]),
@@ -7415,6 +7468,36 @@ final class ShaderVideoEffectTests: XCTestCase {
     let density: Double = clamp(1.1 * pow(darkness, 1.6) + 0.5 * bone)
     let film: [Double] = mix([0, 0.02, 0.06], settingColor(settings, "color", 0xFFC7_E6FF), density)
     return mix(color, film, intensity)
+  }
+
+  /// The hologram's shader, for the frame at `clock`, as
+  /// `Hologram.clock(effectTimeUs:loopUs:flicker:)` gives it.
+  private func hologram(
+    _ px: Double, _ py: Double, intensity: Double, clock: [Double], settings: [String: Any]
+  ) -> [Double] {
+    let s = Double(min(width, height))
+    let e: Double = max(1, s / 540)
+    let beam: [Double] = settingColor(settings, "color", 0xFF40_D0FF)
+    let d: Double = (py / Double(height) - clock[1]) / 0.035
+    let band: Double = clock[2] * exp(-d * d)
+    let qx: Double = px + (clock[4] + 0.02 * band) * s
+    let f: Double = 2 * e * setting(settings, "fringe", 1)
+    let g: Double = 4 * e
+    let bright: [Double] = [luma(tap(qx + f, py)), luma(tap(qx, py)), luma(tap(qx - f, py))]
+    let gx: Double = luma(tap(qx + g, py)) - luma(tap(qx - g, py))
+    let gy: Double = luma(tap(qx, py + g)) - luma(tap(qx, py - g))
+    let edge: Double = smoothstep(0.04, 0.4, hypot(gx, gy))
+    let lines: Double = 0.5 + 0.5 * cos(6.2831853 * (py / (3 * e) + clock[0]))
+    let scan: Double = 1 - min(0.4 * setting(settings, "scanlines", 1), 0.8) * lines
+    let stripes: Double = 1 + clock[5] * sin(6.2831853 * (py / (8 * e) + clock[6]))
+    let glow: [Double] = mix(beam, [1, 1, 1], 0.5)
+    let floor: [Double] = [0.01, 0.03, 0.06]
+    let holo: [Double] = (0..<3).map { k -> Double in
+      let level: Double = pow(clamp(bright[k]), 0.8)
+      let light: Double = beam[k] * (0.1 + level) + glow[k] * 0.5 * edge
+      return clamp(floor[k] + light * scan * stripes * clock[3] * (1 + 0.25 * band))
+    }
+    return mix(tap(px, py), holo, intensity)
   }
 
   /// Pop art's colour for copy `i` among `a`, `b`, `c` and `d`.

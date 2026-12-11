@@ -17316,6 +17316,12 @@ abstract class AppLocalizations {
   /// **'X-Ray'**
   String get videoEditorEffectXRay;
 
+  /// Name of a video effect: the picture looks like a sci-fi hologram, a translucent cyan-blue projection with scanlines, glowing outlines, a band rolling through and an occasional flicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Hologram'**
+  String get videoEditorEffectHologram;
+
   /// Name of a colour-graded look in the video effects picker: the blockbuster film grade, with teal (blue-green) shadows and greens, and warm orange skin and highlights. Keep the colour names short; "& " may become your language's "and".
   ///
   /// In en, this message translates to:

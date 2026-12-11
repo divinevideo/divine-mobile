@@ -10400,6 +10400,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectXRay => 'Рентген';
 
   @override
+  String get videoEditorEffectHologram => 'Холограма';
+
+  @override
   String get videoEditorEffectTealOrange => 'Тюркоаз и оранжево';
 
   @override

@@ -10444,6 +10444,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorEffectXRay => 'Röntgen';
 
   @override
+  String get videoEditorEffectHologram => 'Hologramm';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override

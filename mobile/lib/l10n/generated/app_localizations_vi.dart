@@ -10267,6 +10267,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectXRay => 'X-quang';
 
   @override
+  String get videoEditorEffectHologram => 'Ảnh toàn ký';
+
+  @override
   String get videoEditorEffectTealOrange => 'Xanh ngọc & Cam';
 
   @override

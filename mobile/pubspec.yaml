@@ -619,6 +619,7 @@ flutter:
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
     - shaders/heat_haze.frag
+    - shaders/hologram.frag
     - shaders/intro_outro.frag
     - shaders/laser.frag
     - shaders/lens_flare.frag

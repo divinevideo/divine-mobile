@@ -10332,6 +10332,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectXRay => 'أشعة سينية';
 
   @override
+  String get videoEditorEffectHologram => 'هولوغرام';
+
+  @override
   String get videoEditorEffectTealOrange => 'تيل وبرتقالي';
 
   @override
