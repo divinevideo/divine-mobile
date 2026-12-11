@@ -3161,6 +3161,298 @@ void main() {
           },
         ]);
       });
+
+      test('records an unexpected exchange error', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockOAuth.headlessLogin(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessLoginResult(success: true, code: testCode),
+            testVerifier,
+          ),
+        );
+        when(
+          () => mockOAuth.exchangeCode(
+            code: testCode,
+            verifier: testVerifier,
+            persistSession: false,
+          ),
+        ).thenThrow(Exception('connection reset'));
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize(isSignIn: true)
+          ..updateEmail(testEmail)
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'email', 'flow': 'sign_in'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'email',
+              'flow': 'sign_in',
+              'outcome': 'failure',
+              'failure_reason': 'exchange_unexpected',
+            },
+          },
+        ]);
+      });
+
+      test('records a failed anonymous sign-up', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockAuthService.createAnonymousAccount(),
+        ).thenThrow(Exception('key generation failed'));
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit.initialize();
+
+        await cubit.skipWithAnonymousAccount();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'anonymous', 'flow': 'sign_up'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'anonymous',
+              'flow': 'sign_up',
+              'outcome': 'failure',
+              'failure_reason': 'anonymous_creation_failed',
+            },
+          },
+        ]);
+      });
+
+      test('records a sign-in request that throws', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockOAuth.headlessLogin(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenThrow(Exception('connection reset'));
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize(isSignIn: true)
+          ..updateEmail(testEmail)
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'email', 'flow': 'sign_in'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'email',
+              'flow': 'sign_in',
+              'outcome': 'failure',
+              'failure_reason': 'unexpected',
+            },
+          },
+        ]);
+      });
+
+      test(
+        'records a refused account cleanup during an email sign-in',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          when(
+            () => mockOAuth.headlessLogin(
+              email: testEmail,
+              password: testPassword,
+              scope: any(named: 'scope'),
+              instantAccess: any(named: 'instantAccess'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              HeadlessLoginResult(success: true, code: testCode),
+              testVerifier,
+            ),
+          );
+          when(
+            () => mockOAuth.exchangeCode(
+              code: testCode,
+              verifier: testVerifier,
+              persistSession: false,
+            ),
+          ).thenAnswer(
+            (_) async => const TokenResponse(bunkerUrl: 'bunker://test'),
+          );
+          when(() => mockAuthService.signInWithDivineOAuth(any())).thenThrow(
+            const UserDataCleanupException('Could not clear account cache'),
+          );
+
+          final cubit = buildCubit(
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          );
+          addTearDown(cubit.close);
+          cubit
+            ..initialize(isSignIn: true)
+            ..updateEmail(testEmail)
+            ..updatePassword(testPassword);
+
+          await cubit.submit();
+          await pumpEventQueue();
+
+          expect(sink.events, [
+            {
+              'name': 'auth_method_started',
+              'parameters': {'method': 'email', 'flow': 'sign_in'},
+            },
+            {
+              'name': 'auth_method_completed',
+              'parameters': {
+                'method': 'email',
+                'flow': 'sign_in',
+                'outcome': 'failure',
+                'failure_reason': 'accountCleanupFailed',
+              },
+            },
+          ]);
+        },
+      );
+
+      test(
+        'records a rejected OAuth exchange during an email sign-in',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          when(
+            () => mockOAuth.headlessLogin(
+              email: testEmail,
+              password: testPassword,
+              scope: any(named: 'scope'),
+              instantAccess: any(named: 'instantAccess'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              HeadlessLoginResult(success: true, code: testCode),
+              testVerifier,
+            ),
+          );
+          when(
+            () => mockOAuth.exchangeCode(
+              code: testCode,
+              verifier: testVerifier,
+              persistSession: false,
+            ),
+          ).thenThrow(OAuthException('invalid_grant'));
+
+          final cubit = buildCubit(
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          );
+          addTearDown(cubit.close);
+          cubit
+            ..initialize(isSignIn: true)
+            ..updateEmail(testEmail)
+            ..updatePassword(testPassword);
+
+          await cubit.submit();
+          await pumpEventQueue();
+
+          expect(sink.events, [
+            {
+              'name': 'auth_method_started',
+              'parameters': {'method': 'email', 'flow': 'sign_in'},
+            },
+            {
+              'name': 'auth_method_completed',
+              'parameters': {
+                'method': 'email',
+                'flow': 'sign_in',
+                'outcome': 'failure',
+                'failure_reason': 'oauth_exchange_failed',
+              },
+            },
+          ]);
+        },
+      );
+
+      test(
+        'records a refused account cleanup during an anonymous sign-up',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          when(() => mockAuthService.createAnonymousAccount()).thenThrow(
+            const UserDataCleanupException('Account cache unavailable'),
+          );
+
+          final cubit = buildCubit(
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          );
+          addTearDown(cubit.close);
+          cubit.initialize();
+
+          await cubit.skipWithAnonymousAccount();
+          await pumpEventQueue();
+
+          expect(sink.events, [
+            {
+              'name': 'auth_method_started',
+              'parameters': {'method': 'anonymous', 'flow': 'sign_up'},
+            },
+            {
+              'name': 'auth_method_completed',
+              'parameters': {
+                'method': 'anonymous',
+                'flow': 'sign_up',
+                'outcome': 'failure',
+                'failure_reason': 'accountCleanupFailed',
+              },
+            },
+          ]);
+        },
+      );
     });
   });
 }
