@@ -17,8 +17,7 @@ class VideoDetailState extends Equatable {
     this.generation = 0,
     this.waitingForRelay = false,
     this.hasRetriedAfterRelayReady = false,
-    this.filterOverridden = false,
-    this.overriddenLabels = const {},
+    this.overridden,
   });
 
   final VideoDetailStatus status;
@@ -34,19 +33,26 @@ class VideoDetailState extends Equatable {
   final bool waitingForRelay;
   final bool hasRetriedAfterRelayReady;
 
+  /// What hid [video] when the viewer chose to see it anyway, or null when
+  /// they have not.
+  final VideoVisibility? overridden;
+
   /// Whether the viewer chose to see [video] past the filter that hid it.
-  final bool filterOverridden;
+  bool get filterOverridden => overridden != null;
 
-  /// The content categories that hid [video] when the viewer chose to see it.
-  final Set<ContentLabel> overriddenLabels;
-
-  /// Whether the content labels on an opened [video] hide it now: a category
-  /// the viewer may not override, or one they have not overridden.
-  bool isHiddenByLabels(VideoVisibility visibility) {
-    if (visibility.hiddenLabels.isEmpty) return false;
-    return !filterOverridden ||
+  /// Why an opened [video] is hidden now that the settings say [visibility]:
+  /// null when nothing hides it, or only what the viewer already chose to see
+  /// it past.
+  HiddenVideoReason? hiddenReasonIn(VideoVisibility visibility) {
+    final overridden = this.overridden;
+    if (overridden == null ||
         !visibility.allowsOverride ||
-        !overriddenLabels.containsAll(visibility.hiddenLabels);
+        !overridden.hiddenLabels.containsAll(visibility.hiddenLabels)) {
+      return visibility.hiddenReason;
+    }
+    return visibility.hiddenSources
+        .difference(overridden.hiddenSources)
+        .firstOrNull;
   }
 
   VideoDetailState copyWith({
@@ -56,8 +62,7 @@ class VideoDetailState extends Equatable {
     int? generation,
     bool? waitingForRelay,
     bool? hasRetriedAfterRelayReady,
-    bool? filterOverridden,
-    Set<ContentLabel>? overriddenLabels,
+    VideoVisibility? overridden,
   }) => VideoDetailState(
     status: status ?? this.status,
     video: video ?? this.video,
@@ -69,8 +74,7 @@ class VideoDetailState extends Equatable {
     waitingForRelay: waitingForRelay ?? this.waitingForRelay,
     hasRetriedAfterRelayReady:
         hasRetriedAfterRelayReady ?? this.hasRetriedAfterRelayReady,
-    filterOverridden: filterOverridden ?? this.filterOverridden,
-    overriddenLabels: overriddenLabels ?? this.overriddenLabels,
+    overridden: overridden ?? this.overridden,
   );
 
   @override
@@ -84,7 +88,6 @@ class VideoDetailState extends Equatable {
     generation,
     waitingForRelay,
     hasRetriedAfterRelayReady,
-    filterOverridden,
-    overriddenLabels,
+    overridden,
   ];
 }

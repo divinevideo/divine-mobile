@@ -1236,6 +1236,71 @@ void main() {
         },
       );
 
+      // "Show it anyway" plays the video, so the viewer has to learn first that
+      // their content filters hide it.
+      Future<void> expectContentChoiceNamed(
+        WidgetTester tester,
+        String label, {
+        bool hostingHides = false,
+        bool verifiedOnly = false,
+      }) async {
+        final provenance = _MockVideoProvenanceFilterService();
+        when(() => provenance.showVerifiedOnly).thenReturn(verifiedOnly);
+        await openHidden(
+          tester,
+          labeledVideo(
+            contentWarningLabels: [label],
+            videoUrl: 'https://media.example/a.mp4',
+          ),
+          hostingHides: hostingHides,
+          extraOverrides: [
+            videoProvenanceFilterServiceProvider.overrideWithValue(provenance),
+          ],
+        );
+
+        expect(
+          find.text(l10n.videoDetailHiddenByContentFilterBody),
+          findsOneWidget,
+        );
+        await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+        await tester.pump();
+        expect(find.byKey(const Key('video-feed-placeholder')), findsOneWidget);
+      }
+
+      for (final (source, hostingHides) in [
+        ('hosting', true),
+        ('camera-verified', false),
+      ]) {
+        testWidgets('names the content choice when the $source choice hides a '
+            'nudity label too', (tester) async {
+          await setUpViewer(verifiedAdult: true);
+
+          await expectContentChoiceNamed(
+            tester,
+            'nudity',
+            hostingHides: hostingHides,
+            verifiedOnly: !hostingHides,
+          );
+        });
+      }
+
+      testWidgets(
+        'on Apple platforms names the content choice when the hosting choice '
+        'hides an alcohol label too',
+        (tester) async {
+          await tester.runAsync(() async {
+            final viewer = await setUpSyncedViewer();
+            await viewer.receive({
+              'adult_content_verified': true,
+              'content_filter/alcohol': 'hide',
+            });
+          });
+
+          await expectContentChoiceNamed(tester, 'alcohol', hostingHides: true);
+        },
+        variant: applePlatforms,
+      );
+
       testWidgets('a hosting filter alone keeps the override', (tester) async {
         await setUpViewer();
 
@@ -1341,6 +1406,7 @@ void main() {
         VideoEvent? handedOver,
         List<VideoRouteLookupResult> lookups = const [],
         bool realPlayer = false,
+        List<Override> extraOverrides = const [],
       }) async {
         if (lookups.isNotEmpty) stubLookups(lookups);
         await tester.pumpWidget(
@@ -1351,6 +1417,7 @@ void main() {
             labelService: labelService,
             extraOverrides: [
               contentFilterServiceProvider.overrideWithValue(filters),
+              ...extraOverrides,
             ],
           ),
         );
@@ -1575,6 +1642,132 @@ void main() {
         expect(player, findsOneWidget);
         expect(played?.warnLabels, ['nudity']);
       });
+
+      for (final choice in const ['hosting', 'camera-verified']) {
+        group('the $choice choice', () {
+          const url = 'https://media.example/open.mp4';
+          final hosting = choice == 'hosting';
+          final body = find.text(
+            hosting
+                ? l10n.videoDetailHiddenByHostFilterBody('media.example')
+                : l10n.videoDetailHiddenByProvenanceFilterBody,
+          );
+          late _MockVideoProvenanceFilterService provenance;
+
+          // The shared feed policy follows the same choice.
+          void stubChoice({required bool on}) {
+            when(
+              () => mockVideoEventService.isHiddenByHostingPreference(any()),
+            ).thenReturn(hosting && on);
+            when(() => provenance.showVerifiedOnly).thenReturn(!hosting && on);
+            when(
+              () => mockVideoEventService.shouldHideVideo(any()),
+            ).thenReturn(on);
+          }
+
+          // The services' providers report a change this way.
+          Future<void> turn(WidgetTester tester, {required bool on}) async {
+            stubChoice(on: on);
+            final container = ProviderScope.containerOf(
+              tester.element(find.byType(VideoDetailScreen)),
+            );
+            if (hosting) {
+              container
+                  .read(divineHostFilterVersionProvider.notifier)
+                  .increment();
+            } else {
+              container
+                  .read(videoProvenanceFilterVersionProvider.notifier)
+                  .increment();
+            }
+            await tester.pump();
+            await tester.pump();
+          }
+
+          Future<void> openWith(
+            WidgetTester tester,
+            List<VideoRouteLookupResult> lookups, {
+            bool on = false,
+          }) async {
+            provenance = _MockVideoProvenanceFilterService();
+            stubChoice(on: on);
+            final viewer = await setUpViewer(verifiedAdult: true);
+            await viewer.filters.setPreference(
+              ContentLabel.alcohol,
+              ContentFilterPreference.hide,
+            );
+            await open(
+              tester,
+              viewer.filters,
+              lookups: lookups,
+              extraOverrides: [
+                videoProvenanceFilterServiceProvider.overrideWithValue(
+                  provenance,
+                ),
+              ],
+            );
+          }
+
+          testWidgets('shows its notice when turned on while the video '
+              'plays', (tester) async {
+            await openWith(tester, [VideoRouteFound(video(videoUrl: url))]);
+            expect(player, findsOneWidget);
+
+            await turn(tester, on: true);
+            expect(player, findsNothing);
+            expect(body, findsOneWidget);
+
+            await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+            await tester.pump();
+            expect(player, findsOneWidget);
+          });
+
+          testWidgets('plays the video again when turned back '
+              'off', (tester) async {
+            await openWith(tester, [VideoRouteFound(video(videoUrl: url))]);
+            await turn(tester, on: true);
+            expect(player, findsNothing);
+
+            await turn(tester, on: false);
+
+            expect(player, findsOneWidget);
+          });
+
+          testWidgets('is not covered by an earlier override for a '
+              'label', (tester) async {
+            await openWith(tester, [
+              VideoRouteHiddenByFilter(
+                video(labels: const ['alcohol'], videoUrl: url),
+              ),
+            ]);
+            await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+            await tester.pump();
+            expect(player, findsOneWidget);
+
+            await turn(tester, on: true);
+
+            expect(player, findsNothing);
+            expect(body, findsOneWidget);
+            await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+            await tester.pump();
+            expect(player, findsOneWidget);
+          });
+
+          testWidgets('gives way when turned off from its '
+              'notice', (tester) async {
+            final hosted = video(videoUrl: url);
+            await openWith(tester, [
+              VideoRouteHiddenByFilter(hosted),
+              VideoRouteFound(hosted),
+            ], on: true);
+            expect(body, findsOneWidget);
+
+            await turn(tester, on: false);
+
+            expect(player, findsOneWidget);
+          });
+        });
+      }
 
       testWidgets('looks the video up again once verification allows '
           'it', (tester) async {

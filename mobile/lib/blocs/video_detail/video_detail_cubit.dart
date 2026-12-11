@@ -8,7 +8,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
-import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/video_visibility.dart';
 import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -148,8 +147,7 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
     emitIfOpen(
       state.copyWith(
         status: VideoDetailStatus.ready,
-        filterOverridden: true,
-        overriddenLabels: visibility.hiddenLabels,
+        overridden: visibility,
       ),
     );
   }

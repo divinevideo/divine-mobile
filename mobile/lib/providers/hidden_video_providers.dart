@@ -12,7 +12,8 @@ import 'package:openvine/services/video_block_policy.dart';
 /// Resolves what the viewer's settings say about a video, the way the feeds
 /// decide it. The age gate and the categories Divine always filters come
 /// first, so a video that the viewer's own choice also hides is never offered
-/// as a per-video override.
+/// as a per-video override. A content choice comes before the hosting and
+/// camera-verified ones, so the viewer learns of it before showing the video.
 ///
 /// Answers from the current settings, age verification and labels at each
 /// call, and is replaced whenever one of them changes, so a watcher asks
@@ -40,20 +41,18 @@ final Provider<VideoVisibility Function(VideoEvent)> videoVisibilityProvider =
       final videoEventService = ref.watch(videoEventServiceProvider);
       final provenanceFilter = ref.watch(videoProvenanceFilterServiceProvider);
 
-      HiddenVideoReason? sourceReason(VideoEvent video) {
-        if (videoEventService.isHiddenByHostingPreference(video)) {
-          return HiddenVideoReason.divineHostedOnly;
-        }
+      Set<HiddenVideoReason> hiddenSources(VideoEvent video) => {
+        if (videoEventService.isHiddenByHostingPreference(video))
+          HiddenVideoReason.divineHostedOnly,
         if (!video.hasProofMode &&
             !video.countsAsArchiveVine &&
-            provenanceFilter.showVerifiedOnly) {
-          return HiddenVideoReason.verifiedOnly;
-        }
-        return null;
-      }
+            provenanceFilter.showVerifiedOnly)
+          HiddenVideoReason.verifiedOnly,
+      };
 
       return (video) {
         final decision = decide(video);
+        final sources = hiddenSources(video);
         return VideoVisibility(
           hiddenReason: switch (decision.hideReason) {
             ContentFilterHideReason.alwaysFiltered =>
@@ -65,10 +64,11 @@ final Provider<VideoVisibility Function(VideoEvent)> videoVisibilityProvider =
             ContentFilterHideReason.adultPreferenceOnWebsite =>
               HiddenVideoReason.adultPreferenceOnWebsite,
             ContentFilterHideReason.viewerPreference =>
-              sourceReason(video) ?? HiddenVideoReason.otherContentFilter,
-            ContentFilterHideReason.none => sourceReason(video),
+              HiddenVideoReason.otherContentFilter,
+            ContentFilterHideReason.none => sources.firstOrNull,
           },
           hiddenLabels: decision.hiddenLabels,
+          hiddenSources: sources,
           warnLabels: decision.warnLabels,
         );
       };

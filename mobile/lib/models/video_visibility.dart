@@ -38,6 +38,7 @@ class VideoVisibility extends Equatable {
   const VideoVisibility({
     this.hiddenReason,
     this.hiddenLabels = const {},
+    this.hiddenSources = const {},
     this.warnLabels = const [],
   });
 
@@ -48,6 +49,10 @@ class VideoVisibility extends Equatable {
   /// camera-verified choice does.
   final Set<ContentLabel> hiddenLabels;
 
+  /// Which of the hosting and camera-verified choices hide it, also when
+  /// [hiddenReason] names something else.
+  final Set<HiddenVideoReason> hiddenSources;
+
   /// The labels its content warning names when it plays.
   final List<String> warnLabels;
 
@@ -55,5 +60,10 @@ class VideoVisibility extends Equatable {
   bool get allowsOverride => hiddenReason?.allowsOverride ?? false;
 
   @override
-  List<Object?> get props => [hiddenReason, hiddenLabels, warnLabels];
+  List<Object?> get props => [
+    hiddenReason,
+    hiddenLabels,
+    hiddenSources,
+    warnLabels,
+  ];
 }

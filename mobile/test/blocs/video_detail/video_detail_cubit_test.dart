@@ -226,33 +226,65 @@ void main() {
         expect(asked, [_video, _video]);
       });
 
-      test('an override covers only the categories that hid the '
-          'video', () async {
+      test('an override covers only what hid the video', () async {
         final cubit = await openHidden((_) => ownChoice);
-        expect(cubit.state.isHiddenByLabels(ownChoice), isTrue);
+        expect(
+          cubit.state.hiddenReasonIn(ownChoice),
+          HiddenVideoReason.otherContentFilter,
+        );
 
         cubit.showHiddenVideoAnyway();
 
-        expect(cubit.state.isHiddenByLabels(ownChoice), isFalse);
-        expect(cubit.state.isHiddenByLabels(const VideoVisibility()), isFalse);
+        expect(cubit.state.hiddenReasonIn(ownChoice), isNull);
+        expect(cubit.state.hiddenReasonIn(const VideoVisibility()), isNull);
         expect(
-          cubit.state.isHiddenByLabels(
+          cubit.state.hiddenReasonIn(
             const VideoVisibility(
               hiddenReason: HiddenVideoReason.otherContentFilter,
               hiddenLabels: {ContentLabel.alcohol, ContentLabel.nudity},
             ),
           ),
-          isTrue,
+          HiddenVideoReason.otherContentFilter,
         );
         expect(
-          cubit.state.isHiddenByLabels(
+          cubit.state.hiddenReasonIn(
             const VideoVisibility(
               hiddenReason: HiddenVideoReason.ageVerificationRequired,
               hiddenLabels: {ContentLabel.alcohol},
             ),
           ),
-          isTrue,
+          HiddenVideoReason.ageVerificationRequired,
         );
+      });
+
+      test('an override names the hosting or camera-verified choice made '
+          'after it, not the category it covers', () async {
+        final cubit = await openHidden((_) => ownChoice);
+        cubit.showHiddenVideoAnyway();
+
+        expect(
+          cubit.state.hiddenReasonIn(
+            const VideoVisibility(
+              hiddenReason: HiddenVideoReason.otherContentFilter,
+              hiddenLabels: {ContentLabel.alcohol},
+              hiddenSources: {HiddenVideoReason.verifiedOnly},
+            ),
+          ),
+          HiddenVideoReason.verifiedOnly,
+        );
+      });
+
+      test('an override covers every choice that hid the video then', () async {
+        const both = VideoVisibility(
+          hiddenReason: HiddenVideoReason.otherContentFilter,
+          hiddenLabels: {ContentLabel.alcohol},
+          hiddenSources: {HiddenVideoReason.divineHostedOnly},
+        );
+        final cubit = await openHidden((_) => both);
+
+        cubit.showHiddenVideoAnyway();
+
+        expect(cubit.state.hiddenReasonIn(both), isNull);
       });
 
       test('a new search starts without the earlier override', () async {
@@ -262,7 +294,10 @@ void main() {
 
         cubit.search(routeId: _routeId);
         expect(cubit.state.filterOverridden, isFalse);
-        expect(cubit.state.overriddenLabels, isEmpty);
+        expect(
+          cubit.state.hiddenReasonIn(ownChoice),
+          HiddenVideoReason.otherContentFilter,
+        );
       });
     });
 

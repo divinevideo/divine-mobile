@@ -291,9 +291,11 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
             if (videoEventService.isVideoEventKnownDeleted(video)) {
               return _NotFoundScreen(onClose: () => _handleExit(context));
             }
-            // The viewer already chose to see this video past their hosting
-            // or camera-verified choice; a block still applies.
-            final isHidden = state.filterOverridden
+            // The notice below explains a hosting or camera-verified choice,
+            // unless the viewer chose to see the video past it; a block
+            // applies either way.
+            final isHidden =
+                visibility.hiddenReason != null || state.filterOverridden
                 ? ref.read(blockedVideoFilterProvider)(video)
                 : videoEventService.shouldHideVideo(video);
             if (isHidden) {
@@ -313,8 +315,8 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
               }
               return _NotFoundScreen(onClose: () => _handleExit(context));
             }
-            final reason = visibility.hiddenReason;
-            if (reason != null && state.isHiddenByLabels(visibility)) {
+            final reason = state.hiddenReasonIn(visibility);
+            if (reason != null) {
               return _HiddenBySettingsScreen(
                 video: video,
                 reason: reason,
