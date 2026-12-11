@@ -32,6 +32,13 @@ class BunnyPlaybackSelector {
   final _cache = <String, ({DateTime expires, Set<String> paths})>{};
   final _pending = <String, Future<Set<String>>>{};
 
+  // Each new video waits for its lookup, so an outage would otherwise cost the
+  // full timeout per swipe. divine-web uses the same limits.
+  static const _maxConsecutiveFailures = 3;
+  static const _pauseAfterFailures = Duration(seconds: 30);
+  int _consecutiveFailures = 0;
+  DateTime? _pausedUntil;
+
   /// Returns only server-approved, same-parent top-level media paths.
   /// Service/configuration failures preserve canonical playback; denials throw.
   Future<Set<String>> select(VideoEvent video) async {
@@ -42,6 +49,8 @@ class BunnyPlaybackSelector {
     if (cached != null && _now().isBefore(cached.expires)) return cached.paths;
     final pending = _pending[parent];
     if (pending != null) return pending;
+    final pausedUntil = _pausedUntil;
+    if (pausedUntil != null && _now().isBefore(pausedUntil)) return const {};
     if (_pending.length >= 8) return const {};
     final request = _fetch(parent);
     _pending[parent] = request;
@@ -55,6 +64,18 @@ class BunnyPlaybackSelector {
       return paths;
     } finally {
       unawaited(_pending.remove(parent));
+    }
+  }
+
+  void _recordAnswer() {
+    _consecutiveFailures = 0;
+    _pausedUntil = null;
+  }
+
+  void _recordFailure() {
+    _consecutiveFailures++;
+    if (_consecutiveFailures >= _maxConsecutiveFailures) {
+      _pausedUntil = _now().add(_pauseAfterFailures);
     }
   }
 
@@ -72,6 +93,7 @@ class BunnyPlaybackSelector {
         if (const {401, 403, 404}.contains(response.statusCode)) {
           throw const BunnyPlaybackDenied();
         }
+        if (response.statusCode >= 500) _recordFailure();
         return const {};
       }
       final bytes = <int>[];
@@ -97,14 +119,17 @@ class BunnyPlaybackSelector {
       if (paths.any((path) => path is! String || !allowed.contains(path))) {
         return const {};
       }
+      _recordAnswer();
       return Set<String>.unmodifiable(paths.cast<String>());
     }
 
     try {
       return await fetch().timeout(_timeout);
     } on BunnyPlaybackDenied {
+      _recordAnswer();
       rethrow;
     } on Object {
+      _recordFailure();
       return const {};
     } finally {
       abort.complete();

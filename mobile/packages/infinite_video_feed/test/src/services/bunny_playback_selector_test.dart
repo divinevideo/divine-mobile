@@ -216,5 +216,56 @@ void main() {
       );
       expect(await selector.select(video()), isEmpty);
     });
+
+    test('pauses lookups for 30 seconds after three failures', () async {
+      String url(int i) =>
+          'https://media.divine.video/${i.toRadixString(16).padLeft(64, '0')}';
+      var now = DateTime(2024);
+      var calls = 0;
+      var status = 503;
+      final selector = BunnyPlaybackSelector(
+        now: () => now,
+        client: MockClient((_) async {
+          calls++;
+          return http.Response(ready(paths: const []), status);
+        }),
+      );
+
+      for (var i = 0; i < 5; i++) {
+        expect(await selector.select(video(url(i))), isEmpty);
+      }
+      expect(calls, 3);
+
+      now = now.add(const Duration(seconds: 30));
+      status = 200;
+      for (var i = 5; i < 10; i++) {
+        expect(await selector.select(video(url(i))), isEmpty);
+      }
+      expect(calls, 8);
+    });
+
+    test('an answer between failures keeps lookups running', () async {
+      String url(int i) =>
+          'https://media.divine.video/${i.toRadixString(16).padLeft(64, '0')}';
+      var calls = 0;
+      final selector = BunnyPlaybackSelector(
+        client: MockClient((_) async {
+          calls++;
+          return calls == 3 ? http.Response('', 404) : http.Response('', 503);
+        }),
+      );
+
+      for (var i = 0; i < 2; i++) {
+        expect(await selector.select(video(url(i))), isEmpty);
+      }
+      await expectLater(
+        selector.select(video(url(2))),
+        throwsA(isA<BunnyPlaybackDenied>()),
+      );
+      for (var i = 3; i < 5; i++) {
+        expect(await selector.select(video(url(i))), isEmpty);
+      }
+      expect(calls, 5);
+    });
   });
 }

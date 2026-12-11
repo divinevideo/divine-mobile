@@ -210,7 +210,8 @@ and 480p paths through `BUNNY_PLAYBACK_PATHS` for isolated fixtures. B2 canary
 selection takes precedence. Authenticated retries remain canonical.
 
 Selection requests have a one-second deadline, at most eight concurrent parents,
-256 cached parents and 30-second expiry. Transport/configuration failures keep
+256 cached parents, 30-second expiry, and a 30-second pause after three
+consecutive transport/5xx failures. Transport/configuration failures keep
 canonical playback. A policy denial remains terminal, including when event-key
 video bytes are cached. Bunny network/timeout/503 failures can use the matching
 canonical source; 401/403/404 and unknown failures stop. HLS children carry no viewer credentials. Android bypasses its app-owned
@@ -218,7 +219,7 @@ disk cache for every Bunny request. iOS HLS uses a direct AVURLAsset rather than
 the progressive download cache; native streaming-cache behavior still needs
 device validation.
 
-With the client flag on, eligible videos still perform selection before opening cached bytes, even at `0` rollout. Disk prefetch skips those videos. Turning the client flag off restores their normal cache and prefetch paths, rebuilds live and queued sources, and ignores late selection responses.
+With the client flag on, eligible videos still perform selection before opening cached bytes, even at `0` rollout. The server checks the video's policy only inside the rollout percentage and country list. Outside them it returns an empty list, and cached videos open as they do with the flag off. Disk prefetch skips those videos. Turning the client flag off restores their normal cache and prefetch paths, rebuilds live and queued sources, and ignores late selection responses.
 
 Uploads continue through the canonical upload flow, and signed post URLs remain canonical. A newly published video can select Bunny after server enrollment is verified.
 
