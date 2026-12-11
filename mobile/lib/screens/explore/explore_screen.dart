@@ -34,6 +34,7 @@ class ExploreScreen extends ConsumerWidget {
     exploreCategoriesTabName,
     exploreForYouTabName,
     exploreListsTabName,
+    exploreSeriesTabName,
     exploreBadgesTabName,
     exploreAppsTabName,
   };
