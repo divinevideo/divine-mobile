@@ -501,6 +501,10 @@ const _speedLinesTileSeconds = 0.185;
 /// Seconds into the particles at which their tiles show them.
 const _particlesTileSeconds = 3.0;
 
+/// Seconds into the shooting stars at which their tile shows them, when two
+/// meteors are streaking across, one just past halfway.
+const _shootingStarsTileSeconds = 3.5;
+
 /// Seconds into the prism at which its tile shows it, when the rainbow lies
 /// well inside the corner.
 const _prismTileSeconds = 6.0;
@@ -1007,6 +1011,14 @@ ShaderTile? shaderTileOf(
   butterfliesVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 17.0, ..._particleDefaults(type)],
+  ),
+  flamesVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 18.0, ..._particleDefaults(type)],
+  ),
+  shootingStarsVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _shootingStarsTileSeconds, 19.0, ..._particleDefaults(type)],
   ),
   emojiRainVideoEffectId => (
     asset: 'shaders/emoji_rain.frag',
@@ -1703,6 +1715,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     fireworksVideoEffectId => context.l10n.videoEditorEffectFireworks,
     fogVideoEffectId => context.l10n.videoEditorEffectFog,
     butterfliesVideoEffectId => context.l10n.videoEditorEffectButterflies,
+    flamesVideoEffectId => context.l10n.videoEditorEffectFlames,
+    shootingStarsVideoEffectId => context.l10n.videoEditorEffectShootingStars,
     emojiRainVideoEffectId => context.l10n.videoEditorEffectEmojiRain,
     tiltShiftVideoEffectId => context.l10n.videoEditorEffectTiltShift,
     swirlVideoEffectId => context.l10n.videoEditorEffectSwirl,

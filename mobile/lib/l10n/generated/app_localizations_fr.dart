@@ -10361,6 +10361,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Papillons';
 
   @override
+  String get videoEditorEffectFlames => 'Flammes';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Étoiles filantes';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override

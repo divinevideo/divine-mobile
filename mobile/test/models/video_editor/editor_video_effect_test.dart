@@ -1691,7 +1691,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(107));
+      expect(custom, hasLength(109));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2037,10 +2037,37 @@ void main() {
         EditorEffectType.notes,
         EditorEffectType.sparkles,
         EditorEffectType.fireworks,
+        EditorEffectType.shootingStars,
         EditorEffectType.bokeh,
         EditorEffectType.fireflies,
+        EditorEffectType.flames,
         EditorEffectType.embers,
       ]);
+    });
+
+    test('lets the flames flicker and the shooting stars streak by without '
+        'counting as flashing, all through their window', () {
+      for (final type in [
+        EditorEffectType.flames,
+        EditorEffectType.shootingStars,
+      ]) {
+        expect(
+          type.category,
+          EditorEffectCategory.particles,
+          reason: type.name,
+        );
+        expect(type.isFlashing, isFalse, reason: type.name);
+        expect(isFlashingCustomVideoEffect(type.customId!), isFalse);
+        expect(type.supportsOnBeat, isFalse, reason: type.name);
+        expect(type.exclusiveGroup, isNull, reason: type.name);
+        expect(
+          type.placement,
+          EditorEffectPlacement.wholeVideo,
+          reason: type.name,
+        );
+      }
+      expect(EditorEffectType.flames.customId, 'divine.flames');
+      expect(EditorEffectType.shootingStars.customId, 'divine.shootingStars');
     });
 
     test('lets the fireworks burst without counting as flashing, so they '

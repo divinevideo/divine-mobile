@@ -17100,6 +17100,18 @@ abstract class AppLocalizations {
   /// **'Butterflies'**
   String get videoEditorEffectButterflies;
 
+  /// Name of a video effect: flickering flames lick up from the bottom edge of the picture, with a warm glow above them and the odd spark, as from a fire burning just below the frame.
+  ///
+  /// In en, this message translates to:
+  /// **'Flames'**
+  String get videoEditorEffectFlames;
+
+  /// Name of a video effect: now and then a meteor streaks diagonally across the picture, a bright head trailing a fading tail, like a shooting star in the night sky.
+  ///
+  /// In en, this message translates to:
+  /// **'Shooting stars'**
+  String get videoEditorEffectShootingStars;
+
   /// Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look.
   ///
   /// In en, this message translates to:

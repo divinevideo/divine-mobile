@@ -921,9 +921,15 @@ void main() {
           EditorEffectType.fireworks,
           EditorEffectType.fog,
           EditorEffectType.butterflies,
+          EditorEffectType.flames,
+          EditorEffectType.shootingStars,
         ].map((type) => shaderTileOf(type)!.values[2]),
-        [for (var style = 0; style < 18; style++) style],
+        [for (var style = 0; style < 20; style++) style],
       );
+      // The shooting stars' tile is half a second later than the others, when
+      // two meteors are on their way across.
+      expect(shaderTileOf(EditorEffectType.shootingStars)!.values[1], 3.5);
+      expect(shaderTileOf(EditorEffectType.flames)!.values[1], 3.0);
       // After the size, speed, wind and fade come the fireworks' twelve
       // bursts, each an age and a seed: none for the other particles, and two
       // bursts and a rising rocket for the fireworks.

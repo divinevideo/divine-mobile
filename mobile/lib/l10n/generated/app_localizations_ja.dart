@@ -9722,6 +9722,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectButterflies => '蝶';
 
   @override
+  String get videoEditorEffectFlames => '炎';
+
+  @override
+  String get videoEditorEffectShootingStars => '流れ星';
+
+  @override
   String get videoEditorEffectTiltShift => 'ティルトシフト';
 
   @override

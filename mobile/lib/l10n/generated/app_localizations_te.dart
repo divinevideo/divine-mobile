@@ -10468,6 +10468,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectButterflies => 'సీతాకోకచిలుకలు';
 
   @override
+  String get videoEditorEffectFlames => 'మంటలు';
+
+  @override
+  String get videoEditorEffectShootingStars => 'రాలే నక్షత్రాలు';
+
+  @override
   String get videoEditorEffectTiltShift => 'టిల్ట్-షిఫ్ట్';
 
   @override

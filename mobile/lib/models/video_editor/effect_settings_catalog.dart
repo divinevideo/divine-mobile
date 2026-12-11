@@ -205,7 +205,9 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       balloonsVideoEffectId ||
       fireworksVideoEffectId ||
       fogVideoEffectId ||
-      butterfliesVideoEffectId => _particleSettings,
+      butterfliesVideoEffectId ||
+      flamesVideoEffectId ||
+      shootingStarsVideoEffectId => _particleSettings,
       emojiRainVideoEffectId => _emojiRainSettings,
       comicVideoEffectId => _comicSettings,
       eightBitVideoEffectId => _eightBitSettings,

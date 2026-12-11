@@ -8003,6 +8003,14 @@
   "@videoEditorEffectButterflies": {
     "description": "Name of a video effect: colourful butterflies flutter across the picture, flapping their wings."
   },
+  "videoEditorEffectFlames": "Flames",
+  "@videoEditorEffectFlames": {
+    "description": "Name of a video effect: flickering flames lick up from the bottom edge of the picture, with a warm glow above them and the odd spark, as from a fire burning just below the frame."
+  },
+  "videoEditorEffectShootingStars": "Shooting stars",
+  "@videoEditorEffectShootingStars": {
+    "description": "Name of a video effect: now and then a meteor streaks diagonally across the picture, a bright head trailing a fading tail, like a shooting star in the night sky."
+  },
   "videoEditorEffectTiltShift": "Tilt-Shift",
   "@videoEditorEffectTiltShift": {
     "description": "Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look."
