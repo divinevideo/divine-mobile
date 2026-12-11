@@ -14,6 +14,7 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
+import 'package:openvine/utils/open_vine_image_cache.dart';
 
 import '../helpers/account_status_viewer.dart';
 
@@ -407,6 +408,18 @@ void main() {
     });
   });
 
+  group('openVineImageCacheClearProvider', () {
+    test('defaults to the production image cache clear callback', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      expect(
+        container.read(openVineImageCacheClearProvider),
+        same(clearOpenVineImageCache),
+      );
+    });
+  });
+
   group('services that are replaced', () {
     test('stop following the account status', () async {
       var listeners = 0;
@@ -600,13 +613,16 @@ void main() {
     test(
       'can still be withdrawn while the account status is unknown',
       () async {
+        var imageCacheClears = 0;
         final viewer = await openAccountStatusViewer(
           platform: TargetPlatform.android,
           keycast: _unavailable,
+          clearImageCache: () async => imageCacheClears++,
         );
         await viewer.loadAccountSettings();
 
         expect(await viewer.age.setAdultContentVerified(false), isTrue);
+        expect(imageCacheClears, 1);
         expect(
           viewer.container
               .read(accountPreferenceStoreProvider)
