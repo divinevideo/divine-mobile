@@ -2078,6 +2078,9 @@ void main() {
         ).thenAnswer((_) => page.future);
         final videoService = createMockVideoEventService();
         when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        when(
+          () => videoService.isHiddenByHostingPreference(any()),
+        ).thenReturn(false);
         when(() => videoService.filterVideoList(any())).thenAnswer(
           (call) => call.positionalArguments.first as List<VideoEvent>,
         );
@@ -2145,6 +2148,9 @@ void main() {
         ).thenAnswer((_) => page.future);
         final videoService = createMockVideoEventService();
         when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        when(
+          () => videoService.isHiddenByHostingPreference(any()),
+        ).thenReturn(false);
         when(() => videoService.filterVideoList(any())).thenAnswer(
           (call) => call.positionalArguments.first as List<VideoEvent>,
         );
@@ -2206,6 +2212,9 @@ void main() {
         });
         final videoService = createMockVideoEventService();
         when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        when(
+          () => videoService.isHiddenByHostingPreference(any()),
+        ).thenReturn(false);
         when(() => videoService.filterVideoList(any())).thenAnswer(
           (call) => call.positionalArguments.first as List<VideoEvent>,
         );

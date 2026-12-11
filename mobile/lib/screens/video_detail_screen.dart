@@ -15,6 +15,7 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_visibility.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -112,8 +113,7 @@ class VideoDetailScreen extends ConsumerWidget {
             .map(
               (statuses) => statuses.values.any((status) => status.isConnected),
             ),
-        canShowHiddenVideo: (video) =>
-            ref.read(hiddenVideoReasonProvider)(video).allowsOverride,
+        visibilityOf: (video) => ref.read(videoVisibilityProvider)(video),
         loadTelemetry: ScreenLoadTelemetry(
           tracker: ref.read(surfacePerformanceTrackerProvider),
           surface: AnalyticsSurface.videoDetail,
@@ -136,8 +136,15 @@ class _VideoDetailView extends ConsumerStatefulWidget {
 
 class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
   SingleVideoFeedRepository? _discoveryRepository;
-  String? _discoveryVideoId;
+  VideoEvent? _discoveryVideo;
   String? _discoveryUserPubkey;
+
+  /// What the last build showed, to tell whether a later change matters.
+  VideoVisibility _visibility = const VideoVisibility();
+
+  /// Whether a notice named a reason since the last lookup it led to, so a
+  /// video nothing explains is not looked up over and over.
+  bool _noticeShown = false;
 
   @override
   void initState() {
@@ -171,7 +178,7 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
   void _disposeDiscoveryRepository() {
     final repository = _discoveryRepository;
     _discoveryRepository = null;
-    _discoveryVideoId = null;
+    _discoveryVideo = null;
     _discoveryUserPubkey = null;
     if (repository != null) {
       runDetached(
@@ -185,7 +192,11 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
 
   SingleVideoFeedRepository _repositoryFor(VideoEvent video) {
     final pubkey = ref.read(authServiceProvider).currentPublicKeyHex;
-    if (_discoveryVideoId != video.id || _discoveryUserPubkey != pubkey) {
+    // Videos compare by id, so an open player would miss a warning that
+    // arrives later; a new feed gives it a new player.
+    if (_discoveryVideo != video ||
+        !listEquals(_discoveryVideo?.warnLabels, video.warnLabels) ||
+        _discoveryUserPubkey != pubkey) {
       _disposeDiscoveryRepository();
       // Page loading can outlive this widget, so callbacks retain the app
       // container rather than WidgetRef and read current services after recovery.
@@ -209,7 +220,7 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
               videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
             ),
       );
-      _discoveryVideoId = video.id;
+      _discoveryVideo = video;
       _discoveryUserPubkey = pubkey;
     }
     return _discoveryRepository!..refreshFilters();
@@ -231,8 +242,6 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
     ref.watch(blocklistVersionProvider);
     ref.watch(divineHostFilterVersionProvider);
     ref.watch(contentFilterVersionProvider);
-    // Verifying age from the hidden-video notice changes which reason it
-    // shows.
     ref.watch(adultContentVerificationVersionProvider);
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
     // Watched, not read: a read leaves the service without a listener once the
@@ -240,6 +249,11 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
     // the next read — this build — where it schedules a refresh mid-build.
     final videoEventService = ref.watch(videoEventServiceProvider);
     final screen = widget.screen;
+    // A setting, an age verification or a label can change while the video or
+    // its notice is open.
+    ref.listen(videoVisibilityProvider, (_, visibilityOf) {
+      _onVisibilityMayHaveChanged(visibilityOf);
+    });
 
     return BlocConsumer<VideoDetailCubit, VideoDetailState>(
       listenWhen: (previous, current) =>
@@ -250,30 +264,30 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
         ref.read(screenAnalyticsServiceProvider).markDataLoaded('video_detail');
       },
       builder: (context, state) {
+        final resolved = state.video;
+        final visibility = _visibility = resolved == null
+            ? const VideoVisibility()
+            : ref.read(videoVisibilityProvider)(resolved);
         switch (state.status) {
           case VideoDetailStatus.searching:
             return _LoadingScreen(onClose: () => _handleExit(context));
           case VideoDetailStatus.hiddenBySettings:
+            final reason = visibility.hiddenReason;
+            // Nothing known explains it, so there is no choice to name or
+            // override.
+            if (reason == null) {
+              return _LoadFailedScreen(onClose: () => _handleExit(context));
+            }
+            _noticeShown = true;
             return _HiddenBySettingsScreen(
               video: state.video!,
-              reason: ref.read(hiddenVideoReasonProvider)(state.video!),
-              onShowAnyway: context
-                  .read<VideoDetailCubit>()
-                  .showHiddenVideoAnyway,
+              reason: reason,
               onClose: () => _handleExit(context),
             );
           case VideoDetailStatus.loadFailed:
-            return TvStaticMessageScreen(
-              sticker: .alert,
-              title: context.l10n.videoDetailLoadError,
-              description: context.l10n.videoDetailLoadErrorBody,
-              actionLabel: context.l10n.videoErrorRetry,
-              onAction: context.read<VideoDetailCubit>().retry,
-              onClose: () => _handleExit(context),
-              closeSemanticLabel: context.l10n.videoDetailCloseSemanticLabel,
-            );
+            return _LoadFailedScreen(onClose: () => _handleExit(context));
           case VideoDetailStatus.ready:
-            final video = state.video!;
+            final video = _withWarnLabels(state.video!, visibility.warnLabels);
             if (videoEventService.isVideoEventKnownDeleted(video)) {
               return _NotFoundScreen(onClose: () => _handleExit(context));
             }
@@ -299,6 +313,14 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
               }
               return _NotFoundScreen(onClose: () => _handleExit(context));
             }
+            final reason = visibility.hiddenReason;
+            if (reason != null && state.isHiddenByLabels(visibility)) {
+              return _HiddenBySettingsScreen(
+                video: video,
+                reason: reason,
+                onClose: () => _handleExit(context),
+              );
+            }
             final builder = screen.videoFeedBuilder;
             if (builder != null) return builder(video);
             final repository = _repositoryFor(video);
@@ -319,6 +341,27 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
       },
     );
   }
+
+  /// Rebuilds only for a change to the video on screen: labels for others
+  /// arrive all the time.
+  void _onVisibilityMayHaveChanged(
+    VideoVisibility Function(VideoEvent) visibilityOf,
+  ) {
+    final cubit = context.read<VideoDetailCubit>();
+    final video = cubit.state.video;
+    if (video == null) return;
+    final visibility = visibilityOf(video);
+    if (visibility != _visibility) setState(() => _visibility = visibility);
+    if (visibility.hiddenReason == null && _noticeShown) {
+      _noticeShown = false;
+      cubit.searchAgainIfHidden();
+    }
+  }
+
+  VideoEvent _withWarnLabels(VideoEvent video, List<String> labels) =>
+      listEquals(video.warnLabels, labels)
+      ? video
+      : video.copyWith(warnLabels: labels);
 
   void _handleExit(BuildContext context) {
     context.read<VideoDetailCubit>().cancelSearch();
@@ -356,6 +399,27 @@ class _LoadingScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Shown when the lookup failed, or hid the video for a reason that no
+/// longer applies.
+class _LoadFailedScreen extends StatelessWidget {
+  const _LoadFailedScreen({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return TvStaticMessageScreen(
+      sticker: .alert,
+      title: context.l10n.videoDetailLoadError,
+      description: context.l10n.videoDetailLoadErrorBody,
+      actionLabel: context.l10n.videoErrorRetry,
+      onAction: context.read<VideoDetailCubit>().retry,
+      onClose: onClose,
+      closeSemanticLabel: context.l10n.videoDetailCloseSemanticLabel,
     );
   }
 }
@@ -413,7 +477,6 @@ class _HiddenBySettingsScreen extends StatelessWidget {
   const _HiddenBySettingsScreen({
     required this.video,
     required this.reason,
-    required this.onShowAnyway,
     required this.onClose,
   });
 
@@ -423,7 +486,6 @@ class _HiddenBySettingsScreen extends StatelessWidget {
   /// that is not the cause.
   final HiddenVideoReason reason;
 
-  final VoidCallback onShowAnyway;
   final VoidCallback onClose;
 
   String _host() {
@@ -471,7 +533,8 @@ class _HiddenBySettingsScreen extends StatelessWidget {
         _ => null,
       },
       onAction: switch (reason) {
-        _ when overridable => onShowAnyway,
+        _ when overridable =>
+          context.read<VideoDetailCubit>().showHiddenVideoAnyway,
         HiddenVideoReason.ageVerificationRequired
             when !usesWebOnlyNsfwControls =>
           () => context.push(SafetySettingsScreen.path),

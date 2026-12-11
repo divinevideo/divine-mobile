@@ -467,7 +467,7 @@ void main() {
     });
   });
 
-  group('resolveContentFilterHideReason', () {
+  group('content filter hide reason', () {
     Future<ContentFilterService> filtersFor({
       bool protectedMinor = false,
       bool verifiedAdult = false,
@@ -493,12 +493,12 @@ void main() {
       List<String> trusted = const [],
       List<String> moderation = const [],
       bool isOwner = false,
-    }) => resolveContentFilterHideReason(
+    }) => resolveEffectiveContentFilterDecision(
       sources: (creator: creator, trusted: trusted),
       moderationLabels: moderation,
       contentFilterService: filters,
       isOwner: isOwner,
-    );
+    ).hideReason;
 
     test('is none when the labels do not hide the video', () async {
       final filters = await filtersFor();
@@ -711,15 +711,19 @@ void main() {
       });
     });
 
-    test("allows an override only for none and the viewer's own choice", () {
-      expect(ContentFilterHideReason.none.allowsOverride, isTrue);
-      expect(ContentFilterHideReason.viewerPreference.allowsOverride, isTrue);
+    test('names every category that hides the video', () async {
+      final filters = await filtersFor(verifiedAdult: true);
+
       expect(
-        ContentFilterHideReason.ageVerificationRequired.allowsOverride,
-        isFalse,
+        resolveEffectiveContentFilterDecision(
+          // Alcohol only warns a verified adult.
+          sources: (creator: ['nudity', 'alcohol'], trusted: ['sexual']),
+          moderationLabels: ['porn', 'nudity'],
+          contentFilterService: filters,
+          isOwner: false,
+        ).hiddenLabels,
+        {ContentLabel.nudity, ContentLabel.sexual, ContentLabel.porn},
       );
-      expect(ContentFilterHideReason.protectedMinor.allowsOverride, isFalse);
-      expect(ContentFilterHideReason.alwaysFiltered.allowsOverride, isFalse);
     });
   });
 }

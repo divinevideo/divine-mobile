@@ -93,23 +93,19 @@ EffectiveContentFilterDecision _decide(
   isOwner: contentOwnerMatches(video.pubkey, viewerPubkey?.call()),
 );
 
-/// Creates a resolver for why the viewer's content preferences hide a video,
-/// so a surface can tell a choice the viewer may override from the age gate
-/// or a category Divine always filters.
-ContentFilterHideReason Function(VideoEvent video)
-createContentFilterHideReason(
+/// Creates a resolver for the whole content-preference decision on one video,
+/// for a surface that explains why it is hidden.
+EffectiveContentFilterDecision Function(VideoEvent video)
+createContentFilterDecision(
   ContentFilterService contentFilterService, {
   ModerationLabelService? moderationLabelService,
   String? Function()? viewerPubkey,
 }) =>
-    (video) => resolveContentFilterHideReason(
-      sources: resolveEffectiveContentLabelSources(
-        video,
-        moderationLabelService: moderationLabelService,
-      ),
-      moderationLabels: video.moderationLabels,
-      contentFilterService: contentFilterService,
-      isOwner: contentOwnerMatches(video.pubkey, viewerPubkey?.call()),
+    (video) => _decide(
+      video,
+      contentFilterService,
+      moderationLabelService,
+      viewerPubkey,
     );
 
 /// Creates a function that applies the viewer's content preferences to one
@@ -122,19 +118,13 @@ VideoEvent? Function(VideoEvent video) createContentPreferenceApplier(
   ContentFilterService contentFilterService, {
   ModerationLabelService? moderationLabelService,
   String? Function()? viewerPubkey,
-}) => (video) {
-  final decision = _decide(
-    video,
-    contentFilterService,
-    moderationLabelService,
-    viewerPubkey,
-  );
-  if (decision.preference == ContentFilterPreference.hide) return null;
-  final warnLabels = decision.warnLabels;
-  if (warnLabels.isEmpty) {
-    return video.warnLabels.isEmpty
-        ? video
-        : video.copyWith(warnLabels: const <String>[]);
-  }
-  return video.copyWith(warnLabels: warnLabels);
-};
+}) =>
+    (video) => applyContentFilterDecision(
+      video,
+      _decide(
+        video,
+        contentFilterService,
+        moderationLabelService,
+        viewerPubkey,
+      ),
+    );

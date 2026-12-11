@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:models/models.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/services/content_filter_service.dart';
@@ -14,6 +15,13 @@ typedef EffectiveContentFilterDecision = ({
   ContentFilterPreference preference,
   List<String> warnLabels,
   EffectiveContentLabelSources effectiveSources,
+
+  /// Why the labels hide the video, so a surface can tell a choice the viewer
+  /// may override from the age gate or a category Divine always filters.
+  ContentFilterHideReason hideReason,
+
+  /// The categories that hide it.
+  Set<ContentLabel> hiddenLabels,
 });
 
 /// Why the content labels on a video hide it from the current viewer.
@@ -38,10 +46,7 @@ enum ContentFilterHideReason {
   protectedMinor,
 
   /// A label on it is in [ContentFilterService.alwaysFilteredCategories].
-  alwaysFiltered;
-
-  /// Whether the viewer may choose to watch the video anyway.
-  bool get allowsOverride => index <= viewerPreference.index;
+  alwaysFiltered,
 }
 
 ContentFilterHideReason _hideReasonFor(
@@ -81,46 +86,11 @@ EffectiveContentFilterDecision resolveEffectiveContentFilterDecision({
   required List<String> moderationLabels,
   required ContentFilterService contentFilterService,
   required bool isOwner,
-}) => _resolveDecision(
-  sources: sources,
-  moderationLabels: moderationLabels,
-  contentFilterService: contentFilterService,
-  isOwner: isOwner,
-);
-
-/// Resolves why the labels hide a video from the current viewer, through the
-/// same per-label preferences as [resolveEffectiveContentFilterDecision], so
-/// a surface can tell a choice the viewer may override from the age gate or a
-/// category Divine always filters.
-ContentFilterHideReason resolveContentFilterHideReason({
-  required EffectiveContentLabelSources sources,
-  required List<String> moderationLabels,
-  required ContentFilterService contentFilterService,
-  required bool isOwner,
-}) {
-  var hideReason = ContentFilterHideReason.none;
-  _resolveDecision(
-    sources: sources,
-    moderationLabels: moderationLabels,
-    contentFilterService: contentFilterService,
-    isOwner: isOwner,
-    onHidden: (label) {
-      final reason = _hideReasonFor(label, contentFilterService);
-      if (reason.index > hideReason.index) hideReason = reason;
-    },
-  );
-  return hideReason;
-}
-
-EffectiveContentFilterDecision _resolveDecision({
-  required EffectiveContentLabelSources sources,
-  required List<String> moderationLabels,
-  required ContentFilterService contentFilterService,
-  required bool isOwner,
-  void Function(ContentLabel label)? onHidden,
 }) {
   final effective = _applyUnrecognizedLabelFallback(sources);
   final warnLabels = <String>[];
+  final hiddenLabels = <ContentLabel>{};
+  var hideReason = ContentFilterHideReason.none;
   var preference = ContentFilterPreference.show;
 
   void consider(
@@ -138,7 +108,10 @@ EffectiveContentFilterDecision _resolveDecision({
         : contentFilterService.getPreference(label);
     if (next == ContentFilterPreference.hide) {
       preference = ContentFilterPreference.hide;
-      onHidden?.call(label);
+      if (hiddenLabels.add(label)) {
+        final reason = _hideReasonFor(label, contentFilterService);
+        if (reason.index > hideReason.index) hideReason = reason;
+      }
       return;
     }
     if (warningsEnabled && next == ContentFilterPreference.warn) {
@@ -163,7 +136,21 @@ EffectiveContentFilterDecision _resolveDecision({
     preference: preference,
     warnLabels: warnLabels,
     effectiveSources: effective,
+    hideReason: hideReason,
+    hiddenLabels: hiddenLabels,
   );
+}
+
+/// [video] as [decision] allows it: null when hidden, otherwise the video
+/// carrying the labels its warning overlay names.
+VideoEvent? applyContentFilterDecision(
+  VideoEvent video,
+  EffectiveContentFilterDecision decision,
+) {
+  if (decision.preference == ContentFilterPreference.hide) return null;
+  return listEquals(video.warnLabels, decision.warnLabels)
+      ? video
+      : video.copyWith(warnLabels: decision.warnLabels);
 }
 
 /// Treats a video whose every creator and trusted warning label names no

@@ -748,36 +748,36 @@ void main() {
       await contentFilterService.initialize();
     });
 
-    group('createContentFilterHideReason', () {
+    group('createContentFilterDecision', () {
       test('names the age gate for an unverified viewer', () {
-        final reason = createContentFilterHideReason(contentFilterService);
+        final decide = createContentFilterDecision(contentFilterService);
 
         expect(
-          reason(_createVideo(contentWarningLabels: ['nudity'])),
+          decide(_createVideo(contentWarningLabels: ['nudity'])).hideReason,
           ContentFilterHideReason.ageVerificationRequired,
         );
-        expect(reason(_createVideo()), ContentFilterHideReason.none);
+        expect(decide(_createVideo()).hideReason, ContentFilterHideReason.none);
       });
 
       test('treats the viewer as the owner when their key matches', () {
         protectedMinor = true;
-        final reason = createContentFilterHideReason(
+        final decide = createContentFilterDecision(
           contentFilterService,
           viewerPubkey: () => _testPubkey,
         );
 
         expect(
-          reason(_createVideo(contentWarningLabels: ['profanity'])),
+          decide(_createVideo(contentWarningLabels: ['profanity'])).hideReason,
           ContentFilterHideReason.protectedMinor,
         );
       });
 
       test('names a server moderation label Divine always filters', () async {
         await ageService.setAdultContentVerified(true);
-        final reason = createContentFilterHideReason(contentFilterService);
+        final decide = createContentFilterDecision(contentFilterService);
 
         expect(
-          reason(_createVideo(moderationLabels: ['graphic-media'])),
+          decide(_createVideo(moderationLabels: ['graphic-media'])).hideReason,
           ContentFilterHideReason.alwaysFiltered,
         );
       });

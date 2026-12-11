@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,7 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/video_detail/video_detail_cubit.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
@@ -29,6 +31,7 @@ import 'package:openvine/screens/safety_settings_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
+import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/services/video_source_visibility_policy.dart';
@@ -120,6 +123,10 @@ void main() {
       await relayStatusController.close();
     });
 
+    void stubHostingAllows() => when(
+      () => mockVideoEventService.isHiddenByHostingPreference(any()),
+    ).thenReturn(false);
+
     Widget buildSubject({
       String videoId = 'test_video_id',
       String? authorPubkey,
@@ -127,8 +134,12 @@ void main() {
       Override? videoEventServiceOverride,
       List<Override> extraOverrides = const <Override>[],
       bool realPlayer = false,
+      VideoEvent? initialVideo,
+      ValueChanged<VideoEvent>? onPlayed,
+      ModerationLabelService? labelService,
     }) {
       final app = testMaterialApp(
+        mockModerationLabelService: labelService,
         mockNostrService: mockNostrClient,
         mockFollowRepository: mockFollowRepository,
         additionalOverrides: [
@@ -146,9 +157,13 @@ void main() {
           videoId: videoId,
           authorPubkey: authorPubkey,
           fallbackVideoIds: fallbackVideoIds,
+          initialVideo: initialVideo,
           videoFeedBuilder: realPlayer
               ? null
-              : (_) => const SizedBox(key: Key('video-feed-placeholder')),
+              : (video) {
+                  onPlayed?.call(video);
+                  return const SizedBox(key: Key('video-feed-placeholder'));
+                },
         ),
       );
       if (!realPlayer) return app;
@@ -581,8 +596,8 @@ void main() {
             findsNothing,
           );
           expect(
-            find.text(l10n.videoDetailHiddenByContentFilterBody),
-            findsOneWidget,
+            find.text(l10n.videoDetailHiddenShowAnyway),
+            findsNothing,
           );
         },
       );
@@ -848,7 +863,8 @@ void main() {
         });
       }
 
-      testWidgets('Verify age opens Safety settings', (tester) async {
+      testWidgets('Verify age opens Safety settings, and the video plays on '
+          'return', (tester) async {
         await setUpViewer();
         when(
           () => mockVideoEventService.isHiddenByHostingPreference(any()),
@@ -858,16 +874,21 @@ void main() {
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
           ),
-        ).thenAnswer(
-          (_) async => VideoRouteHiddenByFilter(
-            labeledVideo(contentWarningLabels: const ['nudity']),
-          ),
-        );
+        ).thenAnswer((_) async {
+          final video = labeledVideo(contentWarningLabels: const ['alcohol']);
+          return ageVerification.isAdultContentVerified
+              ? VideoRouteFound(video)
+              : VideoRouteHiddenByFilter(video);
+        });
         final router = GoRouter(
           routes: [
             GoRoute(
               path: '/',
-              builder: (_, _) => const VideoDetailScreen(videoId: 'labeled'),
+              builder: (_, _) => VideoDetailScreen(
+                videoId: 'labeled',
+                videoFeedBuilder: (_) =>
+                    const SizedBox(key: Key('video-feed-placeholder')),
+              ),
             ),
             GoRoute(
               path: SafetySettingsScreen.path,
@@ -905,6 +926,18 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
 
         expect(find.text('safety settings route'), findsOneWidget);
+
+        expect(await ageVerification.setAdultContentVerified(true), isTrue);
+        ProviderScope.containerOf(
+          tester.element(find.text('safety settings route')),
+        ).read(adultContentVerificationVersionProvider.notifier).increment();
+        await tester.pump();
+        router.pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+
+        expect(find.byKey(const Key('video-feed-placeholder')), findsOneWidget);
       });
 
       testWidgets('the age gate wins over a hosting filter on the same '
@@ -1229,7 +1262,512 @@ void main() {
       });
     });
 
+    group('while the video is open', () {
+      setUp(stubHostingAllows);
+
+      late VideoEvent? played;
+      late MockModerationLabelService labelService;
+      late StreamController<void> labelChanges;
+      late List<ModerationLabel> trustedLabels;
+
+      setUp(() {
+        played = null;
+        trustedLabels = [];
+        labelService = createMockModerationLabelService();
+        labelChanges = StreamController<void>.broadcast();
+        addTearDown(labelChanges.close);
+        when(
+          () => labelService.labelChanges,
+        ).thenAnswer((_) => labelChanges.stream);
+        when(
+          () => labelService.getContentWarnings(any()),
+        ).thenAnswer((_) => trustedLabels);
+      });
+
+      Future<({AgeVerificationService age, ContentFilterService filters})>
+      setUpViewer({bool verifiedAdult = false}) async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        final age = AgeVerificationService(
+          preferences: preferences,
+          currentPubkeyHex: () => testPubkeyFromSeed(7),
+        );
+        await age.initialize();
+        if (verifiedAdult) {
+          expect(await age.setAdultContentVerified(true), isTrue);
+        }
+        final filters = ContentFilterService(ageVerificationService: age);
+        addTearDown(filters.dispose);
+        await filters.initialize();
+        return (age: age, filters: filters);
+      }
+
+      VideoEvent video({
+        List<String> labels = const [],
+        String videoUrl = 'https://cdn.divine.video/open.mp4',
+      }) => createTestVideoEvent(
+        id: 'open_video',
+        videoUrl: videoUrl,
+      ).copyWith(contentWarningLabels: labels);
+
+      void arrive(String value) {
+        trustedLabels = [
+          ...trustedLabels,
+          ModerationLabel(
+            labelValue: value,
+            labelerPubkey: testPubkeyFromSeed(3),
+            targetEventId: 'open_video',
+          ),
+        ];
+        labelChanges.add(null);
+      }
+
+      void stubLookups(List<VideoRouteLookupResult> results) {
+        final remaining = [...results];
+        when(
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              remaining.length > 1 ? remaining.removeAt(0) : remaining.single,
+        );
+      }
+
+      Future<void> open(
+        WidgetTester tester,
+        ContentFilterService filters, {
+        VideoEvent? handedOver,
+        List<VideoRouteLookupResult> lookups = const [],
+        bool realPlayer = false,
+      }) async {
+        if (lookups.isNotEmpty) stubLookups(lookups);
+        await tester.pumpWidget(
+          buildSubject(
+            realPlayer: realPlayer,
+            initialVideo: handedOver,
+            onPlayed: (video) => played = video,
+            labelService: labelService,
+            extraOverrides: [
+              contentFilterServiceProvider.overrideWithValue(filters),
+            ],
+          ),
+        );
+        await tester.pump();
+      }
+
+      // The age service's own provider reports a change this way.
+      void reportVerificationChange(WidgetTester tester) =>
+          ProviderScope.containerOf(
+            tester.element(find.byType(VideoDetailScreen)),
+          ).read(adultContentVerificationVersionProvider.notifier).increment();
+
+      final player = find.byKey(const Key('video-feed-placeholder'));
+
+      testWidgets('the age notice returns when verification ends after an '
+          'override', (tester) async {
+        final viewer = await setUpViewer(verifiedAdult: true);
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [
+            VideoRouteHiddenByFilter(video(labels: const ['nudity'])),
+          ],
+        );
+        await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+        await tester.pump();
+        expect(player, findsOneWidget);
+
+        expect(await viewer.age.setAdultContentVerified(false), isTrue);
+        reportVerificationChange(tester);
+        await tester.pump();
+
+        expect(player, findsNothing);
+        expect(find.text(l10n.videoErrorVerifyAgeBody), findsOneWidget);
+        expect(find.text(l10n.videoDetailHiddenShowAnyway), findsNothing);
+      });
+
+      testWidgets('a video another screen hands over meets the age '
+          'gate', (tester) async {
+        final viewer = await setUpViewer();
+
+        await open(
+          tester,
+          viewer.filters,
+          handedOver: video(labels: const ['nudity']),
+        );
+
+        expect(player, findsNothing);
+        expect(find.text(l10n.videoErrorVerifyAgeBody), findsOneWidget);
+      });
+
+      testWidgets('verifying does not play a handed-over video the adult '
+          'still hides', (tester) async {
+        final viewer = await setUpViewer();
+        await open(
+          tester,
+          viewer.filters,
+          handedOver: video(labels: const ['nudity']),
+        );
+
+        expect(await viewer.age.setAdultContentVerified(true), isTrue);
+        reportVerificationChange(tester);
+        await tester.pump();
+
+        expect(player, findsNothing);
+        await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+        await tester.pump();
+        expect(player, findsOneWidget);
+      });
+
+      testWidgets('a label that arrives later hides the video', (tester) async {
+        final viewer = await setUpViewer();
+        await open(tester, viewer.filters, lookups: [VideoRouteFound(video())]);
+        expect(player, findsOneWidget);
+
+        arrive('nudity');
+        await tester.pump();
+        await tester.pump();
+
+        expect(player, findsNothing);
+        expect(find.text(l10n.videoErrorVerifyAgeBody), findsOneWidget);
+      });
+
+      testWidgets('a label only a labeler applied asks for age '
+          'verification', (tester) async {
+        final viewer = await setUpViewer();
+        arrive('nudity');
+
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [VideoRouteHiddenByFilter(video())],
+        );
+
+        expect(find.text(l10n.videoErrorVerifyAgeBody), findsOneWidget);
+        expect(find.text(l10n.videoDetailHiddenShowAnyway), findsNothing);
+      });
+
+      testWidgets('an override does not cover a label that arrives '
+          'later', (tester) async {
+        final viewer = await setUpViewer(verifiedAdult: true);
+        await viewer.filters.setPreference(
+          ContentLabel.alcohol,
+          ContentFilterPreference.hide,
+        );
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [
+            VideoRouteHiddenByFilter(video(labels: const ['alcohol'])),
+          ],
+        );
+        await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+        await tester.pump();
+        expect(player, findsOneWidget);
+
+        arrive('nudity');
+        await tester.pump();
+        await tester.pump();
+
+        expect(player, findsNothing);
+        await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+        await tester.pump();
+        expect(player, findsOneWidget);
+      });
+
+      testWidgets('a label that arrives later adds its warning', (
+        tester,
+      ) async {
+        final viewer = await setUpViewer(verifiedAdult: true);
+        await viewer.filters.setPreference(
+          ContentLabel.nudity,
+          ContentFilterPreference.warn,
+        );
+        await open(tester, viewer.filters, lookups: [VideoRouteFound(video())]);
+        expect(played?.warnLabels, isEmpty);
+
+        arrive('nudity');
+        await tester.pump();
+        await tester.pump();
+
+        expect(player, findsOneWidget);
+        expect(played?.warnLabels, ['nudity']);
+      });
+
+      testWidgets('the player itself takes up a warning that arrives '
+          'later', (tester) async {
+        when(
+          () => mockVideoEventService.filterVideoList(any()),
+        ).thenReturn(const []);
+        when(
+          () => mockVideoEventService.removedVideoIds,
+        ).thenAnswer((_) => const Stream.empty());
+        when(
+          () => mockBlocklistRepository.currentState,
+        ).thenReturn(ContentPolicyState.empty());
+        when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
+        when(
+          () => mockFollowRepository.followingStream,
+        ).thenAnswer((_) => const Stream.empty());
+        final viewer = await setUpViewer(verifiedAdult: true);
+        await viewer.filters.setPreference(
+          ContentLabel.nudity,
+          ContentFilterPreference.warn,
+        );
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [VideoRouteFound(video())],
+          realPlayer: true,
+        );
+        PooledFullscreenVideoFeedScreen currentPlayer() => tester.widget(
+          find.byType(PooledFullscreenVideoFeedScreen),
+        );
+        List<String> warnLabels() =>
+            (currentPlayer().source as SingleVideoViewSource).video.warnLabels;
+        final withoutWarning = currentPlayer();
+        expect(warnLabels(), isEmpty);
+
+        arrive('nudity');
+        await tester.pump();
+        await tester.pump();
+
+        expect(warnLabels(), ['nudity']);
+        // The player compares videos by id, so it takes up new labels only as
+        // a new player with a new feed.
+        expect(currentPlayer().key, isNot(withoutWarning.key));
+        expect(
+          currentPlayer().feedRepository,
+          isNot(same(withoutWarning.feedRepository)),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('showing a video past the hosting choice keeps its content '
+          'warning', (tester) async {
+        final viewer = await setUpViewer(verifiedAdult: true);
+        await viewer.filters.setPreference(
+          ContentLabel.nudity,
+          ContentFilterPreference.warn,
+        );
+        when(
+          () => mockVideoEventService.isHiddenByHostingPreference(any()),
+        ).thenReturn(true);
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [
+            VideoRouteHiddenByFilter(
+              video(
+                labels: const ['nudity'],
+                videoUrl: 'https://media.example/open.mp4',
+              ),
+            ),
+          ],
+        );
+
+        await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+        await tester.pump();
+
+        expect(player, findsOneWidget);
+        expect(played?.warnLabels, ['nudity']);
+      });
+
+      testWidgets('looks the video up again once verification allows '
+          'it', (tester) async {
+        final viewer = await setUpViewer();
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [
+            VideoRouteHiddenByFilter(video(labels: const ['alcohol'])),
+            VideoRouteFound(video(labels: const ['alcohol'])),
+          ],
+        );
+        expect(find.text(l10n.videoErrorVerifyAgeBody), findsOneWidget);
+
+        // Alcohol warns by default once the viewer is verified.
+        expect(await viewer.age.setAdultContentVerified(true), isTrue);
+        reportVerificationChange(tester);
+        await tester.pump();
+        await tester.pump();
+
+        expect(
+          find.text(l10n.videoDetailHiddenByContentFilterBody),
+          findsNothing,
+        );
+        expect(player, findsOneWidget);
+        expect(played?.warnLabels, ['alcohol']);
+      });
+
+      testWidgets('offers a retry, not an override, when nothing explains why '
+          'the video is hidden', (tester) async {
+        final viewer = await setUpViewer();
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [
+            VideoRouteHiddenByFilter(video()),
+            VideoRouteFound(video()),
+          ],
+        );
+
+        expect(find.text(l10n.videoDetailHiddenShowAnyway), findsNothing);
+        expect(
+          find.text(l10n.videoDetailHiddenByContentFilterBody),
+          findsNothing,
+        );
+        tester
+            .element(find.text(l10n.videoDetailLoadError))
+            .read<VideoDetailCubit>()
+            .showHiddenVideoAnyway();
+        await tester.pump();
+        expect(player, findsNothing);
+
+        await tester.tap(find.text(l10n.videoErrorRetry));
+        await tester.pump();
+        await tester.pump();
+        expect(player, findsOneWidget);
+      });
+
+      testWidgets('does not look a video up over and over when nothing '
+          'explains why it is hidden', (tester) async {
+        final viewer = await setUpViewer();
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [VideoRouteHiddenByFilter(video())],
+        );
+
+        for (var i = 0; i < 3; i++) {
+          labelChanges.add(null);
+          await tester.pump();
+          await tester.pump();
+        }
+
+        verify(
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          ),
+        ).called(1);
+      });
+
+      for (final (setting, warnLabels) in const [
+        ('warn', ['nudity']),
+        ('show', <String>[]),
+      ]) {
+        testWidgets(
+          'on Apple platforms the notice gives way when the website sets adult '
+          'content to $setting',
+          (tester) async {
+            late SyncedViewer viewer;
+            await tester.runAsync(() async {
+              viewer = await createSyncedViewer(pubkey: testPubkeyFromSeed(7));
+              await viewer.receive({
+                'adult_content_verified': true,
+                'content_filter/nudity': 'hide',
+              });
+            });
+            final labeled = video(labels: const ['nudity']);
+            await open(
+              tester,
+              viewer.filters,
+              lookups: [
+                VideoRouteHiddenByFilter(labeled),
+                VideoRouteFound(labeled),
+              ],
+            );
+            expect(
+              find.text(l10n.videoErrorAgeRestrictedWebOnlyBody),
+              findsOneWidget,
+            );
+
+            await tester.runAsync(
+              () => viewer.receive({'content_filter/nudity': setting}),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            expect(player, findsOneWidget);
+            expect(played?.warnLabels, warnLabels);
+          },
+          variant: const TargetPlatformVariant({
+            TargetPlatform.iOS,
+            TargetPlatform.macOS,
+          }),
+        );
+      }
+
+      testWidgets(
+        'on Apple platforms an overridden video follows the adult content '
+        'setting on the website',
+        (tester) async {
+          late SyncedViewer viewer;
+          await tester.runAsync(() async {
+            viewer = await createSyncedViewer(pubkey: testPubkeyFromSeed(7));
+            await viewer.receive({
+              'adult_content_verified': true,
+              'content_filter/nudity': 'show',
+            });
+          });
+          when(
+            () => mockVideoEventService.isHiddenByHostingPreference(any()),
+          ).thenReturn(true);
+          await open(
+            tester,
+            viewer.filters,
+            lookups: [
+              VideoRouteHiddenByFilter(
+                video(
+                  labels: const ['nudity'],
+                  videoUrl: 'https://media.example/open.mp4',
+                ),
+              ),
+            ],
+          );
+          await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+          await tester.pump();
+          expect(player, findsOneWidget);
+          expect(played?.warnLabels, isEmpty);
+
+          await tester.runAsync(
+            () => viewer.receive({'content_filter/nudity': 'hide'}),
+          );
+          await tester.pump();
+          expect(player, findsNothing);
+          expect(
+            find.text(l10n.videoErrorAgeRestrictedWebOnlyBody),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.videoDetailHiddenShowAnyway), findsNothing);
+
+          await tester.runAsync(
+            () => viewer.receive({'content_filter/nudity': 'warn'}),
+          );
+          await tester.pump();
+          expect(player, findsOneWidget);
+          expect(played?.warnLabels, ['nudity']);
+
+          await tester.runAsync(
+            () => viewer.receive({'adult_content_verified': false}),
+          );
+          await tester.pump();
+          expect(player, findsNothing);
+        },
+        variant: const TargetPlatformVariant({
+          TargetPlatform.iOS,
+          TargetPlatform.macOS,
+        }),
+      );
+    });
+
     group('video found', () {
+      setUp(stubHostingAllows);
+
       testWidgets('preserves the player when the repository is replaced', (
         tester,
       ) async {
@@ -1544,6 +2082,8 @@ void main() {
     });
 
     group('video not found', () {
+      setUp(stubHostingAllows);
+
       testWidgets('scheduled retries use the replacement repository', (
         tester,
       ) async {
@@ -2034,6 +2574,8 @@ void main() {
     });
 
     group('fetch error', () {
+      setUp(stubHostingAllows);
+
       testWidgets(
         'renders error message when fetchVideoWithStatsForRouteId throws',
         (tester) async {
@@ -2237,6 +2779,8 @@ void main() {
     });
 
     group('explicit route block filtering', () {
+      setUp(stubHostingAllows);
+
       testWidgets('renders player for author filtered only from feeds', (
         tester,
       ) async {
@@ -2637,6 +3181,8 @@ void main() {
     });
 
     group('session-scoped dependency refresh', () {
+      setUp(stubHostingAllows);
+
       testWidgets(
         'rebuilds without refreshing the video event service mid-build',
         (tester) async {

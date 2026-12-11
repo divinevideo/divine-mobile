@@ -8,6 +8,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_visibility.dart';
 import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -22,12 +24,12 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
     required VideosRepository Function() videosRepository,
     required bool Function() isRelayReady,
     required Stream<bool> Function() relayReadyStream,
-    required bool Function(VideoEvent video) canShowHiddenVideo,
+    required VideoVisibility Function(VideoEvent video) visibilityOf,
     ScreenLoadTelemetry? loadTelemetry,
   }) : _videosRepository = videosRepository,
        _isRelayReady = isRelayReady,
        _relayReadyStream = relayReadyStream,
-       _canShowHiddenVideo = canShowHiddenVideo,
+       _visibilityOf = visibilityOf,
        _loadTelemetry = loadTelemetry,
        super(const VideoDetailState());
 
@@ -44,10 +46,10 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
   final bool Function() _isRelayReady;
   final Stream<bool> Function() _relayReadyStream;
 
-  /// Whether the viewer may override the filter that hides a video. Asked at
-  /// the time of the request, so the answer follows the viewer's current
-  /// settings and age verification.
-  final bool Function(VideoEvent video) _canShowHiddenVideo;
+  /// What the viewer's settings say about a video. Asked at the time of an
+  /// override, so the answer follows their current settings and age
+  /// verification.
+  final VideoVisibility Function(VideoEvent video) _visibilityOf;
 
   /// Times each lookup until the video, its hidden notice or the load error
   /// shows; null where unmeasured.
@@ -140,17 +142,22 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
   /// when the viewer may override what hides it.
   void showHiddenVideoAnyway() {
     final video = state.video;
-    if (state.status != VideoDetailStatus.hiddenBySettings || video == null) {
-      return;
-    }
-    if (!_canShowHiddenVideo(video)) return;
+    if (video == null) return;
+    final visibility = _visibilityOf(video);
+    if (!visibility.allowsOverride) return;
     emitIfOpen(
       state.copyWith(
         status: VideoDetailStatus.ready,
-        video: video,
         filterOverridden: true,
+        overriddenLabels: visibility.hiddenLabels,
       ),
     );
+  }
+
+  /// Looks a hidden video up again after the settings that hid it changed, so
+  /// it plays with everything a lookup adds.
+  void searchAgainIfHidden() {
+    if (state.status == VideoDetailStatus.hiddenBySettings) retry();
   }
 
   /// Completes a timed lookup once its outcome shows. A video the viewer's
