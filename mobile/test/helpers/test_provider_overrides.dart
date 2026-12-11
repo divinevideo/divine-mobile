@@ -61,7 +61,10 @@ class _IneligibleOgDivinerService extends Fake
 
 class _NoopBunnyPlaybackSelector extends Fake implements BunnyPlaybackSelector {
   @override
-  Future<Set<String>> select(VideoEvent video) async => const {};
+  Future<Set<String>> select(
+    VideoEvent video, {
+    bool opensCachedBytes = false,
+  }) async => const {};
 }
 
 /// A [NostrSession] that starts in a phase the test chooses.

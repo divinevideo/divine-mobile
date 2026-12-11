@@ -151,7 +151,12 @@ class InfiniteVideoFeed extends StatefulWidget {
   final Set<String> bunnyPlaybackPaths;
 
   /// Fetches the server-selected public playback inventory. Null disables it.
-  final Future<Set<String>> Function(VideoEvent video)? bunnyPlaybackSelector;
+  /// `opensCachedBytes` is true when the slot would otherwise play disk bytes.
+  final Future<Set<String>> Function(
+    VideoEvent video, {
+    bool opensCachedBytes,
+  })?
+  bunnyPlaybackSelector;
 
   /// Builder for the loading state shown while a video initializes.
   final LoadingBuilder? loadingBuilder;
@@ -1833,7 +1838,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (selector != null &&
           !_hasViewerHeaders(index) &&
           _canSelectBunny(video)) {
-        final paths = await selector(video);
+        final paths = await selector(
+          video,
+          opensCachedBytes:
+              !skipCache && widget.cache.getCachedFileSync(video.id) != null,
+        );
         if (!guardInitOwnership('Bunny selection')) return false;
         _selectedBunnyPaths[index] = paths;
       }

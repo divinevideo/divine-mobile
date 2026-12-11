@@ -211,7 +211,9 @@ selection takes precedence. Authenticated retries remain canonical.
 
 Selection requests have a one-second deadline, at most eight concurrent parents,
 256 cached parents, 30-second expiry, and a 30-second pause after three
-consecutive transport/5xx failures. Transport/configuration failures keep
+consecutive transport/5xx failures. Neither the pause nor the concurrency bound
+skips the lookup for a video that would play from disk cache, so a denial still
+blocks cached bytes. Transport/configuration failures keep
 canonical playback. A policy denial remains terminal, including when event-key
 video bytes are cached. Bunny network/timeout/503 failures can use the matching
 canonical source; 401/403/404 and unknown failures stop. HLS children carry no viewer credentials. Android bypasses its app-owned

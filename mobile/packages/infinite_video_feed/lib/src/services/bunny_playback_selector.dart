@@ -48,7 +48,14 @@ class BunnyPlaybackSelector {
 
   /// Returns only server-approved, same-parent top-level media paths.
   /// Service/configuration failures preserve canonical playback; denials throw.
-  Future<Set<String>> select(VideoEvent video) async {
+  ///
+  /// Pass [opensCachedBytes] when the caller will play bytes from disk without
+  /// the server's say. Those lookups are never skipped for the pause or the
+  /// concurrency bound, so a denial still blocks a cached copy.
+  Future<Set<String>> select(
+    VideoEvent video, {
+    bool opensCachedBytes = false,
+  }) async {
     final path = bunnyProgressivePath(video.videoUrl);
     if (path == null) return const {};
     final parent = path.substring(1, 65);
@@ -56,9 +63,11 @@ class BunnyPlaybackSelector {
     if (cached != null && _now().isBefore(cached.expires)) return cached.paths;
     final pending = _pending[parent];
     if (pending != null) return pending;
-    final pausedUntil = _pausedUntil;
-    if (pausedUntil != null && _now().isBefore(pausedUntil)) return const {};
-    if (_pending.length >= 8) return const {};
+    if (!opensCachedBytes) {
+      final pausedUntil = _pausedUntil;
+      if (pausedUntil != null && _now().isBefore(pausedUntil)) return const {};
+      if (_pending.length >= 8) return const {};
+    }
     final request = _fetch(parent);
     _pending[parent] = request;
     try {

@@ -763,7 +763,10 @@ void main() {
         when(
           () => cache.getCachedFileSync('current'),
         ).thenReturn(File('/cache/canonical.mp4'));
-        Future<Set<String>> select(VideoEvent _) async => {hlsPath};
+        Future<Set<String>> select(
+          VideoEvent _, {
+          bool opensCachedBytes = false,
+        }) async => {hlsPath};
         Future<void> mount({required bool enabled}) async {
           await tester.pumpWidget(
             _wrapFeed(
@@ -807,7 +810,10 @@ void main() {
       await harness.install();
       final videos = [_makeVideo('current', videoUrl: raw)];
       final response = Completer<Set<String>>();
-      Future<Set<String>> select(VideoEvent _) => response.future;
+      Future<Set<String>> select(
+        VideoEvent _, {
+        bool opensCachedBytes = false,
+      }) => response.future;
       Future<void> mount({required bool enabled}) async {
         await tester.pumpWidget(
           _wrapFeed(
@@ -850,7 +856,10 @@ void main() {
         final key = GlobalKey<InfiniteVideoFeedState>();
         final videos = [_makeVideo('current', videoUrl: raw)];
         final response = Completer<Set<String>>();
-        Future<Set<String>> select(VideoEvent _) => response.future;
+        Future<Set<String>> select(
+          VideoEvent _, {
+          bool opensCachedBytes = false,
+        }) => response.future;
         Future<void> mount({required bool enabled}) async {
           await tester.pumpWidget(
             _wrapFeed(
@@ -910,7 +919,8 @@ void main() {
             InfiniteVideoFeed(
               videos: videos,
               cache: cache,
-              bunnyPlaybackSelector: (_) async => const {},
+              bunnyPlaybackSelector: (_, {opensCachedBytes = false}) async =>
+                  const {},
               keepNextAlive: false,
               preloadGracePeriod: Duration.zero,
             ),
@@ -922,6 +932,46 @@ void main() {
         verify(
           () => cache.cacheFileCancellable(externalUrl, key: 'external'),
         ).called(1);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await harness.dispose();
+      }
+    });
+
+    testWidgets('a cached slot asks the selector not to skip its lookup', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install();
+      when(
+        () => cache.getCachedFileSync('cached'),
+      ).thenReturn(File('/cache/canonical.mp4'));
+      final opened = <String, bool>{};
+      try {
+        await tester.pumpWidget(
+          _wrapFeed(
+            InfiniteVideoFeed(
+              videos: [
+                _makeVideo('cached', videoUrl: raw),
+                _makeVideo(
+                  'uncached',
+                  videoUrl: 'https://media.divine.video/${'b' * 64}',
+                ),
+              ],
+              cache: cache,
+              bunnyPlaybackSelector: (video, {opensCachedBytes = false}) async {
+                opened[video.id] = opensCachedBytes;
+                return const {};
+              },
+              prefetchCount: 0,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(opened, {'cached': true, 'uncached': false});
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
@@ -942,7 +992,7 @@ void main() {
             InfiniteVideoFeed(
               videos: [_makeVideo('current', videoUrl: raw)],
               cache: cache,
-              bunnyPlaybackSelector: (_) async =>
+              bunnyPlaybackSelector: (_, {opensCachedBytes = false}) async =>
                   throw const BunnyPlaybackDenied(),
               errorBuilder: (_, _, _, _) => const Text('PLAYBACK_DENIED'),
               keepNextAlive: false,
@@ -1296,7 +1346,10 @@ void main() {
         _makeVideo('second', videoUrl: raw),
       ];
       var selectionCalls = 0;
-      Future<Set<String>> select(VideoEvent _) async {
+      Future<Set<String>> select(
+        VideoEvent _, {
+        bool opensCachedBytes = false,
+      }) async {
         selectionCalls++;
         return {path};
       }

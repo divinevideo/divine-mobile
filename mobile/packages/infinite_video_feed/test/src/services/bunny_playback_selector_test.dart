@@ -325,9 +325,63 @@ void main() {
         // After 30 seconds, lookups resume.
         now = now.add(const Duration(seconds: 30));
         lateResponses[1].complete(http.Response('', 503));
+        await Future<void>.delayed(Duration.zero);
         expect(await selector.select(video(url(4))), isEmpty);
         expect(calls, 4);
       },
     );
+
+    test('a cached copy is still checked while lookups are paused', () async {
+      String url(int i) =>
+          'https://media.divine.video/${i.toRadixString(16).padLeft(64, '0')}';
+      var calls = 0;
+      final selector = BunnyPlaybackSelector(
+        client: MockClient((_) async {
+          calls++;
+          return calls <= 3 ? http.Response('', 503) : http.Response('', 404);
+        }),
+      );
+
+      for (var i = 0; i < 3; i++) {
+        expect(await selector.select(video(url(i))), isEmpty);
+      }
+      expect(await selector.select(video(url(3))), isEmpty);
+      expect(calls, 3);
+
+      await expectLater(
+        selector.select(video(url(4)), opensCachedBytes: true),
+        throwsA(isA<BunnyPlaybackDenied>()),
+      );
+      expect(calls, 4);
+    });
+
+    test('a cached copy is checked past the concurrency bound', () async {
+      String url(int i) =>
+          'https://media.divine.video/${i.toRadixString(16).padLeft(64, '0')}';
+      final held = Completer<http.Response>();
+      var calls = 0;
+      final selector = BunnyPlaybackSelector(
+        client: MockClient((_) {
+          calls++;
+          return calls <= 8
+              ? held.future
+              : Future.value(http.Response('', 404));
+        }),
+      );
+
+      final pending = [
+        for (var i = 0; i < 8; i++) selector.select(video(url(i))),
+      ];
+      expect(await selector.select(video(url(8))), isEmpty);
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, 8);
+      await expectLater(
+        selector.select(video(url(9)), opensCachedBytes: true),
+        throwsA(isA<BunnyPlaybackDenied>()),
+      );
+      expect(calls, 9);
+      held.complete(http.Response('', 503));
+      await Future.wait(pending);
+    });
   });
 }
