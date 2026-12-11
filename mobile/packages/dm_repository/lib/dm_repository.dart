@@ -15,6 +15,7 @@ export 'src/dm_repository.dart';
 export 'src/dm_repository_reportable_sites.dart';
 export 'src/dm_send_budget.dart';
 export 'src/dm_send_policy.dart';
+export 'src/dm_subject.dart';
 export 'src/dm_subscription_ids.dart';
 export 'src/dm_sync_state.dart';
 export 'src/dm_typing_signals.dart';

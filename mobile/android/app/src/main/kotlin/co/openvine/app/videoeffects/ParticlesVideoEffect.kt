@@ -9,7 +9,8 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * leaves, cherry blossom petals, confetti and banknotes falling; hearts,
  * balloons, soap bubbles, music notes and embers rising; stars tumbling
  * down; sparkles, bokeh and fireflies glowing where they are; butterflies
- * fluttering by; fog drifting across; or fireworks bursting.
+ * fluttering by; fog drifting across; fireworks bursting; flames licking up
+ * from the bottom edge; or shooting stars streaking by now and then.
  *
  * The picture is covered by a grid of cells in three layers, a far one with
  * small, slow particles and nearer ones with larger, faster ones. Each grid
@@ -19,6 +20,9 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * cell it lies in, in each layer. The fog has no cells: it is value noise in
  * two banks drifting by. Neither have the fireworks: [FireworksShow] says
  * when each rocket rises and bursts, and the shader draws the ones showing.
+ * The flames are value noise too, rising from the bottom edge, with the
+ * embers' sparks in the cells over them; the shooting stars have three lanes
+ * that each send a meteor by now and then, at a moment a hash picks.
  *
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how many
  * of the cells hold a particle), `size` (0.5–2.5: how large the particles are,
@@ -26,9 +30,11 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * share of the default) and `wind` (-1–1: how hard the wind blows them
  * sideways, to the left below 0 and to the right above it). The particles move
  * with the time since the effect started, so they follow the same path in the
- * preview and in the export. For the fog `intensity` is how thick it is, and
- * for the fireworks how many rockets go up at once; their `beatsUs`, the
- * beats since the effect started, send rockets up on each beat.
+ * preview and in the export. For the fog `intensity` is how thick it is, for
+ * the fireworks how many rockets go up at once, for the flames how high they
+ * reach and how many sparks rise off them, and for the shooting stars how
+ * often one streaks by; the fireworks' `beatsUs`, the beats since the effect
+ * started, send rockets up on each beat.
  * `fadeInUs`, `fadeOutUs` and `durationUs` fade the particles in and out.
  */
 class ParticlesVideoEffect(private val style: Style, params: Map<String, Any?>) :
@@ -54,6 +60,8 @@ class ParticlesVideoEffect(private val style: Style, params: Map<String, Any?>) 
         FIREWORKS("divine.fireworks", 15f),
         FOG("divine.fog", 16f),
         BUTTERFLIES("divine.butterflies", 17f),
+        FLAMES("divine.flames", 18f),
+        SHOOTING_STARS("divine.shootingStars", 19f),
     }
 
     private val intensity = intensityOf(params)
@@ -131,6 +139,7 @@ uniform vec4 uBursts5;
 const float kRocketRise = 0.7;
 const float kBurstLife = 1.8;
 const float kSparks = 24.0;
+const float kMeteorLife = 0.7;
 
 vec3 hash3(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -224,6 +233,7 @@ vec4 lookOf(int style) {
   if (style == 13) return vec4(0.2, -0.2, 0.1, 0.45);
   if (style == 14) return vec4(0.3, 0.1, 0.06, 0.35);
   if (style == 17) return vec4(0.22, 0.04, 0.07, 0.8);
+  if (style == 18) return vec4(0.14, 0.45, 0.08, 0.25);
   return vec4(0.14, -0.22, 0.1, 0.75);
 }
 
@@ -534,12 +544,84 @@ vec3 fog(vec3 color, vec2 p, float height, float s, float scale, float t, float 
   return mix(color, vec3(0.85, 0.87, 0.9), 0.9 * thickness * (0.2 + 0.8 * density));
 }
 
+// Flames licking up from the bottom of a picture [size] large, whose shorter
+// side is s: tongues of value noise rising [speed] times as fast as the
+// default, [scale] times the default size and leaning with the [wind], on
+// average about four fifths as high as [reach] of the picture and never above
+// 2.6 times [reach], over a warm glow that fades higher up and brightens and
+// dims slowly; [alpha] of them. The glow changes by a tenth of its light at
+// most, far too little and too slowly to flash.
+vec3 flames(vec3 color, vec2 p, vec2 size, float s, float scale, float speed, float wind, float t, float reach, float alpha) {
+  float top = size.y * reach;
+  float y = p.y / top;
+  float rise = speed * t;
+  float warm = 0.42 * exp(-1.6 * max(y - 0.4, 0.0)) * (0.9 + 0.1 * noise(vec2(1.7 * rise, 5.3)));
+  color = glow(color, vec3(1.0, 0.45, 0.12) * (warm * alpha));
+  if (y >= 2.6) return color;
+  float unit = s * 0.09 * scale;
+  float x = (p.x - wind * 0.4 * y * y * top) / unit;
+  vec2 q = vec2(x, 0.4 * p.y / unit - 1.3 * rise);
+  q.x += 0.5 * (noise(0.6 * q + vec2(3.1, 0.0)) - 0.5);
+  float n = clamp(clouds(q), 0.2, 0.85);
+  float column = 0.7 + 0.5 * noise(vec2(0.3 * x, 0.35 * rise + 9.1));
+  float tongue = column * (0.45 + 2.4 * (n - 0.2) * (n - 0.2) / 0.65);
+  float heat = (1.0 - y / tongue) * (0.7 + 0.45 * noise(vec2(0.8 * x + 4.7, 1.1 * rise)));
+  vec3 fire = mix(vec3(0.75, 0.1, 0.02), vec3(1.0, 0.42, 0.05), smoothstep(0.0, 0.3, heat));
+  fire = mix(fire, vec3(1.0, 0.75, 0.22), smoothstep(0.3, 0.7, heat));
+  fire = mix(fire, vec3(1.0, 0.93, 0.65), smoothstep(0.75, 1.1, heat));
+  return mix(color, fire, alpha * smoothstep(0.0, 0.3, heat) * (0.7 + 0.25 * min(heat, 1.0)));
+}
+
+// Shooting stars over a picture [size] large, whose shorter side is s, t
+// seconds into the effect. Each of three lanes takes a turn every few
+// seconds, [speed] times as often as the default; a hash of the lane and the
+// turn says whether a meteor streaks by in it, [chance] of the turns sending
+// one, and when, where from and how steeply. It crosses the picture in
+// kMeteorLife seconds of its own, down to the right or the left, the [wind]
+// tipping which: a bright head trailing a tail [scale] times the default
+// length that fades behind it, flaring up and burning out; [alpha] of them.
+vec3 meteors(vec3 color, vec2 p, vec2 size, float s, float scale, float speed, float wind, float t, float chance, float alpha) {
+  float w = 0.005 * s * scale;
+  for (int i = 0; i < 3; i++) {
+    float lane = float(i);
+    float period = 2.3 + 0.7 * lane;
+    float own = t * speed + 0.9 * lane;
+    float cycle = floor(own / period);
+    vec3 r = hash3(vec2(cycle, 5.0 + 7.0 * lane));
+    if (r.z >= chance) continue;
+    float age = own - cycle * period - r.x * (period - kMeteorLife);
+    if (age < 0.0 || age >= kMeteorLife) continue;
+    vec3 k = hash3(vec2(cycle, 11.0 + 7.0 * lane));
+    float side = r.y < 0.5 + 0.5 * wind ? 1.0 : -1.0;
+    vec2 way = normalize(vec2(side, -0.45 - 0.5 * k.x));
+    vec2 start = vec2((0.5 - side * (0.5 - 0.5 * k.y)) * size.x, (0.6 + 0.35 * k.z) * size.y);
+    float u = age / kMeteorLife;
+    float travelled = 1.1 * s * u;
+    vec2 e = p - start - way * travelled;
+    float behind = -dot(e, way);
+    float across = abs(e.x * way.y - e.y * way.x);
+    float back = clamp(behind / max(min(0.4 * s * scale, travelled), 0.001), 0.0, 1.0);
+    float width = w * (1.0 - 0.6 * back);
+    float d = length(vec2(across, max(-behind, 0.0)));
+    float streak = exp(-d * d / (width * width)) * (1.0 - back) * (1.0 - back);
+    float r2 = dot(e, e) / (w * w);
+    float flare = smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.55, 1.0, u));
+    vec3 light = vec3(0.7, 0.82, 1.0) * streak + vec3(1.4) * exp(-r2 / 6.0) + vec3(0.14, 0.16, 0.18) * exp(-r2 / 60.0);
+    color = glow(color, light * (flare * alpha));
+  }
+  return color;
+}
+
 void main() {
   vec2 p = vTexCoord * uSize;
   float s = min(uSize.x, uSize.y);
   float t = uTime;
   int style = int(uStyle + 0.5);
   vec3 color = tap(p);
+  if (uIntensity <= 0.0 || uFade <= 0.0) {
+    gl_FragColor = vec4(color, 1.0);
+    return;
+  }
   vec4 look = lookOf(style);
   // How fast the cells move sideways: the wind, and the slant of the rain and
   // the petals, the fog's drift and the butterflies' flight.
@@ -565,6 +647,18 @@ void main() {
   if (style == 16) {
     gl_FragColor = vec4(fog(color, p, uSize.y, s, uScale, t, drift, uIntensity * uFade), 1.0);
     return;
+  }
+  if (style == 19) {
+    gl_FragColor = vec4(meteors(color, p, uSize, s, uScale, uSpeed, uWind, t, 0.9 * uIntensity, uFade), 1.0);
+    return;
+  }
+  // The flames reach higher the more intense, and their sparks die out a
+  // little above them.
+  float reach = 0.08 + 0.22 * uIntensity;
+  float sparks = 1.0;
+  if (style == 18) {
+    color = flames(color, p, uSize, s, uScale, uSpeed, uWind, t, reach, uFade);
+    sparks = 1.0 - smoothstep(0.5, 2.4, p.y / (uSize.y * reach));
   }
   float rise = look.y * uSpeed;
   vec2 fall = normalize(vec2(drift, rise));
@@ -605,8 +699,8 @@ void main() {
       color = starParticle(color, d, h, g, alpha, t);
     } else if (style == 11) {
       color = firefly(color, d, g, alpha, t);
-    } else if (style == 12) {
-      color = ember(color, d, g, alpha, t, p.y / uSize.y);
+    } else if (style == 12 || style == 18) {
+      color = ember(color, d, g, alpha * sparks, t, p.y / uSize.y);
     } else if (style == 13) {
       color = banknote(color, d, h, g, alpha, t);
     } else if (style == 14) {

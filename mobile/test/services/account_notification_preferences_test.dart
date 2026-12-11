@@ -334,6 +334,7 @@ void main() {
           expect(jsonDecode(delivered.last.content), {
             'kinds': current.toKindsList(),
             'campaignsEnabled': current.campaignsEnabled,
+            'deliveryMode': current.deliveryMode,
           });
           expect(current.likesEnabled, isFalse);
           expect(current.commentsEnabled, isFalse);
@@ -345,6 +346,92 @@ void main() {
           await account.close();
         });
       }
+
+      test('a summarized choice reaches the push service', () async {
+        SharedPreferences.setMockInitialValues({});
+        final port = AccountPreferenceStore(
+          await SharedPreferences.getInstance(),
+        );
+        final account = FakeAccountState(_account);
+        await port.bind(account);
+        final store = _MemoryPushStore();
+        final signer = _PushSigner();
+        final auth = _PushAuth();
+        final client = _PushClient();
+        when(() => auth.currentIdentity).thenReturn(
+          BunkerNostrIdentity(pubkey: _account, remoteSigner: signer),
+        );
+        when(
+          () => signer.nip44Encrypt(any(), any()),
+        ).thenAnswer((call) async => call.positionalArguments[1] as String);
+        when(
+          () => auth.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
+          ),
+        ).thenAnswer(
+          (call) async => Event(
+            _account,
+            call.namedArguments[#kind] as int,
+            call.namedArguments[#tags] as List<List<String>>,
+            call.namedArguments[#content] as String,
+            createdAt: 1700000000,
+          ),
+        );
+        final delivered = Completer<Event>();
+        when(
+          () => client.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer((call) async {
+          final event = call.positionalArguments.first as Event;
+          if (!delivered.isCompleted) delivered.complete(event);
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: const ['wss://relay.example'],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          );
+        });
+        final push = PushNotificationService(
+          authService: auth,
+          nostrClient: client,
+          notificationService: _PushNotifications(),
+          environmentConfig: const _PushEnvironment(),
+          getToken: () async => null,
+        );
+        final service = NotificationPreferencesService(
+          store: store,
+          currentPubkey: () => _account,
+          accountPreferences: port,
+          publishPreferences: (_, prefs) => push.updatePreferences(prefs),
+        );
+        addTearDown(() async {
+          service.dispose();
+          push.dispose();
+          port.dispose();
+          await account.close();
+        });
+
+        await service.updatePreference(
+          NotificationPreference.summarizedDeliveryEnabled,
+          true,
+        );
+        final event = await delivered.future;
+
+        expect(
+          jsonDecode(event.content),
+          containsPair('deliveryMode', 'summarized'),
+        );
+        expect(
+          (await service.loadPreferences()).summarizedDeliveryEnabled,
+          isTrue,
+        );
+      });
     });
 
     group('production dirty store failures', () {
