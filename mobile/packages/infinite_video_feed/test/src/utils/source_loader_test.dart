@@ -184,6 +184,33 @@ void main() {
         expect(logs, contains(contains('Bunny canary sources exhausted')));
         expect(logs, everyElement(isNot(contains(path))));
       });
+
+      test('still stops on Bunny HTTP 416 without falling back', () async {
+        final clips = <VideoClip>[];
+        final failure = PlatformException(
+          code: 'COMPOSITION_ERROR',
+          message: 'HTTP 416',
+          details: const <String, Object?>{'errorCode': 'http_client_error'},
+        );
+        final controller = _RecordingControllerWithFailures(
+          clips.add,
+          failures: [failure],
+        );
+        addTearDown(controller.dispose);
+
+        await expectLater(
+          setSourceWithFallbacks(
+            index: 0,
+            controller: controller,
+            sources: [bunny, canonical],
+            log: logs.add,
+            trimToCommonTrackEnd: true,
+            applyTypedFailoverPolicy: true,
+          ),
+          throwsA(same(failure)),
+        );
+        expect(clips.map((clip) => clip.uri), [bunny]);
+      });
     });
 
     group('B2 original canary', () {
@@ -311,6 +338,70 @@ void main() {
         expect(result, (b2, 1));
         expect(logs, contains(contains('B2 canary attempt')));
         expect(logs, isNot(contains(contains('B2 canary fallback'))));
+      });
+
+      test(
+        'fails over canonical rendition HTTP 416 to HLS on a B2 ladder',
+        () async {
+          final clips = <VideoClip>[];
+          final recordedFailures = <String>[];
+          final hls = canonical.replaceFirst('/720p.mp4', '/hls/master.m3u8');
+          final raw = canonical.replaceFirst('/720p.mp4', '');
+          final controller = _RecordingControllerWithFailures(
+            clips.add,
+            failures: [
+              PlatformException(
+                code: 'COMPOSITION_ERROR',
+                message: 'HTTP 416',
+                details: const <String, Object?>{
+                  'errorCode': 'http_client_error',
+                },
+              ),
+            ],
+          );
+          addTearDown(controller.dispose);
+
+          final result = await setSourceWithFallbacks(
+            index: 0,
+            controller: controller,
+            sources: [canonical, hls, b2, raw],
+            log: logs.add,
+            trimToCommonTrackEnd: true,
+            applyTypedFailoverPolicy: true,
+            onFailoverSourceFailure: recordedFailures.add,
+          );
+
+          expect(result, (hls, 1));
+          expect(clips.map((clip) => clip.uri), [canonical, hls]);
+          expect(recordedFailures, [canonical]);
+        },
+      );
+
+      test('still blocks failover when B2 itself returns HTTP 416', () async {
+        final clips = <VideoClip>[];
+        final failure = PlatformException(
+          code: 'COMPOSITION_ERROR',
+          message: 'HTTP 416',
+          details: const <String, Object?>{'errorCode': 'http_client_error'},
+        );
+        final controller = _RecordingControllerWithFailures(
+          clips.add,
+          failures: [failure],
+        );
+        addTearDown(controller.dispose);
+
+        await expectLater(
+          setSourceWithFallbacks(
+            index: 0,
+            controller: controller,
+            sources: [b2, canonical],
+            log: logs.add,
+            trimToCommonTrackEnd: true,
+            applyTypedFailoverPolicy: true,
+          ),
+          throwsA(same(failure)),
+        );
+        expect(clips.map((clip) => clip.uri), [b2]);
       });
 
       for (final message in [

@@ -123,9 +123,9 @@ VideoErrorType classifyVideoError({
   String? errorMessage,
   String? source,
 }) {
-  // The typed native code is authoritative when the platform supplied one:
-  // it survives localisation and platform wording, unlike the message scan
-  // below, which stays as the fallback for paths that carry no typed code.
+  // A typed native code decides when it maps to an error type: it survives
+  // localisation and platform wording. Other codes, httpClientError included,
+  // fall through to the message scan below.
   final typedErrorType = switch (errorCode) {
     NativePlayerErrorCode.authRequired => VideoErrorType.ageRestricted,
     NativePlayerErrorCode.forbidden => VideoErrorType.forbidden,
@@ -144,10 +144,12 @@ VideoErrorType classifyVideoError({
   if (lower.contains('404') || lower.contains('not found')) {
     return VideoErrorType.notFound;
   }
-  // Divine derivative URLs can legitimately return HTTP 202/422 while MP4/HLS
-  // processing catches up after upload. Treat those as transient playback
-  // failures, not as proof that the blob is missing.
-  if (_mentionsHttpStatus(lower, 202) || _mentionsHttpStatus(lower, 422)) {
+  // Divine derivatives return HTTP 202/422 while MP4/HLS processing catches up
+  // after upload, and any file returns 416 for a range past its end. None of
+  // them proves the blob is missing.
+  if (_mentionsHttpStatus(lower, 202) ||
+      _mentionsHttpStatus(lower, 416) ||
+      _mentionsHttpStatus(lower, 422)) {
     return VideoErrorType.generic;
   }
 
@@ -203,8 +205,13 @@ bool _mentionsHttpStatus(String lower, int status) {
 }
 
 /// Blocks a canary ladder on a policy denial or unknown client error.
+///
 /// A Bunny ladder includes canonical 404 responses because Blossom also
-/// uses that status for moderated media.
+/// uses that status for moderated media. A message naming HTTP 416 does not
+/// block: the file exists and only the requested range is past its end. A
+/// bare [NativePlayerErrorCode.httpClientError] still does. A B2 or Bunny
+/// source decides its own failover through [canFailOverB2Original] and
+/// [canFailOverBunny].
 bool blocksCanaryFallback({
   required bool denyNotFound,
   NativePlayerErrorCode? errorCode,
@@ -212,7 +219,6 @@ bool blocksCanaryFallback({
 }) {
   if (errorCode == NativePlayerErrorCode.authRequired ||
       errorCode == NativePlayerErrorCode.forbidden ||
-      errorCode == NativePlayerErrorCode.httpClientError ||
       (denyNotFound && errorCode == NativePlayerErrorCode.notFound)) {
     return true;
   }
@@ -220,14 +226,26 @@ bool blocksCanaryFallback({
   if (message.contains('unauthorized') || message.contains('forbidden')) {
     return true;
   }
-  if (!message.contains('http') &&
-      !message.contains('status') &&
-      !message.contains('response code')) {
-    return false;
+  final hasExplicitHttpContext =
+      message.contains('http') ||
+      message.contains('status') ||
+      message.contains('response code');
+  // Lookarounds leave each separator free for the next status, so a status
+  // one character after a 416 is still read.
+  final http4xxStatuses = hasExplicitHttpContext
+      ? RegExp(
+          '(?<![0-9a-f])4[0-9]{2}(?![0-9a-f])',
+        ).allMatches(message).map((match) => match.group(0)!).toList()
+      : const <String>[];
+  if (http4xxStatuses.any(
+    (status) => status != '416' && (denyNotFound || status != '404'),
+  )) {
+    return true;
   }
-  return RegExp(
-    r'(^|[^0-9a-f])(4[0-9]{2})([^0-9a-f]|$)',
-  ).allMatches(message).any((match) => denyNotFound || match.group(2) != '404');
+  if (errorCode == NativePlayerErrorCode.httpClientError) {
+    return !http4xxStatuses.contains('416');
+  }
+  return false;
 }
 
 /// Only an explicit readiness response or a typed connection failure can
