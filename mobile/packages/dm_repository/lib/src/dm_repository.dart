@@ -549,14 +549,16 @@ typedef DmInboxLookup = ({List<String>? relays, DmInboxResolution state});
 /// What a group's inbox row shows once the senders a viewer hides are set
 /// aside (#10150), as [DmRepository.visibleActivityExcluding] reads it.
 ///
-/// The three `lastMessage` fields describe the newest message someone outside
-/// the excluded set wrote, the viewer included, and are all null when no such
-/// message is stored. `hasUnread` is whether someone outside that set other
-/// than the viewer wrote after both the conversation's read cursor and the
-/// viewer's own newest message.
+/// The `lastMessage` fields describe the newest message someone outside the
+/// excluded set wrote, the viewer included. Its content, timestamp and sender
+/// are null when no such message is stored, and `lastMessageSubject` is the
+/// group name it gave, null when it gave none. `hasUnread` is whether someone
+/// outside that set other than the viewer wrote after both the conversation's
+/// read cursor and the viewer's own newest message.
 typedef DmVisibleActivity = ({
   bool lastMessageIsVideoShare,
   String? lastMessageContent,
+  String? lastMessageSubject,
   int? lastMessageTimestamp,
   String? lastMessageSenderPubkey,
   bool hasUnread,
@@ -14073,6 +14075,7 @@ class DmRepository {
         id: (
           lastMessageContent: row.content,
           lastMessageIsVideoShare: _hasVideoCitation(row.tagsJson),
+          lastMessageSubject: _subjectOfTagsJson(row.tagsJson),
           lastMessageTimestamp: row.createdAt,
           lastMessageSenderPubkey: row.senderPubkey,
           hasUnread: row.hasUnread,
@@ -16660,11 +16663,16 @@ class DmRepository {
       );
       final shownSince = await _storedPreviewSentAt(row, owner);
       if (shownSince != null && send.createdAt < shownSince) continue;
+      final tags = _rumorTagsOf(send);
+      // The queued message's own name, or none: the stored preview's name
+      // belongs to the message this one replaces.
+      final sentSubject = dmSubjectOfTags(tags);
       conversations[i] = conversations[i].copyWith(
         lastMessageContent: send.content,
         lastMessageIsVideoShare:
-            send.replyToId == null &&
-            DmSharedVideoCitation.parse(_rumorTagsOf(send)) != null,
+            send.replyToId == null && DmSharedVideoCitation.parse(tags) != null,
+        lastMessageSubject: sentSubject,
+        clearLastMessageSubject: sentSubject == null,
         lastMessageTimestamp: max(
           send.createdAt,
           row.lastMessageTimestamp ?? send.createdAt,
@@ -16795,6 +16803,12 @@ class DmRepository {
       tagsJson != null &&
       DmSharedVideoCitation.parse(_parseTagsJson(tagsJson)) != null;
 
+  /// The group name the message with [tagsJson] gave, or null.
+  String? _subjectOfTagsJson(String? tagsJson) =>
+      dmSubjectOfTags(_parseTagsJson(tagsJson));
+
+  /// Each row as a conversation, with what its preview message's own tags
+  /// say: whether it shares a video, and the group name it gave.
   Future<List<DmConversation>> _withPreviewCitations(
     List<ConversationRow> rows,
     String owner,
@@ -16812,14 +16826,19 @@ class DmRepository {
     );
     return rows.map((row) {
       final snapshot = tags[row.id];
-      final isShare =
+      final previewTags =
           snapshot != null &&
-          snapshot.messageId == row.lastMessageId &&
-          snapshot.timestamp == row.lastMessageTimestamp &&
-          snapshot.content == row.lastMessageContent &&
-          snapshot.sender == row.lastMessageSenderPubkey &&
-          _hasVideoCitation(snapshot.tags);
-      return _conversationFromRow(row, lastMessageIsVideoShare: isShare);
+              snapshot.messageId == row.lastMessageId &&
+              snapshot.timestamp == row.lastMessageTimestamp &&
+              snapshot.content == row.lastMessageContent &&
+              snapshot.sender == row.lastMessageSenderPubkey
+          ? snapshot.tags
+          : null;
+      return _conversationFromRow(
+        row,
+        lastMessageIsVideoShare: _hasVideoCitation(previewTags),
+        lastMessageSubject: _subjectOfTagsJson(previewTags),
+      );
     }).toList();
   }
 
@@ -17754,6 +17773,7 @@ class DmRepository {
   DmConversation _conversationFromRow(
     ConversationRow row, {
     bool lastMessageIsVideoShare = false,
+    String? lastMessageSubject,
   }) {
     final pubkeys = (jsonDecode(row.participantPubkeys) as List<dynamic>)
         .cast<String>();
@@ -17764,6 +17784,7 @@ class DmRepository {
       createdAt: row.createdAt,
       lastMessageContent: row.lastMessageContent,
       lastMessageIsVideoShare: lastMessageIsVideoShare,
+      lastMessageSubject: lastMessageSubject,
       lastMessageTimestamp: row.lastMessageTimestamp,
       lastMessageSenderPubkey: row.lastMessageSenderPubkey,
       subject: row.subject,

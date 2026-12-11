@@ -257,6 +257,36 @@ void main() {
 
         expect(await roomName(), equals('Pier crew'));
       });
+
+      test('gives the inbox row the name its last message gave', () async {
+        await deliver(
+          roomMessage(author: _alice, content: '', subject: 'Pier crew'),
+          authorSecret: _aliceSecret,
+        );
+
+        final row = await repository.getConversation(_roomId);
+
+        expect(row?.lastMessageSubject, equals('Pier crew'));
+      });
+
+      // The row is still named, but its last message renamed nothing.
+      test('gives the inbox row no name for a last message that gave '
+          'none', () async {
+        await deliver(
+          roomMessage(author: _alice, content: '', subject: 'Pier crew'),
+          authorSecret: _aliceSecret,
+        );
+        await deliver(
+          roomMessage(author: _bob, content: '', createdAt: _sentAt + 30),
+          authorSecret: _bobSecret,
+        );
+
+        final row = await repository.getConversation(_roomId);
+
+        expect(row?.subject, equals('Pier crew'));
+        expect(row?.lastMessageSenderPubkey, equals(_bob));
+        expect(row?.lastMessageSubject, isNull);
+      });
     });
 
     group('renameGroup', () {

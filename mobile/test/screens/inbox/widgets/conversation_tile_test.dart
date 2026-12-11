@@ -1790,6 +1790,7 @@ void main() {
         String? content = 'see you at 8',
         bool isGroup = true,
         String? subject,
+        String? lastMessageSubject,
       }) => DmConversation(
         id: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
         participantPubkeys: isGroup
@@ -1798,6 +1799,7 @@ void main() {
         isGroup: isGroup,
         createdAt: nowUnix,
         lastMessageContent: content,
+        lastMessageSubject: lastMessageSubject,
         lastMessageTimestamp: nowUnix,
         lastMessageSenderPubkey: lastSender,
         subject: subject,
@@ -1950,6 +1952,7 @@ void main() {
               lastSender: memberPubkey,
               content: '',
               subject: 'Pier crew',
+              lastMessageSubject: 'Pier crew',
             ),
           );
 
@@ -1967,6 +1970,7 @@ void main() {
               lastSender: currentPubkey,
               content: '',
               subject: 'Pier crew',
+              lastMessageSubject: 'Pier crew',
             ),
           );
 
@@ -1985,6 +1989,7 @@ void main() {
               lastSender: memberPubkey,
               content: '',
               subject: 'Pier crew',
+              lastMessageSubject: 'Pier crew',
             ),
             memberResolving: true,
             memberHasProfile: false,
@@ -1994,6 +1999,45 @@ void main() {
             find.text(l10n.inboxGroupRenamed('Pier crew')),
             findsOneWidget,
           );
+        });
+
+        // A rename still sending, or one that landed after a newer rename,
+        // gave a name the room no longer carries.
+        testWidgets('names the name that message gave, not the room name', (
+          tester,
+        ) async {
+          await pumpRow(
+            tester,
+            conversationWith(
+              lastSender: currentPubkey,
+              content: '',
+              subject: 'Old',
+              lastMessageSubject: 'New',
+            ),
+          );
+
+          expect(find.text(l10n.inboxGroupRenamedByYou('New')), findsOneWidget);
+          expect(find.text(l10n.inboxGroupRenamedByYou('Old')), findsNothing);
+          expect(find.text('Old'), findsOneWidget, reason: 'the row title');
+        });
+
+        testWidgets('reads a message with no text and no name as no rename', (
+          tester,
+        ) async {
+          await pumpRow(
+            tester,
+            conversationWith(
+              lastSender: memberPubkey,
+              content: '',
+              subject: 'Pier crew',
+            ),
+          );
+
+          expect(
+            find.text(l10n.inboxGroupRenamedBy('Bob', 'Pier crew')),
+            findsNothing,
+          );
+          expect(find.text(prefixFor('Bob')), findsOneWidget);
         });
 
         testWidgets('keeps a message with text as the preview', (
@@ -2237,6 +2281,7 @@ void main() {
               lastMessageTimestamp: nowUnix - 60,
               lastMessageSenderPubkey: otherPubkey,
               lastMessageIsVideoShare: false,
+              lastMessageSubject: null,
               hasUnread: false,
             ),
           );
@@ -2261,6 +2306,7 @@ void main() {
               lastMessageTimestamp: nowUnix - 60,
               lastMessageSenderPubkey: otherPubkey,
               lastMessageIsVideoShare: false,
+              lastMessageSubject: null,
               hasUnread: true,
             ),
           );
@@ -2284,6 +2330,7 @@ void main() {
               lastMessageTimestamp: null,
               lastMessageSenderPubkey: null,
               lastMessageIsVideoShare: false,
+              lastMessageSubject: null,
               hasUnread: false,
             ),
           );
