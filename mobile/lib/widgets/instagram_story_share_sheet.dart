@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/instagram_story_share/instagram_story_share_cubit.dart';
+import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/instagram_story_share_providers.dart';
 import 'package:openvine/providers/watermark_download_provider.dart';
@@ -17,7 +18,7 @@ import 'package:openvine/utils/pause_aware_modals.dart';
 /// watermarked copy is prepared.
 ///
 /// The sheet closes itself once Instagram has been asked to open. Dismissing
-/// it earlier cancels the share.
+/// it while the video is still being prepared cancels the share.
 Future<void> showInstagramStoryShareSheet({
   required BuildContext context,
   required VideoEvent video,
@@ -79,45 +80,59 @@ class InstagramStoryShareView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<InstagramStoryShareCubit, InstagramStoryShareState>(
-      listenWhen: (previous, current) =>
-          previous.status != current.status &&
-          current.status == InstagramStoryShareStatus.opened,
-      listener: (context, _) => Navigator.of(context).pop(),
-      builder: (context, state) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-        child: state.status == InstagramStoryShareStatus.failure
-            ? const _Failure()
-            : _Progress(status: state.status),
+    return PopScope(
+      // A dismissed sheet stays mounted while it slides away. Cancelling here
+      // stops the share when the dismissal starts, not when the sheet has
+      // left the tree.
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) context.read<InstagramStoryShareCubit>().cancel();
+      },
+      child: BlocConsumer<InstagramStoryShareCubit, InstagramStoryShareState>(
+        listenWhen: (previous, current) =>
+            previous.status != current.status &&
+            current.status == InstagramStoryShareStatus.opened,
+        // A sheet dismissed during the handoff is already closing when
+        // Instagram opens: popping again would take the page underneath.
+        listener: (context, _) => context.popModalIfMounted(),
+        // A cancelled sheet is on its way out and keeps its last frame.
+        buildWhen: (_, current) =>
+            current.status != InstagramStoryShareStatus.cancelled,
+        builder: (context, state) {
+          final l10n = context.l10n;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            child: switch (state.status) {
+              InstagramStoryShareStatus.downloading => _Progress(
+                title: l10n.watermarkDownloadStageDownloading,
+                description: l10n.watermarkDownloadStageDownloadingDesc,
+              ),
+              InstagramStoryShareStatus.watermarking => _Progress(
+                title: l10n.watermarkDownloadStageWatermarking,
+                description: l10n.watermarkDownloadStageWatermarkingDesc,
+              ),
+              InstagramStoryShareStatus.opening ||
+              InstagramStoryShareStatus.opened => _Progress(
+                title: l10n.instagramStoryShareOpening,
+              ),
+              InstagramStoryShareStatus.failure => const _Failure(),
+              InstagramStoryShareStatus.cancelled => const SizedBox.shrink(),
+            },
+          );
+        },
       ),
     );
   }
 }
 
 class _Progress extends StatelessWidget {
-  const _Progress({required this.status});
+  const _Progress({required this.title, this.description});
 
-  final InstagramStoryShareStatus status;
+  final String title;
+  final String? description;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final (title, description) = switch (status) {
-      InstagramStoryShareStatus.downloading => (
-        l10n.watermarkDownloadStageDownloading,
-        l10n.watermarkDownloadStageDownloadingDesc,
-      ),
-      InstagramStoryShareStatus.watermarking => (
-        l10n.watermarkDownloadStageWatermarking,
-        l10n.watermarkDownloadStageWatermarkingDesc,
-      ),
-      InstagramStoryShareStatus.opening ||
-      InstagramStoryShareStatus.opened ||
-      InstagramStoryShareStatus.failure => (
-        l10n.instagramStoryShareOpening,
-        null,
-      ),
-    };
+    final description = this.description;
     return Column(
       mainAxisSize: MainAxisSize.min,
       spacing: 8,
@@ -186,7 +201,7 @@ class _Failure extends StatelessWidget {
           label: l10n.watermarkDownloadDismiss,
           type: DivineButtonType.secondary,
           expanded: true,
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => context.popModalIfMounted(),
         ),
       ],
     );

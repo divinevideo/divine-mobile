@@ -1,0 +1,162 @@
+package co.openvine.app
+
+import java.io.File
+import java.io.IOException
+import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.w3c.dom.Element
+
+/**
+ * JVM coverage for the parts of the Instagram story share that touch no
+ * Android type: the values of Instagram's intent contract, the copy into the
+ * folder the provider serves, the error detail Dart logs, and whether the
+ * plugin's constants agree with the manifest and the provider's paths file.
+ *
+ * A mismatch in any of these fails only on a device, as an action that never
+ * shows or a share that cannot build its content URI. Building the `Intent`,
+ * resolving the URI and launching Instagram need a device and are not covered.
+ */
+class InstagramStorySharePluginTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val androidNamespace = "http://schemas.android.com/apk/res/android"
+
+    private fun elements(file: String, tag: String): List<Element> {
+        val source = File(file)
+        assertTrue("$file is read from the app module's folder", source.isFile)
+        val nodes = DocumentBuilderFactory.newInstance()
+            .apply { isNamespaceAware = true }
+            .newDocumentBuilder()
+            .parse(source)
+            .getElementsByTagName(tag)
+        return (0 until nodes.length).map { nodes.item(it) as Element }
+    }
+
+    private fun video(name: String, bytes: ByteArray): File =
+        temp.newFile(name).apply { writeBytes(bytes) }
+
+    @Test
+    fun `the story intent names Instagram's composer, a video, and the sharing app`() {
+        assertEquals(
+            InstagramStoryIntentSpec(
+                action = "com.instagram.share.ADD_TO_STORY",
+                targetPackage = "com.instagram.android",
+                mimeType = "video/mp4",
+                extras = mapOf("source_application" to "1234567890"),
+            ),
+            instagramStoryIntentSpec("1234567890"),
+        )
+    }
+
+    @Test
+    fun `the lookup for whether Instagram is installed carries no app id`() {
+        assertEquals(emptyMap<String, String>(), instagramStoryIntentSpec(null).extras)
+    }
+
+    @Test
+    fun `copies the video into the served folder under the cache directory`() {
+        val cacheDir = temp.newFolder("cache")
+        val bytes = byteArrayOf(1, 2, 3, 4)
+
+        val shared = copyToInstagramStoryShareDir(cacheDir, video("watermarked.mp4", bytes))
+
+        assertEquals(File(cacheDir, "instagram_story_share/story.mp4"), shared)
+        assertArrayEquals(bytes, shared.readBytes())
+    }
+
+    @Test
+    fun `replaces the video of the previous share`() {
+        val cacheDir = temp.newFolder("cache")
+        copyToInstagramStoryShareDir(cacheDir, video("first.mp4", byteArrayOf(1, 1, 1, 1, 1)))
+
+        val shared = copyToInstagramStoryShareDir(cacheDir, video("second.mp4", byteArrayOf(2, 2)))
+
+        assertArrayEquals(byteArrayOf(2, 2), shared.readBytes())
+        assertEquals(listOf("story.mp4"), shared.parentFile!!.list()!!.toList())
+    }
+
+    @Test
+    fun `fails when the video does not exist`() {
+        val cacheDir = temp.newFolder("cache")
+
+        assertThrows(IOException::class.java) {
+            copyToInstagramStoryShareDir(cacheDir, File(temp.root, "missing.mp4"))
+        }
+    }
+
+    @Test
+    fun `fails when the video is empty`() {
+        val cacheDir = temp.newFolder("cache")
+
+        val error = assertThrows(IOException::class.java) {
+            copyToInstagramStoryShareDir(cacheDir, video("empty.mp4", ByteArray(0)))
+        }
+
+        assertEquals("The video file is empty", error.message)
+    }
+
+    @Test
+    fun `fails when the share folder cannot be created`() {
+        // A file where the cache directory should be: nothing can be made in it.
+        val notADirectory = temp.newFile("cache")
+
+        assertThrows(IOException::class.java) {
+            copyToInstagramStoryShareDir(notADirectory, video("v.mp4", byteArrayOf(1)))
+        }
+    }
+
+    @Test
+    fun `the error detail names the exception and what it said`() {
+        assertEquals(
+            "IOException: The video file is empty",
+            instagramStoryShareErrorDetail(IOException("The video file is empty")),
+        )
+    }
+
+    @Test
+    fun `the provider serves the cache folder the video is copied into`() {
+        val served = elements("src/main/res/xml/instagram_story_share_paths.xml", "cache-path")
+            .map { it.getAttribute("path") }
+
+        assertEquals(listOf("$INSTAGRAM_STORY_SHARE_DIR/"), served)
+    }
+
+    @Test
+    fun `the manifest declares the provider under the authority the plugin asks for`() {
+        val authorities = elements("src/main/AndroidManifest.xml", "provider")
+            .filter {
+                it.getAttributeNS(androidNamespace, "name") == ".InstagramStoryShareFileProvider"
+            }
+            .map { it.getAttributeNS(androidNamespace, "authorities") }
+
+        assertEquals(
+            listOf("\${applicationId}$INSTAGRAM_STORY_SHARE_AUTHORITY_SUFFIX"),
+            authorities,
+        )
+    }
+
+    @Test
+    fun `the manifest lets the app see whether Instagram is installed`() {
+        // Without this <queries> entry Android 11 and later hide Instagram from
+        // the lookup, and the action is never offered.
+        val visiblePackages = elements("src/main/AndroidManifest.xml", "queries")
+            .flatMap { queries ->
+                val packages = queries.getElementsByTagName("package")
+                (0 until packages.length).map {
+                    (packages.item(it) as Element).getAttributeNS(androidNamespace, "name")
+                }
+            }
+
+        assertTrue(
+            "queries: $visiblePackages",
+            instagramStoryIntentSpec(null).targetPackage in visiblePackages,
+        )
+    }
+}

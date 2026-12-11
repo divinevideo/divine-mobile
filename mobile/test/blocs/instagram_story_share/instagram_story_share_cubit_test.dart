@@ -1,5 +1,5 @@
 // ABOUTME: Unit tests for InstagramStoryShareCubit: the stages it reports,
-// ABOUTME: what it hands to Instagram, and what dismissing the sheet cancels.
+// ABOUTME: what it hands to Instagram, and what cancelling stops.
 
 import 'dart:async';
 
@@ -68,12 +68,9 @@ void main() {
       addTearDown(cubit.close);
 
       expect(
-        cubit.state,
-        equals(
-          const InstagramStoryShareState(),
-        ),
+        cubit.state.status,
+        equals(InstagramStoryShareStatus.downloading),
       );
-      expect(cubit.state.isInProgress, isTrue);
     });
 
     group('start', () {
@@ -97,7 +94,6 @@ void main() {
           InstagramStoryShareState(status: InstagramStoryShareStatus.opened),
         ],
         verify: (cubit) {
-          expect(cubit.state.isInProgress, isFalse);
           verify(
             () => watermarkDownloadService.renderWatermarkedCopy(
               video: any(named: 'video'),
@@ -138,6 +134,8 @@ void main() {
           when(() => instagramStoryShareService.shareVideo(any())).thenThrow(
             const InstagramStoryShareException(
               InstagramStoryShareFailure.launchFailed,
+              code: 'LAUNCH_FAILED',
+              message: 'Instagram did not open',
             ),
           );
         },
@@ -150,11 +148,14 @@ void main() {
           InstagramStoryShareState(status: InstagramStoryShareStatus.failure),
         ],
         errors: () => [
-          isA<InstagramStoryShareException>().having(
-            (e) => e.failure,
-            'failure',
-            InstagramStoryShareFailure.launchFailed,
-          ),
+          isA<InstagramStoryShareException>()
+              .having(
+                (e) => e.failure,
+                'failure',
+                InstagramStoryShareFailure.launchFailed,
+              )
+              .having((e) => e.code, 'code', 'LAUNCH_FAILED')
+              .having((e) => e.message, 'message', 'Instagram did not open'),
         ],
       );
 
@@ -182,6 +183,129 @@ void main() {
         ).called(1);
         verifyNever(() => instagramStoryShareService.shareVideo(any()));
       });
+    });
+
+    group('cancel', () {
+      const watermarked = WatermarkDownloadSuccess('/tmp/watermarked.mp4');
+
+      void verifyRenderRan() {
+        verify(
+          () => watermarkDownloadService.renderWatermarkedCopy(
+            video: any(named: 'video'),
+            watermarkText: any(named: 'watermarkText'),
+            onProgress: any(named: 'onProgress'),
+          ),
+        ).called(1);
+      }
+
+      test('leaves Instagram shut when the copy is ready only after the '
+          'share was cancelled', () async {
+        final render = Completer<WatermarkDownloadResult>();
+        stubRender(() => render.future);
+        when(
+          () => instagramStoryShareService.shareVideo(any()),
+        ).thenAnswer((_) async {});
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        final started = cubit.start();
+        cubit.cancel();
+        render.complete(watermarked);
+        await started;
+
+        // The render itself ran, so the silence below is the cancel's doing.
+        verifyRenderRan();
+        verifyNever(() => instagramStoryShareService.shareVideo(any()));
+        expect(
+          cubit.state.status,
+          equals(InstagramStoryShareStatus.cancelled),
+        );
+      });
+
+      test('stays cancelled when the render then fails', () async {
+        final render = Completer<WatermarkDownloadResult>();
+        stubRender(() => render.future);
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        final started = cubit.start();
+        cubit.cancel();
+        render.complete(const WatermarkDownloadFailure('render failed'));
+        await started;
+
+        verifyRenderRan();
+        expect(
+          cubit.state.status,
+          equals(InstagramStoryShareStatus.cancelled),
+        );
+      });
+
+      test('stays cancelled when the render reports its watermark stage '
+          'afterwards', () async {
+        final render = Completer<WatermarkDownloadResult>();
+        late ValueChanged<WatermarkDownloadStage> reportStage;
+        when(
+          () => watermarkDownloadService.renderWatermarkedCopy(
+            video: any(named: 'video'),
+            watermarkText: any(named: 'watermarkText'),
+            onProgress: any(named: 'onProgress'),
+          ),
+        ).thenAnswer((invocation) {
+          reportStage =
+              invocation.namedArguments[#onProgress]
+                  as ValueChanged<WatermarkDownloadStage>;
+          return render.future;
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        final started = cubit.start();
+        cubit.cancel();
+        reportStage(WatermarkDownloadStage.watermarking);
+
+        expect(
+          cubit.state.status,
+          equals(InstagramStoryShareStatus.cancelled),
+        );
+        render.complete(watermarked);
+        await started;
+      });
+
+      test('does nothing once the video is on its way to Instagram', () async {
+        final handoff = Completer<void>();
+        stubRender(() async => watermarked);
+        when(
+          () => instagramStoryShareService.shareVideo(any()),
+        ).thenAnswer((_) => handoff.future);
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        final started = cubit.start();
+        await pumpEventQueue();
+        expect(cubit.state.status, equals(InstagramStoryShareStatus.opening));
+        cubit.cancel();
+
+        expect(cubit.state.status, equals(InstagramStoryShareStatus.opening));
+        handoff.complete();
+        await started;
+        expect(cubit.state.status, equals(InstagramStoryShareStatus.opened));
+      });
+
+      blocTest<InstagramStoryShareCubit, InstagramStoryShareState>(
+        'does nothing after the share has failed',
+        build: buildCubit,
+        setUp: () => stubRender(
+          () async => const WatermarkDownloadFailure('render failed'),
+          reportWatermarking: false,
+        ),
+        act: (cubit) async {
+          await cubit.start();
+          cubit.cancel();
+        },
+        expect: () => const [
+          InstagramStoryShareState(status: InstagramStoryShareStatus.failure),
+        ],
+      );
     });
   });
 }

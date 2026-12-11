@@ -9643,3 +9643,83 @@ final class MetalPreviewEffectTests: XCTestCase {
     return out
   }
 }
+
+/// The parts of the Instagram story share that need no Instagram: the URL
+/// and the pasteboard item its story composer is handed, the video read, and
+/// the error detail Dart logs. Instagram's side of the contract is literal
+/// here on purpose, so a changed scheme, query name or pasteboard type fails
+/// a test, not a share on someone's phone.
+final class InstagramStoryShareChannelTests: XCTestCase {
+  private func temporaryFile(holding bytes: Data) throws -> String {
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("instagram-story-share-\(UUID().uuidString).mp4")
+    try bytes.write(to: url)
+    addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+    return url.path
+  }
+
+  func testShareURLOpensTheStoryComposerAndNamesTheSharingApp() {
+    XCTAssertEqual(
+      InstagramStoryShareChannel.shareURL(appId: "1234567890")?.absoluteString,
+      "instagram-stories://share?source_application=1234567890"
+    )
+  }
+
+  func testPasteboardCarriesTheVideoUnderInstagramsBackgroundVideoTypeOnly() {
+    let video = Data([1, 2, 3, 4])
+
+    let items = InstagramStoryShareChannel.pasteboardItems(video: video)
+
+    XCTAssertEqual(items.count, 1)
+    XCTAssertEqual(
+      items.first.map { Set($0.keys) },
+      ["com.instagram.sharedSticker.backgroundVideo"]
+    )
+    XCTAssertEqual(
+      items.first?["com.instagram.sharedSticker.backgroundVideo"] as? Data,
+      video
+    )
+  }
+
+  func testReadVideoReturnsTheFilesBytes() throws {
+    let video = Data([9, 8, 7])
+
+    XCTAssertEqual(
+      try InstagramStoryShareChannel.readVideo(atPath: temporaryFile(holding: video)),
+      video
+    )
+  }
+
+  func testReadVideoFailsForAMissingFileAndSaysWhy() {
+    let missing = FileManager.default.temporaryDirectory
+      .appendingPathComponent("instagram-story-share-missing-\(UUID().uuidString).mp4").path
+
+    XCTAssertThrowsError(try InstagramStoryShareChannel.readVideo(atPath: missing)) { error in
+      let detail = InstagramStoryShareChannel.errorDetail(error)
+      // Cocoa's "no such file" read error: the cause, not a fixed message.
+      XCTAssertTrue(detail.hasPrefix("NSCocoaErrorDomain 260: "), detail)
+    }
+  }
+
+  func testReadVideoFailsForAnEmptyFileAndSaysWhy() throws {
+    let empty = try temporaryFile(holding: Data())
+
+    XCTAssertThrowsError(try InstagramStoryShareChannel.readVideo(atPath: empty)) { error in
+      XCTAssertTrue(error is InstagramStoryShareChannel.EmptyVideoError)
+      XCTAssertTrue(
+        InstagramStoryShareChannel.errorDetail(error).hasSuffix(": The video file is empty"),
+        InstagramStoryShareChannel.errorDetail(error)
+      )
+    }
+  }
+
+  /// `canOpenURL` answers false for a scheme the app has not declared, and
+  /// the share is then never offered. The test host is the real app.
+  func testTheAppDeclaresInstagramsStorySchemeAsQueryable() {
+    let queryable =
+      Bundle.main.object(forInfoDictionaryKey: "LSApplicationQueriesSchemes") as? [String]
+
+    XCTAssertEqual(InstagramStoryShareChannel.scheme, "instagram-stories")
+    XCTAssertTrue(queryable?.contains("instagram-stories") ?? false, "\(queryable ?? [])")
+  }
+}

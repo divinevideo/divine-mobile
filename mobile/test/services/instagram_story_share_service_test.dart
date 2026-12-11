@@ -186,6 +186,61 @@ void main() {
         );
       });
 
+      test('keeps what the native side said went wrong', () async {
+        stubChannel(
+          (_) async => throw PlatformException(
+            code: 'FILE_UNREADABLE',
+            message: 'IOException: The video file is empty',
+          ),
+        );
+
+        await expectLater(
+          const InstagramStoryShareService(
+            appId: appId,
+          ).shareVideo('/tmp/v.mp4'),
+          throwsA(
+            isA<InstagramStoryShareException>()
+                .having((e) => e.code, 'code', 'FILE_UNREADABLE')
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'IOException: The video file is empty',
+                )
+                .having(
+                  (e) => e.toString(),
+                  'toString',
+                  allOf(
+                    contains('FILE_UNREADABLE'),
+                    contains('IOException: The video file is empty'),
+                  ),
+                ),
+          ),
+        );
+      });
+
+      test(
+        'tells two native causes of one failure apart by their code',
+        () async {
+          final codes = <String?>[];
+          for (final code in ['LAUNCH_FAILED', 'INVALID_ARGUMENT']) {
+            stubChannel((_) async => throw PlatformException(code: code));
+            try {
+              await const InstagramStoryShareService(
+                appId: appId,
+              ).shareVideo('/tmp/v.mp4');
+            } on InstagramStoryShareException catch (e) {
+              expect(
+                e.failure,
+                equals(InstagramStoryShareFailure.launchFailed),
+              );
+              codes.add(e.code);
+            }
+          }
+
+          expect(codes, equals(['LAUNCH_FAILED', 'INVALID_ARGUMENT']));
+        },
+      );
+
       test('throws unavailable when no native side is registered', () async {
         await expectLater(
           const InstagramStoryShareService(

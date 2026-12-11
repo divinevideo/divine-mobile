@@ -31,6 +31,69 @@ import java.util.concurrent.Executors
 class InstagramStoryShareFileProvider : FileProvider()
 
 /**
+ * The folder under the app's cache directory that
+ * [InstagramStoryShareFileProvider] serves, as named in
+ * `res/xml/instagram_story_share_paths.xml`.
+ */
+internal const val INSTAGRAM_STORY_SHARE_DIR = "instagram_story_share"
+
+/** Follows the application id in the provider's authority in the manifest. */
+internal const val INSTAGRAM_STORY_SHARE_AUTHORITY_SUFFIX = ".instagram_story_share"
+
+// One file, replaced on each share: Instagram has read the previous video by
+// the time another is shared.
+private const val SHARE_FILE = "story.mp4"
+
+/**
+ * The parts of Instagram's `ADD_TO_STORY` intent that are plain values, kept
+ * apart from the `Intent` so the contract is checked on the JVM.
+ */
+internal data class InstagramStoryIntentSpec(
+    val action: String,
+    val targetPackage: String,
+    val mimeType: String,
+    val extras: Map<String, String>,
+)
+
+/**
+ * What Instagram's story composer is asked to open. [appId] names the sharing
+ * app to Instagram; the lookup for whether Instagram is installed has none.
+ */
+internal fun instagramStoryIntentSpec(appId: String?): InstagramStoryIntentSpec =
+    InstagramStoryIntentSpec(
+        action = "com.instagram.share.ADD_TO_STORY",
+        targetPackage = "com.instagram.android",
+        mimeType = "video/mp4",
+        extras = if (appId == null) emptyMap() else mapOf("source_application" to appId),
+    )
+
+/**
+ * Copies [source] to the file Instagram reads a shared story from, under
+ * [cacheDir], replacing the video of the previous share.
+ *
+ * @throws IOException when the folder cannot be created, or [source] is
+ *   missing, unreadable or empty.
+ */
+@Throws(IOException::class)
+internal fun copyToInstagramStoryShareDir(cacheDir: File, source: File): File {
+    val dir = File(cacheDir, INSTAGRAM_STORY_SHARE_DIR)
+    if (!dir.isDirectory && !dir.mkdirs()) {
+        throw IOException("Could not create ${dir.path}")
+    }
+    val target = File(dir, SHARE_FILE)
+    source.copyTo(target, overwrite = true)
+    if (target.length() == 0L) throw IOException("The video file is empty")
+    return target
+}
+
+/**
+ * What went wrong, as the message of the error Dart receives. Dart logs it,
+ * and that log is what a bug report carries: logcat is not captured.
+ */
+internal fun instagramStoryShareErrorDetail(e: Throwable): String =
+    "${e.javaClass.simpleName}: ${e.message}"
+
+/**
  * The Android side of `InstagramStoryShareService`.
  *
  * Instagram's `ADD_TO_STORY` intent takes the story background as a content
@@ -47,32 +110,20 @@ class InstagramStorySharePlugin :
         private const val CHANNEL = "divine/instagram_story_share"
         private const val TAG = "InstagramStoryShare"
 
-        private const val INSTAGRAM_PACKAGE = "com.instagram.android"
-        private const val ACTION_ADD_TO_STORY = "com.instagram.share.ADD_TO_STORY"
-        private const val EXTRA_SOURCE_APPLICATION = "source_application"
-        private const val VIDEO_MIME_TYPE = "video/mp4"
-
-        // Matches the provider's authority suffix and path in the manifest
-        // and in res/xml/instagram_story_share_paths.xml.
-        private const val AUTHORITY_SUFFIX = ".instagram_story_share"
-        private const val SHARE_DIR = "instagram_story_share"
-
-        // One file, replaced on each share: Instagram has read the previous
-        // video by the time another is shared.
-        private const val SHARE_FILE = "story.mp4"
-
         /** The intent that opens Instagram's story composer on [video]. */
-        fun storyIntent(video: Uri?, appId: String?): Intent =
-            Intent(ACTION_ADD_TO_STORY).apply {
-                setPackage(INSTAGRAM_PACKAGE)
+        fun storyIntent(video: Uri?, appId: String?): Intent {
+            val spec = instagramStoryIntentSpec(appId)
+            return Intent(spec.action).apply {
+                setPackage(spec.targetPackage)
                 if (video == null) {
-                    type = VIDEO_MIME_TYPE
+                    type = spec.mimeType
                 } else {
-                    setDataAndType(video, VIDEO_MIME_TYPE)
+                    setDataAndType(video, spec.mimeType)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                if (appId != null) putExtra(EXTRA_SOURCE_APPLICATION, appId)
+                spec.extras.forEach { (name, value) -> putExtra(name, value) }
             }
+        }
     }
 
     private var channel: MethodChannel? = null
@@ -144,31 +195,25 @@ class InstagramStorySharePlugin :
             return
         }
         executor.execute {
-            val shared = try {
-                copyToShareDir(context, File(path))
-            } catch (e: IOException) {
+            try {
+                val shared = copyToInstagramStoryShareDir(context.cacheDir, File(path))
+                postReply { launch(context, shared, appId, result) }
+            } catch (e: Throwable) {
+                // IOException for a failed copy. An Error is caught too, so
+                // Dart always gets a reply instead of waiting forever.
                 Log.w(TAG, "Could not copy the video for Instagram", e)
-                null
-            }
-            mainHandler.post {
-                if (shared == null) {
-                    result.error("FILE_UNREADABLE", "The video file could not be read", null)
-                } else {
-                    launch(context, shared, appId, result)
+                postReply {
+                    result.error("FILE_UNREADABLE", instagramStoryShareErrorDetail(e), null)
                 }
             }
         }
     }
 
-    private fun copyToShareDir(context: Context, source: File): File {
-        val dir = File(context.cacheDir, SHARE_DIR)
-        if (!dir.isDirectory && !dir.mkdirs()) {
-            throw IOException("Could not create ${dir.path}")
+    /** Replies on the main thread, unless the engine detached during the copy. */
+    private fun postReply(reply: () -> Unit) {
+        mainHandler.post {
+            if (channel != null) reply()
         }
-        val target = File(dir, SHARE_FILE)
-        source.copyTo(target, overwrite = true)
-        if (target.length() == 0L) throw IOException("The video file is empty")
-        return target
     }
 
     private fun launch(
@@ -185,25 +230,24 @@ class InstagramStorySharePlugin :
         try {
             val uri = FileProvider.getUriForFile(
                 context,
-                context.packageName + AUTHORITY_SUFFIX,
+                context.packageName + INSTAGRAM_STORY_SHARE_AUTHORITY_SUFFIX,
                 video,
             )
             activity.grantUriPermission(
-                INSTAGRAM_PACKAGE,
+                instagramStoryIntentSpec(appId).targetPackage,
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
             activity.startActivity(storyIntent(uri, appId))
             result.success(null)
         } catch (e: ActivityNotFoundException) {
-            result.error("UNAVAILABLE", "Instagram is not installed", null)
-        } catch (e: IllegalArgumentException) {
-            // The provider does not serve this path.
-            Log.w(TAG, "No content URI for the shared video", e)
-            result.error("LAUNCH_FAILED", "The video could not be handed to Instagram", null)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Instagram refused the share intent", e)
-            result.error("LAUNCH_FAILED", "Instagram did not open", null)
+            result.error("UNAVAILABLE", instagramStoryShareErrorDetail(e), null)
+        } catch (e: RuntimeException) {
+            // IllegalArgumentException when the provider does not serve the
+            // path, SecurityException when Instagram refuses the intent.
+            // Anything else is answered too, not left to crash the app.
+            Log.w(TAG, "Could not hand the video to Instagram", e)
+            result.error("LAUNCH_FAILED", instagramStoryShareErrorDetail(e), null)
         }
     }
 }

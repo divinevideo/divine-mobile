@@ -726,6 +726,8 @@ void main() {
           ).thenAnswer((_) => render.future);
 
           await pumpSheet(tester, instagramAvailable: true);
+          // The share sheet is up, so its absence below is the tap's doing.
+          expect(find.text(l10n.shareSheetMoreActions), findsOneWidget);
           await tester.tap(find.text(l10n.shareSheetInstagramStories));
           // The progress sheet spins until the render ends, so it never
           // settles: pump the dismissal and the new sheet's entrance.
@@ -746,6 +748,42 @@ void main() {
           // End the pending render so no work outlives the test.
           render.complete(const WatermarkDownloadFailure('stopped'));
           await tester.pump();
+        });
+
+        testWidgets('hands the prepared video to Instagram, then closes the '
+            'progress sheet', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final render = Completer<WatermarkDownloadResult>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).thenAnswer((_) => render.future);
+          when(
+            () => instagramStoryShareService.shareVideo(any()),
+          ).thenAnswer((_) async {});
+
+          await pumpSheet(tester, instagramAvailable: true);
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.byType(InstagramStoryShareView), findsOneWidget);
+
+          render.complete(
+            const WatermarkDownloadSuccess('/tmp/watermarked.mp4'),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          verify(
+            () => instagramStoryShareService.shareVideo(
+              '/tmp/watermarked.mp4',
+            ),
+          ).called(1);
+          expect(find.byType(InstagramStoryShareView), findsNothing);
+          expect(find.byType(ShareActionButton), findsOneWidget);
         });
       });
 

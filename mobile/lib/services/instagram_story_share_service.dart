@@ -19,12 +19,23 @@ enum InstagramStoryShareFailure {
 
 /// Thrown when a video could not be handed to Instagram.
 class InstagramStoryShareException implements Exception {
-  const InstagramStoryShareException(this.failure);
+  const InstagramStoryShareException(this.failure, {this.code, this.message});
 
   final InstagramStoryShareFailure failure;
 
+  /// The error code the native side answered with. Null when the failure was
+  /// decided here, before or without a native answer.
+  final String? code;
+
+  /// What the failing side said went wrong, such as why a file could not be
+  /// read. Several native causes share one [failure], so this and [code] are
+  /// what tells them apart in a log.
+  final String? message;
+
   @override
-  String toString() => 'InstagramStoryShareException(${failure.name})';
+  String toString() =>
+      'InstagramStoryShareException(${failure.name}, code: $code, '
+      'message: $message)';
 }
 
 /// Opens Instagram's story composer with a video as the story background.
@@ -34,15 +45,11 @@ class InstagramStoryShareException implements Exception {
 /// whether they did. It also requires a Meta app id, so the share is offered
 /// only in builds that carry one ([AppConfig.metaAppId]).
 class InstagramStoryShareService {
-  const InstagramStoryShareService({
-    MethodChannel? channel,
-    String appId = AppConfig.metaAppId,
-  }) : _channel = channel ?? const MethodChannel(_channelName),
-       _appId = appId;
+  const InstagramStoryShareService({String appId = AppConfig.metaAppId})
+    : _appId = appId;
 
-  static const _channelName = 'divine/instagram_story_share';
+  static const _channel = MethodChannel('divine/instagram_story_share');
 
-  final MethodChannel _channel;
   final String _appId;
 
   bool get _isSupportedHere =>
@@ -87,14 +94,21 @@ class InstagramStoryShareService {
         'appId': _appId,
       });
     } on PlatformException catch (e) {
-      throw InstagramStoryShareException(switch (e.code) {
-        'UNAVAILABLE' => InstagramStoryShareFailure.unavailable,
-        'FILE_UNREADABLE' => InstagramStoryShareFailure.fileUnreadable,
-        _ => InstagramStoryShareFailure.launchFailed,
-      });
-    } on MissingPluginException {
-      throw const InstagramStoryShareException(
+      throw InstagramStoryShareException(
+        switch (e.code) {
+          'UNAVAILABLE' => InstagramStoryShareFailure.unavailable,
+          'FILE_UNREADABLE' => InstagramStoryShareFailure.fileUnreadable,
+          // LAUNCH_FAILED, INVALID_ARGUMENT, and any code a newer native
+          // side answers with.
+          _ => InstagramStoryShareFailure.launchFailed,
+        },
+        code: e.code,
+        message: e.message,
+      );
+    } on MissingPluginException catch (e) {
+      throw InstagramStoryShareException(
         InstagramStoryShareFailure.unavailable,
+        message: e.message,
       );
     }
   }

@@ -16,6 +16,9 @@ enum InstagramStoryShareStatus {
   /// Instagram was asked to open; the story is now the user's to post there.
   opened,
 
+  /// Stopped by the user before the video was handed to Instagram.
+  cancelled,
+
   /// The video could not be prepared, or Instagram could not be opened.
   failure,
 }
@@ -26,12 +29,6 @@ class InstagramStoryShareState extends Equatable {
   });
 
   final InstagramStoryShareStatus status;
-
-  /// Whether the share is still under way.
-  bool get isInProgress =>
-      status == InstagramStoryShareStatus.downloading ||
-      status == InstagramStoryShareStatus.watermarking ||
-      status == InstagramStoryShareStatus.opening;
 
   @override
   List<Object?> get props => [status];

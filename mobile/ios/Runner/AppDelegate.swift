@@ -1052,7 +1052,14 @@ enum InstagramStoryShareChannel {
   /// Instagram's documented time to live for the shared pasteboard items.
   private static let pasteboardLifetime: TimeInterval = 5 * 60
 
-  private static let scheme = "instagram-stories"
+  /// Instagram's story composer scheme. `canOpenURL` answers for it only
+  /// while `LSApplicationQueriesSchemes` lists it.
+  static let scheme = "instagram-stories"
+
+  /// The video file exists but holds no bytes.
+  struct EmptyVideoError: LocalizedError {
+    var errorDescription: String? { "The video file is empty" }
+  }
 
   static func setup(messenger: FlutterBinaryMessenger) {
     FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
@@ -1082,6 +1089,29 @@ enum InstagramStoryShareChannel {
     return components.url
   }
 
+  /// What goes on the pasteboard for Instagram: the video, under the one
+  /// type its story composer reads a background video from.
+  static func pasteboardItems(video: Data) -> [[String: Any]] {
+    [[backgroundVideoType: video]]
+  }
+
+  /// The bytes of the video at `path`, for the pasteboard.
+  ///
+  /// Throws when the file is missing, unreadable or empty.
+  static func readVideo(atPath path: String) throws -> Data {
+    // Mapped, not read: the pasteboard copies the bytes itself.
+    let video = try Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe)
+    guard !video.isEmpty else { throw EmptyVideoError() }
+    return video
+  }
+
+  /// What went wrong, as the message of the error Dart receives. Dart logs
+  /// it, and that log is what a bug report carries.
+  static func errorDetail(_ error: Error) -> String {
+    let nsError = error as NSError
+    return "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)"
+  }
+
   // True only when Instagram is installed: `canOpenURL` needs the scheme in
   // `LSApplicationQueriesSchemes`.
   private static var isAvailable: Bool {
@@ -1096,14 +1126,14 @@ enum InstagramStoryShareChannel {
     guard isAvailable else {
       return result(error("UNAVAILABLE", "Instagram is not installed"))
     }
-    // Mapped, not read: the pasteboard copies the bytes itself.
-    guard let video = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe),
-          !video.isEmpty
-    else {
-      return result(error("FILE_UNREADABLE", "The video file could not be read"))
+    let video: Data
+    do {
+      video = try readVideo(atPath: path)
+    } catch let readError {
+      return result(error("FILE_UNREADABLE", errorDetail(readError)))
     }
     UIPasteboard.general.setItems(
-      [[backgroundVideoType: video]],
+      pasteboardItems(video: video),
       options: [.expirationDate: Date().addingTimeInterval(pasteboardLifetime)]
     )
     UIApplication.shared.open(url, options: [:]) { opened in

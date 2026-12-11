@@ -13,9 +13,9 @@ part 'instagram_story_share_state.dart';
 
 /// Shares one video to Instagram Stories.
 ///
-/// The video leaves Divine with its watermark, as a saved video does. Closing
-/// the cubit while the copy is still being rendered cancels the handoff, so
-/// dismissing the sheet never opens Instagram afterwards.
+/// The video leaves Divine with its watermark, as a saved video does. [cancel]
+/// stops the share while that copy is still being fetched or rendered. Once
+/// the handoff to Instagram has started it cannot be recalled.
 class InstagramStoryShareCubit extends Cubit<InstagramStoryShareState>
     with CloseGuardedEmit<InstagramStoryShareState> {
   InstagramStoryShareCubit({
@@ -42,24 +42,29 @@ class InstagramStoryShareCubit extends Cubit<InstagramStoryShareState>
       watermarkText: _watermarkText,
       onProgress: (stage) {
         // Nothing is saved to the gallery here, so `saving` never arrives.
-        if (stage == WatermarkDownloadStage.watermarking) {
+        // A cancelled share stays cancelled, whatever the render reports.
+        if (stage == WatermarkDownloadStage.watermarking &&
+            state.status == InstagramStoryShareStatus.downloading) {
           _emitStatus(InstagramStoryShareStatus.watermarking);
         }
       },
     );
+    // Cancelled or closed while the copy rendered: leave Instagram shut.
+    if (isClosed || state.status == InstagramStoryShareStatus.cancelled) {
+      return;
+    }
     if (rendered is! WatermarkDownloadSuccess) {
       _emitStatus(InstagramStoryShareStatus.failure);
       return;
     }
-    // The sheet was dismissed while the copy rendered: leave Instagram shut.
-    if (!_emitStatus(InstagramStoryShareStatus.opening)) return;
+    _emitStatus(InstagramStoryShareStatus.opening);
 
     try {
       await _instagramStoryShareService.shareVideo(rendered.filePath);
       _emitStatus(InstagramStoryShareStatus.opened);
     } on InstagramStoryShareException catch (e, stackTrace) {
       Log.warning(
-        'Could not hand the video to Instagram: ${e.failure.name}',
+        'Could not hand the video to Instagram: $e',
         name: _logName,
         category: LogCategory.video,
       );
@@ -68,6 +73,21 @@ class InstagramStoryShareCubit extends Cubit<InstagramStoryShareState>
     }
   }
 
-  bool _emitStatus(InstagramStoryShareStatus status) =>
-      emitIfOpen(InstagramStoryShareState(status: status));
+  /// Stops the share so Instagram is not opened once the video is ready.
+  ///
+  /// Only a share that is still fetching or rendering its video can be
+  /// stopped. From [InstagramStoryShareStatus.opening] on the video is
+  /// already on its way to Instagram, and this does nothing.
+  void cancel() {
+    final status = state.status;
+    if (status != InstagramStoryShareStatus.downloading &&
+        status != InstagramStoryShareStatus.watermarking) {
+      return;
+    }
+    _emitStatus(InstagramStoryShareStatus.cancelled);
+  }
+
+  void _emitStatus(InstagramStoryShareStatus status) {
+    emitIfOpen(InstagramStoryShareState(status: status));
+  }
 }
