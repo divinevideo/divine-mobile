@@ -100,23 +100,55 @@ void main() {
       expect(bubbleOpacity(tester), equals(1));
     });
 
-    testWidgets('fades the bubble in as the picture lands', (tester) async {
+    testWidgets('keeps the bubble hidden until the picture covers it', (
+      tester,
+    ) async {
       await pumpScope(tester);
       launch();
       showTarget.value = true;
       await tester.pump();
 
-      await tester.pump(DmSendFlightScopeState.flightDuration * 0.5);
+      // Almost there: a bubble showing now would sit beside the picture.
+      await tester.pump(DmSendFlightScopeState.flightDuration * 0.85);
+      expect(
+        tester.getRect(find.text('picture')),
+        isNot(equals(tester.getRect(find.byType(DmSendFlightTarget)))),
+      );
       expect(bubbleOpacity(tester), equals(0));
       expect(_opacityOf(tester, 'picture'), equals(1));
 
-      await tester.pump(DmSendFlightScopeState.flightDuration * 0.35);
-      expect(bubbleOpacity(tester), inExclusiveRange(0, 1));
-      expect(_opacityOf(tester, 'picture'), inExclusiveRange(0, 1));
-
       await tester.pumpAndSettle();
-      expect(bubbleOpacity(tester), equals(1));
     });
+
+    testWidgets(
+      'shows the bubble under the picture where it lands, then fades the '
+      'picture away',
+      (tester) async {
+        await pumpScope(tester);
+        launch();
+        showTarget.value = true;
+        await tester.pump();
+
+        await tester.pump(
+          DmSendFlightScopeState.flightDuration +
+              const Duration(milliseconds: 1),
+        );
+        expect(
+          tester.getRect(find.text('picture')),
+          equals(tester.getRect(find.byType(DmSendFlightTarget))),
+        );
+        expect(bubbleOpacity(tester), equals(1));
+        expect(_opacityOf(tester, 'picture'), greaterThan(0.9));
+
+        await tester.pump(DmSendFlightScopeState.landingDuration ~/ 2);
+        expect(bubbleOpacity(tester), equals(1));
+        expect(_opacityOf(tester, 'picture'), inExclusiveRange(0, 1));
+
+        await tester.pumpAndSettle();
+        expect(find.text('picture'), findsNothing);
+        expect(bubbleOpacity(tester), equals(1));
+      },
+    );
 
     testWidgets('fades the picture where it waits when no bubble shows', (
       tester,

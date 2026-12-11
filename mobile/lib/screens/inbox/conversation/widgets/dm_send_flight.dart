@@ -33,9 +33,10 @@ abstract final class DmSendFlightKeys {
 ///
 /// The field [DmSendFlightScopeState.launch]es a picture when an attachment
 /// leaves it to be sent. A [DmSendFlightTarget] in the thread that shows up
-/// for the same key stays hidden while the picture flies to it, then fades
-/// in. A launch without a picture marks a message's row instead, which opens
-/// up from the bottom and fades in as it shows.
+/// for the same key stays hidden while the picture flies to it. Once the
+/// picture covers it exactly, the target shows under it and the picture fades
+/// away on top. A launch without a picture marks a message's row instead,
+/// which opens up from the bottom and fades in as it shows.
 /// Every launch also ticks [DmSendFlightScopeState.sends], so the thread can
 /// go back to its newest message, where the bubbles show up. A picture whose
 /// bubble does not show up in time fades where it waits. Pictures are seen
@@ -59,14 +60,24 @@ class DmSendFlightScopeState extends State<DmSendFlightScope>
   /// How long a picture takes from the field to its bubble.
   static const Duration flightDuration = Duration(milliseconds: 420);
 
+  /// How long a picture that reached its bubble takes to fade away on top of
+  /// it.
+  static const Duration landingDuration = Duration(milliseconds: 120);
+
   /// How long a picture waits for its bubble before it fades out.
   static const Duration arrivalTimeout = Duration(milliseconds: 1500);
 
   /// How long a bubble that showed up first waits for its picture.
   static const Duration earlyArrivalWindow = Duration(milliseconds: 500);
 
-  /// The part of a flight in which the picture fades into its bubble.
-  static const Interval _landing = Interval(0.7, 1);
+  /// The point of a picture's flight at which it covers its bubble.
+  ///
+  /// Before it the bubble stays hidden, so it never shows beside a picture
+  /// still on its way; after it the bubble shows under the picture, which
+  /// fades away on top of it rather than blending with it.
+  static final double _arrival =
+      flightDuration.inMicroseconds /
+      (flightDuration + landingDuration).inMicroseconds;
 
   final List<_Flight> _flights = [];
   final List<_EarlyArrival> _earlyArrivals = [];
@@ -95,7 +106,12 @@ class DmSendFlightScopeState extends State<DmSendFlightScope>
       from: from,
       fromRadius: fromRadius,
       picture: picture,
-      controller: AnimationController(vsync: this, duration: flightDuration),
+      controller: AnimationController(
+        vsync: this,
+        duration: picture == null
+            ? flightDuration
+            : flightDuration + landingDuration,
+      ),
     );
     setState(() => _flights.add(flight));
     // A row already on screen does not open up again.
@@ -169,7 +185,7 @@ class DmSendFlightScopeState extends State<DmSendFlightScope>
     } else {
       target._landing = CurvedAnimation(
         parent: flight.controller,
-        curve: _landing,
+        curve: Threshold(_arrival),
       );
     }
     unawaited(
@@ -265,7 +281,8 @@ class DmSendFlightTargetState extends State<DmSendFlightTarget> {
   DmSendFlightScopeState? _scope;
   bool _hidden = false;
 
-  /// While hidden, how far the target has faded in as its picture lands.
+  /// While hidden, whether its picture has reached it: the target shows,
+  /// under the picture, from then on.
   Animation<double>? _landing;
 
   /// How far a message's row has opened up since it was sent.
@@ -460,7 +477,11 @@ class _FlyingPicture extends StatelessWidget {
         }
         final origin = scopeBox.localToGlobal(Offset.zero);
         final value = flight.controller.value;
-        final t = _curve.transform(value);
+        final t = Interval(
+          0,
+          DmSendFlightScopeState._arrival,
+          curve: _curve,
+        ).transform(value);
         final target = flight.target;
         final to = target?._globalRect;
         final rect = switch ((target, to)) {
@@ -476,7 +497,7 @@ class _FlyingPicture extends StatelessWidget {
         final opacity = flight.fading
             ? 1 - value
             : target != null
-            ? 1 - DmSendFlightScopeState._landing.transform(value)
+            ? 1 - Interval(DmSendFlightScopeState._arrival, 1).transform(value)
             : 1.0;
         final bounds = scope._bounds?._globalRect?.shift(-origin);
         return Positioned.fill(
