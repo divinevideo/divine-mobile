@@ -830,6 +830,38 @@ void main() {
           render.complete(const WatermarkDownloadFailure('stopped'));
           await tester.pumpAndSettle();
         });
+
+        testWidgets('uses the video author when the profile cache read fails', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          testVideo = testVideo.copyWith(authorName: 'Fixture Creator');
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer((_) async => throw StateError('Profile cache closed'));
+
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: '@Fixture Creator',
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).called(1);
+        });
       });
 
       testWidgets('copy action responds when tapping the icon-label gap', (

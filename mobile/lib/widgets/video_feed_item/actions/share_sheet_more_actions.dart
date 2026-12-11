@@ -109,7 +109,10 @@ class _MoreActionsSection extends ConsumerWidget {
         VideoActionRowItem(
           icon: DivineIconName.instagramLogo,
           label: context.l10n.shareSheetInstagramStories,
-          onTap: () => unawaited(onShareToInstagramStories()),
+          onTap: () => _runShareDetached(
+            onShareToInstagramStories(),
+            'open Instagram Stories share sheet',
+          ),
         ),
       if (showDebugTools) ...[
         copyEventJsonActionItem(context, bloc: contentActions),

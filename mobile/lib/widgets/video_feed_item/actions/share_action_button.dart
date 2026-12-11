@@ -59,6 +59,7 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:openvine/widgets/watermark_download_progress_sheet.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:unified_logger/unified_logger.dart' show Log;
 
 part 'share_sheet_header.dart';
 part 'share_sheet_message_input.dart';
@@ -516,9 +517,18 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
 
   Future<String> _resolveWatermarkText() async {
     final profileRepo = ref.read(profileReadRepositoryProvider);
-    final profile = await profileRepo?.getCachedProfile(
-      pubkey: widget.video.pubkey,
-    );
+    UserProfile? profile;
+    try {
+      profile = await profileRepo?.getCachedProfile(
+        pubkey: widget.video.pubkey,
+      );
+    } catch (error) {
+      Log.warning(
+        'Could not read the cached profile for the watermark (${error.runtimeType})',
+        name: 'ShareActionButton',
+        category: LogCategory.ui,
+      );
+    }
     return resolveWatermarkText(
       profile: profile,
       fallbackAuthorName: widget.video.displayAuthorName,
