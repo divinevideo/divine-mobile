@@ -95,6 +95,7 @@ void main() {
 
     void stubSettingsInitialization() {
       when(ageService.initialize).thenAnswer((_) async {});
+      when(() => ageService.isAwaitingAccountStatus).thenReturn(false);
       when(() => moderationLabelService.ensureLoaded())
           .thenAnswer((_) async {});
     }
@@ -113,6 +114,17 @@ void main() {
       contentBlocklistRepository: blocklistRepository,
       isAdultContentLocked: isAdultContentLocked,
       dmVideoBlurPreferenceService: dmVideoBlurPreferenceService,
+    );
+
+    blocTest<SafetySettingsCubit, SafetySettingsState>(
+      'load() surfaces that the account status is not known yet',
+      setUp: () {
+        stubSettingsInitialization();
+        when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+      },
+      build: buildCubit,
+      act: (cubit) => cubit.load(),
+      verify: (cubit) => expect(cubit.state.isAwaitingAccountStatus, isTrue),
     );
 
     blocTest<SafetySettingsCubit, SafetySettingsState>(

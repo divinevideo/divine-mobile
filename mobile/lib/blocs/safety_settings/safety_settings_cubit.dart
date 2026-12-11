@@ -105,6 +105,8 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
         status: SafetySettingsStatus.ready,
         isAgeVerified: _ageVerificationService.isAdultContentVerified,
         isAdultContentLocked: _isAdultContentLocked,
+        isAwaitingAccountStatus:
+            _ageVerificationService.isAwaitingAccountStatus,
         isPeopleIFollowEnabled:
             _moderationLabelService.isFollowingModerationEnabled,
         showDivineHostedOnly: _divineHostFilterService.showDivineHostedOnly,
@@ -124,6 +126,15 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
       );
     });
   }
+
+  /// Re-reads the age-verification toggle after the account's status or its
+  /// confirmation changed somewhere else.
+  void refreshAgeVerification() => emitIfOpen(
+    state.copyWith(
+      isAgeVerified: _ageVerificationService.isAdultContentVerified,
+      isAwaitingAccountStatus: _ageVerificationService.isAwaitingAccountStatus,
+    ),
+  );
 
   /// Confirm/un-confirm adult-content age verification.
   ///

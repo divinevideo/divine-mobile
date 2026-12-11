@@ -47,12 +47,14 @@ class ContentFilterService extends ChangeNotifier {
       ContentFilterPreference.hide;
   late Map<ContentLabel, ContentFilterPreference> _lastEffectivePreferences;
   late bool _lastProtectedMinor;
+  late bool _lastAdultVerified;
   Future<void>? _pendingRevocation;
 
   void _captureEffectivePreferences() {
     if (_disposed) return;
     _lastEffectivePreferences = allPreferences;
     _lastProtectedMinor = ageVerificationService.isProtectedMinor;
+    _lastAdultVerified = ageVerificationService.isAdultContentVerified;
     _lastAccountAdultPreference = adultPlaybackPreference;
   }
 
@@ -66,16 +68,20 @@ class ContentFilterService extends ChangeNotifier {
     if (_disposed) return _pendingRevocation ?? Future<void>.value();
     _publishPreferenceReadiness();
     final current = allPreferences;
-    // [getCreatorSelfLabelPreference] also depends on this, without a category
-    // preference changing.
+    // Neither needs a category preference to change:
+    // [getCreatorSelfLabelPreference] depends on the first, and the second
+    // decides whether a category that stays hidden is locked.
     final protectedMinor = ageVerificationService.isProtectedMinor;
+    final adultVerified = ageVerificationService.isAdultContentVerified;
     if (protectedMinor == _lastProtectedMinor &&
+        adultVerified == _lastAdultVerified &&
         mapEquals(current, _lastEffectivePreferences)) {
       return _pendingRevocation ?? Future<void>.value();
     }
     final previous = _lastAccountAdultPreference;
     _lastEffectivePreferences = current;
     _lastProtectedMinor = protectedMinor;
+    _lastAdultVerified = adultVerified;
     _lastAccountAdultPreference = adultPlaybackPreference;
     // Both the stream and a local setter can observe the same durable write.
     // Reconcile once, including the awaited adult-media revocation callback.

@@ -56,7 +56,10 @@ class _MockLanguagePreferenceService extends Mock
 class _MockAccountLabelService extends Mock implements AccountLabelService {}
 
 class _MockAgeVerificationService extends Mock
-    implements AgeVerificationService {}
+    implements AgeVerificationService {
+  @override
+  bool get isAwaitingAccountStatus => false;
+}
 
 class _MockContentFilterService extends Mock implements ContentFilterService {}
 

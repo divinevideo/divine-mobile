@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:openvine/blocs/content_filters/content_filters_cubit.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -357,6 +358,70 @@ void main() {
       expect(viewer.filterRefreshes, 0);
       expect(viewer.verificationRefreshes, 0);
       expect(viewer.mediaClears, 0);
+    });
+  });
+
+  group('an open Content Filters screen', () {
+    test('unlocks when every age-restricted category is hidden', () async {
+      final answer = Completer<http.Response>();
+      final viewer = await openAccountStatusViewer(
+        platform: TargetPlatform.android,
+        keycast: (_) => answer.future,
+        synced: {
+          'adult_content_verified': true,
+          for (final label in ContentFilterService.ageRestrictedCategories)
+            'content_filter/${label.value}': 'hide',
+        },
+      );
+      await viewer.loadAccountSettings();
+      final screen = ContentFiltersCubit(
+        contentFilterService: viewer.filters,
+        ageVerificationService: viewer.age,
+      );
+      addTearDown(screen.close);
+      await screen.load();
+      expect(screen.state.isLabelLocked(ContentLabel.gambling), isTrue);
+
+      answer.complete(notProtectedMinorResponse());
+      await viewer.settle();
+
+      expect(screen.state.isLabelLocked(ContentLabel.gambling), isFalse);
+      expect(
+        screen.state.preferenceFor(ContentLabel.gambling),
+        ContentFilterPreference.hide,
+      );
+    });
+  });
+
+  group('services that are replaced', () {
+    test('stop following the account status', () async {
+      var listeners = 0;
+      final viewer = await openAccountStatusViewer(
+        platform: TargetPlatform.iOS,
+        keycast: _notMinor,
+        overrides: [
+          protectedMinorClearanceProvider.overrideWith((ref) {
+            ref
+              ..onAddListener(() => listeners++)
+              ..onRemoveListener(() => listeners--);
+            return true;
+          }),
+        ],
+      );
+      expect(viewer.filters, isNotNull);
+      await viewer.settle();
+      final following = listeners;
+      expect(following, greaterThan(0));
+
+      for (var i = 0; i < 3; i++) {
+        viewer.container
+          ..invalidate(ageVerificationServiceProvider)
+          ..invalidate(contentFilterServiceProvider);
+        expect(viewer.filters, isNotNull);
+        await viewer.settle();
+      }
+
+      expect(listeners, following);
     });
   });
 
