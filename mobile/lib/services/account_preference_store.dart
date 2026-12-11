@@ -94,6 +94,10 @@ class AccountPreferenceStore {
   static const projectionOwnerStorageKey =
       'account_preferences_projection_owner';
 
+  /// Choices each account makes for itself. The import of older device settings
+  /// leaves them out.
+  static const _neverImported = {'adult_content_verified'};
+
   /// Device-wide provenance, retained on switch to prevent cross-account seed.
   static const List<String> deviceScopedPrefsKeys = [projectionOwnerStorageKey];
 
@@ -333,6 +337,7 @@ class AccountPreferenceStore {
           }
         }
       }
+      _neverImported.forEach(legacy.remove);
       final categories = _readLegacyCategories(
         categorySource,
         older: LegacyContentFilterPreferences.adultPreference(olderAdultIndex),
