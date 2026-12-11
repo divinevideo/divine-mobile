@@ -125,6 +125,7 @@ class WatermarkDownloadService {
     return _reportingFailures(() async {
       final rendered = await _renderWatermarked(
         operation: operation,
+        renderTaskId: '${video.id}_watermark',
         video: video,
         watermarkText: watermarkText,
         onProgress: onProgress,
@@ -181,6 +182,7 @@ class WatermarkDownloadService {
   }) => _reportingFailures(
     () => _renderWatermarked(
       operation: 'renderWatermarkedCopy',
+      renderTaskId: '${video.id}_watermarked_copy',
       video: video,
       watermarkText: watermarkText,
       onProgress: onProgress,
@@ -211,10 +213,15 @@ class WatermarkDownloadService {
 
   /// Downloads the video and renders the watermark onto a temporary file.
   ///
+  /// A render cancels any other still running under its [renderTaskId], so
+  /// each caller brings its own: sharing a video must not stop a save of it
+  /// that is still rendering after its sheet was dismissed.
+  ///
   /// Returns a [WatermarkDownloadSuccess] naming that file, or the
   /// [WatermarkDownloadFailure] of the stage that failed.
   Future<WatermarkDownloadResult> _renderWatermarked({
     required String operation,
+    required String renderTaskId,
     required VideoEvent video,
     required String watermarkText,
     required ValueChanged<WatermarkDownloadStage> onProgress,
@@ -271,7 +278,7 @@ class WatermarkDownloadService {
     final outputPath = await _renderWithWatermark(
       videoFile: videoFile,
       watermarkBytes: watermarkBytes,
-      videoId: video.id,
+      taskId: renderTaskId,
     );
 
     if (outputPath == null) {
@@ -453,7 +460,7 @@ class WatermarkDownloadService {
   Future<String?> _renderWithWatermark({
     required File videoFile,
     required Uint8List watermarkBytes,
-    required String videoId,
+    required String taskId,
   }) async {
     try {
       final tempDir = await getTemporaryDirectory();
@@ -462,7 +469,7 @@ class WatermarkDownloadService {
           '${tempDir.path}/watermarked_${DateTime.now().microsecondsSinceEpoch}.mp4';
 
       final task = VideoRenderData(
-        id: '${videoId}_watermark',
+        id: taskId,
         videoSegments: [VideoSegment(video: EditorVideo.file(videoFile))],
         shouldOptimizeForNetworkUse: true,
         maxFrameRate: _maxWatermarkFrameRate,
