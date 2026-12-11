@@ -61,7 +61,6 @@ class UserAvatar extends StatelessWidget {
     this.decodeSize,
     this.previewDecodeSize,
     this.contentOverride,
-    this.loadingContent,
     this.avatarSvgRepository,
   });
 
@@ -108,14 +107,6 @@ class UserAvatar extends StatelessWidget {
   /// For rows whose identity is known ahead of the network and whose remote
   /// picture cannot be trusted to render.
   final Widget? contentOverride;
-
-  /// Shown while the network picture loads, in place of the generated
-  /// placeholder.
-  ///
-  /// The generated placeholder reads as "this account has no picture", so a
-  /// row that already knows a picture is on its way can show something
-  /// neutral instead of a figure that the picture then replaces.
-  final Widget? loadingContent;
 
   /// Corner radius of an avatar rendered at [size] without a [cornerRadius]
   /// override. Exposed so skeleton stand-ins can match avatar geometry
@@ -249,13 +240,11 @@ class UserAvatar extends StatelessWidget {
           imageUrl: imageUrl!,
           repository: repository,
           placeholderBuilder: _buildPlaceholder,
-          loadingContent: loadingContent,
         );
       }
       return _ProvidedAvatarSvgContent(
         imageUrl: imageUrl!,
         placeholderBuilder: _buildPlaceholder,
-        loadingContent: loadingContent,
       );
     }
 
@@ -268,12 +257,11 @@ class UserAvatar extends StatelessWidget {
         imageUrl: imageUrl!,
         memCacheWidth: _decodeWidth(context),
         placeholder: (context, url) => previewDecodeSize == null
-            ? loadingContent ?? _buildPlaceholder()
+            ? _buildPlaceholder()
             : VineCachedImage(
                 imageUrl: url,
                 memCacheWidth: _decodeWidth(context, previewDecodeSize),
-                placeholder: (context, url) =>
-                    loadingContent ?? _buildPlaceholder(),
+                placeholder: (context, url) => _buildPlaceholder(),
               ),
         errorWidget: (context, url, error) {
           final failureKind = AvatarFailureCache.instance.recordFailureForError(
@@ -309,12 +297,10 @@ class _ProvidedAvatarSvgContent extends ConsumerWidget {
   const _ProvidedAvatarSvgContent({
     required this.imageUrl,
     required this.placeholderBuilder,
-    this.loadingContent,
   });
 
   final String imageUrl;
   final Widget Function() placeholderBuilder;
-  final Widget? loadingContent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -322,7 +308,6 @@ class _ProvidedAvatarSvgContent extends ConsumerWidget {
       imageUrl: imageUrl,
       repository: ref.watch(avatarSvgRepositoryProvider),
       placeholderBuilder: placeholderBuilder,
-      loadingContent: loadingContent,
     );
   }
 }
@@ -332,13 +317,11 @@ class _AvatarSvgContent extends StatelessWidget {
     required this.imageUrl,
     required this.repository,
     required this.placeholderBuilder,
-    this.loadingContent,
   });
 
   final String imageUrl;
   final AvatarSvgRepository repository;
   final Widget Function() placeholderBuilder;
-  final Widget? loadingContent;
 
   @override
   Widget build(BuildContext context) {
@@ -358,7 +341,7 @@ class _AvatarSvgContent extends StatelessWidget {
         builder: (context, state) {
           if (state.status == AvatarSvgStatus.initial ||
               state.status == AvatarSvgStatus.loading) {
-            return loadingContent ?? placeholderBuilder();
+            return placeholderBuilder();
           }
 
           final bytes = state.bytes;

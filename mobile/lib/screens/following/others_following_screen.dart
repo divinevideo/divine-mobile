@@ -142,12 +142,10 @@ class _OthersFollowingView extends ConsumerWidget {
               OthersFollowingStatus.initial => const Center(
                 child: BrandedLoadingIndicator(),
               ),
-              OthersFollowingStatus.success => LoadingOverlay(
-                isLoading: state.isRefreshing,
-                child: _FollowingListBody(
-                  following: state.followingPubkeys,
-                  targetPubkey: pubkey,
-                ),
+              OthersFollowingStatus.success => _FollowingListBody(
+                following: state.followingPubkeys,
+                targetPubkey: pubkey,
+                isRefreshing: state.isRefreshing,
               ),
               OthersFollowingStatus.failure => _FollowingErrorBody(
                 onRetry: () {
@@ -174,19 +172,28 @@ class _FollowingListBody extends StatelessWidget {
   const _FollowingListBody({
     required this.following,
     required this.targetPubkey,
+    required this.isRefreshing,
   });
 
   final List<String> following;
   final String targetPubkey;
 
+  /// Whether the list is being refreshed in the background. The list draws
+  /// one progress bar for this and for a running search.
+  final bool isRefreshing;
+
   @override
   Widget build(BuildContext context) {
     if (following.isEmpty) {
-      return const _FollowingEmptyState();
+      return LoadingOverlay(
+        isLoading: isRefreshing,
+        child: const _FollowingEmptyState(),
+      );
     }
 
     return SearchableFollowList(
       pubkeys: following,
+      isRefreshing: isRefreshing,
       onRefresh: () async {
         context.read<OthersFollowingBloc>().add(
           OthersFollowingListLoadRequested(targetPubkey, forceRefresh: true),

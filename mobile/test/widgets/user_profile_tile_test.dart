@@ -13,10 +13,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/follow_relationship_provider.dart';
+import 'package:openvine/providers/recent_user_profiles_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/user_indicator_line.dart';
 import 'package:openvine/widgets/user_profile_tile.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../helpers/finders.dart';
 import '../helpers/test_provider_overrides.dart';
@@ -171,26 +174,53 @@ void main() {
     });
 
     group('while the profile loads', () {
+      Finder generatedAvatarFigure() => find.descendant(
+        of: find.byType(UserAvatar),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).gradient != null,
+          description: 'generated avatar figure',
+        ),
+      );
+
       Future<void> pumpWithProfiles(
         WidgetTester tester,
-        Stream<UserProfile?> profiles,
-      ) async {
+        Stream<UserProfile?> profiles, {
+        required bool resolving,
+        bool isVanished = false,
+        RecentUserProfiles? recent,
+      }) async {
         await tester.pumpWidget(
           testMaterialApp(
             additionalOverrides: [
-              profileVanishedProvider(pubkey).overrideWith((ref) => false),
+              if (recent != null)
+                recentUserProfilesProvider.overrideWithValue(recent),
+              profileVanishedProvider(
+                pubkey,
+              ).overrideWith((ref) => isVanished),
               followRelationshipProvider(
                 pubkey,
               ).overrideWith((ref) => Stream.value(FollowRelationship.none)),
               userProfileReactiveProvider(
                 pubkey,
               ).overrideWith((ref) => profiles),
+              profileIdentityResolvingProvider(
+                pubkey,
+              ).overrideWith((ref) => resolving),
             ],
-            home: const Scaffold(
-              body: UserProfileTile(
-                pubkey: pubkey,
-                showFollowButton: false,
-                videoCount: 18,
+            // In a list, as on the follower screens, so the row is only as
+            // tall as its content.
+            home: Scaffold(
+              body: ListView(
+                children: const [
+                  UserProfileTile(
+                    pubkey: pubkey,
+                    showFollowButton: false,
+                    videoCount: 18,
+                  ),
+                ],
               ),
             ),
           ),
@@ -198,36 +228,149 @@ void main() {
         await tester.pump();
       }
 
-      testWidgets('shows neither a generated name nor a second line', (
+      testWidgets(
+        'shows a name skeleton while a cache miss is still being fetched',
+        (tester) async {
+          // A cache miss: the stream reports no profile while the fresh
+          // fetch for it is still running.
+          final profiles = StreamController<UserProfile?>();
+          addTearDown(profiles.close);
+          await pumpWithProfiles(tester, profiles.stream, resolving: true);
+          profiles.add(null);
+          await tester.pump();
+          // The name is the first line; the second is a bone drawn from the
+          // same text.
+          final loadingNameTop = tester
+              .getTopLeft(
+                find.text(UserProfile.defaultDisplayNameFor(pubkey)).first,
+              )
+              .dy;
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          expect(
+            tester.getSemantics(find.byType(UserProfileTile)).label,
+            contains(l10n.commonLoading),
+          );
+          expect(
+            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
+            isTrue,
+          );
+          expect(find.byType(UserIndicatorLine), findsNothing);
+
+          profiles.add(profileWith());
+          await tester.pumpAndSettle();
+
+          expect(find.text('Aeontropy'), findsOneWidget);
+          expect(
+            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
+            isFalse,
+          );
+          expect(find.byType(UserIndicatorLine), findsOneWidget);
+          // The second-line bone held its place, so the name stays put.
+          expect(
+            tester.getTopLeft(find.text('Aeontropy')).dy,
+            moreOrLessEquals(loadingNameTop, epsilon: 1),
+          );
+        },
+      );
+
+      testWidgets("shows the account's generated figure as its avatar", (
         tester,
       ) async {
+        // Nothing has come back yet, not even the cache read.
         final profiles = StreamController<UserProfile?>();
         addTearDown(profiles.close);
-        await pumpWithProfiles(tester, profiles.stream);
+        await pumpWithProfiles(tester, profiles.stream, resolving: true);
+        await tester.pump();
 
-        expect(
-          find.text(UserProfile.defaultDisplayNameFor(pubkey)),
-          findsNothing,
+        expect(generatedAvatarFigure(), findsAtLeastNWidgets(1));
+      });
+
+      testWidgets(
+        'draws the profile it showed before while it reads it again',
+        (tester) async {
+          // The row left the screen, and its provider with it; the new one
+          // has not read the profile back yet.
+          final recent = RecentUserProfiles()..remember(pubkey, profileWith());
+          final profiles = StreamController<UserProfile?>();
+          addTearDown(profiles.close);
+          await pumpWithProfiles(
+            tester,
+            profiles.stream,
+            resolving: true,
+            recent: recent,
+          );
+
+          expect(find.text('Aeontropy'), findsOneWidget);
+          expect(
+            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
+            isFalse,
+          );
+          // The picture is in the image cache by then; the test cannot load
+          // it, so check the row asks for it.
+          expect(
+            tester.widget<UserAvatar>(find.byType(UserAvatar)).imageUrl,
+            'https://example.invalid/aeontropy.png',
+          );
+        },
+      );
+
+      testWidgets('remembers the profile it draws', (tester) async {
+        final recent = RecentUserProfiles();
+        final profile = profileWith();
+        await pumpWithProfiles(
+          tester,
+          Stream.value(profile),
+          resolving: false,
+          recent: recent,
         );
-        expect(find.byType(UserIndicatorLine), findsNothing);
+        await tester.pump();
 
-        profiles.add(profileWith());
-        await tester.pumpAndSettle();
-
-        expect(find.text('Aeontropy'), findsOneWidget);
-        expect(find.byType(UserIndicatorLine), findsOneWidget);
+        expect(recent.profileOf(pubkey), same(profile));
       });
 
       testWidgets('shows the generated name once it is known there is none', (
         tester,
       ) async {
-        await pumpWithProfiles(tester, Stream.value(null));
+        await pumpWithProfiles(tester, Stream.value(null), resolving: false);
 
         expect(
           find.text(UserProfile.defaultDisplayNameFor(pubkey)),
           findsOneWidget,
         );
       });
+
+      testWidgets(
+        'renders a vanished account immediately while profile resolution runs',
+        (tester) async {
+          final profiles = StreamController<UserProfile?>();
+          addTearDown(profiles.close);
+          await pumpWithProfiles(
+            tester,
+            profiles.stream,
+            resolving: true,
+            isVanished: true,
+          );
+          profiles.add(null);
+          await tester.pump();
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          expect(find.text(l10n.profileDeletedAccountName), findsOneWidget);
+          expect(
+            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
+            isFalse,
+          );
+          expect(
+            tester.getSemantics(find.byType(UserProfileTile)).label,
+            contains(l10n.profileDeletedAccountName),
+          );
+          expect(
+            tester.getSemantics(find.byType(UserProfileTile)).label,
+            isNot(contains(l10n.commonLoading)),
+          );
+          expect(find.byType(UserIndicatorLine), findsNothing);
+        },
+      );
     });
 
     group('follow button', () {
