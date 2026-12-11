@@ -526,9 +526,8 @@ const _heartbeatInterval = EffectSliderSetting(
   shownWhen: _whenRepeating,
 );
 
-/// How far the heartbeat pumps the picture in; the red vignette has no
-/// setting of its own, so it can never swell past what keeps it from
-/// flashing.
+/// How far the heartbeat pumps the picture in; the corner vignette has no
+/// separate setting.
 const _heartbeatSettings = <EffectSetting>[
   _heartbeatDuration,
   _hitRepeat,

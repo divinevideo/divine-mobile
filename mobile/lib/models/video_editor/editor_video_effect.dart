@@ -798,8 +798,7 @@ class EditorEffectType {
 
   /// Heartbeat: the picture pumps in a double pulse, a strong beat and a
   /// weaker one, while a red vignette in the corners swells with each, all
-  /// the time or on the beat. The swell stays in the corners, so it does not
-  /// flash.
+  /// the time or on the beat.
   static const heartbeat = EditorEffectType.custom(heartbeatVideoEffectId);
 
   /// Plasma: a white-hot blast bursts in the middle of the picture and
@@ -2091,14 +2090,17 @@ Map<String, Object?>? _customVideoEffectRenderParams(
       timing != null) {
     final times = _hitCandidates(effect, timelineMap, beats, timing);
     if (times.isEmpty) return null;
+    final offsets = _offsetsInWindow(
+      effect,
+      timelineMap,
+      times,
+      toPlayer: toPlayer,
+    );
     return {
       ...effect.params,
-      EditorVideoEffect.strikesParam: _offsetsInWindow(
-        effect,
-        timelineMap,
-        times,
-        toPlayer: toPlayer,
-      ),
+      EditorVideoEffect.strikesParam: effect.id == heartbeatVideoEffectId
+          ? _spacedHeartbeatStrikes(offsets)
+          : offsets,
       HitTimingSettings.hitParam: timing.duration.inMicroseconds,
     };
   }
@@ -2178,6 +2180,20 @@ Map<String, Object?>? _customVideoEffectRenderParams(
   );
   if (offsets.isEmpty) return null;
   return {...effect.params, EditorVideoEffect.beatsParam: offsets};
+}
+
+/// A full double pulse in less than the shortest duration setting can make
+/// high-contrast footage flicker. Space strikes on the renderer's clock so
+/// fitting each pulse to the next strike cannot squeeze it below that floor.
+List<int> _spacedHeartbeatStrikes(List<int> offsets) {
+  final kept = <int>[];
+  final minimumGapUs = HitTimingSettings.minDuration.inMicroseconds;
+  for (final offset in offsets) {
+    if (kept.isEmpty || offset - kept.last >= minimumGapUs) {
+      kept.add(offset);
+    }
+  }
+  return kept;
 }
 
 /// The shortest time between two launches of the fireworks on the beat.

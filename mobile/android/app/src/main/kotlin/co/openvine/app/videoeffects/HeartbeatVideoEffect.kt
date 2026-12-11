@@ -16,8 +16,7 @@ import kotlin.math.min
  * default punch, and darkens and reddens its corners: always a little while
  * the effect plays, deeper and slightly further in as the vignette swells.
  * Where the picture is dark the vignette glows red instead, so it shows on
- * any picture. The swell stays in the corners, so even at full strength on the
- * fastest beat it changes too little of the picture to count as a flash.
+ * any picture.
  *
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
  * strong it is), `strikesUs`, when each beat starts, in microseconds after the

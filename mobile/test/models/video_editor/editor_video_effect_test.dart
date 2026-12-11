@@ -833,7 +833,6 @@ void main() {
           for (final type in [
             EditorEffectType.shockwave,
             EditorEffectType.subwoofer,
-            EditorEffectType.heartbeat,
           ]) {
             expect(
               customVideoEffectRenderParams(
@@ -845,6 +844,32 @@ void main() {
               reason: type.name,
             );
           }
+        });
+
+        test('keeps heartbeat strikes at least 200 ms apart on the output and '
+            'the preview clock', () {
+          final heartbeat = EditorVideoEffect.of(
+            id: 'heartbeat',
+            type: EditorEffectType.heartbeat,
+            intensity: 1,
+            onBeat: true,
+          ).custom!;
+          final beats = [ms(1400), ms(1000), ms(1200), ms(1100), ms(1399)];
+
+          final output = customVideoEffectRenderParams(heartbeat, plain, beats);
+          final preview = customVideoEffectRenderParams(
+            heartbeat,
+            plain,
+            beats,
+            toPlayer: (editorTime) => editorTime ~/ 2,
+          );
+
+          expect(output?[EditorVideoEffect.strikesParam], [
+            1000000,
+            1200000,
+            1400000,
+          ]);
+          expect(preview?[EditorVideoEffect.strikesParam], [500000, 700000]);
         });
 
         test('keeps the launches of the fireworks a quarter second apart, so '
@@ -1875,8 +1900,7 @@ void main() {
       expect(EditorEffectType.subwoofer.isFlashing, isFalse);
     });
 
-    test('does not count the heartbeat as flashing: its red vignette swells '
-        'in the corners only', () {
+    test('does not require an effect-based flashing label for heartbeat', () {
       expect(EditorEffectType.heartbeat.isFlashing, isFalse);
       expect(isFlashingCustomVideoEffect(heartbeatVideoEffectId), isFalse);
     });
