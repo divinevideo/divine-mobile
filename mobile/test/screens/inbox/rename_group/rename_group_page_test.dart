@@ -190,6 +190,22 @@ void main() {
         verify(() => renameCubit.nameChanged('Nightswim')).called(1);
       });
 
+      // Flutter's own one-line filter takes out a line feed only, and the
+      // thread lays out every other hard break as a new line.
+      testWidgets('turns each other pasted line break into a space', (
+        tester,
+      ) async {
+        givenRename(const RenameGroupState(status: RenameGroupStatus.editing));
+        await tester.pumpWidget(buildSubject());
+
+        await tester.enterText(
+          find.byType(EditableText),
+          'Night\rswim\u2028at\u0085dawn',
+        );
+
+        verify(() => renameCubit.nameChanged('Night swim at dawn')).called(1);
+      });
+
       testWidgets('Save is off for a name Save refuses', (tester) async {
         givenRename(
           const RenameGroupState(

@@ -31,12 +31,6 @@ String dmGroupRenameText(
   return l10n.inboxGroupRenamedBy(safeSender, safeName);
 }
 
-/// Every hard break Flutter's text layout honours, in runs.
-final _lineBreaks = RegExp(
-  r'(?:\r\n|[\n\r\u{B}\u{C}\u{85}\u{2028}\u{2029}])+',
-  unicode: true,
-);
-
 /// Explicit bidi controls. One left open in a name reorders the sentence's
 /// own words after it.
 final _bidiControls = RegExp(
@@ -53,7 +47,7 @@ String _plainOneLine(String text) {
   // marks through.
   final oneLine = wellFormed
       .replaceAll(_bidiControls, '')
-      .replaceAll(_lineBreaks, ' ');
+      .replaceAll(dmLineBreakRuns, ' ');
   return sanitizeForDisplay(oneLine);
 }
 

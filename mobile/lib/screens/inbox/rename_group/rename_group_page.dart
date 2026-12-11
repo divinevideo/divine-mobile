@@ -19,6 +19,7 @@ import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
+import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -269,9 +270,16 @@ class _RenameFormState extends State<_RenameForm> {
             autofocus: true,
             enabled: !isSaving,
             maxLength: maxDmGroupSubjectLength,
-            // A name is one line, so a pasted line break is dropped.
+            // A name is one line: each run of pasted breaks becomes a space.
+            // maxLines: 1 adds Flutter's own filter first, which drops a bare
+            // line feed before this one sees it.
             maxLines: 1,
-            inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
+            inputFormatters: [
+              FilteringTextInputFormatter.deny(
+                dmLineBreakRuns,
+                replacementString: ' ',
+              ),
+            ],
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.done,
             onChanged: context.read<RenameGroupCubit>().nameChanged,
