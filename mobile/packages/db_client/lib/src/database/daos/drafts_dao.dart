@@ -2,6 +2,8 @@
 // ABOUTME: Provides CRUD with publish-status filtering, timestamp
 // ABOUTME: ordering, and per-account isolation via ownerPubkey.
 
+import 'dart:convert';
+
 import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart';
 
@@ -415,26 +417,27 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
     if (filenames.isEmpty) return const <String>{};
 
     final referenced = <String>{};
-    final indexedRows =
-        await (selectOnly(drafts)
-              ..addColumns([
-                drafts.renderedFilePath,
-                drafts.renderedThumbnailPath,
-                drafts.customThumbnailPath,
-              ])
-              ..where(
-                drafts.renderedFilePath.isIn(filenames) |
-                    drafts.renderedThumbnailPath.isIn(filenames) |
-                    drafts.customThumbnailPath.isIn(filenames),
-              ))
-            .get();
+    // Bind the entire batch once so it does not run into SQLite's variable
+    // limit when a cleanup sweep checks thousands of filenames at once.
+    final indexedRows = await customSelect(
+      '''
+WITH filenames AS (SELECT value FROM json_each(?))
+SELECT rendered_file_path, rendered_thumbnail_path, custom_thumbnail_path
+FROM drafts
+WHERE rendered_file_path IN filenames
+  OR rendered_thumbnail_path IN filenames
+  OR custom_thumbnail_path IN filenames
+''',
+      variables: [Variable<String>(jsonEncode(filenames.toList()))],
+      readsFrom: {drafts},
+    ).get();
     for (final row in indexedRows) {
-      for (final column in [
-        drafts.renderedFilePath,
-        drafts.renderedThumbnailPath,
-        drafts.customThumbnailPath,
+      for (final column in const [
+        'rendered_file_path',
+        'rendered_thumbnail_path',
+        'custom_thumbnail_path',
       ]) {
-        final value = row.read(column);
+        final value = row.readNullable<String>(column);
         if (value != null && filenames.contains(value)) referenced.add(value);
       }
     }

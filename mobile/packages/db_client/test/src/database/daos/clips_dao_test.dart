@@ -150,7 +150,7 @@ void main() {
 
     group('referencedFilenames', () {
       test(
-        'scans large unresolved filename sets without SQL expression blowup',
+        'checks indexed and JSON paths beyond SQLite’s SQL variable limit',
         () async {
           await dao.upsertClip(
             id: 'clip_frames',
@@ -158,16 +158,19 @@ void main() {
             orderIndex: 0,
             durationMs: 3000,
             recordedAt: DateTime(2023, 11, 14, 10),
-            filePath: null,
+            filePath: 'indexed.mp4',
             thumbnailPath: null,
             data: '{"stopMotionFrames":[{"path":"frame_1001.jpg"}]}',
           );
 
-          final filenames = {for (var i = 0; i < 1200; i++) 'frame_$i.jpg'};
+          final filenames = {
+            'indexed.mp4',
+            for (var i = 0; i < 20000; i++) 'frame_$i.jpg',
+          };
 
           final referenced = await dao.referencedFilenames(filenames);
 
-          expect(referenced, {'frame_1001.jpg'});
+          expect(referenced, {'indexed.mp4', 'frame_1001.jpg'});
         },
       );
 

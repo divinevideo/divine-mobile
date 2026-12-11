@@ -183,7 +183,7 @@ void main() {
     });
 
     group('referencedDraftFilenames', () {
-      test('resolves indexed columns and the manifest in one call', () async {
+      test('resolves indexed and manifest paths in a large batch', () async {
         await dao.saveDraftWithClips(
           id: 'draft_a',
           title: 'A',
@@ -222,6 +222,7 @@ void main() {
           'layer_a.mp4',
           'layer_b.jpg',
           'orphan.mp4',
+          for (var i = 0; i < 20000; i++) 'frame_$i.jpg',
         });
 
         expect(referenced, {

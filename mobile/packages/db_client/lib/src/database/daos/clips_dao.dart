@@ -2,6 +2,8 @@
 // ABOUTME: Provides CRUD with draft-scoped queries, ordering, and
 // ABOUTME: per-account isolation via ownerPubkey.
 
+import 'dart:convert';
+
 import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
@@ -542,17 +544,20 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
     if (filenames.isEmpty) return const <String>{};
 
     final referenced = <String>{};
-    final indexedRows =
-        await (selectOnly(clips)
-              ..addColumns([clips.filePath, clips.thumbnailPath])
-              ..where(
-                clips.filePath.isIn(filenames) |
-                    clips.thumbnailPath.isIn(filenames),
-              ))
-            .get();
+    // Bind the entire batch once: one parameter per filename per column
+    // would hit SQLite's variable limit on a large stop-motion backlog.
+    final indexedRows = await customSelect(
+      '''
+WITH filenames AS (SELECT value FROM json_each(?))
+SELECT file_path, thumbnail_path FROM clips
+WHERE file_path IN filenames OR thumbnail_path IN filenames
+''',
+      variables: [Variable<String>(jsonEncode(filenames.toList()))],
+      readsFrom: {clips},
+    ).get();
     for (final row in indexedRows) {
-      final filePath = row.read(clips.filePath);
-      final thumbnailPath = row.read(clips.thumbnailPath);
+      final filePath = row.readNullable<String>('file_path');
+      final thumbnailPath = row.readNullable<String>('thumbnail_path');
       if (filePath != null && filenames.contains(filePath)) {
         referenced.add(filePath);
       }
