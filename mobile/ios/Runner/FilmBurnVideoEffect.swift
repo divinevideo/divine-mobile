@@ -8,11 +8,11 @@ import pro_video_editor
 ///
 /// Three spots catch one after another, a third of the way apart, and from
 /// three tenths of the way in the frame's edges catch too, in patches that burn
-/// inward. Each hole grows from nothing at the window's start to its widest at
-/// its end, its front made ragged by noise that drifts slowly, so the holes
-/// seem to bubble as they spread. Through a hole shows the lamp, white-hot and
-/// yellower near the front; along the front glows a hot orange rim, and beyond
-/// it the picture scorches brown.
+/// inward. Each hole grows from nothing when it catches to its widest at the
+/// window's end, its front made ragged by noise that drifts slowly, so the
+/// holes seem to bubble as they spread. Through a hole shows the lamp,
+/// white-hot and yellower near the front; along the front glows a hot orange
+/// rim, and beyond it the picture scorches brown.
 ///
 /// The holes only grow, so the picture brightens once over the window rather
 /// than in pairs of opposing changes, and the drift is far slower than three
