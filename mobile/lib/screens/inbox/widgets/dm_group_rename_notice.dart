@@ -113,6 +113,8 @@ class DmGroupRenameNotice extends ConsumerWidget {
     if (onTap == null) return content;
     return Semantics(
       button: true,
+      // The tap opens the resend-or-delete sheet a failed bubble opens.
+      onTapHint: context.l10n.dmMessageBubbleFailedTapHint,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

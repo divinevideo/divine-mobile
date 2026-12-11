@@ -839,6 +839,54 @@ void main() {
         },
       );
 
+      // The tap opens the same resend-or-delete sheet as a failed bubble, so
+      // it is named the same way.
+      testWidgets('tells a screen reader what tapping a failed own rename '
+          'does', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: groupPeers,
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                pendingOutgoing: [
+                  OutgoingDm(
+                    id: 'q-failed-rename',
+                    conversationId: _conversationId,
+                    recipientPubkey: otherPubkey,
+                    content: '',
+                    createdAt: 1700000060,
+                    rumorEventJson:
+                        '{"id":"${'f' * 64}",'
+                        '"tags":[["subject","Pier crew"]]}',
+                    recipientWrapStatus: OutgoingWrapStatus.failed,
+                    selfWrapStatus: OutgoingWrapStatus.failed,
+                    queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                      1700000060 * 1000,
+                    ),
+                    ownerPubkey: currentPubkey,
+                    sendBatchId: 'batch-rename-fail',
+                  ),
+                ],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(
+            tester.getSemantics(find.byType(DmGroupRenameNotice)),
+            isSemantics(
+              isButton: true,
+              onTapHint: l10n.dmMessageBubbleFailedTapHint,
+            ),
+          );
+        } finally {
+          semantics.dispose();
+        }
+      });
+
       testWidgets('marks a rename that did not reach every member', (
         tester,
       ) async {

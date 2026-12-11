@@ -5,6 +5,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,6 +37,28 @@ const _conversationId =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 final String _alice = testPubkeyFromSeed(2);
 final String _bob = testPubkeyFromSeed(3);
+
+/// Collects what the screen hands to screen readers.
+List<Object?> _captureAnnouncements(WidgetTester tester) {
+  final announced = <Object?>[];
+  tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+    SystemChannels.accessibility,
+    (message) async {
+      if (message is Map && message['type'] == 'announce') {
+        announced.add((message['data'] as Map?)?['message']);
+      }
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger
+        .setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility,
+          null,
+        ),
+  );
+  return announced;
+}
 
 void main() {
   group(RenameGroupView, () {
@@ -253,6 +276,25 @@ void main() {
 
         expect(find.text(l10n.inboxRenameGroupFailed), findsOneWidget);
         verifyNever(() => goRouter.pop<Object?>());
+      });
+
+      testWidgets('a failed rename tells a screen reader too', (tester) async {
+        final announced = _captureAnnouncements(tester);
+        const editing = RenameGroupState(
+          status: RenameGroupStatus.editing,
+          name: 'Night swim',
+          currentName: 'Pier crew',
+        );
+        givenRename(
+          editing,
+          stream: Stream.value(
+            editing.copyWith(status: RenameGroupStatus.failed),
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+        await tester.pump();
+
+        expect(announced, contains(l10n.inboxRenameGroupFailed));
       });
 
       testWidgets('back from a screen opened by link goes to the group', (

@@ -3,6 +3,7 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -152,14 +153,22 @@ class RenameGroupView extends StatelessWidget {
           case RenameGroupStatus.saved:
             context.safePop(fallback: _conversationPath(context));
           case RenameGroupStatus.failed:
+            final message = context.l10n.inboxRenameGroupFailed;
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
               ..showSnackBar(
-                DivineSnackbarContainer.snackBar(
-                  context.l10n.inboxRenameGroupFailed,
-                  error: true,
-                ),
+                DivineSnackbarContainer.snackBar(message, error: true),
               );
+            runDetached(
+              SemanticsService.sendAnnouncement(
+                View.of(context),
+                message,
+                Directionality.of(context),
+              ),
+              'announce failed group rename',
+              logName: 'RenameGroupPage',
+              category: LogCategory.ui,
+            );
           case RenameGroupStatus.loading:
           case RenameGroupStatus.editing:
           case RenameGroupStatus.saving:
