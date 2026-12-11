@@ -21,6 +21,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Serves the content URI Instagram reads a shared story video from.
@@ -40,9 +41,8 @@ internal const val INSTAGRAM_STORY_SHARE_DIR = "instagram_story_share"
 /** Follows the application id in the provider's authority in the manifest. */
 internal const val INSTAGRAM_STORY_SHARE_AUTHORITY_SUFFIX = ".instagram_story_share"
 
-// One file, replaced on each share: Instagram has read the previous video by
-// the time another is shared.
-private const val SHARE_FILE = "story.mp4"
+private const val SHARE_FILE_PREFIX = "story-"
+private val SHARE_FILE_MAX_AGE_MS = TimeUnit.MINUTES.toMillis(5)
 
 /**
  * The parts of Instagram's `ADD_TO_STORY` intent that are plain values, kept
@@ -69,7 +69,8 @@ internal fun instagramStoryIntentSpec(appId: String?): InstagramStoryIntentSpec 
 
 /**
  * Copies [source] to the file Instagram reads a shared story from, under
- * [cacheDir], replacing the video of the previous share.
+ * [cacheDir]. Each handoff gets its own URI so a previous grant cannot read
+ * the new video. Old copies are removed on the next share after they expire.
  *
  * @throws IOException when the folder cannot be created, or [source] is
  *   missing, unreadable or empty.
@@ -80,9 +81,24 @@ internal fun copyToInstagramStoryShareDir(cacheDir: File, source: File): File {
     if (!dir.isDirectory && !dir.mkdirs()) {
         throw IOException("Could not create ${dir.path}")
     }
-    val target = File(dir, SHARE_FILE)
-    source.copyTo(target, overwrite = true)
-    if (target.length() == 0L) throw IOException("The video file is empty")
+    val staleBefore = System.currentTimeMillis() - SHARE_FILE_MAX_AGE_MS
+    dir.listFiles()?.forEach { file ->
+        if (file.name.startsWith(SHARE_FILE_PREFIX) && file.extension == "mp4" &&
+            file.lastModified() < staleBefore
+        ) {
+            file.delete()
+        }
+    }
+    val target = File.createTempFile(SHARE_FILE_PREFIX, ".mp4", dir)
+    try {
+        source.inputStream().use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
+        }
+        if (target.length() == 0L) throw IOException("The video file is empty")
+    } catch (e: Exception) {
+        target.delete()
+        throw e
+    }
     return target
 }
 
@@ -224,6 +240,7 @@ class InstagramStorySharePlugin :
     ) {
         val activity = activity
         if (activity == null) {
+            video.delete()
             result.error("LAUNCH_FAILED", "No activity is available to open Instagram", null)
             return
         }
@@ -233,16 +250,14 @@ class InstagramStorySharePlugin :
                 context.packageName + INSTAGRAM_STORY_SHARE_AUTHORITY_SUFFIX,
                 video,
             )
-            activity.grantUriPermission(
-                instagramStoryIntentSpec(appId).targetPackage,
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
+            // The intent grants access to its background URI for the receiving activity.
             activity.startActivity(storyIntent(uri, appId))
             result.success(null)
         } catch (e: ActivityNotFoundException) {
+            video.delete()
             result.error("UNAVAILABLE", instagramStoryShareErrorDetail(e), null)
         } catch (e: RuntimeException) {
+            video.delete()
             // IllegalArgumentException when the provider does not serve the
             // path, SecurityException when Instagram refuses the intent.
             // Anything else is answered too, not left to crash the app.

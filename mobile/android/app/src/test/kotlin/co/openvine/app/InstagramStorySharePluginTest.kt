@@ -2,9 +2,11 @@ package co.openvine.app
 
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -67,19 +69,33 @@ class InstagramStorySharePluginTest {
 
         val shared = copyToInstagramStoryShareDir(cacheDir, video("watermarked.mp4", bytes))
 
-        assertEquals(File(cacheDir, "instagram_story_share/story.mp4"), shared)
+        assertEquals(File(cacheDir, "instagram_story_share"), shared.parentFile)
+        assertEquals("mp4", shared.extension)
         assertArrayEquals(bytes, shared.readBytes())
     }
 
     @Test
-    fun `replaces the video of the previous share`() {
+    fun `a new handoff has a different file and leaves the previous video intact`() {
         val cacheDir = temp.newFolder("cache")
-        copyToInstagramStoryShareDir(cacheDir, video("first.mp4", byteArrayOf(1, 1, 1, 1, 1)))
+        val firstBytes = byteArrayOf(1, 1, 1, 1, 1)
+        val first = copyToInstagramStoryShareDir(cacheDir, video("first.mp4", firstBytes))
 
         val shared = copyToInstagramStoryShareDir(cacheDir, video("second.mp4", byteArrayOf(2, 2)))
 
+        assertNotEquals(first, shared)
+        assertArrayEquals(firstBytes, first.readBytes())
         assertArrayEquals(byteArrayOf(2, 2), shared.readBytes())
-        assertEquals(listOf("story.mp4"), shared.parentFile!!.list()!!.toList())
+    }
+
+    @Test
+    fun `a new handoff removes expired share copies`() {
+        val cacheDir = temp.newFolder("cache")
+        val first = copyToInstagramStoryShareDir(cacheDir, video("first.mp4", byteArrayOf(1)))
+        assertTrue(first.setLastModified(System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(10)))
+
+        val shared = copyToInstagramStoryShareDir(cacheDir, video("second.mp4", byteArrayOf(2)))
+
+        assertEquals(listOf(shared), shared.parentFile!!.listFiles()!!.toList())
     }
 
     @Test
@@ -100,6 +116,7 @@ class InstagramStorySharePluginTest {
         }
 
         assertEquals("The video file is empty", error.message)
+        assertEquals(emptyList<File>(), File(cacheDir, "instagram_story_share").listFiles()!!.toList())
     }
 
     @Test
