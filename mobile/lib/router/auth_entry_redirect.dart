@@ -1,7 +1,6 @@
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/auth/nostr_connect_screen.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
-import 'package:openvine/screens/explore/explore_screen.dart';
 
 /// Whether an authenticated user currently on [location] is one the router's
 /// authenticated auth-route redirect bounces home to the feed.
@@ -47,12 +46,9 @@ bool authenticatedRedirectsFromAuthEntry(
       path == WelcomeScreen.loginOptionsPath;
 }
 
-/// Whether [path] is where `appRouterRedirect` sends an authenticated user
-/// on from Welcome: `/home/0`, or `/explore/tab/popular` from
-/// `checkEmptyFollowingRedirectProvider` for an account that follows nobody
-/// and is not in the Classics warm-up. The values are copied, so change them
-/// with the redirect; `pending_email_verification_startup_test` runs the real
-/// redirect against them.
+/// Whether [path] matches a possible Welcome redirect destination: the home
+/// feed, or the Popular Explore tab selected by the empty-following check.
+/// This checks the destination, not how the user reached it.
 bool isAuthEntryRedirectLanding(String path) =>
     path == RoutePaths.videoFeedForIndex(0) ||
-    path == ExploreScreen.pathForTab('popular');
+    path == RoutePaths.explorePopular;
