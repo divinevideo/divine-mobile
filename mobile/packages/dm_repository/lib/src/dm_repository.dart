@@ -33,6 +33,8 @@ import 'package:dm_repository/src/dm_send_budget.dart';
 import 'package:dm_repository/src/dm_shared_video_citation.dart';
 import 'package:dm_repository/src/dm_subscription_ids.dart';
 import 'package:dm_repository/src/dm_sync_state.dart';
+import 'package:dm_repository/src/dm_typing_receiver.dart';
+import 'package:dm_repository/src/dm_typing_signals.dart';
 import 'package:dm_repository/src/dm_verify_isolate.dart';
 import 'package:dm_repository/src/dm_wrap_lookup.dart';
 import 'package:dm_repository/src/group_conversation_recovery.dart';
@@ -744,10 +746,14 @@ class DmRepository {
     DmNotifyConfig? notify,
     DmNotifyRequestsDao? notifyRequestsDao,
     bool? Function()? ticketHandoffsEnabled,
+    DmTypingPolicy? typingPolicy,
+    Stream<bool> Function()? watchTypingActive,
     @visibleForTesting DateTime Function() alertNow = DateTime.now,
     @visibleForTesting
     List<Duration> alertRetryDelays = _defaultAlertRetryDelays,
   }) : _nostrClient = nostrClient,
+       _typingPolicy = typingPolicy ?? DmTypingPolicy.off,
+       _watchTypingActive = watchTypingActive,
        _pushTickets = pushTickets,
        _notify = notify,
        _notifyRequests = notifyRequestsDao,
@@ -791,6 +797,14 @@ class DmRepository {
 
   final NostrClient _nostrClient;
   final DirectMessagesDao _directMessagesDao;
+
+  /// Decides whether outgoing rumors carry the `["signals","typing"]` marker
+  /// and whether the typing read opens.
+  final DmTypingPolicy _typingPolicy;
+
+  /// Whether the host app lifecycle currently allows keeping the typing read
+  /// open (false while `hidden`, `paused`, or `detached`).
+  final Stream<bool> Function()? _watchTypingActive;
 
   /// Private DM push tickets. When provided, every outgoing 1:1 rumor carries
   /// the ticket for its recipient, and every decrypted 1:1 rumor's ticket is
@@ -7622,6 +7636,20 @@ class DmRepository {
     );
   }
 
+  /// The typing-signal marker for one outgoing rumor to [recipients].
+  ///
+  /// Decided once per rumor, when the rumor is built: a stored rumor is
+  /// replayed byte for byte, so a later change of the preference never
+  /// rewrites it.
+  List<List<String>> _typingMarkerTags(
+    String owner,
+    Iterable<String> recipients,
+  ) => dmSignalsMarkerTags(
+    policy: _typingPolicy,
+    ownerPubkey: owner.toLowerCase(),
+    recipientPubkeys: recipients.map((pubkey) => pubkey.toLowerCase()),
+  );
+
   /// Prepares an outgoing rumor and its durable row without writing or
   /// publishing. Batch shares collect these before committing any of them.
   Future<_SendPreparation> _prepareSend({
@@ -7716,12 +7744,16 @@ class DmRepository {
     // the happy path persists as the local row's `tagsJson`, and the group path
     // likewise keeps its wire-only token out of the happy-path persisted tags.
     // Recovery reconstructs `tagsJson` from the full stored rumor instead.
+    //
+    // The typing marker is wire-only like the batch tag, and is left off an
+    // idempotent send, whose replay must rebuild the same rumor id.
     final rumor = messageService.buildRumor(
       recipientPubkey: recipient,
       content: content,
       createdAt: createdAt,
       additionalTags: [
         ...rumorTags,
+        if (idempotencyKey == null) ..._typingMarkerTags(owner, [recipient]),
         [_sendBatchTagKey, sendBatchId],
       ],
     );
@@ -11480,6 +11512,7 @@ class DmRepository {
       additionalTags: <List<String>>[
         ...additionalTags,
         if (replyToId != null) ['e', replyToId],
+        ..._typingMarkerTags(owner, recipientPubkeys),
         [_sendBatchTagKey, sendBatchId],
       ],
       createdAt: batchCreatedAt,
@@ -13072,13 +13105,14 @@ class DmRepository {
   /// [onRumorCreatedAt] receives the `created_at` the rumor is built with,
   /// before it is published, and is not called when no rumor is built. A
   /// caller retrying the same file passes that value back as [createdAt].
-  /// Preserve [rumor] too when ticket tags may change, so the retry keeps the
-  /// first attempt's rumor id even when that attempt threw (A′ in
-  /// `mobile/docs/NIP17_RETRY_CONTRACT.md`).
+  /// Preserve [rumor] too when ticket tags or the typing marker may change, so
+  /// the retry keeps the first attempt's rumor id even when that attempt threw
+  /// (A′ in `mobile/docs/NIP17_RETRY_CONTRACT.md`).
   ///
   /// [onRumorCreated] reports the complete initial rumor before publication.
   /// Retain it beside the upload and pass it as [rumor] on a retry: its ticket
-  /// tags and timestamp stay identical even after consent or tickets change.
+  /// tags, typing marker and timestamp stay identical even after consent,
+  /// tickets or the typing preference change.
   /// A retained rumor must match this account, recipient and file metadata.
   ///
   /// If this repository stops or changes account before the file is
@@ -13158,15 +13192,20 @@ class DmRepository {
       ...extraTags,
     ];
     if (rumor != null) {
-      // Only the original ticket may differ from today's state. The caller's
-      // retained upload must still describe this account, recipient and file.
+      // Only the original ticket and signals marker may differ from today's
+      // state. The caller's retained upload must still describe this account,
+      // recipient and file.
       final expectedTags = [
         ['p', recipient],
         ...additionalTags,
       ];
-      List<List<String>> withoutTickets(List<List<String>> tags) => [
+      // The marker follows today's preference, so a retry after it flipped
+      // keeps the retained rumor and its id.
+      List<List<String>> withoutTicketsOrMarker(List<List<String>> tags) => [
         for (final tag in tags)
-          if (tag.isEmpty || tag.first != DmPushTickets.tag) tag,
+          if (tag.isEmpty ||
+              (tag.first != DmPushTickets.tag && tag.first != dmSignalsTagName))
+            tag,
       ];
       final canonical = Event(
         owner,
@@ -13182,8 +13221,8 @@ class DmRepository {
           rumor.tags.isEmpty ||
           jsonEncode(rumor.tags.first) != jsonEncode(['p', recipient]) ||
           (createdAt != null && createdAt != rumor.createdAt) ||
-          jsonEncode(withoutTickets(rumor.tags)) !=
-              jsonEncode(withoutTickets(expectedTags))) {
+          jsonEncode(withoutTicketsOrMarker(rumor.tags)) !=
+              jsonEncode(withoutTicketsOrMarker(expectedTags))) {
         throw ArgumentError('The retained rumor does not match this file send');
       }
       additionalTags
@@ -13227,6 +13266,11 @@ class DmRepository {
       if (ticket != null && ticket.valid()) {
         additionalTags.add(_pushTickets.ticketTag(ticket.ticket));
       }
+    }
+    if (rumor == null) {
+      additionalTags.addAll(
+        _typingMarkerTags(owner, [recipient]).map(List<String>.of),
+      );
     }
     final originalRumor = Event(
       owner,
@@ -13503,7 +13547,8 @@ class DmRepository {
   }
 
   /// Whether [rumor] is a plain kind-14 text message: no tags beyond its
-  /// recipient, a reply reference and the client-internal send batch token.
+  /// recipient, a reply reference, the client-internal send batch token and
+  /// the typing marker.
   ///
   /// The `p` and `e` tags must name [recipientPubkey] and [replyToId]. Any
   /// other one is a structured tag a caller added, so it fails closed.
@@ -13519,14 +13564,14 @@ class DmRepository {
             switch (tag.first) {
               'p' => tag[1] == recipientPubkey,
               'e' => tag[1] == replyToId,
-              _sendBatchTagKey || DmPushTickets.tag => true,
+              _sendBatchTagKey || DmPushTickets.tag || dmSignalsTagName => true,
               _ => false,
             },
       );
 
   /// Whether [rumor] has the shape the share sheet queued before outbox rows
   /// recorded `isVideoShare`: a kind-14 video citation with no tags beyond its
-  /// recipient, the `q` citation and the send batch token.
+  /// recipient, the `q` citation, the send batch token and the typing marker.
   ///
   /// A reel reply carries an `e` tag and a question answer its question tag,
   /// so neither matches.
@@ -13541,7 +13586,10 @@ class DmRepository {
             tag.length >= 2 &&
             switch (tag.first) {
               'p' => tag[1] == recipientPubkey,
-              'q' || _sendBatchTagKey || DmPushTickets.tag => true,
+              'q' ||
+              _sendBatchTagKey ||
+              DmPushTickets.tag ||
+              dmSignalsTagName => true,
               _ => false,
             },
       );
@@ -17084,6 +17132,50 @@ class DmRepository {
   /// first credential change. Drives re-classification of identity-scoped
   /// streams on cold-start auth. See #5374.
   Stream<String> get userPubkeyStream => _userPubkeyController.stream;
+
+  /// Emits the time (unix seconds) of each typing signal accepted from
+  /// [peerPubkey] while the 1:1 chat with them is open: the rumor's
+  /// `created_at`, capped at this device's clock like [DmMessage.createdAt],
+  /// so a message the peer sends after a signal is never older than it. Emits
+  /// `null` when the typing window closes (eligibility drops or the app is
+  /// hidden or paused) so an active indicator clears immediately.
+  ///
+  /// Listen while the chat is on screen and cancel when it closes. The
+  /// kind-21059 read is open only while the chat is accepted, the peer is
+  /// neither hidden nor official, the account is not restricted and shares
+  /// typing, and the app is not hidden/paused; a signal is never stored,
+  /// ledgered or notified.
+  ///
+  /// The preference, restriction and official answers are sampled when the
+  /// conversation, audience, activity or session emits, so re-listen when the
+  /// preference, restriction, repository or account changes.
+  ///
+  /// A relay read that is refused or fails is logged and never reaches the
+  /// listener. An error from the session, conversation, activity or audience
+  /// stream does.
+  Stream<int?> watchTypingSignals({required String peerPubkey}) =>
+      _typingReceiver.watch(peerPubkey: peerPubkey);
+
+  late final DmTypingReceiver _typingReceiver = DmTypingReceiver(
+    nostrClient: _nostrClient,
+    policy: _typingPolicy,
+    watchSession: () => userPubkeyStream.startWith(_userPubkey).map((_) {
+      final signer = _signer;
+      if (signer == null || _userPubkey.isEmpty) return null;
+      return (owner: _userPubkey, signer: signer);
+    }),
+    watchHasSent: (owner, peer) => _conversationsDao
+        .watchConversation(
+          computeConversationId([owner, peer]),
+          ownerPubkey: owner,
+        )
+        .map((row) => row?.currentUserHasSent ?? false),
+    watchAudience: (owner) =>
+        _watchWrapAudience?.call(owner) ?? Stream<DmWrapAudience?>.value(null),
+    inboxRelays: _ownInboxRelays,
+    verifyPart: () async => (await _ensureVerifyIsolate())?.verifyPart,
+    watchActive: _watchTypingActive,
+  );
 
   void _assertInitialized() {
     if (!isInitialized) {

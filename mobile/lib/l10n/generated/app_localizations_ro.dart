@@ -358,6 +358,20 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu am putut salva. Datele de utilizare rămân dezactivate deocamdată.';
 
   @override
+  String get privacySettingsMessagesSection => 'Mesaje';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Indicatori de scriere';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Vezi când îți scrie cineva. După ce o actualizare va permite ca Divine să partajeze asta, vor vedea și ei când scrii tu.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Nu am putut salva. Indicatorii de scriere rămân cum erau.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRĂRI';
 
   @override
@@ -6992,6 +7006,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => 'Mesajele nu au putut fi încărcate';
+
+  @override
+  String get dmConversationTyping => 'Scrie…';
 
   @override
   String get dmMessageInputHint => 'Spune ceva…';

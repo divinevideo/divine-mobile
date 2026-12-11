@@ -267,6 +267,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get privacySettingsSaveFailed => '저장하지 못했어요. 사용 데이터는 당분간 꺼진 상태예요.';
 
   @override
+  String get privacySettingsMessagesSection => '메시지';
+
+  @override
+  String get privacySettingsTypingIndicators => '입력 중 표시';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      '누군가 나에게 메시지를 입력 중일 때 확인할 수 있어요. 업데이트로 Divine이 공유할 수 있게 되면, 내가 입력 중일 때도 상대에게 보여요.';
+
+  @override
+  String get privacySettingsTypingSaveFailed => '저장하지 못했어요. 입력 중 표시는 그대로예요.';
+
+  @override
   String get generalSettingsSectionIntegrations => '연동';
 
   @override
@@ -6479,6 +6492,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => '메시지를 불러오지 못했어요';
+
+  @override
+  String get dmConversationTyping => '입력 중…';
 
   @override
   String get dmMessageInputHint => '한마디 남겨보세요…';

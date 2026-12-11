@@ -28,6 +28,7 @@ void main() {
       final ids = <String>[
         dmInboxSubscriptionId(_pubkey),
         dmDeletionsSubscriptionId(dmInboxSubscriptionId(_pubkey)),
+        dmTypingSubscriptionId(_pubkey),
         for (var page = 0; page < 1000; page++) ...[
           dmHistoryDrainSubscriptionId(_pubkey, page),
           dmDeletionsSubscriptionId(
@@ -65,6 +66,18 @@ void main() {
       expect(
         'dm_drain_nip04_${_pubkey}_0'.length,
         greaterThan(nip01MaxSubscriptionIdLength),
+      );
+    });
+
+    test('a typing read id is per account, apart from the inbox', () {
+      // The id takes no peer: relays see it and would learn the open chat.
+      expect(
+        dmTypingSubscriptionId(_pubkey),
+        isNot(equals(dmTypingSubscriptionId(_otherPubkey))),
+      );
+      expect(
+        dmTypingSubscriptionId(_pubkey),
+        isNot(equals(dmInboxSubscriptionId(_pubkey))),
       );
     });
 

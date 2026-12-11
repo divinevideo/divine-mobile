@@ -343,6 +343,20 @@ class AppLocalizationsBg extends AppLocalizations {
       'Не успяхме да запазим това. Данните за употреба засега остават изключени.';
 
   @override
+  String get privacySettingsMessagesSection => 'Съобщения';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Индикатори за писане';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Виждай кога някой ти пише. Когато бъдеща актуализация позволи на Divine да го споделя, и другите ще виждат кога пишеш ти.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Не успяхме да запазим това. Индикаторите за писане остават както бяха.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'ИНТЕГРАЦИИ';
 
   @override
@@ -6880,6 +6894,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => 'Съобщенията не се заредиха';
+
+  @override
+  String get dmConversationTyping => 'Пише…';
 
   @override
   String get dmMessageInputHint => 'Кажи нещо…';

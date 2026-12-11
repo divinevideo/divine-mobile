@@ -94,6 +94,10 @@ Two more paths build a rumor and are not retries of a stored one:
   could not build a rumor, for example because the recipient's inbox could
   not be read, the retry builds the first rumor.
 
+The `["signals", "typing"]` marker (#11817) is part of the rumor, so it is
+decided once when the rumor is built. A retry or replay keeps the stored
+rumor, with or without the marker, even if the preference changed since.
+
 One hop sits outside this repository. For a Keycast identity the rumor is
 wrapped by the `nip17_wrap_batch` RPC, which takes the client's whole rumor,
 rejects a wrong id (`verify_id`), fills in an id only when one is missing, and

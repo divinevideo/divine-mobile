@@ -61,6 +61,10 @@ settingsSearchRequirementProvider = Provider.autoDispose
         ),
         SettingsSearchRequirement.inAppAdultControls =>
           !usesWebOnlyNsfwControls,
+        // The same answer that shows the Messages section of Privacy & safety.
+        SettingsSearchRequirement.typingIndicators => ref.watch(
+          dmTypingAvailableProvider,
+        ),
       };
     });
 

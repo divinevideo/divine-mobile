@@ -250,6 +250,10 @@
   "privacySettingsShareUsage": "分享使用数据",
   "privacySettingsShareUsageSubtitle": "帮我们了解大家实际在用什么。关闭后，这台设备上排队等待的数据会被删除。崩溃报告仍会发送，方便我们修复问题。",
   "privacySettingsSaveFailed": "没能保存。使用数据暂时保持关闭。",
+  "privacySettingsMessagesSection": "消息",
+  "privacySettingsTypingIndicators": "输入状态提示",
+  "privacySettingsTypingIndicatorsSubtitle": "看到有人正在给你输入消息。待后续更新让 Divine 能分享这项功能后，对方也会看到你正在输入。",
+  "privacySettingsTypingSaveFailed": "没能保存。输入状态提示保持原样。",
   "generalSettingsSectionIntegrations": "集成",
   "generalSettingsSectionViewing": "观看",
   "generalSettingsSectionCreating": "创作",
@@ -3149,6 +3153,7 @@
   "@dmConversationLoadError": {
     "description": "Error text shown in place of the message list when DmRepository.watchMessages emits an error (e.g. local DB read failure). Distinct from send failures (which use `dmSendFailedMessage`)."
   },
+  "dmConversationTyping": "正在输入…",
   "dmMessageInputHint": "说点什么…",
   "@dmMessageInputHint": {
     "description": "Placeholder text shown inside the compose field at the bottom of a DM conversation when the user hasn't typed anything yet."

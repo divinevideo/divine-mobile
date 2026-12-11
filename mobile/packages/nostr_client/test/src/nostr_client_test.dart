@@ -2946,6 +2946,207 @@ void main() {
       );
     });
 
+    group('subscribe ephemeral gift-wrap auto-cache', () {
+      late _MockNostrEventsDao mockNostrEventsDao;
+      late NostrClient clientWithCache;
+
+      setUp(() {
+        final mockDbClient = _MockAppDbClient();
+        final mockDatabase = _MockAppDatabase();
+        mockNostrEventsDao = _MockNostrEventsDao();
+        when(() => mockDbClient.database).thenReturn(mockDatabase);
+        when(() => mockDatabase.nostrEventsDao).thenReturn(mockNostrEventsDao);
+        when(
+          () => mockNostrEventsDao.upsertEvent(any()),
+        ).thenAnswer((_) async {});
+        when(
+          () => mockNostr.subscribe(
+            any(),
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            onEose: any(named: 'onEose'),
+            onClosed: any(named: 'onClosed'),
+          ),
+        ).thenReturn('test-sub-id');
+        clientWithCache = NostrClient.forTesting(
+          nostr: mockNostr,
+          relayManager: mockRelayManager,
+          dbClient: mockDbClient,
+        );
+      });
+
+      /// Subscribes to [kinds] and returns the relay callback the SDK was
+      /// handed. Events the subscription emits are added to [received].
+      void Function(Event) subscribe(List<int> kinds, List<Event> received) {
+        final subscription = clientWithCache
+            .subscribe([
+              Filter(kinds: kinds),
+            ])
+            .listen(received.add);
+        addTearDown(subscription.cancel);
+        return verify(
+              () => mockNostr.subscribe(
+                any(),
+                captureAny(),
+                id: any(named: 'id'),
+                tempRelays: any(named: 'tempRelays'),
+                targetRelays: any(named: 'targetRelays'),
+                relayTypes: any(named: 'relayTypes'),
+                sendAfterAuth: any(named: 'sendAfterAuth'),
+                onEose: any(named: 'onEose'),
+                onClosed: any(named: 'onClosed'),
+              ),
+            ).captured.single
+            as void Function(Event);
+      }
+
+      test('delivers a kind-21059 wrap without caching it, and still caches '
+          'a kind-1 note', () async {
+        final received = <Event>[];
+        final onEvent = subscribe([
+          EventKind.ephemeralGiftWrap,
+          EventKind.textNote,
+        ], received);
+        final wrap = _createTestEvent(
+          id: 'a' * 64,
+          kind: EventKind.ephemeralGiftWrap,
+        );
+        final note = _createTestEvent(id: 'b' * 64);
+
+        onEvent(wrap);
+        onEvent(note);
+        await pumpEventQueue();
+
+        expect(received, equals([wrap, note]));
+        verifyNever(() => mockNostrEventsDao.upsertEvent(wrap));
+        verify(() => mockNostrEventsDao.upsertEvent(note)).called(1);
+      });
+
+      test('still caches other ephemeral kinds such as NIP-46 24133', () async {
+        final received = <Event>[];
+        final onEvent = subscribe([EventKind.nostrRemoteSigning], received);
+        final request = _createTestEvent(
+          id: 'c' * 64,
+          kind: EventKind.nostrRemoteSigning,
+        );
+
+        onEvent(request);
+        await pumpEventQueue();
+
+        expect(received, equals([request]));
+        verify(() => mockNostrEventsDao.upsertEvent(request)).called(1);
+      });
+    });
+
+    group('ephemeral gift wraps on the publish and query paths', () {
+      late _MockNostrEventsDao mockNostrEventsDao;
+      late NostrClient clientWithCache;
+      late Event wrap;
+      late Event note;
+
+      setUp(() {
+        final mockDbClient = _MockAppDbClient();
+        final mockDatabase = _MockAppDatabase();
+        mockNostrEventsDao = _MockNostrEventsDao();
+        when(() => mockDbClient.database).thenReturn(mockDatabase);
+        when(() => mockDatabase.nostrEventsDao).thenReturn(mockNostrEventsDao);
+        when(
+          () => mockNostrEventsDao.upsertEvent(any()),
+        ).thenAnswer((_) async {});
+        when(
+          () => mockNostrEventsDao.upsertEventsBatch(any()),
+        ).thenAnswer((_) async {});
+        stubNoSuspendedPublishTargets();
+        clientWithCache = NostrClient.forTesting(
+          nostr: mockNostr,
+          relayManager: mockRelayManager,
+          dbClient: mockDbClient,
+        );
+        wrap = _createTestEvent(
+          id: 'a' * 64,
+          kind: EventKind.ephemeralGiftWrap,
+        );
+        note = _createTestEvent(id: 'b' * 64);
+      });
+
+      test('publishEvent sends a kind-21059 wrap without caching it, and '
+          'still caches a kind-1 note', () async {
+        when(
+          () => mockNostr.sendEvent(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((call) async => call.positionalArguments.first as Event);
+
+        final sentWrap = await clientWithCache.publishEvent(wrap);
+        final sentNote = await clientWithCache.publishEvent(note);
+        await pumpEventQueue();
+
+        expect(sentWrap, isA<PublishSuccess>());
+        expect(sentNote, isA<PublishSuccess>());
+        verifyNever(() => mockNostrEventsDao.upsertEvent(wrap));
+        verify(() => mockNostrEventsDao.upsertEvent(note)).called(1);
+      });
+
+      test('publishEventAwaitOk sends a kind-21059 wrap without caching it, '
+          'and still caches a kind-1 note', () async {
+        when(
+          () => mockNostr.sendEventAwaitOk(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (call) async => PublishOutcome(
+            eventId: (call.positionalArguments.first as Event).id,
+            acceptedBy: const ['wss://relay.test'],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          ),
+        );
+
+        final wrapOutcome = await clientWithCache.publishEventAwaitOk(wrap);
+        final noteOutcome = await clientWithCache.publishEventAwaitOk(note);
+        await pumpEventQueue();
+
+        expect(wrapOutcome.confirmed, isTrue);
+        expect(noteOutcome.confirmed, isTrue);
+        verifyNever(() => mockNostrEventsDao.upsertEvent(wrap));
+        verify(() => mockNostrEventsDao.upsertEvent(note)).called(1);
+      });
+
+      test('queryEvents returns a kind-21059 wrap without caching it, and '
+          'still caches the note beside it', () async {
+        when(
+          () => mockNostrEventsDao.getEventsByFilter(any()),
+        ).thenAnswer((_) async => []);
+        when(
+          () => mockNostr.queryEvents(
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer((_) async => [wrap, note]);
+
+        final result = await clientWithCache.queryEvents([
+          Filter(kinds: [EventKind.ephemeralGiftWrap, EventKind.textNote]),
+        ]);
+        await pumpEventQueue();
+
+        expect(result, unorderedEquals([wrap, note]));
+        verify(() => mockNostrEventsDao.upsertEventsBatch([note])).called(1);
+      });
+    });
+
     group('subscribe', () {
       test('creates subscription and returns stream', () {
         final filters = [

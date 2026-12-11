@@ -277,6 +277,20 @@ class AppLocalizationsId extends AppLocalizations {
       'Kami tidak bisa menyimpannya. Data penggunaan tetap nonaktif untuk saat ini.';
 
   @override
+  String get privacySettingsMessagesSection => 'Pesan';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Indikator mengetik';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Lihat saat seseorang sedang mengetik untukmu. Setelah pembaruan memungkinkan Divine membagikannya, mereka juga akan melihat saat kamu mengetik.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Kami tidak bisa menyimpannya. Indikator mengetik tetap seperti semula.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRASI';
 
   @override
@@ -6740,6 +6754,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => 'Pesan tidak dapat dimuat';
+
+  @override
+  String get dmConversationTyping => 'Sedang mengetik…';
 
   @override
   String get dmMessageInputHint => 'Tulis sesuatu…';

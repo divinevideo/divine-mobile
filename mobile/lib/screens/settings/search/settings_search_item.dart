@@ -21,6 +21,7 @@ enum SettingsSearchRequirement {
   directMessages,
   newPosts,
   inAppAdultControls,
+  typingIndicators,
 }
 
 /// Stable descriptors for controls and destinations in Settings.
@@ -70,6 +71,7 @@ enum SettingsSearchItem {
   nostrSettingsMediaServers(SettingsSearchRequirement.always),
   nostrSettingsSignatureVerification(SettingsSearchRequirement.always),
   privacySettingsShareUsage(SettingsSearchRequirement.always),
+  privacySettingsTypingIndicators(SettingsSearchRequirement.typingIndicators),
   settingsContentSafetyTitle(SettingsSearchRequirement.always),
   safetySettingsAgeConfirmation(SettingsSearchRequirement.inAppAdultControls),
   safetySettingsShowDivineHostedOnly(SettingsSearchRequirement.always),
@@ -175,6 +177,7 @@ enum SettingsSearchItem {
     nostrSettingsSignatureVerification =>
       l10n.nostrSettingsSignatureVerification,
     privacySettingsShareUsage => l10n.privacySettingsShareUsage,
+    privacySettingsTypingIndicators => l10n.privacySettingsTypingIndicators,
     settingsContentSafetyTitle => l10n.settingsContentSafetyTitle,
     safetySettingsAgeConfirmation => l10n.safetySettingsAgeConfirmation,
     safetySettingsShowDivineHostedOnly =>
@@ -273,6 +276,7 @@ enum SettingsSearchItem {
     nostrSettingsMediaServers => l10n.settingsConnectionsTitle,
     nostrSettingsSignatureVerification => l10n.settingsConnectionsTitle,
     privacySettingsShareUsage => l10n.settingsPrivacySafetyTitle,
+    privacySettingsTypingIndicators => l10n.settingsPrivacySafetyTitle,
     settingsContentSafetyTitle => l10n.settingsPrivacySafetyTitle,
     safetySettingsAgeConfirmation =>
       '${l10n.settingsPrivacySafetyTitle} · ${l10n.settingsContentSafetyTitle}',
@@ -409,6 +413,9 @@ enum SettingsSearchItem {
     nostrSettingsSignatureVerification =>
       const SignatureVerificationPolicyRouteData().location,
     privacySettingsShareUsage => PrivacySettingsRouteData(
+      setting: name,
+    ).location,
+    privacySettingsTypingIndicators => PrivacySettingsRouteData(
       setting: name,
     ).location,
     settingsContentSafetyTitle => const SafetySettingsRouteData().location,

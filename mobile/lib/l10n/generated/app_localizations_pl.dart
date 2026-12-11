@@ -348,6 +348,20 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się tego zapisać. Dane o użytkowaniu na razie pozostają wyłączone.';
 
   @override
+  String get privacySettingsMessagesSection => 'Wiadomości';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Wskaźniki pisania';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Zobacz, kiedy ktoś do Ciebie pisze. Gdy aktualizacja pozwoli Divine to udostępniać, inni też zobaczą, kiedy Ty piszesz.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Nie udało się tego zapisać. Wskaźniki pisania zostają bez zmian.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRACJE';
 
   @override
@@ -6998,6 +7012,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => 'Nie udało się wczytać wiadomości';
+
+  @override
+  String get dmConversationTyping => 'Pisze…';
 
   @override
   String get dmMessageInputHint => 'Napisz coś…';

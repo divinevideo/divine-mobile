@@ -337,6 +337,20 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህን ማስቀመጥ አልቻልንም። የአጠቃቀም መረጃ ለጊዜው ጠፍቶ ይቆያል።';
 
   @override
+  String get privacySettingsMessagesSection => 'መልእክቶች';
+
+  @override
+  String get privacySettingsTypingIndicators => 'የመተየብ አመልካቾች';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'አንድ ሰው ወደ እርስዎ ሲተይብ ይመልከቱ። ዝማኔ Divine ይህን እንዲያጋራ ሲፈቅድ፣ እርስዎ ሲተይቡም እነሱ ያያሉ።';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'ይህን ማስቀመጥ አልቻልንም። የመተየብ አመልካቾች እንደነበሩ ይቆያሉ።';
+
+  @override
   String get generalSettingsSectionIntegrations => 'ውህደቶች';
 
   @override
@@ -6658,6 +6672,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => 'መልዕክቶችን መጫን አልተቻለም';
+
+  @override
+  String get dmConversationTyping => 'በመተየብ ላይ…';
 
   @override
   String get dmMessageInputHint => 'አንድ ነገር በል…';

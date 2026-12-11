@@ -1,5 +1,5 @@
-// ABOUTME: Privacy and safety entry with the user-facing analytics consent control.
-// ABOUTME: Reads and writes consent and links to the existing safety controls.
+// ABOUTME: Privacy and safety entry with the analytics consent and typing
+// ABOUTME: indicators controls, and a link to the existing safety controls.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -8,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/analytics_consent/analytics_consent_cubit.dart';
 import 'package:openvine/blocs/analytics_consent/analytics_consent_state.dart';
+import 'package:openvine/blocs/dm_typing_preference/dm_typing_preference_cubit.dart';
+import 'package:openvine/blocs/dm_typing_preference/dm_typing_preference_state.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -67,6 +69,7 @@ class PrivacySettingsScreen extends StatelessWidget {
                 ),
                 onTap: () => context.push(SafetySettingsScreen.path),
               ),
+              const _MessagesSection(),
             ],
           ),
         ),
@@ -138,6 +141,78 @@ class _AnalyticsConsentTile extends StatelessWidget {
               : null,
         ),
       ),
+    );
+  }
+}
+
+/// The Messages section: the typing indicators switch.
+///
+/// Hidden, not disabled, while [dmTypingAvailableProvider] says the account
+/// has no typing indicators, for example a protected minor's.
+class _MessagesSection extends ConsumerWidget {
+  const _MessagesSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The service is per account, so the Cubit is re-keyed on its identity
+    // and an account switch never keeps showing the previous account's choice.
+    final service = ref.watch(dmTypingPreferenceServiceProvider);
+    final available = ref.watch(dmTypingAvailableProvider);
+    if (service == null || !available) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DivineSectionHeader(context.l10n.privacySettingsMessagesSection),
+        BlocProvider(
+          key: ValueKey(service),
+          create: (_) => DmTypingPreferenceCubit(service: service),
+          child: const _TypingIndicatorsTile(),
+        ),
+      ],
+    );
+  }
+}
+
+class _TypingIndicatorsTile extends StatelessWidget {
+  const _TypingIndicatorsTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocConsumer<DmTypingPreferenceCubit, DmTypingPreferenceState>(
+      listenWhen: (previous, current) =>
+          previous.saveStatus != current.saveStatus &&
+          current.saveStatus == DmTypingPreferenceSaveStatus.failure,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(context.l10n.privacySettingsTypingSaveFailed),
+            ),
+          );
+      },
+      builder: (context, state) {
+        final isSaving =
+            state.saveStatus == DmTypingPreferenceSaveStatus.saving;
+        return SettingsSearchTarget(
+          id: SettingsSearchItem.privacySettingsTypingIndicators.name,
+          child: DivineSwitchTile(
+            leadingIcon: DivineIconName.chat,
+            title: SettingsSearchItem.privacySettingsTypingIndicators.title(
+              context.l10n,
+            ),
+            subtitle: context.l10n.privacySettingsTypingIndicatorsSubtitle,
+            value: state.sharesTyping,
+            // Disabled while a save is in flight, so a second flip cannot land
+            // on top of an answer that has not come back yet.
+            onChanged: isSaving
+                ? null
+                : (value) => context
+                      .read<DmTypingPreferenceCubit>()
+                      .setSharesTyping(value),
+          ),
+        );
+      },
     );
   }
 }

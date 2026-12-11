@@ -5,8 +5,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:rxdart/rxdart.dart';
 
 part 'app_foreground_provider.g.dart';
 
@@ -71,3 +73,66 @@ final appForegroundResumesProvider = Provider<Stream<void>>((ref) {
     });
   return resumes.stream;
 });
+
+/// Whether [state] allows keeping the DM typing read open.
+///
+/// Closes on `hidden`, `paused`, and `detached` (including desktop window
+/// hide, where Flutter stops frames before notifying observers). Stays open
+/// through `inactive` (notification shade, Control Center, system alert, or
+/// desktop focus loss) unless the app was already hidden/paused.
+bool _dmTypingLifecycleAllowsRead(
+  AppLifecycleState? state, {
+  required bool current,
+}) => switch (state) {
+  null || AppLifecycleState.resumed => true,
+  AppLifecycleState.inactive => current,
+  AppLifecycleState.hidden ||
+  AppLifecycleState.paused ||
+  AppLifecycleState.detached => false,
+};
+
+/// Synchronously tracks whether the app lifecycle permits DM typing reads.
+///
+/// Emits `false` synchronously on `hidden`, `paused`, and `detached` from the
+/// binding's lifecycle notification without waiting for a widget frame, and
+/// keeps `true` through `inactive` overlays so the notification shade or
+/// Control Center does not drop a visible "Typing…" indicator.
+final dmTypingAppActiveStreamProvider = Provider<Stream<bool>>((ref) {
+  final subject = BehaviorSubject<bool>.seeded(
+    _dmTypingLifecycleAllowsRead(_currentLifecycleState(), current: true),
+    sync: true,
+  );
+  _DmTypingLifecycleObserver? observer;
+  try {
+    final binding = WidgetsBinding.instance;
+    observer = _DmTypingLifecycleObserver((state) {
+      final next = _dmTypingLifecycleAllowsRead(state, current: subject.value);
+      if (next != subject.value && !subject.isClosed) {
+        subject.add(next);
+      }
+    });
+    binding.addObserver(observer);
+  } on Object {
+    // Pure unit tests run without a WidgetsBinding; stay active.
+  }
+  ref.onDispose(() {
+    if (observer != null) {
+      try {
+        WidgetsBinding.instance.removeObserver(observer);
+      } on Object {
+        // Ignore teardown without an active binding.
+      }
+    }
+    unawaited(subject.close());
+  });
+  return subject.stream;
+});
+
+final class _DmTypingLifecycleObserver with WidgetsBindingObserver {
+  _DmTypingLifecycleObserver(this._onState);
+
+  final void Function(AppLifecycleState state) _onState;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _onState(state);
+}

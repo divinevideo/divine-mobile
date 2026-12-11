@@ -266,6 +266,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get privacySettingsSaveFailed => '保存できませんでした。利用データは今のところオフのままです。';
 
   @override
+  String get privacySettingsMessagesSection => 'メッセージ';
+
+  @override
+  String get privacySettingsTypingIndicators => '入力中の表示';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      '相手があなたにメッセージを入力しているときに表示されます。今後のアップデートでDivineが共有できるようになると、あなたが入力中のときも相手に表示されます。';
+
+  @override
+  String get privacySettingsTypingSaveFailed => '保存できませんでした。入力中の表示は元のままです。';
+
+  @override
   String get generalSettingsSectionIntegrations => '連携';
 
   @override
@@ -6457,6 +6470,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => 'メッセージを読み込めなかった';
+
+  @override
+  String get dmConversationTyping => '入力中…';
 
   @override
   String get dmMessageInputHint => '何か書いてみましょう…';

@@ -361,6 +361,10 @@
   "privacySettingsShareUsage": "వినియోగ డేటాను పంచుకోండి",
   "privacySettingsShareUsageSubtitle": "ప్రజలు నిజంగా ఏమి వాడుతున్నారో చూడటానికి ఇది మాకు సహాయపడుతుంది. దీన్ని ఆఫ్ చేస్తే, ఈ పరికరంలో వేచి ఉన్న డేటా తొలగించబడుతుంది. బగ్‌లను సరిచేయడానికి క్రాష్ నివేదికలు ఇప్పటికీ పంపబడతాయి.",
   "privacySettingsSaveFailed": "దీన్ని సేవ్ చేయలేకపోయాం. వినియోగ డేటా ప్రస్తుతానికి ఆఫ్‌లోనే ఉంటుంది.",
+  "privacySettingsMessagesSection": "సందేశాలు",
+  "privacySettingsTypingIndicators": "టైపింగ్ సూచికలు",
+  "privacySettingsTypingIndicatorsSubtitle": "ఎవరైనా మీకు టైప్ చేస్తున్నప్పుడు చూడండి. ఒక అప్‌డేట్ ద్వారా Divine దీన్ని షేర్ చేయగలిగాక, మీరు టైప్ చేస్తున్నప్పుడు వారికి కూడా కనిపిస్తుంది.",
+  "privacySettingsTypingSaveFailed": "దీన్ని సేవ్ చేయలేకపోయాం. టైపింగ్ సూచికలు ఇంతకు ముందులాగే ఉంటాయి.",
   "generalSettingsSectionIntegrations": "ఇంటిగ్రేషన్‌లు",
   "generalSettingsSectionViewing": "వీక్షణ",
   "generalSettingsSectionCreating": "సృష్టిస్తోంది",
@@ -3667,6 +3671,7 @@
   "@dmConversationLoadError": {
     "description": "Error text shown in place of the message list when DmRepository.watchMessages emits an error (e.g. local DB read failure). Distinct from send failures (which use `dmSendFailedMessage`)."
   },
+  "dmConversationTyping": "టైప్ చేస్తున్నారు…",
   "dmMessageInputHint": "ఏదైనా చెప్పండి...",
   "@dmMessageInputHint": {
     "description": "Placeholder text shown inside the compose field at the bottom of a DM conversation when the user hasn't typed anything yet."

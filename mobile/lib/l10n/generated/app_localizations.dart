@@ -595,6 +595,30 @@ abstract class AppLocalizations {
   /// **'We couldn\'t save that. Usage data stays off for now.'**
   String get privacySettingsSaveFailed;
 
+  /// Section header above the typing indicators switch on the Privacy screen. Shown uppercase like the other settings section headers.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get privacySettingsMessagesSection;
+
+  /// Label of the switch that turns typing indicators in direct messages on or off. Off by default.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing indicators'**
+  String get privacySettingsTypingIndicators;
+
+  /// Supporting copy under the typing indicators switch. Receiving works today; sending does not ship yet, so the second sentence is a promise about a later update and must not claim that others already see the person typing.
+  ///
+  /// In en, this message translates to:
+  /// **'See when someone\'s typing to you. Once an update lets Divine share it, they\'ll see when you\'re typing too.'**
+  String get privacySettingsTypingIndicatorsSubtitle;
+
+  /// Snackbar shown when the typing indicators switch could not be saved. The choice is rolled back, so the second sentence is true either way.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t save that. Typing indicators stay as they were.'**
+  String get privacySettingsTypingSaveFailed;
+
   /// No description provided for @generalSettingsSectionIntegrations.
   ///
   /// In en, this message translates to:
@@ -11470,6 +11494,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not load messages'**
   String get dmConversationLoadError;
+
+  /// Shown above the message box in a one-to-one DM while the other person is typing, for up to 30 seconds after their last typing signal. Status text with no subject: it describes the other person, so avoid a gendered verb form.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing…'**
+  String get dmConversationTyping;
 
   /// Placeholder text shown inside the compose field at the bottom of a DM conversation when the user hasn't typed anything yet.
   ///

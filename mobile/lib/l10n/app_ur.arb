@@ -250,6 +250,10 @@
   "privacySettingsShareUsage": "استعمال کا ڈیٹا شیئر کریں",
   "privacySettingsShareUsageSubtitle": "یہ ہمیں دیکھنے میں مدد دیتا ہے کہ لوگ واقعی کیا استعمال کرتے ہیں۔ بند کرنے پر اس ڈیوائس پر قطار میں موجود ڈیٹا حذف ہو جاتا ہے۔ خرابیاں ٹھیک کرنے کے لیے کریش رپورٹس اب بھی بھیجی جاتی ہیں۔",
   "privacySettingsSaveFailed": "ہم اسے محفوظ نہیں کر سکے۔ استعمال کا ڈیٹا فی الحال بند رہے گا۔",
+  "privacySettingsMessagesSection": "پیغامات",
+  "privacySettingsTypingIndicators": "ٹائپنگ انڈیکیٹرز",
+  "privacySettingsTypingIndicatorsSubtitle": "دیکھیں جب کوئی آپ کو ٹائپ کر رہا ہو۔ جب کوئی اپ ڈیٹ Divine کو اسے شیئر کرنے دے گی، تو دوسرے بھی دیکھ سکیں گے کہ آپ کب ٹائپ کر رہے ہیں۔",
+  "privacySettingsTypingSaveFailed": "ہم اسے محفوظ نہیں کر سکے۔ ٹائپنگ انڈیکیٹرز پہلے جیسے ہی رہیں گے۔",
   "generalSettingsSectionIntegrations": "انضمام",
   "generalSettingsSectionViewing": "دیکھنا",
   "generalSettingsSectionCreating": "تخلیق",
@@ -3149,6 +3153,7 @@
   "@dmConversationLoadError": {
     "description": "Error text shown in place of the message list when DmRepository.watchMessages emits an error (e.g. local DB read failure). Distinct from send failures (which use `dmSendFailedMessage`)."
   },
+  "dmConversationTyping": "ٹائپنگ جاری ہے…",
   "dmMessageInputHint": "کچھ کہیں…",
   "@dmMessageInputHint": {
     "description": "Placeholder text shown inside the compose field at the bottom of a DM conversation when the user hasn't typed anything yet."

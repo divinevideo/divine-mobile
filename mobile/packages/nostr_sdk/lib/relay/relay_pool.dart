@@ -74,6 +74,8 @@ class RelayPool {
     EventKind.groupChatMessage,
     EventKind.groupNote,
     EventKind.comment,
+    // A typing signal is ephemeral and must not be kept anywhere.
+    EventKind.ephemeralGiftWrap,
   ];
 
   /// Per-relay cap inside [_sendCollect]'s sequential fan-out.

@@ -342,6 +342,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'We couldn\'t save that. Usage data stays off for now.';
 
   @override
+  String get privacySettingsMessagesSection => 'Messages';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Typing indicators';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'See when someone\'s typing to you. Once an update lets Divine share it, they\'ll see when you\'re typing too.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'We couldn\'t save that. Typing indicators stay as they were.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRATIONS';
 
   @override
@@ -6901,6 +6915,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => 'Could not load messages';
+
+  @override
+  String get dmConversationTyping => 'Typing…';
 
   @override
   String get dmMessageInputHint => 'Say something…';

@@ -344,6 +344,20 @@ class AppLocalizationsTe extends AppLocalizations {
       'దీన్ని సేవ్ చేయలేకపోయాం. వినియోగ డేటా ప్రస్తుతానికి ఆఫ్‌లోనే ఉంటుంది.';
 
   @override
+  String get privacySettingsMessagesSection => 'సందేశాలు';
+
+  @override
+  String get privacySettingsTypingIndicators => 'టైపింగ్ సూచికలు';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'ఎవరైనా మీకు టైప్ చేస్తున్నప్పుడు చూడండి. ఒక అప్‌డేట్ ద్వారా Divine దీన్ని షేర్ చేయగలిగాక, మీరు టైప్ చేస్తున్నప్పుడు వారికి కూడా కనిపిస్తుంది.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'దీన్ని సేవ్ చేయలేకపోయాం. టైపింగ్ సూచికలు ఇంతకు ముందులాగే ఉంటాయి.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'ఇంటిగ్రేషన్‌లు';
 
   @override
@@ -7015,6 +7029,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => 'సందేశాలను లోడ్ చేయడం సాధ్యపడలేదు';
+
+  @override
+  String get dmConversationTyping => 'టైప్ చేస్తున్నారు…';
 
   @override
   String get dmMessageInputHint => 'ఏదైనా చెప్పండి...';

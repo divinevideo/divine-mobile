@@ -192,6 +192,79 @@ class GiftWrapUtil {
     );
   }
 
+  /// Strictly opens a NIP-59 gift wrap into its seal and rumor JSON, or returns
+  /// `null` when any layer fails. It does not log wrap or sender metadata.
+  ///
+  /// Unlike [getRumorEvent], which attributes a rumor whose `pubkey` differs
+  /// from the seal's to the seal signer, this rejects it: the rumor's `pubkey`
+  /// must be a string equal to the authenticated seal pubkey. Use it where a
+  /// forged author must never be accepted, such as ephemeral typing signals.
+  ///
+  /// The outer wrap's kind is not checked; callers decide which wrap kinds
+  /// they accept. The outer wrap and the seal (which must be kind 13) are
+  /// verified through [verifyPart] when given, else inline, as in
+  /// [getRumorEvent]; the two `nip44Decrypt` calls stay on the calling isolate.
+  ///
+  /// The returned rumor's `id` is not authenticated: rebuild the rumor with
+  /// [rebuildUnsignedRumorFromJson] before keying anything on its id.
+  static Future<({Event seal, Map<String, dynamic> rumorJson})?> openGiftWrap(
+    Nostr nostr,
+    Event wrap, {
+    GiftWrapPartVerifier? verifyPart,
+    int maxPlaintextSize = maxNip17ReceivePlaintextBytes,
+  }) async {
+    final verify = verifyPart ?? (event) async => verifyGiftWrapPart(event);
+    if (!await verify(wrap)) return null;
+
+    final sealText = await _tryNip44Decrypt(nostr, wrap.pubkey, wrap.content);
+    if (sealText == null || !_plaintextFits(sealText, maxPlaintextSize)) {
+      return null;
+    }
+
+    final Event seal;
+    try {
+      seal = Event.fromJson(jsonDecode(sealText) as Map<String, dynamic>);
+    } on Object {
+      // Keep ephemeral wrap metadata out of logs.
+      return null;
+    }
+    if (seal.kind != EventKind.sealEventKind || !await verify(seal)) {
+      return null;
+    }
+
+    final rumorText = await _tryNip44Decrypt(nostr, seal.pubkey, seal.content);
+    if (rumorText == null || !_plaintextFits(rumorText, maxPlaintextSize)) {
+      return null;
+    }
+
+    final Map<String, dynamic> rumorJson;
+    try {
+      rumorJson = jsonDecode(rumorText) as Map<String, dynamic>;
+    } on Object {
+      // Keep ephemeral rumor metadata out of logs.
+      return null;
+    }
+    final claimedPubkey = rumorJson['pubkey'];
+    if (claimedPubkey is! String || claimedPubkey != seal.pubkey) return null;
+
+    return (seal: seal, rumorJson: rumorJson);
+  }
+
+  /// NIP-44 decrypt that turns a throw (bad MAC, malformed payload or pubkey)
+  /// into `null`, so an untrusted layer cannot break the caller.
+  static Future<String?> _tryNip44Decrypt(
+    Nostr nostr,
+    String pubkey,
+    String ciphertext,
+  ) async {
+    try {
+      return await nostr.nostrSigner.nip44Decrypt(pubkey, ciphertext);
+    } on Object {
+      // Untrusted ciphertext or sender keys can make the signer throw.
+      return null;
+    }
+  }
+
   static Future<Event?> getGiftWrapEvent(
     Nostr nostr,
     Event e,

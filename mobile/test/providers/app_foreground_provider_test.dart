@@ -183,4 +183,37 @@ void main() {
       },
     );
   });
+
+  group('dmTypingAppActiveStreamProvider', () {
+    // Returning from the background passes through inactive, which must not
+    // reopen a typing read that hidden closed.
+    testWidgets('stays closed through inactive after hidden until resumed', (
+      tester,
+    ) async {
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final active = <bool>[];
+      final subscription = container
+          .read(dmTypingAppActiveStreamProvider)
+          .listen(active.add);
+      addTearDown(subscription.cancel);
+      await tester.pump();
+      expect(active, equals([true]));
+
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(active, equals([true, false]));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(active, equals([true, false, true]));
+    });
+  });
 }

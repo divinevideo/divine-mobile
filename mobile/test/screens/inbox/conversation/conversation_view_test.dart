@@ -12,7 +12,8 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 // table class of the same name — the repository hides it the same way.
 import 'package:db_client/db_client.dart' hide ProfileStats;
 import 'package:divine_ui/divine_ui.dart';
-import 'package:dm_repository/dm_repository.dart' show DmRepository;
+import 'package:dm_repository/dm_repository.dart'
+    show DmRepository, dmTypingIndicatorDuration;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -28,17 +29,21 @@ import 'package:models/models.dart';
 import 'package:models/models.dart' as models show AspectRatio;
 import 'package:openvine/blocs/dm/conversation/collaborator_invite_actions_cubit.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
+import 'package:openvine/blocs/dm/conversation/conversation_typing_bloc.dart';
 import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubit.dart';
 import 'package:openvine/blocs/dm/reactions/conversation_reactions_cubit.dart';
 import 'package:openvine/blocs/dm/restore_status/dm_restore_status_cubit.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/collaborator_invite.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/outgoing_video_dm.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/follow_relationship_provider.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/short_link_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/watermark_download_provider.dart';
@@ -74,6 +79,7 @@ import '../../../builders/video_event_builder.dart';
 import '../../../helpers/go_router.dart';
 import '../../../helpers/retired_key_custody.dart';
 import '../../../helpers/test_provider_overrides.dart';
+import '../../../helpers/test_pubkeys.dart';
 
 class _MockDmVideoStore extends Mock implements DmVideoStore {}
 
@@ -125,6 +131,39 @@ class _DeletedVideoEventService extends VisibleTestVideoEventService {
   @override
   bool isVideoEventKnownDeleted(VideoEvent video) => video.id == deletedVideoId;
 }
+
+class _MockDmRepository extends Mock implements DmRepository {}
+
+/// The share-typing preference, pinned for a test and flippable from it.
+class _ShareTypingFlag extends DmShareTyping {
+  _ShareTypingFlag(this._initial);
+
+  final bool _initial;
+
+  @override
+  bool build() => _initial;
+
+  void set({required bool value}) => state = value;
+}
+
+/// A flippable bool that stands in for an app-derived flag.
+class _Flag extends Notifier<bool> {
+  _Flag(this._initial);
+
+  final bool _initial;
+
+  @override
+  bool build() => _initial;
+
+  void set({required bool value}) => state = value;
+}
+
+final _restrictedFlag = NotifierProvider<_Flag, bool>(() => _Flag(false));
+
+/// Whether the DM repository has been replaced, as a readiness rebuild does.
+final _replacedRepositoryFlag = NotifierProvider<_Flag, bool>(
+  () => _Flag(false),
+);
 
 /// Gallery picker stand-in: the real `ImagePicker` needs a platform plugin no
 /// test binding provides.
@@ -7805,6 +7844,490 @@ void main() {
 
           expectLoaded(video);
         });
+      });
+    });
+
+    // The typing slot above the composer (#11817): built only for a 1:1 that
+    // is not a note to yourself, while typing is shared and the account is
+    // not DM-restricted.
+    group('typing indicator', () {
+      final owner = testPubkeyFromSeed(41);
+      final peer = testPubkeyFromSeed(42);
+      final secondPeer = testPubkeyFromSeed(43);
+
+      late _MockDmRepository dmRepository;
+      late StreamController<int?> signals;
+
+      setUp(() {
+        mockAuthService = _MockAuthService(owner);
+        when(
+          () => mockAuthService.authenticationSource,
+        ).thenReturn(AuthenticationSource.importedKeys);
+        dmRepository = _MockDmRepository();
+        // Broadcast: a rebuilt bloc listens again.
+        signals = StreamController<int?>.broadcast();
+        when(
+          () => dmRepository.watchTypingSignals(
+            peerPubkey: any(named: 'peerPubkey'),
+          ),
+        ).thenAnswer((_) => signals.stream);
+        when(
+          () => dmRepository.watchMessages(any()),
+        ).thenAnswer((_) => Stream.value(const <DmMessage>[]));
+      });
+
+      // A group draws the member avatars, which ask the blocklist.
+      setUp(stubNobodyHiddenFromDms);
+
+      Widget buildTypingSubject({
+        List<String>? counterparties,
+        bool sharesTyping = true,
+        bool restricted = false,
+      }) {
+        final peers = counterparties ?? [peer];
+        return buildSubject(
+          counterparty: peers.first,
+          counterparties: peers,
+          state: const ConversationState(status: ConversationStatus.loaded),
+          extraOverrides: [
+            dmRepositoryProvider.overrideWithValue(dmRepository),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.identityKnown(pubkey: owner),
+              ),
+            ),
+            dmShareTypingProvider.overrideWith(
+              () => _ShareTypingFlag(sharesTyping),
+            ),
+            _restrictedFlag.overrideWith(() => _Flag(restricted)),
+            isDmRestrictedProvider.overrideWith(
+              (ref) => ref.watch(_restrictedFlag),
+            ),
+          ],
+        );
+      }
+
+      ProviderContainer containerOf(WidgetTester tester) =>
+          ProviderScope.containerOf(
+            tester.element(find.byType(ConversationView)),
+          );
+
+      final typingProvider = find.byType(
+        BlocProvider<ConversationTypingBloc>,
+      );
+
+      void verifySignalsRead(int times) => verify(
+        () => dmRepository.watchTypingSignals(peerPubkey: peer),
+      ).called(times);
+
+      void verifySignalsNeverRead() => verifyNever(
+        () => dmRepository.watchTypingSignals(
+          peerPubkey: any(named: 'peerPubkey'),
+        ),
+      );
+
+      // The first pump delivers the signal through the bloc, which schedules
+      // the frame the second pump draws.
+      Future<void> deliverSignal(WidgetTester tester) async {
+        signals.add(1700000000);
+        await tester.pump();
+        await tester.pump();
+      }
+
+      Future<void> pumpOneToOne(WidgetTester tester) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(buildTypingSubject());
+        await tester.pump();
+      }
+
+      testWidgets('shows while the peer of a one-to-one is typing, for the '
+          'indicator duration', (tester) async {
+        await tester.pumpWidget(buildTypingSubject());
+        await tester.pump();
+        expect(find.text(l10n.dmConversationTyping), findsNothing);
+
+        await deliverSignal(tester);
+        expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+
+        await tester.pump(dmTypingIndicatorDuration);
+        expect(find.text(l10n.dmConversationTyping), findsNothing);
+        verifySignalsRead(1);
+      });
+
+      testWidgets(
+        'releases the typing read while another page covers the chat',
+        (
+          tester,
+        ) async {
+          await pumpOneToOne(tester);
+          expect(signals.hasListener, isTrue);
+
+          final navigator = Navigator.of(
+            tester.element(find.byType(ConversationView)),
+          );
+          navigator.push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('Other page')),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(signals.hasListener, isFalse);
+
+          navigator.pop();
+          await tester.pumpAndSettle();
+          expect(signals.hasListener, isTrue);
+          verifySignalsRead(2);
+        },
+      );
+
+      // Opening a sheet makes the chat non-current, and pulling down the
+      // notification shade turns tickers off app-wide (as AppLifecycleHandler
+      // does on mobile `inactive`). Neither covers the chat with an opaque
+      // page, so the listener and "Typing…" stay uninterrupted.
+      testWidgets(
+        'keeps one uninterrupted listener and indicator across a sheet plus '
+        'inactive notification shade',
+        (tester) async {
+          var appTickersEnabled = true;
+          late StateSetter setOuterState;
+          await tester.pumpWidget(
+            StatefulBuilder(
+              builder: (_, setState) {
+                setOuterState = setState;
+                return TickerMode(
+                  enabled: appTickersEnabled,
+                  child: buildTypingSubject(),
+                );
+              },
+            ),
+          );
+          await tester.pump();
+          await deliverSignal(tester);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+
+          unawaited(
+            VineBottomSheet.show<void>(
+              context: tester.element(find.byType(ConversationView)),
+              scrollable: false,
+              body: const Text('Sheet body'),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('Sheet body'), findsOneWidget);
+
+          // Simulate mobile `inactive` (notification shade): outer TickerMode
+          // flips off while the sheet is open.
+          setOuterState(() => appTickersEnabled = false);
+          await tester.pump();
+          expect(typingProvider, findsOneWidget);
+          expect(signals.hasListener, isTrue);
+
+          // Resume from notification shade and dismiss sheet within 30 s.
+          setOuterState(() => appTickersEnabled = true);
+          await tester.pump();
+          Navigator.of(tester.element(find.text('Sheet body'))).pop();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(find.text('Sheet body'), findsNothing);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+          verifySignalsRead(1);
+
+          await tester.pump(dmTypingIndicatorDuration);
+        },
+      );
+
+      testWidgets('recreates the typing bloc when the peer changes', (
+        tester,
+      ) async {
+        var peers = [peer];
+        late StateSetter setPeers;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              dmRepositoryProvider.overrideWithValue(dmRepository),
+              nostrSessionProvider.overrideWith(
+                () => FixedNostrSession(
+                  NostrSessionReadiness.identityKnown(pubkey: owner),
+                ),
+              ),
+              dmShareTypingProvider.overrideWith(() => _ShareTypingFlag(true)),
+              isDmRestrictedProvider.overrideWithValue(false),
+              authServiceProvider.overrideWithValue(mockAuthService),
+            ],
+            child: MaterialApp(
+              theme: VineTheme.theme,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: StatefulBuilder(
+                  builder: (_, setState) {
+                    setPeers = setState;
+                    return DmTypingIndicatorSlot(
+                      conversationId: 'conv-1',
+                      participantPubkeys: peers,
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        verifySignalsRead(1);
+
+        setPeers(() => peers = [secondPeer]);
+        await tester.pump();
+        verify(
+          () => dmRepository.watchTypingSignals(peerPubkey: secondPeer),
+        ).called(1);
+      });
+
+      // A repository rebuilt for the same account and chat leaves the slot
+      // mounted, so only its place in the key moves the read across.
+      testWidgets('recreates the typing bloc when the repository is replaced', (
+        tester,
+      ) async {
+        final replacement = _MockDmRepository();
+        final replacementSignals = StreamController<int?>.broadcast();
+        addTearDown(replacementSignals.close);
+        when(
+          () => replacement.watchTypingSignals(
+            peerPubkey: any(named: 'peerPubkey'),
+          ),
+        ).thenAnswer((_) => replacementSignals.stream);
+        when(
+          () => replacement.watchMessages(any()),
+        ).thenAnswer((_) => Stream.value(const <DmMessage>[]));
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              dmRepositoryProvider.overrideWith(
+                (ref) => ref.watch(_replacedRepositoryFlag)
+                    ? replacement
+                    : dmRepository,
+              ),
+              nostrSessionProvider.overrideWith(
+                () => FixedNostrSession(
+                  NostrSessionReadiness.identityKnown(pubkey: owner),
+                ),
+              ),
+              dmShareTypingProvider.overrideWith(() => _ShareTypingFlag(true)),
+              isDmRestrictedProvider.overrideWithValue(false),
+              authServiceProvider.overrideWithValue(mockAuthService),
+            ],
+            child: MaterialApp(
+              theme: VineTheme.theme,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: DmTypingIndicatorSlot(
+                  conversationId: 'conv-1',
+                  participantPubkeys: [peer],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(signals.hasListener, isTrue);
+
+        ProviderScope.containerOf(
+          tester.element(find.byType(DmTypingIndicatorSlot)),
+        ).read(_replacedRepositoryFlag.notifier).set(value: true);
+        await tester.pump();
+
+        expect(signals.hasListener, isFalse);
+        expect(replacementSignals.hasListener, isTrue);
+      });
+
+      // A ticker mute alone, with the chat current, is not a covering page.
+      // Leaving the foreground closes the read in the repository instead.
+      testWidgets('keeps the typing read under a ticker mute alone', (
+        tester,
+      ) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          TickerMode(enabled: false, child: buildTypingSubject()),
+        );
+        await tester.pump();
+        expect(typingProvider, findsOneWidget);
+        expect(signals.hasListener, isTrue);
+        verifySignalsRead(1);
+      });
+
+      // The dots repeat while "Typing…" shows, so these pump fixed frames
+      // instead of settling, and drain the indicator's timer at the end.
+      testWidgets(
+        'keeps the typing read and the indicator under a bottom sheet',
+        (tester) async {
+          await pumpOneToOne(tester);
+          await deliverSignal(tester);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+
+          unawaited(
+            VineBottomSheet.show<void>(
+              context: tester.element(find.byType(ConversationView)),
+              scrollable: false,
+              body: const Text('Sheet body'),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('Sheet body'), findsOneWidget);
+          expect(signals.hasListener, isTrue);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+
+          Navigator.of(tester.element(find.text('Sheet body'))).pop();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('Sheet body'), findsNothing);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+          verifySignalsRead(1);
+
+          await tester.pump(dmTypingIndicatorDuration);
+        },
+      );
+
+      testWidgets(
+        'keeps the typing read and the indicator under a dialog',
+        (tester) async {
+          await pumpOneToOne(tester);
+          await deliverSignal(tester);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+
+          unawaited(
+            showDialog<void>(
+              context: tester.element(find.byType(ConversationView)),
+              builder: (_) => const Center(child: Text('Dialog body')),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('Dialog body'), findsOneWidget);
+          expect(signals.hasListener, isTrue);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+
+          Navigator.of(tester.element(find.text('Dialog body'))).pop();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.text('Dialog body'), findsNothing);
+          expect(find.text(l10n.dmConversationTyping), findsOneWidget);
+          verifySignalsRead(1);
+
+          await tester.pump(dmTypingIndicatorDuration);
+        },
+      );
+
+      testWidgets('takes no space until the peer types', (tester) async {
+        final slot = find.byType(DmTypingIndicatorSlot);
+        await tester.pumpWidget(buildTypingSubject());
+        await tester.pump();
+        expect(typingProvider, findsOneWidget);
+        expect(tester.getSize(slot).height, equals(0));
+
+        await deliverSignal(tester);
+        expect(tester.getSize(slot).height, greaterThan(0));
+        await tester.pump(dmTypingIndicatorDuration);
+      });
+
+      testWidgets('is not built for a group', (tester) async {
+        await tester.pumpWidget(
+          buildTypingSubject(counterparties: [peer, secondPeer]),
+        );
+        await tester.pump();
+        expect(typingProvider, findsNothing);
+        verifySignalsNeverRead();
+
+        await pumpOneToOne(tester);
+        expect(typingProvider, findsOneWidget);
+        verifySignalsRead(1);
+      });
+
+      testWidgets('is not built for a note to yourself', (tester) async {
+        await tester.pumpWidget(buildTypingSubject(counterparties: [owner]));
+        await tester.pump();
+        expect(typingProvider, findsNothing);
+        verifySignalsNeverRead();
+
+        await pumpOneToOne(tester);
+        expect(typingProvider, findsOneWidget);
+        verifySignalsRead(1);
+      });
+
+      testWidgets('is not built while typing is not shared', (tester) async {
+        await tester.pumpWidget(buildTypingSubject(sharesTyping: false));
+        await tester.pump();
+        expect(typingProvider, findsNothing);
+        verifySignalsNeverRead();
+
+        (containerOf(tester).read(
+          dmShareTypingProvider.notifier,
+        ) as _ShareTypingFlag).set(value: true);
+        await tester.pump();
+        expect(typingProvider, findsOneWidget);
+        verifySignalsRead(1);
+      });
+
+      testWidgets('is not built for a DM-restricted account', (tester) async {
+        await tester.pumpWidget(buildTypingSubject(restricted: true));
+        await tester.pump();
+        expect(typingProvider, findsNothing);
+        verifySignalsNeverRead();
+
+        containerOf(tester).read(_restrictedFlag.notifier).set(value: false);
+        await tester.pump();
+        expect(typingProvider, findsOneWidget);
+        verifySignalsRead(1);
+      });
+
+      for (final (source, built) in [
+        (AuthenticationSource.importedKeys, true),
+        (AuthenticationSource.automatic, true),
+        (AuthenticationSource.divineOAuth, true),
+        (AuthenticationSource.amber, false),
+        (AuthenticationSource.bunker, false),
+        (AuthenticationSource.nip07, false),
+      ]) {
+        testWidgets('is ${built ? '' : 'not '}built for an account signed in '
+            'with ${source.name}', (tester) async {
+          when(() => mockAuthService.authenticationSource).thenReturn(source);
+
+          await tester.pumpWidget(buildTypingSubject());
+          await tester.pump();
+
+          expect(typingProvider, built ? findsOneWidget : findsNothing);
+          if (built) {
+            verifySignalsRead(1);
+          } else {
+            verifySignalsNeverRead();
+          }
+        });
+      }
+
+      testWidgets('builds a new typing bloc when the preference flips', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTypingSubject());
+        await tester.pump();
+        ConversationTypingBloc currentBloc() => tester
+            .element(find.byType(DmTypingIndicator))
+            .read<ConversationTypingBloc>();
+        final first = currentBloc();
+        final preference = containerOf(
+          tester,
+        ).read(dmShareTypingProvider.notifier) as _ShareTypingFlag;
+
+        preference.set(value: false);
+        await tester.pump();
+        expect(typingProvider, findsNothing);
+        expect(first.isClosed, isTrue);
+
+        preference.set(value: true);
+        await tester.pump();
+        expect(currentBloc(), isNot(same(first)));
+        verifySignalsRead(2);
       });
     });
   });

@@ -341,6 +341,20 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wir konnten das nicht speichern. Nutzungsdaten bleiben vorerst aus.';
 
   @override
+  String get privacySettingsMessagesSection => 'Nachrichten';
+
+  @override
+  String get privacySettingsTypingIndicators => 'Tippanzeigen';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Sieh, wenn dir jemand gerade schreibt. Sobald ein Update es Divine erlaubt, das zu teilen, sehen andere auch, wenn du tippst.';
+
+  @override
+  String get privacySettingsTypingSaveFailed =>
+      'Wir konnten das nicht speichern. Die Tippanzeigen bleiben, wie sie waren.';
+
+  @override
   String get generalSettingsSectionIntegrations => 'INTEGRATIONEN';
 
   @override
@@ -6910,6 +6924,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get dmConversationLoadError =>
       'Nachrichten konnten nicht geladen werden';
+
+  @override
+  String get dmConversationTyping => 'Tippt…';
 
   @override
   String get dmMessageInputHint => 'Sag was …';
