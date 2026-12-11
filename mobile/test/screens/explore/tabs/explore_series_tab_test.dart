@@ -5,6 +5,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -12,8 +13,10 @@ import 'package:models/models.dart';
 import 'package:openvine/features/series_discovery/cubit/series_discovery_cubit.dart';
 import 'package:openvine/features/series_discovery/view/series_discovery_row.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/explore/tabs/explore_series_tab.dart';
+import 'package:openvine/services/seen_videos_service.dart';
 
 import '../../../helpers/go_router.dart';
 import '../../../helpers/scroll.dart';
@@ -22,6 +25,11 @@ import '../../../helpers/test_pubkeys.dart';
 
 class _MockSeriesDiscoveryCubit extends MockCubit<SeriesDiscoveryState>
     implements SeriesDiscoveryCubit {}
+
+class _MockCuratedListRepository extends Mock
+    implements CuratedListRepository {}
+
+class _MockSeenVideosService extends Mock implements SeenVideosService {}
 
 final String _author = testPubkeyFromSeed(3);
 final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
@@ -345,6 +353,74 @@ void main() {
           expect(Uri.parse(location).queryParameters, isNot(contains('play')));
         },
       );
+    });
+  });
+  group(ExploreSeriesTab, () {
+    late _MockCuratedListRepository repository;
+    late _MockSeenVideosService seenVideos;
+
+    setUp(() {
+      repository = _MockCuratedListRepository();
+      seenVideos = _MockSeenVideosService();
+      when(
+        () => repository.discoverSeries(limit: any(named: 'limit')),
+      ).thenAnswer(
+        (_) => Stream.value(SeriesDiscoveryPage(series: [_series()])),
+      );
+      when(() => seenVideos.lastSeenAt(any())).thenAnswer(
+        (invocation) => invocation.positionalArguments.single == 'e1'
+            ? DateTime(2026)
+            : null,
+      );
+    });
+
+    Widget buildTab() => testMaterialApp(
+      theme: VineTheme.theme,
+      additionalOverrides: [
+        curatedListRepositoryProvider.overrideWithValue(repository),
+        seenVideosServiceProvider.overrideWithValue(seenVideos),
+        userProfileReactiveProvider.overrideWith(
+          (ref, pubkey) => Stream.value(null),
+        ),
+      ],
+      home: const Scaffold(body: ExploreSeriesTab()),
+    );
+
+    testWidgets('loads the first page and marks the episodes watched', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTab());
+      await tester.pump();
+
+      expect(find.text('Night markets'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          _l10n.seriesDiscoveryEpisodeWithTitle(
+            _l10n.seriesStripEpisodeWatched('1'),
+            'Market one',
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('reads the series again when a block changes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTab());
+      await tester.pump();
+      verify(
+        () => repository.discoverSeries(limit: any(named: 'limit')),
+      ).called(1);
+
+      ProviderScope.containerOf(
+        tester.element(find.byType(ExploreSeriesTab)),
+      ).read(blocklistVersionProvider.notifier).increment();
+      await tester.pump();
+
+      verify(
+        () => repository.discoverSeries(limit: any(named: 'limit')),
+      ).called(1);
     });
   });
 }
