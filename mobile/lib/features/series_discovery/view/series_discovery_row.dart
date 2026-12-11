@@ -24,6 +24,9 @@ const double _sidePadding = 16;
 /// Space between two episode covers.
 const double _coverGap = 8;
 
+/// Space between an episode's cover and its title.
+const double _coverTitleGap = 8;
+
 /// How many covers fit across the row: three and a half, so the half cover
 /// at the edge shows there are more to scroll to.
 const double _coversAcross = 3.5;
@@ -246,7 +249,7 @@ class _EpisodeCovers extends StatelessWidget {
         final coverHeight = coverWidth / SeriesShelfCard.coverAspectRatio;
         final titleHeight = _episodeTitleHeight(context);
         return SizedBox(
-          height: coverHeight + 8 + titleHeight,
+          height: coverHeight + _coverTitleGap + titleHeight,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: _sidePadding),
@@ -322,7 +325,7 @@ class _EpisodeCover extends StatelessWidget {
           width: width,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
+            spacing: _coverTitleGap,
             children: [
               AspectRatio(
                 aspectRatio: SeriesShelfCard.coverAspectRatio,
