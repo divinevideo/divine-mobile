@@ -44,7 +44,7 @@ void main() {
       expect(TempRenderJanitor.isTempRenderName('trimmed_1.wav'), isFalse);
     });
 
-    test('names every scratch directory the editor and player write', () {
+    test('names every scratch directory the app writes', () {
       expect(TempRenderDirectories.all, [
         'speed_clips',
         'divine_player_assets',
@@ -52,7 +52,19 @@ void main() {
         'divine_player_audio_assets',
         'divine_player_audio_memory',
         'sound_recordings',
+        'instagram_story_share',
       ]);
+    });
+
+    test('names the cache folder Android serves to Instagram', () {
+      final paths = File(
+        'android/app/src/main/res/xml/instagram_story_share_paths.xml',
+      ).readAsStringSync();
+
+      expect(
+        paths,
+        contains('path="${TempRenderDirectories.instagramStoryShare}/"'),
+      );
     });
 
     test(
