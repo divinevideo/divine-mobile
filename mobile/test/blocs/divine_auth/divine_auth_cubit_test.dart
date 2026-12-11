@@ -3032,6 +3032,59 @@ void main() {
         ]);
       });
 
+      test('records why an email sign-up was refused', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockOAuth.headlessRegister(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            marketingConsent: any(named: 'marketingConsent'),
+            appVersion: any(named: 'appVersion'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessRegisterResult.error(
+              'Email already registered',
+              code: 'EMAIL_ALREADY_EXISTS',
+            ),
+            testVerifier,
+          ),
+        );
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize()
+          ..updateEmail(testEmail)
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'email', 'flow': 'sign_up'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'email',
+              'flow': 'sign_up',
+              'outcome': 'failure',
+              'failure_reason': 'emailAlreadyRegistered',
+            },
+          },
+        ]);
+      });
+
       test('records anonymous sign-up started and success', () async {
         final sink = _RecordingAnalyticsSink();
         when(
