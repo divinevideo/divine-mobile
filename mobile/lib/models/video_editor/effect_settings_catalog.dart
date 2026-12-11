@@ -115,14 +115,16 @@ abstract final class EffectSettingKeys {
   /// Whether the camcorder shows its blinking REC.
   static const rec = 'rec';
 
-  /// Whether the camcorder shows its date stamp.
+  /// Whether the camcorder shows its date stamp, or the security cam its
+  /// timestamp.
   static const stamp = 'stamp';
 
-  /// The day the camcorder's date stamp shows, as `yyyymmdd`.
+  /// The day the camcorder's date stamp or the security cam's timestamp
+  /// shows, as `yyyymmdd`.
   static const date = 'date';
 
-  /// How the camcorder's date stamp writes its day, as the index of a
-  /// [DateStampLayout].
+  /// How the camcorder's date stamp or the security cam's timestamp writes
+  /// its day, as the index of a [DateStampLayout].
   static const dateFormat = 'dateFormat';
 
   /// The time of day the security cam's clock starts at, in whole seconds
