@@ -1017,6 +1017,34 @@ void main() {
         });
       });
 
+      test('records a session that did not activate as a failure', () {
+        stubExchangeSuccess();
+
+        fakeAsync((fake) {
+          final (name, parameters) = submitPinAndRecord(fake).single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'failure',
+            'failure_reason': 'session_activation_failed',
+          });
+        });
+      });
+
+      test('records nothing when an existing account confirms its email', () {
+        stubExchangeSuccess();
+        // The default newlyRegistered: false is the email-upgrade sign-in.
+        when(
+          () => mockAuthService.signInWithDivineOAuth(any()),
+        ).thenAnswer((_) async {});
+
+        fakeAsync((fake) {
+          expect(submitPinAndRecord(fake, newlyRegistered: false), isEmpty);
+          verify(() => mockAuthService.signInWithDivineOAuth(any())).called(1);
+        });
+      });
+
       test('records a refused cleanup with the shared cleanup reason', () {
         stubExchangeSuccess();
         when(
