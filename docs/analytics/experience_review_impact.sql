@@ -1,7 +1,7 @@
 -- Experience Review Impact Report (BigQuery GA4 export)
 --
--- Measures app-version adoption, retention, Day-0 onboarding funnel,
--- auth-method conversion, feed/surface latency, and supporter checkout
+-- Measures app-version adoption, retention, Day-0 milestone reach, auth
+-- attempt outcomes, feed load latency, and supporter checkout and restore
 -- outcomes from `openvine-co.analytics_505815521.events_*`.
 --
 -- Usage:
@@ -46,7 +46,8 @@ GROUP BY 2, 3
 HAVING active_users_14d >= 10 OR new_installs_14d >= 5
 ORDER BY 2, 6 DESC, 7 DESC;
 
--- 2. Weekly install cohorts: Day-0 sign-in rate and D1/D3/D7/D14 retention
+-- 2. Weekly install cohorts: Day-0 signed-in share (any identity, anonymous
+-- accounts included) and D1/D3/D7/D14 retention
 WITH cohort AS (
   SELECT
     user_pseudo_id,
