@@ -4,6 +4,7 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter/semantics.dart' show SemanticsService;
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -268,6 +269,9 @@ class _RenameFormState extends State<_RenameForm> {
             autofocus: true,
             enabled: !isSaving,
             maxLength: maxDmGroupSubjectLength,
+            // A name is one line, so a pasted line break is dropped.
+            maxLines: 1,
+            inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.done,
             onChanged: context.read<RenameGroupCubit>().nameChanged,

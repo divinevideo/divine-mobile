@@ -179,6 +179,16 @@ void main() {
         verify(() => renameCubit.nameChanged('Night swim')).called(1);
       });
 
+      // A name is one line: a pasted line break would go out inside it.
+      testWidgets('keeps a pasted name on one line', (tester) async {
+        givenRename(const RenameGroupState(status: RenameGroupStatus.editing));
+        await tester.pumpWidget(buildSubject());
+
+        await tester.enterText(find.byType(EditableText), 'Night\nswim');
+
+        verify(() => renameCubit.nameChanged('Nightswim')).called(1);
+      });
+
       testWidgets('Save is off for a name Save refuses', (tester) async {
         givenRename(
           const RenameGroupState(
