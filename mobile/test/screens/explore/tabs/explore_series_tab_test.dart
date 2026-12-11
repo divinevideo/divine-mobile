@@ -120,6 +120,23 @@ void main() {
         expect(find.text(_l10n.seriesDiscoveryRetry), findsNothing);
       });
 
+      testWidgets('asks for the next page when the first one is empty', (
+        tester,
+      ) async {
+        givenState(
+          const SeriesDiscoveryState(
+            status: SeriesDiscoveryStatus.success,
+            pages: [[]],
+            nextCursor: 'c1',
+          ),
+        );
+        await tester.pumpWidget(buildView());
+        await tester.pump();
+
+        expect(find.text(_l10n.seriesDiscoveryEmptyTitle), findsNothing);
+        verify(cubit.loadMore).called(1);
+      });
+
       testWidgets('a row per series with its episodes', (tester) async {
         givenState(
           SeriesDiscoveryState(

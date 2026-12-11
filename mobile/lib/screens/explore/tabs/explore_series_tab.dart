@@ -89,7 +89,9 @@ class ExploreSeriesView extends StatelessWidget {
                 category: LogCategory.ui,
               ),
             ),
-            SeriesDiscoveryStatus.success when state.series.isEmpty =>
+            // A page whose series were all left out may still have more.
+            SeriesDiscoveryStatus.success
+                when state.series.isEmpty && !state.hasMore =>
               _SeriesMessage(
                 sticker: DivineStickerName.storyboard,
                 title: context.l10n.seriesDiscoveryEmptyTitle,
