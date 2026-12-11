@@ -561,6 +561,10 @@ void main() {
   float t = uTime;
   int style = int(uStyle + 0.5);
   vec3 color = tap(p);
+  if (uIntensity <= 0.0 || uFade <= 0.0) {
+    fragColor = vec4(color, 1.0);
+    return;
+  }
   vec4 look = lookOf(style);
   // How fast the cells move sideways: the wind, and the slant of the rain and
   // the petals, the fog's drift and the butterflies' flight.

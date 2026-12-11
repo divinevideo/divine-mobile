@@ -642,6 +642,10 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
       float t = uTime;
       int style = int(uStyle + 0.5);
       float3 color = tap(frame, f, p);
+      if (uIntensity <= 0.0 || uFade <= 0.0) {
+        target.write(float4(color, 1.0), gid);
+        return;
+      }
       float4 look = lookOf(style);
       // How fast the cells move sideways: the wind, and the slant of the rain and
       // the petals, the fog's drift and the butterflies' flight.
