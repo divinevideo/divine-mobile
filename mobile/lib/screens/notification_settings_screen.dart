@@ -399,6 +399,9 @@ class _NotificationCard extends StatelessWidget {
 }
 
 /// Instant or summarized push delivery, as a single-select pair of cards.
+///
+/// Tapping the chosen card does nothing: saving an unchanged choice would
+/// still sign and publish a new preferences event.
 class _DeliveryModePicker extends StatelessWidget {
   const _DeliveryModePicker({
     required this.summarized,
@@ -419,14 +422,18 @@ class _DeliveryModePicker extends StatelessWidget {
         title: context.l10n.notificationSettingsDeliveryInstant,
         subtitle: context.l10n.notificationSettingsDeliveryInstantSubtitle,
         isSelected: !summarized,
-        onTap: () => onChanged(false),
+        onTap: () {
+          if (summarized) onChanged(false);
+        },
       ),
       _DeliveryModeCard(
         icon: DivineIconName.clockCountdown,
         title: context.l10n.notificationSettingsDeliverySummarized,
         subtitle: context.l10n.notificationSettingsDeliverySummarizedSubtitle,
         isSelected: summarized,
-        onTap: () => onChanged(true),
+        onTap: () {
+          if (!summarized) onChanged(true);
+        },
       ),
     ],
   );

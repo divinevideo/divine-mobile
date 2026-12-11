@@ -449,6 +449,26 @@ void main() {
           CheckedState.isFalse,
         );
       });
+
+      testWidgets('tapping the chosen card saves nothing', (tester) async {
+        await tester.pumpWidget(buildSubject(repo: mockRepo));
+        await tester.pumpAndSettle();
+
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(NotificationSettingsScreen)),
+        );
+        await tester.tap(
+          deliveryCard(l10n.notificationSettingsDeliveryInstant),
+        );
+        await tester.pumpAndSettle();
+
+        verifyNever(
+          () => mockPrefsService.updatePreference(
+            NotificationPreference.summarizedDeliveryEnabled,
+            any(),
+          ),
+        );
+      });
     });
 
     testWidgets('campaign updates require an explicit opt-in', (tester) async {
