@@ -17832,7 +17832,7 @@ abstract class AppLocalizations {
   /// **'Color fringes'**
   String get videoEditorDropsFringesLabel;
 
-  /// Button in the Drops effect settings that gives the drops a new random arrangement and new paths.
+  /// Button in the settings of the Drops and Film Burn video effects that gives the effect a new random arrangement: new places and paths for the drops, new spots for the film burn's holes to open at.
   ///
   /// In en, this message translates to:
   /// **'Shuffle'**
@@ -18126,7 +18126,7 @@ abstract class AppLocalizations {
   /// **'Wind'**
   String get videoEditorEffectSettingWind;
 
-  /// Slider label in a video effect's settings: how large the comic effect's printed dots are.
+  /// Slider label in a video effect's settings: how large the comic effect's printed dots, or the LED Wall effect's lights, are.
   ///
   /// In en, this message translates to:
   /// **'Dot size'**
@@ -18324,19 +18324,19 @@ abstract class AppLocalizations {
   /// **'Blinking REC'**
   String get videoEditorEffectSettingRecLight;
 
-  /// Switch label in the Camcorder video effect's settings: whether the date is printed in the bottom corner of the picture, as old camcorders recorded it into the video.
+  /// Switch label in the Camcorder and Security Cam video effects' settings: whether the date is printed on the picture, as old camcorders and security cameras recorded it into the video; the camcorder prints it in the bottom corner, the security cam in the top corner with a running clock.
   ///
   /// In en, this message translates to:
   /// **'Date stamp'**
   String get videoEditorEffectSettingDateStamp;
 
-  /// Label of a date wheel in the Camcorder video effect's settings: the day the date stamp shows.
+  /// Label of a date wheel in the Camcorder and Security Cam video effects' settings: the day the date stamp shows.
   ///
   /// In en, this message translates to:
   /// **'Date'**
   String get videoEditorEffectSettingDate;
 
-  /// Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026.
+  /// Label of a row of options in the Camcorder and Security Cam video effects' settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026.
   ///
   /// In en, this message translates to:
   /// **'Format'**
