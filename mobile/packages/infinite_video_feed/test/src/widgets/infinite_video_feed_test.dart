@@ -891,14 +891,18 @@ void main() {
       },
     );
 
-    testWidgets('server selection suspends disk prefetch', (tester) async {
+    testWidgets('server selection suspends disk prefetch only for candidates', (
+      tester,
+    ) async {
       DivineVideoPlayerController.resetIdCounterForTesting();
       final harness = _NativePlayerHarness(tester);
-      await harness.install();
-      final videos = List.generate(
-        4,
-        (i) => _makeVideo('v$i', videoUrl: 'https://example.com/v$i.mp4'),
-      );
+      await harness.install(playerIds: const [0]);
+      const externalUrl = 'https://example.com/external.mp4';
+      final videos = [
+        _makeVideo('current', videoUrl: raw),
+        _makeVideo('eligible', videoUrl: raw),
+        _makeVideo('external', videoUrl: externalUrl),
+      ];
 
       try {
         await tester.pumpWidget(
@@ -907,15 +911,17 @@ void main() {
               videos: videos,
               cache: cache,
               bunnyPlaybackSelector: (_) async => const {},
+              keepNextAlive: false,
               preloadGracePeriod: Duration.zero,
             ),
           ),
         );
         await tester.pumpAndSettle();
 
-        verifyNever(
-          () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
-        );
+        verifyNever(() => cache.cacheFileCancellable(any(), key: 'eligible'));
+        verify(
+          () => cache.cacheFileCancellable(externalUrl, key: 'external'),
+        ).called(1);
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
