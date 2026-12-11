@@ -255,6 +255,112 @@ void main() {
         },
       );
 
+      test('drops a next page asked for during a refresh once the refresh '
+          'lands', () async {
+        var loads = 0;
+        final refreshed = StreamController<SeriesDiscoveryPage>();
+        final stale = StreamController<SeriesDiscoveryPage>();
+        answerFirstPage(
+          () => loads++ == 0
+              ? Stream.value(_page([_series('a')], nextCursor: 'c1'))
+              : refreshed.stream,
+        );
+        answerPage(
+          'c1',
+          () => Stream.value(_page([_series('b')], nextCursor: 'c2')),
+        );
+        answerPage('c2', () => stale.stream);
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+        await cubit.loadMore();
+
+        final refreshing = cubit.load();
+        final paging = cubit.loadMore();
+        refreshed.add(_page([_series('fresh')], nextCursor: 'n1'));
+        await refreshed.close();
+        await refreshing;
+        stale.add(_page([_series('old')], nextCursor: 'c3'));
+        await stale.close();
+        await paging;
+
+        expect(_ids(cubit.state), ['fresh']);
+        expect(cubit.state.nextCursor, 'n1');
+        expect(cubit.state.isLoadingMore, isFalse);
+      });
+
+      test('a failed refresh lets go of the next page it replaced', () async {
+        var loads = 0;
+        final stale = StreamController<SeriesDiscoveryPage>();
+        answerFirstPage(
+          () => loads++ == 0
+              ? Stream.value(_page([_series('a')], nextCursor: 'c1'))
+              : Stream.error(Exception('offline')),
+        );
+        answerPage('c1', () => stale.stream);
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        final paging = cubit.loadMore();
+        await pumpEventQueue();
+        await cubit.load();
+        stale.add(_page([_series('b')], nextCursor: 'c2'));
+        await stale.close();
+        await paging;
+
+        expect(cubit.state.isLoadingMore, isFalse);
+        expect(_ids(cubit.state), ['a']);
+      });
+
+      test('a next page that fails after a refresh replaced it is '
+          'ignored', () async {
+        var loads = 0;
+        final stale = StreamController<SeriesDiscoveryPage>();
+        answerFirstPage(
+          () => Stream.value(
+            loads++ == 0
+                ? _page([_series('a')], nextCursor: 'c1')
+                : _page([_series('fresh')]),
+          ),
+        );
+        answerPage('c1', () => stale.stream);
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        final paging = cubit.loadMore();
+        await pumpEventQueue();
+        await cubit.load();
+        stale.addError(Exception('offline'));
+        await stale.close();
+        await paging;
+
+        expect(cubit.state.loadMoreFailed, isFalse);
+        expect(_ids(cubit.state), ['fresh']);
+      });
+
+      blocTest<SeriesDiscoveryCubit, SeriesDiscoveryState>(
+        'a refresh clears a failed next page',
+        setUp: () => answerFirstPage(
+          () => Stream.value(_page([_series('b')], nextCursor: 'n1')),
+        ),
+        seed: () => SeriesDiscoveryState(
+          status: SeriesDiscoveryStatus.success,
+          pages: [
+            [_series('a')],
+          ],
+          nextCursor: 'c1',
+          loadMoreFailed: true,
+        ),
+        build: buildCubit,
+        act: (cubit) => cubit.load(),
+        verify: (cubit) {
+          expect(cubit.state.loadMoreFailed, isFalse);
+          expect(cubit.state.nextCursor, 'n1');
+        },
+      );
+
       test('a page arriving after close is dropped', () async {
         final pages = StreamController<SeriesDiscoveryPage>();
         answerFirstPage(() => pages.stream);

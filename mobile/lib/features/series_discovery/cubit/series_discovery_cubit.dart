@@ -35,7 +35,7 @@ class SeriesDiscoveryCubit extends Cubit<SeriesDiscoveryState>
 
   /// Reads the first page again, keeping what is shown until it arrives.
   Future<void> load() async {
-    final generation = ++_generation;
+    var generation = ++_generation;
     if (state.pages.isEmpty) {
       emit(
         state.copyWith(
@@ -54,6 +54,9 @@ class SeriesDiscoveryCubit extends Cubit<SeriesDiscoveryState>
           continue;
         }
         arrived = true;
+        // A next page asked for since this load began followed the series
+        // this page replaces, so it is dropped when it arrives.
+        generation = ++_generation;
         final pages = [page.series];
         emit(
           state.copyWith(
@@ -73,6 +76,9 @@ class SeriesDiscoveryCubit extends Cubit<SeriesDiscoveryState>
       addError(error, stackTrace);
       if (!arrived && state.pages.isEmpty) {
         emit(state.copyWith(status: SeriesDiscoveryStatus.failure));
+      } else if (!arrived && state.isLoadingMore) {
+        // The next page asked for before this refresh was dropped with it.
+        emit(state.copyWith(isLoadingMore: false));
       }
     }
   }
