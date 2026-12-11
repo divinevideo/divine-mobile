@@ -4,6 +4,22 @@
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 
+/// Whether any pending verification could be restored for the active
+/// authentication identity, before the record is read.
+///
+/// False means [canRestorePendingEmailVerification] is false for every record,
+/// so a caller can skip loading one: on Android that load is a delete and five
+/// secure storage reads (#11991).
+bool mayRestorePendingEmailVerification({
+  required AuthState authState,
+  required bool isAnonymous,
+  required String? currentPublicKeyHex,
+}) =>
+    authState == AuthState.unauthenticated ||
+    (authState == AuthState.authenticated &&
+        isAnonymous &&
+        currentPublicKeyHex != null);
+
 /// Whether [pending] may be restored for the active authentication identity.
 bool canRestorePendingEmailVerification({
   required PendingVerification pending,

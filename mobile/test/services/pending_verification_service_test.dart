@@ -1221,6 +1221,43 @@ void main() {
       },
     );
 
+    test('removes retired invite-code data once per device', () async {
+      storedValues['pending_verification_invite_code'] = 'ABCD-EFGH';
+
+      await service.load();
+      await service.load();
+      await PendingVerificationService(
+        storage,
+        preferences,
+        storageQueue: PendingVerificationStorageQueue(),
+      ).load();
+
+      verify(
+        () => storage.delete(key: 'pending_verification_invite_code'),
+      ).called(1);
+    });
+
+    test('retries retired invite-code removal after it failed', () async {
+      storedValues['pending_verification_invite_code'] = 'ABCD-EFGH';
+      when(
+        () => storage.delete(key: 'pending_verification_invite_code'),
+      ).thenThrow(Exception('delete failed'));
+      await service.load();
+      expect(storedValues, contains('pending_verification_invite_code'));
+
+      when(
+        () => storage.delete(key: 'pending_verification_invite_code'),
+      ).thenAnswer((_) async {
+        storedValues.remove('pending_verification_invite_code');
+      });
+      await service.load();
+
+      expect(
+        storedValues,
+        isNot(contains('pending_verification_invite_code')),
+      );
+    });
+
     test('load continues when retired invite-code deletion fails', () async {
       storedValues
         ..['pending_verification_device_code'] = 'device123'

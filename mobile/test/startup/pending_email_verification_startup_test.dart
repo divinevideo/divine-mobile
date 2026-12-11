@@ -86,6 +86,36 @@ void main() {
       },
     );
 
+    test(
+      'registered identity skips loading pending verification',
+      () async {
+        final authService = createMockAuthService();
+        final pendingService = _MockPendingVerificationService();
+        when(() => authService.authState).thenReturn(AuthState.authenticated);
+        when(() => authService.isAuthenticated).thenReturn(true);
+        when(() => authService.isAnonymous).thenReturn(false);
+        when(
+          () => authService.currentPublicKeyHex,
+        ).thenReturn(testPubkeyFromSeed(1));
+        when(() => authService.hasExpiredOAuthSession).thenReturn(false);
+        when(pendingService.load).thenAnswer((_) async => null);
+
+        final container = ProviderContainer(
+          overrides: [
+            ...getStandardTestOverrides(mockAuthService: authService),
+            pendingVerificationServiceProvider.overrideWithValue(
+              pendingService,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await app.restorePendingEmailVerificationOnStartup(container);
+
+        verifyNever(pendingService.load);
+      },
+    );
+
     // The order seen on device: a frame runs between auth reporting
     // `authenticated` and the pending record being read, so the router
     // already reports the feed or Explore instead of Welcome.
