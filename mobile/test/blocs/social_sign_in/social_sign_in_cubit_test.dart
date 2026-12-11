@@ -1005,6 +1005,43 @@ void main() {
       });
 
       test(
+        'records a sign-in that did not authenticate as a failure',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          when(() => authService.isAuthenticated).thenReturn(false);
+          final cubit = SocialSignInCubit(
+            repository: repository,
+            authService: authService,
+            displayOrder: const [SocialProvider.apple],
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          );
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.apple);
+          await pumpEventQueue();
+
+          expect(sink.events, [
+            {
+              'name': 'auth_method_started',
+              'parameters': {'method': 'apple', 'flow': 'social'},
+            },
+            {
+              'name': 'auth_method_completed',
+              'parameters': {
+                'method': 'apple',
+                'flow': 'social',
+                'outcome': 'failure',
+                'failure_reason': 'failed',
+              },
+            },
+          ]);
+        },
+      );
+
+      test(
         'records verification_required before mailbox cancellation',
         () async {
           final sink = _RecordingAnalyticsSink();
