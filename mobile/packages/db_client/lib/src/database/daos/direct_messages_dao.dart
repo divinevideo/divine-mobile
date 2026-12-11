@@ -1105,6 +1105,34 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
     return result != null;
   }
 
+  /// The subject of [conversationId]'s newest message that carries one, for
+  /// [ownerPubkey], or null when no message does.
+  ///
+  /// NIP-17: the newest `subject` in a room is the room's name. Messages
+  /// arrive out of order, so the newest by `created_at` decides, not the one
+  /// stored last. Deleted messages and blank subjects do not count; a tie on
+  /// `created_at` goes to the larger id, so every device picks the same one.
+  Future<String?> newestSubject({
+    required String conversationId,
+    required String ownerPubkey,
+  }) async {
+    final query = selectOnly(directMessages)
+      ..where(
+        directMessages.conversationId.equals(conversationId) &
+            directMessages.ownerPubkey.equals(ownerPubkey) &
+            directMessages.isDeleted.equals(false) &
+            directMessages.subject.trim().equals('').not(),
+      )
+      ..addColumns([directMessages.subject])
+      ..orderBy([
+        OrderingTerm.desc(directMessages.createdAt),
+        OrderingTerm.desc(directMessages.id),
+      ])
+      ..limit(1);
+    final result = await query.getSingleOrNull();
+    return result?.read(directMessages.subject)?.trim();
+  }
+
   /// Ids of every message, deleted ones included, that
   /// [deleteConversationMessages] would remove from [conversationIds] for
   /// [ownerPubkey].

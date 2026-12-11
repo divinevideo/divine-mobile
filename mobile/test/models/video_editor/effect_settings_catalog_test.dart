@@ -335,12 +335,14 @@ void main() {
   });
 
   group('particles', () {
-    test("give the fireworks, the fog and the butterflies the particles' "
-        'size, speed and wind', () {
+    test('give the fireworks, the fog, the butterflies, the flames and the '
+        "shooting stars the particles' size, speed and wind", () {
       for (final type in [
         EditorEffectType.fireworks,
         EditorEffectType.fog,
         EditorEffectType.butterflies,
+        EditorEffectType.flames,
+        EditorEffectType.shootingStars,
       ]) {
         expect(
           effectSettingsOf(type),

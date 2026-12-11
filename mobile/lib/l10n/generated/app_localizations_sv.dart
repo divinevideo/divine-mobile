@@ -3312,6 +3312,23 @@ class AppLocalizationsSv extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Återställ till standard';
 
   @override
+  String get notificationSettingsDelivery => 'Leverans';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Direkt';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Varje avisering, i samma stund som något händer';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Sammanfattat';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Färre pling: vi samlar gillamarkeringar och återpubliceringar och håller tyst på natten';
+
+  @override
   String get notificationSettingsTypes => 'Aviseringstyper';
 
   @override
@@ -10207,6 +10224,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectButterflies => 'Fjärilar';
+
+  @override
+  String get videoEditorEffectFlames => 'Lågor';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Stjärnfall';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -17660,6 +17683,34 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Gruppmedlemmar';
+
+  @override
+  String get inboxRenameGroup => 'Byt namn på gruppen';
+
+  @override
+  String get inboxGroupNameLabel => 'Gruppnamn';
+
+  @override
+  String get inboxRenameGroupSave => 'Spara';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Det gick inte att byta namn på gruppen. Försök igen.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Du bytte namn på gruppen till ”$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender bytte namn på gruppen till ”$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Gruppen heter nu ”$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Lämna gruppen?';

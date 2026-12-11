@@ -3425,6 +3425,23 @@ class AppLocalizationsRo extends AppLocalizations {
       'Resetează la valorile implicite';
 
   @override
+  String get notificationSettingsDelivery => 'Livrare';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Imediat';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Fiecare notificare, chiar în momentul în care se întâmplă';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Rezumat';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Mai puține alerte: grupăm aprecierile și redistribuirile și tăcem noaptea';
+
+  @override
   String get notificationSettingsTypes => 'Tipuri de notificări';
 
   @override
@@ -10427,6 +10444,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectButterflies => 'Fluturi';
+
+  @override
+  String get videoEditorEffectFlames => 'Flăcări';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Stele căzătoare';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -17978,6 +18001,34 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Membrii grupului';
+
+  @override
+  String get inboxRenameGroup => 'Redenumește grupul';
+
+  @override
+  String get inboxGroupNameLabel => 'Numele grupului';
+
+  @override
+  String get inboxRenameGroupSave => 'Salvează';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Nu am putut redenumi grupul. Încearcă din nou.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Ai redenumit grupul „$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender a redenumit grupul „$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Grupul se numește acum „$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Părăsești grupul?';

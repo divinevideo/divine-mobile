@@ -1,5 +1,5 @@
-// ABOUTME: The "…" sheet of an open group conversation: Group members and
-// ABOUTME: Leave group, which asks for confirmation inside the same sheet.
+// ABOUTME: The "…" sheet of an open group conversation: Group members, Rename
+// ABOUTME: group, and Leave group, which asks for confirmation in the sheet.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +11,9 @@ enum GroupOptionsResult {
   /// Open the list of the group's members.
   members,
 
+  /// Open the screen that renames the group.
+  rename,
+
   /// Leave the group; the user has already confirmed.
   leaveConfirmed,
 }
@@ -20,7 +23,9 @@ enum GroupOptionsResult {
 /// Matches the Figma "Direct Messages, Multiuser, extended info" sheet (node
 /// 10183:133462), minus Mute and Remove. Mute has nothing to silence: direct
 /// messages get no push, and the toggle was withdrawn for that reason (#7379).
-/// Remove is Leave for a group, so one row covers both.
+/// Remove is Leave for a group, so one row covers both. Rename group is not in
+/// that design: any member can rename a group (NIP-17), and this is where the
+/// group's own actions live.
 ///
 /// Per-member actions are not here. A group has no single account for them
 /// to act on, so they live on each member's row in the member list.
@@ -62,6 +67,11 @@ class _GroupOptionsSheetState extends State<GroupOptionsSheet> {
             icon: DivineIconName.users,
             label: context.l10n.inboxGroupMembers,
             result: GroupOptionsResult.members,
+          ),
+          ConversationActionTile<GroupOptionsResult>(
+            icon: DivineIconName.pencilSimple,
+            label: context.l10n.inboxRenameGroup,
+            result: GroupOptionsResult.rename,
           ),
           // Does not close the sheet: the confirmation replaces the menu in
           // place, as Block does on a profile's sheet.
