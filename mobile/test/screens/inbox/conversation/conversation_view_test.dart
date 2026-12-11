@@ -185,6 +185,9 @@ class _FakeImagePicker extends ImagePicker {
 class _MockAuthService extends MockAuthService {
   _MockAuthService(this._pubkey) {
     when(() => authState).thenReturn(AuthState.authenticated);
+    when(
+      () => authenticationSource,
+    ).thenReturn(AuthenticationSource.importedKeys);
     when(() => authStateStream)
         .thenAnswer((_) => const Stream<AuthState>.empty());
   }
