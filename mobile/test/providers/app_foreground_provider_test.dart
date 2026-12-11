@@ -230,6 +230,36 @@ void main() {
       expect(active, equals([true, false, true]));
     });
 
+    // The notification shade, Control Center or a system alert makes an active
+    // app inactive without hiding it, so the read stays open until hidden.
+    testWidgets('stays open through inactive until the app is hidden', (
+      tester,
+    ) async {
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+      });
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final active = <bool>[];
+      final subscription = container
+          .read(dmTypingAppActiveStreamProvider)
+          .listen(active.add);
+      addTearDown(subscription.cancel);
+      await tester.pump();
+      expect(active, equals([true]));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(active, equals([true]));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(active, equals([true, false]));
+    });
+
     // Flutter applies the first lifecycle state it is told without the steps
     // before it, so a read can start while the app is already paused or
     // detached, with no hidden to have closed it.
