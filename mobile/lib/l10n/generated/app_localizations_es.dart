@@ -3355,6 +3355,23 @@ class AppLocalizationsEs extends AppLocalizations {
       'Restablecer a valores predeterminados';
 
   @override
+  String get notificationSettingsDelivery => 'Entrega';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Al instante';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Cada notificación, en el momento en que pasa';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Resumidas';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Menos avisos: juntamos los me gusta y reposts y no molestamos de noche';
+
+  @override
   String get notificationSettingsTypes => 'Tipos de notificación';
 
   @override

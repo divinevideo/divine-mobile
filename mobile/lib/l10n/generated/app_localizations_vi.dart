@@ -3281,6 +3281,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Đặt lại về mặc định';
 
   @override
+  String get notificationSettingsDelivery => 'Cách gửi';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Tức thì';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Mọi thông báo, ngay khi có chuyện xảy ra';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Tóm tắt';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Ít thông báo hơn: gom lượt thích và bài đăng lại, giữ yên lặng vào ban đêm';
+
+  @override
   String get notificationSettingsTypes => 'Loại thông báo';
 
   @override

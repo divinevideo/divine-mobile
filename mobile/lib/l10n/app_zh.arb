@@ -1564,6 +1564,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "重置为默认",
+  "notificationSettingsDelivery": "推送方式",
+  "notificationSettingsDeliveryInstant": "即时",
+  "notificationSettingsDeliveryInstantSubtitle": "每条通知都在发生的那一刻送达",
+  "notificationSettingsDeliverySummarized": "汇总",
+  "notificationSettingsDeliverySummarizedSubtitle": "减少打扰：合并点赞和转发，夜间保持安静",
   "notificationSettingsTypes": "通知类型",
   "notificationSettingsLikes": "点赞",
   "notificationSettingsLikesSubtitle": "当有人点赞你的视频时",

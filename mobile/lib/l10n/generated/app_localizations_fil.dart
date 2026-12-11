@@ -3324,6 +3324,23 @@ class AppLocalizationsFil extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'I-reset sa default';
 
   @override
+  String get notificationSettingsDelivery => 'Paghahatid';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Agad';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Bawat notification, sa mismong sandaling mangyari';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Buod';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Mas kaunting ping: pinagsasama namin ang mga like at repost at tahimik kami sa gabi';
+
+  @override
   String get notificationSettingsTypes => 'Mga Uri ng Notification';
 
   @override

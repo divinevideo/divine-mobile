@@ -1146,6 +1146,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Terug naar standaard",
+  "notificationSettingsDelivery": "Bezorging",
+  "notificationSettingsDeliveryInstant": "Direct",
+  "notificationSettingsDeliveryInstantSubtitle": "Elke melding, zodra het gebeurt",
+  "notificationSettingsDeliverySummarized": "Samengevat",
+  "notificationSettingsDeliverySummarizedSubtitle": "Minder pings: we bundelen likes en reposts en blijven 's nachts stil",
   "notificationSettingsTypes": "Soorten meldingen",
   "notificationSettingsLikes": "Likes",
   "notificationSettingsLikesSubtitle": "Wanneer iemand je video's liket",

@@ -2649,6 +2649,20 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Reset to defaults",
+  "notificationSettingsDelivery": "Delivery",
+  "@notificationSettingsDelivery": {
+    "description": "Section header above the choice between instant and summarized push notifications"
+  },
+  "notificationSettingsDeliveryInstant": "Instant",
+  "@notificationSettingsDeliveryInstant": {
+    "description": "Delivery option: every push notification is sent as soon as it happens"
+  },
+  "notificationSettingsDeliveryInstantSubtitle": "Every notification, the moment it happens",
+  "notificationSettingsDeliverySummarized": "Summarized",
+  "@notificationSettingsDeliverySummarized": {
+    "description": "Delivery option: fewer push notifications, likes and reposts bundled, quiet at night"
+  },
+  "notificationSettingsDeliverySummarizedSubtitle": "Fewer pings: we bundle likes and reposts and stay quiet at night",
   "notificationSettingsTypes": "Notification Types",
   "notificationSettingsLikes": "Likes",
   "notificationSettingsLikesSubtitle": "When someone likes your videos",

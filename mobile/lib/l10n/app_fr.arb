@@ -1146,6 +1146,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Réinitialiser par défaut",
+  "notificationSettingsDelivery": "Distribution",
+  "notificationSettingsDeliveryInstant": "Instantanée",
+  "notificationSettingsDeliveryInstantSubtitle": "Chaque notification, dès que ça se passe",
+  "notificationSettingsDeliverySummarized": "Résumée",
+  "notificationSettingsDeliverySummarizedSubtitle": "Moins d'alertes : on regroupe les j'aime et les reposts, et on reste discret la nuit",
   "notificationSettingsTypes": "Types de notifications",
   "notificationSettingsLikes": "J'aime",
   "notificationSettingsLikesSubtitle": "Quand quelqu'un aime tes vidéos",

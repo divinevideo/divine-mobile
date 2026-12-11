@@ -1564,6 +1564,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Đặt lại về mặc định",
+  "notificationSettingsDelivery": "Cách gửi",
+  "notificationSettingsDeliveryInstant": "Tức thì",
+  "notificationSettingsDeliveryInstantSubtitle": "Mọi thông báo, ngay khi có chuyện xảy ra",
+  "notificationSettingsDeliverySummarized": "Tóm tắt",
+  "notificationSettingsDeliverySummarizedSubtitle": "Ít thông báo hơn: gom lượt thích và bài đăng lại, giữ yên lặng vào ban đêm",
   "notificationSettingsTypes": "Loại thông báo",
   "notificationSettingsLikes": "Lượt thích",
   "notificationSettingsLikesSubtitle": "Khi có người thích video của bạn",

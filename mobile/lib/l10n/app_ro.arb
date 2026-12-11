@@ -1146,6 +1146,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Resetează la valorile implicite",
+  "notificationSettingsDelivery": "Livrare",
+  "notificationSettingsDeliveryInstant": "Imediat",
+  "notificationSettingsDeliveryInstantSubtitle": "Fiecare notificare, chiar în momentul în care se întâmplă",
+  "notificationSettingsDeliverySummarized": "Rezumat",
+  "notificationSettingsDeliverySummarizedSubtitle": "Mai puține alerte: grupăm aprecierile și redistribuirile și tăcem noaptea",
   "notificationSettingsTypes": "Tipuri de notificări",
   "notificationSettingsLikes": "Aprecieri",
   "notificationSettingsLikesSubtitle": "Când cineva âți apreciază videoclipurile",

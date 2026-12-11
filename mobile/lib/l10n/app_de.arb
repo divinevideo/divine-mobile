@@ -1146,6 +1146,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Auf Standard zurücksetzen",
+  "notificationSettingsDelivery": "Zustellung",
+  "notificationSettingsDeliveryInstant": "Sofort",
+  "notificationSettingsDeliveryInstantSubtitle": "Jede Benachrichtigung, sobald etwas passiert",
+  "notificationSettingsDeliverySummarized": "Zusammengefasst",
+  "notificationSettingsDeliverySummarizedSubtitle": "Weniger Pings: Wir bündeln Likes und Reposts und bleiben nachts still",
   "notificationSettingsTypes": "Benachrichtigungstypen",
   "notificationSettingsLikes": "Likes",
   "notificationSettingsLikesSubtitle": "Wenn jemand deine Videos likest",

@@ -1564,6 +1564,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "ڈیفالٹ پر ری سیٹ کریں",
+  "notificationSettingsDelivery": "ترسیل",
+  "notificationSettingsDeliveryInstant": "فوری",
+  "notificationSettingsDeliveryInstantSubtitle": "ہر اطلاع، جیسے ہی کچھ ہو",
+  "notificationSettingsDeliverySummarized": "خلاصہ",
+  "notificationSettingsDeliverySummarizedSubtitle": "کم اطلاعات: ہم پسندوں اور ریپوسٹس کو اکٹھا کرتے ہیں اور رات کو خاموش رہتے ہیں",
   "notificationSettingsTypes": "اطلاعات کی اقسام",
   "notificationSettingsLikes": "پسندیں",
   "notificationSettingsLikesSubtitle": "جب کوئی آپ کی ویڈیوز پسند کرے",

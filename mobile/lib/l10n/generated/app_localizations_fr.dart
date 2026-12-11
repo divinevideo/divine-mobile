@@ -3370,6 +3370,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Réinitialiser par défaut';
 
   @override
+  String get notificationSettingsDelivery => 'Distribution';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Instantanée';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Chaque notification, dès que ça se passe';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Résumée';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Moins d\'alertes : on regroupe les j\'aime et les reposts, et on reste discret la nuit';
+
+  @override
   String get notificationSettingsTypes => 'Types de notifications';
 
   @override

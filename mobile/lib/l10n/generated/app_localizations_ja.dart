@@ -3109,6 +3109,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notificationSettingsResetTooltip => '既定値にリセット';
 
   @override
+  String get notificationSettingsDelivery => '配信方法';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'すぐに届ける';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle => '通知をその瞬間にお届けします';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'まとめて届ける';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      '通知を控えめに：いいねとリポストをまとめ、夜間は静かにします';
+
+  @override
   String get notificationSettingsTypes => '通知の種類';
 
   @override

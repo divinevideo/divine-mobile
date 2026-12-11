@@ -3420,6 +3420,23 @@ class AppLocalizationsTe extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'డిఫాల్ట్‌లకు రీసెట్ చేయండి';
 
   @override
+  String get notificationSettingsDelivery => 'డెలివరీ';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'వెంటనే';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'ప్రతి నోటిఫికేషన్, జరిగిన క్షణంలోనే';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'సారాంశం';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'తక్కువ నోటిఫికేషన్‌లు: ఇష్టాలు, రీపోస్ట్‌లను కలిపి పంపుతాం, రాత్రి నిశ్శబ్దంగా ఉంటాం';
+
+  @override
   String get notificationSettingsTypes => 'నోటిఫికేషన్ రకాలు';
 
   @override

@@ -3116,6 +3116,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notificationSettingsResetTooltip => '重置为默认';
 
   @override
+  String get notificationSettingsDelivery => '推送方式';
+
+  @override
+  String get notificationSettingsDeliveryInstant => '即时';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle => '每条通知都在发生的那一刻送达';
+
+  @override
+  String get notificationSettingsDeliverySummarized => '汇总';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      '减少打扰：合并点赞和转发，夜间保持安静';
+
+  @override
   String get notificationSettingsTypes => '通知类型';
 
   @override

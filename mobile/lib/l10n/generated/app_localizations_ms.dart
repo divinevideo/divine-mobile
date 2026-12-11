@@ -3298,6 +3298,23 @@ class AppLocalizationsMs extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Tetapkan semula kepada lalai';
 
   @override
+  String get notificationSettingsDelivery => 'Penghantaran';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Serta-merta';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Setiap pemberitahuan, sebaik sahaja ia berlaku';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Ringkasan';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Kurang ping: kami himpunkan sukaan dan siaran semula, dan senyap pada waktu malam';
+
+  @override
   String get notificationSettingsTypes => 'Jenis Pemberitahuan';
 
   @override

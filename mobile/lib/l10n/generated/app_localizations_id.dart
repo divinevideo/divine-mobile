@@ -3241,6 +3241,23 @@ class AppLocalizationsId extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Reset ke bawaan';
 
   @override
+  String get notificationSettingsDelivery => 'Pengiriman';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Langsung';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Setiap notifikasi, saat itu juga';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Ringkas';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Lebih sedikit ping: kami gabungkan suka dan repost, dan diam di malam hari';
+
+  @override
   String get notificationSettingsTypes => 'Jenis Notifikasi';
 
   @override

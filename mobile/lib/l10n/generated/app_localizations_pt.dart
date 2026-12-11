@@ -3348,6 +3348,23 @@ class AppLocalizationsPt extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Redefinir para o padrão';
 
   @override
+  String get notificationSettingsDelivery => 'Entrega';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Na hora';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Cada notificação, no momento em que acontece';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Resumida';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Menos avisos: juntamos curtidas e reposts e ficamos em silêncio à noite';
+
+  @override
   String get notificationSettingsTypes => 'Tipos de notificação';
 
   @override

@@ -1146,6 +1146,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Zresetuj do domyślnych",
+  "notificationSettingsDelivery": "Dostarczanie",
+  "notificationSettingsDeliveryInstant": "Od razu",
+  "notificationSettingsDeliveryInstantSubtitle": "Każde powiadomienie w chwili, gdy coś się dzieje",
+  "notificationSettingsDeliverySummarized": "Podsumowanie",
+  "notificationSettingsDeliverySummarizedSubtitle": "Mniej powiadomień: łączymy polubienia i reposty, a w nocy jest cisza",
   "notificationSettingsTypes": "Typy powiadomień",
   "notificationSettingsLikes": "Polubienia",
   "notificationSettingsLikesSubtitle": "Gdy ktoś polubi twoje filmy",

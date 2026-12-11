@@ -1143,6 +1143,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "既定値にリセット",
+  "notificationSettingsDelivery": "配信方法",
+  "notificationSettingsDeliveryInstant": "すぐに届ける",
+  "notificationSettingsDeliveryInstantSubtitle": "通知をその瞬間にお届けします",
+  "notificationSettingsDeliverySummarized": "まとめて届ける",
+  "notificationSettingsDeliverySummarizedSubtitle": "通知を控えめに：いいねとリポストをまとめ、夜間は静かにします",
   "notificationSettingsTypes": "通知の種類",
   "notificationSettingsLikes": "いいね",
   "notificationSettingsLikesSubtitle": "誰かがあなたの動画にいいねした時",

@@ -3252,6 +3252,23 @@ class AppLocalizationsTr extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Varsayılanlara sıfırla';
 
   @override
+  String get notificationSettingsDelivery => 'Teslimat';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Anında';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Her bildirim, olduğu anda';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Özet';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Daha az bildirim: beğenileri ve yeniden paylaşımları bir araya toplar, geceleri sessiz kalırız';
+
+  @override
   String get notificationSettingsTypes => 'Bildirim Türleri';
 
   @override

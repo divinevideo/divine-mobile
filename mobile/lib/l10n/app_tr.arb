@@ -1143,6 +1143,11 @@
     "description": "Notification settings screen app bar title"
   },
   "notificationSettingsResetTooltip": "Varsayılanlara sıfırla",
+  "notificationSettingsDelivery": "Teslimat",
+  "notificationSettingsDeliveryInstant": "Anında",
+  "notificationSettingsDeliveryInstantSubtitle": "Her bildirim, olduğu anda",
+  "notificationSettingsDeliverySummarized": "Özet",
+  "notificationSettingsDeliverySummarizedSubtitle": "Daha az bildirim: beğenileri ve yeniden paylaşımları bir araya toplar, geceleri sessiz kalırız",
   "notificationSettingsTypes": "Bildirim Türleri",
   "notificationSettingsLikes": "Beğeniler",
   "notificationSettingsLikesSubtitle": "Biri videolarını beğendiğinde",
