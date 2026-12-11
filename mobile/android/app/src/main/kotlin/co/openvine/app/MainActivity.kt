@@ -37,6 +37,7 @@ import co.openvine.app.videoeffects.FisheyeVideoEffect
 import co.openvine.app.videoeffects.FlutedGlassVideoEffect
 import co.openvine.app.videoeffects.HandheldSwayVideoEffect
 import co.openvine.app.videoeffects.HandheldVideoEffect
+import co.openvine.app.videoeffects.HeartbeatVideoEffect
 import co.openvine.app.videoeffects.HeatHazeVideoEffect
 import co.openvine.app.videoeffects.IntroOutroVideoEffect
 import co.openvine.app.videoeffects.LaserVideoEffect
@@ -216,6 +217,7 @@ class MainActivity : FlutterFragmentActivity() {
         SpinBlurVideoEffect.register()
         SpeedLinesVideoEffect.register()
         BassHitVideoEffect.register()
+        HeartbeatVideoEffect.register()
         BlastVideoEffect.register()
         ComicVideoEffect.register()
         EightBitVideoEffect.register()

@@ -10228,6 +10228,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectSubwoofer => 'Subwoofer';
 
   @override
+  String get videoEditorEffectHeartbeat => 'Degupan Jantung';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override

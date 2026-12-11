@@ -10489,6 +10489,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectSubwoofer => 'సబ్‌వూఫర్';
 
   @override
+  String get videoEditorEffectHeartbeat => 'గుండె చప్పుడు';
+
+  @override
   String get videoEditorEffectPlasma => 'ప్లాస్మా';
 
   @override

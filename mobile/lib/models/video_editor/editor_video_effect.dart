@@ -10,6 +10,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
+import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -193,6 +194,12 @@ const Set<String> bassHitVideoEffectIds = {
   shockwaveVideoEffectId,
   subwooferVideoEffectId,
 };
+
+/// The id Divine's heartbeat is registered under with pro_video_editor, by
+/// the native `HeartbeatVideoEffect` on Android, iOS and macOS, which pump the
+/// picture the way the Dart `HeartbeatPulse` does. It hits as the bass hits
+/// do; see [EditorEffectType.hitTiming].
+const heartbeatVideoEffectId = 'divine.heartbeat';
 
 /// The ids Divine's blasts are registered under with pro_video_editor, one
 /// per style, all drawn by the native `BlastVideoEffect` on Android, iOS and
@@ -789,6 +796,12 @@ class EditorEffectType {
   /// springs back while the picture rattles, all the time or on the beat.
   static const subwoofer = EditorEffectType.custom(subwooferVideoEffectId);
 
+  /// Heartbeat: the picture pumps in a double pulse, a strong beat and a
+  /// weaker one, while a red vignette in the corners swells with each, all
+  /// the time or on the beat. The swell stays in the corners, so it does not
+  /// flash.
+  static const heartbeat = EditorEffectType.custom(heartbeatVideoEffectId);
+
   /// Plasma: a white-hot blast bursts in the middle of the picture and
   /// spreads as a glowing ring of liquid that bends the picture like water,
   /// on the beat or at a steady pace; see [flashStrikesOnOutput]. It flashes.
@@ -1037,6 +1050,7 @@ class EditorEffectType {
     speedLines,
     shockwave,
     subwoofer,
+    heartbeat,
     plasma,
     energyWave,
     smokeBurst,
@@ -1107,18 +1121,19 @@ class EditorEffectType {
 
   /// Whether this type can fire on the beat; see [canFireOnBeat]. Of the
   /// custom effects the zoom blur, the spin blur, the shockwave, the
-  /// subwoofer, the blasts, the time split, lightning and the police lights
-  /// have a hit, the stutter holds frames for a moment after each beat, the
-  /// tunnels take one step deeper on each beat, disco and laser change colour
-  /// and direction on each beat, shattered glass breaks anew on each beat,
-  /// a firework bursts on each beat, and the speed lines rush in together on
-  /// each beat; the others play all through their window.
+  /// subwoofer, the heartbeat, the blasts, the time split, lightning and the
+  /// police lights have a hit, the stutter holds frames for a moment after
+  /// each beat, the tunnels take one step deeper on each beat, disco and laser
+  /// change colour and direction on each beat, shattered glass breaks anew on
+  /// each beat, a firework bursts on each beat, and the speed lines rush in
+  /// together on each beat; the others play all through their window.
   bool get supportsOnBeat => builtIn != null
       ? canFireOnBeat(builtIn!)
       : customId == zoomBlurVideoEffectId ||
             customId == spinBlurVideoEffectId ||
             customId == shockwaveVideoEffectId ||
             customId == subwooferVideoEffectId ||
+            customId == heartbeatVideoEffectId ||
             blastVideoEffectIds.contains(customId) ||
             customId == timeSplitVideoEffectId ||
             customId == stutterVideoEffectId ||
@@ -1200,6 +1215,7 @@ class EditorEffectType {
       speedLinesVideoEffectId ||
       shockwaveVideoEffectId ||
       subwooferVideoEffectId ||
+      heartbeatVideoEffectId ||
       plasmaVideoEffectId ||
       energyWaveVideoEffectId ||
       smokeBurstVideoEffectId => EditorEffectCategory.motion,
@@ -1283,14 +1299,20 @@ class EditorEffectType {
 
   /// How a new effect of this type hits, for the effects whose hits can be
   /// timed: the bass hits last half a second and hit every half second, at
-  /// 120 beats a minute, as the built-in zoom pulse punches; the blasts take
-  /// 0.8 s to play out and hit again as one ends. `null` for any other type.
+  /// 120 beats a minute, as the built-in zoom pulse punches; the heartbeat
+  /// beats every 0.7 s, about 86 beats a minute, one lub-dub leading into the
+  /// next (see [HeartbeatPulse.beatSeconds]); the blasts take 0.8 s to play
+  /// out and hit again as one ends. `null` for any other type.
   HitTimingSettings? get hitTiming => switch (customId) {
     final id? when bassHitVideoEffectIds.contains(id) =>
       const HitTimingSettings(
         duration: Duration(milliseconds: 500),
         interval: Duration(milliseconds: 500),
       ),
+    heartbeatVideoEffectId => const HitTimingSettings(
+      duration: Duration(milliseconds: 700),
+      interval: Duration(milliseconds: 700),
+    ),
     final id? when blastVideoEffectIds.contains(id) => const HitTimingSettings(
       duration: Duration(milliseconds: 800),
       interval: Duration(milliseconds: 800),
@@ -1879,9 +1901,9 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// not, gets the times it strikes at instead, where [flashStrikesOnOutput]
 /// says, under [EditorVideoEffect.strikesParam], counted the same way, and
 /// lightning the shape of each bolt, under [EditorVideoEffect.boltsParam]. A
-/// bass hit gets the times it hits at under [EditorVideoEffect.strikesParam]
-/// too (see [_hitCandidates]), and it and a blast how long one hit lasts,
-/// under [HitTimingSettings.hitParam].
+/// bass hit and the heartbeat get the times they hit at under
+/// [EditorVideoEffect.strikesParam] too (see [_hitCandidates]), and they and
+/// a blast how long one hit lasts, under [HitTimingSettings.hitParam].
 ///
 /// An effect that fades in or out also gets its fades and how long its window
 /// lasts, all on the time its renderer counts in, under
@@ -2064,7 +2086,9 @@ Map<String, Object?>? _customVideoEffectRenderParams(
   Duration Function(Duration editorTime)? toPlayer,
 }) {
   final timing = _hitTimingOf(effect);
-  if (bassHitVideoEffectIds.contains(effect.id) && timing != null) {
+  if ((bassHitVideoEffectIds.contains(effect.id) ||
+          effect.id == heartbeatVideoEffectId) &&
+      timing != null) {
     final times = _hitCandidates(effect, timelineMap, beats, timing);
     if (times.isEmpty) return null;
     return {

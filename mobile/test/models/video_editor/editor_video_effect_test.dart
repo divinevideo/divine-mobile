@@ -833,6 +833,7 @@ void main() {
           for (final type in [
             EditorEffectType.shockwave,
             EditorEffectType.subwoofer,
+            EditorEffectType.heartbeat,
           ]) {
             expect(
               customVideoEffectRenderParams(
@@ -1073,6 +1074,46 @@ void main() {
           1500000,
         ]);
         expect(defaults?[HitTimingSettings.hitParam], 500000);
+      });
+
+      test('beats the heartbeat at the start of its window and then every '
+          '0.7 s by default, about 86 beats a minute, with its length for '
+          'the renderer', () {
+        CustomVideoEffect heartbeat(Map<String, Object> settings) =>
+            EditorVideoEffect.of(
+              id: 'heartbeat',
+              type: EditorEffectType.heartbeat,
+              intensity: 0.7,
+              startTime: ms(1000),
+              endTime: ms(3000),
+              settings: settings,
+            ).custom!;
+
+        final defaults = customVideoEffectRenderParams(
+          heartbeat(const {}),
+          plain,
+          const [],
+        );
+        final once = customVideoEffectRenderParams(
+          heartbeat(
+            const HitTimingSettings(
+              duration: Duration(milliseconds: 900),
+              interval: Duration(milliseconds: 700),
+              repeats: false,
+            ).toParams(),
+          ),
+          plain,
+          const [],
+        );
+
+        expect(defaults?[EditorVideoEffect.strikesParam], [
+          0,
+          700000,
+          1400000,
+        ]);
+        expect(defaults?[HitTimingSettings.hitParam], 700000);
+        expect(once?[EditorVideoEffect.strikesParam], [0]);
+        expect(once?[HitTimingSettings.hitParam], 900000);
       });
 
       test('strikes a blast that does not repeat once, at the start of its '
@@ -1691,7 +1732,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(107));
+      expect(custom, hasLength(108));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1706,15 +1747,16 @@ void main() {
     });
 
     test('only the zoom blur, the spin blur, the speed lines, the shockwave, '
-        'the subwoofer, the blasts, the time split, the stutter, the tunnels, '
-        'shattered glass, disco, laser, lightning, the police lights and the '
-        'fireworks of the custom effects '
+        'the subwoofer, the heartbeat, the blasts, the time split, the '
+        'stutter, the tunnels, shattered glass, disco, laser, lightning, the '
+        'police lights and the fireworks of the custom effects '
         'fire on the beat', () {
       for (final type in [
         EditorEffectType.zoomBlur,
         EditorEffectType.speedLines,
         EditorEffectType.shockwave,
         EditorEffectType.subwoofer,
+        EditorEffectType.heartbeat,
         EditorEffectType.plasma,
         EditorEffectType.energyWave,
         EditorEffectType.smokeBurst,
@@ -1833,6 +1875,12 @@ void main() {
       expect(EditorEffectType.subwoofer.isFlashing, isFalse);
     });
 
+    test('does not count the heartbeat as flashing: its red vignette swells '
+        'in the corners only', () {
+      expect(EditorEffectType.heartbeat.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(heartbeatVideoEffectId), isFalse);
+    });
+
     test('never counts as flashing', () {
       expect(EditorEffectType.echo.isFlashing, isFalse);
       expect(
@@ -1897,8 +1945,8 @@ void main() {
     });
 
     test('lists the handheld sway, the zoom blur, the spin blur, the speed '
-        'lines, the bass hits and the blasts under motion, after the shake '
-        'and the zoom pulse', () {
+        'lines, the bass hits, the heartbeat and the blasts under motion, '
+        'after the shake and the zoom pulse', () {
       expect(EditorEffectCategory.motion.types, [
         const EditorEffectType.builtIn(VideoEffectType.shake),
         const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
@@ -1908,6 +1956,7 @@ void main() {
         EditorEffectType.speedLines,
         EditorEffectType.shockwave,
         EditorEffectType.subwoofer,
+        EditorEffectType.heartbeat,
         EditorEffectType.plasma,
         EditorEffectType.energyWave,
         EditorEffectType.smokeBurst,

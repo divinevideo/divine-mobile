@@ -9995,6 +9995,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectSubwoofer => 'ሰብዉፈር';
 
   @override
+  String get videoEditorEffectHeartbeat => 'የልብ ምት';
+
+  @override
   String get videoEditorEffectPlasma => 'ፕላዝማ';
 
   @override

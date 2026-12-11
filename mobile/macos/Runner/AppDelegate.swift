@@ -42,6 +42,7 @@ class AppDelegate: FlutterAppDelegate {
     SpinBlurVideoEffect.register()
     SpeedLinesVideoEffect.register()
     BassHitVideoEffect.register()
+    HeartbeatVideoEffect.register()
     BlastVideoEffect.register()
     ComicVideoEffect.register()
     EightBitVideoEffect.register()

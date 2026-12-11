@@ -10447,6 +10447,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectSubwoofer => 'Subwoofer';
 
   @override
+  String get videoEditorEffectHeartbeat => 'Bătăi de inimă';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasmă';
 
   @override

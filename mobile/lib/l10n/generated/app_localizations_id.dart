@@ -10133,6 +10133,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectSubwoofer => 'Subwoofer';
 
   @override
+  String get videoEditorEffectHeartbeat => 'Detak Jantung';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override

@@ -10313,6 +10313,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectSubwoofer => 'Субуфер';
 
   @override
+  String get videoEditorEffectHeartbeat => 'Сърцебиене';
+
+  @override
   String get videoEditorEffectPlasma => 'Плазма';
 
   @override
