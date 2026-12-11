@@ -112,8 +112,13 @@ class PendingVerificationService {
   final bool _useSecurePublication;
 
   static const _committedSlotKey = 'pending_verification_committed_slot';
+  static const _retiredInviteRemovedKey =
+      'pending_verification_retired_invite_removed';
   // Device-wide verification survives account-container replacement.
-  static const List<String> deviceScopedPrefsKeys = [_committedSlotKey];
+  static const List<String> deviceScopedPrefsKeys = [
+    _committedSlotKey,
+    _retiredInviteRemovedKey,
+  ];
   static const _recordPrefix = 'pending_verification_record_';
   static const _legacyRecordKey = 'legacy';
 
@@ -422,9 +427,14 @@ class PendingVerificationService {
     }
   }
 
+  /// Nothing writes the retired invite code any more, so one successful
+  /// delete per device is enough. Each skipped delete saves a secure storage
+  /// call, which costs tens of milliseconds on Android (#11991).
   Future<void> _removeRetiredInvite() async {
+    if (_preferences.getBool(_retiredInviteRemovedKey) ?? false) return;
     try {
       await _storage.delete(key: _retiredInviteCodeKey);
+      await _preferences.setBool(_retiredInviteRemovedKey, true);
     } catch (e) {
       Log.warning(
         'Failed to remove retired pending-verification invite data: $e',

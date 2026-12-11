@@ -2958,6 +2958,27 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(overlap[1], 0.5, accuracy: 1e-9)
   }
 
+  func testAuroraDrawsWhatTheAndroidShaderDraws() {
+    let cases:
+      [(intensity: Double, seconds: Double, hue: Double, reach: Double, speed: Double)] = [
+        (0.7, 0.0, 0, 0.45, 1), (1.0, 4.2, 0, 0.45, 1), (0.85, 3.1, 140, 0.7, 2.5),
+        (1.0, 6.3, 300, 0.2, 0.5),
+      ]
+    for (intensity, seconds, hue, reach, speed) in cases {
+      let effect = AuroraVideoEffect(params: [
+        "intensity": intensity, "hue": hue, "reach": reach, "speed": speed,
+      ])
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.aurora(
+          px, py, intensity: intensity, seconds: seconds, hue: hue, reach: reach, speed: speed)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // Half-float textures round to about 0.0005; a change to a curtain's
+      // edge, colours or rays moves far more.
+      XCTAssertLessThan(difference.worst, 0.003, "intensity \(intensity), \(seconds) s")
+    }
+  }
+
   func testIntroOutroDrawsWhatTheAndroidShaderDraws() {
     let cases: [(Bool, Double, Double)] = [
       (false, 0.0, 0.3), (true, 0.45, 0.6), (true, 1.0, 1.15), (false, 0.8, 0.05),
@@ -4288,6 +4309,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       SpotlightVideoEffect(params: ["intensity": 0]),
       DiscoVideoEffect(params: ["intensity": 0]),
       LaserVideoEffect(params: ["intensity": 0]),
+      AuroraVideoEffect(params: ["intensity": 0]),
       LightningVideoEffect(params: [
         "intensity": 0, "strikesUs": [0],
         "bolts": [Double](repeating: 0.5, count: LightningStrikes.boltValues),
@@ -5387,6 +5409,68 @@ final class ShaderVideoEffectTests: XCTestCase {
     for k in 0..<3 {
       let light: Double = leftLight * left[k] + rightLight * right[k]
       out[k] = clamp(base[k] * (1 - 0.3 * intensity) + intensity * light * (0.4 + 0.8 * base[k]))
+    }
+    return out
+  }
+
+  /// One aurora curtain at `x` across, in shorter sides, and `d` down, as a
+  /// share of the height.
+  private func auroraCurtain(
+    x: Double, d: Double, t: Double, edge: Double, rise: Double, phase: Double
+  ) -> [Double] {
+    let wave1: Double = 0.5 * sin(1.3 * x + 0.21 * t + phase)
+    let wave2: Double = 0.32 * sin(3.1 * x - 0.33 * t + 2 * phase)
+    let wave3: Double = 0.18 * sin(7.7 * x + 0.57 * t + 3 * phase)
+    let wave: Double = wave1 + wave2 + wave3
+    let h: Double = edge * (1 + 0.3 * wave) - d
+    let below: Double = max(-h, 0) / (0.05 * edge)
+    let above: Double = max(h, 0) / rise
+    let warp: Double = 2.5 * sin(5.3 * x + 0.5 * t + phase)
+    let comb: Double = 0.5 + 0.5 * sin(37 * x + warp + 0.9 * t)
+    let fine: Double = 0.5 + 0.5 * sin(83 * x - 1.3 * t + 2 * phase)
+    let rays: Double = 0.35 + 0.45 * comb * comb + 0.2 * fine
+    let along: Double = 0.55 + 0.45 * sin(2.3 * x - 0.29 * t + 4 * phase)
+    let rim: Double = 0.7 + 0.6 * exp(-6 * above)
+    let greenGlow: Double = exp(-above) * rim
+    let violetRise: Double = smoothstep(0.3, 1.6, above)
+    let violetGlow: Double = 0.6 * violetRise * exp(-0.4 * above)
+    let cut: Double = exp(-below * below) * rays * along
+    let green: [Double] = [0.2, 1.0, 0.55]
+    let violet: [Double] = [0.7, 0.3, 1.0]
+    var color = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let glow: Double = green[k] * greenGlow + violet[k] * violetGlow
+      color[k] = glow * cut
+    }
+    return color
+  }
+
+  private func aurora(
+    _ px: Double, _ py: Double, intensity: Double, seconds: Double, hue: Double, reach: Double,
+    speed: Double
+  ) -> [Double] {
+    let x: Double = px / Double(min(width, height))
+    let d: Double = 1 - py / Double(height)
+    let t: Double = seconds * speed
+    let front: [Double] = auroraCurtain(
+      x: x, d: d, t: t, edge: reach, rise: 0.3 * reach, phase: 0)
+    let middle: [Double] = auroraCurtain(
+      x: 0.83 * x + 0.37, d: d, t: t, edge: 0.72 * reach, rise: 0.26 * reach, phase: 1.7)
+    let back: [Double] = auroraCurtain(
+      x: 1.21 * x - 0.61, d: d, t: t, edge: 0.5 * reach, rise: 0.22 * reach, phase: 3.9)
+    let haze: Double = 0.3 * exp(-2 * d / reach)
+    let sky: [Double] = [0.28, 0.16, 0.55]
+    var light = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let curtains: Double = front[k] + 0.75 * middle[k] + 0.55 * back[k]
+      light[k] = curtains + sky[k] * haze
+    }
+    let turned: [Double] = turnHue(light, degrees: hue)
+    let base: [Double] = tap(px, py)
+    var out = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let lit: Double = clamp(turned[k] * intensity)
+      out[k] = 1 - (1 - base[k]) * (1 - lit)
     }
     return out
   }

@@ -10167,6 +10167,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectPoliceLights => 'أضواء الشرطة';
 
   @override
+  String get videoEditorEffectAurora => 'الشفق القطبي';
+
+  @override
   String get videoEditorEffectSnow => 'ثلج';
 
   @override

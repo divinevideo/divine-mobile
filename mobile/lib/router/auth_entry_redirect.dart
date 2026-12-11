@@ -45,3 +45,10 @@ bool authenticatedRedirectsFromAuthEntry(
       path == WelcomeScreen.createAccountPath ||
       path == WelcomeScreen.loginOptionsPath;
 }
+
+/// Whether [path] matches a possible Welcome redirect destination: the home
+/// feed, or the Popular Explore tab selected by the empty-following check.
+/// This checks the destination, not how the user reached it.
+bool isAuthEntryRedirectLanding(String path) =>
+    path == RoutePaths.videoFeedForIndex(0) ||
+    path == RoutePaths.explorePopular;
