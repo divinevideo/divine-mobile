@@ -968,6 +968,18 @@ ShaderTile? shaderTileOf(
       ]),
     ],
   ),
+  auroraVideoEffectId => (
+    asset: 'shaders/aurora.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._turnOf(_degreesOf(type, EffectSettingKeys.hue)),
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.reach,
+        EffectSettingKeys.speed,
+      ]),
+    ],
+  ),
   snowVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 0.0, ..._particleDefaults(type)],
@@ -1737,6 +1749,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     lightningVideoEffectId => context.l10n.videoEditorEffectLightning,
     lensFlareVideoEffectId => context.l10n.videoEditorEffectLensFlare,
     policeLightsVideoEffectId => context.l10n.videoEditorEffectPoliceLights,
+    auroraVideoEffectId => context.l10n.videoEditorEffectAurora,
     snowVideoEffectId => context.l10n.videoEditorEffectSnow,
     confettiVideoEffectId => context.l10n.videoEditorEffectConfetti,
     heartsVideoEffectId => context.l10n.videoEditorEffectHearts,

@@ -9917,6 +9917,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectPoliceLights => 'የፖሊስ መብራቶች';
 
   @override
+  String get videoEditorEffectAurora => 'የዋልታ ብርሃን';
+
+  @override
   String get videoEditorEffectSnow => 'በረዶ';
 
   @override

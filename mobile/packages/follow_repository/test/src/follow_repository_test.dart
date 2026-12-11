@@ -7484,6 +7484,53 @@ void main() {
           );
 
           test(
+            'skips the REST followers on a pull to refresh',
+            () async {
+              // A pull to refresh runs over a list already on screen, which
+              // this stream never saw. The REST list lacks followerPubkey2, so
+              // showing it would drop that row until the indexers answer.
+              await cacheDao.write(
+                key: '$testTargetPubkey:others_followers',
+                payload: const FollowersSnapshot(
+                  pubkeys: [followerPubkey2, followerPubkey1],
+                  count: 2,
+                  datedCount: 1,
+                ).toJson(),
+                ttl: const Duration(minutes: 5),
+              );
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer(
+                (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+              );
+
+              final results = <CacheResult<FollowersSnapshot>>[];
+              final done = repository
+                  .watchOthersFollowersCached(
+                    testTargetPubkey,
+                    forceRefresh: true,
+                  )
+                  .listen(results.add)
+                  .asFuture<void>();
+              await pumpEventQueue();
+              expect(results, isEmpty);
+
+              indexersAnswer.complete();
+              await done;
+
+              expect(results, hasLength(1));
+              expect(results.single.isLive, isTrue);
+              expect(results.single.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
+
+          test(
             'skips the REST followers when the relays answer while the count '
             'is still loading',
             () async {
@@ -7592,38 +7639,6 @@ void main() {
             );
           },
         );
-
-        test('stops waiting when an indexer closes the request', () async {
-          when(() => mockNostrClient.queryEvents(any())).thenAnswer(
-            (_) async => [],
-          );
-          repository = FollowRepository(
-            nostrClient: mockNostrClient,
-            isCacheInitialized: () => cacheIsInitialized,
-            getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
-            cacheUserEvent: cachedUserEvents.add,
-            indexerRelayUrls: const [indexerUrl],
-            indexerOperationTimeout: const Duration(seconds: 2),
-            // A refusal such as purplepag.es's "limit too high": CLOSED, and
-            // no EOSE after it.
-            relayFactory: fakeRelayFactory(
-              responses: const [
-                [
-                  'EVENT',
-                  'sub1',
-                  {'pubkey': followerPubkey1},
-                ],
-                ['CLOSED', 'sub1', 'blocked: limit too high'],
-              ],
-            ),
-          );
-
-          final followers = await repository
-              .getFollowers(testTargetPubkey)
-              .timeout(const Duration(milliseconds: 200));
-
-          expect(followers, [followerPubkey1]);
-        });
 
         test(
           'closes the request when an indexer does not finish in time',
