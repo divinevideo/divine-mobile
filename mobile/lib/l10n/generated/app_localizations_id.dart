@@ -10055,6 +10055,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectPoliceLights => 'Lampu polisi';
 
   @override
+  String get videoEditorEffectAurora => 'Aurora';
+
+  @override
   String get videoEditorEffectSnow => 'Salju';
 
   @override

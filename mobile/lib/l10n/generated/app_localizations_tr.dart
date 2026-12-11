@@ -10065,6 +10065,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectPoliceLights => 'Polis ışıkları';
 
   @override
+  String get videoEditorEffectAurora => 'Kutup ışıkları';
+
+  @override
   String get videoEditorEffectSnow => 'Kar';
 
   @override

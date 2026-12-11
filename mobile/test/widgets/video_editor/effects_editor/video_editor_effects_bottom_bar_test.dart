@@ -864,6 +864,7 @@ void main() {
           l10n.videoEditorEffectLightning,
           l10n.videoEditorEffectLensFlare,
           l10n.videoEditorEffectPoliceLights,
+          l10n.videoEditorEffectAurora,
           l10n.videoEditorEffectShockwave,
           l10n.videoEditorEffectSubwoofer,
           l10n.videoEditorEffectPlasma,

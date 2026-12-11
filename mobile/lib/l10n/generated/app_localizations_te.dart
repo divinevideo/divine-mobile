@@ -10411,6 +10411,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectPoliceLights => 'పోలీస్ లైట్లు';
 
   @override
+  String get videoEditorEffectAurora => 'ధ్రువ కాంతి';
+
+  @override
   String get videoEditorEffectSnow => 'మంచు';
 
   @override
