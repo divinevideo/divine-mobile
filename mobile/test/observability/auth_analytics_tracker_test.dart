@@ -5,14 +5,17 @@ import 'package:unified_logger/unified_logger.dart';
 
 class _RecordingAnalyticsSink implements AnalyticsEventSink {
   final List<Map<String, Object>> events = [];
-  bool shouldThrow = false;
+  int failuresLeft = 0;
 
   @override
   Future<void> logEvent({
     required String name,
     required Map<String, Object> parameters,
   }) async {
-    if (shouldThrow) throw StateError('analytics unavailable');
+    if (failuresLeft > 0) {
+      failuresLeft--;
+      throw StateError('analytics unavailable');
+    }
     events.add({
       'name': name,
       'parameters': Map<String, Object>.from(parameters),
@@ -31,7 +34,7 @@ class _RecordingAnalyticsSink implements AnalyticsEventSink {
 }
 
 void main() {
-  group('AuthAnalyticsTracker', () {
+  group(AuthAnalyticsTracker, () {
     test('records started event with bounded method and flow', () async {
       final sink = _RecordingAnalyticsSink();
       final tracker = AuthAnalyticsTracker(
@@ -159,22 +162,31 @@ void main() {
       },
     );
 
-    test('swallows sink errors without throwing', () async {
-      final sink = _RecordingAnalyticsSink()..shouldThrow = true;
+    test('keeps sending after a delivery fails', () async {
+      final sink = _RecordingAnalyticsSink()..failuresLeft = 1;
       final tracker = AuthAnalyticsTracker(
         analytics: sink,
         collectionAllowed: () => true,
       );
 
-      expect(
-        () => tracker.recordStarted(
+      tracker
+        ..recordStarted(
           method: AuthAnalyticsMethod.email,
           flow: AuthAnalyticsFlow.signUp,
-        ),
-        returnsNormally,
-      );
+        )
+        ..recordStarted(
+          method: AuthAnalyticsMethod.google,
+          flow: AuthAnalyticsFlow.social,
+        );
       await pumpEventQueue();
-      expect(sink.events, isEmpty);
+
+      expect(sink.failuresLeft, isZero);
+      expect(sink.events, [
+        {
+          'name': 'auth_method_started',
+          'parameters': {'method': 'google', 'flow': 'social'},
+        },
+      ]);
     });
 
     test('names the error type when an event cannot be sent', () async {
@@ -199,20 +211,6 @@ void main() {
         'Auth analytics delivery failed (event=auth_method_started, error=StateError)',
       ]);
       expect(sink.events, isEmpty);
-    });
-
-    test('noop tracker does nothing', () async {
-      const tracker = AuthAnalyticsTracker.noop();
-      tracker.recordStarted(
-        method: AuthAnalyticsMethod.nostrAmber,
-        flow: AuthAnalyticsFlow.signIn,
-      );
-      tracker.recordCompleted(
-        method: AuthAnalyticsMethod.nostrAmber,
-        flow: AuthAnalyticsFlow.signIn,
-        outcome: AuthAnalyticsOutcome.success,
-      );
-      await pumpEventQueue();
     });
   });
 }
