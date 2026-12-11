@@ -10,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart' show DmConversation;
 import 'package:openvine/blocs/dm/conversation/conversation_participants_cubit.dart';
 import 'package:openvine/blocs/dm/rename_group/rename_group_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -427,6 +428,56 @@ void main() {
         await typeNewName(tester, participantPubkeys: const []);
 
         expect(onSave(tester), isNull);
+      });
+    });
+
+    // A link carries neither the name nor the members, so the page reads them
+    // from the conversation.
+    group('opened from a link', () {
+      final owner = testPubkeyFromSeed(1);
+      late _MockDmRepository dmRepository;
+      late _MockContentBlocklistRepository blocklist;
+
+      setUp(() {
+        dmRepository = _MockDmRepository();
+        blocklist = _MockContentBlocklistRepository();
+        when(() => blocklist.isBlocked(any())).thenReturn(false);
+        when(() => dmRepository.userPubkey).thenReturn(owner);
+        when(() => dmRepository.getConversation(_conversationId)).thenAnswer(
+          (_) async => DmConversation(
+            id: _conversationId,
+            participantPubkeys: [owner, _alice, _bob],
+            isGroup: true,
+            createdAt: 1700000000,
+            subject: 'Pier crew',
+          ),
+        );
+      });
+
+      testWidgets('fills the field with the group name', (tester) async {
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: const RenameGroupPage(
+              conversationId: _conversationId,
+              participantPubkeys: [],
+            ),
+            additionalOverrides: [
+              dmRepositoryProvider.overrideWithValue(dmRepository),
+              isDmRestrictedProvider.overrideWithValue(false),
+              contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(DivineCircularProgressIndicator), findsNothing);
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text,
+          equals('Pier crew'),
+        );
       });
     });
   });
