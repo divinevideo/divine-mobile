@@ -2513,8 +2513,9 @@ int introOutroDurationUs(
 /// The film burn spreads from its first spots at the window's start to its
 /// widest at its end.
 /// The window ends where the export stops at the latest, also in a preview
-/// that plays past it, so one over the whole video ends where it began and
-/// loops without a jump, and moves in the preview as in the export.
+/// that plays past it, so a sway or speed lines over the whole video end
+/// where they began and loop without a jump, and each of the three moves in
+/// the preview as in the export.
 int loopingEffectWindowUs(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
