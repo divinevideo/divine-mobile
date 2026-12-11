@@ -6,9 +6,11 @@
 # 2 - Setup iOS publishing:
 #   2.1 - https://docs.codemagic.io/yaml-quick-start/building-a-flutter-app/#:~:text=Creating%20the%20App%20Store%20Connect%20API%20key
 #   2.2 - Every iOS app-extension target and the Watch app need their own App
-#         Store provisioning profile in Codemagic Code signing identities. Add
-#         each bundle ID to IOS_EXTENSION_BUNDLE_IDS together with its profile;
-#         the signing check fails while a shipping target is missing.
+#         Store provisioning profile. Add each bundle ID to
+#         IOS_EXTENSION_BUNDLE_IDS; `setup_ios_app_store_signing.sh` fetches or
+#         creates active profiles via the App Store Connect API using
+#         CERTIFICATE_PRIVATE_KEY from "macos_signing_credentials", and the
+#         signing check fails while a shipping target is missing.
 # 3 - Setup Android publishing:
 #   3.1 - Code signing: https://docs.codemagic.io/yaml-quick-start/building-a-flutter-app/#:~:text=Generating%20a%20keystore
 #   3.2 - Connect to Google Play: https://docs.codemagic.io/yaml-publishing/google-play/
@@ -63,9 +65,12 @@
 #   - Public GitHub publishing retains github_credentials; candidate-tag credentials never enter a native build.
 # 13 - Create app-level environment variable group "macos_signing_credentials" with:
 #   - CERTIFICATE_PRIVATE_KEY (mark as secure) — persistent 2048-bit RSA private key in PEM format
-#     matching the team's Mac App Distribution and Mac Installer Distribution certificates.
-#   - Imported only by `macos-build` and `macos-scheduled-build`. Create this group in Codemagic UI before merging a YAML
-#     change that references it, or Codemagic rejects every workflow in this file.
+#     matching the team's unified Apple Distribution and Mac Installer Distribution certificates.
+#   - Imported by `macos-build`, `macos-scheduled-build`, `ios-build`, `ios-scheduled-build`, and
+#     `ios-patch` so Apple App Store certificates and provisioning profiles are fetched/renewed
+#     automatically via the App Store Connect API instead of static Codemagic UI uploads.
+#     Create this group in Codemagic UI before merging a YAML change that references it, or
+#     Codemagic rejects every workflow in this file.
 #
 # Public people-list discovery exclusions come from the GitHub repository
 # variable DIVINE_PUBLIC_PEOPLE_LIST_EXCLUDED_D_TAGS (JSON array). Native store
@@ -86,9 +91,14 @@ definitions:
     emails: &emails
       - TODO
   scripts:
-    - &setup_code_signing_xcode
-      name: Set up code signing settings on Xcode project
-      script: xcode-project use-profiles
+    - &setup_ios_app_store_signing
+      name: Set up iOS App Store code signing
+      script: |
+        if [ -f scripts/setup_ios_app_store_signing.sh ]; then
+          bash scripts/setup_ios_app_store_signing.sh
+        else
+          bash build/shorebird/setup_ios_app_store_signing.sh
+        fi
     - &check_ios_extension_signing_contract
       name: Check iOS extension signing contract
       script: ./scripts/check_ios_extension_signing_contract.sh
@@ -404,6 +414,9 @@ definitions:
         fi
         . build/shorebird/patch_source.env
         cp scripts/shorebird_patch_source.rb build/shorebird/shorebird_patch_source.rb
+        if [ -f scripts/setup_ios_app_store_signing.sh ]; then
+          cp scripts/setup_ios_app_store_signing.sh build/shorebird/setup_ios_app_store_signing.sh
+        fi
         ruby build/shorebird/shorebird_patch_source.rb \
           --baseline "$SHOREBIRD_PATCH_BASELINE_COMMIT" \
           --platform "$SHOREBIRD_PLATFORM" \
@@ -1094,6 +1107,7 @@ workflows:
         - proofmode_credentials
         - github_credentials
         - shorebird_credentials
+        - macos_signing_credentials
         - store_release_credentials
       vars:
         # Must match `flutter:` above. Shorebird ships its own Flutter, so the
@@ -1112,9 +1126,6 @@ workflows:
         # value. scripts/check_ios_analytics_product.sh proves it reached the
         # build product.
         FIREBASE_ANALYTICS_WITHOUT_ADID: "true"
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: co.openvine.app
     cache:
       cache_paths:
         - $HOME/Library/Caches/CocoaPods
@@ -1133,7 +1144,7 @@ workflows:
       - *preflight_shorebird_ios_release
       - name: Prepare TestFlight notes
         script: python3 scripts/prepare_testflight_notes.py
-      - *setup_code_signing_xcode
+      - *setup_ios_app_store_signing
       - *clean_ios_workspace_state
       - *enable_spm
       - *prepare_ios_spm_packages
@@ -1418,6 +1429,7 @@ workflows:
         - proofmode_credentials
         - github_credentials
         - shorebird_credentials
+        - macos_signing_credentials
       vars:
         # Must match `flutter:` above. Provenance verification compares this
         # against the Flutter version recorded for the target release.
@@ -1430,9 +1442,6 @@ workflows:
           co.openvine.app.watchkitapp
         # Same analytics product as ios-build (#7303); see the comment there.
         FIREBASE_ANALYTICS_WITHOUT_ADID: "true"
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: co.openvine.app
     cache:
       cache_paths:
         - $HOME/Library/Caches/CocoaPods
@@ -1453,7 +1462,7 @@ workflows:
       - *check_ios_extension_signing_contract
       - *write_shorebird_public_key
       - *write_shorebird_private_key
-      - *setup_code_signing_xcode
+      - *setup_ios_app_store_signing
       - *clean_ios_workspace_state
       - *enable_spm
       - *prepare_ios_spm_packages
