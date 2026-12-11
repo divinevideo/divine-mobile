@@ -9,14 +9,19 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 /// inferring failure reason from a post-failure relay-list snapshot.
 ///
 /// See also:
-/// - [PublishSuccess] — the event was accepted and broadcast.
+/// - [PublishSuccess] — at least one relay's socket took the frame.
 /// - [PublishNoRelays] — no relays were connected even after retry.
 /// - [PublishFailed] — the relay pool was reachable but the send returned null.
 sealed class PublishResult {
   const PublishResult();
 }
 
-/// The event was accepted and broadcast to at least one relay.
+/// At least one relay's socket took the event's frame.
+///
+/// That is not acceptance: a relay can still answer `OK false`, or the frame
+/// can go out on a connection that has already closed, and either way no
+/// relay stores it (#11524). Use `NostrClient.publishEventAwaitOk` when the
+/// caller needs to know a relay accepted the event.
 final class PublishSuccess extends PublishResult {
   /// Creates a successful publish result wrapping the sent [event].
   const PublishSuccess({required this.event});
