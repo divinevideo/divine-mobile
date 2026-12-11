@@ -273,8 +273,16 @@ class FileCleanupService {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
     Set<String> referencedGhostFrameFilenames = const {},
-  }) async {
-    final candidates = <String>[];
+  }) => _deleteUnreferenced(
+    _unclaimedGhostFramePaths(ghostFramePaths, referencedGhostFrameFilenames),
+    draftsDao: draftsDao,
+    clipsDao: clipsDao,
+  );
+
+  static Iterable<String> _unclaimedGhostFramePaths(
+    Iterable<String?> ghostFramePaths,
+    Set<String> referencedGhostFrameFilenames,
+  ) sync* {
     for (final path in ghostFramePaths) {
       if (path == null || path.isEmpty) continue;
       if (referencedGhostFrameFilenames.contains(p.basename(path))) {
@@ -286,13 +294,8 @@ class FileCleanupService {
         );
         continue;
       }
-      candidates.add(path);
+      yield path;
     }
-    await _deleteUnreferenced(
-      candidates,
-      draftsDao: draftsDao,
-      clipsDao: clipsDao,
-    );
   }
 
   /// Deletes files for a RecordingClip if not referenced.
@@ -330,18 +333,16 @@ class FileCleanupService {
     required ClipsDao clipsDao,
     Set<String> referencedGhostFrameFilenames = const {},
   }) async {
-    final indexedPaths = clips.expand(_recordingClipFilePaths).toList();
-
     await deleteFilesIfUnreferenced(
-      indexedPaths,
+      [
+        ...clips.expand(_recordingClipFilePaths),
+        ..._unclaimedGhostFramePaths(
+          clips.map((clip) => clip.ghostFramePath),
+          referencedGhostFrameFilenames,
+        ),
+      ],
       draftsDao: draftsDao,
       clipsDao: clipsDao,
-    );
-    await deleteGhostFrameFiles(
-      clips.map((clip) => clip.ghostFramePath),
-      draftsDao: draftsDao,
-      clipsDao: clipsDao,
-      referencedGhostFrameFilenames: referencedGhostFrameFilenames,
     );
   }
 

@@ -845,12 +845,23 @@ void main() {
         test('deletes the files of every expired clip with one reference '
             'check, keeping a recording a library clip still plays', () async {
           final shared = writeMedia('VID_shared.mp4');
+          final orphanGhost = writeMedia('ghost_expired.jpg');
+          final sharedGhost = writeMedia('ghost_shared.jpg');
           final expired = [
-            recording('expired_1', video: writeMedia('VID_expired_1.mp4')),
-            recording('expired_2', video: writeMedia('VID_expired_2.mp4')),
+            recording(
+              'expired_1',
+              video: writeMedia('VID_expired_1.mp4'),
+            ).copyWith(ghostFramePath: orphanGhost.path),
+            recording(
+              'expired_2',
+              video: writeMedia('VID_expired_2.mp4'),
+            ).copyWith(ghostFramePath: sharedGhost.path),
             recording('expired_3', video: shared),
           ];
-          final kept = recording('kept', video: shared);
+          final kept = recording(
+            'kept',
+            video: shared,
+          ).copyWith(ghostFramePath: sharedGhost.path);
           for (final clip in [...expired, kept]) {
             await service.saveClip(clip);
           }
@@ -866,6 +877,8 @@ void main() {
             expect(File(clip.thumbnailPath!).existsSync(), isFalse);
           }
           expect(File(expired.last.thumbnailPath!).existsSync(), isFalse);
+          expect(orphanGhost.existsSync(), isFalse);
+          expect(sharedGhost.existsSync(), isTrue);
           expect(
             shared.existsSync(),
             isTrue,
