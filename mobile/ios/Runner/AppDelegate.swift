@@ -54,6 +54,7 @@ extension FlutterError: @retroactive Error {}
     SpinBlurVideoEffect.register()
     SpeedLinesVideoEffect.register()
     BassHitVideoEffect.register()
+    HeartbeatVideoEffect.register()
     BlastVideoEffect.register()
     ComicVideoEffect.register()
     EightBitVideoEffect.register()

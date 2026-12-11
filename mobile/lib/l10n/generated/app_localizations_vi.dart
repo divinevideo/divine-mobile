@@ -10206,6 +10206,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectSubwoofer => 'Loa siêu trầm';
 
   @override
+  String get videoEditorEffectHeartbeat => 'Nhịp tim';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override

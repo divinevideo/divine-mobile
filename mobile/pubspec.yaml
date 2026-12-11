@@ -619,6 +619,7 @@ flutter:
     - shaders/focus_peaking.frag
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
+    - shaders/heartbeat.frag
     - shaders/heat_haze.frag
     - shaders/intro_outro.frag
     - shaders/laser.frag

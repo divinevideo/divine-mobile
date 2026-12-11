@@ -13,6 +13,7 @@ import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
+import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
@@ -867,6 +868,7 @@ void main() {
           l10n.videoEditorEffectAurora,
           l10n.videoEditorEffectShockwave,
           l10n.videoEditorEffectSubwoofer,
+          l10n.videoEditorEffectHeartbeat,
           l10n.videoEditorEffectPlasma,
           l10n.videoEditorEffectEnergyWave,
           l10n.videoEditorEffectSmokeBurst,
@@ -1122,6 +1124,21 @@ void main() {
         0.0,
         1.0,
       ]);
+      // The heartbeat at full strength on its lub, at the default punch: the
+      // picture pumped almost all the way in and the vignette swollen.
+      expect(
+        shaderTileOf(EditorEffectType.heartbeat)!.asset,
+        'shaders/heartbeat.frag',
+      );
+      expect(shaderTileOf(EditorEffectType.heartbeat)!.values, [
+        1.0,
+        HeartbeatPulse.pumpAt(HeartbeatPulse.tileSeconds),
+        HeartbeatPulse.swellAt(HeartbeatPulse.tileSeconds),
+      ]);
+      expect(
+        heartbeatTileValues(EditorEffectType.heartbeat)[1],
+        closeTo(0.99, 0.01),
+      );
       // One shader draws every blast, told apart by its third value.
       final blasts = [
         EditorEffectType.plasma,
