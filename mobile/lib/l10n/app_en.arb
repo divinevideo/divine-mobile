@@ -8226,6 +8226,10 @@
   "@videoEditorEffectXRay": {
     "description": "Name of a video effect: the picture looks like an X-ray image, its dark and bright parts swapped into blue-white on black."
   },
+  "videoEditorEffectHologram": "Hologram",
+  "@videoEditorEffectHologram": {
+    "description": "Name of a video effect: the picture looks like a sci-fi hologram, a translucent cyan-blue projection with scanlines, glowing outlines, a band rolling through and an occasional flicker."
+  },
   "videoEditorEffectTealOrange": "Teal & Orange",
   "@videoEditorEffectTealOrange": {
     "description": "Name of a colour-graded look in the video effects picker: the blockbuster film grade, with teal (blue-green) shadows and greens, and warm orange skin and highlights. Keep the colour names short; \"& \" may become your language's \"and\"."

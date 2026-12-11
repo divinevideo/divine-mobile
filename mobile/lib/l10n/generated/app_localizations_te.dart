@@ -10638,6 +10638,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectXRay => 'ఎక్స్-రే';
 
   @override
+  String get videoEditorEffectHologram => 'హోలోగ్రామ్';
+
+  @override
   String get videoEditorEffectTealOrange => 'టీల్ & ఆరెంజ్';
 
   @override

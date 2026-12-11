@@ -10281,6 +10281,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectXRay => 'Sinar-X';
 
   @override
+  String get videoEditorEffectHologram => 'Hologram';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Oranye';
 
   @override

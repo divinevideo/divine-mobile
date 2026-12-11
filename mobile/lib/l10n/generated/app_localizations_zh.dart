@@ -9792,6 +9792,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectXRay => 'X 光';
 
   @override
+  String get videoEditorEffectHologram => '全息投影';
+
+  @override
   String get videoEditorEffectTealOrange => '青橙';
 
   @override

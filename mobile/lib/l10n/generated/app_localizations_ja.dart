@@ -9889,6 +9889,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectXRay => 'X線';
 
   @override
+  String get videoEditorEffectHologram => 'ホログラム';
+
+  @override
   String get videoEditorEffectTealOrange => 'ティール＆オレンジ';
 
   @override
