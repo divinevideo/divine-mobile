@@ -18342,7 +18342,7 @@ abstract class AppLocalizations {
   /// **'Format'**
   String get videoEditorEffectSettingDateFormat;
 
-  /// Label of a time wheel in the Security Cam video effect's settings: the time of day the camera's clock shows when the video starts, in hours and minutes.
+  /// Label of a time wheel in the Security Cam video effect's settings: the time of day the camera's clock shows when the effect starts, in hours and minutes.
   ///
   /// In en, this message translates to:
   /// **'Time'**

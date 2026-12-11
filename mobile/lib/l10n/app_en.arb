@@ -8877,7 +8877,7 @@
   },
   "videoEditorEffectSettingTime": "Time",
   "@videoEditorEffectSettingTime": {
-    "description": "Label of a time wheel in the Security Cam video effect's settings: the time of day the camera's clock shows when the video starts, in hours and minutes."
+    "description": "Label of a time wheel in the Security Cam video effect's settings: the time of day the camera's clock shows when the effect starts, in hours and minutes."
   },
   "videoEditorEffectSettingLightShade": "Light shade",
   "@videoEditorEffectSettingLightShade": {
