@@ -347,6 +347,38 @@ void main() {
         });
       }
 
+      test('a status change cut short by an account switch is dropped without '
+          'an error', () async {
+        SharedPreferences.setMockInitialValues({});
+        final port = AccountPreferenceStore(
+          await SharedPreferences.getInstance(),
+        );
+        final account = FakeAccountState(_account);
+        await port.bind(account);
+        final store = _MemoryPushStore()..markDirtyGate = Completer<void>();
+        final service = NotificationPreferencesService(
+          store: store,
+          currentPubkey: () => _account,
+          accountPreferences: port,
+          isProtectedMinor: () => true,
+          publishPreferences: (_, _) async => true,
+        );
+        addTearDown(() async {
+          service.dispose();
+          port.dispose();
+          await account.close();
+        });
+
+        final change = service.protectedMinorStatusChanged();
+        await store.markDirtyEntered.future;
+        final next = FakeAccountState(_account);
+        addTearDown(next.close);
+        await port.bind(next);
+        store.markDirtyGate!.complete();
+
+        await expectLater(change, completes);
+      });
+
       test('a summarized choice reaches the push service', () async {
         SharedPreferences.setMockInitialValues({});
         final port = AccountPreferenceStore(
