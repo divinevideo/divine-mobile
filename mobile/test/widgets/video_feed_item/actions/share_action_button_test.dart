@@ -785,6 +785,51 @@ void main() {
           expect(find.byType(InstagramStoryShareView), findsNothing);
           expect(find.byType(ShareActionButton), findsOneWidget);
         });
+
+        testWidgets('two taps during profile lookup start one share', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final lookup = Completer<UserProfile?>();
+          final render = Completer<WatermarkDownloadResult>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).thenAnswer((_) => render.future);
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer((_) => lookup.future);
+          final action = find.text(l10n.shareSheetInstagramStories);
+          await tester.tap(action);
+          await tester.tap(action);
+          expect(action, findsOneWidget);
+
+          lookup.complete(null);
+          await tester.pump();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(
+            find.byType(InstagramStoryShareView, skipOffstage: false),
+            findsOneWidget,
+          );
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).called(1);
+          render.complete(const WatermarkDownloadFailure('stopped'));
+          await tester.pumpAndSettle();
+        });
       });
 
       testWidgets('copy action responds when tapping the icon-label gap', (

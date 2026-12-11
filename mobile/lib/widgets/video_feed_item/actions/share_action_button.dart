@@ -159,6 +159,7 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
   bool _crosspostRowExposed = false;
   late final String? _owner;
   bool _findingPeople = false;
+  bool _openingInstagramShare = false;
 
   @override
   void initState() {
@@ -540,7 +541,12 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
   Future<void> _handleShareToInstagramStories() async {
     final watermarkText = await _resolveWatermarkText();
 
-    if (!mounted) return;
+    if (!mounted ||
+        _openingInstagramShare ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    _openingInstagramShare = true;
     await presentAfterSheetDismiss<void>(context, (hostContext) {
       return showInstagramStoryShareSheet(
         context: hostContext,
