@@ -435,6 +435,28 @@ void main() {
           throwsArgumentError,
         );
       });
+
+      // A thumbs-up with a skin tone is two code points but one character,
+      // so a name of them at the limit only fits counted by grapheme.
+      test('counts grapheme clusters, not code points', () async {
+        final thumbsName = '👍🏽' * maxDmGroupSubjectLength;
+        expect(thumbsName.runes.length, greaterThan(maxDmGroupSubjectLength));
+
+        final results = await repository.renameGroup(
+          recipientPubkeys: [_alice, _bob],
+          subject: thumbsName,
+        );
+
+        expect(results.every((result) => result.success), isTrue);
+        expect(await roomName(), equals(thumbsName));
+        await expectLater(
+          () => repository.renameGroup(
+            recipientPubkeys: [_alice, _bob],
+            subject: '👍🏽' * (maxDmGroupSubjectLength + 1),
+          ),
+          throwsArgumentError,
+        );
+      });
     });
 
     // A rename whose first try reached no member is stored by the retry that
