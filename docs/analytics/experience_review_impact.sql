@@ -9,8 +9,9 @@
 -- Or via helper script:
 --   bash scripts/analytics/run_experience_review_impact.sh
 
--- Allow the daily GA4 export its three-day late-arrival window.
-DECLARE end_date DATE DEFAULT DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 4 DAY);
+-- Leave the daily GA4 export its three-day late-arrival window, plus a day
+-- because the property's calendar runs behind UTC.
+DECLARE end_date DATE DEFAULT DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 5 DAY);
 DECLARE start_date DATE DEFAULT DATE_SUB(end_date, INTERVAL 27 DAY);
 
 -- BEGIN GA4 SOURCE

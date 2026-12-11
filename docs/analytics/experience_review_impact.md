@@ -33,7 +33,7 @@ bq query --project_id=openvine-co --use_legacy_sql=false --max_rows=10000 < docs
 
 ## Reading it carefully
 
-The report uses complete daily export tables and ends four UTC dates before today to allow for late arrivals. Day 0 and return days follow the calendar dates of the GA4 export.
+The report uses complete daily export tables and ends five UTC dates before today. GA4 can still add late events to a day's table for three days after that day ends, and the property's calendar runs behind UTC. Day 0 and return days follow the calendar dates of the GA4 export.
 
 - **Wait for store rollout + cohort maturity**: Compare versions once the new
   store release accounts for >50% of new installs and has at least 7 full days
