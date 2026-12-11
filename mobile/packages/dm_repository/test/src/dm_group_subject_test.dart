@@ -171,6 +171,7 @@ void main() {
       required String author,
       String content = 'a room message',
       String? subject,
+      String? replyToId,
       int createdAt = _sentAt,
     }) => Event(
       author,
@@ -179,6 +180,7 @@ void main() {
         for (final pubkey in [_owner, _alice, _bob])
           if (pubkey != author) ['p', pubkey],
         if (subject != null) ['subject', subject],
+        if (replyToId != null) ['e', replyToId],
       ],
       content,
       createdAt: createdAt,
@@ -285,6 +287,26 @@ void main() {
         final row = await repository.getConversation(_roomId);
 
         expect(row?.lastMessageSubject, equals('Pier crew'));
+      });
+
+      test('keeps the newest reply’s subject in the inbox metadata', () async {
+        final original = roomMessage(author: _alice);
+        await deliver(original, authorSecret: _aliceSecret);
+        await deliver(
+          roomMessage(
+            author: _bob,
+            subject: 'Pier crew',
+            replyToId: original.id,
+            createdAt: _sentAt + 30,
+          ),
+          authorSecret: _bobSecret,
+        );
+
+        final row = await repository.getConversation(_roomId);
+
+        expect(row?.subject, equals('Pier crew'));
+        expect(row?.lastMessageSubject, equals('Pier crew'));
+        expect(row?.lastMessageIsVideoShare, isFalse);
       });
 
       // The row is still named, but its last message renamed nothing.

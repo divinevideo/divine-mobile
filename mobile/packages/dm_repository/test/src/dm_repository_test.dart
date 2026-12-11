@@ -15442,7 +15442,7 @@ void main() {
 
     void stubPlainPreview() {
       when(
-        () => mockConversationsDao.latestPreviewTags(
+        () => mockConversationsDao.latestPreviewMetadata(
           any(),
           ownerPubkey: any(named: 'ownerPubkey'),
         ),

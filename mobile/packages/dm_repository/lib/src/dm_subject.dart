@@ -24,6 +24,11 @@ String? dmSubjectOfTags(Iterable<List<String>> tags) {
   for (final tag in tags) {
     if (tag.length >= 2 && tag[0] == 'subject') subject = tag[1];
   }
+  return normalizedDmSubject(subject);
+}
+
+/// The trimmed subject, or null when there is no visible name.
+String? normalizedDmSubject(String? subject) {
   final trimmed = subject?.trim();
   return trimmed == null || trimmed.isEmpty ? null : trimmed;
 }

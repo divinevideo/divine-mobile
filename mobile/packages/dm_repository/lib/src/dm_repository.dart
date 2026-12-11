@@ -14048,7 +14048,7 @@ class DmRepository {
     );
     return row == null
         ? null
-        : (await _withPreviewCitations([row], owner)).single;
+        : (await _withPreviewMetadata([row], owner)).single;
   }
 
   /// Get all conversations.
@@ -14059,7 +14059,7 @@ class DmRepository {
     final rows = await _conversationsDao.getAllConversations(
       ownerPubkey: owner,
     );
-    return _withPreviewCitations(rows, owner);
+    return _withPreviewMetadata(rows, owner);
   }
 
   /// For each conversation in [excludedSendersByConversation], what its inbox
@@ -14087,7 +14087,7 @@ class DmRepository {
         id: (
           lastMessageContent: row.content,
           lastMessageIsVideoShare: _hasVideoCitation(row.tagsJson),
-          lastMessageSubject: _subjectOfTagsJson(row.tagsJson),
+          lastMessageSubject: normalizedDmSubject(row.subject),
           lastMessageTimestamp: row.createdAt,
           lastMessageSenderPubkey: row.senderPubkey,
           hasUnread: row.hasUnread,
@@ -16661,7 +16661,7 @@ class DmRepository {
     Map<String, OutgoingDm> unsent,
     String owner,
   ) async {
-    final conversations = await _withPreviewCitations(rows, owner);
+    final conversations = await _withPreviewMetadata(rows, owner);
     if (unsent.isEmpty) return conversations;
     final raised = <String>{};
     for (var i = 0; i < rows.length; i++) {
@@ -16815,13 +16815,9 @@ class DmRepository {
       tagsJson != null &&
       DmSharedVideoCitation.parse(_parseTagsJson(tagsJson)) != null;
 
-  /// The group name the message with [tagsJson] gave, or null.
-  String? _subjectOfTagsJson(String? tagsJson) =>
-      dmSubjectOfTags(_parseTagsJson(tagsJson));
-
-  /// Each row as a conversation, with what its preview message's own tags
-  /// say: whether it shares a video, and the group name it gave.
-  Future<List<DmConversation>> _withPreviewCitations(
+  /// Each row as a conversation with the preview message's subject and
+  /// whether that message shares a video.
+  Future<List<DmConversation>> _withPreviewMetadata(
     List<ConversationRow> rows,
     String owner,
   ) async {
@@ -16832,24 +16828,24 @@ class DmRepository {
           r.lastMessageSenderPubkey != null,
     );
     if (withPreview.isEmpty) return rows.map(_conversationFromRow).toList();
-    final tags = await _conversationsDao.latestPreviewTags(
+    final metadata = await _conversationsDao.latestPreviewMetadata(
       withPreview.map((r) => r.id),
       ownerPubkey: owner,
     );
     return rows.map((row) {
-      final snapshot = tags[row.id];
-      final previewTags =
+      final snapshot = metadata[row.id];
+      final preview =
           snapshot != null &&
               snapshot.messageId == row.lastMessageId &&
               snapshot.timestamp == row.lastMessageTimestamp &&
               snapshot.content == row.lastMessageContent &&
               snapshot.sender == row.lastMessageSenderPubkey
-          ? snapshot.tags
+          ? snapshot
           : null;
       return _conversationFromRow(
         row,
-        lastMessageIsVideoShare: _hasVideoCitation(previewTags),
-        lastMessageSubject: _subjectOfTagsJson(previewTags),
+        lastMessageIsVideoShare: _hasVideoCitation(preview?.citationTagsJson),
+        lastMessageSubject: normalizedDmSubject(preview?.subject),
       );
     }).toList();
   }
