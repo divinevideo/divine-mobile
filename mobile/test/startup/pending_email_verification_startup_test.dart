@@ -12,6 +12,7 @@ import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/startup/startup_phases.dart' as app;
 
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _MockPendingVerificationService extends Mock
     implements PendingVerificationService {}
@@ -70,6 +71,36 @@ void main() {
           'attempt': 'pending_verification_record_test',
           'restored': 'true',
         });
+      },
+    );
+
+    test(
+      'registered identity skips loading pending verification',
+      () async {
+        final authService = createMockAuthService();
+        final pendingService = _MockPendingVerificationService();
+        when(() => authService.authState).thenReturn(AuthState.authenticated);
+        when(() => authService.isAuthenticated).thenReturn(true);
+        when(() => authService.isAnonymous).thenReturn(false);
+        when(
+          () => authService.currentPublicKeyHex,
+        ).thenReturn(testPubkeyFromSeed(1));
+        when(() => authService.hasExpiredOAuthSession).thenReturn(false);
+        when(pendingService.load).thenAnswer((_) async => null);
+
+        final container = ProviderContainer(
+          overrides: [
+            ...getStandardTestOverrides(mockAuthService: authService),
+            pendingVerificationServiceProvider.overrideWithValue(
+              pendingService,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await app.restorePendingEmailVerificationOnStartup(container);
+
+        verifyNever(pendingService.load);
       },
     );
   });

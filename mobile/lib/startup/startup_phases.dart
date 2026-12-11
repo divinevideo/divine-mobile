@@ -29,6 +29,7 @@ import 'package:openvine/startup/timed_startup_task.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/library_audio_migration.dart';
 import 'package:openvine/utils/open_vine_image_cache.dart';
+import 'package:openvine/utils/pending_verification_restore_policy.dart';
 import 'package:openvine/utils/startup_timing.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:path_provider/path_provider.dart';
@@ -119,6 +120,16 @@ Future<void> restorePendingEmailVerificationOnStartup(
   ProviderContainer container,
 ) async {
   final authService = container.read(authServiceProvider);
+  // An account that can own no pending record never goes back to
+  // verification. Skip the load: on Android it is a delete and five secure
+  // storage reads, and the rest of startup waits for this phase (#11991).
+  if (!mayRestorePendingEmailVerification(
+    authState: authService.authState,
+    isAnonymous: authService.isAnonymous,
+    currentPublicKeyHex: authService.currentPublicKeyHex,
+  )) {
+    return;
+  }
   final pending = await container
       .read(pendingVerificationServiceProvider)
       .load();
