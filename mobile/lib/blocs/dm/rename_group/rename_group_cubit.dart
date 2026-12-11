@@ -6,6 +6,7 @@ import 'package:dm_repository/dm_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart' show NIP17SendResult;
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Where the Rename group screen is.
 enum RenameGroupStatus {
@@ -135,15 +136,24 @@ class RenameGroupCubit extends Cubit<RenameGroupState>
         subject: state.name,
         backgroundDelivery: true,
       );
+      final sent = _isSent(results);
+      if (!sent) {
+        // A refusal comes back as results, not an error, so this is the only
+        // record of why the rename failed.
+        Log.warning(
+          'Group rename reached no member: '
+          '${results.map((result) => result.error).toSet().join('; ')}',
+          name: 'RenameGroupCubit',
+          category: LogCategory.ui,
+        );
+      }
       emitIfOpen(
         state.copyWith(
-          status: _isSent(results)
-              ? RenameGroupStatus.saved
-              : RenameGroupStatus.failed,
+          status: sent ? RenameGroupStatus.saved : RenameGroupStatus.failed,
         ),
       );
     } catch (error, stackTrace) {
-      // Repository and relay failures: expected, so not reportable.
+      // Logged; a StateError, as from an uninitialized repository, is reported.
       addError(error, stackTrace);
       emitIfOpen(state.copyWith(status: RenameGroupStatus.failed));
     }
