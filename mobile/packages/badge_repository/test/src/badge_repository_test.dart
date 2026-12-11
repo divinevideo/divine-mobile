@@ -5535,8 +5535,8 @@ void main() {
       },
     );
 
-    test('acceptAward throws a StateError without a current pubkey', () async {
-      // A WORKING signer is injected so the only possible StateError source is
+    test('acceptAward refuses work without a current pubkey', () async {
+      // A working signer is injected so the only possible failure source is
       // the missing-pubkey guard. If that guard were removed the signer would
       // succeed and this test would fail — so it can fail for the right reason
       // rather than being satisfied by an unrelated null-signer StateError.
@@ -5572,10 +5572,10 @@ void main() {
           BadgeAwardViewData(award: Nip58BadgeParser.parseAward(award)!),
         ),
         throwsA(
-          isA<StateError>().having(
-            (error) => error.message,
-            'message',
-            'Cannot load badges without a current pubkey',
+          isA<BadgeAccountUnavailableException>().having(
+            (error) => error.toString(),
+            'diagnostic',
+            contains('Cannot load badges without a current pubkey'),
           ),
         ),
       );
@@ -5936,7 +5936,7 @@ void main() {
         expect(created.single.imageUrl, 'https://media.divine.video/thumb.png');
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -5953,7 +5953,7 @@ void main() {
 
         await expectLater(
           anonymous.loadCreatedBadges(),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
     });
@@ -6289,7 +6289,7 @@ void main() {
         );
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -6306,7 +6306,7 @@ void main() {
 
         await expectLater(
           anonymous.unhideAward('30009:${_pubkey(2)}:daily-diviner'),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
     });
@@ -6372,7 +6372,7 @@ void main() {
         expect(await repository.loadCreatedIdentifiers(), isEmpty);
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -6389,7 +6389,7 @@ void main() {
 
         await expectLater(
           anonymous.loadCreatedIdentifiers(),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
     });
@@ -7148,7 +7148,7 @@ void main() {
         );
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -7171,7 +7171,7 @@ void main() {
               imageUrl: _artworkUrl,
             ),
           ),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
 
@@ -7319,7 +7319,7 @@ void main() {
         );
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -7339,7 +7339,7 @@ void main() {
             coordinate: coordinate,
             recipientPubkeys: [_pubkey(2)],
           ),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
 
@@ -7853,7 +7853,7 @@ void main() {
         expect(lastSignedEvent(), isNull);
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -7873,7 +7873,7 @@ void main() {
             coordinate: coordinate,
             recipientPubkey: _pubkey(2),
           ),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
 
@@ -7998,7 +7998,7 @@ void main() {
         expect(lastSignedEvent(), isNull);
       });
 
-      test('throws a StateError without a current pubkey', () async {
+      test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
@@ -8015,7 +8015,7 @@ void main() {
 
         await expectLater(
           anonymous.deleteBadge(coordinate),
-          throwsA(isA<StateError>()),
+          throwsA(isA<BadgeAccountUnavailableException>()),
         );
       });
 
