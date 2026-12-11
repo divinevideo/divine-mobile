@@ -16,6 +16,7 @@ import 'package:openvine/notifications/providers/notification_repository_provide
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/screens/settings/search/settings_search_target.dart';
@@ -61,6 +62,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
         return cubit;
       },
       child: NotificationSettingsView(
+        showDeliveryChoice: !ref.watch(isProtectedMinorProvider),
         showDirectMessages: ref.watch(accountPreferenceSyncProvider) != null,
         showNewPosts: ref.watch(
           isFeatureEnabledProvider(FeatureFlag.newPostNotifications),
@@ -76,8 +78,13 @@ class NotificationSettingsView extends StatelessWidget {
   const NotificationSettingsView({
     required this.showNewPosts,
     required this.showDirectMessages,
+    required this.showDeliveryChoice,
     super.key,
   });
+
+  /// Whether to offer the delivery choice. Hidden for protected minors, whose
+  /// pushes are always summarized.
+  final bool showDeliveryChoice;
 
   final bool showDirectMessages;
 
@@ -122,27 +129,32 @@ class NotificationSettingsView extends StatelessWidget {
                       16 + MediaQuery.viewPaddingOf(context).bottom,
                     ),
                     children: [
-                      DivineSectionHeader(
-                        SettingsSearchItem.notificationSettingsDelivery.title(
-                          context.l10n,
+                      if (showDeliveryChoice) ...[
+                        DivineSectionHeader(
+                          SettingsSearchItem.notificationSettingsDelivery.title(
+                            context.l10n,
+                          ),
+                          padding: const EdgeInsets.only(bottom: 8),
                         ),
-                        padding: const EdgeInsets.only(bottom: 8),
-                      ),
-                      SettingsSearchTarget(
-                        id: SettingsSearchItem
-                            .notificationSettingsDelivery
-                            .name,
-                        child: _DeliveryModePicker(
-                          summarized: prefs.summarizedDeliveryEnabled,
-                          onChanged: (summarized) => cubit.setPreference(
-                            NotificationPreference.summarizedDeliveryEnabled,
-                            summarized,
+                        SettingsSearchTarget(
+                          id: SettingsSearchItem
+                              .notificationSettingsDelivery
+                              .name,
+                          child: _DeliveryModePicker(
+                            summarized: prefs.summarizedDeliveryEnabled,
+                            onChanged: (summarized) => cubit.setPreference(
+                              NotificationPreference.summarizedDeliveryEnabled,
+                              summarized,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                       DivineSectionHeader(
                         context.l10n.notificationSettingsTypes,
-                        padding: const EdgeInsets.only(top: 24, bottom: 8),
+                        padding: EdgeInsets.only(
+                          top: showDeliveryChoice ? 24 : 0,
+                          bottom: 8,
+                        ),
                       ),
                       SettingsSearchTarget(
                         id: SettingsSearchItem.notificationSettingsLikes.name,

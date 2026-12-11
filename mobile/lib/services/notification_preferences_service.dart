@@ -88,7 +88,9 @@ class NotificationPreferencesService {
     AccountPreferenceStore? accountPreferences,
     void Function(String pubkey)? onStillDirty,
     DmTicketRegistration? dmTickets,
+    bool Function()? isProtectedMinor,
   }) : _dmTickets = dmTickets,
+       _isProtectedMinor = isProtectedMinor ?? (() => false),
        _accountPreferences = accountPreferences,
        _store = store,
        _currentPubkey = currentPubkey,
@@ -138,6 +140,10 @@ class NotificationPreferencesService {
   }
 
   final DmTicketRegistration? _dmTickets;
+
+  /// Whether the signed-in account is a protected minor, by its last-known
+  /// status. Read only while that account is known to be the current one.
+  final bool Function() _isProtectedMinor;
   StreamSubscription<DmTicketHashes>? _ticketSubscription;
 
   /// The latest ticket state of each account, once its history drained.
@@ -1065,8 +1071,18 @@ class NotificationPreferencesService {
   /// * 2 — added kind 1059 for accounts that explicitly enable DM alerts.
   static const int publishedKindsSchemaVersion = 2;
 
+  /// What [NotificationPreferencesStore.savePublishedSchemaVersion] records
+  /// for an account published now. A protected minor always publishes
+  /// summarized delivery, so its version is negative: a status change makes
+  /// the last publish outdated, and no other account publishes again.
+  static int _schemaVersionFor({required bool isProtectedMinor}) =>
+      isProtectedMinor
+      ? -publishedKindsSchemaVersion
+      : publishedKindsSchemaVersion;
+
   /// Marks preferences dirty when the last published kind list predates
-  /// [publishedKindsSchemaVersion].
+  /// [publishedKindsSchemaVersion], or went out under another protected-minor
+  /// status.
   ///
   /// Without this, an upgrading user's stored preferences read back with
   /// new flags enabled locally while the push service still holds the old
@@ -1078,8 +1094,9 @@ class NotificationPreferencesService {
   /// readiness gating and retry handling.
   Future<bool> markDirtyIfSchemaOutdated(String pubkey) async {
     final write = _accountPreferences?.captureWrite();
+    final expected = _schemaVersionFor(isProtectedMinor: _isProtectedMinor());
     final published = await _store.loadPublishedSchemaVersion(pubkey);
-    if (published == publishedKindsSchemaVersion) return false;
+    if (published == expected) return false;
 
     // A pending edit is already queued to publish and will record the marker
     // on success. Overwriting it here would discard the user's change in
@@ -1091,6 +1108,33 @@ class NotificationPreferencesService {
     await _markDirty(pubkey, preferences);
     write?.ensureCurrent();
     return true;
+  }
+
+  /// Publishes again when the signed-in account's protected-minor status no
+  /// longer matches what it last published. Never throws: what does not go
+  /// out here is left to the next readiness-driven drain.
+  Future<void> protectedMinorStatusChanged() async {
+    final pubkey = _currentPubkey();
+    if (pubkey == null) return;
+    try {
+      // A publish already running may carry the old status. Let it record
+      // that first.
+      await _publications[pubkey];
+      if (_disposed || pubkey != _currentPubkey()) return;
+      await markDirtyIfSchemaOutdated(pubkey);
+      final outcome = await _publishAndClearDirtyPreferences(pubkey);
+      if (!_disposed &&
+          outcome == NotificationPreferencesSyncOutcome.stillDirty) {
+        _onStillDirty?.call(pubkey);
+      }
+    } on Object catch (error) {
+      // Switching accounts midway ends here too.
+      Log.warning(
+        'Could not republish push preferences: ${error.runtimeType}',
+        name: 'NotificationPreferencesService',
+        category: LogCategory.system,
+      );
+    }
   }
 
   Future<NotificationPreferencesSyncOutcome> syncDirtyPreferencesForPubkey(
@@ -1167,7 +1211,16 @@ class NotificationPreferencesService {
     _PreferenceDeliveryIntent? intent,
   ) async {
     if (!(intent?.delivered ?? false)) {
-      final published = await _publishPreferences(pubkey, preferences);
+      // Applied here, where every publish that carries a delivery mode goes
+      // through, and never stored: the account's own choice comes back when
+      // the mark is removed.
+      final isProtectedMinor = _isProtectedMinor();
+      final published = await _publishPreferences(
+        pubkey,
+        isProtectedMinor
+            ? preferences.copyWith(summarizedDeliveryEnabled: true)
+            : preferences,
+      );
       if (!published || !isCurrent()) {
         return NotificationPreferencesSyncOutcome.stillDirty;
       }
@@ -1189,14 +1242,15 @@ class NotificationPreferencesService {
           current.preferences == preferences) {
         current.delivered = true;
       }
+
+      // Recorded only after the publish lands, so a failed publish leaves the
+      // marker behind and the next readiness pass retries.
+      await _store.savePublishedSchemaVersion(
+        pubkey,
+        _schemaVersionFor(isProtectedMinor: isProtectedMinor),
+      );
     }
 
-    // Recorded only after the publish lands, so a failed publish leaves the
-    // marker behind and the next readiness pass retries.
-    await _store.savePublishedSchemaVersion(
-      pubkey,
-      publishedKindsSchemaVersion,
-    );
     await _store.clearDirtyIfMatches(pubkey, preferences);
     final read = await _store.readDirty(pubkey);
     if (!read.succeeded || read.preferences != null) {

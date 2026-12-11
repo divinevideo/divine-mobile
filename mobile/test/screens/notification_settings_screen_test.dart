@@ -22,6 +22,7 @@ import 'package:openvine/notifications/providers/notification_repository_provide
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/screens/notification_settings_screen.dart';
 import 'package:openvine/services/notification_preferences_service.dart';
 
@@ -73,11 +74,13 @@ void main() {
       bool newPostNotifications = true,
       AccountStateRepository? account,
       NotificationAnalyticsTracker? notificationAnalytics,
+      bool isProtectedMinor = false,
     }) {
       return testMaterialApp(
         additionalOverrides: [
           notificationRepositoryProvider.overrideWithValue(repo),
           accountPreferenceSyncProvider.overrideWithValue(account),
+          isProtectedMinorProvider.overrideWithValue(isProtectedMinor),
           notificationPreferencesServiceProvider.overrideWithValue(
             mockPrefsService,
           ),
@@ -514,6 +517,33 @@ void main() {
         ).called(1);
         expect(checkedState(tester, instant), CheckedState.isTrue);
         expect(checkedState(tester, summarized), CheckedState.isFalse);
+      });
+
+      testWidgets('a protected minor sees no delivery section', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(repo: mockRepo, isProtectedMinor: true),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(NotificationSettingsScreen)),
+        );
+        expect(
+          find.text(l10n.notificationSettingsDelivery.toUpperCase()),
+          findsNothing,
+        );
+        expect(
+          find.text(l10n.notificationSettingsDeliveryInstant),
+          findsNothing,
+        );
+        expect(
+          find.text(l10n.notificationSettingsDeliverySummarized),
+          findsNothing,
+        );
+        expect(
+          find.text(l10n.notificationSettingsTypes.toUpperCase()),
+          findsOneWidget,
+        );
       });
 
       testWidgets('tapping the chosen card saves nothing', (tester) async {
