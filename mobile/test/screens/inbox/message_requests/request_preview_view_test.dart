@@ -152,7 +152,10 @@ void main() {
       );
     });
 
-    Widget buildSubject({RequestPreviewState? previewState}) {
+    Widget buildSubject({
+      RequestPreviewState? previewState,
+      List<Override> extraOverrides = const [],
+    }) {
       if (previewState != null) {
         when(() => mockPreviewCubit.state).thenReturn(previewState);
       }
@@ -166,6 +169,7 @@ void main() {
           userProfileReactiveProvider(
             otherPubkey,
           ).overrideWith((ref) => Stream.value(testProfile)),
+          ...extraOverrides,
         ],
         home: MockGoRouterProvider(
           goRouter: mockGoRouter,
@@ -1165,6 +1169,62 @@ void main() {
 
         verify(() => mockInviteActionsCubit.ignoreInvite(any())).called(1);
         verifyNever(() => mockActionsCubit.declineRequest(any()));
+      });
+
+      testWidgets("shows a hidden account's invited video as unavailable", (
+        tester,
+      ) async {
+        final blocklist = ContentBlocklistRepository();
+        addTearDown(blocklist.dispose);
+        await tester.runAsync(
+          () => blocklist.blockUsers([otherPubkey], ourPubkey: currentPubkey),
+        );
+
+        await tester.pumpWidget(
+          buildSubject(
+            previewState: const RequestPreviewState(
+              status: RequestPreviewStatus.loaded,
+              messageCount: 1,
+              participantPubkeys: [otherPubkey],
+              messages: [
+                DmMessage(
+                  id: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+                  conversationId: conversationId,
+                  senderPubkey: otherPubkey,
+                  content: 'You were invited to collaborate.',
+                  createdAt: 1700000000,
+                  giftWrapId: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+                  tags: [
+                    ['divine', 'collab-invite'],
+                    [
+                      'a',
+                      '34236:$otherPubkey:skate-loop',
+                      'wss://relay.divine.video',
+                    ],
+                    ['p', otherPubkey],
+                    ['role', 'Collaborator'],
+                    ['title', 'Skate loop'],
+                    ['thumb', 'https://cdn.divine.video/thumbs/skate-loop.jpg'],
+                  ],
+                ),
+              ],
+            ),
+            extraOverrides: [
+              contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CollaboratorInviteCard), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('collaborator_invite_thumbnail')),
+          findsNothing,
+        );
+        expect(find.text('Skate loop'), findsNothing);
+        expect(find.text(l10n.notificationsVideoUnavailable), findsOneWidget);
+        expect(find.text(l10n.inboxCollabInviteNotMineButton), findsOneWidget);
+        expect(find.text(l10n.inboxCollabInviteCoPostButton), findsNothing);
       });
 
       testWidgets('renders sent collaborator invite preview without actions', (

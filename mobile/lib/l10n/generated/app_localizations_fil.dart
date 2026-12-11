@@ -3324,6 +3324,23 @@ class AppLocalizationsFil extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'I-reset sa default';
 
   @override
+  String get notificationSettingsDelivery => 'Paghahatid';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Agad';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Bawat notification, sa mismong sandaling mangyari';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Buod';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Mas kaunting ping: pinagsasama namin ang mga like at repost at tahimik kami sa gabi';
+
+  @override
   String get notificationSettingsTypes => 'Mga Uri ng Notification';
 
   @override
@@ -10276,6 +10293,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectButterflies => 'Mga paru-paro';
+
+  @override
+  String get videoEditorEffectFlames => 'Liyab';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Mga bulalakaw';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
@@ -17796,6 +17819,34 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Mga miyembro ng group';
+
+  @override
+  String get inboxRenameGroup => 'Palitan ang pangalan ng group';
+
+  @override
+  String get inboxGroupNameLabel => 'Pangalan ng group';
+
+  @override
+  String get inboxRenameGroupSave => 'I-save';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Hindi napalitan ang pangalan ng group. Subukan ulit.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Pinalitan mo ang pangalan ng group ng “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return 'Pinalitan ni $sender ang pangalan ng group ng “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Pinalitan ang pangalan ng group ng “$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Umalis sa group?';

@@ -10,6 +10,7 @@ enum NotificationPreference {
   newPostsEnabled,
   campaignsEnabled,
   directMessagesEnabled,
+  summarizedDeliveryEnabled,
 }
 
 /// User preferences for push notification types.
@@ -27,6 +28,7 @@ class NotificationPreferences extends Equatable {
     this.newPostsEnabled = true,
     this.campaignsEnabled = false,
     this.directMessagesEnabled = false,
+    this.summarizedDeliveryEnabled = false,
   });
 
   /// Create preferences from a list of enabled Nostr event kinds.
@@ -70,6 +72,7 @@ class NotificationPreferences extends Equatable {
       newPostsEnabled: json['newPostsEnabled'] as bool? ?? true,
       campaignsEnabled: json['campaignsEnabled'] as bool? ?? false,
       directMessagesEnabled: json['directMessagesEnabled'] == true,
+      summarizedDeliveryEnabled: json['summarizedDeliveryEnabled'] == true,
     );
   }
 
@@ -79,6 +82,10 @@ class NotificationPreferences extends Equatable {
   /// even though video mentions also arrive on kind 34236 events.
   static const int newPostKind = 34236;
   static const int directMessageKind = 1059;
+
+  /// `deliveryMode` values the push service reads from kind 3083.
+  static const String instantDeliveryMode = 'instant';
+  static const String summarizedDeliveryMode = 'summarized';
 
   final bool likesEnabled;
   final bool commentsEnabled;
@@ -94,6 +101,16 @@ class NotificationPreferences extends Equatable {
 
   /// Whether this account explicitly chose generic private message alerts.
   final bool directMessagesEnabled;
+
+  /// Whether pushes are summarized instead of sent the moment they happen.
+  ///
+  /// Summarized delivery bundles likes and reposts, spaces pushes out and
+  /// stays quiet at night. Off by default: pushes are instant.
+  final bool summarizedDeliveryEnabled;
+
+  /// The `deliveryMode` this choice publishes in kind 3083.
+  String get deliveryMode =>
+      summarizedDeliveryEnabled ? summarizedDeliveryMode : instantDeliveryMode;
 
   /// Convert to the kinds list format expected by the push service.
   ///
@@ -119,6 +136,7 @@ class NotificationPreferences extends Equatable {
       'newPostsEnabled': newPostsEnabled,
       'campaignsEnabled': campaignsEnabled,
       'directMessagesEnabled': directMessagesEnabled,
+      'summarizedDeliveryEnabled': summarizedDeliveryEnabled,
     };
   }
 
@@ -131,6 +149,7 @@ class NotificationPreferences extends Equatable {
     bool? newPostsEnabled,
     bool? campaignsEnabled,
     bool? directMessagesEnabled,
+    bool? summarizedDeliveryEnabled,
   }) {
     return NotificationPreferences(
       likesEnabled: likesEnabled ?? this.likesEnabled,
@@ -142,6 +161,8 @@ class NotificationPreferences extends Equatable {
       campaignsEnabled: campaignsEnabled ?? this.campaignsEnabled,
       directMessagesEnabled:
           directMessagesEnabled ?? this.directMessagesEnabled,
+      summarizedDeliveryEnabled:
+          summarizedDeliveryEnabled ?? this.summarizedDeliveryEnabled,
     );
   }
 
@@ -155,5 +176,6 @@ class NotificationPreferences extends Equatable {
     newPostsEnabled,
     campaignsEnabled,
     directMessagesEnabled,
+    summarizedDeliveryEnabled,
   ];
 }

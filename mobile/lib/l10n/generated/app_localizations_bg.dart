@@ -3362,6 +3362,23 @@ class AppLocalizationsBg extends AppLocalizations {
       'Възстановяване на настройките по подразбиране';
 
   @override
+  String get notificationSettingsDelivery => 'Доставяне';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Веднага';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Всяко известие в момента, в който се случи';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Обобщено';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'По-малко сигнали: групираме харесванията и репостовете и мълчим нощем';
+
+  @override
   String get notificationSettingsTypes => 'Видове известия';
 
   @override
@@ -10293,6 +10310,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectButterflies => 'Пеперуди';
+
+  @override
+  String get videoEditorEffectFlames => 'Пламъци';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Падащи звезди';
 
   @override
   String get videoEditorEffectTiltShift => 'Тилт-шифт';
@@ -17797,6 +17820,34 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Членове на групата';
+
+  @override
+  String get inboxRenameGroup => 'Преименувай групата';
+
+  @override
+  String get inboxGroupNameLabel => 'Име на групата';
+
+  @override
+  String get inboxRenameGroupSave => 'Запази';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Групата не можа да се преименува. Опитай пак.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Ти преименува групата на „$name“';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender преименува групата на „$name“';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Групата е преименувана на „$name“';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Да напуснеш групата?';

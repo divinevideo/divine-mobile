@@ -3433,6 +3433,23 @@ class AppLocalizationsPl extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Zresetuj do domyślnych';
 
   @override
+  String get notificationSettingsDelivery => 'Dostarczanie';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Od razu';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Każde powiadomienie w chwili, gdy coś się dzieje';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Podsumowanie';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Mniej powiadomień: łączymy polubienia i reposty, a w nocy jest cisza';
+
+  @override
   String get notificationSettingsTypes => 'Typy powiadomień';
 
   @override
@@ -10432,6 +10449,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectButterflies => 'Motyle';
+
+  @override
+  String get videoEditorEffectFlames => 'Płomienie';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Spadające gwiazdy';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -18007,6 +18030,34 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Członkowie grupy';
+
+  @override
+  String get inboxRenameGroup => 'Zmień nazwę grupy';
+
+  @override
+  String get inboxGroupNameLabel => 'Nazwa grupy';
+
+  @override
+  String get inboxRenameGroupSave => 'Zapisz';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Nie udało się zmienić nazwy grupy. Spróbuj ponownie.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Nazwa grupy została przez Ciebie zmieniona na „$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender: nowa nazwa grupy – „$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Nowa nazwa grupy: „$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Opuścić grupę?';

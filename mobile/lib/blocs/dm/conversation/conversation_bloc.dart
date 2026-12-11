@@ -3,6 +3,7 @@
 // ABOUTME: and real-time message streaming.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:bloc/bloc.dart';

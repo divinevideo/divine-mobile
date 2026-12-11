@@ -3355,6 +3355,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Auf Standard zurücksetzen';
 
   @override
+  String get notificationSettingsDelivery => 'Zustellung';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Sofort';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Jede Benachrichtigung, sobald etwas passiert';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Zusammengefasst';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Weniger Pings: Wir bündeln Likes und Reposts und bleiben nachts still';
+
+  @override
   String get notificationSettingsTypes => 'Benachrichtigungstypen';
 
   @override
@@ -10337,6 +10354,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectButterflies => 'Schmetterlinge';
+
+  @override
+  String get videoEditorEffectFlames => 'Flammen';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Sternschnuppen';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
@@ -17849,6 +17872,34 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Gruppenmitglieder';
+
+  @override
+  String get inboxRenameGroup => 'Gruppe umbenennen';
+
+  @override
+  String get inboxGroupNameLabel => 'Gruppenname';
+
+  @override
+  String get inboxRenameGroupSave => 'Speichern';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Die Gruppe konnte nicht umbenannt werden. Versuch es nochmal.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Du hast die Gruppe in „$name“ umbenannt';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender hat die Gruppe in „$name“ umbenannt';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Die Gruppe heißt jetzt „$name“';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Gruppe verlassen?';

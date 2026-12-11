@@ -3348,6 +3348,23 @@ class AppLocalizationsPt extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Redefinir para o padrão';
 
   @override
+  String get notificationSettingsDelivery => 'Entrega';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Na hora';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Cada notificação, no momento em que acontece';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Resumida';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Menos avisos: juntamos curtidas e reposts e ficamos em silêncio à noite';
+
+  @override
   String get notificationSettingsTypes => 'Tipos de notificação';
 
   @override
@@ -10306,6 +10323,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorEffectButterflies => 'Borboletas';
+
+  @override
+  String get videoEditorEffectFlames => 'Chamas';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Estrelas cadentes';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -17838,6 +17861,34 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Membros do grupo';
+
+  @override
+  String get inboxRenameGroup => 'Renomear grupo';
+
+  @override
+  String get inboxGroupNameLabel => 'Nome do grupo';
+
+  @override
+  String get inboxRenameGroupSave => 'Salvar';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Não foi possível renomear o grupo. Tente de novo.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Você renomeou o grupo para “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender renomeou o grupo para “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'O grupo agora se chama “$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Sair do grupo?';
