@@ -3,7 +3,6 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
-import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +20,7 @@ import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Renames a group conversation.
@@ -161,15 +161,11 @@ class RenameGroupView extends StatelessWidget {
               ..showSnackBar(
                 DivineSnackbarContainer.snackBar(message, error: true),
               );
-            runDetached(
-              SemanticsService.sendAnnouncement(
-                View.of(context),
-                message,
-                Directionality.of(context),
-              ),
-              'announce failed group rename',
+            announceDetached(
+              context,
+              message,
+              description: 'announce failed group rename',
               logName: 'RenameGroupPage',
-              category: LogCategory.ui,
             );
           case RenameGroupStatus.loading:
           case RenameGroupStatus.editing:
