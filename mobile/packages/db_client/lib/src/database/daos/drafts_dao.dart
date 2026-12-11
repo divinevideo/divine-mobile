@@ -2,8 +2,6 @@
 // ABOUTME: Provides CRUD with publish-status filtering, timestamp
 // ABOUTME: ordering, and per-account isolation via ownerPubkey.
 
-import 'dart:convert';
-
 import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart';
 
@@ -444,28 +442,37 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
     final unresolved = filenames.difference(referenced);
     if (unresolved.isEmpty) return referenced;
 
-    final dataRows = await (selectOnly(
-      drafts,
-    )..addColumns([drafts.data])).get();
-    for (final row in dataRows) {
-      final Object? decoded;
-      try {
-        decoded = json.decode(row.read(drafts.data)!);
-      } on FormatException {
-        continue;
-      }
-      if (decoded is! Map) continue;
-      final manifest = decoded[draftOwnedFileBasenamesKey];
-      if (manifest is! Iterable) continue;
-      for (final entry in manifest) {
-        if (entry is String && unresolved.contains(entry)) {
-          referenced.add(entry);
-        }
-      }
-      if (referenced.length == filenames.length) break;
+    // SQLite reads the manifests on the database isolate and returns only
+    // their entries. Decoding every draft's `data`, which holds its whole
+    // editor history, blocked the caller's isolate, the UI one, for seconds,
+    // and the cleanup sweeps used to do it once per file.
+    final manifestEntries = await customSelect(
+      _ownedFileBasenamesQuery,
+      readsFrom: {drafts},
+    ).get();
+    for (final row in manifestEntries) {
+      final entry = row.read<String>('entry');
+      if (unresolved.contains(entry)) referenced.add(entry);
     }
     return referenced;
   }
+
+  /// Every string in a draft's [draftOwnedFileBasenamesKey] manifest. A draft
+  /// whose `data` is not valid JSON, or whose manifest is not an array, adds
+  /// nothing rather than failing the whole query.
+  static const _ownedFileBasenamesQuery =
+      '''
+SELECT DISTINCT m.value AS entry
+FROM drafts AS d,
+  json_each(
+    CASE
+      WHEN json_valid(d.data)
+        AND json_type(d.data, '\$.$draftOwnedFileBasenamesKey') = 'array'
+      THEN json_extract(d.data, '\$.$draftOwnedFileBasenamesKey')
+    END
+  ) AS m
+WHERE m.type = 'text'
+''';
 
   /// Atomically save a draft and its clips in a single transaction.
   ///

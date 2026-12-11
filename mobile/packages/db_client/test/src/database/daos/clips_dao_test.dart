@@ -295,6 +295,90 @@ void main() {
 
         expect(referenced, {'clip_dual_composite.jpg'});
       });
+
+      test('protects files listed in an array under a file key', () async {
+        await dao.upsertClip(
+          id: 'clip_retained',
+          draftId: testDraftId,
+          orderIndex: 0,
+          durationMs: 3000,
+          recordedAt: DateTime(2023, 11, 14, 10),
+          filePath: 'clip_retained.mp4',
+          thumbnailPath: null,
+          data:
+              '{"transform":{"retainedSourcePaths":'
+              '["/docs/old_take.mp4",["nested_take.mp4"]]}}',
+        );
+
+        final referenced = await dao.referencedFilenames({
+          'old_take.mp4',
+          'nested_take.mp4',
+          'unrelated.mp4',
+        });
+
+        expect(referenced, {'old_take.mp4', 'nested_take.mp4'});
+      });
+
+      test('ignores file names stored under other keys', () async {
+        await dao.upsertClip(
+          id: 'clip_titled',
+          draftId: testDraftId,
+          orderIndex: 0,
+          durationMs: 3000,
+          recordedAt: DateTime(2023, 11, 14, 10),
+          filePath: 'clip_titled.mp4',
+          thumbnailPath: null,
+          data:
+              '{"title":"titled.mp4","tags":["tagged.mp4"],'
+              '"_filePath":"underscored.mp4"}',
+        );
+        await dao.upsertClip(
+          id: 'clip_array',
+          draftId: testDraftId,
+          orderIndex: 1,
+          durationMs: 3000,
+          recordedAt: DateTime(2023, 11, 14, 10),
+          filePath: 'clip_array.mp4',
+          thumbnailPath: null,
+          data: '["top_level.mp4"]',
+        );
+
+        final referenced = await dao.referencedFilenames({
+          'titled.mp4',
+          'tagged.mp4',
+          'underscored.mp4',
+          'top_level.mp4',
+        });
+
+        expect(referenced, isEmpty);
+      });
+
+      test("still reads other clips' data next to a corrupt row", () async {
+        await dao.upsertClip(
+          id: 'clip_corrupt',
+          draftId: testDraftId,
+          orderIndex: 0,
+          durationMs: 3000,
+          recordedAt: DateTime(2023, 11, 14, 10),
+          filePath: null,
+          thumbnailPath: null,
+          data: '{"ghostFramePath":"kept_ghost.jpg"',
+        );
+        await dao.upsertClip(
+          id: 'clip_valid',
+          draftId: testDraftId,
+          orderIndex: 1,
+          durationMs: 3000,
+          recordedAt: DateTime(2023, 11, 14, 10),
+          filePath: null,
+          thumbnailPath: null,
+          data: '{"ghostFramePath":"kept_ghost.jpg"}',
+        );
+
+        expect(await dao.referencedFilenames({'kept_ghost.jpg'}), {
+          'kept_ghost.jpg',
+        });
+      });
     });
 
     group('getClipsByDraftId', () {

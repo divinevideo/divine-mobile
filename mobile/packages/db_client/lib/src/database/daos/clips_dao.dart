@@ -2,8 +2,6 @@
 // ABOUTME: Provides CRUD with draft-scoped queries, ordering, and
 // ABOUTME: per-account isolation via ownerPubkey.
 
-import 'dart:convert';
-
 import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
@@ -563,32 +561,58 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
       }
     }
 
-    final unresolved = filenames.difference(referenced).toList();
+    final unresolved = filenames.difference(referenced);
     if (unresolved.isEmpty) return referenced;
 
-    // One full JSON scan for every remaining filename. The data column is
-    // unindexed; an OR-chain of LIKE predicates still scans the table and
-    // can exceed SQLite's expression-depth limit for large stop-motion sets.
-    final candidateRows = await customSelect(
-      'SELECT data FROM clips',
+    // SQLite walks the JSON on the database isolate and returns only the
+    // strings that can name a file. Decoding every `data` blob here instead
+    // blocked the caller's isolate, the UI one, for seconds on a large
+    // library, and the cleanup sweeps used to do it once per file.
+    final candidates = await customSelect(
+      _jsonFilePathCandidatesQuery,
       readsFrom: {clips},
     ).get();
-
-    for (final row in candidateRows) {
-      final Object? data;
-      try {
-        data = json.decode(row.read<String>('data'));
-      } on FormatException {
-        continue;
-      }
-      for (final filename in unresolved) {
-        if (referenced.contains(filename)) continue;
-        if (_jsonReferencesFilename(data, filename)) referenced.add(filename);
-      }
+    for (final row in candidates) {
+      final key = _owningJsonKey(row.read<String>('fullkey'));
+      if (key == null || !_jsonFilePathKeys.contains(key)) continue;
+      final filename = p.basename(row.read<String>('atom'));
+      if (unresolved.contains(filename)) referenced.add(filename);
     }
 
     return referenced;
   }
+
+  /// Every string in a clip's `data` stored under a [_jsonFilePathKeys] key, or
+  /// in an array, with its full JSON path. [_owningJsonKey] then decides which
+  /// key an array element belongs to.
+  ///
+  /// A row whose `data` is not valid JSON is skipped rather than failing the
+  /// whole query.
+  static final _jsonFilePathCandidatesQuery =
+      '''
+SELECT t.fullkey AS fullkey, t.atom AS atom
+FROM clips AS c,
+  json_tree(CASE WHEN json_valid(c.data) THEN c.data ELSE 'null' END) AS t
+WHERE t.type = 'text'
+  AND (t.key IN (${_jsonFilePathKeys.map((key) => "'$key'").join(', ')})
+    OR typeof(t.key) = 'integer')
+''';
+
+  /// The object key a JSON value at [fullkey] is stored under, looking
+  /// through arrays: `$.a.retainedSourcePaths[2]` belongs to
+  /// `retainedSourcePaths`. Null for a value that no key holds, such as the
+  /// items of a top-level array.
+  static String? _owningJsonKey(String fullkey) {
+    final match = _owningJsonKeyPattern.firstMatch(fullkey);
+    return match?.group(1) ?? match?.group(2);
+  }
+
+  /// SQLite quotes a label unless it is a letter followed by letters and
+  /// digits. Both forms are read, so a change in that rule cannot hide a
+  /// reference and let its file be deleted.
+  static final _owningJsonKeyPattern = RegExp(
+    r'\.(?:"(.*)"|([A-Za-z][A-Za-z0-9]*))(?:\[\d+\])*$',
+  );
 
   /// JSON keys inside a clip's `data` blob whose value is a file this clip
   /// owns. A filename found under one of these keys is live and must survive
@@ -629,37 +653,4 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
     'compositeThumbnailPath',
     'path',
   };
-
-  static bool _jsonReferencesFilename(
-    Object? value,
-    String filename, {
-    String? key,
-  }) {
-    if (value is String) {
-      return key != null &&
-          _jsonFilePathKeys.contains(key) &&
-          p.basename(value) == filename;
-    }
-
-    if (value is Map) {
-      for (final entry in value.entries) {
-        if (_jsonReferencesFilename(
-          entry.value,
-          filename,
-          key: entry.key.toString(),
-        )) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    if (value is Iterable) {
-      return value.any(
-        (item) => _jsonReferencesFilename(item, filename, key: key),
-      );
-    }
-
-    return false;
-  }
 }

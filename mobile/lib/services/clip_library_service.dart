@@ -928,18 +928,13 @@ class ClipLibraryService {
     if (expired.isEmpty) return 0;
 
     final documentsPath = await getDocumentsPath();
-    var purged = 0;
+    final purgedClips = <DivineVideoClip>[];
     for (final row in expired) {
       try {
         final clipJson = json.decode(row.data) as Map<String, dynamic>;
         final clip = DivineVideoClip.fromJson(clipJson, documentsPath);
         await _clipsDao.deleteClip(row.id);
-        await FileCleanupService.deleteRecordingClipFiles(
-          clip,
-          draftsDao: _draftsDao,
-          clipsDao: _clipsDao,
-        );
-        purged++;
+        purgedClips.add(clip);
       } catch (e, s) {
         Log.error(
           '⚠️ Failed to purge trashed clip ${row.id}: $e',
@@ -951,6 +946,26 @@ class ClipLibraryService {
       }
     }
 
+    // Files are reaped once for the whole purge, after every row is gone: a
+    // check per clip rescanned every clip and draft for each one, and a
+    // backlog of expired trash kept startup busy for many minutes.
+    try {
+      await FileCleanupService.deleteRecordingClipsFiles(
+        purgedClips,
+        draftsDao: _draftsDao,
+        clipsDao: _clipsDao,
+      );
+    } catch (e, s) {
+      Log.error(
+        '⚠️ Failed to delete the files of purged trashed clips: $e',
+        name: 'ClipLibraryService',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: s,
+      );
+    }
+
+    final purged = purgedClips.length;
     Log.info(
       '🧹 Purged $purged trashed clip(s) older than ${retention.inDays}d',
       name: 'ClipLibraryService',

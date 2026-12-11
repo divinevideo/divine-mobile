@@ -57,6 +57,19 @@ class _RecordingFrameExtractor extends ProVideoEditor {
   }
 }
 
+/// Counts the draft reference lookups that reach the database.
+class _CountingDraftsDao extends DraftsDao {
+  _CountingDraftsDao(super.attachedDatabase);
+
+  int referenceLookups = 0;
+
+  @override
+  Future<Set<String>> referencedDraftFilenames(Set<String> filenames) {
+    referenceLookups++;
+    return super.referencedDraftFilenames(filenames);
+  }
+}
+
 void main() {
   group('ClipLibraryService', () {
     late AppDatabase database;
@@ -774,6 +787,97 @@ void main() {
           ]);
         },
       );
+
+      group('files', () {
+        late Directory documentsDir;
+        late PathProviderPlatform originalPathProvider;
+        late _CountingDraftsDao draftsDao;
+
+        setUp(() {
+          documentsDir = Directory.systemTemp.createTempSync('clip_trash_');
+          originalPathProvider = PathProviderPlatform.instance;
+          PathProviderPlatform.instance = MockPathProviderPlatform()
+            ..setApplicationDocumentsPath(documentsDir.path);
+          draftsDao = _CountingDraftsDao(database);
+          service = ClipLibraryService(
+            clipsDao: database.clipsDao,
+            draftsDao: draftsDao,
+            clipCategoriesDao: database.clipCategoriesDao,
+          );
+        });
+
+        tearDown(() {
+          PathProviderPlatform.instance = originalPathProvider;
+          if (documentsDir.existsSync()) {
+            documentsDir.deleteSync(recursive: true);
+          }
+        });
+
+        File writeMedia(String name) =>
+            File(p.join(documentsDir.path, name))
+              ..writeAsBytesSync(const [0, 1, 2, 3]);
+
+        DivineVideoClip recording(String id, {required File video}) =>
+            DivineVideoClip(
+              id: id,
+              video: EditorVideo.file(video.path),
+              thumbnailPath: writeMedia('thumb_$id.jpg').path,
+              duration: const Duration(seconds: 2),
+              recordedAt: DateTime(2026, 6, 14),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            );
+
+        Future<void> trashLongAgo(String id) async {
+          await service.softDelete(id);
+          await database.customStatement(
+            'UPDATE clips SET deleted_at = ? WHERE id = ?',
+            [
+              DateTime.now()
+                      .subtract(const Duration(days: 31))
+                      .millisecondsSinceEpoch ~/
+                  1000,
+              id,
+            ],
+          );
+        }
+
+        test('deletes the files of every expired clip with one reference '
+            'check, keeping a recording a library clip still plays', () async {
+          final shared = writeMedia('VID_shared.mp4');
+          final expired = [
+            recording('expired_1', video: writeMedia('VID_expired_1.mp4')),
+            recording('expired_2', video: writeMedia('VID_expired_2.mp4')),
+            recording('expired_3', video: shared),
+          ];
+          final kept = recording('kept', video: shared);
+          for (final clip in [...expired, kept]) {
+            await service.saveClip(clip);
+          }
+          for (final clip in expired) {
+            await trashLongAgo(clip.id);
+          }
+          draftsDao.referenceLookups = 0;
+
+          expect(await service.purgeExpiredTrash(), 3);
+
+          for (final clip in expired.take(2)) {
+            expect(File(clip.video!.file!.path).existsSync(), isFalse);
+            expect(File(clip.thumbnailPath!).existsSync(), isFalse);
+          }
+          expect(File(expired.last.thumbnailPath!).existsSync(), isFalse);
+          expect(
+            shared.existsSync(),
+            isTrue,
+            reason: 'the library clip kept still plays this recording',
+          );
+          expect(
+            draftsDao.referenceLookups,
+            1,
+            reason: 'checking per file rescans every draft for each one',
+          );
+        });
+      });
     });
 
     group('purgeOrphanedDraftClips', () {

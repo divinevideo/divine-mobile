@@ -45,8 +45,8 @@ void main() {
         clipsDao: clipsDao,
       );
 
-      verifyNever(() => clipsDao.isFileReferenced(any()));
-      verifyNever(() => draftsDao.isDraftFileReferenced(any()));
+      verifyNever(() => clipsDao.referencedFilenames(any()));
+      verifyNever(() => draftsDao.referencedDraftFilenames(any()));
     });
 
     test(
@@ -56,8 +56,8 @@ void main() {
           () => clipsDao.referencedFilenames(any()),
         ).thenAnswer((_) async => const {});
         when(
-          () => draftsDao.isDraftFileReferenced(any()),
-        ).thenAnswer((_) async => false);
+          () => draftsDao.referencedDraftFilenames(any()),
+        ).thenAnswer((_) async => const {});
         final tempDir = Directory.systemTemp.createTempSync(
           'divine_chroma_cleanup',
         );
@@ -141,31 +141,28 @@ void main() {
         expect(unprocessed, {first.path, second.path});
         expect(first.existsSync(), isTrue);
         expect(second.existsSync(), isTrue);
-        verifyNever(() => draftsDao.isDraftFileReferenced(any()));
+        verifyNever(() => draftsDao.referencedDraftFilenames(any()));
       });
 
-      test('continues after one draft lookup fails', () async {
-        final failing = writeFile('failing.mp4');
-        final deletable = writeFile('deletable.mp4');
+      test('retains the whole batch when the draft lookup fails', () async {
+        final first = writeFile('first.mp4');
+        final second = writeFile('second.mp4');
         when(
           () => clipsDao.referencedFilenames(any()),
         ).thenAnswer((_) async => const {});
         when(
-          () => draftsDao.isDraftFileReferenced('failing.mp4'),
+          () => draftsDao.referencedDraftFilenames(any()),
         ).thenThrow(StateError('database closed'));
-        when(
-          () => draftsDao.isDraftFileReferenced('deletable.mp4'),
-        ).thenAnswer((_) async => false);
 
         final unprocessed = await FileCleanupService.deleteFilesIfUnreferenced(
-          [failing.path, deletable.path],
+          [first.path, second.path],
           draftsDao: draftsDao,
           clipsDao: clipsDao,
         );
 
-        expect(unprocessed, {failing.path});
-        expect(failing.existsSync(), isTrue);
-        expect(deletable.existsSync(), isFalse);
+        expect(unprocessed, {first.path, second.path});
+        expect(first.existsSync(), isTrue);
+        expect(second.existsSync(), isTrue);
       });
 
       test('continues after one existence check fails', () async {
@@ -179,8 +176,8 @@ void main() {
           () => clipsDao.referencedFilenames(any()),
         ).thenAnswer((_) async => const {});
         when(
-          () => draftsDao.isDraftFileReferenced(any()),
-        ).thenAnswer((_) async => false);
+          () => draftsDao.referencedDraftFilenames(any()),
+        ).thenAnswer((_) async => const {});
 
         final unprocessed = await IOOverrides.runZoned(
           () => FileCleanupService.deleteFilesIfUnreferenced(
@@ -207,8 +204,8 @@ void main() {
           () => clipsDao.referencedFilenames(any()),
         ).thenAnswer((_) async => const {});
         when(
-          () => draftsDao.isDraftFileReferenced(any()),
-        ).thenAnswer((_) async => false);
+          () => draftsDao.referencedDraftFilenames(any()),
+        ).thenAnswer((_) async => const {});
 
         final unprocessed = await IOOverrides.runZoned(
           () => FileCleanupService.deleteFilesIfUnreferenced(
@@ -220,6 +217,88 @@ void main() {
         );
 
         expect(unprocessed, {failingPath});
+      });
+    });
+
+    group('batch reference checks', () {
+      late Directory tempDir;
+
+      setUp(() {
+        tempDir = Directory.systemTemp.createTempSync('divine_cleanup_batch');
+      });
+
+      tearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+
+      File writeFile(String name) =>
+          File(p.join(tempDir.path, name))
+            ..writeAsBytesSync(const [0, 1, 2, 3]);
+
+      test('checks a whole batch with one query per table', () async {
+        final takes = [for (var i = 0; i < 3; i++) writeFile('take_$i.mp4')];
+        when(
+          () => clipsDao.referencedFilenames(any()),
+        ).thenAnswer((_) async => {'take_0.mp4'});
+        when(
+          () => draftsDao.referencedDraftFilenames(any()),
+        ).thenAnswer((_) async => {'take_1.mp4'});
+
+        final unprocessed = await FileCleanupService.deleteFilesIfUnreferenced(
+          [for (final take in takes) take.path],
+          draftsDao: draftsDao,
+          clipsDao: clipsDao,
+        );
+
+        expect(unprocessed, isEmpty);
+        expect(
+          [for (final take in takes) take.existsSync()],
+          [
+            isTrue,
+            isTrue,
+            isFalse,
+          ],
+        );
+        verify(
+          () => clipsDao.referencedFilenames({
+            'take_0.mp4',
+            'take_1.mp4',
+            'take_2.mp4',
+          }),
+        ).called(1);
+        verify(
+          () => draftsDao.referencedDraftFilenames({
+            'take_1.mp4',
+            'take_2.mp4',
+          }),
+        ).called(1);
+      });
+
+      test('checks every ghost frame with one query per table', () async {
+        final ghosts = [for (var i = 0; i < 3; i++) writeFile('ghost_$i.jpg')];
+        when(
+          () => clipsDao.referencedFilenames(any()),
+        ).thenAnswer((_) async => const {});
+        when(
+          () => draftsDao.referencedDraftFilenames(any()),
+        ).thenAnswer((_) async => const {});
+
+        await FileCleanupService.deleteGhostFrameFiles(
+          [for (final ghost in ghosts) ghost.path],
+          draftsDao: draftsDao,
+          clipsDao: clipsDao,
+        );
+
+        expect(
+          [for (final ghost in ghosts) ghost.existsSync()],
+          [
+            isFalse,
+            isFalse,
+            isFalse,
+          ],
+        );
+        verify(() => clipsDao.referencedFilenames(any())).called(1);
+        verify(() => draftsDao.referencedDraftFilenames(any())).called(1);
       });
     });
 
@@ -242,11 +321,11 @@ void main() {
 
       test('deletes a local audio file that nothing references', () async {
         when(
-          () => clipsDao.isFileReferenced(any()),
-        ).thenAnswer((_) async => false);
+          () => clipsDao.referencedFilenames(any()),
+        ).thenAnswer((_) async => const {});
         when(
-          () => draftsDao.isDraftFileReferenced(any()),
-        ).thenAnswer((_) async => false);
+          () => draftsDao.referencedDraftFilenames(any()),
+        ).thenAnswer((_) async => const {});
         final audio = writeAudio('voice_over_1.m4a');
 
         await FileCleanupService.deleteDraftAudioFiles(
@@ -276,8 +355,8 @@ void main() {
             reason: 'a basename in referencedAudioFilenames must be kept',
           );
           // The cross-draft guard short-circuits before the indexed lookups.
-          verifyNever(() => clipsDao.isFileReferenced(any()));
-          verifyNever(() => draftsDao.isDraftFileReferenced(any()));
+          verifyNever(() => clipsDao.referencedFilenames(any()));
+          verifyNever(() => draftsDao.referencedDraftFilenames(any()));
         },
       );
 
@@ -287,11 +366,8 @@ void main() {
           // No referencedAudioFilenames entry, so the cross-draft guard does not
           // short-circuit and the defensive indexed reference check runs.
           when(
-            () => clipsDao.isFileReferenced(any()),
-          ).thenAnswer((_) async => true);
-          when(
-            () => draftsDao.isDraftFileReferenced(any()),
-          ).thenAnswer((_) async => false);
+            () => clipsDao.referencedFilenames(any()),
+          ).thenAnswer((_) async => {'indexed_ref.m4a'});
           final audio = writeAudio('indexed_ref.m4a');
 
           await FileCleanupService.deleteDraftAudioFiles(
@@ -316,8 +392,8 @@ void main() {
           clipsDao: clipsDao,
         );
 
-        verifyNever(() => clipsDao.isFileReferenced(any()));
-        verifyNever(() => draftsDao.isDraftFileReferenced(any()));
+        verifyNever(() => clipsDao.referencedFilenames(any()));
+        verifyNever(() => draftsDao.referencedDraftFilenames(any()));
       });
     });
 
