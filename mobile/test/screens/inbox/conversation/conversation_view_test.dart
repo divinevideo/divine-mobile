@@ -845,6 +845,8 @@ void main() {
         expect(find.text('new name, same crew'), findsOneWidget);
       });
 
+      // With no text the message is a rename anywhere else, so only the
+      // one-to-one keeps the line away.
       testWidgets('is not drawn in a 1:1 thread', (tester) async {
         await tester.pumpWidget(
           buildSubject(
@@ -855,7 +857,6 @@ void main() {
                   id: 'a',
                   sender: otherPubkey,
                   createdAt: 1700000000,
-                  content: 'hi',
                   subject: 'Topic',
                 ),
               ],
@@ -865,6 +866,7 @@ void main() {
         await tester.pump();
 
         expect(find.byType(DmGroupRenameNotice), findsNothing);
+        expect(find.byType(MessageBubble), findsOneWidget);
       });
 
       testWidgets(

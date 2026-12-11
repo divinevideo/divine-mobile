@@ -2054,6 +2054,24 @@ void main() {
             findsNothing,
           );
         });
+
+        // A one-to-one has no group to rename, whatever another client tags
+        // its messages with.
+        testWidgets('reads no rename in a one-to-one', (tester) async {
+          await pumpRow(
+            tester,
+            conversationWith(
+              lastSender: otherPubkey,
+              content: '',
+              isGroup: false,
+              subject: 'Topic',
+              lastMessageSubject: 'Topic',
+            ),
+          );
+
+          expect(find.text('Alice'), findsOneWidget);
+          expect(find.textContaining('Topic'), findsNothing);
+        });
       });
 
       testWidgets('shows the bare preview while the writer is still being '
