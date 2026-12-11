@@ -450,6 +450,48 @@ void main() {
         );
       });
 
+      testWidgets('picking instant after summarized saves the instant choice', (
+        tester,
+      ) async {
+        var stored = const NotificationPreferences(
+          summarizedDeliveryEnabled: true,
+        );
+        when(mockPrefsService.loadPreferences).thenAnswer((_) async => stored);
+        when(
+          () => mockPrefsService.updatePreference(
+            NotificationPreference.summarizedDeliveryEnabled,
+            any(),
+          ),
+        ).thenAnswer((call) async {
+          stored = stored.copyWith(
+            summarizedDeliveryEnabled: call.positionalArguments[1] as bool,
+          );
+        });
+        await tester.pumpWidget(buildSubject(repo: mockRepo));
+        await tester.pumpAndSettle();
+
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(NotificationSettingsScreen)),
+        );
+        final instant = deliveryCard(l10n.notificationSettingsDeliveryInstant);
+        final summarized = deliveryCard(
+          l10n.notificationSettingsDeliverySummarized,
+        );
+        expect(checkedState(tester, summarized), CheckedState.isTrue);
+
+        await tester.tap(instant);
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockPrefsService.updatePreference(
+            NotificationPreference.summarizedDeliveryEnabled,
+            false,
+          ),
+        ).called(1);
+        expect(checkedState(tester, instant), CheckedState.isTrue);
+        expect(checkedState(tester, summarized), CheckedState.isFalse);
+      });
+
       testWidgets('tapping the chosen card saves nothing', (tester) async {
         await tester.pumpWidget(buildSubject(repo: mockRepo));
         await tester.pumpAndSettle();
