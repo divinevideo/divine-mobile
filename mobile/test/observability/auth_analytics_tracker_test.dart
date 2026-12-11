@@ -1,6 +1,7 @@
 import 'package:analytics/analytics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _RecordingAnalyticsSink implements AnalyticsEventSink {
   final List<Map<String, Object>> events = [];
@@ -173,6 +174,30 @@ void main() {
         returnsNormally,
       );
       await pumpEventQueue();
+      expect(sink.events, isEmpty);
+    });
+
+    test('names the error type when an event cannot be sent', () async {
+      await LogCaptureService().clearAllLogs();
+      final sink = _RecordingAnalyticsSink();
+      final tracker = AuthAnalyticsTracker(
+        analytics: sink,
+        collectionAllowed: () => throw StateError('stored consent unreadable'),
+      );
+
+      tracker.recordStarted(
+        method: AuthAnalyticsMethod.email,
+        flow: AuthAnalyticsFlow.signIn,
+      );
+      await pumpEventQueue();
+
+      final warnings = LogCaptureService()
+          .getRecentLogs(minLevel: LogLevel.warning)
+          .map((entry) => entry.message)
+          .where((message) => message.contains('Auth analytics'));
+      expect(warnings, [
+        'Auth analytics delivery failed (event=auth_method_started, error=StateError)',
+      ]);
       expect(sink.events, isEmpty);
     });
 

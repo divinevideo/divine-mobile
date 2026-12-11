@@ -152,9 +152,11 @@ class AuthAnalyticsTracker {
     try {
       if (_collectionAllowed?.call() != true) return;
       await sink.logEvent(name: name, parameters: parameters);
-    } on Object {
+    } on Object catch (error) {
+      // The type only: an error's text can carry details we must not log.
       Log.warning(
-        'Auth analytics delivery failed (event=$name)',
+        'Auth analytics delivery failed (event=$name, '
+        'error=${error.runtimeType})',
         name: 'AuthAnalyticsTracker',
         category: LogCategory.auth,
       );
