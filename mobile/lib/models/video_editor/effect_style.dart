@@ -25,7 +25,7 @@ class EffectStyle extends Equatable {
   const EffectStyle({required this.effects, this.videoEnd});
 
   /// The style of [effects], on a video whose timeline ends at [videoEnd] and
-  /// that was recorded on [dateStamp]'s day.
+  /// that was recorded on [dateStamp]'s day, at its time of day.
   ///
   /// Each effect loses its shape mask, and a date stamp showing that day, or
   /// that time of day, forgets it, so it shows the day and time of the video
@@ -98,7 +98,8 @@ class EffectStyle extends Equatable {
   }
 
   /// The effects of the style on a video whose timeline ends at [videoEnd],
-  /// recorded on [dateStamp]'s day, each under a new id from [createId].
+  /// recorded on [dateStamp]'s day at its time of day, each under a new id
+  /// from [createId].
   ///
   /// An effect over the whole video stays over the whole video. One that
   /// starts with the video, as an intro does, keeps its length from the

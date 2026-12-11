@@ -159,8 +159,9 @@ class _EffectItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = thumbnailPath;
-    // The camcorder's tile stamps the date a new one starts with, and the
-    // emoji rain's rains the emoji a new one starts with, once it is drawn.
+    // The camcorder's tile stamps the date a new one starts with, the
+    // security cam's the date and time, and the emoji rain's rains the emoji
+    // a new one starts with, once it is drawn.
     final dateStamp = context.select(
       (VideoEditorEffectsCubit cubit) => cubit.state.dateStamp,
     );
