@@ -42,6 +42,7 @@ import co.openvine.app.videoeffects.HandheldSwayVideoEffect
 import co.openvine.app.videoeffects.HandheldVideoEffect
 import co.openvine.app.videoeffects.HeartbeatVideoEffect
 import co.openvine.app.videoeffects.HeatHazeVideoEffect
+import co.openvine.app.videoeffects.HologramVideoEffect
 import co.openvine.app.videoeffects.IntroOutroVideoEffect
 import co.openvine.app.videoeffects.LaserVideoEffect
 import co.openvine.app.videoeffects.LedWallVideoEffect
@@ -241,6 +242,7 @@ class MainActivity : FlutterFragmentActivity() {
         ThermalVideoEffect.register()
         NightVisionVideoEffect.register()
         XRayVideoEffect.register()
+        HologramVideoEffect.register()
         PopArtVideoEffect.register()
         PaperCutVideoEffect.register()
         CrossStitchVideoEffect.register()

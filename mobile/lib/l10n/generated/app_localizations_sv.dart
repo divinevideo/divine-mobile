@@ -2339,6 +2339,38 @@ class AppLocalizationsSv extends AppLocalizations {
   String get seriesShelfEmpty => 'Inga serier än';
 
   @override
+  String get exploreTabSeries => 'Serier';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Inga serier än';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'När kreatörer börjar lägga upp avsnitt dyker deras serier upp här.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Det gick inte att läsa in serier';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Kolla anslutningen och försök igen.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Försök igen';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Läser in serier';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Avsnitt $episode, näst på tur';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Det gick inte att skapa din serie. Kolla anslutningen och försök igen.';
 
@@ -10350,6 +10382,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'Röntgen';
+
+  @override
+  String get videoEditorEffectHologram => 'Hologram';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';

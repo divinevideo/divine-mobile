@@ -8,6 +8,7 @@ import 'package:openvine/providers/new_videos_feed_provider.dart';
 import 'package:openvine/screens/apps/apps_directory_screen.dart';
 import 'package:openvine/screens/explore/tabs/explore_badges_tab.dart';
 import 'package:openvine/screens/explore/tabs/explore_lists_tab.dart';
+import 'package:openvine/screens/explore/tabs/explore_series_tab.dart';
 import 'package:openvine/screens/explore/tabs/featured_videos_tab.dart';
 import 'package:openvine/screens/explore/widgets/explore_buffered_videos_banner.dart';
 import 'package:openvine/screens/explore/widgets/featured_campaign_gate.dart';
@@ -63,6 +64,7 @@ class ExploreTabView extends StatelessWidget {
                 exploreForYouTabName => const ForYouTab(),
                 exploreChallengesTabName => const ChallengesTab(),
                 exploreListsTabName => const ExploreListsTab(),
+                exploreSeriesTabName => const ExploreSeriesTab(),
                 exploreBadgesTabName => const ExploreBadgesTab(),
                 exploreAppsTabName => const AppsDirectoryScreen(
                   embedded: true,

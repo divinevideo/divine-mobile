@@ -2278,6 +2278,38 @@ class AppLocalizationsTr extends AppLocalizations {
   String get seriesShelfEmpty => 'Henüz seri yok';
 
   @override
+  String get exploreTabSeries => 'Seriler';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Henüz seri yok';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Üreticiler bölüm paylaşmaya başladığında serileri burada görünür.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Seriler yüklenemedi';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Tekrar dene';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Seriler yükleniyor';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return '$episode. bölüm, sıradaki';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.';
 
@@ -10266,6 +10298,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'Röntgen';
+
+  @override
+  String get videoEditorEffectHologram => 'Hologram';
 
   @override
   String get videoEditorEffectTealOrange => 'Turkuaz ve Turuncu';

@@ -32,6 +32,7 @@ void main() {
         newCreatorsAvailable: true,
         forYouAvailable: true,
         appsAvailable: true,
+        seriesAvailable: true,
       );
 
       expect(
@@ -44,6 +45,7 @@ void main() {
           'Categories',
           'For You',
           'Lists',
+          'Series',
           'Badges',
           'Integrated Apps',
         ],
@@ -56,6 +58,7 @@ void main() {
         newCreatorsAvailable: true,
         forYouAvailable: true,
         appsAvailable: true,
+        seriesAvailable: true,
       );
 
       expect(
@@ -70,6 +73,7 @@ void main() {
           'Categories',
           'For You',
           'Lists',
+          'Series',
           'Badges',
           'Integrated Apps',
         ],

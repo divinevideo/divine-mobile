@@ -2171,6 +2171,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesShelfEmpty => 'まだシリーズはありません';
 
   @override
+  String get exploreTabSeries => 'シリーズ';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'まだシリーズはありません';
+
+  @override
+  String get seriesDiscoveryEmptyBody => 'クリエイターがエピソードを投稿し始めると、ここにシリーズが表示されます。';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'シリーズを読み込めませんでした';
+
+  @override
+  String get seriesDiscoveryErrorBody => '接続を確認して、もう一度お試しください。';
+
+  @override
+  String get seriesDiscoveryRetry => 'もう一回';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'シリーズを読み込み中';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return '第$episode話、次に見る';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status：$title';
+  }
+
+  @override
   String get videoSeriesNotCreated => 'シリーズを作成できませんでした。接続を確認して、もう一度お試しください。';
 
   @override
@@ -9865,6 +9896,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'X線';
+
+  @override
+  String get videoEditorEffectHologram => 'ホログラム';
 
   @override
   String get videoEditorEffectTealOrange => 'ティール＆オレンジ';

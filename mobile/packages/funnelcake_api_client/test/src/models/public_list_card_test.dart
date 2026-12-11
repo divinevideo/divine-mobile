@@ -14,8 +14,119 @@ void main() {
     });
   });
 
+  group(PublicListSeriesFilter, () {
+    test('carries the query value of each filter', () {
+      expect(PublicListSeriesFilter.only.value, 'only');
+      expect(PublicListSeriesFilter.exclude.value, 'exclude');
+    });
+  });
+
+  group(PublicListPreview, () {
+    group('tryParse', () {
+      test('reads a series episode with its title', () {
+        final preview = PublicListPreview.tryParse(const {
+          'id': 'e1',
+          'pubkey': _owner,
+          'title': 'Moving day',
+          'thumbnail': 'https://cdn.divine.video/e1.jpg',
+        });
+
+        expect(preview?.id, 'e1');
+        expect(preview?.pubkey, _owner);
+        expect(preview?.title, 'Moving day');
+        expect(preview?.thumbnail, 'https://cdn.divine.video/e1.jpg');
+      });
+
+      test('reads a preview from a server that sends no title', () {
+        final preview = PublicListPreview.tryParse(const {
+          'id': 'e1',
+          'pubkey': _owner,
+          'thumbnail': 'https://cdn.divine.video/e1.jpg',
+        });
+
+        expect(preview?.title, isEmpty);
+      });
+
+      test('reads a wrong-typed title or thumbnail as none', () {
+        final preview = PublicListPreview.tryParse(const {
+          'id': 'e1',
+          'pubkey': _owner,
+          'title': 7,
+          'thumbnail': {'url': 'https://cdn.divine.video/e1.jpg'},
+        });
+
+        expect(preview?.id, 'e1');
+        expect(preview?.title, isEmpty);
+        expect(preview?.thumbnail, isEmpty);
+      });
+
+      test('skips an entry that names no video or no author', () {
+        for (final json in <Object?>[
+          'e1',
+          const {'pubkey': _owner},
+          const {'id': '', 'pubkey': _owner},
+          const {'id': 'e1'},
+          const {'id': 'e1', 'pubkey': ''},
+          const {'id': 'e1', 'pubkey': 7},
+        ]) {
+          expect(PublicListPreview.tryParse(json), isNull, reason: '$json');
+        }
+      });
+    });
+  });
+
   group(PublicListCard, () {
     group('fromJson', () {
+      test('reads a series card with its episode previews', () {
+        final card = PublicListCard.fromJson(const {
+          'kind': 30005,
+          'pubkey': _owner,
+          'd_tag': 'neighbors',
+          'title': 'Meet the neighbors',
+          'item_count': 12,
+          'is_series': true,
+          'previews': [
+            {'id': 'e1', 'pubkey': _owner, 'title': 'Moving day'},
+            {'id': 'e2'},
+            {'id': 'e3', 'pubkey': _owner, 'title': '2A', 'thumbnail': 't'},
+          ],
+          'updated_at': 1764330677,
+        });
+
+        expect(card.isSeries, isTrue);
+        expect(card.previews.map((preview) => preview.id), ['e1', 'e3']);
+        expect(card.previews.last.thumbnail, 't');
+      });
+
+      test('leaves isSeries unknown when the server does not say', () {
+        for (final value in <Object?>[null, 'true', 1]) {
+          final card = PublicListCard.fromJson({
+            'kind': 30005,
+            'pubkey': _owner,
+            'd_tag': 'music',
+            'is_series': ?value,
+            'updated_at': 1764330677,
+          });
+
+          expect(card.isSeries, isNull, reason: '$value');
+          expect(card.previews, isEmpty);
+        }
+      });
+
+      test('reads a card that is not a series', () {
+        final card = PublicListCard.fromJson(const {
+          'kind': 30005,
+          'pubkey': _owner,
+          'd_tag': 'music',
+          'is_series': false,
+          'previews': 'none',
+          'updated_at': 1764330677,
+        });
+
+        expect(card.isSeries, isFalse);
+        expect(card.previews, isEmpty);
+      });
+
       test('reads a video list card as production sends it', () {
         final card = PublicListCard.fromJson(const {
           'kind': 30005,

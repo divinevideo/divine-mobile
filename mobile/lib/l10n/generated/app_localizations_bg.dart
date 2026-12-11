@@ -2373,6 +2373,38 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seriesShelfEmpty => 'Още няма поредици';
 
   @override
+  String get exploreTabSeries => 'Поредици';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Още няма поредици';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Когато авторите започнат да публикуват епизоди, поредиците им ще се появят тук.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Поредиците не можаха да се заредят';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Провери връзката си и опитай пак.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Опитай пак';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Зареждане на поредици';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Епизод $episode, следващ';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
 
@@ -10436,6 +10468,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'Рентген';
+
+  @override
+  String get videoEditorEffectHologram => 'Холограма';
 
   @override
   String get videoEditorEffectTealOrange => 'Тюркоаз и оранжево';

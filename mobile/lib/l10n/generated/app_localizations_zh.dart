@@ -2185,6 +2185,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesShelfEmpty => '还没有系列';
 
   @override
+  String get exploreTabSeries => '系列';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => '还没有系列';
+
+  @override
+  String get seriesDiscoveryEmptyBody => '创作者开始发布剧集后，他们的系列会显示在这里。';
+
+  @override
+  String get seriesDiscoveryErrorTitle => '无法加载系列';
+
+  @override
+  String get seriesDiscoveryErrorBody => '请检查网络连接后重试。';
+
+  @override
+  String get seriesDiscoveryRetry => '再试一次';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => '正在加载系列';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return '第 $episode 集，接下来看';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status：$title';
+  }
+
+  @override
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
 
   @override
@@ -9768,6 +9799,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'X 光';
+
+  @override
+  String get videoEditorEffectHologram => '全息投影';
 
   @override
   String get videoEditorEffectTealOrange => '青橙';

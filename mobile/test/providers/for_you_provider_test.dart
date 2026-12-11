@@ -198,6 +198,9 @@ class _FeedHarness {
       () => auth.authStateStream,
     ).thenAnswer((_) => const Stream<AuthState>.empty());
     when(() => auth.currentPublicKeyHex).thenAnswer((_) => harness._signedIn);
+    when(
+      () => auth.authenticationSource,
+    ).thenReturn(AuthenticationSource.importedKeys);
     final videos = _MockVideosRepository();
     when(
       () => videos.getRecommendedVideos(

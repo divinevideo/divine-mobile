@@ -3,9 +3,11 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:infinite_video_feed/infinite_video_feed.dart'
     show VideoErrorType, VideoRetryResult;
 import 'package:material_ui/material_ui.dart';
@@ -16,10 +18,21 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/screens/feed/pooled_age_restricted_retry.dart';
+import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/media_auth_interceptor.dart';
+import 'package:openvine/services/media_viewer_auth_service.dart';
 import 'package:openvine/widgets/video_feed_item/verifying_aware_video_error_overlay.dart';
 
+import '../../helpers/account_status_viewer.dart';
+
 class _MockMediaAuthInterceptor extends Mock implements MediaAuthInterceptor {}
+
+class _MockAgeVerificationService extends Mock
+    implements AgeVerificationService {}
+
+class _MockMediaViewerAuthService extends Mock
+    implements MediaViewerAuthService {}
 
 String? _resolveSha256({String? explicitSha256, String? videoUrl}) {
   if (explicitSha256 != null && explicitSha256.isNotEmpty) {
@@ -51,6 +64,30 @@ final _video = VideoEvent(
 String get _verifyLabel =>
     lookupAppLocalizations(const Locale('en')).videoErrorVerifyAgeButton;
 
+Widget _overlayApp({
+  required VideoPlaybackStatusCubit cubit,
+  required PooledRetryPlayback retryPlayback,
+  VideoErrorType errorType = VideoErrorType.ageRestricted,
+}) => BlocProvider<VideoPlaybackStatusCubit>.value(
+  value: cubit,
+  child: MaterialApp(
+    localizationsDelegates: appLocalizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(
+      body: VerifyingAwareVideoErrorOverlay(
+        video: _video,
+        index: 0,
+        resolveSha256: _resolveSha256,
+        onRetry: () {},
+        retryPlayback: retryPlayback,
+        errorType: errorType,
+        shouldPortraitExpand: true,
+        isSquare: false,
+      ),
+    ),
+  ),
+);
+
 void main() {
   setUpAll(() {
     registerFallbackValue(_FakeBuildContext());
@@ -68,33 +105,20 @@ void main() {
       when(
         authInterceptor.canAutoAuthorizeAdultMedia,
       ).thenAnswer((_) async => false);
+      final ageService = _MockAgeVerificationService();
+      when(() => ageService.isAwaitingAccountStatus).thenReturn(false);
       return tester.pumpWidget(
         ProviderScope(
           overrides: [
             mediaAuthInterceptorProvider.overrideWithValue(authInterceptor),
             isProtectedMinorProvider.overrideWithValue(isProtectedMinor),
+            ageVerificationServiceProvider.overrideWithValue(ageService),
           ],
-          child: BlocProvider<VideoPlaybackStatusCubit>.value(
-            value: cubit,
-            child: MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: VerifyingAwareVideoErrorOverlay(
-                  video: _video,
-                  index: 0,
-                  resolveSha256: _resolveSha256,
-                  onRetry: () {},
-                  retryPlayback: (_) => (
-                    status: VideoRetryResult.played,
-                    errorType: null,
-                  ),
-                  errorType: errorType,
-                  shouldPortraitExpand: true,
-                  isSquare: false,
-                ),
-              ),
-            ),
+          child: _overlayApp(
+            cubit: cubit,
+            errorType: errorType,
+            retryPlayback: (_) =>
+                (status: VideoRetryResult.played, errorType: null),
           ),
         ),
       );
@@ -196,6 +220,123 @@ void main() {
       expect(find.text(l10n.videoErrorRetry), findsOneWidget);
       expect(find.text(l10n.videoErrorAdultContentLocked), findsNothing);
       expect(find.text(_verifyLabel), findsNothing);
+    });
+
+    group('while the account status is unknown', () {
+      late AccountStatusViewer viewer;
+      late int checks;
+      late int played;
+
+      /// Shows the card to a verified adult whose first status check failed.
+      Future<void> openCard(
+        WidgetTester tester, {
+        required TargetPlatform platform,
+        required FutureOr<http.Response> Function() nextCheck,
+      }) async {
+        checks = 0;
+        played = 0;
+        final viewerAuth = _MockMediaViewerAuthService();
+        when(() => viewerAuth.canCreateHeaders).thenReturn(true);
+        when(
+          () => viewerAuth.createAuthHeaders(
+            sha256Hash: any(named: 'sha256Hash'),
+            url: any(named: 'url'),
+            serverUrl: any(named: 'serverUrl'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              const ViewerAuthAuthorized({'Authorization': 'Nostr token'}),
+        );
+        viewer = await openAccountStatusViewer(
+          platform: platform,
+          keycast: (_) async =>
+              checks++ == 0 ? http.Response('unavailable', 503) : nextCheck(),
+          overrides: [
+            mediaViewerAuthServiceProvider.overrideWithValue(viewerAuth),
+          ],
+          settle: () async {
+            for (var i = 0; i < 10; i++) {
+              await tester.pump();
+            }
+          },
+        );
+        await viewer.loadAccountSettings();
+        final cubit = VideoPlaybackStatusCubit(
+          canAutoAuthorizeAgeRestrictedMedia: () => viewer.container
+              .read(mediaAuthInterceptorProvider)
+              .canAutoAuthorizeAdultMedia(),
+        );
+        addTearDown(cubit.close);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: viewer.container,
+            child: _overlayApp(
+              cubit: cubit,
+              retryPlayback: (_) {
+                played++;
+                return (status: VideoRetryResult.played, errorType: null);
+              },
+            ),
+          ),
+        );
+        await viewer.settle();
+        expect(find.byType(VerifyingAwareVideoErrorOverlay), findsOneWidget);
+        expect(played, 0);
+      }
+
+      Future<void> close(WidgetTester tester) async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        viewer.container.dispose();
+        debugDefaultTargetPlatformOverride = null;
+      }
+
+      testWidgets('plays by itself once a repeated check confirms a verified '
+          'adult', (tester) async {
+        await openCard(
+          tester,
+          platform: TargetPlatform.iOS,
+          nextCheck: notProtectedMinorResponse,
+        );
+
+        await tester.pump(const Duration(seconds: 11));
+        await viewer.settle();
+
+        expect(checks, 2);
+        expect(played, 1);
+        await close(tester);
+      });
+
+      testWidgets('plays by itself when the answer to a tap comes late', (
+        tester,
+      ) async {
+        final answer = Completer<http.Response>();
+        await openCard(
+          tester,
+          platform: TargetPlatform.android,
+          nextCheck: () => answer.future,
+        );
+
+        await tester.tap(find.text(_verifyLabel));
+        await tester.pump(const Duration(seconds: 11));
+        await viewer.settle();
+        expect(
+          find.text(
+            lookupAppLocalizations(
+              const Locale('en'),
+            ).videoErrorVerifyAgeFailed,
+          ),
+          findsOneWidget,
+        );
+        expect(played, 0);
+
+        answer.complete(notProtectedMinorResponse());
+        await viewer.settle();
+
+        expect(checks, 2);
+        expect(played, 1);
+        await close(tester);
+      });
     });
   });
 }

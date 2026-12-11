@@ -126,7 +126,8 @@ enum FeatureFlag {
     'Series Player',
     'Play a series with a strip of its episodes under the video: each '
         "episode's number and how much of it you watched, and a tap to jump "
-        'to it. Off until watching and finding series are ready (#11402).',
+        "to it. Also adds Explore's Series tab, which lists every creator's "
+        'series. Off until watching and finding series are ready (#11402).',
     audience: FeatureFlagAudience.internal,
   ),
   dmPushNotify(

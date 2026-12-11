@@ -2275,6 +2275,38 @@ class AppLocalizationsId extends AppLocalizations {
   String get seriesShelfEmpty => 'Belum ada seri';
 
   @override
+  String get exploreTabSeries => 'Seri';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Belum ada seri';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Saat kreator mulai mengunggah episode, serinya muncul di sini.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Seri gagal dimuat';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Periksa koneksimu dan coba lagi.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Coba lagi';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Memuat seri';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Episode $episode, berikutnya';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Seri kamu gagal dibuat. Periksa koneksimu dan coba lagi.';
 
@@ -10256,6 +10288,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'Sinar-X';
+
+  @override
+  String get videoEditorEffectHologram => 'Hologram';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Oranye';

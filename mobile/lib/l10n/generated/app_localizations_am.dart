@@ -2290,6 +2290,38 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesShelfEmpty => 'እስካሁን ተከታታይ የለም';
 
   @override
+  String get exploreTabSeries => 'ተከታታዮች';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'እስካሁን ተከታታይ የለም';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'ፈጣሪዎች ክፍሎችን መለጠፍ ሲጀምሩ ተከታታዮቻቸው እዚህ ይታያሉ።';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'ተከታታዮችን መጫን አልተቻለም';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get seriesDiscoveryRetry => 'እንደገና ይሞክሩ';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'ተከታታዮችን በመጫን ላይ';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'ክፍል $episode፣ ቀጣይ';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
 
@@ -10118,6 +10150,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'ኤክስሬይ';
+
+  @override
+  String get videoEditorEffectHologram => 'ሆሎግራም';
 
   @override
   String get videoEditorEffectTealOrange => 'ቲል እና ብርቱካናማ';

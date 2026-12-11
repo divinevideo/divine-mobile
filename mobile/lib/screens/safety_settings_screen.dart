@@ -88,8 +88,27 @@ class SafetySettingsScreen extends ConsumerWidget {
         );
         return cubit;
       },
-      child: const SafetySettingsView(),
+      child: const _AgeVerificationRefresher(child: SafetySettingsView()),
     );
+  }
+}
+
+/// Keeps the age-verification toggle current while the screen is open.
+///
+/// Sits above the list, so the toggle stays current while scrolled away.
+class _AgeVerificationRefresher extends ConsumerWidget {
+  const _AgeVerificationRefresher({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    void refresh(Object? _, Object? _) =>
+        context.read<SafetySettingsCubit>().refreshAgeVerification();
+    ref
+      ..listen(protectedMinorClearanceProvider, refresh)
+      ..listen(adultContentVerificationVersionProvider, refresh);
+    return child;
   }
 }
 
@@ -160,6 +179,9 @@ class _AgeVerificationTile extends StatelessWidget {
     final isLocked = context.select(
       (SafetySettingsCubit cubit) => cubit.state.isAdultContentLocked,
     );
+    final isAwaitingAccountStatus = context.select(
+      (SafetySettingsCubit cubit) => cubit.state.isAwaitingAccountStatus,
+    );
     return SettingsSearchTarget(
       id: SettingsSearchItem.safetySettingsAgeConfirmation.name,
       child: DivineCheckboxTile(
@@ -170,7 +192,7 @@ class _AgeVerificationTile extends StatelessWidget {
             ? context.l10n.safetySettingsAgeLockedForMinor
             : context.l10n.safetySettingsAgeRequired,
         value: !isLocked && isAgeVerified,
-        onChanged: isLocked
+        onChanged: isLocked || isAwaitingAccountStatus
             ? null
             : (value) =>
                   context.read<SafetySettingsCubit>().setAgeVerified(value),

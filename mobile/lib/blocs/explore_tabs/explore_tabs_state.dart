@@ -34,6 +34,9 @@ const exploreCategoriesTabName = 'categories';
 /// Internal tab name for the Lists tab.
 const exploreListsTabName = 'lists';
 
+/// Internal tab name for the Series tab: every creator's public series.
+const exploreSeriesTabName = 'series';
+
 /// Internal tab name for curated public badges.
 const exploreBadgesTabName = 'badges';
 
@@ -55,6 +58,7 @@ class ExploreTabsState extends Equatable {
     this.newCreatorsAvailable = false,
     this.forYouAvailable = false,
     this.appsAvailable = false,
+    this.seriesAvailable = false,
     this.challengesAvailable = challengesTestEnabled,
     this.featuredTab,
     this.reserveFeaturedSlot = false,
@@ -72,6 +76,10 @@ class ExploreTabsState extends Equatable {
 
   /// Whether the integrated Apps tab is shown.
   final bool appsAvailable;
+
+  /// Whether the Series tab is shown, which waits on series playing in the
+  /// series player.
+  final bool seriesAvailable;
   final bool challengesAvailable;
 
   /// Server-configured featured tab, or `null` when there is no feed to show.
@@ -84,7 +92,8 @@ class ExploreTabsState extends Equatable {
   /// Ordered tab names based on current availability.
   ///
   /// Canonical order: `classics?`, `latest`, `new?`, `popular`,
-  /// `categories`, `for_you?`, `lists`, `badges`, `apps?`, `challenges?`,
+  /// `categories`, `for_you?`, `lists`, `series?`, `badges`, `apps?`,
+  /// `challenges?`,
   /// with `featured?` immediately before `popular` when a tab is configured
   /// or [reserveFeaturedSlot] holds it.
   List<String> get tabNames {
@@ -96,6 +105,7 @@ class ExploreTabsState extends Equatable {
       exploreCategoriesTabName,
       if (forYouAvailable) exploreForYouTabName,
       exploreListsTabName,
+      if (seriesAvailable) exploreSeriesTabName,
       exploreBadgesTabName,
       if (appsAvailable) exploreAppsTabName,
       if (challengesAvailable) exploreChallengesTabName,
@@ -148,6 +158,7 @@ class ExploreTabsState extends Equatable {
     bool? newCreatorsAvailable,
     bool? forYouAvailable,
     bool? appsAvailable,
+    bool? seriesAvailable,
     bool? challengesAvailable,
     FeaturedTabConfig? featuredTab,
     bool clearFeaturedTab = false,
@@ -157,6 +168,7 @@ class ExploreTabsState extends Equatable {
       newCreatorsAvailable: newCreatorsAvailable ?? this.newCreatorsAvailable,
       forYouAvailable: forYouAvailable ?? this.forYouAvailable,
       appsAvailable: appsAvailable ?? this.appsAvailable,
+      seriesAvailable: seriesAvailable ?? this.seriesAvailable,
       challengesAvailable: challengesAvailable ?? this.challengesAvailable,
       featuredTab: clearFeaturedTab ? null : featuredTab ?? this.featuredTab,
       reserveFeaturedSlot: reserveFeaturedSlot,
@@ -169,6 +181,7 @@ class ExploreTabsState extends Equatable {
     newCreatorsAvailable,
     forYouAvailable,
     appsAvailable,
+    seriesAvailable,
     challengesAvailable,
     featuredTab,
     reserveFeaturedSlot,
