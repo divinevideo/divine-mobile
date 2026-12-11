@@ -967,6 +967,109 @@ void main() {
         }
       });
 
+      // A refusal is final: the line says why and offers nothing to retry.
+      testWidgets('marks a refused own rename and opens nothing on tap', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            subject: 'Old name',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              pendingOutgoing: [
+                OutgoingDm(
+                  id: 'q-blocked-rename',
+                  conversationId: _conversationId,
+                  recipientPubkey: otherPubkey,
+                  content: '',
+                  createdAt: 1700000060,
+                  rumorEventJson:
+                      '{"id":"${'f' * 64}","tags":[["subject","Pier crew"]]}',
+                  recipientWrapStatus: OutgoingWrapStatus.blocked,
+                  selfWrapStatus: OutgoingWrapStatus.blocked,
+                  queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                    1700000060 * 1000,
+                  ),
+                  ownerPubkey: currentPubkey,
+                  sendBatchId: 'batch-rename-blocked',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.dmSendBlockedRetiredMessage), findsOneWidget);
+
+        await tester.tap(find.byType(DmGroupRenameNotice));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.dmSendFailedMessage), findsNothing);
+        expect(find.text(l10n.dmMessageActionRetrySend), findsNothing);
+      });
+
+      // A group whose every member is blocked is read-only, and a resend
+      // would reach the members the viewer blocked (#10150).
+      testWidgets('offers no retry for a failed own rename when every member '
+          'is blocked', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        when(() => mockBlocklist.isBlocked(otherPubkey)).thenReturn(true);
+        when(() => mockBlocklist.isBlocked(secondPeer)).thenReturn(true);
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              pendingOutgoing: [
+                OutgoingDm(
+                  id: 'q-failed-rename',
+                  conversationId: _conversationId,
+                  recipientPubkey: otherPubkey,
+                  content: '',
+                  createdAt: 1700000060,
+                  rumorEventJson:
+                      '{"id":"${'f' * 64}","tags":[["subject","Pier crew"]]}',
+                  recipientWrapStatus: OutgoingWrapStatus.failed,
+                  selfWrapStatus: OutgoingWrapStatus.failed,
+                  queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                    1700000060 * 1000,
+                  ),
+                  ownerPubkey: currentPubkey,
+                  sendBatchId: 'batch-rename-fail',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.dmStatusFailed), findsOneWidget);
+
+        await tester.tap(find.byType(DmGroupRenameNotice));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.dmMessageActionRetrySend),
+          findsNothing,
+          reason: 'a retry would send the rename to the blocked members',
+        );
+        verifyNever(
+          () => mockBloc.add(
+            any(that: isA<ConversationFullSendRecoveryRequested>()),
+          ),
+        );
+      });
+
       testWidgets('marks a rename that did not reach every member', (
         tester,
       ) async {
