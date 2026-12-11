@@ -3085,6 +3085,48 @@ void main() {
         ]);
       });
 
+      test('starts an email attempt only once the form is valid', () async {
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockOAuth.headlessLogin(
+            email: testEmail,
+            password: testPassword,
+            scope: any(named: 'scope'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessLoginResult.error('Network error', code: 'network_error'),
+            testVerifier,
+          ),
+        );
+
+        final cubit = buildCubit(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+        cubit
+          ..initialize(isSignIn: true)
+          ..updateEmail('not-an-email')
+          ..updatePassword(testPassword);
+
+        await cubit.submit();
+        await pumpEventQueue();
+        expect(sink.events, isEmpty);
+
+        cubit.updateEmail(testEmail);
+        await cubit.submit();
+        await pumpEventQueue();
+
+        expect(
+          sink.events.where((event) => event['name'] == 'auth_method_started'),
+          hasLength(1),
+        );
+      });
+
       test('records anonymous sign-up started and success', () async {
         final sink = _RecordingAnalyticsSink();
         when(
