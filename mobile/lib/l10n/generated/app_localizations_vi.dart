@@ -2309,6 +2309,38 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seriesShelfEmpty => 'Chưa có loạt video nào';
 
   @override
+  String get exploreTabSeries => 'Loạt video';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Chưa có loạt video nào';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Khi nhà sáng tạo bắt đầu đăng tập, loạt video của họ sẽ hiện ở đây.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Không thể tải loạt video';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Hãy kiểm tra kết nối rồi thử lại.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Thử lại';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Đang tải loạt video';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Tập $episode, xem tiếp';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.';
 
@@ -10294,6 +10326,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'X-quang';
+
+  @override
+  String get videoEditorEffectHologram => 'Ảnh toàn ký';
 
   @override
   String get videoEditorEffectTealOrange => 'Xanh ngọc & Cam';

@@ -2343,6 +2343,39 @@ class AppLocalizationsUr extends AppLocalizations {
   String get seriesShelfEmpty => 'ابھی کوئی سیریز نہیں';
 
   @override
+  String get exploreTabSeries => 'سیریز';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'ابھی کوئی سیریز نہیں';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'جب کری ایٹرز اقساط پوسٹ کرنا شروع کریں گے تو ان کی سیریز یہاں نظر آئیں گی۔';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'سیریز لوڈ نہیں ہو سکیں';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get seriesDiscoveryRetry => 'دوبارہ کوشش کریں';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'سیریز لوڈ ہو رہی ہیں';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'قسط $episode، اگلی';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
 
@@ -10337,6 +10370,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'ایکس رے';
+
+  @override
+  String get videoEditorEffectHologram => 'ہولوگرام';
 
   @override
   String get videoEditorEffectTealOrange => 'ٹیل اور نارنجی';

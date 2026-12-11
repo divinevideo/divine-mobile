@@ -13,6 +13,7 @@ import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
 import 'package:openvine/utils/blossom_blob_hash.dart';
@@ -101,6 +102,13 @@ Future<void> retryAgeRestrictedPooledVideo({
       return;
     }
 
+    // Without an answer about the account, the viewer can be neither let in nor
+    // asked, so get one first.
+    if (ref.read(ageVerificationServiceProvider).isAwaitingAccountStatus) {
+      await ref.read(protectedMinorStatusRetryProvider).askNow();
+      if (!context.mounted) return;
+    }
+
     final authResult = await ref
         .read(mediaAuthInterceptorProvider)
         .handleUnauthorizedMedia(
@@ -160,15 +168,15 @@ Future<void> retryAgeRestrictedPooledVideo({
         // spinner clears as the sheet opens rather than when it closes.
         unawaited(_promptAdultContentHidden(context));
       case ViewerAuthUnavailable():
-        // Unavailable covers both a deliberate decline (stay silent) and an
-        // accept-then-no-header case (surface feedback). Distinguish the two by
-        // the persisted verification flag so an auth failure isn't silent.
-        final accepted = ref
-            .read(ageVerificationServiceProvider)
-            .isAdultContentVerified;
-        if (accepted) {
+        // Unavailable covers a deliberate decline (stay silent), an
+        // accept-then-no-header case, and an account whose status is not known
+        // yet, so it was never asked. Surface feedback for the last two, so
+        // neither is a silent no-op.
+        final ageVerification = ref.read(ageVerificationServiceProvider);
+        if (ageVerification.isAdultContentVerified ||
+            ageVerification.isAwaitingAccountStatus) {
           Log.warning(
-            'Age-gated playback auth unavailable after verification for '
+            'Age-gated playback auth unavailable for '
             'event ${video.id}',
             name: _logName,
             category: LogCategory.video,

@@ -294,6 +294,10 @@ const nightVisionVideoEffectId = 'divine.nightVision';
 /// native `XRayVideoEffect` on Android, iOS and macOS.
 const xRayVideoEffectId = 'divine.xray';
 
+/// The id Divine's hologram is registered under with pro_video_editor, by the
+/// native `HologramVideoEffect` on Android, iOS and macOS.
+const hologramVideoEffectId = 'divine.hologram';
+
 /// The id Divine's pop art grid is registered under with pro_video_editor, by
 /// the native `PopArtVideoEffect` on Android, iOS and macOS.
 const popArtVideoEffectId = 'divine.popArt';
@@ -395,8 +399,8 @@ enum EditorEffectCategory {
   retro,
 
   /// The picture is redrawn in another medium (paint, pencil, print, paper,
-  /// thread, bricks, glass, neon or characters) or seen through another
-  /// camera (thermal, night vision, X-ray).
+  /// thread, bricks, glass, neon or characters), seen through another
+  /// camera (thermal, night vision, X-ray) or projected as a hologram.
   art,
 
   /// The picture breaks up digitally.
@@ -883,6 +887,12 @@ class EditorEffectType {
   /// glowing outlines.
   static const xRay = EditorEffectType.custom(xRayVideoEffectId);
 
+  /// Hologram: a translucent cyan-blue projection with drifting scanlines, a
+  /// slight colour fringe and glowing outlines, a band rolling down through
+  /// it and an occasional flicker, too faint to flash. Over its window it
+  /// ends where it began; see [loopingEffectWindowUs].
+  static const hologram = EditorEffectType.custom(hologramVideoEffectId);
+
   /// Pop art: four copies in a grid, each screen-printed in three flat tones
   /// of its own bold colours.
   static const popArt = EditorEffectType.custom(popArtVideoEffectId);
@@ -1120,6 +1130,7 @@ class EditorEffectType {
     thermal,
     nightVision,
     xRay,
+    hologram,
     tealOrange,
     warmFilm,
     slideFilm,
@@ -1235,7 +1246,8 @@ class EditorEffectType {
       asciiVideoEffectId ||
       thermalVideoEffectId ||
       nightVisionVideoEffectId ||
-      xRayVideoEffectId => EditorEffectCategory.art,
+      xRayVideoEffectId ||
+      hologramVideoEffectId => EditorEffectCategory.art,
       fisheyeVideoEffectId ||
       pinchVideoEffectId ||
       dropsVideoEffectId ||
@@ -1551,8 +1563,8 @@ class EditorVideoEffect extends Equatable {
   /// The param an intro or outro, and an effect that fades, reads how long
   /// its window lasts from, when it is rendered, in microseconds, so it is
   /// fully revealed or covered, or faded out, right where the window ends.
-  /// The handheld sway and the speed lines repeat over it, so they loop
-  /// without a jump; see [loopingEffectWindowUs]. See
+  /// The handheld sway, the speed lines and the hologram repeat over it, so
+  /// they loop without a jump; see [loopingEffectWindowUs]. See
   /// [customVideoEffectRenderParams].
   static const durationParam = 'durationUs';
 
@@ -1944,7 +1956,7 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// [EditorVideoEffect.stampParam] (see [camcorderStampGlyphs]), and an intro
 /// or outro how long its window lasts, under
 /// [EditorVideoEffect.durationParam] (see [introOutroDurationUs]), as do the
-/// handheld sway and the speed lines, which repeat over it (see
+/// handheld sway, the speed lines and the hologram, which repeat over it (see
 /// [loopingEffectWindowUs]). One on the beat also gets the times it fires
 /// at, under [EditorVideoEffect.beatsParam]: the [beats] of the exported
 /// video that fall in its window, as microseconds after its start.
@@ -2276,11 +2288,12 @@ List<Duration> _spacedForFireworks(List<Duration> beats) {
 
 /// The custom effects that repeat over their window when they play all
 /// through it, so one over the whole video ends where it began and loops
-/// without a jump: the handheld sway and the speed lines; see
+/// without a jump: the handheld sway, the speed lines and the hologram; see
 /// [loopingEffectWindowUs].
 const Set<String> _loopingVideoEffectIds = {
   handheldSwayVideoEffectId,
   speedLinesVideoEffectId,
+  hologramVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the
@@ -2522,13 +2535,15 @@ int introOutroDurationUs(
   ).rendered.inMicroseconds,
 );
 
-/// How long the window of the handheld sway or the speed lines [effect]
-/// lasts, in microseconds, on the time its renderer counts in: the exported
-/// video, or the player's timeline when [toPlayer] maps onto one.
+/// How long the window of the handheld sway, the speed lines or the hologram
+/// [effect] lasts, in microseconds, on the time its renderer counts in: the
+/// exported video, or the player's timeline when [toPlayer] maps onto one.
 ///
-/// Both repeat over exactly this long when they play all through it: the
+/// Each repeats over exactly this long when it plays all through it: the
 /// sway drifts along a closed path through its noise (see the native
-/// `HandheldSway`), and the speed lines fit a whole number of rushes into it.
+/// `HandheldSway`), the speed lines fit a whole number of rushes into it, and
+/// the hologram a whole number of passes of its band (see the native
+/// `Hologram`).
 /// The window ends where the export stops at the latest, also in a preview
 /// that plays past it, so one over the whole video ends where it began and
 /// loops without a jump, and moves in the preview as in the export.
@@ -2552,9 +2567,9 @@ int loopingEffectWindowUs(
 ///
 /// It ends where the export stops at the latest, also on a map
 /// [TransitionTimelineMap.throughAllClips], so an effect timed to its window
-/// (an intro or outro covering the picture, a sway, speed lines or a tunnel
-/// repeating over it) moves in the preview as in the export; one that starts
-/// past it runs to where the clips end.
+/// (an intro or outro covering the picture, a sway, speed lines, a hologram
+/// or a tunnel repeating over it) moves in the preview as in the export; one
+/// that starts past it runs to where the clips end.
 ({Duration output, Duration rendered}) _renderedWindow(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {

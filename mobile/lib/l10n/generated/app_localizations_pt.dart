@@ -2366,6 +2366,39 @@ class AppLocalizationsPt extends AppLocalizations {
   String get seriesShelfEmpty => 'Ainda não há séries';
 
   @override
+  String get exploreTabSeries => 'Séries';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Ainda não há séries';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Quando criadores começarem a postar episódios, as séries deles aparecem aqui.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Não foi possível carregar as séries';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'Verifique sua conexão e tente novamente.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Tentar novamente';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Carregando séries';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Episódio $episode, o próximo';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Não foi possível criar sua série. Verifique sua conexão e tente novamente.';
 
@@ -10440,6 +10473,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'Raio-X';
+
+  @override
+  String get videoEditorEffectHologram => 'Holograma';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';

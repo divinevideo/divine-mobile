@@ -2182,6 +2182,37 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesShelfEmpty => '아직 시리즈가 없어요';
 
   @override
+  String get exploreTabSeries => '시리즈';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => '아직 시리즈가 없어요';
+
+  @override
+  String get seriesDiscoveryEmptyBody => '크리에이터가 에피소드를 올리기 시작하면 여기에 시리즈가 나타나요.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => '시리즈를 불러오지 못했어요';
+
+  @override
+  String get seriesDiscoveryErrorBody => '연결을 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get seriesDiscoveryRetry => '다시 시도';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => '시리즈 불러오는 중';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return '$episode화, 다음 차례';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated => '시리즈를 만들지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override
@@ -9873,6 +9904,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => '엑스레이';
+
+  @override
+  String get videoEditorEffectHologram => '홀로그램';
 
   @override
   String get videoEditorEffectTealOrange => '틸 & 오렌지';

@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -88,6 +89,29 @@ void main() {
         );
       },
     );
+
+    test('never asks for an 18+ confirmation on Apple platforms', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      when(() => mockContext.mounted).thenReturn(true);
+      when(
+        () => mockAgeVerificationService.isAdultContentVerified,
+      ).thenReturn(false);
+      when(
+        () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+      ).thenAnswer((_) async => true);
+
+      final result = await interceptor.handleUnauthorizedMedia(
+        context: mockContext,
+        sha256Hash: 'abc123',
+        category: 'nudity',
+      );
+
+      expect(result, isA<ViewerAuthUnavailable>());
+      verifyNever(
+        () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+      );
+    });
 
     test(
       'creates auth header when user has alwaysShow preference and is verified',

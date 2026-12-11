@@ -22,6 +22,7 @@ class SafetySettingsState extends Equatable {
     this.status = SafetySettingsStatus.loading,
     this.isAgeVerified = false,
     this.isAdultContentLocked = false,
+    this.isAwaitingAccountStatus = false,
     this.isPeopleIFollowEnabled = false,
     this.showDivineHostedOnly = true,
     this.showVerifiedOnly = false,
@@ -36,6 +37,10 @@ class SafetySettingsState extends Equatable {
   /// True when the account is a protected minor: the adult-content toggle is
   /// locked off and cannot be enabled (#175).
   final bool isAdultContentLocked;
+
+  /// True while it is not known whether the account is a protected minor: the
+  /// adult-content toggle cannot be changed until it is.
+  final bool isAwaitingAccountStatus;
   final bool isPeopleIFollowEnabled;
   final bool showDivineHostedOnly;
 
@@ -57,6 +62,7 @@ class SafetySettingsState extends Equatable {
     SafetySettingsStatus? status,
     bool? isAgeVerified,
     bool? isAdultContentLocked,
+    bool? isAwaitingAccountStatus,
     bool? isPeopleIFollowEnabled,
     bool? showDivineHostedOnly,
     bool? showVerifiedOnly,
@@ -68,6 +74,8 @@ class SafetySettingsState extends Equatable {
       status: status ?? this.status,
       isAgeVerified: isAgeVerified ?? this.isAgeVerified,
       isAdultContentLocked: isAdultContentLocked ?? this.isAdultContentLocked,
+      isAwaitingAccountStatus:
+          isAwaitingAccountStatus ?? this.isAwaitingAccountStatus,
       isPeopleIFollowEnabled:
           isPeopleIFollowEnabled ?? this.isPeopleIFollowEnabled,
       showDivineHostedOnly: showDivineHostedOnly ?? this.showDivineHostedOnly,
@@ -83,6 +91,7 @@ class SafetySettingsState extends Equatable {
     status,
     isAgeVerified,
     isAdultContentLocked,
+    isAwaitingAccountStatus,
     isPeopleIFollowEnabled,
     showDivineHostedOnly,
     showVerifiedOnly,

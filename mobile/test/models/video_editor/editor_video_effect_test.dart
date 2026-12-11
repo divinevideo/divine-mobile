@@ -1757,7 +1757,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(113));
+      expect(custom, hasLength(114));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2281,8 +2281,8 @@ void main() {
       }
     });
 
-    test('lists the paintings, drawing, prints, crafts, neon, characters and '
-        'camera views under art, right after retro', () {
+    test('lists the paintings, drawing, prints, crafts, neon, characters, '
+        'camera views and the hologram under art, right after retro', () {
       expect(EditorEffectCategory.values.indexOf(EditorEffectCategory.art), 1);
       expect(EditorEffectCategory.art.types, [
         EditorEffectType.watercolor,
@@ -2300,6 +2300,7 @@ void main() {
         EditorEffectType.thermal,
         EditorEffectType.nightVision,
         EditorEffectType.xRay,
+        EditorEffectType.hologram,
       ]);
       for (final type in EditorEffectCategory.art.types) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
@@ -2643,11 +2644,12 @@ void main() {
         endTime: end,
       );
 
-      test('hands the handheld sway and the speed lines how long their '
-          'window lasts, which they repeat over', () {
+      test('hands the handheld sway, the speed lines and the hologram how '
+          'long their window lasts, which they repeat over', () {
         for (final type in [
           EditorEffectType.handheldSway,
           EditorEffectType.speedLines,
+          EditorEffectType.hologram,
         ]) {
           expect(
             customVideoEffectRenderParams(looping(type), plain, const []),

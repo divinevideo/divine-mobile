@@ -15,6 +15,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/lists_discovery/cubit/lists_discovery_cubit.dart';
 import 'package:openvine/features/people_lists/view/create_people_list_page.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -355,6 +357,58 @@ void main() {
         () => people.discoverPublicLists(
           limit: any(named: 'limit'),
           excludeAuthor: any(named: 'excludeAuthor'),
+        ),
+      ).called(1);
+    });
+
+    testWidgets('leaves series out of discovery while they have a tab of '
+        'their own', (tester) async {
+      final service = _MockCuratedListService();
+      final videos = _MockCuratedListRepository();
+      final people = _MockPeopleListsRepository();
+      when(
+        () => videos.discoverLists(
+          limit: any(named: 'limit'),
+          excludeAuthor: any(named: 'excludeAuthor'),
+          maxThumbnails: any(named: 'maxThumbnails'),
+          excludeSeries: any(named: 'excludeSeries'),
+        ),
+      ).thenAnswer((_) => Stream.value([_result('skate')]));
+      when(
+        () => people.discoverPublicLists(
+          limit: any(named: 'limit'),
+          excludeAuthor: any(named: 'excludeAuthor'),
+        ),
+      ).thenAnswer((_) async => const <PeopleListSearchResult>[]);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ..._galleryTestOverrides(),
+            curatedListsStateProvider.overrideWith(
+              () => _TestCuratedListsState(service),
+            ),
+            curatedListRepositoryProvider.overrideWithValue(videos),
+            peopleListsRepositoryProvider.overrideWithValue(people),
+            listsDiscoveryBlockFilterProvider.overrideWithValue((_) => false),
+            isFeatureEnabledProvider(
+              FeatureFlag.seriesPlayer,
+            ).overrideWithValue(true),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: ExploreListsTab()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      verify(
+        () => videos.discoverLists(
+          limit: any(named: 'limit'),
+          excludeAuthor: any(named: 'excludeAuthor'),
+          maxThumbnails: any(named: 'maxThumbnails'),
+          excludeSeries: true,
         ),
       ).called(1);
     });

@@ -76,6 +76,7 @@ void main() {
       ListsDiscoveryState? seed,
       bool Function(String)? blockFilter,
       bool videoInitializationFailed = false,
+      bool excludeSeries = false,
     }) => ListsDiscoveryCubit(
       curatedListRepository: curatedRepository,
       peopleListsRepository: peopleRepository,
@@ -83,6 +84,7 @@ void main() {
       seed: seed,
       blockFilter: blockFilter,
       videoInitializationFailed: videoInitializationFailed,
+      excludeSeries: excludeSeries,
     );
 
     void answerVideos(Stream<List<CuratedListSearchResult>> Function() next) {
@@ -91,6 +93,7 @@ void main() {
           limit: any(named: 'limit'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
+          excludeSeries: any(named: 'excludeSeries'),
         ),
       ).thenAnswer((_) => next());
     }
@@ -113,6 +116,40 @@ void main() {
         maxThumbnails: any(named: 'maxThumbnails'),
       ),
     );
+
+    group('series', () {
+      setUp(() {
+        answerVideos(() => Stream.value([_videoList('video')]));
+        answerPeople(() async => const []);
+      });
+
+      test('asks for video lists without series when told to', () async {
+        final cubit = buildCubit(excludeSeries: true);
+        addTearDown(cubit.close);
+        await cubit.load();
+        verify(
+          () => curatedRepository.discoverLists(
+            limit: any(named: 'limit'),
+            excludeAuthor: any(named: 'excludeAuthor'),
+            maxThumbnails: any(named: 'maxThumbnails'),
+            excludeSeries: true,
+          ),
+        ).called(1);
+      });
+
+      test('keeps series among video lists by default', () async {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+        verify(
+          () => curatedRepository.discoverLists(
+            limit: any(named: 'limit'),
+            excludeAuthor: any(named: 'excludeAuthor'),
+            maxThumbnails: any(named: 'maxThumbnails'),
+          ),
+        ).called(1);
+      });
+    });
 
     group('discovery visibility policy', () {
       setUp(() {

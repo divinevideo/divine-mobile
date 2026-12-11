@@ -2399,6 +2399,39 @@ class AppLocalizationsRo extends AppLocalizations {
   String get seriesShelfEmpty => 'Încă nu există serii';
 
   @override
+  String get exploreTabSeries => 'Serii';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Încă nu există serii';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Când creatorii încep să posteze episoade, seriile lor apar aici.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Nu am putut încărca seriile';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'Verifică-ți conexiunea și încearcă din nou.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Încearcă din nou';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Se încarcă seriile';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Episodul $episode, urmează';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Nu ți-am putut crea seria. Verifică-ți conexiunea și încearcă din nou.';
 
@@ -10561,6 +10594,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'Raze X';
+
+  @override
+  String get videoEditorEffectHologram => 'Hologramă';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';

@@ -846,6 +846,7 @@ void main() {
           l10n.videoEditorEffectThermal,
           l10n.videoEditorEffectNightVision,
           l10n.videoEditorEffectXRay,
+          l10n.videoEditorEffectHologram,
           l10n.videoEditorEffectPopArt,
           l10n.videoEditorEffectPaperCut,
           l10n.videoEditorEffectCrossStitch,
@@ -1095,6 +1096,16 @@ void main() {
         1.0,
         0.185,
         0.0,
+      ]);
+      // The hologram at full strength, in its default cyan-blue, scanlines
+      // and fringe, its band two fifths of the way up at its default
+      // strength, and no flicker.
+      final hologram = shaderTileOf(EditorEffectType.hologram)!;
+      expect(hologram.asset, 'shaders/hologram.frag');
+      expect(hologram.values, [
+        1.0, 64 / 255, 208 / 255, 1.0, 1.0, 1.0, //
+        0.0, 0.4, 1.0, //
+        1.0, 0.0, 0.0, 0.0, //
       ]);
       // The handheld sway stands where its tile does with reduced motion.
       final still = handheldSwayTileOf(handheldSwayTileStill);

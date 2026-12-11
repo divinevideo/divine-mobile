@@ -2341,6 +2341,39 @@ class AppLocalizationsFil extends AppLocalizations {
   String get seriesShelfEmpty => 'Wala pang series';
 
   @override
+  String get exploreTabSeries => 'Mga series';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Wala pang series';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Kapag nagsimulang mag-post ng episodes ang mga creator, lalabas dito ang series nila.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Hindi ma-load ang mga series';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'I-check ang connection mo at subukan ulit.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Subukan ulit';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Naglo-load ng mga series';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Episode $episode, susunod';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.';
 
@@ -10410,6 +10443,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'X-Ray';
+
+  @override
+  String get videoEditorEffectHologram => 'Hologram';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';

@@ -227,6 +227,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       thermalVideoEffectId => _thermalSettings,
       nightVisionVideoEffectId => _nightVisionSettings,
       xRayVideoEffectId => _xRaySettings,
+      hologramVideoEffectId => _hologramSettings,
       popArtVideoEffectId => _popArtSettings,
       paperCutVideoEffectId => _paperCutSettings,
       crossStitchVideoEffectId => _crossStitchSettings,
@@ -1454,6 +1455,41 @@ const _xRaySettings = <EffectSetting>[
     label: EffectSettingLabel.color,
     group: EffectSettingGroup.look,
     defaultColor: 0xFFC7E6FF,
+  ),
+];
+
+/// The hologram's beam colour, cyan-blue by default; how dark the gaps
+/// between its scanlines are and how far its colours part; and how strongly
+/// its band rolls through and it flickers. Each goes from none to twice the
+/// default, and even at twice the default it does not flash; see the native
+/// `HologramVideoEffect`.
+const _hologramSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF40D0FF,
+  ),
+  EffectSliderSetting(
+    key: VideoEffectParams.scanlines,
+    label: EffectSettingLabel.scanlines,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.fringe,
+    label: EffectSettingLabel.fringes,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: VideoEffectParams.flicker,
+    label: EffectSettingLabel.flicker,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
   ),
 ];
 

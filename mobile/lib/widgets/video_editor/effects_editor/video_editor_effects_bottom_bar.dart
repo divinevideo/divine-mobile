@@ -33,7 +33,7 @@ import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
 import 'package:openvine/widgets/video_editor/video_editor_settings_transition.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show VideoEffect, VideoEffectPreview, VideoEffectType;
+    show VideoEffect, VideoEffectParams, VideoEffectPreview, VideoEffectType;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Bottom bar of the effects editor: a [VideoEditorCategoryPicker] of the
@@ -1331,6 +1331,26 @@ ShaderTile? shaderTileOf(
       ..._settingDefaults(type, const [EffectSettingKeys.color]),
     ],
   ),
+  hologramVideoEffectId => (
+    asset: 'shaders/hologram.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.color,
+        VideoEffectParams.scanlines,
+        EffectSettingKeys.fringe,
+      ]),
+      // The scanlines where they start, the band two fifths of the way up at
+      // its default strength, and no flicker.
+      0.0,
+      0.4,
+      ..._settingDefaults(type, const [VideoEffectParams.flicker]),
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+    ],
+  ),
   popArtVideoEffectId => (
     asset: 'shaders/pop_art.frag',
     values: [
@@ -1785,6 +1805,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     thermalVideoEffectId => context.l10n.videoEditorEffectThermal,
     nightVisionVideoEffectId => context.l10n.videoEditorEffectNightVision,
     xRayVideoEffectId => context.l10n.videoEditorEffectXRay,
+    hologramVideoEffectId => context.l10n.videoEditorEffectHologram,
     popArtVideoEffectId => context.l10n.videoEditorEffectPopArt,
     paperCutVideoEffectId => context.l10n.videoEditorEffectPaperCut,
     crossStitchVideoEffectId => context.l10n.videoEditorEffectCrossStitch,

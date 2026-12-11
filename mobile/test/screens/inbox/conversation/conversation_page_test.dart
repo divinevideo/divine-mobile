@@ -69,6 +69,10 @@ void main() {
     late _MockDmRepository mockDmRepository;
     late _MockAuthService mockAuthService;
 
+    void stubSignInType() => when(
+      () => mockAuthService.authenticationSource,
+    ).thenReturn(AuthenticationSource.importedKeys);
+
     setUp(() {
       mockDmRepository = _MockDmRepository();
       mockAuthService = _MockAuthService();
@@ -135,6 +139,8 @@ void main() {
     });
 
     group('renders', () {
+      setUp(stubSignInType);
+
       // Only these tests pump the page and build a ConversationBloc, which
       // holds its loading state while the repository owner is unknown
       // (#8187). Declared here rather than in the shared setUp so the
@@ -661,6 +667,8 @@ void main() {
       );
     });
     group('when the conversation on screen is taken apart', () {
+      setUp(stubSignInType);
+
       const movedToId =
           '00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff';
       late StreamController<Set<String>> refiled;

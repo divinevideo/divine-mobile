@@ -91,6 +91,9 @@ class _MockAgeVerificationService extends Mock
   bool get isAdultContentVerified => false;
 
   @override
+  bool get isAwaitingAccountStatus => false;
+
+  @override
   Future<void> initialize() async {}
 }
 

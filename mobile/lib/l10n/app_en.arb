@@ -1683,7 +1683,7 @@
   },
   "videoSeriesEpisodeBadge": "Ep {episode}",
   "@videoSeriesEpisodeBadge": {
-    "description": "On the thumbnail of a video in a series' grid: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.",
+    "description": "On the thumbnail of a video in a series' grid, and on an episode's cover in a series' row on Explore's Series tab: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.",
     "placeholders": {
       "episode": {
         "type": "String"
@@ -1705,7 +1705,7 @@
   },
   "seriesStripEpisodeWatched": "Episode {episode}, watched",
   "@seriesStripEpisodeWatched": {
-    "description": "Screen reader label of an episode in the strip under a series' player that the viewer has watched; episode is an already formatted number.",
+    "description": "Screen reader label of an episode the viewer has watched, in the strip under a series' player and in a series' row on Explore's Series tab; episode is an already formatted number.",
     "placeholders": {
       "episode": {
         "type": "String"
@@ -1723,7 +1723,7 @@
   },
   "seriesStripEpisodeNotWatched": "Episode {episode}, not watched yet",
   "@seriesStripEpisodeNotWatched": {
-    "description": "Screen reader label of an episode in the strip under a series' player that the viewer has not watched; episode is an already formatted number.",
+    "description": "Screen reader label of an episode the viewer has not watched, in the strip under a series' player and in a series' row on Explore's Series tab; episode is an already formatted number.",
     "placeholders": {
       "episode": {
         "type": "String"
@@ -1750,7 +1750,7 @@
   },
   "seriesSheetEpisodeCount": "{count, plural, =1{{formatted} episode} other{{formatted} episodes}}",
   "@seriesSheetEpisodeCount": {
-    "description": "How many episodes a series has: before its creator's name in the series' episodes sheet, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.",
+    "description": "How many episodes a series has: before its creator's name in the series' episodes sheet, after it in a series' row on Explore's Series tab, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -1846,6 +1846,55 @@
   "seriesShelfEmpty": "No series yet",
   "@seriesShelfEmpty": {
     "description": "Shown on the screen of every series a creator made when they have made none."
+  },
+  "exploreTabSeries": "Series",
+  "@exploreTabSeries": {
+    "description": "Explore tab listing video series from every creator: a series is a set of videos a creator posts as numbered episodes."
+  },
+  "seriesDiscoveryEmptyTitle": "No series yet",
+  "@seriesDiscoveryEmptyTitle": {
+    "description": "Heading on Explore's Series tab when no creator has made a series yet."
+  },
+  "seriesDiscoveryEmptyBody": "When creators start posting episodes, their series show up here.",
+  "@seriesDiscoveryEmptyBody": {
+    "description": "Under the heading on Explore's Series tab when no creator has made a series yet."
+  },
+  "seriesDiscoveryErrorTitle": "Couldn't load series",
+  "@seriesDiscoveryErrorTitle": {
+    "description": "Heading on Explore's Series tab when the series could not be loaded."
+  },
+  "seriesDiscoveryErrorBody": "Check your connection and try again.",
+  "@seriesDiscoveryErrorBody": {
+    "description": "Under the heading on Explore's Series tab when the series could not be loaded."
+  },
+  "seriesDiscoveryRetry": "Try again",
+  "@seriesDiscoveryRetry": {
+    "description": "Button on Explore's Series tab that tries again after its series, or the next page of them, could not be loaded."
+  },
+  "seriesDiscoveryLoadingLabel": "Loading series",
+  "@seriesDiscoveryLoadingLabel": {
+    "description": "Screen reader label of the placeholder rows shown while Explore's Series tab loads."
+  },
+  "seriesDiscoveryEpisodeUpNext": "Episode {episode}, up next",
+  "@seriesDiscoveryEpisodeUpNext": {
+    "description": "Screen reader label of the first episode the viewer has not watched yet, in a series' row on Explore's Series tab; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
+  "@seriesDiscoveryEpisodeWithTitle": {
+    "description": "Screen reader label of an episode in a series' row on Explore's Series tab: its number and whether it was watched, such as 'Episode 2, watched', then its title.",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
   },
   "videoSeriesNotCreated": "Couldn't create your series. Check your connection and try again.",
   "@videoSeriesNotCreated": {
@@ -8176,6 +8225,10 @@
   "videoEditorEffectXRay": "X-Ray",
   "@videoEditorEffectXRay": {
     "description": "Name of a video effect: the picture looks like an X-ray image, its dark and bright parts swapped into blue-white on black."
+  },
+  "videoEditorEffectHologram": "Hologram",
+  "@videoEditorEffectHologram": {
+    "description": "Name of a video effect: the picture looks like a sci-fi hologram, a translucent cyan-blue projection with scanlines, glowing outlines, a band rolling through and an occasional flicker."
   },
   "videoEditorEffectTealOrange": "Teal & Orange",
   "@videoEditorEffectTealOrange": {
