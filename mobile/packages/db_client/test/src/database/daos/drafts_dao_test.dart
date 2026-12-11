@@ -183,7 +183,7 @@ void main() {
     });
 
     group('referencedDraftFilenames', () {
-      test('resolves indexed columns and the manifest in one call', () async {
+      test('resolves indexed and manifest paths in a large batch', () async {
         await dao.saveDraftWithClips(
           id: 'draft_a',
           title: 'A',
@@ -222,6 +222,7 @@ void main() {
           'layer_a.mp4',
           'layer_b.jpg',
           'orphan.mp4',
+          for (var i = 0; i < 20000; i++) 'frame_$i.jpg',
         });
 
         expect(referenced, {
@@ -251,6 +252,80 @@ void main() {
         );
 
         expect(await dao.referencedDraftFilenames({'x.mp4'}), isEmpty);
+      });
+
+      test(
+        "still reads other drafts' manifests next to a corrupt draft",
+        () async {
+          await dao.upsertDraft(
+            id: 'draft_corrupt',
+            title: 'Corrupt',
+            description: '',
+            publishStatus: 'draft',
+            createdAt: DateTime(2026),
+            lastModified: DateTime(2026),
+            renderedFilePath: null,
+            renderedThumbnailPath: null,
+            data: '{"$draftOwnedFileBasenamesKey": ["kept.mp4"',
+          );
+          await dao.upsertDraft(
+            id: 'draft_valid',
+            title: 'Valid',
+            description: '',
+            publishStatus: 'draft',
+            createdAt: DateTime(2026),
+            lastModified: DateTime(2026),
+            renderedFilePath: null,
+            renderedThumbnailPath: null,
+            data: jsonEncode({
+              draftOwnedFileBasenamesKey: ['kept.mp4'],
+            }),
+          );
+
+          expect(await dao.referencedDraftFilenames({'kept.mp4'}), {
+            'kept.mp4',
+          });
+        },
+      );
+
+      test('ignores a manifest that is not a list', () async {
+        final manifests = <Object>[
+          'as_string.mp4',
+          {'as_object': 'as_object.mp4'},
+        ];
+        for (final (index, manifest) in manifests.indexed) {
+          await dao.upsertDraft(
+            id: 'draft_$index',
+            title: 'Draft $index',
+            description: '',
+            publishStatus: 'draft',
+            createdAt: DateTime(2026),
+            lastModified: DateTime(2026),
+            renderedFilePath: null,
+            renderedThumbnailPath: null,
+            data: jsonEncode({draftOwnedFileBasenamesKey: manifest}),
+          );
+        }
+        await dao.upsertDraft(
+          id: 'draft_array',
+          title: 'Top-level array',
+          description: '',
+          publishStatus: 'draft',
+          createdAt: DateTime(2026),
+          lastModified: DateTime(2026),
+          renderedFilePath: null,
+          renderedThumbnailPath: null,
+          data: jsonEncode(['as_array.mp4']),
+        );
+
+        expect(
+          await dao.referencedDraftFilenames({
+            'as_string.mp4',
+            'as_object.mp4',
+            'as_array.mp4',
+          }),
+          isEmpty,
+        );
       });
     });
 

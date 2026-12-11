@@ -417,26 +417,27 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
     if (filenames.isEmpty) return const <String>{};
 
     final referenced = <String>{};
-    final indexedRows =
-        await (selectOnly(drafts)
-              ..addColumns([
-                drafts.renderedFilePath,
-                drafts.renderedThumbnailPath,
-                drafts.customThumbnailPath,
-              ])
-              ..where(
-                drafts.renderedFilePath.isIn(filenames) |
-                    drafts.renderedThumbnailPath.isIn(filenames) |
-                    drafts.customThumbnailPath.isIn(filenames),
-              ))
-            .get();
+    // Bind the entire batch once so it does not run into SQLite's variable
+    // limit when a cleanup sweep checks thousands of filenames at once.
+    final indexedRows = await customSelect(
+      '''
+WITH filenames AS (SELECT value FROM json_each(?))
+SELECT rendered_file_path, rendered_thumbnail_path, custom_thumbnail_path
+FROM drafts
+WHERE rendered_file_path IN filenames
+  OR rendered_thumbnail_path IN filenames
+  OR custom_thumbnail_path IN filenames
+''',
+      variables: [Variable<String>(jsonEncode(filenames.toList()))],
+      readsFrom: {drafts},
+    ).get();
     for (final row in indexedRows) {
-      for (final column in [
-        drafts.renderedFilePath,
-        drafts.renderedThumbnailPath,
-        drafts.customThumbnailPath,
+      for (final column in const [
+        'rendered_file_path',
+        'rendered_thumbnail_path',
+        'custom_thumbnail_path',
       ]) {
-        final value = row.read(column);
+        final value = row.readNullable<String>(column);
         if (value != null && filenames.contains(value)) referenced.add(value);
       }
     }
@@ -444,28 +445,37 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
     final unresolved = filenames.difference(referenced);
     if (unresolved.isEmpty) return referenced;
 
-    final dataRows = await (selectOnly(
-      drafts,
-    )..addColumns([drafts.data])).get();
-    for (final row in dataRows) {
-      final Object? decoded;
-      try {
-        decoded = json.decode(row.read(drafts.data)!);
-      } on FormatException {
-        continue;
-      }
-      if (decoded is! Map) continue;
-      final manifest = decoded[draftOwnedFileBasenamesKey];
-      if (manifest is! Iterable) continue;
-      for (final entry in manifest) {
-        if (entry is String && unresolved.contains(entry)) {
-          referenced.add(entry);
-        }
-      }
-      if (referenced.length == filenames.length) break;
+    // SQLite reads the manifests on the database isolate and returns only
+    // their entries. Decoding every draft's `data`, which holds its whole
+    // editor history, blocked the caller's isolate, the UI one, for seconds,
+    // and the cleanup sweeps used to do it once per file.
+    final manifestEntries = await customSelect(
+      _ownedFileBasenamesQuery,
+      readsFrom: {drafts},
+    ).get();
+    for (final row in manifestEntries) {
+      final entry = row.read<String>('entry');
+      if (unresolved.contains(entry)) referenced.add(entry);
     }
     return referenced;
   }
+
+  /// Every string in a draft's [draftOwnedFileBasenamesKey] manifest. A draft
+  /// whose `data` is not valid JSON, or whose manifest is not an array, adds
+  /// nothing rather than failing the whole query.
+  static const _ownedFileBasenamesQuery =
+      '''
+SELECT DISTINCT m.value AS entry
+FROM drafts AS d,
+  json_each(
+    CASE
+      WHEN json_valid(d.data)
+        AND json_type(d.data, '\$.$draftOwnedFileBasenamesKey') = 'array'
+      THEN json_extract(d.data, '\$.$draftOwnedFileBasenamesKey')
+    END
+  ) AS m
+WHERE m.type = 'text'
+''';
 
   /// Atomically save a draft and its clips in a single transaction.
   ///
