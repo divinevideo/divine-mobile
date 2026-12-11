@@ -14,8 +14,9 @@ import kotlin.math.roundToInt
  * focus blurs the picture slightly to heavily, the TV switches it off into a
  * glowing line and a dot with a thin to wide glow, the countdown is a film
  * leader counting 3, 2, 1, clean to worn, the glitch breaks it into black
- * blocks, square to thin slices, and the pixelate breaks it into fine to
- * coarse pixels.
+ * blocks, square to thin slices, the pixelate breaks it into fine to coarse
+ * pixels, and the shutter spins five to twelve dark blades shut on it, like a
+ * camera's aperture.
  *
  * Each style has an intro id, and all but the countdown an outro id. The
  * shader knows how far the picture is covered, `uAmount`, and how far a
@@ -57,6 +58,7 @@ class IntroOutroVideoEffect(
         COUNTDOWN("divine.introCountdown", null, 6f, IntroOutroProgress.COUNTDOWN_DURATION_US),
         GLITCH("divine.introGlitch", "divine.outroGlitch", 7f),
         PIXELATE("divine.introPixelate", "divine.outroPixelate", 8f),
+        SHUTTER("divine.introShutter", "divine.outroShutter", 9f),
     }
 
     private val shape = intensityOf(params)
@@ -226,6 +228,21 @@ float digit(vec2 p, float n) {
   return d - 0.075;
 }
 
+// A shutter blade laid over `under` at `d` from the middle: a dark plate whose
+// straight edge lies `a` from the middle, square to `n`, under the blade whose
+// edge is square to `above`. `dim` darkens it towards the frame's edge.
+vec3 shutterBlade(vec3 under, vec2 d, float a, vec2 n, vec2 above, float s, float dim) {
+  float depth = dot(d, n) - a;
+  float gap = max(a - dot(d, above), 0.0);
+  float lit = dot(n, vec2(-0.6, 0.8));
+  float glint = 0.5 - 0.5 * lit;
+  float tone = (0.085 + 0.055 * lit) * dim;
+  float edge = clamp(max(1.0, 0.004 * s) + 0.5 - depth, 0.0, 1.0) + 0.3 * exp(-max(depth, 0.0) / (0.012 * s));
+  vec3 plate = mix(tone * vec3(0.92, 0.95, 1.0), vec3(0.86, 0.88, 0.92), min(edge * (0.15 + 0.85 * glint * glint), 1.0));
+  plate *= 1.0 - 0.6 * exp(-gap / (0.03 * s));
+  return mix(under, plate, clamp(depth + 0.5, 0.0, 1.0));
+}
+
 void main() {
   vec2 p = vTexCoord * uSize;
   float k = uAmount;
@@ -352,7 +369,7 @@ void main() {
     vec2 q = p + vec2(shift, 0.0);
     float split = 0.02 * s * hit * (h.z + 0.25);
     color = vec3(tap(q + vec2(split, 0.0)).r, tap(q).g, tap(q - vec2(split, 0.0)).b) * step(k, order);
-  } else {
+  } else if (uStyle < 8.5) {
     float coarse = floor(10.0 * k + 0.5) / 10.0;
     float size = pow(s / (40.0 - 36.0 * uShape), coarse);
     if (size < 1.5) {
@@ -367,6 +384,25 @@ void main() {
       }
       color = sum / 16.0;
     }
+  } else {
+    float wedge = 6.2831853 / (5.0 + floor(7.0 * uShape + 0.5));
+    float rim = 0.05 * s;
+    float a = (length(c) + rim + 3.0) * (1.0 - k) - 2.0;
+    float turn = 0.5 - 1.6 * k;
+    vec2 d = p - c;
+    float r = max(length(d), 0.001);
+    float top = floor((atan(d.y, d.x + 0.0001) + acos(clamp(a / r, -1.0, 1.0)) - turn) / wedge);
+    float phi = turn + (top - 1.0) * wedge;
+    vec2 n0 = vec2(cos(phi), sin(phi));
+    vec2 n1 = vec2(cos(phi + wedge), sin(phi + wedge));
+    vec2 n2 = vec2(cos(phi + 2.0 * wedge), sin(phi + 2.0 * wedge));
+    vec2 n3 = vec2(cos(phi + 3.0 * wedge), sin(phi + 3.0 * wedge));
+    float near = 1.0 - clamp((a - max(max(dot(d, n0), dot(d, n1)), dot(d, n2))) / rim, 0.0, 1.0);
+    float dim = 1.1 - 0.45 * min(r / length(c), 1.0);
+    color = tap(p) * (1.0 - 0.45 * near * near);
+    color = shutterBlade(color, d, a, n0, n1, s, dim);
+    color = shutterBlade(color, d, a, n1, n2, s, dim);
+    color = shutterBlade(color, d, a, n2, n3, s, dim);
   }
   gl_FragColor = vec4(color, 1.0);
 }

@@ -10659,6 +10659,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Mărimea pixelilor';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Numărul de lamele';
+
+  @override
   String get videoEditorEffectFadeIn => 'Apariție treptată';
 
   @override
@@ -10708,6 +10711,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Pixelare la ieșire';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Deschiderea obturatorului';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Închiderea obturatorului';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';

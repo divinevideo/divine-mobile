@@ -2978,11 +2978,12 @@ final class ShaderVideoEffectTests: XCTestCase {
             style: style, ending: ending, shape: shape, seconds: seconds, iris: iris)
           // The bars' and the curtains' edges are a pixel wide, as are the
           // circle's at the bottom of the slider, the TV's line, the
-          // countdown's strokes and scratch, and the glitch's block edges;
-          // the curtain's folds turn on sines, and the focus and the pixels
-          // add filtered taps; the GPU's float and filtering move a few of
-          // them by more than 0.01, while a change to any look's shape,
-          // colour or timing moves far more.
+          // countdown's strokes and scratch, the glitch's block edges, and the
+          // shutter's blade edges and their highlights; the curtain's folds
+          // turn on sines, and the focus and the pixels add filtered taps;
+          // the GPU's float and filtering move a few of them by more than
+          // 0.01, while a change to any look's shape, colour or timing moves
+          // far more.
           XCTAssertLessThan(
             difference, 0.002,
             "\(style), ending \(ending), shape \(shape), \(seconds) s, iris \(iris)")
@@ -4726,8 +4727,10 @@ final class ShaderVideoEffectTests: XCTestCase {
       return countdown(px, py, look)
     } else if style < 7.5 {
       return glitch(px, py, look)
-    } else {
+    } else if style < 8.5 {
       return pixelate(px, py, amount: k, shape: shape)
+    } else {
+      return shutter(px, py, amount: k, shape: shape)
     }
     return base.map { $0 * open }
   }
@@ -4953,6 +4956,50 @@ final class ShaderVideoEffectTests: XCTestCase {
       }
     }
     return sum.map { $0 / 16 }
+  }
+
+  /// The shutter closed by `amount`, with five to twelve blades as `shape`
+  /// rises: dark plates with straight edges, each laid on the one before it,
+  /// that turn as the opening between them shrinks. Where a pixel lies under
+  /// several, the top one is the last of them going round; the blades either
+  /// side of it are laid over the picture in order.
+  private func shutter(_ px: Double, _ py: Double, amount k: Double, shape: Double) -> [Double] {
+    let cx: Double = 0.5 * Double(width)
+    let cy: Double = 0.5 * Double(height)
+    let s = Double(min(width, height))
+    let far: Double = (cx * cx + cy * cy).squareRoot()
+    let wedge: Double = 6.2831853 / (5 + (7 * shape + 0.5).rounded(.down))
+    let rim: Double = 0.05 * s
+    let a: Double = (far + rim + 3) * (1 - k) - 2
+    let turn: Double = 0.5 - 1.6 * k
+    let dx: Double = px - cx
+    let dy: Double = py - cy
+    let r: Double = max(hypot(dx, dy), 0.001)
+    let ahead: Double = acos(min(max(a / r, -1), 1))
+    let top: Double = ((atan2(dy, dx + 0.0001) + ahead - turn) / wedge).rounded(.down)
+    let phi: Double = turn + (top - 1) * wedge
+    let normals: [(x: Double, y: Double)] = (0..<4).map { i in
+      (cos(phi + Double(i) * wedge), sin(phi + Double(i) * wedge))
+    }
+    let reach: [Double] = normals.map { dx * $0.x + dy * $0.y }
+    let near: Double = 1 - clamp((a - max(reach[0], reach[1], reach[2])) / rim)
+    let dim: Double = 1.1 - 0.45 * min(r / far, 1)
+    var color: [Double] = tap(px, py).map { $0 * (1 - 0.45 * near * near) }
+    for i in 0..<3 {
+      let lit: Double = -0.6 * normals[i].x + 0.8 * normals[i].y
+      let glint: Double = 0.5 - 0.5 * lit
+      let tone: Double = (0.085 + 0.055 * lit) * dim
+      let depth: Double = reach[i] - a
+      let gap: Double = max(a - reach[i + 1], 0)
+      let edge: Double =
+        clamp(max(1, 0.004 * s) + 0.5 - depth) + 0.3 * exp(-max(depth, 0) / (0.012 * s))
+      let plate: [Double] = mix(
+        [tone * 0.92, tone * 0.95, tone], [0.86, 0.88, 0.92],
+        min(edge * (0.15 + 0.85 * glint * glint), 1))
+      let shade: Double = 1 - 0.6 * exp(-gap / (0.03 * s))
+      color = mix(color, plate.map { $0 * shade }, clamp(depth + 0.5))
+    }
+    return color
   }
 
   /// The curtains of an intro or outro, drawn in by `amount`, with three to

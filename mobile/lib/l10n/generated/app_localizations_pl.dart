@@ -10664,6 +10664,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Rozmiar pikseli';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Liczba listków';
+
+  @override
   String get videoEditorEffectFadeIn => 'Pojawianie się';
 
   @override
@@ -10713,6 +10716,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Rozpad na piksele';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Otwarcie migawki';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Zamknięcie migawki';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturalne';

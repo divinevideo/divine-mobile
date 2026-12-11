@@ -324,6 +324,8 @@ const introGlitchVideoEffectId = 'divine.introGlitch';
 const outroGlitchVideoEffectId = 'divine.outroGlitch';
 const introPixelateVideoEffectId = 'divine.introPixelate';
 const outroPixelateVideoEffectId = 'divine.outroPixelate';
+const introShutterVideoEffectId = 'divine.introShutter';
+const outroShutterVideoEffectId = 'divine.outroShutter';
 
 /// How long a new intro or outro lasts, except a countdown (see
 /// [countdownEffectDuration]); the timeline can trim it.
@@ -491,12 +493,18 @@ enum IntroOutroLook {
 
   /// The picture sharpening out of coarse pixels or dissolving into them, in
   /// steps: still 40 blocks across its shorter side at 0, only 4 at 1.
-  pixelate;
+  pixelate,
+
+  /// A camera shutter: dark blades with a thin highlight along their edges,
+  /// each overlapping the next, spin open from the middle or shut over the
+  /// picture. Five blades at 0, up to twelve at 1. Unlike the [circle], the
+  /// opening between them is a turning polygon.
+  shutter;
 
   /// The intensity a newly picked intro or outro of this look starts at:
   /// black, a slightly soft circle, the classic two bars, medium folds, a
-  /// medium blur, a slight glow, half-worn film, half-sliced blocks and
-  /// medium pixels.
+  /// medium blur, a slight glow, half-worn film, half-sliced blocks, medium
+  /// pixels and seven blades.
   double get startingIntensity => switch (this) {
     fade => 0,
     circle => 0.15,
@@ -507,6 +515,7 @@ enum IntroOutroLook {
     countdown => 0.5,
     glitch => 0.5,
     pixelate => 0.5,
+    shutter => 0.3,
   };
 
   /// Whether this look has an outro as well as an intro: every one but the
@@ -977,6 +986,18 @@ class EditorEffectType {
     outroPixelateVideoEffectId,
   );
 
+  /// Shutter open: the blades of a camera shutter spin open from the middle
+  /// to reveal the picture.
+  static const introShutter = EditorEffectType.custom(
+    introShutterVideoEffectId,
+  );
+
+  /// Shutter close: the blades of a camera shutter spin shut over the
+  /// picture.
+  static const outroShutter = EditorEffectType.custom(
+    outroShutterVideoEffectId,
+  );
+
   /// Every type the effects editor offers, in picker order.
   static final List<EditorEffectType> values = List.unmodifiable([
     for (final type in VideoEffectType.values) EditorEffectType.builtIn(type),
@@ -1087,6 +1108,8 @@ class EditorEffectType {
     outroGlitch,
     introPixelate,
     outroPixelate,
+    introShutter,
+    outroShutter,
   ]);
 
   /// The built-in effect, or `null` for a custom one.
@@ -1254,7 +1277,8 @@ class EditorEffectType {
     introTvVideoEffectId ||
     introCountdownVideoEffectId ||
     introGlitchVideoEffectId ||
-    introPixelateVideoEffectId => EditorEffectPlacement.opening,
+    introPixelateVideoEffectId ||
+    introShutterVideoEffectId => EditorEffectPlacement.opening,
     outroFadeVideoEffectId ||
     outroCircleVideoEffectId ||
     outroCinemaVideoEffectId ||
@@ -1262,7 +1286,8 @@ class EditorEffectType {
     outroFocusVideoEffectId ||
     outroTvVideoEffectId ||
     outroGlitchVideoEffectId ||
-    outroPixelateVideoEffectId => EditorEffectPlacement.ending,
+    outroPixelateVideoEffectId ||
+    outroShutterVideoEffectId => EditorEffectPlacement.ending,
     _ => EditorEffectPlacement.wholeVideo,
   };
 
@@ -1314,6 +1339,8 @@ class EditorEffectType {
     outroGlitchVideoEffectId => IntroOutroLook.glitch,
     introPixelateVideoEffectId ||
     outroPixelateVideoEffectId => IntroOutroLook.pixelate,
+    introShutterVideoEffectId ||
+    outroShutterVideoEffectId => IntroOutroLook.shutter,
     _ => null,
   };
 

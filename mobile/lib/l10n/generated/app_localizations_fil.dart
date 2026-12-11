@@ -10508,6 +10508,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Laki ng pixel';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Dami ng blade';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade In';
 
   @override
@@ -10557,6 +10560,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Pixelate Out';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Shutter Open';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Shutter Close';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';

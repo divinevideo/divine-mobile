@@ -10546,6 +10546,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Tamaño de píxel';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Cantidad de láminas';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fundido de entrada';
 
   @override
@@ -10595,6 +10598,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Pixelado de salida';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Abrir obturador';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Cerrar obturador';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';

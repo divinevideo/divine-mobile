@@ -9952,6 +9952,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'ピクセルの大きさ';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => '羽根の数';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -10001,6 +10004,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'モザイクアウト';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'シャッターオープン';
+
+  @override
+  String get videoEditorEffectShutterClose => 'シャッタークローズ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';

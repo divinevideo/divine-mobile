@@ -10457,6 +10457,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'حجم البكسل';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'عدد الشفرات';
+
+  @override
   String get videoEditorEffectFadeIn => 'ظهور تدريجي';
 
   @override
@@ -10506,6 +10509,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'خروج بالبكسلة';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'فتح الغالق';
+
+  @override
+  String get videoEditorEffectShutterClose => 'إغلاق الغالق';
 
   @override
   String get videoEditorFilterCategoryNatural => 'طبيعي';

@@ -10439,6 +10439,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Saiz piksel';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Bilangan Bilah';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -10488,6 +10491,12 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Piksel Keluar';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Pengatup Buka';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Pengatup Tutup';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Semula jadi';

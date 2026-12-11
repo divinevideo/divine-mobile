@@ -1691,7 +1691,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(107));
+      expect(custom, hasLength(109));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2125,6 +2125,7 @@ void main() {
         EditorEffectType.introCountdown,
         EditorEffectType.introGlitch,
         EditorEffectType.introPixelate,
+        EditorEffectType.introShutter,
       ]);
       expect(EditorEffectCategory.outro.types, [
         EditorEffectType.outroFade,
@@ -2135,6 +2136,7 @@ void main() {
         EditorEffectType.outroTv,
         EditorEffectType.outroGlitch,
         EditorEffectType.outroPixelate,
+        EditorEffectType.outroShutter,
       ]);
       expect(
         EditorEffectCategory.intro.types.map((type) => type.introOutroLook),
@@ -2325,6 +2327,7 @@ void main() {
         EditorEffectType.introCountdown,
         EditorEffectType.introGlitch,
         EditorEffectType.introPixelate,
+        EditorEffectType.introShutter,
       ];
       final outros = [
         EditorEffectType.outroFade,
@@ -2335,6 +2338,7 @@ void main() {
         EditorEffectType.outroTv,
         EditorEffectType.outroGlitch,
         EditorEffectType.outroPixelate,
+        EditorEffectType.outroShutter,
       ];
       for (final type in EditorEffectType.values) {
         expect(

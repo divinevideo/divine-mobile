@@ -10391,6 +10391,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Kích thước điểm ảnh';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Số lá khẩu';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -10440,6 +10443,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Pixel hóa kết thúc';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Mở màn trập';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Đóng màn trập';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';
