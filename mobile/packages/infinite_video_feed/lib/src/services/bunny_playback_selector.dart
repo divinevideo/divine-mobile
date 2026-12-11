@@ -5,6 +5,13 @@ import 'package:http/http.dart' as http;
 import 'package:infinite_video_feed/src/utils/canonical_divine_url.dart';
 import 'package:models/models.dart';
 
+/// Internal marker thrown by `_fetch` for 5xx responses so failure tracking
+/// happens solely after `Future.timeout` settles, never from a late-settling
+/// orphaned request.
+class _BunnyPlaybackServerFailure implements Exception {
+  const _BunnyPlaybackServerFailure();
+}
+
 /// The canonical policy endpoint denied playback.
 class BunnyPlaybackDenied implements Exception {
   /// Constructs a policy denial without carrying request or user data.
@@ -81,7 +88,7 @@ class BunnyPlaybackSelector {
 
   Future<Set<String>> _fetch(String parent) async {
     final abort = Completer<void>();
-    Future<Set<String>> fetch() async {
+    Future<Set<String>?> fetch() async {
       final request = http.AbortableRequest(
         'GET',
         Uri.https('media.divine.video', '/api/bunny-playback/$parent'),
@@ -93,12 +100,14 @@ class BunnyPlaybackSelector {
         if (const {401, 403, 404}.contains(response.statusCode)) {
           throw const BunnyPlaybackDenied();
         }
-        if (response.statusCode >= 500) _recordFailure();
-        return const {};
+        if (response.statusCode >= 500) {
+          throw const _BunnyPlaybackServerFailure();
+        }
+        return null;
       }
       final bytes = <int>[];
       await for (final chunk in response.stream) {
-        if (bytes.length + chunk.length > 8192) return const {};
+        if (bytes.length + chunk.length > 8192) return null;
         bytes.addAll(chunk);
       }
       final body = jsonDecode(utf8.decode(bytes));
@@ -106,10 +115,10 @@ class BunnyPlaybackSelector {
           body['version'] != 1 ||
           body['host'] != bunnyPlaybackHost ||
           body['paths'] is! List) {
-        return const {};
+        return null;
       }
       final paths = body['paths'] as List<dynamic>;
-      if (paths.length > 4) return const {};
+      if (paths.length > 4) return null;
       final allowed = {
         '/$parent',
         '/$parent/720p.mp4',
@@ -117,14 +126,18 @@ class BunnyPlaybackSelector {
         '/$parent/hls/master.m3u8',
       };
       if (paths.any((path) => path is! String || !allowed.contains(path))) {
-        return const {};
+        return null;
       }
-      _recordAnswer();
       return Set<String>.unmodifiable(paths.cast<String>());
     }
 
     try {
-      return await fetch().timeout(_timeout);
+      final result = await fetch().timeout(_timeout);
+      if (result != null) {
+        _recordAnswer();
+        return result;
+      }
+      return const {};
     } on BunnyPlaybackDenied {
       _recordAnswer();
       rethrow;

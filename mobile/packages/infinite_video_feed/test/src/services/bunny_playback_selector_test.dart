@@ -236,12 +236,27 @@ void main() {
       }
       expect(calls, 3);
 
+      // Still paused just before 30 seconds elapse.
+      now = now.add(const Duration(seconds: 29));
+      expect(await selector.select(video(url(5))), isEmpty);
+      expect(calls, 3);
+
+      // A failed probe once the pause ends immediately re-pauses for 30s.
+      now = now.add(const Duration(seconds: 1));
+      expect(await selector.select(video(url(6))), isEmpty);
+      expect(await selector.select(video(url(7))), isEmpty);
+      expect(calls, 4);
+
+      // A 200 answer after the pause resets the consecutive failure counter.
       now = now.add(const Duration(seconds: 30));
       status = 200;
-      for (var i = 5; i < 10; i++) {
-        expect(await selector.select(video(url(i))), isEmpty);
-      }
-      expect(calls, 8);
+      expect(await selector.select(video(url(8))), isEmpty);
+      expect(calls, 5);
+
+      status = 503;
+      expect(await selector.select(video(url(9))), isEmpty);
+      expect(await selector.select(video(url(10))), isEmpty);
+      expect(calls, 7);
     });
 
     test('an answer between failures keeps lookups running', () async {
@@ -251,7 +266,9 @@ void main() {
       final selector = BunnyPlaybackSelector(
         client: MockClient((_) async {
           calls++;
-          return calls == 3 ? http.Response('', 404) : http.Response('', 503);
+          if (calls == 3) return http.Response('', 404);
+          if (calls == 6) return http.Response(ready(paths: const []), 200);
+          return http.Response('', 503);
         }),
       );
 
@@ -262,10 +279,55 @@ void main() {
         selector.select(video(url(2))),
         throwsA(isA<BunnyPlaybackDenied>()),
       );
-      for (var i = 3; i < 5; i++) {
+      for (var i = 3; i < 8; i++) {
         expect(await selector.select(video(url(i))), isEmpty);
       }
-      expect(calls, 5);
+      expect(calls, 8);
     });
+
+    test(
+      'pauses lookups after three timeouts and ignores late completions',
+      () async {
+        String url(int i) =>
+            'https://media.divine.video/${i.toRadixString(16).padLeft(64, '0')}';
+        var now = DateTime(2024);
+        var calls = 0;
+        final lateResponses = <Completer<http.Response>>[];
+        final selector = BunnyPlaybackSelector(
+          now: () => now,
+          timeout: const Duration(milliseconds: 5),
+          client: MockClient((_) {
+            calls++;
+            final completer = Completer<http.Response>();
+            lateResponses.add(completer);
+            return completer.future;
+          }),
+        );
+
+        // Two timeouts, then the first resolves late with 503 — must not
+        // double-count the failure and trip the breaker early.
+        expect(await selector.select(video(url(0))), isEmpty);
+        expect(await selector.select(video(url(1))), isEmpty);
+        lateResponses[0].complete(http.Response('', 503));
+        await Future<void>.delayed(Duration.zero);
+
+        // Third timeout trips the 30-second pause.
+        expect(await selector.select(video(url(2))), isEmpty);
+        expect(calls, 3);
+
+        // Late 200 from an already-timed-out request must not clear the pause.
+        lateResponses[2].complete(http.Response(ready(paths: const []), 200));
+        await Future<void>.delayed(Duration.zero);
+
+        expect(await selector.select(video(url(3))), isEmpty);
+        expect(calls, 3);
+
+        // After 30 seconds, lookups resume.
+        now = now.add(const Duration(seconds: 30));
+        lateResponses[1].complete(http.Response('', 503));
+        expect(await selector.select(video(url(4))), isEmpty);
+        expect(calls, 4);
+      },
+    );
   });
 }
