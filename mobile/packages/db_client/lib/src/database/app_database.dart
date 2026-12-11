@@ -188,7 +188,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 43;
+  int get schemaVersion => 44;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -484,10 +484,10 @@ class AppDatabase extends _$AppDatabase {
         }
         await _backfillPushTicketsBestEffort();
       }
-      if (from == 42 && to >= 43) {
-        // A v42 database ran this recovery on every open, including the
-        // development shapes of the push-ticket tables. Upgrades skip
-        // beforeOpen, so the step after v42 runs it instead.
+      if (from >= 42) {
+        // A database from v42 on ran this recovery on every open, including
+        // the development shapes of the push-ticket tables. Upgrades skip
+        // beforeOpen, so every upgrade from v42 on runs it instead.
         if (await _needsSchemaRepair(
           expectedVersion: from,
           useV36CacheIndexes: true,
@@ -930,6 +930,7 @@ class AppDatabase extends _$AppDatabase {
       ),
       (40, 'conversations', 'last_message_id', 'TEXT NULL'),
       (41, 'pending_view_events', 'credited_loops', 'REAL NULL'),
+      (44, 'outgoing_dms', 'unconfirmed_self_wrap_json', 'TEXT NULL'),
     ];
     for (final (added, table, column, definition) in columns) {
       // A historical target may not own this table yet, and a damaged
@@ -2238,6 +2239,7 @@ class AppDatabase extends _$AppDatabase {
         if (expectedVersion >= 34) 'unconfirmed_recipient_wrap_json',
         if (expectedVersion >= 37) 'skip_nip04_fallback',
         if (expectedVersion >= 38) 'is_video_share',
+        if (expectedVersion >= 44) 'unconfirmed_self_wrap_json',
       ],
       'processed_gift_wraps': [
         if (expectedVersion >= 39) 'verified_message_id',
