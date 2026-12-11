@@ -301,6 +301,73 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    for (final cleanupRefused in [true, false]) {
+      testWidgets(
+        cleanupRefused
+            ? 'records a pasted bunker sign-in whose account cleanup is refused'
+            : 'records a pasted bunker sign-in that throws',
+        (tester) async {
+          const connectUrl =
+              'nostrconnect://abc123?relay=wss://relay.example.com&secret=xyz';
+          const bunkerUrl =
+              'bunker://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+              '?relay=wss://relay.example.com';
+          final sink = _RecordingAnalyticsSink();
+          when(() => mockAuthService.nostrConnectUrl).thenReturn(connectUrl);
+          when(
+            () => mockAuthService.nostrConnectState,
+          ).thenReturn(NostrConnectState.listening);
+          when(
+            () => mockAuthService.waitForNostrConnectResponse(),
+          ).thenAnswer((_) => Completer<AuthResult>().future);
+          when(() => mockAuthService.cancelNostrConnect()).thenReturn(null);
+          when(() => mockAuthService.connectWithBunker(bunkerUrl)).thenAnswer((
+            _,
+          ) async {
+            if (cleanupRefused) {
+              throw const UserDataCleanupException('Private storage detail');
+            }
+            throw Exception('relay unreachable');
+          });
+
+          await tester.pumpWidget(
+            createTestWidget(
+              analyticsTracker: AuthAnalyticsTracker(
+                analytics: sink,
+                collectionAllowed: () => true,
+              ),
+            ),
+          );
+          await tester.pump();
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.ensureVisible(find.text(l10n.authAddBunker));
+          await tester.tap(find.text(l10n.authAddBunker));
+          await tester.pump(const Duration(milliseconds: 500));
+          await tester.enterText(find.byType(TextField), bunkerUrl);
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tester.pump(const Duration(milliseconds: 500));
+
+          expect(sink.events, [
+            {
+              'name': 'auth_method_started',
+              'method': 'nostr_bunker',
+              'flow': 'sign_in',
+            },
+            {
+              'name': 'auth_method_completed',
+              'method': 'nostr_bunker',
+              'flow': 'sign_in',
+              'outcome': 'failure',
+              'failure_reason': cleanupRefused
+                  ? 'accountCleanupFailed'
+                  : 'unexpected',
+            },
+          ]);
+          await tester.pumpWidget(const SizedBox());
+        },
+      );
+    }
+
     for (final throwsCleanup in [false, true]) {
       testWidgets('paste-bunker cleanup failure shows account recovery copy '
           '(throws: $throwsCleanup)', (tester) async {
