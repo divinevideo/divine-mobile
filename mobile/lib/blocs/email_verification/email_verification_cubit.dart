@@ -1128,13 +1128,11 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
           return;
         }
 
-        if (newlyRegistered) {
-          recordRegistrationResult(
-            _authService.isAuthenticated
-                ? null
-                : AuthAnalyticsFailureReason.sessionActivationFailed,
-          );
-        }
+        recordRegistrationResult(
+          _authService.isAuthenticated
+              ? null
+              : AuthAnalyticsFailureReason.sessionActivationFailed,
+        );
 
         // Verify sign-in actually succeeded (signInWithDivineOAuth catches
         // errors internally and sets state to unauthenticated without throwing)
