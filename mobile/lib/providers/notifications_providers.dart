@@ -486,7 +486,8 @@ notificationPreferencesServiceProvider =
         accountPreferences: ref.watch(accountPreferenceStoreProvider),
         store: ref.watch(notificationPreferencesStoreProvider),
         currentPubkey: () => authService.currentIdentity?.pubkey,
-        isProtectedMinor: () => ref.read(isProtectedMinorProvider),
+        isProtectedMinor: () =>
+            ref.mounted && ref.read(isProtectedMinorProvider),
         onStillDirty: (pubkey) {
           if (!ref.mounted) return;
           ref.read(notificationPreferencesDirtySyncBridgeProvider)(pubkey);

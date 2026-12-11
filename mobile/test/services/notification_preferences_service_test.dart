@@ -656,20 +656,52 @@ void main() {
       expect(publishedModes(), ['summarized', 'instant']);
     });
 
-    test('a mark that arrives after a send whose cleanup failed still sends '
-        'summarized', () async {
+    test('a mark that arrives after a send whose cleanup failed immediately '
+        'sends summarized on status change', () async {
       final service = build();
       store.keepsDirty = true;
       await service.updatePreferences(const NotificationPreferences());
       store.keepsDirty = false;
 
       isProtectedMinor = true;
-      for (var start = 0; start < 3; start++) {
-        await service.markDirtyIfSchemaOutdated(pubkey);
-        await service.syncDirtyPreferencesForPubkey(pubkey);
-      }
+      await service.protectedMinorStatusChanged();
 
       expect(publishedModes(), ['instant', 'summarized']);
+      expect(store.dirty, isEmpty);
+      expect(store.publishedSchemaVersions[pubkey], -2);
+    });
+
+    test('a mark that arrives after a send whose cleanup failed immediately '
+        'sends summarized in one readiness drain pass', () async {
+      final service = build();
+      store.keepsDirty = true;
+      await service.updatePreferences(const NotificationPreferences());
+      store.keepsDirty = false;
+
+      isProtectedMinor = true;
+      await service.markDirtyIfSchemaOutdated(pubkey);
+      final outcome = await service.syncDirtyPreferencesForPubkey(pubkey);
+
+      expect(outcome, NotificationPreferencesSyncOutcome.publishedAndCleared);
+      expect(publishedModes(), ['instant', 'summarized']);
+      expect(store.dirty, isEmpty);
+      expect(store.publishedSchemaVersions[pubkey], -2);
+    });
+
+    test('removing a mark after a send whose cleanup failed immediately '
+        'sends instant on status change', () async {
+      final service = build();
+      isProtectedMinor = true;
+      store.keepsDirty = true;
+      await service.updatePreferences(const NotificationPreferences());
+      store.keepsDirty = false;
+
+      isProtectedMinor = false;
+      await service.protectedMinorStatusChanged();
+
+      expect(publishedModes(), ['summarized', 'instant']);
+      expect(store.dirty, isEmpty);
+      expect(store.publishedSchemaVersions[pubkey], 2);
     });
 
     test('an account switch while a publish runs sends nothing for either '

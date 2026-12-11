@@ -64,8 +64,11 @@ class _PreferenceDeliveryIntent {
 
   final NotificationPreferences preferences;
   final AccountPreferenceWriteLease? owner;
-  bool delivered = false;
+  bool? deliveredAsProtectedMinor;
   bool persisted = false;
+
+  bool isDeliveredFor({required bool isProtectedMinor}) =>
+      deliveredAsProtectedMinor == isProtectedMinor;
 
   bool get isCurrent => owner?.isCurrent ?? true;
 }
@@ -781,10 +784,13 @@ class NotificationPreferencesService {
     String pubkey,
     NotificationPreferences preferences,
   ) async {
+    final isProtectedMinor = _isProtectedMinor();
     final previous = _deliveryIntents[pubkey];
     if (previous == null ||
         !previous.isCurrent ||
-        previous.preferences != preferences) {
+        previous.preferences != preferences ||
+        (previous.deliveredAsProtectedMinor != null &&
+            previous.deliveredAsProtectedMinor != isProtectedMinor)) {
       // Hive can swallow a failed write or roll back to an older dirty value.
       // Retain the explicit intent before issuing that write, including retries.
       _deliveryIntents[pubkey] = _PreferenceDeliveryIntent(
@@ -1093,6 +1099,7 @@ class NotificationPreferencesService {
   /// Marking dirty rather than publishing directly reuses the caller's
   /// readiness gating and retry handling.
   Future<bool> markDirtyIfSchemaOutdated(String pubkey) async {
+    if (_disposed) return false;
     final write = _accountPreferences?.captureWrite();
     final expected = _schemaVersionFor(isProtectedMinor: _isProtectedMinor());
     final published = await _store.loadPublishedSchemaVersion(pubkey);
@@ -1177,9 +1184,12 @@ class NotificationPreferencesService {
         // A newer successfully stored snapshot supersedes this delivery.
         intent = null;
       }
-      if (!read.succeeded && intent?.delivered == true) {
-        // Delivery already succeeded. Do not overwrite an unread newer outbox
-        // value just to retry cleanup; wait for a readable snapshot.
+      final isProtectedMinor = _isProtectedMinor();
+      if (!read.succeeded &&
+          intent?.isDeliveredFor(isProtectedMinor: isProtectedMinor) == true) {
+        // Delivery already succeeded for the current protected-minor status.
+        // Do not overwrite an unread newer outbox value just to retry cleanup;
+        // wait for a readable snapshot.
         return NotificationPreferencesSyncOutcome.stillDirty;
       }
       final latest = intent?.preferences ?? dirty;
@@ -1188,7 +1198,9 @@ class NotificationPreferencesService {
             ? NotificationPreferencesSyncOutcome.nothingToDrain
             : NotificationPreferencesSyncOutcome.stillDirty;
       }
-      if (intent?.delivered == true && read.succeeded && dirty == null) {
+      if (intent?.isDeliveredFor(isProtectedMinor: isProtectedMinor) == true &&
+          read.succeeded &&
+          dirty == null) {
         if (identical(_deliveryIntents[pubkey], intent)) {
           _deliveryIntents.remove(pubkey);
         }
@@ -1210,11 +1222,12 @@ class NotificationPreferencesService {
     bool Function() isCurrent,
     _PreferenceDeliveryIntent? intent,
   ) async {
-    if (!(intent?.delivered ?? false)) {
+    final isProtectedMinor = _isProtectedMinor();
+    if (!(intent?.isDeliveredFor(isProtectedMinor: isProtectedMinor) ??
+        false)) {
       // Applied here, where every publish that carries a delivery mode goes
       // through, and never stored: the account's own choice comes back when
       // the mark is removed.
-      final isProtectedMinor = _isProtectedMinor();
       final published = await _publishPreferences(
         pubkey,
         isProtectedMinor
@@ -1233,14 +1246,17 @@ class NotificationPreferencesService {
         attempt: 0,
         force: _TicketForce.afterConsent,
       );
-      // A cleanup/read failure must not repeat an already accepted delivery,
-      // including an equal explicit choice queued while this delivery ran.
-      if (intent != null) intent.delivered = true;
+      // A cleanup/read failure must not repeat an already accepted delivery
+      // for the same protected-minor status, including an equal explicit
+      // choice queued while this delivery ran.
+      if (intent != null) {
+        intent.deliveredAsProtectedMinor = isProtectedMinor;
+      }
       final current = _deliveryIntents[pubkey];
       if (current != null &&
           current.isCurrent &&
           current.preferences == preferences) {
-        current.delivered = true;
+        current.deliveredAsProtectedMinor = isProtectedMinor;
       }
 
       // Recorded only after the publish lands, so a failed publish leaves the
@@ -1257,7 +1273,8 @@ class NotificationPreferencesService {
       return NotificationPreferencesSyncOutcome.stillDirty;
     }
     final current = _deliveryIntents[pubkey];
-    if (current?.delivered == true) {
+    if (current?.isDeliveredFor(isProtectedMinor: _isProtectedMinor()) ==
+        true) {
       _deliveryIntents.remove(pubkey);
     }
     return NotificationPreferencesSyncOutcome.publishedAndCleared;
