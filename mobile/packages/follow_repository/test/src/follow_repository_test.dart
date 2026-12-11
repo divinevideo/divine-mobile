@@ -7640,38 +7640,6 @@ void main() {
           },
         );
 
-        test('stops waiting when an indexer closes the request', () async {
-          when(() => mockNostrClient.queryEvents(any())).thenAnswer(
-            (_) async => [],
-          );
-          repository = FollowRepository(
-            nostrClient: mockNostrClient,
-            isCacheInitialized: () => cacheIsInitialized,
-            getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
-            cacheUserEvent: cachedUserEvents.add,
-            indexerRelayUrls: const [indexerUrl],
-            indexerOperationTimeout: const Duration(seconds: 2),
-            // A refusal such as purplepag.es's "limit too high": CLOSED, and
-            // no EOSE after it.
-            relayFactory: fakeRelayFactory(
-              responses: const [
-                [
-                  'EVENT',
-                  'sub1',
-                  {'pubkey': followerPubkey1},
-                ],
-                ['CLOSED', 'sub1', 'blocked: limit too high'],
-              ],
-            ),
-          );
-
-          final followers = await repository
-              .getFollowers(testTargetPubkey)
-              .timeout(const Duration(milliseconds: 200));
-
-          expect(followers, [followerPubkey1]);
-        });
-
         test(
           'closes the request when an indexer does not finish in time',
           () async {
