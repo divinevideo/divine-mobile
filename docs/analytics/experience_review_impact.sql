@@ -188,6 +188,7 @@ SELECT
   platform,
   app_version,
   (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'feed_type') AS feed_type,
+  (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'load_reason') AS load_reason,
   COUNT(*) AS loads,
   APPROX_QUANTILES((SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'total_load_time_ms'), 100)[OFFSET(50)] AS p50_ms,
   APPROX_QUANTILES((SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'total_load_time_ms'), 100)[OFFSET(95)] AS p95_ms
@@ -198,9 +199,9 @@ WHERE d >= DATE_SUB(end_date, INTERVAL 9 DAY)
     'classic', 'forYou', 'classics', 'for_you', 'following',
     'new_vines', 'new_creators', 'popular', 'latest', 'profile'
   )
-GROUP BY 2, 3, 4, 5
+GROUP BY 2, 3, 4, 5, 6
 HAVING loads >= 50
-ORDER BY 5, 3, 2, 4;
+ORDER BY 5, 6, 3, 2, 4;
 
 -- 6. Supporter checkout funnel over the last 14 days
 SELECT

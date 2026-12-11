@@ -27,7 +27,7 @@ bq query --project_id=openvine-co --use_legacy_sql=false --max_rows=10000 < docs
    are not yet old enough to reach each return day.
 3. **`3_onboarding_by_version`**: Shows the share of installs that reached each Day-0 milestone (welcome, account creation, email verification, a recorded feed route screen, visible feed content, or publishing) and D1/D7 retention by install version. Each milestone has the full install cohort as its denominator. The report includes versions with at least 20 installs in the 28-day window.
 4. **`4_auth_methods_14d`**: Starts and reported outcomes by auth method and flow. Email registration and social sign-in can report a verification pause and a later session result within the same attempt.
-5. **`5_feed_latency_10d`**: Daily `feed_load_complete` p50/p95 (`total_load_time_ms`) by platform, app version, and feed. Home and Explore feed labels stay separate, including `classic` and `classics`, and `forYou` and `for_you`. Each row needs at least 50 loads.
+5. **`5_feed_latency_10d`**: Daily `feed_load_complete` p50/p95 (`total_load_time_ms`) by platform, app version, feed, and load reason (`appStart`, `sourceSwitch`, `refresh` or `pagination`), so a version that pages more does not look faster or slower. Home and Explore feed labels stay separate, including `classic` and `classics`, and `forYou` and `for_you`. Each row needs at least 50 loads.
 6. **`6_supporter_funnel_14d`**: `supporter_subscribe_tapped` vs `succeeded`,
    `cancelled`, and `failed` by platform and app version.
 
