@@ -1112,8 +1112,8 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
   /// arrive out of order, so the newest by `created_at` decides, not the one
   /// stored last. Deleted messages do not count, nor does a subject that is
   /// only whitespace, as rows stored before subjects were trimmed can hold; a
-  /// tie on `created_at` goes to the larger id, so every device picks the same
-  /// one.
+  /// tie on `created_at` goes to the larger id, so the pick does not depend on
+  /// the order rows were stored.
   Future<String?> newestSubject({
     required String conversationId,
     required String ownerPubkey,

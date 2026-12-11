@@ -18,7 +18,7 @@ int dmGroupSubjectLength(String subject) => subject.characters.length;
 /// The `subject` tag's value in [tags], trimmed, or null when there is none
 /// or it is blank.
 ///
-/// When a rumor carries several, the last one counts, as on the receive path.
+/// When a rumor carries several, the last one counts, even a blank one.
 String? dmSubjectOfTags(Iterable<List<String>> tags) {
   String? subject;
   for (final tag in tags) {

@@ -11391,6 +11391,7 @@ class DmRepository {
   /// name. It goes through [sendGroupMessage], with the same queue, retry and
   /// results: [recipientPubkeys] are the other members.
   ///
+  /// Throws [StateError] if the repository has not been initialized.
   /// Throws [ArgumentError] if [recipientPubkeys] holds fewer than two
   /// members (a group is the sender and at least two others; one other is a
   /// one-to-one), if [subject] is blank once trimmed, or longer than

@@ -1,5 +1,5 @@
 // ABOUTME: Tests RenameGroupView: the name field, when Save works, and what
-// ABOUTME: a saved, failed or denied rename does, from mocked cubits.
+// ABOUTME: a saved or failed rename and a denied group do, from mocked cubits.
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
@@ -127,7 +127,7 @@ void main() {
       });
 
       testWidgets('the field filled with the group name, limited to the '
-          'longest name a group can have', (tester) async {
+          'longest name Divine sends', (tester) async {
         givenRename(
           const RenameGroupState(
             status: RenameGroupStatus.editing,
@@ -153,7 +153,7 @@ void main() {
         );
       });
 
-      testWidgets('the members screen redirect when the group is denied', (
+      testWidgets('the inbox redirect when the group is denied', (
         tester,
       ) async {
         when(() => participantsCubit.state).thenReturn(
