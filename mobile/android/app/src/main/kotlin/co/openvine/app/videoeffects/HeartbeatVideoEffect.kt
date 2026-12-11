@@ -40,7 +40,9 @@ class HeartbeatVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGME
     private val fade = EffectFade.of(params)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        val age = BassHits.ageOf(beatsUs, beatUs, HeartbeatPulse.BEAT_US, effectTimeUs)?.toDouble()
+        val age = BassHits.ageOf(
+            beatsUs, beatUs, HeartbeatPulse.BEAT_US, effectTimeUs, fitToNextHit = true,
+        )?.toDouble()
         shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uPump", if (age == null) 0f else (punch * HeartbeatPulse.pumpAt(age)).toFloat())
         shader.setFloat("uSwell", if (age == null) 0f else HeartbeatPulse.swellAt(age).toFloat())

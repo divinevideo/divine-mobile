@@ -3360,6 +3360,22 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testHeartbeatFinishesBeforeTheNextBeatStarts() throws {
+    let effect = HeartbeatVideoEffect(params: ["intensity": 1.0, "strikesUs": [0, 400_000]])
+    let dub = try XCTUnwrap(effect.values(effectTimeUs: 170_000))
+    XCTAssertGreaterThan(dub[1], 0.6)
+
+    let boundary = try XCTUnwrap(effect.values(effectTimeUs: 399_999))
+    XCTAssertEqual(boundary[1], 0, accuracy: 1e-6)
+    XCTAssertEqual(boundary[2], 0, accuracy: 1e-6)
+    XCTAssertEqual(effect.values(effectTimeUs: 400_000), [1, 0, 0])
+
+    // No next beat: the last beat still gets its full configured length.
+    let lastDub = try XCTUnwrap(effect.values(effectTimeUs: 700_000))
+    XCTAssertEqual(lastDub[1], HeartbeatPulse.pump(at: 0.3), accuracy: 1e-12)
+    XCTAssertEqual(lastDub[2], HeartbeatPulse.swell(at: 0.3), accuracy: 1e-12)
+  }
+
   func testHeartbeatKeepsItsVignetteBetweenBeats() {
     // Before the first beat the picture is not pumped, but the vignette is
     // there, as on a beat at rest.

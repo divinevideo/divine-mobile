@@ -153,14 +153,27 @@ object BassHits {
     /**
      * Seconds into an animation of [animationUs] that the last of [hitsUs]
      * at or before [effectTimeUs] has reached, with each hit lasting [hitUs];
-     * `null` before the first hit and once that one is over.
+     * `null` before the first hit and once that one is over. If
+     * [fitToNextHit] is set, a closer hit shortens the animation so it can
+     * finish before the next one starts.
      */
-    fun ageOf(hitsUs: LongArray, hitUs: Long, animationUs: Long, effectTimeUs: Long): Float? {
+    fun ageOf(
+        hitsUs: LongArray,
+        hitUs: Long,
+        animationUs: Long,
+        effectTimeUs: Long,
+        fitToNextHit: Boolean = false,
+    ): Float? {
         val index = LightningStrikes.indexAt(hitsUs, effectTimeUs)
         if (index < 0) return null
         val sinceUs = effectTimeUs - hitsUs[index]
-        if (sinceUs >= hitUs) return null
-        return (sinceUs.toDouble() / hitUs * animationUs / 1_000_000.0).toFloat()
+        val durationUs = if (fitToNextHit && index < hitsUs.lastIndex) {
+            minOf(hitUs, hitsUs[index + 1] - hitsUs[index])
+        } else {
+            hitUs
+        }
+        if (sinceUs >= durationUs) return null
+        return (sinceUs.toDouble() / durationUs * animationUs / 1_000_000.0).toFloat()
     }
 }
 

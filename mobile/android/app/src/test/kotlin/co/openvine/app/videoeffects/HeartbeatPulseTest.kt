@@ -43,6 +43,23 @@ class HeartbeatPulseTest {
     }
 
     @Test
+    fun aCloseBeatFinishesBeforeTheNextBeatStarts() {
+        val hits = longArrayOf(0, 400_000)
+        fun ageAt(timeUs: Long) = checkNotNull(
+            BassHits.ageOf(hits, HeartbeatPulse.BEAT_US, HeartbeatPulse.BEAT_US, timeUs, fitToNextHit = true),
+        ).toDouble()
+
+        val dub = ageAt(170_000)
+        assertTrue(HeartbeatPulse.pumpAt(dub) > 0.6)
+        val boundary = ageAt(399_999)
+        assertTrue(HeartbeatPulse.pumpAt(boundary) < 1e-6)
+        assertTrue(HeartbeatPulse.swellAt(boundary) < 1e-6)
+        assertEquals(0.0, ageAt(400_000), 0.0)
+        // No next beat: the last beat still gets its full configured length.
+        assertEquals(0.3, ageAt(700_000), 1e-6)
+    }
+
+    @Test
     fun neverSwellsPastFull() {
         for (step in 0..700) {
             val seconds = step / 1000.0

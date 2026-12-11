@@ -55,7 +55,7 @@ final class HeartbeatVideoEffect: ShaderVideoEffect {
     guard
       let age = BassHits.age(
         hitsUs: beatsUs, hitUs: beatUs, animationUs: HeartbeatPulse.beatUs,
-        effectTimeUs: effectTimeUs)
+        effectTimeUs: effectTimeUs, fitToNextHit: true)
     else { return [strength, 0, 0] }
     return [strength, punch * HeartbeatPulse.pump(at: age), HeartbeatPulse.swell(at: age)]
   }
