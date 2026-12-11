@@ -26,6 +26,7 @@ import 'package:openvine/screens/sound_detail_screen.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/content_filter_service.dart';
+import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/sound_library_service.dart';
 import 'package:openvine/services/video_event_service.dart';
@@ -2188,8 +2189,9 @@ void main() {
 
         Future<void> openSound(
           WidgetTester tester,
-          ContentFilterService filters,
-        ) async {
+          ContentFilterService filters, {
+          ModerationLabelService? labelService,
+        }) async {
           final sharedPreferences = await SharedPreferences.getInstance();
           await tester.pumpWidget(
             createTestWidget(
@@ -2198,6 +2200,10 @@ void main() {
               overrides: [
                 sharedPreferencesProvider.overrideWithValue(sharedPreferences),
                 contentFilterServiceProvider.overrideWithValue(filters),
+                if (labelService != null)
+                  moderationLabelServiceProvider.overrideWithValue(
+                    labelService,
+                  ),
                 nostrServiceProvider.overrideWithValue(mockNostrClient),
                 soundUsageCountProvider(
                   testSound.id,
@@ -2257,6 +2263,36 @@ void main() {
             expectGrid(showsLabeled: false);
           },
         );
+
+        testWidgets('leaves out a video only a labeler labeled', (
+          tester,
+        ) async {
+          SharedPreferences.setMockInitialValues({});
+          final age = AgeVerificationService(
+            preferences: await SharedPreferences.getInstance(),
+            currentPubkeyHex: () => testPubkeyFromSeed(3),
+          );
+          await age.initialize();
+          final filters = ContentFilterService(ageVerificationService: age);
+          addTearDown(filters.dispose);
+          await filters.initialize();
+          labeled = labeled.copyWith(contentWarningLabels: const []);
+          when(
+            () => mockVideoEventService.getVideoById(labeled.id),
+          ).thenReturn(labeled);
+          final labelService = createMockModerationLabelService();
+          when(() => labelService.getContentWarnings(labeled.id)).thenReturn([
+            ModerationLabel(
+              labelValue: 'nudity',
+              labelerPubkey: testPubkeyFromSeed(4),
+              targetEventId: labeled.id,
+            ),
+          ]);
+
+          await openSound(tester, filters, labelService: labelService);
+
+          expectGrid(showsLabeled: false);
+        });
 
         testWidgets(
           'follows the choice an adult made on the website on Apple platforms',

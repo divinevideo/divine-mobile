@@ -248,14 +248,53 @@ void main() {
   });
 
   group('categoriesRepositoryProvider', () {
-    // The server answers with one video labeled nudity and one unlabeled.
+    // A labeler's answer, by the id of the video it names.
+    ModerationLabelService labelerNaming(Map<String, String> labels) {
+      final service = _MockModerationLabelService();
+      when(() => service.getContentWarnings(any())).thenAnswer((i) {
+        final id = i.positionalArguments.single as String;
+        return [
+          if (labels[id] case final value?)
+            ModerationLabel(
+              labelValue: value,
+              labelerPubkey: syntheticTestPubkey,
+              targetEventId: id,
+            ),
+        ];
+      });
+      when(
+        () => service.getContentWarningsByAddressableId(any()),
+      ).thenReturn([]);
+      when(() => service.getContentWarningsByHash(any())).thenReturn([]);
+      when(() => service.getLabelsForPubkey(any())).thenReturn([]);
+      return service;
+    }
+
+    Future<ContentFilterService> unverifiedFilters() async {
+      SharedPreferences.setMockInitialValues({});
+      final age = AgeVerificationService(
+        preferences: await SharedPreferences.getInstance(),
+        currentPubkeyHex: () => pubkey,
+      );
+      await age.initialize();
+      final filters = ContentFilterService(ageVerificationService: age);
+      addTearDown(filters.dispose);
+      await filters.initialize();
+      return filters;
+    }
+
+    // The server answers with one video the creator labeled, nudity unless
+    // told otherwise, and one unlabeled.
     Future<List<VideoEvent>> Function() categoryReader(
-      ContentFilterService filters,
-    ) {
+      ContentFilterService filters, {
+      List<String> creatorLabels = const ['nudity'],
+      String author = syntheticTestPubkey,
+      ModerationLabelService Function(Ref ref)? labelService,
+    }) {
       VideoStats stats(String id, {List<String> labels = const []}) =>
           VideoStats(
             id: id,
-            pubkey: 'b' * 64,
+            pubkey: author,
             createdAt: DateTime(2026),
             kind: 34236,
             dTag: id,
@@ -278,17 +317,10 @@ void main() {
         ),
       ).thenAnswer(
         (_) async => [
-          stats('labeled', labels: const ['nudity']),
+          stats('labeled', labels: creatorLabels),
           stats('plain'),
         ],
       );
-      final moderation = _MockModerationLabelService();
-      when(() => moderation.getContentWarnings(any())).thenReturn([]);
-      when(
-        () => moderation.getContentWarningsByAddressableId(any()),
-      ).thenReturn([]);
-      when(() => moderation.getContentWarningsByHash(any())).thenReturn([]);
-      when(() => moderation.getLabelsForPubkey(any())).thenReturn([]);
       final blocks = _MockBlocklistRepository();
       when(() => blocks.currentState).thenReturn(
         const ContentPolicyState(
@@ -303,7 +335,9 @@ void main() {
         overrides: [
           funnelcakeApiClientProvider.overrideWithValue(api),
           contentFilterServiceProvider.overrideWithValue(filters),
-          moderationLabelServiceProvider.overrideWithValue(moderation),
+          moderationLabelServiceProvider.overrideWith(
+            labelService ?? (_) => labelerNaming(const {}),
+          ),
           contentBlocklistRepositoryProvider.overrideWithValue(blocks),
           contentPolicyEngineProvider.overrideWithValue(
             ContentPolicyEngine.defaultRules(),
@@ -346,6 +380,55 @@ void main() {
         ContentFilterPreference.warn,
       );
       expectLabeledWithWarning(await read());
+    });
+
+    test('leaves out a video only a labeler labeled', () async {
+      final read = categoryReader(
+        await unverifiedFilters(),
+        creatorLabels: const [],
+        labelService: (_) => labelerNaming(const {'plain': 'nudity'}),
+      );
+
+      expect((await read()).map((video) => video.id), ['labeled']);
+    });
+
+    test('keeps a video the viewer made and labeled, with a '
+        'warning', () async {
+      final filters = await unverifiedFilters();
+      Future<List<VideoEvent>> readFrom(String author) => categoryReader(
+        filters,
+        creatorLabels: const ['alcohol'],
+        author: author,
+      )();
+
+      expect((await readFrom(syntheticTestPubkey)).map((v) => v.id), [
+        'plain',
+      ]);
+      final own = await readFrom(pubkey);
+      expect(own.map((video) => video.id), ['labeled', 'plain']);
+      expect(own.first.warnLabels, ['alcohol']);
+    });
+
+    test('follows a replaced label service without losing its '
+        'cache', () async {
+      late Ref labelRef;
+      var labels = const <String, String>{};
+      final read = categoryReader(
+        await unverifiedFilters(),
+        creatorLabels: const [],
+        labelService: (ref) {
+          labelRef = ref;
+          return labelerNaming(labels);
+        },
+      );
+      expect((await read()).map((video) => video.id), ['labeled', 'plain']);
+
+      // A new Nostr client replaces the service while a gallery that read the
+      // repository once stays open.
+      labels = const {'plain': 'nudity'};
+      labelRef.invalidateSelf();
+
+      expect((await read()).map((video) => video.id), ['labeled']);
     });
 
     test('follows the choice an adult made on the website on Apple '
