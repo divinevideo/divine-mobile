@@ -11678,17 +11678,17 @@ class DmRepository {
             ),
           );
         } on Object catch (e, stackTrace) {
+          // A database error can embed the bound values, including the rumor.
+          // Keep the error type and stack for diagnostics without those values.
+          final message =
+              'could not queue send for recipient: ${e.runtimeType}';
           _errorReporter?.call(
-            e,
+            StateError(message),
             stackTrace,
             site: DmRepositoryReportableSites.sendGroupMessageEnqueueSibling,
           );
 
-          // The type, not the text: a database error prints the statement
-          // with its values, and a result's error reaches the app's log.
-          final failure = NIP17SendResult.failure(
-            'could not queue send for recipient: ${e.runtimeType}',
-          );
+          final failure = NIP17SendResult.failure(message);
           final unwindResults = List<NIP17SendResult>.filled(
             recipientPubkeys.length,
             failure,

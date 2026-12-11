@@ -30752,8 +30752,8 @@ void main() {
       // the rumor's text and the members' pubkeys. A result's error reaches
       // the app's log, which a bug report exports.
       test(
-        'a sibling enqueue write failure names the error type, not the '
-        'statement it printed',
+        'a sibling enqueue write failure keeps SQL values out of results '
+        'and crash reports',
         () async {
           const content = 'only the members should read this';
           when(() => mockOutgoingDmsDao.enqueue(any())).thenAnswer((
@@ -30784,6 +30784,14 @@ void main() {
             expect(result.error, isNot(contains(content)));
             expect(result.error, isNot(contains(_validPubkeyC)));
           }
+          final report = reporterCalls.single;
+          expect(
+            report.site,
+            DmRepositoryReportableSites.sendGroupMessageEnqueueSibling,
+          );
+          expect(report.error.toString(), contains('$StateError'));
+          expect(report.error.toString(), isNot(contains(content)));
+          expect(report.error.toString(), isNot(contains(_validPubkeyC)));
         },
       );
 
