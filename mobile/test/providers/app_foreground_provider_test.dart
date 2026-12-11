@@ -229,5 +229,34 @@ void main() {
       await tester.pump();
       expect(active, equals([true, false, true]));
     });
+
+    // Flutter applies the first lifecycle state it is told without the steps
+    // before it, so a read can start while the app is already paused or
+    // detached, with no hidden to have closed it.
+    for (final state in [
+      AppLifecycleState.paused,
+      AppLifecycleState.detached,
+    ]) {
+      testWidgets('starts closed when the app is already ${state.name}', (
+        tester,
+      ) async {
+        addTearDown(() {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        });
+        tester.binding.handleAppLifecycleStateChanged(state);
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final active = <bool>[];
+        final subscription = container
+            .read(dmTypingAppActiveStreamProvider)
+            .listen(active.add);
+        addTearDown(subscription.cancel);
+        await tester.pump();
+
+        expect(active, equals([false]));
+      });
+    }
   });
 }
