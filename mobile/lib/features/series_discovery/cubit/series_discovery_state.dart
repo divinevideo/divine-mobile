@@ -52,8 +52,9 @@ class SeriesDiscoveryState extends Equatable {
 
   /// The series of every page read, each once, in the order they came.
   ///
-  /// A series that moved up between two pages, because it got a new episode,
-  /// can come back on a later page; it keeps its first place.
+  /// Pages are read by offset, so when a series moves up between two reads,
+  /// the series it pushes down comes back on the next page; it keeps its
+  /// first place.
   List<DiscoveredSeries> get series {
     final seen = <String>{};
     return [

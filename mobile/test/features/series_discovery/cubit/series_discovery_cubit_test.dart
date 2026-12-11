@@ -107,7 +107,7 @@ void main() {
       );
 
       blocTest<SeriesDiscoveryCubit, SeriesDiscoveryState>(
-        'shows the empty state when no series exists',
+        'emits an empty first page when no series exists',
         setUp: () => answerFirstPage(() => Stream.value(_page(const []))),
         build: buildCubit,
         act: (cubit) => cubit.load(),

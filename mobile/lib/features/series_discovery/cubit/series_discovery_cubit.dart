@@ -71,8 +71,9 @@ class SeriesDiscoveryCubit extends Cubit<SeriesDiscoveryState>
       }
     } on Exception catch (error, stackTrace) {
       if (isClosed || generation != _generation) return;
-      // An unreachable index or relay is expected offline, so it is not
-      // reported to crash reporting.
+      // Only the list index read fails here, as relay failures keep the
+      // summary; that is expected offline, so it is not reported to crash
+      // reporting.
       addError(error, stackTrace);
       if (!arrived && state.pages.isEmpty) {
         emit(state.copyWith(status: SeriesDiscoveryStatus.failure));

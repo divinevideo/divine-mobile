@@ -3779,7 +3779,7 @@ abstract class AppLocalizations {
   /// **'Episodes'**
   String get seriesStripLabel;
 
-  /// Screen reader label of an episode in the strip under a series' player that the viewer has watched; episode is an already formatted number.
+  /// Screen reader label of an episode the viewer has watched, in the strip under a series' player and in a series' row on Explore's Series tab; episode is an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'Episode {episode}, watched'**
@@ -3791,7 +3791,7 @@ abstract class AppLocalizations {
   /// **'Episode {episode}, playing'**
   String seriesStripEpisodePlaying(String episode);
 
-  /// Screen reader label of an episode in the strip under a series' player that the viewer has not watched; episode is an already formatted number.
+  /// Screen reader label of an episode the viewer has not watched, in the strip under a series' player and in a series' row on Explore's Series tab; episode is an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'Episode {episode}, not watched yet'**
@@ -3809,7 +3809,7 @@ abstract class AppLocalizations {
   /// **'Episode {episode}, not available'**
   String seriesStripEpisodeUnavailable(String episode);
 
-  /// How many episodes a series has: before its creator's name in the series' episodes sheet, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.
+  /// How many episodes a series has: before its creator's name in the series' episodes sheet, after it in a series' row on Explore's Series tab, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{{formatted} episode} other{{formatted} episodes}}'**
@@ -3917,7 +3917,7 @@ abstract class AppLocalizations {
   /// **'Check your connection and try again.'**
   String get seriesDiscoveryErrorBody;
 
-  /// Button that loads Explore's Series tab again after it failed to load.
+  /// Button on Explore's Series tab that tries again after its series, or the next page of them, could not be loaded.
   ///
   /// In en, this message translates to:
   /// **'Try again'**

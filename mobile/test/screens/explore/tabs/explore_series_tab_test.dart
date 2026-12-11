@@ -148,7 +148,9 @@ void main() {
         verify(cubit.loadMore).called(1);
       });
 
-      testWidgets('a row per series with its episodes', (tester) async {
+      testWidgets('a series row with its episodes and what was watched', (
+        tester,
+      ) async {
         givenState(
           SeriesDiscoveryState(
             status: SeriesDiscoveryStatus.success,

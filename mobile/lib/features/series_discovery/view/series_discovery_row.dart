@@ -18,7 +18,7 @@ import 'package:openvine/widgets/vanished_account_identity.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
-/// Space around a row's content, on the sides and between its parts.
+/// Horizontal inset of a row's header and covers.
 const double _sidePadding = 16;
 
 /// Space between two episode covers.
@@ -34,7 +34,7 @@ const double _avatarSize = 20;
 /// Rounding of an episode cover.
 const double _coverRadius = 12;
 
-/// Height of the bar under a watched episode's cover.
+/// Height of the bar along the bottom edge of a watched episode's cover.
 const double _progressBarHeight = 3;
 
 /// The width of one cover when [rowWidth] fits [_coversAcross] of them.

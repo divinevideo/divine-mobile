@@ -11,7 +11,8 @@ class DiscoveredSeriesEpisode extends Equatable {
     this.thumbnailUrl,
   });
 
-  /// The episode's place in the series, counting from 1.
+  /// The episode's place among the episodes the list index previews,
+  /// counting from 1.
   final int number;
 
   /// The event id of the episode's video.
@@ -70,9 +71,9 @@ class DiscoveredSeries extends Equatable {
         episodes: episodes,
       );
 
-  /// Where [episode] sits among the list's items, which is what the series
-  /// player opens at, or null while the series is not [isComplete] or when
-  /// the list holds no such episode.
+  /// Where the list's episode with [episode]'s number sits among its items,
+  /// which is what the series player opens at, or null while the series is
+  /// not [isComplete] or when the list has no episode with that number.
   int? listPositionOf(DiscoveredSeriesEpisode episode) {
     if (!isComplete) return null;
     final index = episode.number - 1;
@@ -91,7 +92,7 @@ class SeriesDiscoveryPage extends Equatable {
   /// Creates a [SeriesDiscoveryPage].
   const SeriesDiscoveryPage({required this.series, this.nextCursor});
 
-  /// The series on this page, the one with the newest episode first.
+  /// The series on this page, the most recently updated first.
   final List<DiscoveredSeries> series;
 
   /// The cursor of the next page, or null when this page is the last.

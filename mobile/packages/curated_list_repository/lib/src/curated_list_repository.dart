@@ -78,11 +78,13 @@ const kSeriesDiscoveryPageSize = 20;
 const kSeriesListCacheTtl = Duration(seconds: 60);
 
 /// Thrown by [CuratedListRepository.discoverLists] when FunnelCake's list
-/// index did not answer and no relay answered either, and by
-/// [CuratedListRepository.fetchPublicSeriesBy] when no relay answered, so an
-/// empty answer would claim there are no lists when none could be read.
+/// index did not answer and no relay answered either, by
+/// [CuratedListRepository.fetchPublicSeriesBy] when no relay answered, and by
+/// [CuratedListRepository.discoverSeries] when the list index is not
+/// configured, so an empty answer would claim there are no lists when none
+/// could be read.
 class PublicCuratedListReadUnavailableException implements Exception {
-  /// Creates a retryable failure for an unconfirmed relay read.
+  /// Creates a failure for a read that nothing could answer.
   const PublicCuratedListReadUnavailableException();
 }
 
@@ -589,7 +591,7 @@ class CuratedListRepository {
   }
 
   /// One page of the public video series every creator made, from
-  /// FunnelCake's list index, the series with the newest episode first.
+  /// FunnelCake's list index, the most recently updated series first.
   /// [cursor] is the [SeriesDiscoveryPage.nextCursor] of the page before.
   ///
   /// Emits the index's page first, each series with the leading episodes the
@@ -607,7 +609,7 @@ class CuratedListRepository {
   /// episodes.
   ///
   /// Throws [PublicCuratedListReadUnavailableException] when the index is not
-  /// configured, and the API client's exception when the index read fails.
+  /// configured, and a [FunnelcakeException] when the index read fails.
   Stream<SeriesDiscoveryPage> discoverSeries({
     String? cursor,
     int limit = kSeriesDiscoveryPageSize,
@@ -686,7 +688,7 @@ class CuratedListRepository {
   }
 
   /// [found] as the relays left it in [completed]: completed from its own
-  /// event, kept as a summary when the relays did not return a newer
+  /// event, kept as a summary when the relays returned none or only an older
   /// revision, or null when its newest revision is no longer a public series
   /// with episodes.
   static DiscoveredSeries? _completedSeries(
