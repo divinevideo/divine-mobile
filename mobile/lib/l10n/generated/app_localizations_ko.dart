@@ -16841,6 +16841,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String get inboxGroupMembers => '그룹 멤버';
 
   @override
+  String get inboxRenameGroup => '그룹 이름 변경';
+
+  @override
+  String get inboxGroupNameLabel => '그룹 이름';
+
+  @override
+  String get inboxRenameGroupSave => '저장';
+
+  @override
+  String get inboxRenameGroupFailed => '그룹 이름을 바꾸지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return '그룹 이름을 ‘$name’(으)로 바꿨어요';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender님이 그룹 이름을 ‘$name’(으)로 바꿨어요';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return '그룹 이름이 ‘$name’(으)로 바뀌었어요';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => '그룹에서 나갈까요?';
 
   @override

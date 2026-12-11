@@ -17618,6 +17618,34 @@ class AppLocalizationsMs extends AppLocalizations {
   String get inboxGroupMembers => 'Ahli kumpulan';
 
   @override
+  String get inboxRenameGroup => 'Namakan semula kumpulan';
+
+  @override
+  String get inboxGroupNameLabel => 'Nama kumpulan';
+
+  @override
+  String get inboxRenameGroupSave => 'Simpan';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Kumpulan tidak dapat dinamakan semula. Cuba lagi.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Anda menamakan semula kumpulan kepada “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender menamakan semula kumpulan kepada “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Kumpulan dinamakan semula kepada “$name”';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Keluar kumpulan?';
 
   @override

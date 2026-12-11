@@ -17659,6 +17659,34 @@ class AppLocalizationsSv extends AppLocalizations {
   String get inboxGroupMembers => 'Gruppmedlemmar';
 
   @override
+  String get inboxRenameGroup => 'Byt namn på gruppen';
+
+  @override
+  String get inboxGroupNameLabel => 'Gruppnamn';
+
+  @override
+  String get inboxRenameGroupSave => 'Spara';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Det gick inte att byta namn på gruppen. Försök igen.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Du bytte namn på gruppen till ”$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender bytte namn på gruppen till ”$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Gruppen heter nu ”$name”';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Lämna gruppen?';
 
   @override

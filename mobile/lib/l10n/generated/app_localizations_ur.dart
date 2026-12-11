@@ -17632,6 +17632,34 @@ class AppLocalizationsUr extends AppLocalizations {
   String get inboxGroupMembers => 'گروپ کے ارکان';
 
   @override
+  String get inboxRenameGroup => 'گروپ کا نام بدلیں';
+
+  @override
+  String get inboxGroupNameLabel => 'گروپ کا نام';
+
+  @override
+  String get inboxRenameGroupSave => 'محفوظ کریں';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'گروپ کا نام نہیں بدلا جا سکا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'آپ نے گروپ کا نام “$name” رکھ دیا';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender نے گروپ کا نام “$name” رکھ دیا';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'گروپ کا نام اب “$name” ہے';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'گروپ چھوڑیں؟';
 
   @override

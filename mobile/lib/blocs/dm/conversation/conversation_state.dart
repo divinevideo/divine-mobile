@@ -455,6 +455,40 @@ class ConversationState extends Equatable {
     return List.unmodifiable(merged);
   }
 
+  /// The group's name: the newest name among [displayedMessages], or null
+  /// when none of them carries one.
+  ///
+  /// NIP-17 names a room with its newest `subject`, so a rename shows in the
+  /// thread's title as soon as it is sent or received. Unpersisted renames
+  /// that have terminally failed or been withheld do not retitle the thread,
+  /// and ties on `createdAt` go to the larger id to match
+  /// `DirectMessagesDao.newestSubject`.
+  String? get newestSubject {
+    final persistedIds = {for (final m in messages) m.id};
+    DmMessage? best;
+    String? bestSubject;
+    for (final message in displayedMessages) {
+      final subject = message.subject?.trim();
+      if (subject == null || subject.isEmpty) continue;
+      if (!persistedIds.contains(message.id)) {
+        final delivery = statusFor(message.id);
+        if (delivery == DmDeliveryStatus.failed ||
+            delivery == DmDeliveryStatus.blocked ||
+            delivery == DmDeliveryStatus.notSent) {
+          continue;
+        }
+      }
+      if (best == null ||
+          message.createdAt > best.createdAt ||
+          (message.createdAt == best.createdAt &&
+              message.id.compareTo(best.id) > 0)) {
+        best = message;
+        bestSubject = subject;
+      }
+    }
+    return bestSubject;
+  }
+
   ConversationState copyWith({
     ConversationStatus? status,
     List<DmMessage>? messages,
@@ -506,5 +540,26 @@ DmMessage _outgoingToBubble(OutgoingDm row) {
     replyToId: row.replyToId,
     // Keep the projected group bubble's own batch key well-formed.
     sendBatchId: row.sendBatchId,
+    // A rename is a message with no text that carries the group's new name,
+    // so the pending row names it too, or it would render as an empty bubble.
+    subject: _subjectOfRumorJson(row.rumorEventJson),
   );
+}
+
+/// The group name the queued rumor [rumorJson] carries, or null. Legacy rows
+/// store no rumor JSON, and carry no name.
+String? _subjectOfRumorJson(String rumorJson) {
+  final Object? rumor;
+  try {
+    rumor = jsonDecode(rumorJson);
+  } on FormatException {
+    return null;
+  }
+  if (rumor is! Map<String, dynamic>) return null;
+  final tags = rumor['tags'];
+  if (tags is! List) return null;
+  return dmSubjectOfTags([
+    for (final tag in tags)
+      if (tag is List) [for (final value in tag) '$value'],
+  ]);
 }

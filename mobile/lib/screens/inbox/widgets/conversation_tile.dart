@@ -18,6 +18,7 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_target.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/inbox/dm_file_preview_text.dart';
+import 'package:openvine/screens/inbox/widgets/dm_group_rename_notice.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_name_builder.dart';
 import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
@@ -170,8 +171,13 @@ class ConversationTile extends ConsumerWidget {
       ),
     );
 
-    // No "Name: " on a hidden preview: it would name the person hidden.
-    final senderPrefix = previewHidden ? null : _lastSenderPrefix(context, ref);
+    // A rename has no text: the preview says who renamed the group instead.
+    final renamePreview = previewHidden ? null : _renamePreview(context, ref);
+    // No "Name: " on a hidden preview: it would name the person hidden, nor on
+    // a rename, whose sentence names them already.
+    final senderPrefix = previewHidden || renamePreview != null
+        ? null
+        : _lastSenderPrefix(context, ref);
 
     final relativeTime = conversation.lastMessageTimestamp != null
         ? LocalizedTimeFormatter.formatConversationTimestamp(
@@ -302,6 +308,11 @@ class ConversationTile extends ConsumerWidget {
                                   text: context.l10n.dmHiddenMessageLabel,
                                   isDivineVideoShare: false,
                                 )
+                              : renamePreview != null
+                              ? _PreviewPayload(
+                                  text: renamePreview,
+                                  isDivineVideoShare: false,
+                                )
                               : _previewPayload(
                                   context,
                                   conversation.lastMessageContent!,
@@ -320,6 +331,32 @@ class ConversationTile extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+
+  /// The preview of a group whose last message renamed it, or null.
+  ///
+  /// A rename is a message with no text that carries the group's new name
+  /// (NIP-17), and the row's name is that newest name.
+  String? _renamePreview(BuildContext context, WidgetRef ref) {
+    final subject = conversation.subject?.trim();
+    final content = conversation.lastMessageContent;
+    if (!conversation.isGroup ||
+        subject == null ||
+        subject.isEmpty ||
+        content == null ||
+        content.trim().isNotEmpty) {
+      return null;
+    }
+    final sender = conversation.lastMessageSenderPubkey;
+    final isMine = sender != null && pubkeysEqual(sender, currentUserPubkey);
+    return dmGroupRenameText(
+      context.l10n,
+      name: subject,
+      isMine: isMine,
+      senderName: isMine || sender == null || sender.isEmpty
+          ? null
+          : watchDmPeerName(context, ref, sender).name,
     );
   }
 

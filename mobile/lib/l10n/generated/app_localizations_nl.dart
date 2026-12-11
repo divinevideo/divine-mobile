@@ -17727,6 +17727,34 @@ class AppLocalizationsNl extends AppLocalizations {
   String get inboxGroupMembers => 'Groepsleden';
 
   @override
+  String get inboxRenameGroup => 'Groep hernoemen';
+
+  @override
+  String get inboxGroupNameLabel => 'Groepsnaam';
+
+  @override
+  String get inboxRenameGroupSave => 'Opslaan';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'De groep kon niet worden hernoemd. Probeer het opnieuw.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Je hebt de groep hernoemd naar ‘$name’';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender heeft de groep hernoemd naar ‘$name’';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'De groep heet nu ‘$name’';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Groep verlaten?';
 
   @override

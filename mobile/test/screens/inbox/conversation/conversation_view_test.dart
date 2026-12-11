@@ -54,6 +54,7 @@ import 'package:openvine/screens/inbox/conversation/dm_clip_picker.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
+import 'package:openvine/screens/inbox/widgets/dm_group_rename_notice.dart';
 import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/services/auth_service.dart' show AuthState;
@@ -471,6 +472,7 @@ void main() {
 
         expect(find.byType(GroupOptionsSheet), findsOneWidget);
         expect(find.text(l10n.inboxGroupMembers), findsOneWidget);
+        expect(find.text(l10n.inboxRenameGroup), findsOneWidget);
         expect(find.text(l10n.inboxActionLeaveGroup), findsOneWidget);
         expect(find.byType(MoreSheetContent), findsNothing);
         expect(find.text(l10n.profileCopyPublicKey), findsNothing);
@@ -497,6 +499,84 @@ void main() {
             extra: groupPeers,
           ),
         ).called(1);
+      });
+
+      group('Rename group', () {
+        Future<Object?> renameExtra(
+          WidgetTester tester, {
+          String? subject,
+          ConversationState state = const ConversationState(
+            status: ConversationStatus.loaded,
+          ),
+        }) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: groupPeers,
+              goRouter: goRouter,
+              subject: subject,
+              state: state,
+            ),
+          );
+          await tester.pump();
+          await tester.tap(
+            find.bySemanticsLabel(l10n.inboxConversationOptionsLabel),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.inboxRenameGroup));
+          await tester.pumpAndSettle();
+          return verify(
+            () => goRouter.push<void>(
+              RoutePaths.renameGroupForId(_conversationId),
+              extra: captureAny(named: 'extra'),
+            ),
+          ).captured.single;
+        }
+
+        testWidgets('opens the rename screen with the members and the name', (
+          tester,
+        ) async {
+          final extra = await renameExtra(tester, subject: 'Pier crew');
+
+          expect(
+            extra,
+            equals({'participantPubkeys': groupPeers, 'subject': 'Pier crew'}),
+          );
+        });
+
+        testWidgets('starts from a name the thread received after it opened', (
+          tester,
+        ) async {
+          final extra = await renameExtra(
+            tester,
+            subject: 'Pier crew',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: 'f' * 64,
+                  conversationId: _conversationId,
+                  senderPubkey: secondPeer,
+                  content: '',
+                  createdAt: 1700000000,
+                  giftWrapId: 'e' * 64,
+                  subject: 'Night swim',
+                ),
+              ],
+            ),
+          );
+
+          expect(
+            extra,
+            equals({'participantPubkeys': groupPeers, 'subject': 'Night swim'}),
+          );
+        });
+
+        testWidgets('sends no name for an unnamed group', (tester) async {
+          final extra = await renameExtra(tester);
+
+          expect(extra, equals({'participantPubkeys': groupPeers}));
+        });
       });
 
       testWidgets('Leave group asks first and leaves nothing on Cancel', (
@@ -571,6 +651,241 @@ void main() {
           find.textContaining(l10n.profileReportDisplayName('')),
           findsOneWidget,
         );
+      });
+    });
+
+    // NIP-17: the newest subject names the room. A rename is a message with
+    // no text, drawn as a line across the thread rather than a bubble.
+    group('a group rename', () {
+      const secondPeer =
+          'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+      const groupPeers = [otherPubkey, secondPeer];
+
+      setUp(stubNobodyHiddenFromDms);
+
+      DmMessage message({
+        required String id,
+        required String sender,
+        required int createdAt,
+        String content = '',
+        String? subject,
+      }) => DmMessage(
+        id: id * 64,
+        conversationId: _conversationId,
+        senderPubkey: sender,
+        content: content,
+        createdAt: createdAt,
+        giftWrapId: '${id}0' * 32,
+        subject: subject,
+      );
+
+      testWidgets('is a line, not a bubble, and retitles the thread', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            subject: 'Old name',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: currentPubkey,
+                  createdAt: 1700000060,
+                  subject: 'Pier crew',
+                ),
+                message(
+                  id: 'b',
+                  sender: secondPeer,
+                  createdAt: 1700000000,
+                  content: 'hello',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.byType(DmGroupRenameNotice), findsOneWidget);
+        expect(find.byType(MessageBubble), findsOneWidget);
+        expect(find.text('Pier crew'), findsOneWidget);
+        expect(find.text('Old name'), findsNothing);
+      });
+
+      testWidgets('marks a message with text that changes the name, above its '
+          'bubble', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: currentPubkey,
+                  createdAt: 1700000060,
+                  content: 'new name, same crew',
+                  subject: 'Pier crew',
+                ),
+                message(
+                  id: 'b',
+                  sender: currentPubkey,
+                  createdAt: 1700000000,
+                  content: 'hello',
+                  subject: 'Old name',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Old name')),
+          findsNothing,
+        );
+        expect(find.byType(MessageBubble), findsNWidgets(2));
+      });
+
+      testWidgets('is not drawn in a 1:1 thread', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: otherPubkey,
+                  createdAt: 1700000000,
+                  content: 'hi',
+                  subject: 'Topic',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(DmGroupRenameNotice), findsNothing);
+      });
+
+      testWidgets(
+        'marks a failed own rename, keeps the old title, and opens retry/delete on tap',
+        (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final rumorId = 'f' * 64;
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: groupPeers,
+              subject: 'Old name',
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                pendingOutgoing: [
+                  OutgoingDm(
+                    id: 'q-failed-rename',
+                    conversationId: _conversationId,
+                    recipientPubkey: otherPubkey,
+                    content: '',
+                    createdAt: 1700000060,
+                    rumorEventJson:
+                        '{"id":"$rumorId","tags":[["subject","Pier crew"]]}',
+                    recipientWrapStatus: OutgoingWrapStatus.failed,
+                    selfWrapStatus: OutgoingWrapStatus.failed,
+                    queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                      1700000060 * 1000,
+                    ),
+                    ownerPubkey: currentPubkey,
+                    sendBatchId: 'batch-rename-fail',
+                  ),
+                ],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(
+            find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.dmStatusFailed), findsOneWidget);
+          expect(find.text('Old name'), findsOneWidget);
+
+          await tester.tap(find.byType(DmGroupRenameNotice));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.dmSendFailedMessage), findsOneWidget);
+          expect(find.text(l10n.dmMessageActionRetrySend), findsOneWidget);
+          expect(find.text(l10n.dmMessageActionCancelSend), findsOneWidget);
+        },
+      );
+
+      testWidgets('marks a rename that did not reach every member', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final msg = message(
+          id: 'a',
+          sender: currentPubkey,
+          createdAt: 1700000060,
+          subject: 'Pier crew',
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            subject: 'Old name',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: msg.id,
+                  conversationId: msg.conversationId,
+                  senderPubkey: msg.senderPubkey,
+                  content: msg.content,
+                  createdAt: msg.createdAt,
+                  giftWrapId: msg.giftWrapId,
+                  subject: msg.subject,
+                  sendBatchId: 'batch-partial',
+                ),
+              ],
+              pendingOutgoing: [
+                OutgoingDm(
+                  id: 'q-stopped',
+                  conversationId: _conversationId,
+                  recipientPubkey: secondPeer,
+                  content: '',
+                  createdAt: 1700000060,
+                  rumorEventJson:
+                      '{"id":"${'e' * 64}","tags":[["subject","Pier crew"]]}',
+                  recipientWrapStatus: OutgoingWrapStatus.cancelled,
+                  selfWrapStatus: OutgoingWrapStatus.sent,
+                  queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                    1700000060 * 1000,
+                  ),
+                  ownerPubkey: currentPubkey,
+                  sendBatchId: 'batch-partial',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.dmStatusNotSentToEveryone), findsOneWidget);
       });
     });
 

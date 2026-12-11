@@ -17708,6 +17708,34 @@ class AppLocalizationsAr extends AppLocalizations {
   String get inboxGroupMembers => 'أعضاء المجموعة';
 
   @override
+  String get inboxRenameGroup => 'إعادة تسمية المجموعة';
+
+  @override
+  String get inboxGroupNameLabel => 'اسم المجموعة';
+
+  @override
+  String get inboxRenameGroupSave => 'حفظ';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'تعذّرت إعادة تسمية المجموعة. حاول مرة أخرى.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'غيّرت اسم المجموعة إلى «$name»';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return 'غيّر $sender اسم المجموعة إلى «$name»';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'تغيّر اسم المجموعة إلى «$name»';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'مغادرة المجموعة؟';
 
   @override

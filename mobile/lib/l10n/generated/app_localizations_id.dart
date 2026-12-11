@@ -17509,6 +17509,33 @@ class AppLocalizationsId extends AppLocalizations {
   String get inboxGroupMembers => 'Anggota grup';
 
   @override
+  String get inboxRenameGroup => 'Ganti nama grup';
+
+  @override
+  String get inboxGroupNameLabel => 'Nama grup';
+
+  @override
+  String get inboxRenameGroupSave => 'Simpan';
+
+  @override
+  String get inboxRenameGroupFailed => 'Nama grup gagal diganti. Coba lagi.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Kamu mengganti nama grup menjadi “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender mengganti nama grup menjadi “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Nama grup diganti menjadi “$name”';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Keluar dari grup?';
 
   @override

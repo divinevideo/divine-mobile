@@ -16828,6 +16828,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get inboxGroupMembers => 'グループのメンバー';
 
   @override
+  String get inboxRenameGroup => 'グループ名を変更';
+
+  @override
+  String get inboxGroupNameLabel => 'グループ名';
+
+  @override
+  String get inboxRenameGroupSave => '保存';
+
+  @override
+  String get inboxRenameGroupFailed => 'グループ名を変更できませんでした。もう一度お試しください。';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'グループ名を「$name」に変更しました';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$senderさんがグループ名を「$name」に変更しました';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'グループ名が「$name」に変更されました';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'グループから退出しますか？';
 
   @override

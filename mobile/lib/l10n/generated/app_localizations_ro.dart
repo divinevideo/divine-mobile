@@ -17977,6 +17977,34 @@ class AppLocalizationsRo extends AppLocalizations {
   String get inboxGroupMembers => 'Membrii grupului';
 
   @override
+  String get inboxRenameGroup => 'Redenumește grupul';
+
+  @override
+  String get inboxGroupNameLabel => 'Numele grupului';
+
+  @override
+  String get inboxRenameGroupSave => 'Salvează';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Nu am putut redenumi grupul. Încearcă din nou.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Ai redenumit grupul „$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender a redenumit grupul „$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Grupul se numește acum „$name”';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Părăsești grupul?';
 
   @override
