@@ -31,6 +31,7 @@ import 'package:dm_repository/src/dm_removal_policy.dart';
 import 'package:dm_repository/src/dm_repository_reportable_sites.dart';
 import 'package:dm_repository/src/dm_send_budget.dart';
 import 'package:dm_repository/src/dm_shared_video_citation.dart';
+import 'package:dm_repository/src/dm_subject.dart';
 import 'package:dm_repository/src/dm_subscription_ids.dart';
 import 'package:dm_repository/src/dm_sync_state.dart';
 import 'package:dm_repository/src/dm_typing_receiver.dart';
@@ -5274,12 +5275,11 @@ class DmRepository {
         // Extract common tags. Read before the participants are resolved: the
         // reply target decides whether an extra p tag is a mention (#7338).
         String? replyToId;
-        String? subject;
+        final subject = dmSubjectOfTags(rumor.tags);
         String? sendBatchId;
         for (final tag in rumor.tags) {
           if (tag.length >= 2) {
             if (tag[0] == 'e') replyToId = tag[1];
-            if (tag[0] == 'subject') subject = tag[1];
             // Stamp the batch id from the sender's OWN self-wrap echo so a
             // group send's local persist / recovery dedups (both owner-scoped
             // via hasMessageWithSendBatchId) against this pre-persisted row
@@ -5574,6 +5574,13 @@ class DmRepository {
             conversationId,
             ownerPubkey: ownerPubkey,
           );
+          final roomSubject = subject == null
+              ? null
+              : await _roomSubjectAfterStoring(
+                  conversationId: conversationId,
+                  ownerPubkey: ownerPubkey,
+                  messageSubject: subject,
+                );
 
           await _conversationsDao.upsertConversation(
             id: conversationId,
@@ -5587,7 +5594,7 @@ class DmRepository {
             // bounds the value by the clock itself (#10276).
             lastMessageCreatedAt: rumor.createdAt,
             lastMessageSenderPubkey: rumor.pubkey,
-            subject: subject,
+            subject: roomSubject,
             isRead: isSentByMe,
             isNewMessage: existing?.isDismissed ?? false,
             currentUserHasSent:
@@ -7523,6 +7530,7 @@ class DmRepository {
     String? lastMessageId,
     String? ownerPubkey,
     String? dmProtocol,
+    String? subject,
   }) async {
     await _conversationsDao.upsertConversation(
       id: id,
@@ -7536,8 +7544,29 @@ class DmRepository {
       currentUserHasSent: true,
       ownerPubkey: ownerPubkey,
       dmProtocol: dmProtocol,
+      subject: subject,
     );
     await _conversationsDao.markAsRead(id, ownerPubkey: ownerPubkey);
+  }
+
+  /// The name to store on [conversationId] once a message carrying
+  /// [messageSubject] is stored in it: the newest name among its stored
+  /// messages (NIP-17), so a rename that arrives late does not replace a newer
+  /// one.
+  ///
+  /// Callers skip it for a message that names nothing, which leaves the
+  /// conversation's name alone: an `await` here would move every other
+  /// message's storing by a turn of the event loop.
+  Future<String> _roomSubjectAfterStoring({
+    required String conversationId,
+    required String ownerPubkey,
+    required String messageSubject,
+  }) async {
+    final newest = await _directMessagesDao.newestSubject(
+      conversationId: conversationId,
+      ownerPubkey: ownerPubkey,
+    );
+    return newest ?? messageSubject;
   }
 
   /// Make a conversation with a queued first send visible in the inbox,
@@ -9582,6 +9611,7 @@ class DmRepository {
               // happy-path 1:1 send which stores only its own rumorTags;
               // harmless since only the `q` tag is read back.
               tagsJson: rumor.tags.isEmpty ? null : jsonEncode(rumor.tags),
+              subject: dmSubjectOfTags(rumor.tags),
               ownerPubkey: owner,
             );
           }
@@ -9590,6 +9620,14 @@ class DmRepository {
             row.conversationId,
             ownerPubkey: owner,
           );
+          final rumorSubject = dmSubjectOfTags(rumor.tags);
+          final roomSubject = rumorSubject == null
+              ? null
+              : await _roomSubjectAfterStoring(
+                  conversationId: row.conversationId,
+                  ownerPubkey: owner,
+                  messageSubject: rumorSubject,
+                );
           // Preserve the existing conversation's topology — a group row
           // recovered through this path must NOT rewrite the group as a
           // 1:1 (participants reduced to [self, recipient], isGroup false),
@@ -9633,6 +9671,7 @@ class DmRepository {
               lastMessageSenderPubkey: owner,
               ownerPubkey: owner,
               dmProtocol: nextProtocol,
+              subject: roomSubject,
             );
           }
 
@@ -11350,12 +11389,49 @@ class DmRepository {
     }
   }
 
+  /// Names the group of [recipientPubkeys] [subject].
+  ///
+  /// NIP-17 names a room with a `subject` tag, and the newest one sent to the
+  /// room wins, so a rename is a message with no text that carries the new
+  /// name. It goes through [sendGroupMessage], with the same queue, retry and
+  /// results: [recipientPubkeys] are the other members.
+  ///
+  /// Throws [ArgumentError] if [subject] is blank once trimmed, or longer than
+  /// [maxDmGroupSubjectLength], and for every input [sendGroupMessage] refuses.
+  @useResult
+  Future<List<NIP17SendResult>> renameGroup({
+    required List<String> recipientPubkeys,
+    required String subject,
+    bool backgroundDelivery = false,
+  }) {
+    final name = subject.trim();
+    if (name.isEmpty) {
+      throw ArgumentError.value(subject, 'subject', 'must not be blank');
+    }
+    if (dmGroupSubjectLength(name) > maxDmGroupSubjectLength) {
+      throw ArgumentError.value(
+        subject,
+        'subject',
+        'must not be longer than $maxDmGroupSubjectLength characters',
+      );
+    }
+    return sendGroupMessage(
+      recipientPubkeys: recipientPubkeys,
+      content: '',
+      additionalTags: [
+        ['subject', name],
+      ],
+      backgroundDelivery: backgroundDelivery,
+    );
+  }
+
   /// Send a text message to a group conversation.
   ///
   /// Throws [StateError] if the repository has not been initialized.
   /// Throws [ArgumentError] if any pubkey in [recipientPubkeys] is not
-  /// a 64-character hex string, if [content] is empty, or if
-  /// [recipientPubkeys] is empty.
+  /// a 64-character hex string, if [content] is empty while
+  /// [additionalTags] name no group ([renameGroup] sends the name alone), or
+  /// if [recipientPubkeys] is empty.
   ///
   /// Returns failure results, publishing nothing, when every recipient is the
   /// sender. One result is returned for each supplied recipient.
@@ -11410,7 +11486,7 @@ class DmRepository {
       );
     }
     recipientPubkeys.forEach(validatePubkey);
-    if (content.trim().isEmpty) {
+    if (content.trim().isEmpty && dmSubjectOfTags(additionalTags) == null) {
       throw ArgumentError.value(content, 'content', 'must not be empty');
     }
 
@@ -12037,6 +12113,7 @@ class DmRepository {
             giftWrapId: firstLiveSuccess.messageEventId!,
             replyToId: replyToId,
             tagsJson: localTags.isEmpty ? null : jsonEncode(localTags),
+            subject: dmSubjectOfTags(additionalTags),
             ownerPubkey: owner,
             // Stamp the persisted row with the batch id so a later sibling's
             // recovery dedups against it by exact match.
@@ -12048,6 +12125,14 @@ class DmRepository {
           conversationId,
           ownerPubkey: owner,
         );
+        final sentSubject = dmSubjectOfTags(additionalTags);
+        final roomSubject = sentSubject == null
+            ? null
+            : await _roomSubjectAfterStoring(
+                conversationId: conversationId,
+                ownerPubkey: owner,
+                messageSubject: sentSubject,
+              );
         if (_disposed || _resetGeneration != generation) return;
         if (!alreadyPersisted || existingGroup == null) {
           await _upsertSentConversationAndMarkRead(
@@ -12063,6 +12148,7 @@ class DmRepository {
             lastMessageSenderPubkey: owner,
             ownerPubkey: owner,
             dmProtocol: existingGroup?.dmProtocol,
+            subject: roomSubject,
           );
         }
 

@@ -3281,6 +3281,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Đặt lại về mặc định';
 
   @override
+  String get notificationSettingsDelivery => 'Cách gửi';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Tức thì';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Mọi thông báo, ngay khi có chuyện xảy ra';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Tóm tắt';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Ít thông báo hơn: gom lượt thích và bài đăng lại, giữ yên lặng vào ban đêm';
+
+  @override
   String get notificationSettingsTypes => 'Loại thông báo';
 
   @override
@@ -10142,6 +10159,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectPoliceLights => 'Đèn cảnh sát';
+
+  @override
+  String get videoEditorEffectAurora => 'Cực quang';
 
   @override
   String get videoEditorEffectSnow => 'Tuyết';
@@ -17599,6 +17619,33 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Thành viên nhóm';
+
+  @override
+  String get inboxRenameGroup => 'Đổi tên nhóm';
+
+  @override
+  String get inboxGroupNameLabel => 'Tên nhóm';
+
+  @override
+  String get inboxRenameGroupSave => 'Lưu';
+
+  @override
+  String get inboxRenameGroupFailed => 'Không đổi được tên nhóm. Thử lại nhé.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Bạn đã đổi tên nhóm thành “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender đã đổi tên nhóm thành “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Nhóm đã được đổi tên thành “$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Rời nhóm?';

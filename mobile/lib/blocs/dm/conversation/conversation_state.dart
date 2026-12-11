@@ -500,6 +500,40 @@ class ConversationState extends Equatable {
     return List.unmodifiable(merged);
   }
 
+  /// The group's name: the newest name among [displayedMessages], or null
+  /// when none of them carries one.
+  ///
+  /// NIP-17 names a room with its newest `subject`, so a rename shows in the
+  /// thread's title as soon as it is sent or received. Unpersisted renames
+  /// that have terminally failed or been withheld do not retitle the thread,
+  /// and ties on `createdAt` go to the larger id to match
+  /// `DirectMessagesDao.newestSubject`.
+  String? get newestSubject {
+    final persistedIds = {for (final m in messages) m.id};
+    DmMessage? best;
+    String? bestSubject;
+    for (final message in displayedMessages) {
+      final subject = message.subject?.trim();
+      if (subject == null || subject.isEmpty) continue;
+      if (!persistedIds.contains(message.id)) {
+        final delivery = statusFor(message.id);
+        if (delivery == DmDeliveryStatus.failed ||
+            delivery == DmDeliveryStatus.blocked ||
+            delivery == DmDeliveryStatus.notSent) {
+          continue;
+        }
+      }
+      if (best == null ||
+          message.createdAt > best.createdAt ||
+          (message.createdAt == best.createdAt &&
+              message.id.compareTo(best.id) > 0)) {
+        best = message;
+        bestSubject = subject;
+      }
+    }
+    return bestSubject;
+  }
+
   ConversationState copyWith({
     ConversationStatus? status,
     List<DmMessage>? messages,
@@ -536,6 +570,7 @@ class ConversationState extends Equatable {
 }
 
 DmMessage _outgoingToBubble(OutgoingDm row) {
+  final tags = _rumorTags(row.rumorEventJson);
   return DmMessage(
     // Message actions (reaction, reply, delete) must address the wire rumor,
     // never the per-recipient durable queue handle used by group sends.
@@ -553,12 +588,15 @@ DmMessage _outgoingToBubble(OutgoingDm row) {
     sendBatchId: row.sendBatchId,
     // A sticker is told apart by its `emoji` tag, so the bubble shows it as a
     // sticker from the moment it is sent.
-    tags: _rumorTags(row.rumorEventJson),
+    tags: tags,
+    // A rename is a message with no text that carries the group's new name,
+    // so the pending row names it too, or it would render as an empty bubble.
+    subject: dmSubjectOfTags(tags),
   );
 }
 
 /// The tags of the rumor a queue row will send, or none when its JSON cannot
-/// be read.
+/// be read. Legacy rows store no rumor JSON, and carry no tags.
 List<List<String>> _rumorTags(String rumorEventJson) {
   final Object? decoded;
   try {

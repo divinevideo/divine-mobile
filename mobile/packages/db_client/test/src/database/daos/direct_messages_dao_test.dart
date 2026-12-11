@@ -2679,6 +2679,92 @@ void main() {
       });
     });
 
+    group('newestSubject', () {
+      const owner = 'pubkey_owner_a';
+
+      Future<void> store(
+        String id, {
+        required int createdAt,
+        String? subject,
+        String ownerPubkey = owner,
+        String conversationId = conversationId1,
+      }) => dao.insertMessage(
+        id: id,
+        conversationId: conversationId,
+        senderPubkey: owner,
+        content: '',
+        createdAt: createdAt,
+        giftWrapId: 'gw_$id',
+        subject: subject,
+        ownerPubkey: ownerPubkey,
+      );
+
+      test('is the subject of the newest message that carries one', () async {
+        await store('newer', createdAt: 1700000060, subject: 'Newer');
+        await store('older', createdAt: 1700000000, subject: 'Older');
+        await store('newest_none', createdAt: 1700000090);
+
+        expect(
+          await dao.newestSubject(
+            conversationId: conversationId1,
+            ownerPubkey: owner,
+          ),
+          equals('Newer'),
+        );
+      });
+
+      test('skips blank subjects and deleted messages, and trims', () async {
+        await store('named', createdAt: 1700000000, subject: ' Pier crew ');
+        await store('blank', createdAt: 1700000030, subject: '   ');
+        await store('deleted', createdAt: 1700000060, subject: 'Gone');
+        await dao.markMessageDeleted('deleted', ownerPubkey: owner);
+
+        expect(
+          await dao.newestSubject(
+            conversationId: conversationId1,
+            ownerPubkey: owner,
+          ),
+          equals('Pier crew'),
+        );
+      });
+
+      test('breaks a tie on created_at by the larger id', () async {
+        await store('aaa', createdAt: 1700000000, subject: 'From aaa');
+        await store('bbb', createdAt: 1700000000, subject: 'From bbb');
+
+        expect(
+          await dao.newestSubject(
+            conversationId: conversationId1,
+            ownerPubkey: owner,
+          ),
+          equals('From bbb'),
+        );
+      });
+
+      test('reads only its conversation and owner, else null', () async {
+        await store(
+          'other_owner',
+          createdAt: 1700000000,
+          subject: 'Theirs',
+          ownerPubkey: 'pubkey_owner_b',
+        );
+        await store(
+          'other_room',
+          createdAt: 1700000000,
+          subject: 'Elsewhere',
+          conversationId: conversationId2,
+        );
+
+        expect(
+          await dao.newestSubject(
+            conversationId: conversationId1,
+            ownerPubkey: owner,
+          ),
+          isNull,
+        );
+      });
+    });
+
     group('deleteConversationMessages', () {
       test('deletes all messages in a conversation', () async {
         await dao.insertMessage(

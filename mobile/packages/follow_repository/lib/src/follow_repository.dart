@@ -1507,7 +1507,10 @@ class FollowRepository {
   /// network result is live, and only the merge is cached. The early REST
   /// list adds its new followers above a cached list rather than replacing
   /// it; see [_keepingShownFollowers].
-  /// When [forceRefresh] is true, bypasses the cache and fetches live.
+  /// When [forceRefresh] is true, bypasses the cache and fetches live. That is
+  /// a pull to refresh over a list already on screen, which this stream never
+  /// saw, so the early list is skipped there rather than replacing that list
+  /// with a shorter one.
   Stream<CacheResult<FollowersSnapshot>> watchOthersFollowersCached(
     String pubkey, {
     bool forceRefresh = false,
@@ -1522,7 +1525,7 @@ class FollowRepository {
         policy: forceRefresh
             ? CacheFetchPolicy.networkOnly
             : CacheFetchPolicy.cacheFirst,
-      ),
+      ).where((result) => !forceRefresh || !_isEarly(result.data)),
     );
   }
 

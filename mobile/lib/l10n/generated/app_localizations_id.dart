@@ -3241,6 +3241,23 @@ class AppLocalizationsId extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Reset ke bawaan';
 
   @override
+  String get notificationSettingsDelivery => 'Pengiriman';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Langsung';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Setiap notifikasi, saat itu juga';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Ringkas';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Lebih sedikit ping: kami gabungkan suka dan repost, dan diam di malam hari';
+
+  @override
   String get notificationSettingsTypes => 'Jenis Notifikasi';
 
   @override
@@ -10095,6 +10112,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectPoliceLights => 'Lampu polisi';
+
+  @override
+  String get videoEditorEffectAurora => 'Aurora';
 
   @override
   String get videoEditorEffectSnow => 'Salju';
@@ -17546,6 +17566,33 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Anggota grup';
+
+  @override
+  String get inboxRenameGroup => 'Ganti nama grup';
+
+  @override
+  String get inboxGroupNameLabel => 'Nama grup';
+
+  @override
+  String get inboxRenameGroupSave => 'Simpan';
+
+  @override
+  String get inboxRenameGroupFailed => 'Nama grup gagal diganti. Coba lagi.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Kamu mengganti nama grup menjadi “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender mengganti nama grup menjadi “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Nama grup diganti menjadi “$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Keluar dari grup?';

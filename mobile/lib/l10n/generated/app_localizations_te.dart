@@ -3420,6 +3420,23 @@ class AppLocalizationsTe extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'డిఫాల్ట్‌లకు రీసెట్ చేయండి';
 
   @override
+  String get notificationSettingsDelivery => 'డెలివరీ';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'వెంటనే';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'ప్రతి నోటిఫికేషన్, జరిగిన క్షణంలోనే';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'సారాంశం';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'తక్కువ నోటిఫికేషన్‌లు: ఇష్టాలు, రీపోస్ట్‌లను కలిపి పంపుతాం, రాత్రి నిశ్శబ్దంగా ఉంటాం';
+
+  @override
   String get notificationSettingsTypes => 'నోటిఫికేషన్ రకాలు';
 
   @override
@@ -10451,6 +10468,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectPoliceLights => 'పోలీస్ లైట్లు';
+
+  @override
+  String get videoEditorEffectAurora => 'ధ్రువ కాంతి';
 
   @override
   String get videoEditorEffectSnow => 'మంచు';
@@ -18057,6 +18077,34 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'గ్రూప్ సభ్యులు';
+
+  @override
+  String get inboxRenameGroup => 'గ్రూప్ పేరు మార్చండి';
+
+  @override
+  String get inboxGroupNameLabel => 'గ్రూప్ పేరు';
+
+  @override
+  String get inboxRenameGroupSave => 'సేవ్ చేయండి';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'గ్రూప్ పేరు మార్చడం సాధ్యపడలేదు. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'మీరు గ్రూప్ పేరును “$name”గా మార్చారు';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender గ్రూప్ పేరును “$name”గా మార్చారు';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'గ్రూప్ పేరు “$name”గా మారింది';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'గ్రూప్ నుండి నిష్క్రమించాలా?';

@@ -3298,6 +3298,23 @@ class AppLocalizationsMs extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Tetapkan semula kepada lalai';
 
   @override
+  String get notificationSettingsDelivery => 'Penghantaran';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Serta-merta';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Setiap pemberitahuan, sebaik sahaja ia berlaku';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Ringkasan';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Kurang ping: kami himpunkan sukaan dan siaran semula, dan senyap pada waktu malam';
+
+  @override
   String get notificationSettingsTypes => 'Jenis Pemberitahuan';
 
   @override
@@ -10190,6 +10207,9 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectPoliceLights => 'Lampu polis';
+
+  @override
+  String get videoEditorEffectAurora => 'Aurora';
 
   @override
   String get videoEditorEffectSnow => 'Salji';
@@ -17655,6 +17675,34 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Ahli kumpulan';
+
+  @override
+  String get inboxRenameGroup => 'Namakan semula kumpulan';
+
+  @override
+  String get inboxGroupNameLabel => 'Nama kumpulan';
+
+  @override
+  String get inboxRenameGroupSave => 'Simpan';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Kumpulan tidak dapat dinamakan semula. Cuba lagi.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Anda menamakan semula kumpulan kepada “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender menamakan semula kumpulan kepada “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Kumpulan dinamakan semula kepada “$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Keluar kumpulan?';

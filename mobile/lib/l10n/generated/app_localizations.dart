@@ -5477,6 +5477,36 @@ abstract class AppLocalizations {
   /// **'Reset to defaults'**
   String get notificationSettingsResetTooltip;
 
+  /// Section header above the choice between instant and summarized push notifications
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery'**
+  String get notificationSettingsDelivery;
+
+  /// Delivery option: every push notification is sent as soon as it happens
+  ///
+  /// In en, this message translates to:
+  /// **'Instant'**
+  String get notificationSettingsDeliveryInstant;
+
+  /// No description provided for @notificationSettingsDeliveryInstantSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Every notification, the moment it happens'**
+  String get notificationSettingsDeliveryInstantSubtitle;
+
+  /// Delivery option: fewer push notifications, likes and reposts bundled, quiet at night
+  ///
+  /// In en, this message translates to:
+  /// **'Summarized'**
+  String get notificationSettingsDeliverySummarized;
+
+  /// No description provided for @notificationSettingsDeliverySummarizedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer pings: we bundle likes and reposts and stay quiet at night'**
+  String get notificationSettingsDeliverySummarizedSubtitle;
+
   /// No description provided for @notificationSettingsTypes.
   ///
   /// In en, this message translates to:
@@ -17063,6 +17093,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Police lights'**
   String get videoEditorEffectPoliceLights;
+
+  /// Name of a video effect: soft curtains of green and violet light, like the northern lights, ripple and drift slowly across the upper part of the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Aurora'**
+  String get videoEditorEffectAurora;
 
   /// Name of a video effect: snowflakes fall over the picture.
   ///
@@ -29574,6 +29610,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Group members'**
   String get inboxGroupMembers;
+
+  /// Row in a group conversation's options menu, and the title of the screen it opens, where any member gives the group a new name. Every member sees the new name.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename group'**
+  String get inboxRenameGroup;
+
+  /// Label of the text field holding a group conversation's name on the Rename group screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get inboxGroupNameLabel;
+
+  /// Button on the Rename group screen that sends the new name to the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get inboxRenameGroupSave;
+
+  /// Shown when a new group name could not be sent. The screen stays open with the name typed, so the user can try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t rename the group. Try again.'**
+  String get inboxRenameGroupFailed;
+
+  /// Line in a group conversation, and the inbox preview, when the viewer renamed the group.
+  ///
+  /// In en, this message translates to:
+  /// **'You renamed the group to “{name}”'**
+  String inboxGroupRenamedByYou(String name);
+
+  /// Line in a group conversation, and the inbox preview, when another member renamed the group.
+  ///
+  /// In en, this message translates to:
+  /// **'{sender} renamed the group to “{name}”'**
+  String inboxGroupRenamedBy(String sender, String name);
+
+  /// Line in a group conversation, and the inbox preview, when the group was renamed and the name of who renamed it is not known yet.
+  ///
+  /// In en, this message translates to:
+  /// **'The group was renamed to “{name}”'**
+  String inboxGroupRenamed(String name);
 
   /// Title of the confirmation shown before leaving a group conversation.
   ///

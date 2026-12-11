@@ -40,6 +40,7 @@ abstract final class AccountPreferenceRegistry {
     'newPostsEnabled',
     'campaignsEnabled',
     'directMessagesEnabled',
+    'summarizedDeliveryEnabled',
   };
   static Set<String> get keys => {
     ...strings,

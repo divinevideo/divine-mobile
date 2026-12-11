@@ -3252,6 +3252,23 @@ class AppLocalizationsTr extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Varsayılanlara sıfırla';
 
   @override
+  String get notificationSettingsDelivery => 'Teslimat';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Anında';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Her bildirim, olduğu anda';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Özet';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Daha az bildirim: beğenileri ve yeniden paylaşımları bir araya toplar, geceleri sessiz kalırız';
+
+  @override
   String get notificationSettingsTypes => 'Bildirim Türleri';
 
   @override
@@ -10105,6 +10122,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPoliceLights => 'Polis ışıkları';
+
+  @override
+  String get videoEditorEffectAurora => 'Kutup ışıkları';
 
   @override
   String get videoEditorEffectSnow => 'Kar';
@@ -17581,6 +17601,34 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Grup üyeleri';
+
+  @override
+  String get inboxRenameGroup => 'Grubu yeniden adlandır';
+
+  @override
+  String get inboxGroupNameLabel => 'Grup adı';
+
+  @override
+  String get inboxRenameGroupSave => 'Kaydet';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Grup yeniden adlandırılamadı. Tekrar dene.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Grubun adını “$name” olarak değiştirdin';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender, grubun adını “$name” olarak değiştirdi';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Grubun adı artık “$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'Gruptan çıkılsın mı?';

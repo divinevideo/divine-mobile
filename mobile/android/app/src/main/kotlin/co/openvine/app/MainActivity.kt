@@ -20,6 +20,7 @@ import co.openvine.app.videoeffects.AdjustVideoEffect
 import co.openvine.app.videoeffects.AnaglyphVideoEffect
 import co.openvine.app.videoeffects.AnamorphicVideoEffect
 import co.openvine.app.videoeffects.AsciiVideoEffect
+import co.openvine.app.videoeffects.AuroraVideoEffect
 import co.openvine.app.videoeffects.BassHitVideoEffect
 import co.openvine.app.videoeffects.BlastVideoEffect
 import co.openvine.app.videoeffects.BricksVideoEffect
@@ -202,6 +203,7 @@ class MainActivity : FlutterFragmentActivity() {
         LightningVideoEffect.register()
         LensFlareVideoEffect.register()
         PoliceLightsVideoEffect.register()
+        AuroraVideoEffect.register()
         ParticlesVideoEffect.register()
         EmojiRainVideoEffect.register()
         TiltShiftVideoEffect.register()

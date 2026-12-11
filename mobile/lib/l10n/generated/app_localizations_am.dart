@@ -3246,6 +3246,23 @@ class AppLocalizationsAm extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'ወደ ነባሪዎች ዳግም አስጀምር';
 
   @override
+  String get notificationSettingsDelivery => 'አቀራረብ';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'ወዲያውኑ';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'እያንዳንዱ ማሳወቂያ፣ ልክ ሲከሰት';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'ማጠቃለያ';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'ያነሱ ማሳወቂያዎች፦ መውደዶችንና ድጋሚ ልጥፎችን እናሰባስባለን፣ ማታ ጸጥ እንላለን';
+
+  @override
   String get notificationSettingsTypes => 'የማሳወቂያ ዓይነቶች';
 
   @override
@@ -9957,6 +9974,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectPoliceLights => 'የፖሊስ መብራቶች';
+
+  @override
+  String get videoEditorEffectAurora => 'የዋልታ ብርሃን';
 
   @override
   String get videoEditorEffectSnow => 'በረዶ';
@@ -17266,6 +17286,33 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'የቡድን አባላት';
+
+  @override
+  String get inboxRenameGroup => 'የቡድን ስም ቀይር';
+
+  @override
+  String get inboxGroupNameLabel => 'የቡድን ስም';
+
+  @override
+  String get inboxRenameGroupSave => 'አስቀምጥ';
+
+  @override
+  String get inboxRenameGroupFailed => 'የቡድኑን ስም መቀየር አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'የቡድኑን ስም ወደ “$name” ቀይረዋል';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender የቡድኑን ስም ወደ “$name” ቀይረዋል';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'የቡድኑ ስም ወደ “$name” ተቀይሯል';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => 'ከቡድኑ ይውጡ?';

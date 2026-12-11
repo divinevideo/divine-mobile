@@ -3355,6 +3355,23 @@ class AppLocalizationsEs extends AppLocalizations {
       'Restablecer a valores predeterminados';
 
   @override
+  String get notificationSettingsDelivery => 'Entrega';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Al instante';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Cada notificación, en el momento en que pasa';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Resumidas';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Menos avisos: juntamos los me gusta y reposts y no molestamos de noche';
+
+  @override
   String get notificationSettingsTypes => 'Tipos de notificación';
 
   @override
@@ -10296,6 +10313,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectPoliceLights => 'Luces de policía';
+
+  @override
+  String get videoEditorEffectAurora => 'Aurora boreal';
 
   @override
   String get videoEditorEffectSnow => 'Nieve';
@@ -17890,6 +17910,34 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get inboxGroupMembers => 'Miembros del grupo';
+
+  @override
+  String get inboxRenameGroup => 'Cambiar nombre del grupo';
+
+  @override
+  String get inboxGroupNameLabel => 'Nombre del grupo';
+
+  @override
+  String get inboxRenameGroupSave => 'Guardar';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'No se pudo cambiar el nombre del grupo. Probá de nuevo.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Cambiaste el nombre del grupo a “$name”';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender cambió el nombre del grupo a “$name”';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'El grupo ahora se llama “$name”';
+  }
 
   @override
   String get inboxLeaveGroupConfirmTitle => '¿Salir del grupo?';

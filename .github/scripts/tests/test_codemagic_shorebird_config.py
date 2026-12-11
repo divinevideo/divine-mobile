@@ -1479,7 +1479,13 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
         self.assertIn("macos_signing_credentials", groups)
         self.assertEqual(groups[-1], "store_release_credentials")
         for other_name, other_workflow in resolved.items():
-            if other_name in {"macos-build", "macos-scheduled-build"}:
+            if other_name in {
+                "macos-build",
+                "macos-scheduled-build",
+                "ios-build",
+                "ios-scheduled-build",
+                "ios-patch",
+            }:
                 continue
             other_groups = (other_workflow.get("environment") or {}).get("groups") or []
             self.assertNotIn("macos_signing_credentials", other_groups)
@@ -1672,6 +1678,255 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
         if next_definition is None:
             return self.contents[start:]
         return self.contents[start : start + 1 + next_definition.start()]
+
+    def test_ios_workflows_use_app_store_connect_api_signing(self) -> None:
+        resolved = self._resolved_config()["workflows"]
+        for name in ("ios-build", "ios-scheduled-build", "ios-patch"):
+            with self.subTest(workflow=name):
+                workflow = resolved[name]
+                self.assertEqual(
+                    workflow["integrations"]["app_store_connect"],
+                    "API key for Codemagic",
+                )
+                env = workflow["environment"]
+                self.assertNotIn("ios_signing", env)
+                groups = env["groups"]
+                self.assertIn("macos_signing_credentials", groups)
+                if name in {"ios-build", "ios-scheduled-build"}:
+                    self.assertEqual(groups[-1], "store_release_credentials")
+
+                step_names = [step["name"] for step in workflow["scripts"]]
+                self.assertIn("Set up iOS App Store code signing", step_names)
+                self.assertLess(
+                    step_names.index("Check iOS extension signing contract"),
+                    step_names.index("Set up iOS App Store code signing"),
+                )
+                self.assertLess(
+                    step_names.index("Set up iOS App Store code signing"),
+                    step_names.index("Clean stale Xcode/SPM workspace state"),
+                )
+
+        prepare_patch = self._definition_block("prepare_patch_source")
+        self.assertIn(
+            "cp scripts/setup_ios_app_store_signing.sh build/shorebird/setup_ios_app_store_signing.sh",
+            prepare_patch,
+        )
+        self.assertLess(
+            prepare_patch.index("cp scripts/setup_ios_app_store_signing.sh"),
+            prepare_patch.index("git checkout --detach"),
+        )
+
+    def test_ios_signing_script_fetches_active_profiles_and_configures_xcode(self) -> None:
+        script_path = CODEMAGIC_PATH.parent / "mobile/scripts/setup_ios_app_store_signing.sh"
+        script_text = script_path.read_text()
+        self.assertNotIn(r"\|", script_text)
+        self.assertIn("Library/Developer/Xcode/UserData/Provisioning Profiles", script_text)
+        self.assertIn("--strict-match-identifier", script_text)
+
+        bundles = [
+            "co.openvine.app",
+            "co.openvine.app.NotificationServiceExtension",
+            "co.openvine.app.CameraQuickActionWidget",
+            "co.openvine.app.watchkitapp",
+        ]
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            profiles_dir = root / "Provisioning Profiles"
+            profiles_dir.mkdir()
+            export_plist = root / "export_options.plist"
+            log_file = root / "calls.log"
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+
+            def write_fake_profile(path: Path, bundle_id: str, name: str, uuid: str, exp_iso: str, devices: bool = False) -> None:
+                devices_xml = "<key>ProvisionedDevices</key><array><string>DEV1</string></array>" if devices else ""
+                path.write_text(
+                    '<?xml version="1.0" encoding="UTF-8"?>\n'
+                    '<plist version="1.0"><dict>'
+                    f"<key>Name</key><string>{name}</string>"
+                    f"<key>UUID</key><string>{uuid}</string>"
+                    f"<key>ExpirationDate</key><date>{exp_iso}</date>"
+                    "<key>TeamIdentifier</key><array><string>GZCZBKH7MY</string></array>"
+                    f"{devices_xml}"
+                    "<key>Entitlements</key><dict>"
+                    f"<key>application-identifier</key><string>GZCZBKH7MY.{bundle_id}</string>"
+                    "</dict></dict></plist>\n"
+                )
+
+            # Seed stale expired and ad-hoc profiles that must be ignored.
+            write_fake_profile(
+                profiles_dir / "expired_main.mobileprovision",
+                "co.openvine.app",
+                "CM co.openvine.app expired",
+                "UUID-EXPIRED",
+                "2026-12-08T00:00:00Z",
+            )
+            write_fake_profile(
+                profiles_dir / "adhoc_main.mobileprovision",
+                "co.openvine.app",
+                "CM co.openvine.app adhoc",
+                "UUID-ADHOC",
+                "2028-12-08T00:00:00Z",
+                devices=True,
+            )
+
+            asc_stub = bin_dir / "app-store-connect"
+            asc_stub.write_text(
+                "#!/usr/bin/env python3\n"
+                "import os, pathlib, sys\n"
+                f"log = pathlib.Path({str(log_file)!r})\n"
+                "with log.open('a') as f:\n"
+                "    f.write('ASC:' + ' '.join(sys.argv[1:]) + '\\n')\n"
+                "bundle_id = sys.argv[2]\n"
+                "pdir = pathlib.Path(sys.argv[sys.argv.index('--profiles-dir') + 1])\n"
+                "if os.environ.get('SKIP_BUNDLE') == bundle_id:\n"
+                "    sys.exit(0)\n"
+                "(pdir / f'active_{bundle_id}.mobileprovision').write_text(\n"
+                "    '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n"
+                "    '<plist version=\"1.0\"><dict>'\n"
+                "    f'<key>Name</key><string>CM {bundle_id} active</string>'\n"
+                "    f'<key>UUID</key><string>UUID-{bundle_id}</string>'\n"
+                "    '<key>ExpirationDate</key><date>2028-11-23T00:00:00Z</date>'\n"
+                "    '<key>TeamIdentifier</key><array><string>GZCZBKH7MY</string></array>'\n"
+                "    '<key>Entitlements</key><dict>'\n"
+                "    f'<key>application-identifier</key><string>GZCZBKH7MY.{bundle_id}</string>'\n"
+                "    '</dict></dict></plist>\\n'\n"
+                ")\n"
+            )
+            asc_stub.chmod(0o755)
+
+            keychain_stub = bin_dir / "keychain"
+            keychain_stub.write_text(
+                "#!/usr/bin/env bash\n"
+                f"echo \"KEYCHAIN:$*\" >> {shlex.quote(str(log_file))}\n"
+                'if [ "${1:-}" = "get-default" ]; then\n'
+                '  echo "/Users/builder/Library/Keychains/build with spaces.keychain-db"\n'
+                "fi\n"
+            )
+            keychain_stub.chmod(0o755)
+
+            security_stub = bin_dir / "security"
+            security_stub.write_text(
+                "#!/usr/bin/env bash\n"
+                'if [ "${1:-}" = "find-identity" ]; then\n'
+                '  echo \'  1) BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB "Apple Distribution: Verse Communications, Inc. (GZCZBKH7MY)"\'\n'
+                "  exit 0\n"
+                "fi\n"
+                'if [ "${1:-}" = "cms" ]; then\n'
+                '  cat "${4}"\n'
+                "  exit 0\n"
+                "fi\n"
+                f"echo \"SECURITY:$*\" >> {shlex.quote(str(log_file))}\n"
+            )
+            security_stub.chmod(0o755)
+
+            xcode_project_stub = bin_dir / "xcode-project"
+            xcode_project_stub.write_text(
+                "#!/usr/bin/env python3\n"
+                "import pathlib, plistlib, sys\n"
+                f"log = pathlib.Path({str(log_file)!r})\n"
+                "with log.open('a') as f:\n"
+                "    f.write('XCODE_PROJECT:' + '|'.join(sys.argv[1:]) + '\\n')\n"
+                "out = pathlib.Path(sys.argv[sys.argv.index('--export-options-plist') + 1])\n"
+                "idx = sys.argv.index('--profile') + 1\n"
+                "profiles = {}\n"
+                "while idx < len(sys.argv) and not sys.argv[idx].startswith('--'):\n"
+                "    p = pathlib.Path(sys.argv[idx])\n"
+                "    data = plistlib.loads(p.read_bytes())\n"
+                "    app_id = data['Entitlements']['application-identifier']\n"
+                "    team_id = data['TeamIdentifier'][0]\n"
+                "    bid = app_id[len(team_id) + 1:]\n"
+                "    profiles[bid] = data['Name']\n"
+                "    idx += 1\n"
+                "out.write_bytes(plistlib.dumps({'method': 'app-store', 'provisioningProfiles': profiles}))\n"
+            )
+            xcode_project_stub.chmod(0o755)
+
+            plutil_stub = bin_dir / "plutil"
+            plutil_stub.write_text("#!/usr/bin/env bash\nexit 0\n")
+            plutil_stub.chmod(0o755)
+
+            base_env = {
+                "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                "HOME": str(root),
+                "BUNDLE_ID": bundles[0],
+                "IOS_EXTENSION_BUNDLE_IDS": " ".join(bundles[1:]),
+                "PROFILES_DIR": str(profiles_dir),
+                "XCODE_PROJECT": "ios/Runner.xcodeproj",
+                "EXPORT_OPTIONS_PLIST": str(export_plist),
+                "CERTIFICATE_PRIVATE_KEY": "synthetic-pem-key",
+            }
+
+            result = subprocess.run(
+                ["bash", str(script_path)],
+                cwd=CODEMAGIC_PATH.parent / "mobile",
+                env=base_env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(0, result.returncode, result.stderr)
+
+            calls = log_file.read_text().splitlines()
+            asc_calls = [line for line in calls if line.startswith("ASC:")]
+            self.assertEqual(len(bundles), len(asc_calls))
+            for bundle_id in bundles:
+                self.assertTrue(
+                    any(
+                        f"fetch-signing-files {bundle_id} --platform IOS --type IOS_APP_STORE --strict-match-identifier"
+                        in line
+                        and "--certificate-key=@env:CERTIFICATE_PRIVATE_KEY --create" in line
+                        for line in asc_calls
+                    ),
+                    f"Missing fetch-signing-files call for {bundle_id}: {asc_calls}",
+                )
+
+            self.assertIn("KEYCHAIN:initialize", calls)
+            self.assertIn("KEYCHAIN:add-certificates", calls)
+            self.assertIn(
+                "SECURITY:set-key-partition-list -S apple-tool:,apple:,codesign: -s -k  /Users/builder/Library/Keychains/build with spaces.keychain-db",
+                calls,
+            )
+
+            xcode_calls = [line for line in calls if line.startswith("XCODE_PROJECT:")]
+            self.assertEqual(1, len(xcode_calls))
+            xcode_args = xcode_calls[0].removeprefix("XCODE_PROJECT:").split("|")
+            self.assertIn("--archive-method", xcode_args)
+            self.assertIn("app-store", xcode_args)
+            self.assertNotIn(str(profiles_dir / "expired_main.mobileprovision"), xcode_args)
+            self.assertNotIn(str(profiles_dir / "adhoc_main.mobileprovision"), xcode_args)
+            for bundle_id in bundles:
+                self.assertIn(str(profiles_dir / f"active_{bundle_id}.mobileprovision"), xcode_args)
+
+            # Missing CERTIFICATE_PRIVATE_KEY must fail fast before calling Apple/keychain.
+            no_key_env = dict(base_env)
+            no_key_env.pop("CERTIFICATE_PRIVATE_KEY")
+            fail_no_key = subprocess.run(
+                ["bash", str(script_path)],
+                cwd=CODEMAGIC_PATH.parent / "mobile",
+                env=no_key_env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertNotEqual(0, fail_no_key.returncode)
+            self.assertIn("CERTIFICATE_PRIVATE_KEY", fail_no_key.stderr)
+
+            # Missing active profile for a bundle ID (only expired present) must fail fast.
+            (profiles_dir / "active_co.openvine.app.mobileprovision").unlink()
+            expired_only_env = {**base_env, "SKIP_BUNDLE": "co.openvine.app"}
+            fail_expired = subprocess.run(
+                ["bash", str(script_path)],
+                cwd=CODEMAGIC_PATH.parent / "mobile",
+                env=expired_only_env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertNotEqual(0, fail_expired.returncode)
+            self.assertIn("Missing active iOS App Store provisioning profile(s)", fail_expired.stderr)
+            self.assertIn("co.openvine.app", fail_expired.stderr)
 
     def _resolved_config(self) -> dict[str, object]:
         return json.loads(

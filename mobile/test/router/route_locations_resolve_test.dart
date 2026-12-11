@@ -56,6 +56,7 @@ final _locations = <String, List<String>>{
   'dmInboxTabsPrototype': [RoutePaths.dmInboxTabsPrototype],
   'emailVerification': [RoutePaths.emailVerification],
   'explore': [RoutePaths.explore],
+  'explorePopular': [RoutePaths.explorePopular],
   'findPeople': [RoutePaths.findPeople],
   'followedHashtags': [RoutePaths.followedHashtags],
   'followingNew': [RoutePaths.followingNew],
@@ -137,6 +138,7 @@ final _locations = <String, List<String>>{
   'followersForPubkey': [RoutePaths.followersForPubkey(_pubkeyHex)],
   'followingForPubkey': [RoutePaths.followingForPubkey(_pubkeyHex)],
   'groupMembersForId': [RoutePaths.groupMembersForId(_conversationId)],
+  'renameGroupForId': [RoutePaths.renameGroupForId(_conversationId)],
   'hashtagForTag': [RoutePaths.hashtagForTag('music')],
   // Without an index this returns `notifications`, excluded below.
   'notificationsForIndex': [RoutePaths.notificationsForIndex(1)],

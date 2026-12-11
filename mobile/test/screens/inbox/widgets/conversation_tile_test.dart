@@ -1819,6 +1819,7 @@ void main() {
         required String? lastSender,
         String? content = 'see you at 8',
         bool isGroup = true,
+        String? subject,
       }) => DmConversation(
         id: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
         participantPubkeys: isGroup
@@ -1829,6 +1830,7 @@ void main() {
         lastMessageContent: content,
         lastMessageTimestamp: nowUnix,
         lastMessageSenderPubkey: lastSender,
+        subject: subject,
       );
 
       UserProfile memberProfile(String name) => UserProfile(
@@ -1967,6 +1969,77 @@ void main() {
           ),
           findsOneWidget,
         );
+      });
+
+      // A rename carries no text: the row says who renamed the group.
+      group('after a rename', () {
+        testWidgets('names the member who renamed it', (tester) async {
+          await pumpRow(
+            tester,
+            conversationWith(
+              lastSender: memberPubkey,
+              content: '',
+              subject: 'Pier crew',
+            ),
+          );
+
+          expect(
+            find.text(l10n.inboxGroupRenamedBy('Bob', 'Pier crew')),
+            findsOneWidget,
+          );
+          expect(find.textContaining(prefixFor('Bob')), findsNothing);
+        });
+
+        testWidgets('says "You" when the viewer renamed it', (tester) async {
+          await pumpRow(
+            tester,
+            conversationWith(
+              lastSender: currentPubkey,
+              content: '',
+              subject: 'Pier crew',
+            ),
+          );
+
+          expect(
+            find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('names no one while the member is still being resolved', (
+          tester,
+        ) async {
+          await pumpRow(
+            tester,
+            conversationWith(
+              lastSender: memberPubkey,
+              content: '',
+              subject: 'Pier crew',
+            ),
+            memberResolving: true,
+            memberHasProfile: false,
+          );
+
+          expect(
+            find.text(l10n.inboxGroupRenamed('Pier crew')),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('keeps a message with text as the preview', (
+          tester,
+        ) async {
+          await pumpRow(
+            tester,
+            conversationWith(lastSender: memberPubkey, subject: 'Pier crew'),
+          );
+
+          expect(find.text('${prefixFor('Bob')}see you at 8'), findsOneWidget);
+          expect(
+            find.text(l10n.inboxGroupRenamedBy('Bob', 'Pier crew')),
+            findsNothing,
+          );
+        });
       });
 
       testWidgets('shows the bare preview while the writer is still being '

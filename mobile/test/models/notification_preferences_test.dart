@@ -14,6 +14,35 @@ void main() {
       expect(prefs.campaignsEnabled, isFalse);
     });
 
+    group('deliveryMode', () {
+      test('is instant by default and for stored prefs that predate it', () {
+        expect(const NotificationPreferences().deliveryMode, 'instant');
+        expect(
+          NotificationPreferences.fromJson(const {
+            'likesEnabled': true,
+          }).deliveryMode,
+          'instant',
+        );
+      });
+
+      test('is summarized only when that choice was saved', () {
+        final summarized = NotificationPreferences.fromJson(const {
+          'summarizedDeliveryEnabled': true,
+        });
+        expect(summarized.summarizedDeliveryEnabled, isTrue);
+        expect(summarized.deliveryMode, 'summarized');
+        expect(
+          NotificationPreferences.fromJson(summarized.toJson()),
+          summarized,
+        );
+        expect(
+          summarized.copyWith(summarizedDeliveryEnabled: false).deliveryMode,
+          'instant',
+        );
+        expect(summarized, isNot(const NotificationPreferences()));
+      });
+    });
+
     test('DM alerts require an explicit choice across JSON and kind 1059', () {
       final legacy = NotificationPreferences.fromJson(const {
         'likesEnabled': true,

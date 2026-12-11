@@ -71,6 +71,7 @@ DmMessage _message({
   int createdAtSec = 1700000000,
   String conversationId = _groupConversationId,
   String? sendBatchId,
+  String? subject,
 }) {
   return DmMessage(
     id: id,
@@ -80,6 +81,7 @@ DmMessage _message({
     createdAt: createdAtSec,
     giftWrapId: 'wrap-$id',
     sendBatchId: sendBatchId,
+    subject: subject,
   );
 }
 
@@ -292,6 +294,78 @@ void main() {
           state.displayedVideoSlots.map((slot) => slot.entry),
           equals([uploading, failed]),
         );
+      });
+    });
+
+    // NIP-17: the newest subject names the room. A rename still in the queue
+    // names it too, so the thread is retitled the moment the user saves.
+    group('newestSubject', () {
+      test('is the newest non-blank name, trimmed', () {
+        final state = ConversationState(
+          messages: [
+            _message(id: 'blank', createdAtSec: 1700000300, subject: '  '),
+            _message(id: 'plain', createdAtSec: 1700000200),
+            _message(
+              id: 'named',
+              createdAtSec: 1700000100,
+              subject: ' Pier crew ',
+            ),
+            _message(id: 'older', subject: 'Old name'),
+          ],
+        );
+
+        expect(state.newestSubject, equals('Pier crew'));
+      });
+
+      test('is null when no message names the group', () {
+        final state = ConversationState(messages: [_message(id: 'plain')]);
+
+        expect(state.newestSubject, isNull);
+      });
+
+      test('reads a rename still waiting in the outgoing queue', () {
+        final queued = _outgoingDm(
+          id: 'rename',
+          content: '',
+          createdAtSec: 1700000100,
+          rumorEventJson: jsonEncode({
+            'id': 'rename',
+            'tags': [
+              ['p', _recipientB],
+              ['subject', 'Night swim'],
+            ],
+          }),
+        );
+        final state = ConversationState(
+          messages: [
+            _message(id: 'named', subject: 'Pier crew'),
+          ],
+          pendingOutgoing: [queued],
+        );
+
+        expect(
+          state.displayedMessages
+              .firstWhere((message) => message.id == 'rename')
+              .subject,
+          equals('Night swim'),
+        );
+        expect(state.newestSubject, equals('Night swim'));
+      });
+
+      test('ignores a queued row whose rumor is not readable', () {
+        final queued = _outgoingDm(
+          id: 'broken',
+          createdAtSec: 1700000100,
+          rumorEventJson: 'not json',
+        );
+        final state = ConversationState(
+          messages: [
+            _message(id: 'named', subject: 'Pier crew'),
+          ],
+          pendingOutgoing: [queued],
+        );
+
+        expect(state.newestSubject, equals('Pier crew'));
       });
     });
 
@@ -1175,6 +1249,72 @@ void main() {
                 'the persisted winner suppresses its own batch A pending '
                 "bubble but must not swallow batch B's independent send",
           );
+        },
+      );
+    });
+
+    group('newestSubject', () {
+      String renameRumorJson(String id, String subject) => jsonEncode({
+        'id': id,
+        'tags': [
+          ['subject', subject],
+        ],
+      });
+
+      test('ignores an unpersisted failed rename and keeps the prior name', () {
+        final state = ConversationState(
+          messages: [
+            _message(
+              id: 'persisted-old',
+              content: '',
+              subject: 'Old name',
+            ),
+          ],
+          pendingOutgoing: [
+            _outgoingDm(
+              id: 'q-fail',
+              content: '',
+              createdAtSec: 1700000060,
+              recipientWrap: OutgoingWrapStatus.failed,
+              sendBatchId: 'batch-fail',
+              rumorEventJson: renameRumorJson('rumor-fail', 'Failed name'),
+            ),
+          ],
+        );
+
+        expect(state.newestSubject, equals('Old name'));
+      });
+
+      test(
+        'breaks a createdAt tie by the larger id even with pending rows',
+        () {
+          final state = ConversationState(
+            messages: [
+              _message(
+                id: 'aaa',
+                content: '',
+                createdAtSec: 1700000060,
+                subject: 'From aaa',
+              ),
+              _message(
+                id: 'bbb',
+                content: '',
+                createdAtSec: 1700000060,
+                subject: 'From bbb',
+              ),
+            ],
+            pendingOutgoing: [
+              _outgoingDm(
+                id: 'q-other',
+                content: 'in flight',
+                createdAtSec: 1700000050,
+                rumorId: 'rumor-other',
+                sendBatchId: 'batch-other',
+              ),
+            ],
+          );
+
+          expect(state.newestSubject, equals('From bbb'));
         },
       );
     });
