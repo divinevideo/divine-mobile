@@ -2399,13 +2399,14 @@ class DmRepository {
   /// `null` when no inbox is advertised (`absent`/`failed`), which keeps the
   /// historic plain-pool publish for those accounts.
   ///
-  /// The union is the whole point. `NostrClient.publishEvent` forwards one set
-  /// as BOTH `targetRelays` and `tempRelays`, and `targetRelays` FILTERS the
-  /// pool (`RelayPool._sendCollect`) rather than adding to it — so passing the
-  /// inbox alone would have swapped the pool's write redundancy for inbox
-  /// reach instead of gaining both. Naming the pool's own URLs alongside the
-  /// inbox keeps every pool relay past that filter, while the unpooled inbox
-  /// relays get a temporary connection. #7328.
+  /// The union is the whole point. `NostrClient.publishEventAwaitOk`, like
+  /// `publishEvent`, forwards one set as BOTH `targetRelays` and `tempRelays`,
+  /// and `targetRelays` FILTERS the pool (`RelayPool._sendCollect`) rather
+  /// than adding to it — so passing the inbox alone would have swapped the
+  /// pool's write redundancy for inbox reach instead of gaining both. Naming
+  /// the pool's own URLs alongside the inbox keeps every pool relay past that
+  /// filter, while the unpooled inbox relays get a temporary connection.
+  /// #7328.
   ///
   /// Before this, the self-copy went to the pool only. Divine advertises
   /// `nos.lol` and `relay.primal.net` in every account's kind-10050 (the app
@@ -8914,11 +8915,16 @@ class DmRepository {
     // own. Once it lands, the batch's delivered rows go and its waiting rows
     // record it (#10016).
     final batchId = _groupBatchOf(row, rumor);
+    // A relay may already hold the copy an earlier attempt kept because no
+    // relay accepted it: send that same event again rather than a new one
+    // (#11524). A batch prefers what its rows keep, read again under its key.
+    final keptOwnCopy = _storedUnconfirmedOwnCopy(row);
     final result = batchId == null
         ? await service!.publishSelfWrap(
             sessionRefusal: refusal,
             rumorEvent: rumor,
             targetRelays: selfWrapRelays,
+            prebuiltSelfWrap: keptOwnCopy,
           )
         : await _ensureBatchOwnCopy(
             sessionRefusal: refusal,
@@ -8927,6 +8933,7 @@ class DmRepository {
             sendBatchId: batchId,
             rumor: rumor,
             selfWrapRelays: selfWrapRelays,
+            prebuiltSelfWrap: keptOwnCopy,
           );
     if (!isCurrent()) return _queuedForDelivery(rumorId);
     if (!result.success) {
@@ -8997,6 +9004,7 @@ class DmRepository {
         }
       }
     } else {
+      await _rememberOwnCopy(dao: dao, rowId: rumorId, result: result);
       try {
         await dao.markSelfWrapStatus(
           id: rumorId,
@@ -10463,6 +10471,17 @@ class DmRepository {
         status: OutgoingWrapStatus.failed,
         lastError: 'Recipient delivered, but self-wrap publish failed',
       );
+      // Record only. A group member's result carries the batch's copy only
+      // when it settled a held wrap ([_settleHeldPoolWrap]), and the batch has
+      // already kept that copy on every member's row, so a result without one
+      // must not forget it.
+      if (result.unconfirmedSelfWrap != null) {
+        await _rememberOwnCopy(
+          dao: outgoingDao,
+          rowId: rumorId,
+          result: result,
+        );
+      }
       // The row survives with a retryable self-wrap — nudge the sweep.
       _notifyRetryableWork();
     }
@@ -10518,6 +10537,11 @@ class DmRepository {
   /// it before releasing the key: delivered rows are removed and pending
   /// rows are marked. A session that ended meanwhile publishes nothing:
   /// the message service may already be the next account's.
+  ///
+  /// The copy sent is the one a row of the batch kept because no relay
+  /// accepted it, since a relay may hold it, and otherwise [prebuiltSelfWrap]
+  /// (#11524). A failed attempt passes its outcome to every row of the batch
+  /// through [_rememberOwnCopy].
   Future<NIP17SendResult> _publishBatchOwnCopy({
     required OutgoingDmsDao dao,
     required String conversationId,
@@ -10574,10 +10598,17 @@ class DmRepository {
         sessionRefusal: refusal,
         rumorEvent: rumor,
         targetRelays: selfWrapRelays,
-        prebuiltSelfWrap: prebuiltSelfWrap,
+        prebuiltSelfWrap:
+            rows?.map(_storedUnconfirmedOwnCopy).nonNulls.firstOrNull ??
+            prebuiltSelfWrap,
       );
       if (ended()) return _queuedForDelivery(callerRowId ?? rumor.id);
-      if (!published.success) return published;
+      if (!published.success) {
+        for (final row in await readRows() ?? const <OutgoingDm>[]) {
+          await _rememberOwnCopy(dao: dao, rowId: row.id, result: published);
+        }
+        return published;
+      }
       _publishedBatchOwnCopies.add(sendBatchId);
       try {
         await _conversationsDao.runInTransaction(() async {
@@ -10980,6 +11011,65 @@ class DmRepository {
     return result;
   }
 
+  /// The own copy an earlier attempt on [row] kept because no relay accepted
+  /// it (#11524), or `null` when there is none or it no longer parses.
+  static Event? _storedUnconfirmedOwnCopy(OutgoingDm row) {
+    final json = row.unconfirmedSelfWrapJson;
+    if (json == null) return null;
+    try {
+      return Event.fromJson(jsonDecode(json) as Map<String, dynamic>);
+    } on Object catch (e) {
+      // A parse error quotes the stored text where it stopped, which can cut
+      // an id short: only the error's type is kept.
+      Log.warning(
+        'Ignoring the unreadable own copy kept for queued DM ${row.id}: '
+        '${e.runtimeType}',
+        category: LogCategory.system,
+      );
+      return null;
+    }
+  }
+
+  /// Keeps on row [rowId] the own copy [result] carries, one no relay
+  /// accepted, so the next attempt sends that same event again (#11524).
+  /// A result that carries none forgets the kept copy: a relay refused it for
+  /// good, and would refuse it again, or no copy could be built. An attempt
+  /// that reached no relay and carries none, such as one made offline, leaves
+  /// the kept copy. Non-rethrowing: losing the record only means the next
+  /// attempt builds a new copy.
+  Future<void> _rememberOwnCopy({
+    required OutgoingDmsDao dao,
+    required String rowId,
+    required NIP17SendResult result,
+  }) async {
+    final copy = result.unconfirmedSelfWrap;
+    if (copy == null && result.reachedNoRelay) return;
+    try {
+      if (copy != null) {
+        await dao.recordUnconfirmedSelfWrap(
+          id: rowId,
+          wrapJson: jsonEncode(copy.toJson()),
+        );
+      } else {
+        await dao.clearUnconfirmedSelfWrap(rowId);
+      }
+    } on Object catch (e, stackTrace) {
+      // A database error quotes the values it was bound, the gift wrap among
+      // them: only the error's type is kept.
+      final described = '${e.runtimeType}';
+      Log.error(
+        'Failed to keep the own copy for outgoing_dms row $rowId: $described',
+        category: LogCategory.system,
+        stackTrace: stackTrace,
+      );
+      _errorReporter?.call(
+        StateError('keep own copy failed: $described'),
+        stackTrace,
+        site: DmRepositoryReportableSites.keepUnconfirmedOwnCopy,
+      );
+    }
+  }
+
   /// The recipient wrap an earlier attempt on [row] wrote without hearing its
   /// `OK` (#8441), or `null` when there is none or it no longer parses.
   static Event? _storedUnconfirmedWrap(OutgoingDm row) {
@@ -11108,6 +11198,7 @@ class DmRepository {
       messageEventId: poolWrapId,
       recipientPubkey: row.recipientPubkey,
       selfWrapPublished: selfCopy.success,
+      unconfirmedSelfWrap: selfCopy.unconfirmedSelfWrap,
     );
   }
 
@@ -15924,6 +16015,11 @@ class DmRepository {
               status: OutgoingWrapStatus.failed,
               lastError: _handoffFailedError,
             );
+            // A relay that took this copy without answering may hold it: the
+            // retry sends that same event again (#11524).
+            if (result.unconfirmedSelfWrap != null) {
+              await _rememberOwnCopy(dao: dao, rowId: row.id, result: result);
+            }
           }
         });
         if (!ended() && _handoffDeliveries.isEmpty) {

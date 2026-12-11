@@ -32010,6 +32010,10 @@ void main() {
         when(
           () => mockOutgoingDmsDao.incrementRetry(any()),
         ).thenAnswer((_) async => true);
+        // A failed replay forgets any own copy kept for the row (#11524).
+        when(
+          () => mockOutgoingDmsDao.clearUnconfirmedSelfWrap(any()),
+        ).thenAnswer((_) async => true);
       });
 
       test(

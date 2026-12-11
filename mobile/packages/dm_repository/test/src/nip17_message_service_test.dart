@@ -581,13 +581,14 @@ void main() {
       );
 
       group('self-wrap destination (#7328)', () {
+        const acceptingRelay = 'wss://relay.divine.video';
         late NIP17MessageService selfService;
         late List<List<String>?> captured;
 
         setUp(() {
           // Real curve self key, or the self-addressed wrap never builds and
-          // never reaches publishEvent — the module-level placeholder key
-          // silently produces a one-publish send and the assertions below
+          // never reaches publishEventAwaitOk — the module-level placeholder
+          // key silently produces a one-publish send and the assertions below
           // would pass against a self-wrap that does not exist.
           selfService = NIP17MessageService(
             signer: LocalNostrSigner(_testPrivateKey),
@@ -595,6 +596,8 @@ void main() {
             nostrService: mockNostrClient,
           );
           captured = <List<String>?>[];
+          // The recipient wrap is frame-accepted and the self-wrap waits for
+          // an OK (#11524); both record their destination, in publish order.
           when(
             () => mockNostrClient.publishEvent(
               any(),
@@ -606,6 +609,24 @@ void main() {
             );
             return PublishSuccess(
               event: invocation.positionalArguments[0] as Event,
+            );
+          });
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).thenAnswer((invocation) async {
+            captured.add(
+              invocation.namedArguments[#targetRelays] as List<String>?,
+            );
+            return PublishOutcome(
+              eventId: (invocation.positionalArguments[0] as Event).id,
+              acceptedBy: const [acceptingRelay],
+              rejectedBy: const {},
+              noResponseFrom: const [],
             );
           });
           when(() => mockNostrClient.isRelayAllowed(any())).thenReturn(true);
@@ -682,15 +703,18 @@ void main() {
           final result = await send();
 
           expect(result.selfWrapPublished, isTrue);
-          expect(publishedLine(), endsWith('requested=default pool)'));
+          expect(
+            publishedLine(),
+            endsWith('requested=default pool, accepted by $acceptingRelay)'),
+          );
         });
 
         test(
           'logs only the requested relays this build may reach (#8446)',
           () async {
-            // A frame-accept success names no relay, and the environment lock
-            // drops a refused relay before any socket opens, so naming it
-            // would report a copy on a relay that never saw it.
+            // The environment lock drops a refused relay before any socket
+            // opens, so naming it would report a copy on a relay that never
+            // saw it.
             when(
               () => mockNostrClient.isRelayAllowed('wss://nos.lol'),
             ).thenReturn(false);
@@ -706,7 +730,10 @@ void main() {
             expect(result.selfWrapPublished, isTrue);
             expect(
               publishedLine(),
-              endsWith('requested=wss://relay.divine.video)'),
+              endsWith(
+                'requested=wss://relay.divine.video, '
+                'accepted by $acceptingRelay)',
+              ),
             );
           },
         );
@@ -723,7 +750,10 @@ void main() {
             );
 
             expect(result.selfWrapPublished, isTrue);
-            expect(publishedLine(), endsWith('requested=default pool)'));
+            expect(
+              publishedLine(),
+              endsWith('requested=default pool, accepted by $acceptingRelay)'),
+            );
           },
         );
       });
@@ -731,13 +761,15 @@ void main() {
 
     group('sendRumor awaitRecipientOk (reaction OK-confirm path)', () {
       late NIP17MessageService okService;
+      final selfPubkey = getPublicKey(_testPrivateKey);
 
       setUp(() {
         // Real curve self key so the self-addressed wrap actually builds and
-        // reaches publishEvent (the module-level placeholder key does not).
+        // reaches publishEventAwaitOk (the module-level placeholder key does
+        // not).
         okService = NIP17MessageService(
           signer: LocalNostrSigner(_testPrivateKey),
-          senderPublicKey: getPublicKey(_testPrivateKey),
+          senderPublicKey: selfPubkey,
           nostrService: mockNostrClient,
         );
       });
@@ -753,19 +785,26 @@ void main() {
         noResponseFrom: noResponse,
       );
 
+      /// The sender's own copy, which waits for a relay's OK through the
+      /// same publish as the recipient wrap (#11524): the wrap p-tagged to
+      /// the sender.
+      bool isOwnCopy(Event event) => event.tags.any(
+        (tag) => tag.length >= 2 && tag[0] == 'p' && tag[1] == selfPubkey,
+      );
+
       Future<(NIP17SendResult result, int selfWraps)> sendReaction(
         PublishOutcome recipient,
       ) async {
+        var selfWrapPublishes = 0;
         when(
           () => mockNostrClient.publishEventAwaitOk(
             any(),
             timeout: any(named: 'timeout'),
           ),
-        ).thenAnswer((_) async => recipient);
-        var selfWrapPublishes = 0;
-        when(() => mockNostrClient.publishEvent(any())).thenAnswer((inv) async {
+        ).thenAnswer((inv) async {
+          if (!isOwnCopy(inv.positionalArguments[0] as Event)) return recipient;
           selfWrapPublishes++;
-          return PublishSuccess(event: inv.positionalArguments[0] as Event);
+          return outcome(accepted: const ['wss://relay.example.com']);
         });
         final rumor = okService.buildRumor(
           recipientPubkey: _recipientPubkey,
@@ -810,16 +849,16 @@ void main() {
         PublishOutcome recipient, {
         required bool selfWrapOnSoftUnconfirmed,
       }) async {
+        var selfWrapPublishes = 0;
         when(
           () => mockNostrClient.publishEventAwaitOk(
             any(),
             timeout: any(named: 'timeout'),
           ),
-        ).thenAnswer((_) async => recipient);
-        var selfWrapPublishes = 0;
-        when(() => mockNostrClient.publishEvent(any())).thenAnswer((inv) async {
+        ).thenAnswer((inv) async {
+          if (!isOwnCopy(inv.positionalArguments[0] as Event)) return recipient;
           selfWrapPublishes++;
-          return PublishSuccess(event: inv.positionalArguments[0] as Event);
+          return outcome(accepted: const ['wss://relay.example.com']);
         });
         final rumor = okService.buildRumor(
           recipientPubkey: _recipientPubkey,
@@ -1011,9 +1050,18 @@ void main() {
           nostrService: mockNostrClient,
           isOffline: () => hungProbe.future,
         );
+        // The recipient wrap is frame-accepted; the own copy waits for an OK.
         when(() => mockNostrClient.publishEvent(any())).thenAnswer(
           (inv) async =>
               PublishSuccess(event: inv.positionalArguments[0] as Event),
+        );
+        when(
+          () => mockNostrClient.publishEventAwaitOk(
+            any(),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => outcome(accepted: const ['wss://relay.example.com']),
         );
 
         NIP17SendResult? result;
@@ -1146,18 +1194,18 @@ void main() {
           NIP17MessageService? service,
         }) async {
           final sender = service ?? okService;
+          var selfWrapPublishes = 0;
           when(
             () => mockNostrClient.publishEventAwaitOk(
               any(),
               timeout: any(named: 'timeout'),
             ),
-          ).thenAnswer((_) async => recipient);
-          var selfWrapPublishes = 0;
-          when(() => mockNostrClient.publishEvent(any())).thenAnswer((
-            inv,
-          ) async {
+          ).thenAnswer((inv) async {
+            if (!isOwnCopy(inv.positionalArguments[0] as Event)) {
+              return recipient;
+            }
             selfWrapPublishes++;
-            return PublishSuccess(event: inv.positionalArguments[0] as Event);
+            return outcome(accepted: const ['wss://relay.example.com']);
           });
           final rumor = sender.buildRumor(
             recipientPubkey: _recipientPubkey,
@@ -1232,6 +1280,8 @@ void main() {
         });
 
         test('a frame-accepted send hands the copy over too', () async {
+          // Both channels record into one list: the recipient wrap is
+          // frame-accepted and an own copy would wait for an OK (#11524).
           final published = <Event>[];
           when(() => mockNostrClient.publishEvent(any())).thenAnswer((
             inv,
@@ -1239,6 +1289,16 @@ void main() {
             final event = inv.positionalArguments[0] as Event;
             published.add(event);
             return PublishSuccess(event: event);
+          });
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer((inv) async {
+            final event = inv.positionalArguments[0] as Event;
+            published.add(event);
+            return outcome(accepted: const ['wss://relay.example.com']);
           });
           final rumor = okService.buildRumor(
             recipientPubkey: _recipientPubkey,
@@ -1262,6 +1322,8 @@ void main() {
       group('the recipient wrap of an unconfirmed attempt (#8441)', () {
         late List<Event> published;
 
+        /// Answers the recipient wrap with [answer] and records it in
+        /// [published]; the sender's own copy gets an OK.
         void answerRecipientWith(PublishOutcome Function(Event) answer) {
           when(
             () => mockNostrClient.publishEventAwaitOk(
@@ -1270,13 +1332,12 @@ void main() {
             ),
           ).thenAnswer((inv) async {
             final event = inv.positionalArguments[0] as Event;
+            if (isOwnCopy(event)) {
+              return outcome(accepted: const ['wss://relay.example.com']);
+            }
             published.add(event);
             return answer(event);
           });
-          when(() => mockNostrClient.publishEvent(any())).thenAnswer(
-            (inv) async =>
-                PublishSuccess(event: inv.positionalArguments[0] as Event),
-          );
         }
 
         PublishOutcome unanswered(Event event) => PublishOutcome(
@@ -1465,13 +1526,11 @@ void main() {
               targetRelays: any(named: 'targetRelays'),
               timeout: any(named: 'timeout'),
             ),
-          ).thenAnswer((_) async => recipient);
-          when(() => mockNostrClient.publishEvent(any())).thenAnswer((
-            inv,
-          ) async {
+          ).thenAnswer((inv) async {
             final event = inv.positionalArguments[0] as Event;
+            if (!isOwnCopy(event)) return recipient;
             selfWraps.add(event);
-            return PublishSuccess(event: event);
+            return outcome(accepted: const ['wss://relay.example.com']);
           });
           return okService.sendRumor(
             rumorEvent: okService.buildRumor(
@@ -1678,13 +1737,26 @@ void main() {
         final result = await send(publishRefusal: () => null);
 
         expect(result.success, isTrue);
-        verify(
+        // The sender's own copy waits for an OK too (#11524), so count the
+        // wraps addressed to the recipient.
+        final published = verify(
           () => mockNostrClient.publishEventAwaitOk(
-            any(),
+            captureAny(),
             targetRelays: any(named: 'targetRelays'),
             timeout: any(named: 'timeout'),
           ),
-        ).called(1);
+        ).captured.cast<Event>();
+        expect(
+          published.where(
+            (event) => event.tags.any(
+              (tag) =>
+                  tag.length >= 2 &&
+                  tag[0] == 'p' &&
+                  tag[1] == _recipientPubkey,
+            ),
+          ),
+          hasLength(1),
+        );
       });
     });
 
@@ -2181,7 +2253,7 @@ void main() {
       });
 
       test('returns success with selfWrapPublished=false '
-          'when self-wrap publish returns PublishFailed', () async {
+          'when no relay accepts the self-wrap', () async {
         final signer = LocalNostrSigner(_testPrivateKey);
         final senderPublicKey = (await signer.getPublicKey())!;
         final matchingService = NIP17MessageService(
@@ -2189,18 +2261,24 @@ void main() {
           senderPublicKey: senderPublicKey,
           nostrService: mockNostrClient,
         );
-        var callCount = 0;
-        when(() => mockNostrClient.publishEvent(any())).thenAnswer((
-          invocation,
-        ) async {
-          callCount++;
-          if (callCount == 1) {
-            return PublishSuccess(
-              event: invocation.positionalArguments[0] as Event,
-            );
-          }
-          return const PublishFailed();
-        });
+        // The recipient wrap is frame-accepted; the own copy waits for an OK.
+        when(() => mockNostrClient.publishEvent(any())).thenAnswer(
+          (invocation) async =>
+              PublishSuccess(event: invocation.positionalArguments[0] as Event),
+        );
+        when(
+          () => mockNostrClient.publishEventAwaitOk(
+            any(),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (invocation) async => PublishOutcome(
+            eventId: (invocation.positionalArguments[0] as Event).id,
+            acceptedBy: const [],
+            rejectedBy: const {'wss://relay.example.com': 'blocked: no'},
+            noResponseFrom: const [],
+          ),
+        );
 
         final result = await matchingService.sendPrivateMessage(
           recipientPubkey: _recipientPubkey,
@@ -2213,7 +2291,7 @@ void main() {
       });
 
       test('returns success with selfWrapPublished=false '
-          'when self-wrap publish returns PublishNoRelays', () async {
+          'when the self-wrap reaches no relay', () async {
         final signer = LocalNostrSigner(_testPrivateKey);
         final senderPublicKey = (await signer.getPublicKey())!;
         final matchingService = NIP17MessageService(
@@ -2221,18 +2299,24 @@ void main() {
           senderPublicKey: senderPublicKey,
           nostrService: mockNostrClient,
         );
-        var callCount = 0;
-        when(() => mockNostrClient.publishEvent(any())).thenAnswer((
-          invocation,
-        ) async {
-          callCount++;
-          if (callCount == 1) {
-            return PublishSuccess(
-              event: invocation.positionalArguments[0] as Event,
-            );
-          }
-          return const PublishNoRelays();
-        });
+        when(() => mockNostrClient.publishEvent(any())).thenAnswer(
+          (invocation) async =>
+              PublishSuccess(event: invocation.positionalArguments[0] as Event),
+        );
+        when(
+          () => mockNostrClient.publishEventAwaitOk(
+            any(),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (invocation) async => PublishOutcome(
+            eventId: (invocation.positionalArguments[0] as Event).id,
+            acceptedBy: const [],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          ),
+        );
+        when(() => mockNostrClient.connectedRelayCount).thenReturn(0);
 
         final result = await matchingService.sendPrivateMessage(
           recipientPubkey: _recipientPubkey,
@@ -2285,12 +2369,29 @@ void main() {
             nostrService: mockNostrClient,
           );
 
+          // The recipient wrap is frame-accepted and the self-wrap waits for
+          // an OK (#11524); both land in one list, in publish order.
           when(() => mockNostrClient.publishEvent(any())).thenAnswer((
             invocation,
           ) async {
             final event = invocation.positionalArguments[0] as Event;
             capturedEvents.add(event);
             return PublishSuccess(event: event);
+          });
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer((invocation) async {
+            final event = invocation.positionalArguments[0] as Event;
+            capturedEvents.add(event);
+            return PublishOutcome(
+              eventId: event.id,
+              acceptedBy: const ['wss://relay.example.com'],
+              rejectedBy: const {},
+              noResponseFrom: const [],
+            );
           });
 
           final result = await matchingService.sendPrivateMessage(
@@ -2323,6 +2424,37 @@ void main() {
           );
         });
 
+        /// The recipient wrap is frame-accepted; the self-wrap waits for a
+        /// relay's OK (#11524), and this answers it.
+        void answerSelfWrap({
+          List<String> acceptedBy = const [],
+          Map<String, String> rejectedBy = const {},
+        }) {
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer(
+            (invocation) async => PublishOutcome(
+              eventId: (invocation.positionalArguments[0] as Event).id,
+              acceptedBy: acceptedBy,
+              rejectedBy: rejectedBy,
+              noResponseFrom: const [],
+            ),
+          );
+        }
+
+        void verifyBothWrapsPublished() {
+          verify(() => mockNostrClient.publishEvent(any())).called(1);
+          verify(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              timeout: any(named: 'timeout'),
+            ),
+          ).called(1);
+        }
+
         test(
           'returns selfWrapPublished=true when both publishes succeed',
           () async {
@@ -2331,6 +2463,7 @@ void main() {
                 event: invocation.positionalArguments[0] as Event,
               ),
             );
+            answerSelfWrap(acceptedBy: const ['wss://relay.example.com']);
 
             final result = await realKeyService.sendPrivateMessage(
               recipientPubkey: _recipientPubkey,
@@ -2339,7 +2472,7 @@ void main() {
 
             expect(result.success, isTrue);
             expect(result.selfWrapPublished, isTrue);
-            verify(() => mockNostrClient.publishEvent(any())).called(2);
+            verifyBothWrapsPublished();
           },
         );
 
@@ -2352,6 +2485,7 @@ void main() {
               event: invocation.positionalArguments[0] as Event,
             ),
           );
+          answerSelfWrap(acceptedBy: const ['wss://relay.example.com']);
 
           final _ = await realKeyService.sendPrivateMessage(
             recipientPubkey: _recipientPubkey,
@@ -2376,20 +2510,16 @@ void main() {
           );
         });
 
-        test('returns selfWrapPublished=false when self-wrap publish '
-            'returns PublishFailed without throwing', () async {
-          var callCount = 0;
-          when(() => mockNostrClient.publishEvent(any())).thenAnswer((
-            invocation,
-          ) async {
-            callCount++;
-            if (callCount == 1) {
-              return PublishSuccess(
-                event: invocation.positionalArguments[0] as Event,
-              );
-            }
-            return const PublishFailed();
-          });
+        test('returns selfWrapPublished=false when no relay accepts the '
+            'self-wrap', () async {
+          when(() => mockNostrClient.publishEvent(any())).thenAnswer(
+            (invocation) async => PublishSuccess(
+              event: invocation.positionalArguments[0] as Event,
+            ),
+          );
+          answerSelfWrap(
+            rejectedBy: const {'wss://relay.example.com': 'blocked: no'},
+          );
 
           final result = await realKeyService.sendPrivateMessage(
             recipientPubkey: _recipientPubkey,
@@ -2398,7 +2528,7 @@ void main() {
 
           expect(result.success, isTrue);
           expect(result.selfWrapPublished, isFalse);
-          verify(() => mockNostrClient.publishEvent(any())).called(2);
+          verifyBothWrapsPublished();
         });
 
         test('returns selfWrapPublished=false when self-wrap event '
@@ -2794,16 +2924,56 @@ void main() {
         );
       });
 
+      /// Records every copy publishSelfWrap sends, which waits for a relay's
+      /// OK (#11524), and answers each with [answer].
+      List<Event> answerSelfWrapsWith(PublishOutcome Function(Event) answer) {
+        final sent = <Event>[];
+        when(
+          () => mockNostrClient.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((invocation) async {
+          final event = invocation.positionalArguments[0] as Event;
+          sent.add(event);
+          return answer(event);
+        });
+        return sent;
+      }
+
+      PublishOutcome accepted(Event event) => PublishOutcome(
+        eventId: event.id,
+        acceptedBy: const ['wss://relay.example.com'],
+        rejectedBy: const {},
+        noResponseFrom: const [],
+      );
+      PublishOutcome refused(Event event) => PublishOutcome(
+        eventId: event.id,
+        acceptedBy: const [],
+        rejectedBy: const {'wss://relay.example.com': 'blocked: no'},
+        noResponseFrom: const [],
+      );
+      PublishOutcome unreached(Event event) => PublishOutcome(
+        eventId: event.id,
+        acceptedBy: const [],
+        rejectedBy: const {},
+        noResponseFrom: const [],
+      );
+
+      void verifyNoSelfWrapSent() => verifyNever(
+        () => mockNostrClient.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+          timeout: any(named: 'timeout'),
+          canPublish: any(named: 'canPublish'),
+        ),
+      );
+
       test('returns success when the self-wrap publish succeeds and '
           'never publishes a recipient wrap', () async {
-        final captured = <Event>[];
-        when(() => mockNostrClient.publishEvent(any())).thenAnswer((
-          invocation,
-        ) async {
-          final event = invocation.positionalArguments[0] as Event;
-          captured.add(event);
-          return PublishSuccess(event: event);
-        });
+        final captured = answerSelfWrapsWith(accepted);
 
         final rumor = realKeyService.buildRumor(
           recipientPubkey: _recipientPubkey,
@@ -2835,6 +3005,13 @@ void main() {
               'publishSelfWrap must NOT republish the recipient wrap — '
               'doing so would double-deliver the message',
         );
+        verifyNever(
+          () => mockNostrClient.publishEvent(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        );
         expect(captured.single.kind, equals(EventKind.giftWrap));
         expect(
           result.messageEventId,
@@ -2848,14 +3025,7 @@ void main() {
 
       test('publishes a prebuilt copy as given instead of building '
           'another', () async {
-        final captured = <Event>[];
-        when(() => mockNostrClient.publishEvent(any())).thenAnswer((
-          invocation,
-        ) async {
-          final event = invocation.positionalArguments[0] as Event;
-          captured.add(event);
-          return PublishSuccess(event: event);
-        });
+        final captured = answerSelfWrapsWith(accepted);
         final rumor = realKeyService.buildRumor(
           recipientPubkey: _recipientPubkey,
           content: 'prebuilt copy',
@@ -2880,14 +3050,7 @@ void main() {
 
       test('builds its own copy rather than publish a prebuilt wrap that is '
           'not addressed to the sender', () async {
-        final captured = <Event>[];
-        when(() => mockNostrClient.publishEvent(any())).thenAnswer((
-          invocation,
-        ) async {
-          final event = invocation.positionalArguments[0] as Event;
-          captured.add(event);
-          return PublishSuccess(event: event);
-        });
+        final captured = answerSelfWrapsWith(accepted);
         final rumor = realKeyService.buildRumor(
           recipientPubkey: _recipientPubkey,
           content: 'not my copy',
@@ -2916,11 +3079,8 @@ void main() {
         );
       });
 
-      test('returns failure when the self-wrap publish returns '
-          'PublishFailed without throwing', () async {
-        when(
-          () => mockNostrClient.publishEvent(any()),
-        ).thenAnswer((_) async => const PublishFailed());
+      test('returns failure when no relay accepts the self-wrap', () async {
+        final sent = answerSelfWrapsWith(refused);
         when(() => mockNostrClient.connectedRelayCount).thenReturn(1);
 
         final rumor = realKeyService.buildRumor(
@@ -2938,35 +3098,32 @@ void main() {
           isFalse,
           reason: 'a relay was connected, so the attempt counts (#8628)',
         );
-        verify(() => mockNostrClient.publishEvent(any())).called(1);
+        expect(sent, hasLength(1));
       });
 
-      test('reports reachedNoRelay when no relay is connected', () async {
-        when(
-          () => mockNostrClient.publishEvent(any()),
-        ).thenAnswer((_) async => const PublishNoRelays());
+      test('reports reachedNoRelay when a pool publish reaches no relay, '
+          'whatever the connected count reads', () async {
+        // A pool publish reconnects before it sends, so its own outcome says
+        // whether anything left the device; the count is not asked.
+        final sent = answerSelfWrapsWith(unreached);
+        when(() => mockNostrClient.connectedRelayCount).thenReturn(1);
         final rumor = realKeyService.buildRumor(
           recipientPubkey: _recipientPubkey,
-          content: 'no relay connected',
+          content: 'pool reached nothing',
         );
 
         final result = await realKeyService.publishSelfWrap(rumorEvent: rumor);
 
         expect(result.success, isFalse);
         expect(result.reachedNoRelay, isTrue);
-        verify(() => mockNostrClient.publishEvent(any())).called(1);
+        expect(sent, hasLength(1));
       });
 
       test('reports reachedNoRelay for a copy sent to named relays while no '
           'relay is connected', () async {
-        // Named targets bypass publishEvent's PublishNoRelays check, so an
-        // account with its own inbox sees a plain PublishFailed instead.
-        when(
-          () => mockNostrClient.publishEvent(
-            any(),
-            targetRelays: any(named: 'targetRelays'),
-          ),
-        ).thenAnswer((_) async => const PublishFailed());
+        // Named targets skip the pool's connected-relay check, so an outcome
+        // that reached no relay is read against the pool directly (#8516).
+        answerSelfWrapsWith(unreached);
         when(() => mockNostrClient.isRelayAllowed(any())).thenReturn(true);
         when(() => mockNostrClient.connectedRelayCount).thenReturn(0);
         final rumor = realKeyService.buildRumor(
@@ -2981,6 +3138,28 @@ void main() {
 
         expect(result.success, isFalse);
         expect(result.reachedNoRelay, isTrue);
+      });
+
+      test('counts a copy no named relay took while a relay is connected, so '
+          'the retry is charged', () async {
+        // Unlike the case above, our own relays were up: an inbox that cannot
+        // be reached is not an outage on our side, or it is resent forever
+        // (#8516).
+        answerSelfWrapsWith(unreached);
+        when(() => mockNostrClient.isRelayAllowed(any())).thenReturn(true);
+        when(() => mockNostrClient.connectedRelayCount).thenReturn(1);
+        final rumor = realKeyService.buildRumor(
+          recipientPubkey: _recipientPubkey,
+          content: 'own inbox unreachable, pool connected',
+        );
+
+        final result = await realKeyService.publishSelfWrap(
+          rumorEvent: rumor,
+          targetRelays: const ['wss://inbox.example.com'],
+        );
+
+        expect(result.success, isFalse);
+        expect(result.reachedNoRelay, isFalse);
       });
 
       test('reports reachedNoRelay without publishing when the device is '
@@ -3001,6 +3180,7 @@ void main() {
         expect(result.success, isFalse);
         expect(result.reachedNoRelay, isTrue);
         verifyNever(() => mockNostrClient.publishEvent(any()));
+        verifyNoSelfWrapSent();
       });
 
       test('returns failure when the gift-wrap builder returns null', () async {
@@ -3028,6 +3208,7 @@ void main() {
           reason: 'a copy that cannot be built is a failure, not an outage',
         );
         verifyNever(() => mockNostrClient.publishEvent(any()));
+        verifyNoSelfWrapSent();
       });
 
       test(
@@ -3089,6 +3270,7 @@ void main() {
         expect(result.success, isFalse);
         expect(result.error, isNotNull);
         verifyNever(() => mockNostrClient.publishEvent(any()));
+        verifyNoSelfWrapSent();
       });
 
       test(
@@ -3115,8 +3297,335 @@ void main() {
           expect(result.success, isFalse);
           expect(result.error, isNotNull);
           verifyNever(() => mockNostrClient.publishEvent(any()));
+          verifyNoSelfWrapSent();
         },
       );
+    });
+
+    group('own copy needs a relay OK (#11524)', () {
+      late NIP17MessageService ownCopyService;
+      final sender = getPublicKey(_testPrivateKey);
+      const relay = 'wss://relay.example.com';
+      const otherRelay = 'wss://other.example.com';
+
+      setUp(() {
+        ownCopyService = NIP17MessageService(
+          signer: LocalNostrSigner(_testPrivateKey),
+          senderPublicKey: sender,
+          nostrService: mockNostrClient,
+        );
+        // Every frame reaches a socket here, so a socket write alone can never
+        // be what makes an own copy count as published.
+        when(
+          () => mockNostrClient.publishEvent(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer(
+          (inv) async =>
+              PublishSuccess(event: inv.positionalArguments[0] as Event),
+        );
+        when(() => mockNostrClient.connectedRelayCount).thenReturn(1);
+      });
+
+      bool isOwnCopy(Event event) => event.tags.any(
+        (tag) => tag.length >= 2 && tag[0] == 'p' && tag[1] == sender,
+      );
+
+      PublishOutcome accepted(Event event) => PublishOutcome(
+        eventId: event.id,
+        acceptedBy: const [relay],
+        rejectedBy: const {},
+        noResponseFrom: const [],
+      );
+      PublishOutcome refused(Event event) => PublishOutcome(
+        eventId: event.id,
+        acceptedBy: const [],
+        rejectedBy: const {relay: 'blocked: injected'},
+        noResponseFrom: const [],
+      );
+      PublishOutcome unanswered(Event event) => PublishOutcome(
+        eventId: event.id,
+        acceptedBy: const [],
+        rejectedBy: const {},
+        noResponseFrom: const [relay],
+      );
+
+      /// Answers the own copy with [ownCopy] and anything else (the recipient
+      /// wrap) with an `OK true`; returns the own copies it was asked to send.
+      List<Event> relayAnswers(PublishOutcome Function(Event) ownCopy) {
+        final ownCopies = <Event>[];
+        when(
+          () => mockNostrClient.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((inv) async {
+          final event = inv.positionalArguments[0] as Event;
+          if (!isOwnCopy(event)) return accepted(event);
+          ownCopies.add(event);
+          return ownCopy(event);
+        });
+        return ownCopies;
+      }
+
+      group('publishSelfWrap', () {
+        test('does not count a copy the relay refuses as published', () async {
+          final ownCopies = relayAnswers(refused);
+          final rumor = ownCopyService.buildRumor(
+            recipientPubkey: _recipientPubkey,
+            content: 'refused own copy',
+          );
+
+          final result = await ownCopyService.publishSelfWrap(
+            rumorEvent: rumor,
+          );
+
+          expect(ownCopies, hasLength(1), reason: 'the copy was sent once');
+          expect(result.success, isFalse);
+          expect(
+            result.reachedNoRelay,
+            isFalse,
+            reason: 'a relay answered, so the attempt counts',
+          );
+          expect(
+            result.unconfirmedSelfWrap,
+            isNull,
+            reason: 'the relay refused it for good: nothing to send again',
+          );
+        });
+
+        test(
+          'keeps a copy no relay answered, for the retry to send again',
+          () async {
+            final ownCopies = relayAnswers(unanswered);
+            final rumor = ownCopyService.buildRumor(
+              recipientPubkey: _recipientPubkey,
+              content: 'unanswered own copy',
+            );
+
+            final result = await ownCopyService.publishSelfWrap(
+              rumorEvent: rumor,
+            );
+
+            expect(result.success, isFalse);
+            expect(result.unconfirmedSelfWrap?.id, ownCopies.single.id);
+          },
+        );
+
+        test('counts a copy a relay accepts as published', () async {
+          final ownCopies = relayAnswers(accepted);
+          final rumor = ownCopyService.buildRumor(
+            recipientPubkey: _recipientPubkey,
+            content: 'accepted own copy',
+          );
+
+          final result = await ownCopyService.publishSelfWrap(
+            rumorEvent: rumor,
+          );
+
+          expect(result.success, isTrue);
+          expect(result.messageEventId, ownCopies.single.id);
+          expect(result.unconfirmedSelfWrap, isNull);
+        });
+
+        test('counts a copy one relay accepts as published while another '
+            'refuses it', () async {
+          final ownCopies = relayAnswers(
+            (event) => PublishOutcome(
+              eventId: event.id,
+              acceptedBy: const [relay],
+              rejectedBy: const {otherRelay: 'blocked: not here'},
+              noResponseFrom: const [],
+            ),
+          );
+          final rumor = ownCopyService.buildRumor(
+            recipientPubkey: _recipientPubkey,
+            content: 'one yes, one no',
+          );
+
+          final result = await ownCopyService.publishSelfWrap(
+            rumorEvent: rumor,
+          );
+
+          expect(result.success, isTrue);
+          expect(result.messageEventId, ownCopies.single.id);
+        });
+
+        for (final reason in const [
+          'rate-limited: slow down',
+          'error: try again later',
+          'auth-required: sign in first',
+        ]) {
+          test('keeps a copy every relay refused with "$reason", which a '
+              'retry can get past', () async {
+            final ownCopies = relayAnswers(
+              (event) => PublishOutcome(
+                eventId: event.id,
+                acceptedBy: const [],
+                rejectedBy: {relay: reason},
+                noResponseFrom: const [],
+              ),
+            );
+            final rumor = ownCopyService.buildRumor(
+              recipientPubkey: _recipientPubkey,
+              content: 'own copy refused for now',
+            );
+
+            final result = await ownCopyService.publishSelfWrap(
+              rumorEvent: rumor,
+            );
+
+            expect(result.success, isFalse);
+            expect(result.reachedNoRelay, isFalse);
+            expect(result.unconfirmedSelfWrap?.id, ownCopies.single.id);
+          });
+        }
+
+        test('keeps no copy one relay refused for good while another stayed '
+            'silent', () async {
+          final ownCopies = relayAnswers(
+            (event) => PublishOutcome(
+              eventId: event.id,
+              acceptedBy: const [],
+              rejectedBy: const {relay: 'blocked: not here'},
+              noResponseFrom: const [otherRelay],
+            ),
+          );
+          final rumor = ownCopyService.buildRumor(
+            recipientPubkey: _recipientPubkey,
+            content: 'one no, one silent',
+          );
+
+          final result = await ownCopyService.publishSelfWrap(
+            rumorEvent: rumor,
+          );
+
+          expect(ownCopies, hasLength(1));
+          expect(result.success, isFalse);
+          expect(
+            result.unconfirmedSelfWrap,
+            isNull,
+            reason: 'the relay that refused it would refuse it again',
+          );
+        });
+
+        test('keeps a copy that reached no relay, for the next attempt to '
+            'send', () async {
+          final ownCopies = relayAnswers(
+            (event) => PublishOutcome(
+              eventId: event.id,
+              acceptedBy: const [],
+              rejectedBy: const {},
+              noResponseFrom: const [],
+            ),
+          );
+          final rumor = ownCopyService.buildRumor(
+            recipientPubkey: _recipientPubkey,
+            content: 'own copy reached nothing',
+          );
+
+          final result = await ownCopyService.publishSelfWrap(
+            rumorEvent: rumor,
+          );
+
+          expect(result.reachedNoRelay, isTrue);
+          expect(result.unconfirmedSelfWrap?.id, ownCopies.single.id);
+        });
+
+        test('keeps the copy it was sending when the publish throws', () async {
+          final sent = <Event>[];
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).thenAnswer((inv) async {
+            sent.add(inv.positionalArguments[0] as Event);
+            throw StateError('client disposed');
+          });
+          final rumor = ownCopyService.buildRumor(
+            recipientPubkey: _recipientPubkey,
+            content: 'publish threw',
+          );
+
+          final result = await ownCopyService.publishSelfWrap(
+            rumorEvent: rumor,
+          );
+
+          expect(result.success, isFalse);
+          expect(result.unconfirmedSelfWrap?.id, sent.single.id);
+        });
+
+        test('keeps the copy it was given when the attempt throws before '
+            'sending it', () async {
+          final signer = _MockNostrSigner();
+          when(signer.getPublicKey).thenThrow(StateError('signer gone'));
+          final ownCopies = relayAnswers(accepted);
+          final kept = Event(sender, EventKind.giftWrap, [
+            ['p', sender],
+          ], 'kept copy');
+          final rumor = ownCopyService.buildRumor(
+            recipientPubkey: _recipientPubkey,
+            content: 'signer gone before the send',
+          );
+
+          final result = await NIP17MessageService(
+            signer: signer,
+            senderPublicKey: sender,
+            nostrService: mockNostrClient,
+          ).publishSelfWrap(rumorEvent: rumor, prebuiltSelfWrap: kept);
+
+          expect(ownCopies, isEmpty, reason: 'nothing was sent');
+          expect(result.success, isFalse);
+          expect(result.unconfirmedSelfWrap, same(kept));
+        });
+      });
+
+      group('sendRumor', () {
+        test('reports the own copy unpublished when only the recipient wrap '
+            'is accepted', () async {
+          final ownCopies = relayAnswers(refused);
+          final rumor = ownCopyService.buildRumor(
+            recipientPubkey: _recipientPubkey,
+            content: 'recipient yes, own copy no',
+          );
+
+          final result = await ownCopyService.sendRumor(
+            rumorEvent: rumor,
+            recipientPubkey: _recipientPubkey,
+            awaitRecipientOk: true,
+          );
+
+          expect(ownCopies, hasLength(1));
+          expect(result.success, isTrue, reason: 'the recipient has it');
+          expect(result.selfWrapPublished, isFalse);
+          expect(result.unconfirmedSelfWrap, isNull);
+        });
+
+        test('hands back an own copy no relay answered', () async {
+          final ownCopies = relayAnswers(unanswered);
+          final rumor = ownCopyService.buildRumor(
+            recipientPubkey: _recipientPubkey,
+            content: 'recipient yes, own copy unanswered',
+          );
+
+          final result = await ownCopyService.sendRumor(
+            rumorEvent: rumor,
+            recipientPubkey: _recipientPubkey,
+            awaitRecipientOk: true,
+          );
+
+          expect(result.success, isTrue);
+          expect(result.selfWrapPublished, isFalse);
+          expect(result.unconfirmedSelfWrap?.id, ownCopies.single.id);
+        });
+      });
     });
 
     group('gift-wrap build offload (#5391)', () {
@@ -3126,9 +3635,25 @@ void main() {
       setUp(() {
         localPrivateKey = generatePrivateKey();
         localPubkey = getPublicKey(localPrivateKey);
+        // The recipient wrap is frame-accepted; the own copy waits for an OK.
         when(() => mockNostrClient.publishEvent(any())).thenAnswer(
           (inv) async =>
               PublishSuccess(event: inv.positionalArguments[0] as Event),
+        );
+        when(
+          () => mockNostrClient.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer(
+          (inv) async => PublishOutcome(
+            eventId: (inv.positionalArguments[0] as Event).id,
+            acceptedBy: const ['wss://relay.example.com'],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          ),
         );
       });
 
@@ -3340,6 +3865,14 @@ void main() {
           expect(result.success, isFalse);
           expect(mainBuilderCalls, equals(0));
           verifyNever(() => mockNostrClient.publishEvent(any()));
+          verifyNever(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          );
         },
       );
 
@@ -3483,9 +4016,25 @@ void main() {
       setUp(() {
         localPrivateKey = generatePrivateKey();
         localPubkey = getPublicKey(localPrivateKey);
+        // The recipient wrap is frame-accepted; the own copy waits for an OK.
         when(() => mockNostrClient.publishEvent(any())).thenAnswer(
           (inv) async =>
               PublishSuccess(event: inv.positionalArguments[0] as Event),
+        );
+        when(
+          () => mockNostrClient.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer(
+          (inv) async => PublishOutcome(
+            eventId: (inv.positionalArguments[0] as Event).id,
+            acceptedBy: const ['wss://relay.example.com'],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          ),
         );
       });
 
@@ -3593,8 +4142,17 @@ void main() {
           expect(signer.nip44EncryptCalls, isZero);
           expect(signer.signEventCalls, isZero);
           expect(mainBuilderCalls, isZero);
-          // Both wraps published from the one call: recipient, then self.
-          verify(() => mockNostrClient.publishEvent(any())).called(2);
+          // Both wraps published from the one call: the recipient's
+          // frame-accepted, the self copy once a relay answers OK (#11524).
+          verify(() => mockNostrClient.publishEvent(any())).called(1);
+          verify(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).called(1);
         },
       );
 

@@ -85,12 +85,25 @@ const _keycastPolicyDenialMarker = 'Operation denied by policy';
 
 /// What one attempt to publish the sender's own copy came to.
 enum _SelfWrapPublish {
+  /// A relay answered `OK true`.
   published,
 
   /// No relay was connected, so nothing left the device.
   reachedNoRelay,
+
+  /// No relay accepted it: one refused it, none answered in time, the copy
+  /// could not be built, or the attempt threw.
   failed,
 }
+
+/// One own-copy attempt: its outcome, the published copy's id, and the copy
+/// no relay accepted, which the retry sends again unless a relay refused it
+/// for good (#11524).
+typedef _OwnCopyAttempt = ({
+  _SelfWrapPublish status,
+  String? eventId,
+  Event? unconfirmed,
+});
 
 /// Separates transport retry from signer work that may prompt for approval.
 enum SelfApplicationMarkerResult {
@@ -830,10 +843,10 @@ class NIP17MessageService {
     'auth-required',
   };
 
-  /// Hard bound on the self-wrap publish. `publishEvent` is frame-accept
-  /// with no timeout of its own, so a stalled socket would otherwise hang
-  /// the send's tail past the caller's outer cap and misclassify a
-  /// recipient-confirmed send as retryable-pending.
+  /// How long the own copy waits for a relay's `OK`, reconnect included.
+  /// Bounded so a stalled socket cannot hang the send's tail past the
+  /// caller's outer cap and misclassify a recipient-confirmed send as
+  /// retryable-pending.
   static const Duration _selfWrapPublishTimeout = DmSendBudget.selfWrapPublish;
 
   /// Wrap and publish a pre-built [rumorEvent] to the recipient and to
@@ -1223,20 +1236,22 @@ class NIP17MessageService {
         // `received` row with no retry metadata). The self-wrap is p-tagged
         // to the sender only, so publishing it on a soft-unconfirmed send
         // never double-delivers to the counterparty.
-        // Short-circuit `&&`: when the gate is false the self-wrap publish is
-        // never awaited, so it is skipped entirely on rejected / reachedNoRelay.
-        final selfWrapPublished =
+        // When the gate is false the self-wrap publish is never started, so it
+        // is skipped entirely on rejected / reachedNoRelay.
+        final ownCopy =
             (recipientAccepted ||
-                (softUnconfirmed && selfWrapOnSoftUnconfirmed)) &&
-            await _publishSelfWrapUnlessDeferred(
-              canContinue: ownCopyCurrent,
-              nostr: nostr,
-              rumorEvent: rumorEvent,
-              wrapBuildTimeout: selfWrapBound,
-              prebuiltSelfWrap: prebuiltSelfWrap,
-              targetRelays: selfWrapTargetRelays,
-              onSelfWrapDue: onSelfWrapDue,
-            );
+                (softUnconfirmed && selfWrapOnSoftUnconfirmed))
+            ? await _publishSelfWrapUnlessDeferred(
+                canContinue: ownCopyCurrent,
+                nostr: nostr,
+                rumorEvent: rumorEvent,
+                wrapBuildTimeout: selfWrapBound,
+                prebuiltSelfWrap: prebuiltSelfWrap,
+                targetRelays: selfWrapTargetRelays,
+                onSelfWrapDue: onSelfWrapDue,
+              )
+            : (published: false, unconfirmed: null);
+        final selfWrapPublished = ownCopy.published;
 
         if (recipientAccepted) {
           Log.info(
@@ -1249,6 +1264,7 @@ class NIP17MessageService {
             messageEventId: giftWrapEvent.id,
             recipientPubkey: recipientPubkey,
             selfWrapPublished: selfWrapPublished,
+            unconfirmedSelfWrap: ownCopy.unconfirmed,
           );
         }
 
@@ -1332,7 +1348,7 @@ class NIP17MessageService {
       // separately. Re-publishing the recipient wrap would
       // double-deliver, so the recovery path uses [publishSelfWrap]
       // to retry only the missing self-wrap.
-      final selfWrapPublished = await _publishSelfWrapUnlessDeferred(
+      final ownCopy = await _publishSelfWrapUnlessDeferred(
         canContinue: ownCopyCurrent,
         nostr: nostr,
         rumorEvent: rumorEvent,
@@ -1344,14 +1360,15 @@ class NIP17MessageService {
 
       Log.info(
         'Successfully published NIP-17 message '
-        '(selfWrapPublished=$selfWrapPublished)',
+        '(selfWrapPublished=${ownCopy.published})',
         category: LogCategory.system,
       );
       return NIP17SendResult.success(
         rumorEventId: rumorEvent.id,
         messageEventId: giftWrapEvent.id,
         recipientPubkey: recipientPubkey,
-        selfWrapPublished: selfWrapPublished,
+        selfWrapPublished: ownCopy.published,
+        unconfirmedSelfWrap: ownCopy.unconfirmed,
       );
     } on Object catch (e, stackTrace) {
       Log.error(
@@ -1457,9 +1474,15 @@ class NIP17MessageService {
   /// publish (the `messageEventId` slot carries the published self-wrap
   /// gift-wrap event id) or
   /// [NIP17SendResult.failure] when the self-wrap could not be built
-  /// or did not reach a relay. The failure carries `reachedNoRelay` when
+  /// or no relay accepted it. The failure carries `reachedNoRelay` when
   /// nothing left the device — offline, or no relay connected — so a retry
-  /// caller can leave it uncharged, as it does a full send (#8516).
+  /// caller can leave it uncharged, as it does a full send (#8516). Its
+  /// `unconfirmedSelfWrap` is the copy no relay accepted, also one that reached
+  /// no relay or whose attempt threw, for the caller to keep so the next
+  /// attempt sends that same event (#11524): a relay that took it without
+  /// answering may hold it. It is `null` when a relay refused the copy for
+  /// good, which would refuse it again, when no copy could be built, and when
+  /// the device is offline, which sends nothing.
   @useResult
   Future<NIP17SendResult> publishSelfWrap({
     required Event rumorEvent,
@@ -1513,12 +1536,14 @@ class NIP17MessageService {
           messageEventId: published.eventId ?? rumorEvent.id,
           recipientPubkey: _senderPublicKey,
         ),
-        _SelfWrapPublish.reachedNoRelay => const NIP17SendResult.failure(
+        _SelfWrapPublish.reachedNoRelay => NIP17SendResult.failure(
           'Self-wrap not sent: no relay connected',
           reachedNoRelay: true,
+          unconfirmedSelfWrap: published.unconfirmed,
         ),
-        _SelfWrapPublish.failed => const NIP17SendResult.failure(
-          'Self-wrap publish failed',
+        _SelfWrapPublish.failed => NIP17SendResult.failure(
+          'Self-wrap not accepted by any relay',
+          unconfirmedSelfWrap: published.unconfirmed,
         ),
       };
     } on Object catch (e, stackTrace) {
@@ -1529,7 +1554,11 @@ class NIP17MessageService {
         error: e,
         stackTrace: stackTrace,
       );
-      return NIP17SendResult.failure('Failed to publish self-wrap: $e');
+      // No relay refused the copy it was given, so it stays the one to send.
+      return NIP17SendResult.failure(
+        'Failed to publish self-wrap: $e',
+        unconfirmedSelfWrap: _ownCopyOrNull(prebuiltSelfWrap),
+      );
     }
   }
 
@@ -1597,8 +1626,9 @@ class NIP17MessageService {
   }
 
   /// [_publishSelfWrap], or, when [onSelfWrapDue] is set, hand the copy to
-  /// the caller and return `false`; see [sendRumor].
-  Future<bool> _publishSelfWrapUnlessDeferred({
+  /// the caller and report it unpublished; see [sendRumor].
+  Future<({bool published, Event? unconfirmed})>
+  _publishSelfWrapUnlessDeferred({
     required Nostr nostr,
     required Event rumorEvent,
     required Duration? wrapBuildTimeout,
@@ -1613,7 +1643,7 @@ class NIP17MessageService {
         'Self-wrap for rumor ${rumorEvent.id} handed to the caller',
         category: LogCategory.system,
       );
-      return false;
+      return (published: false, unconfirmed: null);
     }
     final published = await _publishSelfWrap(
       canContinue: canContinue,
@@ -1623,12 +1653,20 @@ class NIP17MessageService {
       prebuiltSelfWrap: prebuiltSelfWrap,
       targetRelays: targetRelays,
     );
-    return published.status == _SelfWrapPublish.published;
+    return (
+      published: published.status == _SelfWrapPublish.published,
+      unconfirmed: published.unconfirmed,
+    );
   }
 
   /// Build and publish the sender self-addressed gift wrap for
-  /// [rumorEvent], and say whether it reached a relay, found none connected,
-  /// or failed.
+  /// [rumorEvent], and say whether a relay accepted it, none was connected,
+  /// or it failed. Only a relay's `OK true` counts: a socket that takes the
+  /// frame says nothing about whether any relay stored it (#11524).
+  ///
+  /// A copy no relay accepted comes back for the next attempt to send again,
+  /// also when it reached no relay or the attempt threw. Only a relay that
+  /// refused it for good drops it, since that relay would refuse it again.
   ///
   /// When [prebuiltSelfWrap] is non-null (supplied by [_buildBothWraps] on a
   /// batch path, directly or through [publishSelfWrap]), the build step is
@@ -1639,7 +1677,7 @@ class NIP17MessageService {
   /// recipient has already received the message and an exception must
   /// not crash the result) and the recovery path (where an exception
   /// is just another failure mode the caller surfaces).
-  Future<({_SelfWrapPublish status, String? eventId})> _publishSelfWrap({
+  Future<_OwnCopyAttempt> _publishSelfWrap({
     required Nostr nostr,
     required Event rumorEvent,
     required Duration? wrapBuildTimeout,
@@ -1647,6 +1685,8 @@ class NIP17MessageService {
     Event? prebuiltSelfWrap,
     List<String>? targetRelays,
   }) async {
+    // Outside the try, so a throw still hands back the copy it was sending.
+    var selfWrapEvent = prebuiltSelfWrap;
     try {
       // Bounded: letting these 2 remote round trips run unbounded is what
       // pushed a delivered send past the caller's backstop and got it
@@ -1667,10 +1707,7 @@ class NIP17MessageService {
       // row: recoverSelfWrap needs one, so for them the "durable row survives
       // and recovery finishes it" contract above does not hold and any bound
       // loses the cross-device copy outright.
-      final Event? selfWrapEvent;
-      if (prebuiltSelfWrap != null) {
-        selfWrapEvent = prebuiltSelfWrap;
-      } else {
+      if (selfWrapEvent == null) {
         final build = _buildWrap(
           canContinue: canContinue,
           nostr: nostr,
@@ -1682,7 +1719,11 @@ class NIP17MessageService {
             : await build.timeout(wrapBuildTimeout, onTimeout: () => null);
       }
       if (canContinue?.call() == false) {
-        return (status: _SelfWrapPublish.failed, eventId: null);
+        return (
+          status: _SelfWrapPublish.failed,
+          eventId: null,
+          unconfirmed: null,
+        );
       }
       if (selfWrapEvent == null) {
         Log.warning(
@@ -1690,75 +1731,91 @@ class NIP17MessageService {
           'this message on other devices or after a reinstall.',
           category: LogCategory.system,
         );
-        return (status: _SelfWrapPublish.failed, eventId: null);
+        return (
+          status: _SelfWrapPublish.failed,
+          eventId: null,
+          unconfirmed: null,
+        );
       }
-      // Bounded: publishEvent is frame-accept with no timeout of its own, so
-      // a stalled socket would hang the send's tail past the caller's outer
-      // cap and misclassify a recipient-confirmed send as retryable-pending.
-      // try/on rather than onTimeout: the future's reified type can be a
-      // PublishResult subtype, which an onTimeout closure cannot satisfy.
       // Naming relays here is what carries the self-copy to the sender's own
       // kind-10050 DM inbox; `null` keeps the historic plain-pool publish.
       // #7328.
       final destination = (targetRelays != null && targetRelays.isNotEmpty)
           ? targetRelays
           : null;
-      PublishResult published;
-      try {
-        published = await _nostrService
-            .publishEvent(
-              selfWrapEvent,
-              targetRelays: destination,
-              canPublish: canContinue,
-            )
-            .timeout(_selfWrapPublishTimeout);
-      } on TimeoutException {
-        published = const PublishFailed();
-      }
+      // Only a relay's `OK true` makes the copy count: a socket that took the
+      // frame may belong to a connection that already closed, or to a relay
+      // that refuses it (#11524). The wait is bounded, reconnect included.
+      final outcome = await _nostrService.publishEventAwaitOk(
+        selfWrapEvent,
+        targetRelays: destination,
+        timeout: _selfWrapPublishTimeout,
+        canPublish: canContinue,
+      );
       // Name the destination on both outcomes. Reporting only a bare
       // success/failure is what let a self-copy that never reached the
       // sender's advertised inbox read as delivered (#7328), and support
       // cannot tell those apart from the event id alone. It is what was
-      // requested, not what was reached: a success names no relay. The
-      // environment lock drops a relay this build may not use before any
-      // socket opens, and the publish falls back to the pool when it drops
-      // them all, so name what is left (#8446).
+      // requested, not what was reached. The environment lock drops a relay
+      // this build may not use before any socket opens, and the publish falls
+      // back to the pool when it drops them all, so name what is left (#8446).
       final allowed = destination?.where(_nostrService.isRelayAllowed).toList();
       final destinationForLog = allowed == null || allowed.isEmpty
           ? 'default pool'
           : allowed.join(', ');
-      if (published is! PublishSuccess) {
+      if (!outcome.acceptedByAny) {
+        final reachedNoRelay =
+            outcome.rejectedBy.isEmpty && outcome.noResponseFrom.isEmpty;
+        final refusedForGood = outcome.rejectedBy.values.any(
+          (reason) => !_retryableRefusalCategories.contains(
+            relayRefusalCategoryForDiagnostics(reason),
+          ),
+        );
         Log.warning(
-          'Self-wrap publish failed — the sender will not see this '
-          'message on other devices or after a reinstall '
-          '(event=${selfWrapEvent.id}, requested=$destinationForLog, '
-          'reason=${published.failureReason})',
+          'Self-wrap not accepted by any relay — the sender will not see '
+          'this message on other devices or after a reinstall until it is '
+          'sent again (event=${selfWrapEvent.id}, '
+          'requested=$destinationForLog, ${outcome.summary})',
           category: LogCategory.system,
         );
-        // Named relays skip publishEvent's PublishNoRelays check, so the
-        // pool is read directly — the same test sendRumor applies (#8516).
         return (
+          // Named relays skip the pool check, so the pool is read directly —
+          // the same test sendRumor applies (#8516).
           status:
-              published is PublishNoRelays ||
-                  _nostrService.connectedRelayCount == 0
+              reachedNoRelay &&
+                  (destination == null ||
+                      _nostrService.connectedRelayCount == 0)
               ? _SelfWrapPublish.reachedNoRelay
               : _SelfWrapPublish.failed,
           eventId: null,
+          // A relay that took it without answering may hold it, and one that
+          // refused it for now may take it later: send this same event again
+          // rather than a new copy, unless a relay refused it for good.
+          unconfirmed: refusedForGood ? null : selfWrapEvent,
         );
       }
       Log.info(
         'Self-wrap published (event=${selfWrapEvent.id}, '
-        'requested=$destinationForLog)',
+        'requested=$destinationForLog, '
+        'accepted by ${outcome.acceptedBy.join(', ')})',
         category: LogCategory.system,
       );
-      return (status: _SelfWrapPublish.published, eventId: selfWrapEvent.id);
+      return (
+        status: _SelfWrapPublish.published,
+        eventId: selfWrapEvent.id,
+        unconfirmed: null,
+      );
     } on Object catch (e) {
       Log.error(
         'Self-wrap failed (non-fatal): the sender will not see this '
         'message on other devices or after a reinstall: $e',
         category: LogCategory.system,
       );
-      return (status: _SelfWrapPublish.failed, eventId: null);
+      return (
+        status: _SelfWrapPublish.failed,
+        eventId: null,
+        unconfirmed: selfWrapEvent,
+      );
     }
   }
 
