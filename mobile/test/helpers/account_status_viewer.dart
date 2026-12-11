@@ -166,6 +166,7 @@ Future<AccountStatusViewer> openAccountStatusViewer({
   AuthState authState = AuthState.authenticated,
   String? token = 'token',
   List<Override> overrides = const [],
+  Future<void> Function()? clearImageCache,
   Future<void> Function() settle = _drainEventQueue,
 }) async {
   debugDefaultTargetPlatformOverride = platform;
@@ -217,6 +218,11 @@ Future<AccountStatusViewer> openAccountStatusViewer({
           storage: MemoryKeycastStorage(),
           httpClient: MockClient(keycast),
         ),
+      ),
+      // The provider graph still runs revocation; disk I/O belongs to the
+      // cache tests, not the process-global cache shared by the CI bundle.
+      openVineImageCacheClearProvider.overrideWithValue(
+        clearImageCache ?? () async {},
       ),
       ...overrides,
     ],

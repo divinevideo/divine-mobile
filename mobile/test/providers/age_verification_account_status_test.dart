@@ -233,10 +233,16 @@ void main() {
 
       test('clears media before any filters are in use', () async {
         final answer = Completer<http.Response>();
+        final cacheCleared = Completer<void>();
+        var clearRequested = false;
         final viewer = await openAccountStatusViewer(
           platform: platform,
           keycast: (_) => answer.future,
           preferences: {'protected_minor_sticky_$_pubkey': false},
+          clearImageCache: () {
+            clearRequested = true;
+            return cacheCleared.future;
+          },
         );
         await viewer.loadAccountSettings();
         expect(viewer.age.isAdultContentVerified, isTrue);
@@ -245,6 +251,14 @@ void main() {
         await viewer.settle();
 
         expect(viewer.container.exists(contentFilterServiceProvider), isFalse);
+        expect(clearRequested, isTrue);
+        expect(
+          viewer.container.read(adultMediaAccessRevocationVersionProvider),
+          0,
+        );
+
+        cacheCleared.complete();
+        await viewer.settle();
         expect(
           viewer.container.read(adultMediaAccessRevocationVersionProvider),
           greaterThan(0),

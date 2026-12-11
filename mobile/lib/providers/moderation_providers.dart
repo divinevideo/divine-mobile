@@ -151,9 +151,14 @@ class AdultContentVerificationVersion extends Notifier<int> {
   void increment() => state++;
 }
 
+/// Clears cached images for both access revocation and account cleanup.
+final openVineImageCacheClearProvider = Provider<Future<void> Function()>(
+  (ref) => clearOpenVineImageCache,
+);
+
 Future<void> _clearAdultMediaAccessCaches(Ref ref) async {
   try {
-    await clearOpenVineImageCache();
+    await ref.read(openVineImageCacheClearProvider)();
   } finally {
     if (ref.mounted) {
       ref.read(adultMediaAccessRevocationVersionProvider.notifier).increment();
