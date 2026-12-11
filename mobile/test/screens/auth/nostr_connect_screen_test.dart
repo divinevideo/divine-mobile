@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/screens/auth/nostr_connect_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
@@ -22,6 +25,16 @@ import '../../helpers/test_provider_overrides.dart';
 class _MockAuthService extends Mock implements AuthService {}
 
 class _MockNostrConnectSession extends Mock implements NostrConnectSession {}
+
+class _RecordingAnalyticsSink extends NoOpAnalyticsEventSink {
+  final events = <Map<String, Object>>[];
+
+  @override
+  Future<void> logEvent({
+    required String name,
+    required Map<String, Object> parameters,
+  }) async => events.add({'name': name, ...parameters});
+}
 
 /// The [GestureDetector] wrapping the action-bar button labelled [label].
 /// `onTap` is `null` while the session is loading, so this reads the fix that
@@ -56,10 +69,12 @@ void main() {
       ).thenReturn(false);
     });
 
-    Widget createTestWidget() {
+    Widget createTestWidget({AuthAnalyticsTracker? analyticsTracker}) {
       return ProviderScope(
         overrides: [
           ...getStandardTestOverrides(mockAuthService: mockAuthService),
+          if (analyticsTracker != null)
+            authAnalyticsTrackerProvider.overrideWithValue(analyticsTracker),
         ],
         child: MaterialApp.router(
           localizationsDelegates: appLocalizationsDelegates,
@@ -228,6 +243,61 @@ void main() {
 
       expect(find.text(l10n.authAccountCleanupFailed), findsNothing);
       expect(find.text(l10n.authNostrConnectSetupFailed), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('records a pasted bunker URL that fails to connect', (
+      tester,
+    ) async {
+      const connectUrl =
+          'nostrconnect://abc123?relay=wss://relay.example.com&secret=xyz';
+      const bunkerUrl =
+          'bunker://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+          '?relay=wss://relay.example.com';
+      final sink = _RecordingAnalyticsSink();
+      when(() => mockAuthService.nostrConnectUrl).thenReturn(connectUrl);
+      when(
+        () => mockAuthService.nostrConnectState,
+      ).thenReturn(NostrConnectState.listening);
+      when(
+        () => mockAuthService.waitForNostrConnectResponse(),
+      ).thenAnswer((_) => Completer<AuthResult>().future);
+      when(() => mockAuthService.cancelNostrConnect()).thenReturn(null);
+      when(
+        () => mockAuthService.connectWithBunker(bunkerUrl),
+      ).thenAnswer((_) async => AuthResult.failure('stubbed'));
+
+      await tester.pumpWidget(
+        createTestWidget(
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        ),
+      );
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.ensureVisible(find.text(l10n.authAddBunker));
+      await tester.tap(find.text(l10n.authAddBunker));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.enterText(find.byType(TextField), bunkerUrl);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(sink.events, [
+        {
+          'name': 'auth_method_started',
+          'method': 'nostr_bunker',
+          'flow': 'sign_in',
+        },
+        {
+          'name': 'auth_method_completed',
+          'method': 'nostr_bunker',
+          'flow': 'sign_in',
+          'outcome': 'failure',
+          'failure_reason': 'nostr_sign_in_failed',
+        },
+      ]);
       await tester.pumpWidget(const SizedBox());
     });
 

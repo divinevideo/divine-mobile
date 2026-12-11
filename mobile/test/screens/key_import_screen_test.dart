@@ -302,6 +302,54 @@ void main() {
         ]);
       });
 
+      testWidgets('records a bunker URL import as a bunker attempt', (
+        tester,
+      ) async {
+        const bunkerUrl =
+            'bunker://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+            '?relay=wss://relay.example.com';
+        final sink = _RecordingAnalyticsSink();
+        when(
+          () => mockAuthService.connectWithBunker(bunkerUrl),
+        ).thenAnswer((_) async => AuthResult.failure('stubbed'));
+        when(() => mockAuthService.clearError()).thenReturn(null);
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        await tester.pumpWidget(
+          createTestWidget(
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(
+            DivineAuthTextField,
+            l10n.keyImportKeyFieldLabel,
+          ),
+          bunkerUrl,
+        );
+        await tester.tap(find.text(l10n.authImportNostrKey));
+        await tester.pumpAndSettle();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'method': 'nostr_bunker',
+            'flow': 'sign_in',
+          },
+          {
+            'name': 'auth_method_completed',
+            'method': 'nostr_bunker',
+            'flow': 'sign_in',
+            'outcome': 'failure',
+            'failure_reason': 'nostr_sign_in_failed',
+          },
+        ]);
+      });
+
       testWidgets('shows a localized error for an incorrect password', (
         tester,
       ) async {
