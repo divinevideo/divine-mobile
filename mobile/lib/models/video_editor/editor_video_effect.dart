@@ -1508,8 +1508,8 @@ class EditorVideoEffect extends Equatable {
   /// its window lasts from, when it is rendered, in microseconds, so it is
   /// fully revealed or covered, or faded out, right where the window ends.
   /// The handheld sway and the speed lines repeat over it, so they loop
-  /// without a jump; see [loopingEffectWindowUs]. See
-  /// [customVideoEffectRenderParams].
+  /// without a jump, and the film burn burns through over it; see
+  /// [loopingEffectWindowUs]. See [customVideoEffectRenderParams].
   static const durationParam = 'durationUs';
 
   /// The param a flashing custom effect, lightning, a blast or the police
@@ -2537,8 +2537,8 @@ int loopingEffectWindowUs(
 /// It ends where the export stops at the latest, also on a map
 /// [TransitionTimelineMap.throughAllClips], so an effect timed to its window
 /// (an intro or outro covering the picture, a sway, speed lines or a tunnel
-/// repeating over it) moves in the preview as in the export; one that starts
-/// past it runs to where the clips end.
+/// repeating over it, or a film burn burning through it) moves in the preview
+/// as in the export; one that starts past it runs to where the clips end.
 ({Duration output, Duration rendered}) _renderedWindow(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
