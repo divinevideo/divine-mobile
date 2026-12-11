@@ -206,6 +206,55 @@ void main() {
         expect(_ids(cubit.state), ['fresh']);
       });
 
+      test('the completed first page replaces its summary and keeps the '
+          'next page read meanwhile', () async {
+        final first = StreamController<SeriesDiscoveryPage>();
+        answerFirstPage(() => first.stream);
+        answerPage(
+          'c1',
+          () => Stream.value(_page([_series('b')], nextCursor: 'c2')),
+        );
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        final loading = cubit.load();
+        first.add(_page([_series('a'), _series('gone')], nextCursor: 'c1'));
+        await pumpEventQueue();
+        await cubit.loadMore();
+        expect(cubit.state.nextCursor, 'c2');
+
+        first.add(_page([_series('a')], nextCursor: 'c1'));
+        await first.close();
+        await loading;
+
+        expect(cubit.state.pages, hasLength(2));
+        expect(_ids(cubit.state), ['a', 'b']);
+        expect(cubit.state.nextCursor, 'c2');
+      });
+
+      test(
+        'the completed first page leaves a failed next page failed',
+        () async {
+          final first = StreamController<SeriesDiscoveryPage>();
+          answerFirstPage(() => first.stream);
+          answerPage('c1', () => Stream.error(Exception('offline')));
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          final loading = cubit.load();
+          first.add(_page([_series('a')], nextCursor: 'c1'));
+          await pumpEventQueue();
+          await cubit.loadMore();
+          expect(cubit.state.loadMoreFailed, isTrue);
+
+          first.add(_page([_series('a')], nextCursor: 'c1'));
+          await first.close();
+          await loading;
+
+          expect(cubit.state.loadMoreFailed, isTrue);
+        },
+      );
+
       test('a page arriving after close is dropped', () async {
         final pages = StreamController<SeriesDiscoveryPage>();
         answerFirstPage(() => pages.stream);
@@ -336,6 +385,31 @@ void main() {
         await paging;
 
         expect(_ids(cubit.state), ['fresh']);
+      });
+
+      test('the completed page keeps the page read after it', () async {
+        final second = StreamController<SeriesDiscoveryPage>();
+        answerFirstPage(
+          () => Stream.value(_page([_series('a')], nextCursor: 'c1')),
+        );
+        answerPage('c1', () => second.stream);
+        answerPage('c2', () => Stream.value(_page([_series('c')])));
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        final paging = cubit.loadMore();
+        second.add(_page([_series('b'), _series('gone')], nextCursor: 'c2'));
+        await pumpEventQueue();
+        await cubit.loadMore();
+        expect(_ids(cubit.state), ['a', 'b', 'gone', 'c']);
+
+        second.add(_page([_series('b')], nextCursor: 'c2'));
+        await second.close();
+        await paging;
+
+        expect(_ids(cubit.state), ['a', 'b', 'c']);
+        expect(cubit.state.hasMore, isFalse);
       });
     });
 

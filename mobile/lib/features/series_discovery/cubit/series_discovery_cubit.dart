@@ -49,10 +49,12 @@ class SeriesDiscoveryCubit extends Cubit<SeriesDiscoveryState>
     try {
       await for (final page in _curatedListRepository.discoverSeries()) {
         if (isClosed || generation != _generation) return;
-        final pages = arrived
-            ? [page.series, ...state.pages.skip(1)]
-            : [page.series];
+        if (arrived) {
+          _emitCompleted(page, index: 0);
+          continue;
+        }
         arrived = true;
+        final pages = [page.series];
         emit(
           state.copyWith(
             status: SeriesDiscoveryStatus.success,
@@ -88,11 +90,17 @@ class SeriesDiscoveryCubit extends Cubit<SeriesDiscoveryState>
     final generation = _generation;
     final index = state.pages.length;
     emit(state.copyWith(isLoadingMore: true));
+    var arrived = false;
     try {
       await for (final page in _curatedListRepository.discoverSeries(
         cursor: cursor,
       )) {
         if (isClosed || generation != _generation) return;
+        if (arrived) {
+          _emitCompleted(page, index: index);
+          continue;
+        }
+        arrived = true;
         final pages = [...state.pages.take(index), page.series];
         emit(
           state.copyWith(
@@ -120,6 +128,18 @@ class SeriesDiscoveryCubit extends Cubit<SeriesDiscoveryState>
   /// they come back from watching.
   void refreshProgress() {
     emitIfOpen(state.copyWith(watchedVideoIds: _watchedIn(state.pages)));
+  }
+
+  /// Puts [page], completed from relays, in place of its summary at
+  /// [index]. The summary already set the cursor and the next-page flags,
+  /// which pages read since then may have moved on.
+  void _emitCompleted(SeriesDiscoveryPage page, {required int index}) {
+    final pages = [
+      ...state.pages.take(index),
+      page.series,
+      ...state.pages.skip(index + 1),
+    ];
+    emit(state.copyWith(pages: pages, watchedVideoIds: _watchedIn(pages)));
   }
 
   Set<String> _watchedIn(List<List<DiscoveredSeries>> pages) => {
