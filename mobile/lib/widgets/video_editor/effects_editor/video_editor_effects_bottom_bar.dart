@@ -1143,6 +1143,13 @@ ShaderTile? shaderTileOf(
       ..._turnOf(_degreesOf(type, EffectSettingKeys.angle)),
     ],
   ),
+  frostedGlassVideoEffectId => (
+    asset: 'shaders/frosted_glass.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.frost]),
+    ],
+  ),
   tunnelVideoEffectId => (
     asset: 'shaders/tunnel.frag',
     values: const [1.0, 0.0, 1.0, 0.0],
@@ -1828,6 +1835,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     swirlVideoEffectId => context.l10n.videoEditorEffectSwirl,
     rippleVideoEffectId => context.l10n.videoEditorEffectRipple,
     flutedGlassVideoEffectId => context.l10n.videoEditorEffectFlutedGlass,
+    frostedGlassVideoEffectId => context.l10n.videoEditorEffectFrostedGlass,
     tunnelVideoEffectId => context.l10n.videoEditorEffectTunnel,
     spiralTunnelVideoEffectId => context.l10n.videoEditorEffectSpiralTunnel,
     heatHazeVideoEffectId => context.l10n.videoEditorEffectHeatHaze,

@@ -10319,6 +10319,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Räfflat glas';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Frostat glas';
+
+  @override
   String get videoEditorEffectTunnel => 'Tunnel';
 
   @override

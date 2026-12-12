@@ -10086,6 +10086,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'ባለሸንተረር መስታወት';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'ደብዛዛ መስታወት';
+
+  @override
   String get videoEditorEffectTunnel => 'ዋሻ';
 
   @override

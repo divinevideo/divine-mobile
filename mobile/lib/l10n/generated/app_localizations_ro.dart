@@ -10539,6 +10539,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Sticlă striată';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Sticlă mată';
+
+  @override
   String get videoEditorEffectTunnel => 'Tunel';
 
   @override

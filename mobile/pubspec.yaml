@@ -619,6 +619,7 @@ flutter:
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
     - shaders/focus_peaking.frag
+    - shaders/frosted_glass.frag
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
     - shaders/heartbeat.frag

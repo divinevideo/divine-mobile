@@ -35,6 +35,7 @@ class AppDelegate: FlutterAppDelegate {
     SwirlVideoEffect.register()
     RippleVideoEffect.register()
     FlutedGlassVideoEffect.register()
+    FrostedGlassVideoEffect.register()
     TunnelVideoEffect.register()
     HeatHazeVideoEffect.register()
     ShatteredGlassVideoEffect.register()

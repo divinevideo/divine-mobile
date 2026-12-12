@@ -100,6 +100,10 @@ abstract final class EffectSettingKeys {
   /// How much grain an effect adds, as a share of the default.
   static const grain = 'grain';
 
+  /// How far the frosted glass scatters the picture, as a share of the
+  /// default.
+  static const frost = 'frost';
+
   /// How many copies the pop art lines up along each side.
   static const grid = 'grid';
 
@@ -181,6 +185,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       swirlVideoEffectId => _swirlSettings,
       rippleVideoEffectId => _rippleSettings,
       flutedGlassVideoEffectId => _flutedGlassSettings,
+      frostedGlassVideoEffectId => _frostedGlassSettings,
       tunnelVideoEffectId || spiralTunnelVideoEffectId => _tunnelSettings,
       heatHazeVideoEffectId => _heatHazeSettings,
       shatteredGlassVideoEffectId => _shatteredGlassSettings,
@@ -807,6 +812,19 @@ const _flutedGlassSettings = <EffectSetting>[
     max: 180,
     divisions: 36,
     unit: EffectSliderUnit.degrees,
+  ),
+];
+
+/// How far the frosted glass scatters the picture, from a light frost to a
+/// pane three times as rough as the default.
+const _frostedGlassSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.frost,
+    label: EffectSettingLabel.frost,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.3,
+    max: 3,
   ),
 ];
 

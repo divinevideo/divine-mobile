@@ -10473,6 +10473,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Verre cannelé';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Verre dépoli';
+
+  @override
   String get videoEditorEffectTunnel => 'Tunnel';
 
   @override

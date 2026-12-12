@@ -9832,6 +9832,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'モールガラス';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'すりガラス';
+
+  @override
   String get videoEditorEffectTunnel => 'トンネル';
 
   @override

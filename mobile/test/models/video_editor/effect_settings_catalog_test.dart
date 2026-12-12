@@ -115,6 +115,18 @@ void main() {
       });
     });
 
+    test('frosts the frosted glass from 0.3 to 3 times the default, the range '
+        'the native renderers clamp it to', () {
+      final frost =
+          effectSettingsOf(EditorEffectType.frostedGlass).single
+              as EffectSliderSetting;
+
+      expect(frost.key, 'frost');
+      expect(frost.defaultValue, 1);
+      expect(frost.min, 0.3);
+      expect(frost.max, 3);
+    });
+
     test('starts the handheld sway at its default roll and speed, and the '
         'speed lines white, from the middle, at their default look', () {
       expect(effectSettingValuesOf(EditorEffectType.handheldSway, const {}), {
