@@ -1620,6 +1620,55 @@ void main() {
         );
         expect(await repository.watchConversations().first, isEmpty);
       });
+
+      test('a delivered handoff keeps an own copy no relay answered, and its '
+          'retry sends that copy again (#11524)', () async {
+        followed = [(pubkey: _peer, mutual: false)];
+        final ownCopies = <Event>[];
+        var ownCopyAnswered = false;
+        when(
+          () => client.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            diagnosticTag: any(named: 'diagnosticTag'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((invocation) async {
+          final event = invocation.positionalArguments.first as Event;
+          final ownCopy = _addressedTo(event, _owner);
+          if (ownCopy) ownCopies.add(event);
+          final answered = !ownCopy || ownCopyAnswered;
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: answered ? const ['wss://r'] : const [],
+            rejectedBy: const {},
+            noResponseFrom: answered ? const [] : const ['wss://r'],
+          );
+        });
+
+        expect(await handOff(), equals(1));
+
+        final queued = (await db.select(db.outgoingDms).get()).single;
+        final row = (await db.outgoingDmsDao.getById(queued.id))!;
+        expect(row.recipientWrapStatus, OutgoingWrapStatus.sent);
+        expect(row.selfWrapStatus, OutgoingWrapStatus.failed);
+        final kept = ownCopies.single;
+        expect(row.unconfirmedSelfWrapJson, isNotNull);
+        expect(
+          Event.fromJson(
+            jsonDecode(row.unconfirmedSelfWrapJson!) as Map<String, dynamic>,
+          ).id,
+          kept.id,
+        );
+
+        ownCopyAnswered = true;
+        final retried = await repository.recoverSelfWrap(rumorId: row.id);
+
+        expect(retried.success, isTrue);
+        expect(ownCopies.map((copy) => copy.id), [kept.id, kept.id]);
+        expect(await db.select(db.outgoingDms).get(), isEmpty);
+      });
     });
 
     group('delivery tail', () {

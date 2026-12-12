@@ -132,6 +132,17 @@ final _metadata = DmFileMetadata(
   fileHash: '0f1e' * 16,
 );
 
+/// The owner's own copy of a message, which waits for a relay's `OK` like
+/// the recipient's wrap does (#11524).
+final Matcher _ownCopy = predicate<Event>(
+  (event) =>
+      event.kind == EventKind.giftWrap &&
+      event.tags.any(
+        (tag) => tag.length >= 2 && tag[0] == 'p' && tag[1] == _owner,
+      ),
+  "the owner's own copy",
+);
+
 Future<Event> _open(Event wrap, {String? recipientSecret}) async {
   final secret = recipientSecret ?? _peerSecret;
   final seal = Event.fromJson(
@@ -282,9 +293,11 @@ void main() {
       );
     });
     when(
-      () => client.publishEvent(
-        any(),
+      () => client.publishEventAwaitOk(
+        any(that: _ownCopy),
         targetRelays: any(named: 'targetRelays'),
+        timeout: any(named: 'timeout'),
+        diagnosticTag: any(named: 'diagnosticTag'),
         canPublish: any(named: 'canPublish'),
       ),
     ).thenAnswer((invocation) async {
@@ -292,7 +305,12 @@ void main() {
       selfCopies.add(event);
       if (!selfWritten.isCompleted) selfWritten.complete();
       await selfWriteAck?.future;
-      return PublishSuccess(event: event);
+      return PublishOutcome(
+        eventId: event.id,
+        acceptedBy: const ['wss://r'],
+        rejectedBy: const {},
+        noResponseFrom: const [],
+      );
     });
     tickets = _Tickets(
       notifyUrl: Uri.parse('https://relay.example.com/notify'),
@@ -580,12 +598,21 @@ void main() {
       'a same-account stop without a published self-copy keeps the failure',
       () async {
         when(
-          () => client.publishEvent(
-            any(),
+          () => client.publishEventAwaitOk(
+            any(that: _ownCopy),
             targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            diagnosticTag: any(named: 'diagnosticTag'),
             canPublish: any(named: 'canPublish'),
           ),
-        ).thenAnswer((_) async => const PublishFailed());
+        ).thenAnswer(
+          (invocation) async => PublishOutcome(
+            eventId: (invocation.positionalArguments.first as Event).id,
+            acceptedBy: const [],
+            rejectedBy: const {'wss://r': 'blocked: test'},
+            noResponseFrom: const [],
+          ),
+        );
         publishGate = Completer<void>();
         final sending = repository.sendFileMessage(
           recipientPubkey: _peer,

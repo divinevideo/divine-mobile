@@ -137,6 +137,38 @@ void main() {
         expect(row!.unconfirmedRecipientWrapJson, '{"id":"${'b' * 64}"}');
       });
 
+      test('restores the column that keeps an unanswered own copy '
+          '(#11524)', () async {
+        await database.customStatement(
+          'ALTER TABLE outgoing_dms DROP COLUMN unconfirmed_self_wrap_json',
+        );
+        await database.close();
+        database = AppDatabase.test(NativeDatabase(File(tempDbPath)));
+        final id = 'a' * 64;
+
+        await database.outgoingDmsDao.enqueue(
+          OutgoingDm(
+            id: id,
+            conversationId: 'c' * 64,
+            recipientPubkey: testPubkey2,
+            content: 'hello',
+            createdAt: 1700000000,
+            rumorEventJson: '{"id":"$id","kind":14,"content":"hello"}',
+            recipientWrapStatus: OutgoingWrapStatus.sent,
+            selfWrapStatus: OutgoingWrapStatus.failed,
+            queuedAt: DateTime.utc(2026, 11),
+            ownerPubkey: testPubkey,
+          ),
+        );
+        await database.outgoingDmsDao.recordUnconfirmedSelfWrap(
+          id: id,
+          wrapJson: '{"id":"${'b' * 64}"}',
+        );
+
+        final row = await database.outgoingDmsDao.getById(id);
+        expect(row!.unconfirmedSelfWrapJson, '{"id":"${'b' * 64}"}');
+      });
+
       for (final (table, column) in [
         ('outgoing_dms', 'skip_nip04_fallback'),
         ('outgoing_dms', 'is_video_share'),

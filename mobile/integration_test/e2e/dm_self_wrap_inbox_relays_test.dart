@@ -432,4 +432,57 @@ void main() {
       );
     }
   });
+
+  group('#11524 own copy needs a relay OK', () {
+    testWidgets('keeps the row owing a copy the relay refused, and sends it '
+        'once the relay takes it', (tester) async {
+      // Every frame reaches the relay; only the own copy's OK says no, which a
+      // socket write alone can never tell apart from success.
+      var refuseOwnCopy = true;
+      final relay = await FakeRelay.start(
+        okFor: (event) {
+          final tags = event['tags'];
+          final ownCopy =
+              event['kind'] == 1059 &&
+              tags is List &&
+              tags.any(
+                (tag) =>
+                    tag is List &&
+                    tag.length >= 2 &&
+                    tag[0] == 'p' &&
+                    tag[1] == senderPubkey,
+              );
+          return ownCopy && refuseOwnCopy
+              ? const FakeOk.refuse('blocked: injected')
+              : null;
+        },
+      );
+      addTearDown(relay.stop);
+      final stack = await buildStack(relay);
+
+      final sent = await stack.repository.sendMessage(
+        recipientPubkey: recipientPubkey,
+        content: 'own copy refused',
+      );
+
+      expect(sent.success, isTrue, reason: sent.toString());
+      expect(sent.selfWrapPublished, isFalse, reason: sent.toString());
+      expect(
+        giftWrapsTo(relay, senderPubkey),
+        hasLength(1),
+        reason: 'the copy reached the relay, which refused it',
+      );
+      final row = await stack.db.outgoingDmsDao.getById(sent.rumorEventId!);
+      expect(row?.selfWrapStatus, OutgoingWrapStatus.failed);
+
+      refuseOwnCopy = false;
+      final recovered = await stack.repository.recoverSelfWrap(
+        rumorId: sent.rumorEventId!,
+      );
+
+      expect(recovered.success, isTrue, reason: recovered.toString());
+      expect(giftWrapsTo(relay, senderPubkey), hasLength(2));
+      expect(await stack.db.outgoingDmsDao.getById(sent.rumorEventId!), isNull);
+    });
+  });
 }
