@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 
+import 'package:cashu_client/src/codecs/cashu_json.dart';
 import 'package:cashu_client/src/models/dleq_proof.dart';
 import 'package:equatable/equatable.dart';
 import 'package:meta/meta.dart';
@@ -27,6 +28,7 @@ class CashuProof extends Equatable {
   /// format) or a JSON map (as emitted by `@cashu/cashu-ts` `serializeProofs`).
   /// Preserves unrecognized top-level fields in [extraFields].
   factory CashuProof.fromJson(Map<String, dynamic> json) {
+    validateCashuJsonDepth(json);
     final id = json['id'];
     final amount = json['amount'];
     final secret = json['secret'];
@@ -55,7 +57,7 @@ class CashuProof extends Equatable {
     final rawWitness = json['witness'];
     if (rawWitness != null) {
       if (rawWitness is String) {
-        final decoded = jsonDecode(rawWitness);
+        final decoded = decodeCashuJson(rawWitness);
         if (decoded is! Map<String, dynamic>) {
           throw const FormatException(
             'Proof witness string must decode to a JSON object',

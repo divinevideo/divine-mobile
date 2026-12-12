@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cashu_client/src/codecs/cashu_json.dart';
 import 'package:cashu_client/src/codecs/cbor_codec.dart';
 import 'package:cashu_client/src/crypto/hex_utils.dart';
 import 'package:cashu_client/src/crypto/keyset_id.dart';
@@ -320,14 +321,11 @@ CashuToken _decodeCashuV4(
             'cashuB proof witness w must be a JSON string',
           );
         }
-        final dynamic decodedWitness;
+        final Object? decodedWitness;
         try {
-          decodedWitness = jsonDecode(rawWitness);
-        } on FormatException catch (error) {
-          throw CashuTokenCodecException(
-            'cashuB proof witness must be valid JSON',
-            error,
-          );
+          decodedWitness = decodeCashuJson(rawWitness);
+        } on FormatException {
+          throw const CashuTokenCodecException('Invalid cashuB proof witness');
         }
         if (decodedWitness is! Map<String, dynamic>) {
           throw const CashuTokenCodecException(
@@ -399,8 +397,8 @@ CashuToken _decodeCashuV3(
       final CashuProof parsed;
       try {
         parsed = CashuProof.fromJson(rawProof);
-      } on FormatException catch (error) {
-        throw CashuTokenCodecException('Malformed cashuA proof entry', error);
+      } on FormatException {
+        throw const CashuTokenCodecException('Malformed cashuA proof entry');
       }
       final resolvedId = resolveTokenKeysetId(
         parsed.id,
@@ -434,20 +432,20 @@ Map<Object?, Object?> _decodeV4Root(String b64Payload) {
 Map<String, dynamic> _decodeV3Root(String b64Payload) {
   final bytes = _decodeBase64Url(b64Payload);
   try {
-    final decoded = jsonDecode(utf8.decode(bytes));
+    final decoded = decodeCashuJson(utf8.decode(bytes));
     if (decoded is! Map<String, dynamic>) {
       throw const CashuTokenCodecException('cashuA root must be a JSON object');
     }
     return decoded;
-  } on FormatException catch (error) {
-    throw CashuTokenCodecException('Invalid JSON in cashuA token', error);
+  } on FormatException {
+    throw const CashuTokenCodecException('Invalid JSON in cashuA token');
   }
 }
 
 Uint8List _decodeBase64Url(String input) {
   try {
     return Uint8List.fromList(base64Url.decode(base64Url.normalize(input)));
-  } on FormatException catch (error) {
-    throw CashuTokenCodecException('Invalid base64url token encoding', error);
+  } on FormatException {
+    throw const CashuTokenCodecException('Invalid base64url token encoding');
   }
 }

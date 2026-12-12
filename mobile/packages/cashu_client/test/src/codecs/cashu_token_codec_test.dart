@@ -86,6 +86,44 @@ void main() {
     });
   });
 
+  group('JSON token validation', () {
+    test('bounds JSON nesting in v3 extensions and quoted witnesses', () {
+      Object nested = 'value';
+      for (var level = 0; level < 33; level++) {
+        nested = <Object>[nested];
+      }
+      for (final extension in [
+        {'extension': nested},
+        {
+          'witness': jsonEncode({'extension': nested}),
+        },
+      ]) {
+        final payload = jsonEncode({
+          'token': [
+            {
+              'mint': InteropVectors.vector5Mint,
+              'proofs': [
+                {
+                  'id': InteropVectors.vector5KeysetId,
+                  'amount': 8,
+                  'secret': InteropVectors.vector5Proof1Secret,
+                  'C': InteropVectors.vector5Proof1C,
+                  ...extension,
+                },
+              ],
+            },
+          ],
+        });
+        expect(
+          () => decodeCashuToken(
+            'cashuA${base64Url.encode(utf8.encode(payload))}',
+          ),
+          throwsA(isA<CashuTokenCodecException>()),
+        );
+      }
+    });
+  });
+
   group('Vector 7 — cashuB short keyset ID v2 expansion', () {
     test('decodes v2 token with keyset list and re-encodes identically', () {
       final meta = inspectCashuToken(InteropVectors.vector7CashuBV2);
