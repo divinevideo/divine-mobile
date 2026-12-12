@@ -3,15 +3,18 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/creator_highlights/invite_friends_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/share_position_origin.dart';
 import 'package:openvine/utils/share_sheet.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Opened from the daily highlight's "Bring your friends" link.
@@ -85,6 +88,10 @@ class _InviteFriendsViewState extends State<_InviteFriendsView> {
   void _onStatus(BuildContext context, InviteFriendsState state) {
     switch (state.status) {
       case InviteShareStatus.shared:
+        ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(reportQuestActionProvider)(QuestAppAction.inviteLinkShared);
         // Never pop a route that arrived while the sheet was up.
         if (ModalRoute.of(context)?.isCurrent ?? false) _leave();
       case InviteShareStatus.failed:

@@ -8,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/utils/share_list_link.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 
 import '../helpers/test_provider_overrides.dart';
 
@@ -22,10 +24,14 @@ void main() {
     final l10n = lookupAppLocalizations(const Locale('en'));
     late List<Map<Object?, Object?>> shareCalls;
     late bool sheetOpens;
+    late String shareOutcome;
+    late List<QuestAppAction> questActions;
 
     setUp(() {
       shareCalls = <Map<Object?, Object?>>[];
       sheetOpens = true;
+      shareOutcome = 'com.apple.UIKit.activity.CopyToPasteboard';
+      questActions = [];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(_shareChannel, (call) async {
             if (call.method != 'share') return null;
@@ -33,7 +39,7 @@ void main() {
               throw PlatformException(code: 'share_unavailable');
             }
             shareCalls.add(call.arguments as Map<Object?, Object?>);
-            return 'com.apple.UIKit.activity.CopyToPasteboard';
+            return shareOutcome;
           });
     });
 
@@ -46,6 +52,9 @@ void main() {
       final key = GlobalKey();
       await tester.pumpWidget(
         testMaterialApp(
+          additionalOverrides: [
+            reportQuestActionProvider.overrideWithValue(questActions.add),
+          ],
           home: Scaffold(body: SizedBox(key: key, width: 120, height: 48)),
         ),
       );
@@ -76,6 +85,41 @@ void main() {
         equals(l10n.listShareSubject('Skate')),
       );
       expect(find.text(l10n.listShareFailed), findsNothing);
+    });
+
+    group('30 Days of Divine', () {
+      testWidgets('reports a confirmed share as the list quest', (
+        tester,
+      ) async {
+        final context = await pumpHost(tester);
+
+        await shareListLink(context, name: 'Skate', path: '/lists/skate');
+
+        expect(questActions, equals([QuestAppAction.listShared]));
+      });
+
+      testWidgets('reports nothing when the sheet is dismissed', (
+        tester,
+      ) async {
+        shareOutcome = '';
+        final context = await pumpHost(tester);
+
+        await shareListLink(context, name: 'Skate', path: '/lists/skate');
+
+        expect(shareCalls, hasLength(1));
+        expect(questActions, isEmpty);
+      });
+
+      testWidgets('reports nothing when the sheet cannot open', (
+        tester,
+      ) async {
+        sheetOpens = false;
+        final context = await pumpHost(tester);
+
+        await shareListLink(context, name: 'Skate', path: '/lists/skate');
+
+        expect(questActions, isEmpty);
+      });
     });
 
     testWidgets('ignores a share failure after the messenger is disposed', (

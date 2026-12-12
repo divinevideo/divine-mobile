@@ -40,6 +40,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/instagram_story_share_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/user_ranking_providers.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
@@ -62,6 +63,7 @@ import 'package:openvine/widgets/instagram_story_share_sheet.dart';
 import 'package:openvine/widgets/select_list_sheet/select_list_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/actions/share_action_button.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:riverpod/misc.dart' show Override;
 import 'package:user_ranking/user_ranking.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -647,6 +649,79 @@ void main() {
         expect(find.text(l10n.shareSheetSaveVideo), findsOneWidget);
         expect(find.text(l10n.shareSheetCopy), findsOneWidget);
         expect(find.text(l10n.shareSheetShareVia), findsOneWidget);
+      });
+
+      group('Share via and 30 Days of Divine', () {
+        const shareChannel = MethodChannel('dev.fluttercommunity.plus/share');
+        late String shareOutcome;
+        late List<QuestAppAction> questActions;
+
+        setUp(() {
+          shareOutcome = 'com.apple.UIKit.activity.Message';
+          questActions = [];
+          when(() => mockVideoSharingService.generateShareData(any()))
+              .thenReturn(
+                (
+                  shareUrl: 'https://divine.video/video/synthetic',
+                  title: 'Test Video',
+                  thumbnailUrl: null,
+                ),
+              );
+          when(
+            () => mockVideoSharingService.cachedShortUrl(any()),
+          ).thenReturn(null);
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(shareChannel, (call) async {
+                return call.method == 'share' ? shareOutcome : null;
+              });
+        });
+
+        tearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(shareChannel, null);
+        });
+
+        Future<void> shareVia(WidgetTester tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.pumpWidget(
+            testMaterialApp(
+              home: Scaffold(body: ShareActionButton(video: testVideo)),
+              additionalOverrides: [
+                userRankingSignalsLoaderProvider.overrideWithValue(
+                  mockRankingSignalsLoader,
+                ),
+                videoSharingServiceProvider.overrideWith(
+                  (ref) => mockVideoSharingService,
+                ),
+                reportQuestActionProvider.overrideWithValue(questActions.add),
+              ],
+              mockAuthService: createMockAuthService(),
+              mockProfileRepository: mockProfileRepository,
+            ),
+          );
+          await tester.tap(find.byType(GestureDetector));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.shareSheetShareVia));
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('reports a confirmed share outside the app', (
+          tester,
+        ) async {
+          await shareVia(tester);
+
+          expect(questActions, equals([QuestAppAction.videoSharedOutside]));
+        });
+
+        testWidgets('reports nothing when the platform sheet is dismissed', (
+          tester,
+        ) async {
+          shareOutcome = '';
+
+          await shareVia(tester);
+
+          expect(questActions, isEmpty);
+        });
       });
 
       group('Instagram Stories', () {

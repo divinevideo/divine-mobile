@@ -55,6 +55,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/short_link_provider.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
@@ -96,6 +97,7 @@ import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/save_original_progress_sheet.dart';
 import 'package:openvine/widgets/watermark_download_progress_sheet.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:sound_service/sound_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -759,6 +761,16 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                     current.stoppedDeliverySince(previous),
                 listener: _onDeliveryStopped,
               ),
+              BlocListener<ConversationBloc, ConversationState>(
+                // A message accepted into the outgoing queue completes the
+                // 30 Days of Divine message quest, and in a group the group
+                // chat quest. Only the action is reported, never the message.
+                listenWhen: (previous, current) =>
+                    previous.sendStatus != current.sendStatus &&
+                    (current.sendStatus == SendStatus.sent ||
+                        current.sendStatus == SendStatus.sentPartial),
+                listener: _onMessageSent,
+              ),
               BlocListener<
                 ConversationReactionsCubit,
                 ConversationReactionsState
@@ -1066,6 +1078,14 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
       logName: 'ConversationView',
       category: LogCategory.ui,
     );
+  }
+
+  void _onMessageSent(BuildContext context, ConversationState state) {
+    final reportQuestAction = ref.read(reportQuestActionProvider);
+    reportQuestAction(QuestAppAction.messageSent);
+    if (widget.participantPubkeys.length > 1) {
+      reportQuestAction(QuestAppAction.groupChatCreated);
+    }
   }
 
   void _onSendOutcome(BuildContext context, ConversationState state) {

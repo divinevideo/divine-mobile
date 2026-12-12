@@ -49,6 +49,7 @@ import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/short_link_provider.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/watermark_download_provider.dart';
 import 'package:openvine/router/route_paths.dart';
@@ -81,6 +82,7 @@ import 'package:openvine/widgets/user_avatar.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:profile_repository/profile_repository.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -447,6 +449,76 @@ void main() {
           ? app
           : MockGoRouterProvider(goRouter: goRouter, child: app);
     }
+
+    group('30 Days of Divine quest reports', () {
+      const secondPeer =
+          'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+      late List<QuestAppAction> reported;
+
+      setUp(() {
+        reported = [];
+        stubNobodyHiddenFromDms();
+      });
+
+      Future<void> pumpSend(
+        WidgetTester tester, {
+        required SendStatus outcome,
+        List<String>? counterparties,
+      }) async {
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: counterparties,
+            previousState: const ConversationState(
+              status: ConversationStatus.loaded,
+              sendStatus: SendStatus.sending,
+            ),
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              sendStatus: outcome,
+            ),
+            extraOverrides: [
+              reportQuestActionProvider.overrideWithValue(reported.add),
+            ],
+          ),
+        );
+        await tester.pump();
+      }
+
+      testWidgets('reports a sent message', (tester) async {
+        await pumpSend(tester, outcome: SendStatus.sent);
+
+        expect(reported, equals([QuestAppAction.messageSent]));
+      });
+
+      testWidgets('reports a message and a group chat in a group', (
+        tester,
+      ) async {
+        await pumpSend(
+          tester,
+          outcome: SendStatus.sent,
+          counterparties: const [otherPubkey, secondPeer],
+        );
+
+        expect(
+          reported,
+          equals([QuestAppAction.messageSent, QuestAppAction.groupChatCreated]),
+        );
+      });
+
+      testWidgets('reports a message whose self copy is still pending', (
+        tester,
+      ) async {
+        await pumpSend(tester, outcome: SendStatus.sentPartial);
+
+        expect(reported, equals([QuestAppAction.messageSent]));
+      });
+
+      testWidgets('reports nothing for a failed send', (tester) async {
+        await pumpSend(tester, outcome: SendStatus.failed);
+
+        expect(reported, isEmpty);
+      });
+    });
 
     // A group has no single account for the one-to-one sheet to act on, so
     // it gets its own: its members and Leave (#11938).
