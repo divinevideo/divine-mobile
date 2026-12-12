@@ -1896,12 +1896,7 @@ class DmRepository {
     _resetTicketHandoffs(forgetResumed: true);
     // Drop a pending read-marker publish and any un-flushed read cursors so
     // they never leak across an account switch. #4977.
-    _readMarkerDebounce?.cancel();
-    _readMarkerDebounce = null;
-    _readRetryTimer?.cancel();
-    _readRetryTimer = null;
-    _readRetryAttempt = 0;
-    _readFlush = null;
+    _resetReadMarkerFlush();
     unawaited(_dismissalSubscription?.cancel());
     _dismissalSubscription = null;
     _pendingReadCursors.clear();
@@ -4113,6 +4108,8 @@ class DmRepository {
     // subscription (or completing a publish) after the stop. See #4974.
     _resetGeneration++;
     _endSessionReads();
+    // Keep the persisted cursor and pending in-memory cursors for a restart.
+    _resetReadMarkerFlush();
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _liveCatchUp?.cancelHoldLimit();
@@ -4147,15 +4144,6 @@ class DmRepository {
     _verifyIsolate?.close();
     _verifyIsolate = null;
     _verifyIsolateSpawnFailed = false;
-    // Cancel a pending read-marker publish; the cursor is persisted, so it
-    // republishes on the next read or session. Keep _pendingReadCursors — the
-    // same user may resume listening. #4977.
-    _readMarkerDebounce?.cancel();
-    _readMarkerDebounce = null;
-    _readRetryTimer?.cancel();
-    _readRetryTimer = null;
-    _readRetryAttempt = 0;
-    _readFlush = null;
     unawaited(_dismissalSubscription?.cancel());
     _dismissalSubscription = null;
     final dms = _giftWrapSubscription;
@@ -14673,6 +14661,17 @@ class DmRepository {
   /// pausing retries, so one more explicit flush runs after it.
   bool _readExplicitFlushQueued = false;
 
+  void _resetReadMarkerFlush() {
+    _readMarkerDebounce?.cancel();
+    _readMarkerDebounce = null;
+    _readRetryTimer?.cancel();
+    _readRetryTimer = null;
+    _readRetryAttempt = 0;
+    _readTimerRetryPaused = false;
+    _readExplicitFlushQueued = false;
+    _readFlush = null;
+  }
+
   /// Whether this account has durable read actions awaiting relay delivery.
   bool get hasPendingReadState {
     final owner = _ownerPubkey;
@@ -14704,6 +14703,7 @@ class DmRepository {
       _flushReadStateWithPolicy(explicit: true);
 
   Future<void> _flushReadStateWithPolicy({required bool explicit}) {
+    if (_disposed) return Future<void>.value();
     if (explicit) _readTimerRetryPaused = false;
     if (_readTimerRetryPaused) return Future<void>.value();
     _readMarkerDebounce?.cancel();
@@ -14713,15 +14713,19 @@ class DmRepository {
       if (explicit) _readExplicitFlushQueued = true;
       return running;
     }
-    final operation = _applyAccountDismissals().then(
-      (_) => _publishReadMarker(),
-    );
+    final generation = _resetGeneration;
+    final operation = _applyAccountDismissals().then((_) async {
+      if (!_disposed && generation == _resetGeneration) {
+        await _publishReadMarker();
+      }
+    });
     _readFlush = operation;
     return operation.whenComplete(() {
-      if (identical(_readFlush, operation)) _readFlush = null;
+      if (!identical(_readFlush, operation)) return;
+      _readFlush = null;
       if (_readExplicitFlushQueued) {
         _readExplicitFlushQueued = false;
-        if (!_disposed) unawaited(_flushReadStateWithPolicy(explicit: true));
+        unawaited(_flushReadStateWithPolicy(explicit: true));
         return;
       }
       if (hasPendingReadState) {

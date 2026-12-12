@@ -610,6 +610,52 @@ void main() {
         expect(repository.hasPendingReadState, isFalse);
       });
 
+      test('does not carry a queued flush across an account switch', () async {
+        final sync = DmSyncState(await SharedPreferences.getInstance());
+        await sync.rememberReadCursors('other', {'other,peer': 200});
+        final entered = Completer<void>();
+        final release = Completer<SelfApplicationMarkerResult>();
+        when(
+          () => service.publishSelfApplicationMarkerDetailed(
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((_) {
+          entered.complete();
+          return release.future;
+        });
+        final nextService = _Service();
+        when(
+          () => nextService.publishSelfApplicationMarkerDetailed(
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((_) async => SelfApplicationMarkerResult.published);
+        final repository = await createRepository();
+        await repository.markConversationAsRead('thread');
+        final first = repository.flushPendingReadState();
+        await entered.future;
+        final queued = repository.flushPendingReadState();
+
+        repository.setCredentials(
+          userPubkey: 'other',
+          signer: LocalNostrSigner('2' * 64),
+          messageService: nextService,
+        );
+        expect(repository.hasPendingReadState, isTrue);
+        release.complete(SelfApplicationMarkerResult.refused);
+        await first;
+        await queued;
+        await pumpEventQueue();
+
+        verifyZeroInteractions(nextService);
+        expect(repository.hasPendingReadState, isTrue);
+        await repository.flushPendingReadState();
+        expect(repository.hasPendingReadState, isFalse);
+      });
+
       test('hands the marker publish a check that turns false once the '
           'session ends', () async {
         bool Function()? canPublish;
