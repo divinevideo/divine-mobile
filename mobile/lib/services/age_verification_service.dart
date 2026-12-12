@@ -118,7 +118,9 @@ class AgeVerificationService {
     if (accountPreferences != null &&
         accountPreferences.isBound &&
         accountPreferences.boundPubkey == pubkey) {
-      final synced = accountPreferences.read(_adultContentVerifiedKey);
+      final synced = accountPreferences.read(
+        AccountPreferenceRegistry.adultContentVerified,
+      );
       if (synced is bool) return synced;
     }
     if (usesWebOnlyNsfwControls) return false;
@@ -251,7 +253,10 @@ class AgeVerificationService {
       );
       if (!written) return false;
       if (_accountPreferences != null && _accountPreferences.isBound) {
-        await _accountPreferences.write(_adultContentVerifiedKey, verified);
+        await _accountPreferences.write(
+          AccountPreferenceRegistry.adultContentVerified,
+          verified,
+        );
       }
       _lastEffectiveAdultVerified = isAdultContentVerified;
       _onAdultContentVerificationChanged?.call();
