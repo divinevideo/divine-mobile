@@ -17694,6 +17694,12 @@ abstract class AppLocalizations {
   /// **'Pixel size'**
   String get videoEditorEffectShapePixelateSize;
 
+  /// Screen reader label of the slider while a shutter intro or outro is picked: it sets how many blades the camera shutter has, from five to twelve.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of blades'**
+  String get videoEditorEffectShapeShutterBlades;
+
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
   /// In en, this message translates to:
@@ -17795,6 +17801,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pixelate Out'**
   String get videoEditorEffectPixelateOut;
+
+  /// Name of an intro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin open from the middle to reveal the picture at the start of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutter Open'**
+  String get videoEditorEffectShutterOpen;
+
+  /// Name of an outro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin shut over the picture at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutter Close'**
+  String get videoEditorEffectShutterClose;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///

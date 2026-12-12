@@ -10521,6 +10521,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Pixelstorlek';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Antal lameller';
+
+  @override
   String get videoEditorEffectFadeIn => 'Tona in';
 
   @override
@@ -10570,6 +10573,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Pixla ut';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Slutaren öppnas';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Slutaren stängs';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturlig';

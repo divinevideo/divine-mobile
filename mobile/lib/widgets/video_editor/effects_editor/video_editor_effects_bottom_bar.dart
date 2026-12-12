@@ -1893,6 +1893,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroGlitchVideoEffectId => context.l10n.videoEditorEffectGlitchOut,
     introPixelateVideoEffectId => context.l10n.videoEditorEffectPixelateIn,
     outroPixelateVideoEffectId => context.l10n.videoEditorEffectPixelateOut,
+    introShutterVideoEffectId => context.l10n.videoEditorEffectShutterOpen,
+    outroShutterVideoEffectId => context.l10n.videoEditorEffectShutterClose,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }

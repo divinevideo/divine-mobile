@@ -346,6 +346,8 @@ void main() {
           EditorEffectType.outroGlitch: l10n.videoEditorEffectShapeGlitchBlocks,
           EditorEffectType.introPixelate:
               l10n.videoEditorEffectShapePixelateSize,
+          EditorEffectType.outroShutter:
+              l10n.videoEditorEffectShapeShutterBlades,
         };
         await tester.pumpWidget(buildWidget());
         for (final MapEntry(key: type, value: label) in labels.entries) {

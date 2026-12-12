@@ -10518,6 +10518,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'پکسل کا سائز';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'بلیڈوں کی تعداد';
+
+  @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
 
   @override
@@ -10567,6 +10570,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'پکسلیٹ آؤٹ';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'شٹر کھلنا';
+
+  @override
+  String get videoEditorEffectShutterClose => 'شٹر بند ہونا';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';

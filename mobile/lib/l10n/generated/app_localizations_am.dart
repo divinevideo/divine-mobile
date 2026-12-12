@@ -10287,6 +10287,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'የፒክሰል መጠን';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'የምላጮች ብዛት';
+
+  @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
 
   @override
@@ -10336,6 +10339,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'ፒክሰሌት መውጫ';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'ሸተር መክፈቻ';
+
+  @override
+  String get videoEditorEffectShutterClose => 'ሸተር መዝጊያ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';

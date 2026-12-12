@@ -10050,6 +10050,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => '픽셀 크기';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => '날개 개수';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -10099,6 +10102,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => '픽셀화 아웃';
+
+  @override
+  String get videoEditorEffectShutterOpen => '셔터 열기';
+
+  @override
+  String get videoEditorEffectShutterClose => '셔터 닫기';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';

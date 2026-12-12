@@ -8430,6 +8430,10 @@
   "@videoEditorEffectShapePixelateSize": {
     "description": "Screen reader label of the slider while a pixelate intro or outro is picked: it sets how large the pixels get."
   },
+  "videoEditorEffectShapeShutterBlades": "Number of blades",
+  "@videoEditorEffectShapeShutterBlades": {
+    "description": "Screen reader label of the slider while a shutter intro or outro is picked: it sets how many blades the camera shutter has, from five to twelve."
+  },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
     "description": "Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video."
@@ -8497,6 +8501,14 @@
   "videoEditorEffectPixelateOut": "Pixelate Out",
   "@videoEditorEffectPixelateOut": {
     "description": "Name of an outro effect in the video effects picker: the picture dissolves into coarse pixels at the end of the video."
+  },
+  "videoEditorEffectShutterOpen": "Shutter Open",
+  "@videoEditorEffectShutterOpen": {
+    "description": "Name of an intro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin open from the middle to reveal the picture at the start of the video."
+  },
+  "videoEditorEffectShutterClose": "Shutter Close",
+  "@videoEditorEffectShutterClose": {
+    "description": "Name of an outro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin shut over the picture at the end of the video."
   },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {

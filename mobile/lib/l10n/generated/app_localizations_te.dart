@@ -10783,6 +10783,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'పిక్సెల్ పరిమాణం';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'బ్లేడ్‌ల సంఖ్య';
+
+  @override
   String get videoEditorEffectFadeIn => 'ఫేడ్ ఇన్';
 
   @override
@@ -10832,6 +10835,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'పిక్సలేట్ అవుట్';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'షట్టర్ తెరుచుకోవడం';
+
+  @override
+  String get videoEditorEffectShutterClose => 'షట్టర్ మూసుకోవడం';
 
   @override
   String get videoEditorFilterCategoryNatural => 'సహజం';

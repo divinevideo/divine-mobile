@@ -10651,6 +10651,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Pixelgröße';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Anzahl Lamellen';
+
+  @override
   String get videoEditorEffectFadeIn => 'Einblenden';
 
   @override
@@ -10700,6 +10703,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Zerpixeln';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Blende auf';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Blende zu';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natürlich';

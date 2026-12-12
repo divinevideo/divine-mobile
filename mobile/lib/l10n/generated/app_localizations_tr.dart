@@ -10435,6 +10435,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Piksel boyutu';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Kanat Sayısı';
+
+  @override
   String get videoEditorEffectFadeIn => 'Belirme';
 
   @override
@@ -10484,6 +10487,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Piksel Kapanış';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Deklanşör Açılış';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Deklanşör Kapanış';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Doğal';

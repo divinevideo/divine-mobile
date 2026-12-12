@@ -10607,6 +10607,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Размер на пикселите';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Брой ламели';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -10656,6 +10659,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Пикселизация в края';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Отваряне на блендата';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Затваряне на блендата';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';

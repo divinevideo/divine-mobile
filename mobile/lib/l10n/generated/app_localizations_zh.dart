@@ -9935,6 +9935,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => '像素大小';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => '叶片数量';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -9984,6 +9987,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => '像素化退场';
+
+  @override
+  String get videoEditorEffectShutterOpen => '快门开启';
+
+  @override
+  String get videoEditorEffectShutterClose => '快门关闭';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';
