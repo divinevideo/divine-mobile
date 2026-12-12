@@ -849,6 +849,46 @@ void main() {
         },
       );
 
+      test(
+        'prefers a later positive embedded_loops over a placeholder 0 in '
+        'stats when the event has no loops tag',
+        () {
+          final stats = VideoStats.fromJson(const {
+            'event': {
+              'id': 'event-id',
+              'pubkey': 'event-pubkey',
+              'created_at': 1457922740,
+              'kind': 34236,
+              'd_tag': 'vine-placeholder',
+              'video_url': 'https://example.com/video.mp4',
+            },
+            'stats': {'embedded_loops': 0},
+            'embedded_loops': 5000000,
+          });
+
+          expect(stats.loops, equals(5000000));
+        },
+      );
+
+      test(
+        'skips a sentinel embedded_loops for a valid original_loops when '
+        'the event has no loops tag',
+        () {
+          final stats = VideoStats.fromJson(const {
+            'id': 'test-id',
+            'pubkey': 'test-pubkey',
+            'created_at': 1457922740,
+            'kind': 34236,
+            'd_tag': 'vine-sentinel',
+            'video_url': 'https://example.com/video.mp4',
+            'embedded_loops': '04,294,967,295',
+            'original_loops': 75000000,
+          });
+
+          expect(stats.loops, equals(75000000));
+        },
+      );
+
       test("does not read a native row's live loops as archival loops", () {
         // Funnelcake list rows carry live watch-time loops in `loops`.
         final stats = VideoStats.fromJson(const {
