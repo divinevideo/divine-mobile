@@ -31667,11 +31667,11 @@ abstract class AppLocalizations {
   /// **'Preview unavailable right now'**
   String get cameraTipsVideoUnavailable;
 
-  /// Compact duration badge for a tutorial video in seconds.
+  /// Compact duration badge for a tutorial video in seconds, e.g. '6s'.
   ///
   /// In en, this message translates to:
   /// **'{seconds}s'**
-  String cameraTipsDurationSeconds(int seconds);
+  String cameraTipsDurationSeconds(String seconds);
 
   /// Offline-ready quick tip shown at the top of the tips sheet in Capture mode.
   ///

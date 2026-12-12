@@ -18772,7 +18772,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get cameraTipsVideoUnavailable => 'Pratinjau tidak tersedia saat ini';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$seconds dtk';
   }
 

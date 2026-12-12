@@ -18802,7 +18802,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get cameraTipsVideoUnavailable => 'Önizleme şu anda kullanılamıyor';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$seconds sn';
   }
 

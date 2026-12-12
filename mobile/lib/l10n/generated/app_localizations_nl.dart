@@ -18998,7 +18998,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get cameraTipsVideoUnavailable => 'Voorbeeld nu niet beschikbaar';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$seconds s';
   }
 

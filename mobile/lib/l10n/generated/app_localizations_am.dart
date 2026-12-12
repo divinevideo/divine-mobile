@@ -18456,7 +18456,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get cameraTipsVideoUnavailable => 'ቅድመ እይታ አሁን አይገኝም';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$secondsሰ';
   }
 

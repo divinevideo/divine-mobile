@@ -19055,7 +19055,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get cameraTipsVideoUnavailable => 'Hindi available ang preview ngayon';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '${seconds}s';
   }
 

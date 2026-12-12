@@ -18899,7 +18899,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get cameraTipsVideoUnavailable => 'پیش نظارہ فی الحال دستیاب نہیں';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$secondsس';
   }
 

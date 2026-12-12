@@ -18886,7 +18886,7 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pratonton tidak tersedia buat masa ini';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '${seconds}s';
   }
 

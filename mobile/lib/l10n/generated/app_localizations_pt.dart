@@ -19099,7 +19099,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get cameraTipsVideoUnavailable => 'Prévia indisponível no momento';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '${seconds}s';
   }
 

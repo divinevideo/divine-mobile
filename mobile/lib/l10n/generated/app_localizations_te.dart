@@ -19288,7 +19288,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get cameraTipsVideoUnavailable => 'ప్రివ్యూ ప్రస్తుతం అందుబాటులో లేదు';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$secondsసె';
   }
 

@@ -18055,7 +18055,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cameraTipsVideoUnavailable => '지금은 미리보기를 재생할 수 없어요';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$seconds초';
   }
 

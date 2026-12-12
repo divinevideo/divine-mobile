@@ -18823,7 +18823,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get cameraTipsVideoUnavailable => 'Hiện chưa xem trước được';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$seconds giây';
   }
 

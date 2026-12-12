@@ -18928,7 +18928,7 @@ class AppLocalizationsSv extends AppLocalizations {
       'Förhandsvisning är inte tillgänglig just nu';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$seconds s';
   }
 

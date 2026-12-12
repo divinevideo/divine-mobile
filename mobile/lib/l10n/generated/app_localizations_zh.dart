@@ -17804,7 +17804,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cameraTipsVideoUnavailable => '当前无法预览';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$seconds秒';
   }
 

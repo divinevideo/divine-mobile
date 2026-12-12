@@ -506,7 +506,7 @@ class _TutorialCard extends StatelessWidget {
                               )
                             else if (duration != null && duration > 0)
                               Text(
-                                l10n.cameraTipsDurationSeconds(duration),
+                                l10n.cameraTipsDurationSeconds('$duration'),
                                 style: VineTheme.labelSmallFont(
                                   color: colors.mutedText,
                                 ),

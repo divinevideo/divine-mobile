@@ -18039,7 +18039,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get cameraTipsVideoUnavailable => '現在プレビューを再生できません';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$seconds秒';
   }
 

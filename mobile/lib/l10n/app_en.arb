@@ -16934,10 +16934,10 @@
   },
   "cameraTipsDurationSeconds": "{seconds}s",
   "@cameraTipsDurationSeconds": {
-    "description": "Compact duration badge for a tutorial video in seconds.",
+    "description": "Compact duration badge for a tutorial video in seconds, e.g. '6s'.",
     "placeholders": {
       "seconds": {
-        "type": "int"
+        "type": "String"
       }
     }
   },

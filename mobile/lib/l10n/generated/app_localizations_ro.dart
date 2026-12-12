@@ -19246,7 +19246,7 @@ class AppLocalizationsRo extends AppLocalizations {
       'Previzualizarea nu este disponibilă acum';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$seconds s';
   }
 

@@ -29,6 +29,11 @@ const kCameraShutterHintDismissedKey = 'camera_shutter_hint_dismissed_v1';
 class VideoRecorderShutterHint extends ConsumerStatefulWidget {
   const VideoRecorderShutterHint({this.fromEditor = false, super.key});
 
+  /// Device-scoped UI hint flag; intentionally survives account switches.
+  static const List<String> deviceScopedPrefsKeys = [
+    kCameraShutterHintDismissedKey,
+  ];
+
   final bool fromEditor;
 
   @override

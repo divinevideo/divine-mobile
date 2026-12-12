@@ -19052,7 +19052,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get cameraTipsVideoUnavailable => 'Прегледът не е наличен в момента';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$secondsс';
   }
 

@@ -18962,7 +18962,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cameraTipsVideoUnavailable => 'المعاينة غير متاحة حالياً';
 
   @override
-  String cameraTipsDurationSeconds(int seconds) {
+  String cameraTipsDurationSeconds(String seconds) {
     return '$secondsث';
   }
 
