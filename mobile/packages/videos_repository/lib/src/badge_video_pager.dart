@@ -8,20 +8,24 @@ import 'package:models/models.dart';
 class BadgeVideoPager {
   /// Creates a pager for a snapshot of [authors].
   ///
-  /// [beforePage] is awaited before each page, so [isVisible] reads settled
-  /// state. [maxHiddenPerPage] bounds how many videos [isVisible] may reject
-  /// while filling one page; reaching it with nothing to show ends the pager.
+  /// [beforePage] is awaited before each page, so [isVisible] and [isSeen]
+  /// read settled state. A video [isSeen] matches is left out like one
+  /// [isVisible] rejects, and sets [seenVideosHidden]. [maxHiddenPerPage]
+  /// bounds how many videos may be left out while filling one page; reaching
+  /// it with nothing to show ends the pager.
   BadgeVideoPager({
     required FunnelcakeApiClient client,
     required List<String> authors,
     required List<VideoEvent> Function(List<VideoStats>) transform,
     bool Function(VideoEvent)? isVisible,
+    bool Function(VideoEvent)? isSeen,
     Future<void> Function()? beforePage,
     int? maxHiddenPerPage,
     int? before,
   }) : _client = client,
        _transform = transform,
        _isVisible = isVisible,
+       _isSeen = isSeen,
        _beforePage = beforePage,
        _maxHiddenPerPage = maxHiddenPerPage,
        _before =
@@ -38,12 +42,20 @@ class BadgeVideoPager {
   /// fetch time, and a chunk buffers up to 100 videos, so an author blocked
   /// after the fetch would otherwise come back on a later page.
   final bool Function(VideoEvent)? _isVisible;
+  final bool Function(VideoEvent)? _isSeen;
   final Future<void> Function()? _beforePage;
   final int? _maxHiddenPerPage;
   final int _before;
   final List<_AuthorChunk> _chunks;
   final Set<String> _seen = {};
   Future<void> _tail = Future<void>.value();
+  bool _seenVideosHidden = false;
+
+  /// Whether a page has left out a video the viewer has already seen.
+  ///
+  /// An empty first page with this set means the viewer has seen everything
+  /// these authors posted, not that they posted nothing.
+  bool get seenVideosHidden => _seenVideosHidden;
 
   /// Whether a chunk still has buffered or unread videos.
   bool get hasMore =>
@@ -99,7 +111,10 @@ class BadgeVideoPager {
       }
       if (newestChunk == null) break;
       final video = newestChunk.buffer.removeAt(0);
-      if (!(_isVisible?.call(video) ?? true)) {
+      final visible = _isVisible?.call(video) ?? true;
+      final seen = visible && (_isSeen?.call(video) ?? false);
+      if (!visible || seen) {
+        if (seen) _seenVideosHidden = true;
         hidden++;
         final maxHidden = _maxHiddenPerPage;
         if (maxHidden != null && hidden >= maxHidden) {

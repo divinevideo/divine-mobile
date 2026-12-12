@@ -5229,6 +5229,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không có gì mới từ người bạn theo dõi.\nTìm thêm nhà sáng tạo bạn thích và theo dõi họ nhé.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Bạn đã xem hết rồi.\nBạn đã xem tất cả video từ những người bạn theo dõi.';
+
+  @override
+  String get feedFollowingShowSeen => 'Xem lại';
+
+  @override
   String get feedLatestEmpty => 'Chưa có video mới.\nQuay lại sau nhé.';
 
   @override

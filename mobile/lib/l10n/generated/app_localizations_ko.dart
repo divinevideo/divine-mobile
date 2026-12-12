@@ -4983,6 +4983,12 @@ class AppLocalizationsKo extends AppLocalizations {
       '팔로우한 사람들의 새 동영상이 없어요.\n마음에 드는 크리에이터를 더 찾아 팔로우해 보세요.';
 
   @override
+  String get feedFollowingAllSeen => '모두 확인했어요.\n팔로우한 사람들의 동영상을 모두 봤어요.';
+
+  @override
+  String get feedFollowingShowSeen => '다시 보기';
+
+  @override
   String get feedLatestEmpty => '아직 새로운 동영상이 없어요.\n잠시 후 다시 확인해 주세요.';
 
   @override

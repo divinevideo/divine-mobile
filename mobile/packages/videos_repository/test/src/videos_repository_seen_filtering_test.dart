@@ -411,6 +411,42 @@ void main() {
         userPubkey: 'u',
       );
       expect(result.videos.map((v) => v.id).toList(), [unseenId]);
+      expect(result.seenVideosHidden, isTrue);
+    });
+
+    test('getHomeFeedVideos keeps seen videos when asked to', () async {
+      when(
+        () => mockFunnelcake.getHomeFeed(
+          pubkey: any(named: 'pubkey'),
+          limit: any(named: 'limit'),
+          before: any(named: 'before'),
+        ),
+      ).thenAnswer(
+        (_) async => HomeFeedResponse(
+          videos: [_stats('seen-home'), _stats('unseen-home')],
+          rawBody: '{}',
+        ),
+      );
+
+      final repo = VideosRepository(
+        nostrClient: mockNostr,
+        funnelcakeApiClient: mockFunnelcake,
+        seenVideoLookup: SeenVideoLookup(
+          wasSeenRecently: (id, {within = const Duration(hours: 24)}) =>
+              id == 'seen-home',
+        ),
+      );
+
+      final result = await repo.getHomeFeedVideos(
+        authors: ['a'],
+        userPubkey: 'u',
+        hideSeen: false,
+      );
+      expect(result.videos.map((v) => v.id).toList(), [
+        'seen-home',
+        'unseen-home',
+      ]);
+      expect(result.seenVideosHidden, isFalse);
     });
 
     test('getHomeFeedVideos hides videos seen up to a year ago', () async {
@@ -522,6 +558,8 @@ void main() {
         expect(result.videos, isEmpty);
         expect(result.hasMore, isFalse);
         expect(result.paginationCursor, isNull);
+        // Empty because everything was seen, not because nothing was posted.
+        expect(result.seenVideosHidden, isTrue);
         verify(
           () => mockFunnelcake.getHomeFeed(
             pubkey: any(named: 'pubkey'),
@@ -610,6 +648,7 @@ void main() {
 
       final result = await repo.getHomeFeedVideos(authors: ['author']);
       expect(result.videos.map((v) => v.id).toList(), ['relay-unseen']);
+      expect(result.seenVideosHidden, isTrue);
     });
 
     // The New feed is chronological by contract: the label promises recency.

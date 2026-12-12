@@ -5192,6 +5192,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Tidak ada yang baru dari orang yang kamu ikuti.\nTemukan lebih banyak kreator yang kamu suka dan ikuti mereka.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Kamu sudah melihat semuanya.\nSemua video dari orang yang kamu ikuti sudah kamu tonton.';
+
+  @override
+  String get feedFollowingShowSeen => 'Tonton lagi';
+
+  @override
   String get feedLatestEmpty =>
       'Belum ada video baru.\nCek lagi sebentar lagi.';
 

@@ -5294,6 +5294,13 @@ class AppLocalizationsNl extends AppLocalizations {
       'Niets nieuws van mensen die je volgt.\nVind meer makers die je leuk vindt en volg ze.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Je bent helemaal bij.\nJe hebt alle video\'s gezien van mensen die je volgt.';
+
+  @override
+  String get feedFollowingShowSeen => 'Opnieuw bekijken';
+
+  @override
   String get feedLatestEmpty =>
       'Nog geen nieuwe video\'s.\nKom binnenkort terug.';
 

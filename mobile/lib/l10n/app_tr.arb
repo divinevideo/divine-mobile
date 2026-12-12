@@ -1722,6 +1722,8 @@
   "videoAuthorAvatarSemanticLabel": "Yazar avatarı",
   "feedForYouEmpty": "Sana Özel akışın boş.\nVideolar keşfet ve içerik üreticileri takip ederek akışını şekillendir.",
   "feedFollowingNothingNew": "Takip ettiğin kişilerden yeni bir şey yok.\nBeğendiğin daha fazla içerik üreticisini bulup takip et.",
+  "feedFollowingAllSeen": "Her şeyi gördün.\nTakip ettiğin kişilerin tüm videolarını izledin.",
+  "feedFollowingShowSeen": "Tekrar izle",
   "feedLatestEmpty": "Henüz yeni video yok.\nYakında tekrar kontrol et.",
   "feedClassicEmpty": "Henüz klasik yok.\nYakında tekrar kontrol et.",
   "feedExploreVideos": "Videoları Keşfet",

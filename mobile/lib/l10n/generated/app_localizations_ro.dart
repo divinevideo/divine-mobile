@@ -5419,6 +5419,13 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nimic nou de la persoanele pe care le urmărești.\nGăsește mai mulți creatori care îți plac și urmărește-i.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Ești la zi.\nAi văzut toate videoclipurile de la persoanele pe care le urmărești.';
+
+  @override
+  String get feedFollowingShowSeen => 'Revezi-le';
+
+  @override
   String get feedLatestEmpty =>
       'Încă nu există videoclipuri noi.\nRevino curând.';
 

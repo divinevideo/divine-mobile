@@ -5325,6 +5325,13 @@ class AppLocalizationsBg extends AppLocalizations {
       'Няма нищо ново от хората, които следваш.\nНамери още творци, които ти допадат, и ги последвай.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Всичко е видяно.\nВече видя всички видеа от хората, които следваш.';
+
+  @override
+  String get feedFollowingShowSeen => 'Гледай ги отново';
+
+  @override
   String get feedLatestEmpty => 'Още няма нови видеа.\nПровери пак скоро.';
 
   @override

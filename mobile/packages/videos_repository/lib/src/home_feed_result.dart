@@ -29,6 +29,7 @@ class HomeFeedResult extends Equatable {
     this.hasMore,
     this.recommendationPageCount = 0,
     this.followingPageCount = 0,
+    this.seenVideosHidden = false,
   });
 
   /// All videos (following + list), sorted by createdAt descending.
@@ -67,6 +68,12 @@ class HomeFeedResult extends Equatable {
   /// Following-feed pages fetched across REST or relay fallback.
   final int followingPageCount;
 
+  /// Whether videos the viewer has already seen were left out of [videos].
+  ///
+  /// An empty first page with this set means the viewer has seen everything
+  /// the feed has, not that the feed has nothing.
+  final bool seenVideosHidden;
+
   /// Replaces the visible videos while retaining upstream pagination metadata.
   HomeFeedResult withVideos(List<VideoEvent> videos) => HomeFeedResult(
     videos: videos,
@@ -78,6 +85,7 @@ class HomeFeedResult extends Equatable {
     hasMore: hasMore,
     recommendationPageCount: recommendationPageCount,
     followingPageCount: followingPageCount,
+    seenVideosHidden: seenVideosHidden,
   );
 
   @override
@@ -91,5 +99,6 @@ class HomeFeedResult extends Equatable {
     hasMore,
     recommendationPageCount,
     followingPageCount,
+    seenVideosHidden,
   ];
 }

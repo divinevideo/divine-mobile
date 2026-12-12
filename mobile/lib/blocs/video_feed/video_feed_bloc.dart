@@ -165,6 +165,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       transformer: concurrent(),
     );
     on<VideoFeedRefreshRequested>(_onRefreshRequested);
+    on<VideoFeedSeenVideosRequested>(_onSeenVideosRequested);
     on<VideoFeedAutoRefreshRequested>(_onAutoRefreshRequested);
     on<VideoFeedFollowingListChanged>(_onFollowingListChanged);
     on<VideoFeedCuratedListsChanged>(
@@ -1263,6 +1264,8 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       hasMore: true,
       isLoadingMore: false,
       clearError: true,
+      seenVideosHidden: false,
+      includesSeenVideos: false,
       videoListSources: const {},
       listOnlyVideoIds: const {},
       clearPaginationCursor: true,
@@ -1590,6 +1593,41 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         listOnlyVideoIds: const {},
         clearPaginationCursor: true,
         currentIndex: 0,
+      ),
+    );
+
+    await _loadVideos(
+      state.source,
+      emit,
+      feedLoad: feedLoad,
+      skipCache: true,
+      startsNewFeedSession: true,
+    );
+  }
+
+  /// Reloads Following with the videos the viewer has already seen.
+  Future<void> _onSeenVideosRequested(
+    VideoFeedSeenVideosRequested event,
+    Emitter<VideoFeedBlocState> emit,
+  ) async {
+    if (state.source.type != VideoFeedSourceType.following ||
+        state.includesSeenVideos) {
+      return;
+    }
+    final feedLoad = _feedTracker?.startFeedLoad(
+      state.source.mode.name,
+      reason: FeedLoadReason.refresh,
+    );
+    emit(
+      state.copyWith(
+        status: VideoFeedStatus.loading,
+        videos: [],
+        hasMore: true,
+        isLoadingMore: false,
+        clearError: true,
+        clearPaginationCursor: true,
+        currentIndex: 0,
+        includesSeenVideos: true,
       ),
     );
 
@@ -2415,6 +2453,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
           paginationCursor: result.paginationCursor,
           clearPaginationCursor: result.paginationCursor == null,
           feedSessionRevision: nextFeedSessionRevision,
+          seenVideosHidden: result.seenVideosHidden,
         ),
       );
 
@@ -2799,6 +2838,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     final requestSequence = _loadGeneration;
     return _followingFeed.loadPage(
       cursor: cursor,
+      includeSeen: state.includesSeenVideos,
       ownsRequest: () =>
           requestSequence == _loadGeneration &&
           (paginationGeneration == null ||

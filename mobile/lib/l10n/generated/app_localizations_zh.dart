@@ -4936,6 +4936,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get feedFollowingNothingNew => '你关注的人暂时没有新视频。\n去找找更多喜欢的创作者，关注他们吧。';
 
   @override
+  String get feedFollowingAllSeen => '你已经看完啦。\n你关注的人的视频你都看过了。';
+
+  @override
+  String get feedFollowingShowSeen => '再看一遍';
+
+  @override
   String get feedLatestEmpty => '还没有新视频。\n过会儿再来看看。';
 
   @override

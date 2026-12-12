@@ -127,9 +127,13 @@ VideoFeedSource _sourceFor(VideoFeedSourceType type) => switch (type) {
 Widget _buildEmptyFeedSubject(
   VideoFeedBlocState state, {
   GoRouter? router,
+  VideoFeedBloc? bloc,
   bool findPeopleEnabled = false,
 }) {
-  final child = Scaffold(body: FeedEmptyWidget(state: state));
+  final empty = Scaffold(body: FeedEmptyWidget(state: state));
+  final child = bloc == null
+      ? empty
+      : BlocProvider<VideoFeedBloc>.value(value: bloc, child: empty);
 
   return ProviderScope(
     overrides: [
@@ -273,8 +277,34 @@ void main() {
     });
 
     testWidgets(
-      'says nothing new for an empty Following feed, which covers a viewer '
-      'who has seen everything',
+      'says the viewer has seen everything and offers to show it again',
+      (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          _buildEmptyFeedSubject(
+            const VideoFeedBlocState(
+              status: VideoFeedStatus.success,
+              mode: FeedMode.following,
+              seenVideosHidden: true,
+            ),
+            bloc: videoFeedBloc,
+          ),
+        );
+
+        expect(find.text(l10n.feedFollowingAllSeen), findsOneWidget);
+        expect(find.text(l10n.feedFollowingNothingNew), findsNothing);
+        expect(find.text(l10n.feedExploreVideos), findsOneWidget);
+
+        await tester.tap(find.text(l10n.feedFollowingShowSeen));
+
+        verify(
+          () => videoFeedBloc.add(const VideoFeedSeenVideosRequested()),
+        ).called(1);
+      },
+    );
+
+    testWidgets(
+      'says nothing new for an empty Following feed that left nothing out',
       (tester) async {
         final l10n = lookupAppLocalizations(const Locale('en'));
         final router = _MockGoRouter();

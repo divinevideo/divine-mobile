@@ -319,6 +319,8 @@ final class VideoFeedBlocState extends Equatable {
     this.feedSessionRevision = 0,
     this.tuningActionSequence = 0,
     this.lastTuningAction,
+    this.seenVideosHidden = false,
+    this.includesSeenVideos = false,
     this.coordination = const VideoFeedCoordination(),
   }) : source =
            source ??
@@ -413,6 +415,17 @@ final class VideoFeedBlocState extends Equatable {
   /// stream while still letting identical consecutive swipes notify listeners.
   final int tuningActionSequence;
 
+  /// Whether the first page left out videos the viewer has already seen.
+  final bool seenVideosHidden;
+
+  /// Whether Following shows videos the viewer has already seen, as asked
+  /// from its caught-up state. Selecting another source turns it off.
+  final bool includesSeenVideos;
+
+  /// Whether the feed is empty only because the viewer has seen every video
+  /// in it, not because it has none.
+  bool get isCaughtUp => isEmpty && seenVideosHidden;
+
   /// Whether data has been successfully loaded.
   bool get isLoaded => status == VideoFeedStatus.success;
 
@@ -476,6 +489,8 @@ final class VideoFeedBlocState extends Equatable {
     int? feedSessionRevision,
     int? tuningActionSequence,
     VideoFeedTuningAction? lastTuningAction,
+    bool? seenVideosHidden,
+    bool? includesSeenVideos,
     VideoFeedCoordination? coordination,
   }) {
     return VideoFeedBlocState(
@@ -502,6 +517,8 @@ final class VideoFeedBlocState extends Equatable {
       feedSessionRevision: feedSessionRevision ?? this.feedSessionRevision,
       tuningActionSequence: tuningActionSequence ?? this.tuningActionSequence,
       lastTuningAction: lastTuningAction ?? this.lastTuningAction,
+      seenVideosHidden: seenVideosHidden ?? this.seenVideosHidden,
+      includesSeenVideos: includesSeenVideos ?? this.includesSeenVideos,
     );
   }
 
@@ -525,6 +542,8 @@ final class VideoFeedBlocState extends Equatable {
     feedSessionRevision,
     tuningActionSequence,
     lastTuningAction,
+    seenVideosHidden,
+    includesSeenVideos,
     coordination,
   ];
 }

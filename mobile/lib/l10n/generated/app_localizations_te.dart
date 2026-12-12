@@ -5440,6 +5440,13 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీరు అనుసరించే వ్యక్తుల నుండి కొత్తగా ఏమీ లేదు.\nమీకు నచ్చిన మరిన్ని సృష్టికర్తలను కనుగొని వారిని అనుసరించండి.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'మీరు అన్నీ చూశారు.\nమీరు అనుసరించే వ్యక్తుల అన్ని వీడియోలను మీరు ఇప్పటికే చూశారు.';
+
+  @override
+  String get feedFollowingShowSeen => 'మళ్లీ చూడండి';
+
+  @override
   String get feedLatestEmpty =>
       'ఇంకా కొత్త వీడియోలు లేవు.\nత్వరలో మళ్లీ తనిఖీ చేయండి.';
 
