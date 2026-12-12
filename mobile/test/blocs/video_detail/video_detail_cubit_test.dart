@@ -539,6 +539,49 @@ void main() {
 
         await expectLater(outcome, completes);
       });
+
+      test('ignores a second tap while already checking the account '
+          'status', () async {
+        final reply = Completer<void>();
+        answer = () => reply.future;
+        final cubit = await openHidden();
+
+        final first = cubit.verifyAge();
+        final second = await cubit.verifyAge();
+
+        expect(second, VerifyAgeOutcome.answered);
+        expect(asks, 1);
+        expect(cubit.state.isVerifyingAge, isTrue);
+
+        awaitingAccountStatus = false;
+        reply.complete();
+        expect(await first, VerifyAgeOutcome.openSettings);
+        expect(cubit.state.isVerifyingAge, isFalse);
+      });
+
+      test('does not open settings when status already resolved to a '
+          'protected minor or unlocked video', () async {
+        final cubit = await openHidden();
+        awaitingAccountStatus = false;
+        hiddenReason = HiddenVideoReason.protectedMinor;
+
+        expect(await cubit.verifyAge(), VerifyAgeOutcome.answered);
+        expect(asks, 0);
+
+        hiddenReason = null;
+        expect(await cubit.verifyAge(), VerifyAgeOutcome.answered);
+        expect(asks, 0);
+      });
+
+      test('returns answered without reading the screen when already '
+          'closed', () async {
+        final cubit = await openHidden();
+        await cubit.close();
+        screenGone = true;
+
+        expect(await cubit.verifyAge(), VerifyAgeOutcome.answered);
+        expect(asks, 0);
+      });
     });
   });
 }

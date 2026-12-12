@@ -171,16 +171,18 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
   /// is a protected minor, so while that is unknown this asks for the answer
   /// first, as the feed's Verify age does, and says what the notice does next.
   Future<VerifyAgeOutcome> verifyAge() async {
-    if (!_isAwaitingAccountStatus()) return VerifyAgeOutcome.openSettings;
-    emitIfOpen(state.copyWith(isVerifyingAge: true));
-    try {
-      await _askForAccountStatus();
-    } finally {
-      emitIfOpen(state.copyWith(isVerifyingAge: false));
+    if (isClosed || state.isVerifyingAge) return VerifyAgeOutcome.answered;
+    if (_isAwaitingAccountStatus()) {
+      emitIfOpen(state.copyWith(isVerifyingAge: true));
+      try {
+        await _askForAccountStatus();
+      } finally {
+        emitIfOpen(state.copyWith(isVerifyingAge: false));
+      }
+      // The screen that supplies these checks is gone once this closes.
+      if (isClosed) return VerifyAgeOutcome.answered;
+      if (_isAwaitingAccountStatus()) return VerifyAgeOutcome.noAnswer;
     }
-    // The screen that supplies these checks is gone once this closes.
-    if (isClosed) return VerifyAgeOutcome.answered;
-    if (_isAwaitingAccountStatus()) return VerifyAgeOutcome.noAnswer;
     // Only a viewer who still has to confirm 18+ goes on to settings; any
     // other answer changes the notice or plays the video.
     final video = state.video;

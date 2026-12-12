@@ -626,9 +626,11 @@ class _HiddenBySettingsScreen extends StatelessWidget {
           () => _verifyAge(context),
         _ => null,
       },
-      actionLoading: context.select(
-        (VideoDetailCubit cubit) => cubit.state.isVerifyingAge,
-      ),
+      actionLoading:
+          reason == HiddenVideoReason.ageVerificationRequired &&
+          context.select(
+            (VideoDetailCubit cubit) => cubit.state.isVerifyingAge,
+          ),
       onClose: onClose,
       closeSemanticLabel: l10n.videoDetailCloseSemanticLabel,
       footer: overridable
