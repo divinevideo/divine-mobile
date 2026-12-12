@@ -89,8 +89,9 @@ class CashuMintClient {
   /// NUT-01).
   ///
   /// Returns supported keysets only, checking their IDs against the returned
-  /// public keys and, for v2, the associated metadata. When [keysetId] is
-  /// provided, the response must contain exactly that keyset.
+  /// public keys and, for v2, the metadata in the NUT-01 response. A mint
+  /// must include any metadata needed to reproduce its ID. When [keysetId]
+  /// is provided, the response must contain exactly that keyset.
   Future<List<CashuKeysetKeys>> getKeys({String? keysetId}) async {
     final requestedId = keysetId == null
         ? null
@@ -126,10 +127,11 @@ class CashuMintClient {
   CashuKeysetKeys _parseVerifiedKeyset(Map<String, dynamic> json) {
     try {
       final keyset = CashuKeysetKeys.fromJson(json);
-      if (keyset.keys.isEmpty) {
+      final allKeys = keyset.keysForIdDerivation;
+      if (allKeys.isEmpty) {
         throw const FormatException('Empty mint keyset');
       }
-      for (final key in keyset.keys.values) {
+      for (final key in allKeys.values) {
         if (key.length != 66) {
           throw const FormatException('Expected compressed mint key');
         }
@@ -138,7 +140,7 @@ class CashuMintClient {
 
       final String derivedId;
       if (keyset.id.startsWith('00')) {
-        derivedId = deriveKeysetIdV1(keyset.keys);
+        derivedId = deriveKeysetIdV1FromAmounts(allKeys);
       } else {
         final fee = json['input_fee_ppk'];
         final expiry = json['final_expiry'];
@@ -146,8 +148,8 @@ class CashuMintClient {
             (expiry != null && (expiry is! int || expiry < 0))) {
           throw const FormatException('Invalid v2 mint keyset metadata');
         }
-        derivedId = deriveKeysetIdV2(
-          keys: keyset.keys,
+        derivedId = deriveKeysetIdV2FromAmounts(
+          keys: allKeys,
           unit: keyset.unit,
           inputFeePpk: fee is int ? fee : 0,
           finalExpiry: expiry is int && expiry != 0 ? expiry : null,

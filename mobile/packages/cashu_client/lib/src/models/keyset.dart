@@ -82,6 +82,7 @@ class CashuKeysetKeys extends Equatable {
     required this.id,
     required this.unit,
     required this.keys,
+    this.largeDenominationKeys = const <BigInt, String>{},
   });
 
   /// Parses a [CashuKeysetKeys] from JSON.
@@ -95,20 +96,33 @@ class CashuKeysetKeys extends Equatable {
       );
     }
     final parsedKeys = <int, String>{};
+    final largeKeys = <BigInt, String>{};
     for (final entry in rawKeys.entries) {
-      final amount = int.tryParse(entry.key);
       final pubkey = entry.value;
-      if (amount == null || amount <= 0 || pubkey is! String) {
-        throw FormatException('Invalid keyset entry: ${entry.key}');
+      if (!_denominationPattern.hasMatch(entry.key) || pubkey is! String) {
+        throw const FormatException('Invalid mint keyset denomination or key');
       }
-      parsedKeys[amount] = pubkey.toLowerCase();
+      final amount = BigInt.parse(entry.key);
+      if (amount > _maxWireDenomination) {
+        throw const FormatException('Mint keyset denomination exceeds uint64');
+      }
+      if (amount > _maxWalletDenomination) {
+        largeKeys[amount] = pubkey.toLowerCase();
+      } else {
+        parsedKeys[amount.toInt()] = pubkey.toLowerCase();
+      }
     }
     return CashuKeysetKeys(
       id: id.toLowerCase(),
       unit: unit.toLowerCase(),
       keys: Map<int, String>.unmodifiable(parsedKeys),
+      largeDenominationKeys: Map<BigInt, String>.unmodifiable(largeKeys),
     );
   }
+
+  static final _denominationPattern = RegExp(r'^[1-9][0-9]{0,19}$');
+  static final BigInt _maxWireDenomination = (BigInt.one << 64) - BigInt.one;
+  static final _maxWalletDenomination = BigInt.from(0x1fffffffffffff);
 
   /// Full keyset ID.
   final String id;
@@ -116,12 +130,21 @@ class CashuKeysetKeys extends Equatable {
   /// Currency unit (e.g. `"sat"`).
   final String unit;
 
-  /// Map of denomination (amount) to 66-char lowercase compressed pubkey hex.
+  /// Keys for denominations that fit the token codec's exact integer range.
   final Map<int, String> keys;
+
+  /// Larger wire denominations retained for keyset verification, not spending.
+  final Map<BigInt, String> largeDenominationKeys;
+
+  /// All wire denominations with their compressed public keys.
+  Map<BigInt, String> get keysForIdDerivation => {
+    for (final entry in keys.entries) BigInt.from(entry.key): entry.value,
+    ...largeDenominationKeys,
+  };
 
   /// Returns the compressed mint public key for [amount], or `null` if absent.
   String? publicKeyForAmount(int amount) => keys[amount];
 
   @override
-  List<Object?> get props => [id, unit, keys];
+  List<Object?> get props => [id, unit, keys, largeDenominationKeys];
 }

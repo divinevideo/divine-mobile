@@ -240,7 +240,7 @@ void main() {
           '1': InteropVectors.walletPubkeyEvenCompressed,
         },
       });
-      expect(keys.props, hasLength(3));
+      expect(keys.keys, {1: InteropVectors.walletPubkeyEvenCompressed});
       expect(
         () => CashuKeysetKeys.fromJson(const <String, dynamic>{'id': 1}),
         throwsFormatException,

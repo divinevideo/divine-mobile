@@ -178,6 +178,41 @@ void main() {
       expect(keys.single.keys, equals(InteropVectors.vector7Keys));
     });
 
+    test('getKeys verifies keysets with unsigned wire denominations', () async {
+      const largeAmount = '9223372036854775808';
+      for (final id in [
+        '00f79b1f58098df8',
+        '0171d28fe9cf71351505a7811517578fc9c93f7c837486c3fceb0d7d358daa2dd9',
+      ]) {
+        final client = CashuMintClient(
+          'https://mint-1.example.com',
+          httpClient: MockClient((_) async {
+            return http.Response(
+              jsonEncode({
+                'keysets': [
+                  {
+                    'id': id,
+                    'unit': 'sat',
+                    'keys': {
+                      largeAmount: InteropVectors.vector7Keys[2],
+                      '1': InteropVectors.vector7Keys[1],
+                    },
+                  },
+                ],
+              }),
+              200,
+            );
+          }),
+        );
+        final keyset = (await client.getKeys(keysetId: id)).single;
+        expect(keyset.keys, {1: InteropVectors.vector7Keys[1]});
+        expect(
+          keyset.largeDenominationKeys,
+          {BigInt.parse(largeAmount): InteropVectors.vector7Keys[2]},
+        );
+      }
+    });
+
     test('getKeys rejects mismatched and unverifiable keysets', () async {
       for (final id in [
         InteropVectors.vector7IdV2,

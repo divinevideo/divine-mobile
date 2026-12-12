@@ -57,7 +57,12 @@ bool isSupportedKeysetId(String keysetId) {
 
 /// Derives a NUT-02 v1 (`00...`, 16 lowercase hex chars) keyset ID from
 /// [keys] (map of denomination amount to 33-byte compressed pubkey hex).
-String deriveKeysetIdV1(Map<int, String> keys) {
+String deriveKeysetIdV1(Map<int, String> keys) => deriveKeysetIdV1FromAmounts(
+  keys.map((amount, key) => MapEntry(BigInt.from(amount), key)),
+);
+
+/// Derives a v1 ID without narrowing unsigned wire denominations to [int].
+String deriveKeysetIdV1FromAmounts(Map<BigInt, String> keys) {
   if (keys.isEmpty) {
     throw ArgumentError.value(keys, 'keys', 'Keyset keys must not be empty');
   }
@@ -81,6 +86,19 @@ String deriveKeysetIdV1(Map<int, String> keys) {
 /// [keys], [unit], optional [inputFeePpk], and optional [finalExpiry].
 String deriveKeysetIdV2({
   required Map<int, String> keys,
+  required String unit,
+  int inputFeePpk = 0,
+  int? finalExpiry,
+}) => deriveKeysetIdV2FromAmounts(
+  keys: keys.map((amount, key) => MapEntry(BigInt.from(amount), key)),
+  unit: unit,
+  inputFeePpk: inputFeePpk,
+  finalExpiry: finalExpiry,
+);
+
+/// Derives a v2 ID without narrowing unsigned wire denominations to [int].
+String deriveKeysetIdV2FromAmounts({
+  required Map<BigInt, String> keys,
   required String unit,
   int inputFeePpk = 0,
   int? finalExpiry,
