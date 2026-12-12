@@ -11,10 +11,10 @@ enum InstagramStoryShareFailure {
   /// Instagram is not installed, or this build or platform cannot reach it.
   unavailable,
 
-  /// The video file could not be read.
+  /// The video file could not be read, or could not be copied for Instagram.
   fileUnreadable,
 
-  /// Instagram is installed but did not open.
+  /// Instagram did not open, or the native side refused the request.
   launchFailed,
 }
 

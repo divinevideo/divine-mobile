@@ -620,7 +620,8 @@ class _UnifiedShareSheetView extends StatelessWidget {
   final Future<void> Function()? onSaveOriginal;
   final Future<void> Function() onSaveWithWatermark;
 
-  /// Null when Instagram is not installed or this build cannot share to it.
+  /// Null until the lookup confirms this build can share to an installed
+  /// Instagram.
   final Future<void> Function()? onShareToInstagramStories;
   final Future<void> Function()? onCrosspost;
   final VoidCallback onCrosspostShown;
