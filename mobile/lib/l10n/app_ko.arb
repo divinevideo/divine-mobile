@@ -3424,6 +3424,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "8분의 1 속도",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} · {fps}fps, 소리 없음",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "오디오를 추가한 동안에는 쓸 수 없어요",
+  "videoRecorderCameraSettingsModeAuto": "자동",
+  "videoRecorderCameraSettingsModeManual": "수동",
   "videoRecorderCameraSettingsManualExposureLabel": "수동 노출",
   "videoRecorderCameraSettingsManualExposureHint": "ISO와 셔터 속도를 직접 설정해요. 밝기, 저조도 부스트, 자동 플래시는 꺼져요.",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

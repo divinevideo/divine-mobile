@@ -3878,6 +3878,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "Seperdelapan kecepatan",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} pada {fps} fps, tanpa suara",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "Tidak tersedia selama ada audio yang ditambahkan",
+  "videoRecorderCameraSettingsModeAuto": "Otomatis",
+  "videoRecorderCameraSettingsModeManual": "Manual",
   "videoRecorderCameraSettingsManualExposureLabel": "Eksposur manual",
   "videoRecorderCameraSettingsManualExposureHint": "Atur sendiri ISO dan kecepatan rana. Kecerahan, peningkat cahaya rendah, dan flash otomatis akan mati.",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

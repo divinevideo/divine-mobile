@@ -3871,6 +3871,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "8分の1の速さ",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed}・{fps}fps、音声なし",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "オーディオを追加している間は使えません",
+  "videoRecorderCameraSettingsModeAuto": "自動",
+  "videoRecorderCameraSettingsModeManual": "手動",
   "videoRecorderCameraSettingsManualExposureLabel": "マニュアル露出",
   "videoRecorderCameraSettingsManualExposureHint": "ISOとシャッタースピードを自分で設定します。明るさ、低照度ブースト、オートフラッシュはオフになります。",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

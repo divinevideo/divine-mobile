@@ -9348,6 +9348,12 @@ class AppLocalizationsJa extends AppLocalizations {
       'オーディオを追加している間は使えません';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => '自動';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => '手動';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => 'マニュアル露出';
 
   @override

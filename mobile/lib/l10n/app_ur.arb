@@ -4914,6 +4914,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "آٹھواں حصہ رفتار",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed}، {fps} fps پر، آواز کے بغیر",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "آڈیو شامل ہونے تک دستیاب نہیں",
+  "videoRecorderCameraSettingsModeAuto": "خودکار",
+  "videoRecorderCameraSettingsModeManual": "دستی",
   "videoRecorderCameraSettingsManualExposureLabel": "دستی ایکسپوژر",
   "videoRecorderCameraSettingsManualExposureHint": "ISO اور شٹر اسپیڈ خود سیٹ کریں۔ چمک، کم روشنی بوسٹ اور آٹو فلیش بند ہو جاتے ہیں۔",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

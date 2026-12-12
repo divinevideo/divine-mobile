@@ -4914,6 +4914,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "Một phần tám tốc độ",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} ở {fps} fps, không có âm thanh",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "Không dùng được khi đã thêm âm thanh",
+  "videoRecorderCameraSettingsModeAuto": "Tự động",
+  "videoRecorderCameraSettingsModeManual": "Thủ công",
   "videoRecorderCameraSettingsManualExposureLabel": "Phơi sáng thủ công",
   "videoRecorderCameraSettingsManualExposureHint": "Tự đặt ISO và tốc độ màn trập. Độ sáng, tăng sáng khi thiếu sáng và đèn flash tự động sẽ tắt.",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

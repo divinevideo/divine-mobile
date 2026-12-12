@@ -3878,6 +3878,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "Sekizde bir hız",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{fps} fps'de {speed}, sessiz",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "Ses eklenmişken kullanılamaz",
+  "videoRecorderCameraSettingsModeAuto": "Otomatik",
+  "videoRecorderCameraSettingsModeManual": "Manuel",
   "videoRecorderCameraSettingsManualExposureLabel": "Manuel pozlama",
   "videoRecorderCameraSettingsManualExposureHint": "ISO ve deklanşör hızını kendin ayarla. Parlaklık, düşük ışık güçlendirme ve otomatik flaş kapanır.",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

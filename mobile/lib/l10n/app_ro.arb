@@ -2823,6 +2823,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "O optime de viteză",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} la {fps} fps, fără sunet",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "Indisponibil cât timp e adăugat un audio",
+  "videoRecorderCameraSettingsModeAuto": "Auto",
+  "videoRecorderCameraSettingsModeManual": "Manual",
   "videoRecorderCameraSettingsManualExposureLabel": "Expunere manuală",
   "videoRecorderCameraSettingsManualExposureHint": "Setează manual ISO și viteza obturatorului. Luminozitatea, amplificarea în lumină slabă și blițul automat se opresc.",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

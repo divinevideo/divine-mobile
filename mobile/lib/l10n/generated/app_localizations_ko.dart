@@ -9367,6 +9367,12 @@ class AppLocalizationsKo extends AppLocalizations {
       '오디오를 추가한 동안에는 쓸 수 없어요';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => '자동';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => '수동';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => '수동 노출';
 
   @override

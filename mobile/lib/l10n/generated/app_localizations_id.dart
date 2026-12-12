@@ -9733,6 +9733,12 @@ class AppLocalizationsId extends AppLocalizations {
       'Tidak tersedia selama ada audio yang ditambahkan';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Otomatis';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manual';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Eksposur manual';
 

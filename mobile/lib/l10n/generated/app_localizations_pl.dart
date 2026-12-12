@@ -10052,6 +10052,12 @@ class AppLocalizationsPl extends AppLocalizations {
       'Niedostępne, gdy dodano audio';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Ręcznie';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Ręczna ekspozycja';
 

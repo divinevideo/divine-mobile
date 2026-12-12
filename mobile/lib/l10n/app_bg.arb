@@ -3064,6 +3064,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "Осмина скорост",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} при {fps} кадъра/сек, без звук",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "Не е налично, докато има добавено аудио",
+  "videoRecorderCameraSettingsModeAuto": "Авто",
+  "videoRecorderCameraSettingsModeManual": "Ръчно",
   "videoRecorderCameraSettingsManualExposureLabel": "Ръчна експозиция",
   "videoRecorderCameraSettingsManualExposureHint": "Задай ръчно ISO и скоростта на затвора. Яркостта, усилването при слаба светлина и автоматичната светкавица се изключват.",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

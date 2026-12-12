@@ -9826,6 +9826,12 @@ class AppLocalizationsUr extends AppLocalizations {
       'آڈیو شامل ہونے تک دستیاب نہیں';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'خودکار';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'دستی';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => 'دستی ایکسپوژر';
 
   @override

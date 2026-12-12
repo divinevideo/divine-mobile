@@ -4914,6 +4914,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "八分之一速",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed}，{fps} fps，无声音",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "添加音频时不可用",
+  "videoRecorderCameraSettingsModeAuto": "自动",
+  "videoRecorderCameraSettingsModeManual": "手动",
   "videoRecorderCameraSettingsManualExposureLabel": "手动曝光",
   "videoRecorderCameraSettingsManualExposureHint": "自己设置 ISO 和快门速度。亮度、弱光增强和自动闪光灯会关闭。",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

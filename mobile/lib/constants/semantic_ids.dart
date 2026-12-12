@@ -90,9 +90,9 @@ abstract class SemanticIds {
   static const String cameraSettingsFocusSlider =
       'camera_settings_focus_slider';
 
-  /// The white balance slider on the camera settings page.
-  static const String cameraSettingsWhiteBalanceSlider =
-      'camera_settings_white_balance_slider';
+  /// The white balance presets on the camera settings page.
+  static const String cameraSettingsWhiteBalancePresets =
+      'camera_settings_white_balance_presets';
 
   /// The manual color temperature slider on the camera settings page.
   static const String cameraSettingsTemperatureSlider =

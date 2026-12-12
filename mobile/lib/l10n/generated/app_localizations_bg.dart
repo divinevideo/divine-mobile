@@ -9910,6 +9910,12 @@ class AppLocalizationsBg extends AppLocalizations {
       'Не е налично, докато има добавено аудио';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Авто';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Ръчно';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Ръчна експозиция';
 

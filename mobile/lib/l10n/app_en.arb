@@ -7569,6 +7569,14 @@
   "@videoRecorderCameraSettingsSlowMotionSoundHint": {
     "description": "Shown in the camera settings slow-motion section instead of the speeds while an audio track is added to record against: a slowed take cannot stay in sync with it."
   },
+  "videoRecorderCameraSettingsModeAuto": "Auto",
+  "@videoRecorderCameraSettingsModeAuto": {
+    "description": "Segment of the Auto/Manual switch beside the exposure, focus and white balance headings on the camera settings page: the camera controls the section on its own. Keep it short; it sits beside the heading."
+  },
+  "videoRecorderCameraSettingsModeManual": "Manual",
+  "@videoRecorderCameraSettingsModeManual": {
+    "description": "Segment of the Auto/Manual switch beside the exposure, focus and white balance headings on the camera settings page: the section's sliders are set by hand. Keep it short; it sits beside the heading."
+  },
   "videoRecorderCameraSettingsManualExposureLabel": "Manual exposure",
   "@videoRecorderCameraSettingsManualExposureLabel": {
     "description": "Switch on the camera settings page that sets ISO and shutter speed by hand instead of letting the camera meter them."

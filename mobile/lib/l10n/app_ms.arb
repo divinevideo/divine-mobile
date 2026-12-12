@@ -4914,6 +4914,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "Satu perlapan kelajuan",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} pada {fps} fps, tanpa bunyi",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "Tidak tersedia semasa audio ditambah",
+  "videoRecorderCameraSettingsModeAuto": "Auto",
+  "videoRecorderCameraSettingsModeManual": "Manual",
   "videoRecorderCameraSettingsManualExposureLabel": "Pendedahan manual",
   "videoRecorderCameraSettingsManualExposureHint": "Tetapkan sendiri ISO dan kelajuan pengatup. Kecerahan, penggalak cahaya malap dan denyar automatik akan dimatikan.",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

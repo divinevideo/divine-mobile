@@ -9828,6 +9828,12 @@ class AppLocalizationsSv extends AppLocalizations {
       'Inte tillgängligt medan ljud är tillagt';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manuellt';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Manuell exponering';
 

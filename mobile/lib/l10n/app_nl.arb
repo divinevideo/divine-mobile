@@ -2823,6 +2823,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "Achtste snelheid",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} met {fps} fps, zonder geluid",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "Niet beschikbaar zolang er audio is toegevoegd",
+  "videoRecorderCameraSettingsModeAuto": "Auto",
+  "videoRecorderCameraSettingsModeManual": "Handmatig",
   "videoRecorderCameraSettingsManualExposureLabel": "Handmatige belichting",
   "videoRecorderCameraSettingsManualExposureHint": "Stel ISO en sluitertijd zelf in. Helderheid, boost bij weinig licht en automatische flitser gaan uit.",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

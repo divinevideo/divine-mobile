@@ -9598,6 +9598,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderCameraSettingsSlowMotionSoundHint => 'ኦዲዮ ሲታከል አይገኝም';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'ራስ-ሰር';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'በእጅ';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'በእጅ የሚስተካከል ተጋላጭነት';
 

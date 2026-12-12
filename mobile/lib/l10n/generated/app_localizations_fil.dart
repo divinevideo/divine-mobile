@@ -9898,6 +9898,12 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi available habang may idinagdag na audio';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manual';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Manual exposure';
 
