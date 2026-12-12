@@ -282,6 +282,47 @@ void main() {
     );
 
     blocTest<CameraTipsCubit, CameraTipsState>(
+      'omits tutorials that need a warning before preview or playback',
+      build: () {
+        stubContentFilter(
+          (videos) => [
+            for (final video in videos)
+              if (video.id == drawVideo.id)
+                video.copyWith(warnLabels: const ['content-warning'])
+              else
+                video,
+          ],
+        );
+        when(
+          () => mockVideosRepository.getAuthorFeed(
+            authorPubkey: AppConstants.howToDivinePubkey,
+          ),
+        ).thenAnswer(
+          (_) async => AuthorFeedResult(
+            authorPubkey: AppConstants.howToDivinePubkey,
+            videos: [drawVideo, layoutVideo],
+          ),
+        );
+        return CameraTipsCubit(
+          videosRepository: mockVideosRepository,
+          tipsContext: CameraTipsContext.editorDraw,
+        );
+      },
+      act: (cubit) => cubit.load(),
+      expect: () => [
+        const CameraTipsState(
+          tipsContext: CameraTipsContext.editorDraw,
+          status: CameraTipsStatus.loading,
+        ),
+        CameraTipsState(
+          tipsContext: CameraTipsContext.editorDraw,
+          status: CameraTipsStatus.loaded,
+          more: [layoutVideo],
+        ),
+      ],
+    );
+
+    blocTest<CameraTipsCubit, CameraTipsState>(
       'passes skipCache: true on forceRefresh',
       build: () {
         stubContentFilter();

@@ -7,7 +7,6 @@ import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/observability/reportable_error.dart';
-import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 part 'camera_tips_state.dart';
@@ -45,7 +44,12 @@ class CameraTipsCubit extends Cubit<CameraTipsState> {
         result.videos,
         includeFeedShape: false,
       );
-      final ranked = rankTutorialsForContext(permitted, state.tipsContext);
+      // These compact previews and the inline player cannot ask the viewer
+      // to reveal warned media, so do not render it here.
+      final ranked = rankTutorialsForContext(
+        permitted.where((video) => video.warnLabels.isEmpty).toList(),
+        state.tipsContext,
+      );
       emit(
         state.copyWith(
           status: CameraTipsStatus.loaded,
@@ -54,21 +58,14 @@ class CameraTipsCubit extends Cubit<CameraTipsState> {
         ),
       );
     } on Exception catch (error, stackTrace) {
-      Log.warning(
-        'Failed to load @howtodivine tutorials',
-        name: 'CameraTipsCubit',
-        category: LogCategory.video,
-        error: error,
-        stackTrace: stackTrace,
-      );
-      addError(error, stackTrace);
       if (isClosed) return;
+      addError(error, stackTrace);
       emit(state.copyWith(status: CameraTipsStatus.failure));
     } on Object catch (error, stackTrace) {
       // Not a network or API failure: a programming error worth reporting.
       // The sheet still needs a failure state, or it spins forever.
-      addError(Reportable(error, context: 'CameraTipsCubit.load'), stackTrace);
       if (isClosed) return;
+      addError(Reportable(error, context: 'CameraTipsCubit.load'), stackTrace);
       emit(state.copyWith(status: CameraTipsStatus.failure));
     }
   }
