@@ -195,7 +195,9 @@ P2pkSecretCondition? parseP2pkSecret(String secret) {
         if (parsed == null || parsed < 1) {
           throw const CashuP2pkException('Invalid P2PK n_sigs tag value');
         }
-        requiredSignatures = parsed;
+        if (parsed > requiredSignatures) {
+          requiredSignatures = parsed;
+        }
       } else if (tagName == 'locktime') {
         hasLocktime = true;
       } else if (tagName == 'refund') {

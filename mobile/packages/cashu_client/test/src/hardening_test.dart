@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:bip340/bip340.dart' as bip340;
 import 'package:cashu_client/cashu_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -253,55 +254,206 @@ void main() {
       });
       expect(fromObj.witness, equals('{"signatures":[]}'));
     });
+
+    test('disables redirects on GET and POST requests', () async {
+      final seenFollowRedirects = <bool>[];
+      final client = CashuMintClient(
+        'https://mint.example.com',
+        httpClient: MockClient((request) async {
+          seenFollowRedirects.add(request.followRedirects);
+          if (request.method == 'GET') {
+            return http.Response(jsonEncode(const <String, dynamic>{}), 200);
+          }
+          return http.Response(
+            jsonEncode(const <String, dynamic>{
+              'quote': 'q1',
+              'request': 'lnbc1...',
+              'state': 'UNPAID',
+            }),
+            200,
+          );
+        }),
+      );
+      await client.getInfo();
+      await client.requestMintQuote(amount: 10);
+      expect(seenFollowRedirects, equals(const <bool>[false, false]));
+    });
+
+    test(
+      'invalid UTF-8 response bytes throw CashuMintHttpException',
+      () async {
+        for (final statusCode in const <int>[200, 500]) {
+          final client = CashuMintClient(
+            'https://mint.example.com',
+            httpClient: MockClient(
+              (_) async => http.Response.bytes(
+                const <int>[0xff, 0xfe],
+                statusCode,
+                headers: const <String, String>{
+                  'content-type': 'application/json; charset=utf-8',
+                },
+              ),
+            ),
+          );
+          await expectLater(
+            client.getInfo(),
+            throwsA(
+              isA<CashuMintHttpException>().having(
+                (e) => e.statusCode,
+                'statusCode',
+                statusCode,
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
+      'wraps model FormatException as CashuMintHttpException',
+      () async {
+        final client = CashuMintClient(
+          'https://mint.example.com',
+          httpClient: MockClient(
+            (_) async => http.Response(
+              jsonEncode(const <String, dynamic>{
+                'quote': 'q1',
+                'request': 'lnbc1...',
+                'amount': 0,
+              }),
+              200,
+            ),
+          ),
+        );
+        await expectLater(
+          client.requestMintQuote(amount: 10),
+          throwsA(isA<CashuMintHttpException>()),
+        );
+      },
+    );
+
+    test('validates wrong-typed optional fields in MintInfo and quotes', () {
+      final info = MintInfo.fromJson(const <String, dynamic>{
+        'name': 123,
+        'pubkey': true,
+        'version': <String>[],
+        'description': <String, dynamic>{},
+      });
+      expect(info.name, isNull);
+      expect(info.pubkey, isNull);
+      expect(info.version, isNull);
+      expect(info.description, isNull);
+
+      expect(
+        () => MintQuote.fromJson(const <String, dynamic>{
+          'quote': 'q1',
+          'request': 'lnbc1...',
+          'state': 42,
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => MintQuote.fromJson(const <String, dynamic>{
+          'quote': 'q1',
+          'request': 'lnbc1...',
+          'paid': 'yes',
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => MintQuote.fromJson(const <String, dynamic>{
+          'quote': 'q1',
+          'request': 'lnbc1...',
+          'expiry': 'soon',
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => MeltQuote.fromJson(const <String, dynamic>{
+          'quote': 'q1',
+          'amount': 10,
+          'fee_reserve': 1,
+          'state': 99,
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => MeltQuote.fromJson(const <String, dynamic>{
+          'quote': 'q1',
+          'amount': 10,
+          'fee_reserve': 1,
+          'payment_preimage': 123,
+        }),
+        throwsA(isA<FormatException>()),
+      );
+    });
   });
 
   group('NUT-11 unsupported constraints fail closed', () {
-    CashuProof proofWithTags(List<List<dynamic>> tags) {
+    CashuProof signedProofWithTags(List<List<dynamic>> tags) {
       final secret = jsonEncode(<dynamic>[
         'P2PK',
         <String, dynamic>{
           'nonce': '00' * 32,
           'data': validCompressedC,
-          'tags': tags,
+          if (tags.isNotEmpty) 'tags': tags,
         },
       ]);
+      final sig = bip340.sign(validPrivKey, hashP2pkSecret(secret), '00' * 32);
       return CashuProof(
         id: validKeysetId,
         amount: 1,
         secret: secret,
         c: validCompressedC,
+        witness: <String, dynamic>{
+          'signatures': <String>[sig],
+        },
       );
     }
 
-    test('SIG_ALL, multisig n_sigs > 1, locktime, and refund fail closed', () {
-      final cases = <CashuProof>[
-        proofWithTags(const <List<dynamic>>[
-          <String>['sigflag', 'SIG_ALL'],
-        ]),
-        proofWithTags(const <List<dynamic>>[
-          <String>['n_sigs', '2'],
-        ]),
-        proofWithTags(const <List<dynamic>>[
-          <String>['locktime', '1700000000'],
-        ]),
-        proofWithTags(const <List<dynamic>>[
-          <String>['refund', validCompressedC],
-        ]),
-      ];
+    test(
+      'SIG_ALL, multisig n_sigs > 1, duplicate n_sigs, locktime, and refund '
+      'fail closed even with a valid BIP-340 signature',
+      () {
+        final controlProof = signedProofWithTags(const <List<dynamic>>[]);
+        expect(isProofLockedToPrivateKey(controlProof, validPrivKey), isTrue);
+        expect(verifyP2pkWitness(controlProof), isTrue);
 
-      for (final proof in cases) {
-        expect(
-          () => signP2pkProof(proof, validPrivKey),
-          throwsA(isA<CashuP2pkException>()),
-        );
-        expect(verifyP2pkWitness(proof), isFalse);
-      }
-    });
+        final cases = <CashuProof>[
+          signedProofWithTags(const <List<dynamic>>[
+            <String>['sigflag', 'SIG_ALL'],
+          ]),
+          signedProofWithTags(const <List<dynamic>>[
+            <String>['n_sigs', '2'],
+          ]),
+          signedProofWithTags(const <List<dynamic>>[
+            <String>['n_sigs', '2'],
+            <String>['n_sigs', '1'],
+          ]),
+          signedProofWithTags(const <List<dynamic>>[
+            <String>['locktime', '1700000000'],
+          ]),
+          signedProofWithTags(const <List<dynamic>>[
+            <String>['refund', validCompressedC],
+          ]),
+        ];
+
+        for (final proof in cases) {
+          expect(isProofLockedToPrivateKey(proof, validPrivKey), isFalse);
+          expect(
+            () => signP2pkProof(proof, validPrivKey),
+            throwsA(isA<CashuP2pkException>()),
+          );
+          expect(verifyP2pkWitness(proof), isFalse);
+        }
+      },
+    );
   });
 
   group('normalizeMintUrl authority hardening', () {
     test(
-      'rejects double-port smuggling, bad ports, invalid IPv6, and whitespace',
+      'rejects double-port smuggling, bad ports, invalid IPv6, invalid host '
+      'labels, and whitespace',
       () {
         for (final bad in <String>[
           'https://mint.example.com:80:443',
@@ -309,6 +461,10 @@ void main() {
           'https://mint.example.com: 443',
           'https://[]/',
           'https://[foo bar]/',
+          'https://[1::2::3]/',
+          'https://mint_bad.example.com',
+          'https://evil"é.com',
+          'https://evil%2fé.com',
           'https://mint example.com',
           'https://mint.example.com/a b',
           r'https://mint.example.com\evil',

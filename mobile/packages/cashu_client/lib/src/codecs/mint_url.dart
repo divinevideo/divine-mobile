@@ -184,11 +184,19 @@ String _normalizeHost(String rawHost) {
       }
       encodedLabels.add(label);
     } else {
+      for (final cp in label.runes) {
+        if (cp < 0x80 && !_isValidAsciiHostChar(cp)) {
+          throw InvalidMintUrlException('Invalid host label "$label"');
+        }
+      }
       encodedLabels.add('xn--${_encodePunycode(label)}');
     }
   }
   return encodedLabels.join('.');
 }
+
+bool _isValidAsciiHostChar(int cp) =>
+    (cp >= 0x61 && cp <= 0x7a) || (cp >= 0x30 && cp <= 0x39) || cp == 0x2d;
 
 // RFC 3492 Punycode encoder for IDNA domain labels.
 String _encodePunycode(String input) {

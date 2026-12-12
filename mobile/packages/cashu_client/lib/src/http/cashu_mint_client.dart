@@ -293,7 +293,7 @@ class CashuMintClient {
 
   Map<String, dynamic> _decodeResponse(String path, http.Response response) {
     Map<String, dynamic>? decoded;
-    if (response.body.isNotEmpty) {
+    if (response.bodyBytes.isNotEmpty) {
       try {
         final raw = jsonDecode(response.body);
         if (raw is Map<String, dynamic>) {
