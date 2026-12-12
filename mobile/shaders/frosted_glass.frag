@@ -51,8 +51,8 @@ void main() {
   float sparkle = 0.0;
   for (int i = 0; i < 8; i++) {
     float k = float(i);
-    vec2 cell = floor(g + fract(k * vec2(0.618034, 0.381966)));
-    vec3 h = hash3(cell + k * vec2(61.0, 37.0));
+    vec2 cell = floor(g + fract(k * vec2(0.7548777, 0.5698403)));
+    vec3 h = hash3(cell + k * vec2(61.37, 37.61));
     float a = 6.2831853 * h.x;
     vec2 q = abs(p + reach * h.y * vec2(cos(a), sin(a)));
     sum += tap(uSize - abs(uSize - q));

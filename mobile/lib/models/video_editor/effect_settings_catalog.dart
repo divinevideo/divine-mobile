@@ -820,7 +820,7 @@ const _flutedGlassSettings = <EffectSetting>[
 const _frostedGlassSettings = <EffectSetting>[
   EffectSliderSetting(
     key: EffectSettingKeys.frost,
-    label: EffectSettingLabel.frost,
+    label: EffectSettingLabel.reach,
     group: EffectSettingGroup.look,
     defaultValue: 1,
     min: 0.3,

@@ -54,12 +54,13 @@ class FrostedGlassVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRA
         }
 
         // `g` is the pixel's place on the hash's grid, 540 cells across the
-        // shorter side. Read `k` shifts the grid by the fractions of a cell
-        // the golden ratio steps through, and salts the hash, so no two
-        // reads share their scatter. Of each hash, `x` turns the read, `y`
-        // picks how far it goes, evenly up to `reach`, so the reads crowd
-        // around the pixel and thin out further off, and `z` is the glass's
-        // sparkle.
+        // shorter side. Read `k` shifts the grid by the steps of the R2
+        // sequence, which move independently on each axis so the shifts never
+        // line up on one diagonal, and salts the hash by a fraction of a cell,
+        // so no two reads hash the same cell, here or anywhere else in the
+        // frame. Of each hash, `x` turns the read, `y` picks how far it goes,
+        // evenly up to `reach`, so the reads crowd around the pixel and thin
+        // out further off, and `z` is the glass's sparkle.
         private const val FRAGMENT_SHADER = ShaderVideoEffect.PRELUDE + """
 uniform float uIntensity;
 uniform float uFrost;
@@ -79,8 +80,8 @@ void main() {
   float sparkle = 0.0;
   for (int i = 0; i < 8; i++) {
     float k = float(i);
-    vec2 cell = floor(g + fract(k * vec2(0.618034, 0.381966)));
-    vec3 h = hash3(cell + k * vec2(61.0, 37.0));
+    vec2 cell = floor(g + fract(k * vec2(0.7548777, 0.5698403)));
+    vec3 h = hash3(cell + k * vec2(61.37, 37.61));
     float a = 6.2831853 * h.x;
     vec2 q = abs(p + reach * h.y * vec2(cos(a), sin(a)));
     sum += tap(uSize - abs(uSize - q));

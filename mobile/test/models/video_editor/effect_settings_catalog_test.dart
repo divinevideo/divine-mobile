@@ -116,12 +116,14 @@ void main() {
     });
 
     test('frosts the frosted glass from 0.3 to 3 times the default, the range '
-        'the native renderers clamp it to', () {
+        'the native renderers clamp it to, under the Reach label rather than '
+        'one that translates to the effect name', () {
       final frost =
           effectSettingsOf(EditorEffectType.frostedGlass).single
               as EffectSliderSetting;
 
       expect(frost.key, 'frost');
+      expect(frost.label, EffectSettingLabel.reach);
       expect(frost.defaultValue, 1);
       expect(frost.min, 0.3);
       expect(frost.max, 3);

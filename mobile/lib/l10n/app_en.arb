@@ -8628,7 +8628,7 @@
   },
   "videoEditorDropsFrostLabel": "Frost",
   "@videoEditorDropsFrostLabel": {
-    "description": "Slider label in the Drops and Frosted Glass effect settings: how frosted (blurred, like frosted glass) the drops or the glass are."
+    "description": "Slider label in the Drops effect settings: how frosted (blurred, like frosted glass) the drops are."
   },
   "videoEditorDropsFringesLabel": "Color fringes",
   "@videoEditorDropsFringesLabel": {

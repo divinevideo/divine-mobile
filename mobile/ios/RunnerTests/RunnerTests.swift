@@ -2539,10 +2539,10 @@ final class DropsVideoEffectTests: XCTestCase {
 /// Light leak, light rays, anamorphic, prism, window light, spotlight, disco,
 /// laser, lightning, particles, the intros and outros, tilt-shift, swirl,
 /// ripple, fluted glass, frosted glass, the tunnels, zoom blur, spin blur,
-/// comic, 8-bit, 3D
-/// glasses, riso print, colour splash, watercolour, oil paint, pencil sketch,
-/// neon edges, stained glass, ASCII, thermal camera, night vision, X-ray, pop
-/// art, bricks, cross-stitch, paper cut and pixel sort are drawn with Metal
+/// comic, 8-bit, 3D glasses, riso print, colour splash, watercolour, oil
+/// paint, pencil sketch, neon edges, stained glass, ASCII, thermal camera,
+/// night vision, X-ray, pop art, bricks, cross-stitch, paper cut and pixel
+/// sort are drawn with Metal
 /// kernels on iOS
 /// and macOS (`ShaderVideoEffect`), and with the same shaders in GLSL on
 /// Android and in the effects picker (`shaders/*.frag`). These tests check
@@ -3551,17 +3551,23 @@ final class ShaderVideoEffectTests: XCTestCase {
   }
 
   func testFrostedGlassDrawsWhatTheAndroidShaderDraws() {
-    let cases: [(intensity: Double, frost: Double)] = [(1.0, 1), (0.45, 1), (0.8, 2.6)]
+    let cases: [(intensity: Double, frost: Double)] = [
+      (1.0, 1), (0.45, 1), (0.8, 2.6), (1.0, 3),
+    ]
     for (intensity, frost) in cases {
       let effect = FrostedGlassVideoEffect(params: ["intensity": intensity, "frost": frost])
       let expected = eachPixel { (px: Double, py: Double) -> [Double] in
         self.frostedGlass(px, py, intensity: intensity, frost: frost)
       }
       let difference = compare(effect, seconds: 0, expected)
-      // The scatter hashes each read, and a hash right on a whole number
-      // wraps to either end, on the GPU and here; a change to the scatter,
-      // the grid, the milk or the sparkle moves far more.
-      XCTAssertLessThan(difference.share, 0.002, "intensity \(intensity), frost \(frost)")
+      // The GPU and this copy part only where a read lands right on a cell
+      // edge, a few channels a frame. At full frost the reads reach 13 px past
+      // the frame's edges, which pins the mirror there.
+      XCTAssertLessThan(difference.share, 0.0005, "intensity \(intensity), frost \(frost)")
+      // A change to the milk or the sparkle moves each channel by less than
+      // the 0.01 the share counts, but moves the mean well past where the GPU's
+      // rounding leaves it.
+      XCTAssertLessThan(difference.mean, 0.0005, "intensity \(intensity), frost \(frost)")
     }
   }
 
@@ -4580,10 +4586,11 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(allThrough, 0.8)
   }
 
-  /// How far `effect`'s output is from `expected`: the worst channel, and the
-  /// share of channels off by more than 0.01.
+  /// How far `effect`'s output is from `expected`: the worst channel, the
+  /// share of channels off by more than 0.01, and the mean difference over
+  /// every channel.
   private func compare(_ effect: ShaderVideoEffect, seconds: Double, _ expected: [Double])
-    -> (worst: Double, share: Double)
+    -> (worst: Double, share: Double, mean: Double)
   {
     let effectTimeUs = Int64(seconds * 1_000_000)
     let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: effectTimeUs)
@@ -4596,17 +4603,20 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
     var worst: Double = 0
     var off = 0
+    var total: Double = 0
     for y in 0..<height {
       for x in 0..<width {
         for k in 0..<3 {
           let got = Double(drawn[((height - 1 - y) * width + x) * 4 + k])
           let difference: Double = abs(got - expected[(y * width + x) * 3 + k])
           worst = max(worst, difference)
+          total += difference
           if difference > 0.01 { off += 1 }
         }
       }
     }
-    return (worst, Double(off) / Double(width * height * 3))
+    let channels = Double(width * height * 3)
+    return (worst, Double(off) / channels, total / channels)
   }
 
   // MARK: The shaders on the CPU, for the RGB frame stored bottom row first.
@@ -6699,9 +6709,9 @@ final class ShaderVideoEffectTests: XCTestCase {
     var sparkle: Double = 0
     for i in 0..<8 {
       let k = Float(i)
-      let cx: Float = (gx + fract(k * 0.618034)).rounded(.down)
-      let cy: Float = (gy + fract(k * 0.381966)).rounded(.down)
-      let r: [Float] = hash(cx + k * 61, cy + k * 37)
+      let cx: Float = (gx + fract(k * 0.7548777)).rounded(.down)
+      let cy: Float = (gy + fract(k * 0.5698403)).rounded(.down)
+      let r: [Float] = hash(cx + k * 61.37, cy + k * 37.61)
       let a: Double = 6.2831853 * Double(r[0])
       let far: Double = reach * Double(r[1])
       let qx: Double = abs(px + far * cos(a))

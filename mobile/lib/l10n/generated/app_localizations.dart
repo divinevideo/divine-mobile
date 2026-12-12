@@ -17976,7 +17976,7 @@ abstract class AppLocalizations {
   /// **'Speed'**
   String get videoEditorDropsSpeedLabel;
 
-  /// Slider label in the Drops and Frosted Glass effect settings: how frosted (blurred, like frosted glass) the drops or the glass are.
+  /// Slider label in the Drops effect settings: how frosted (blurred, like frosted glass) the drops are.
   ///
   /// In en, this message translates to:
   /// **'Frost'**
