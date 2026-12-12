@@ -178,6 +178,8 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
     } finally {
       emitIfOpen(state.copyWith(isVerifyingAge: false));
     }
+    // The screen that supplies these checks is gone once this closes.
+    if (isClosed) return VerifyAgeOutcome.answered;
     if (_isAwaitingAccountStatus()) return VerifyAgeOutcome.noAnswer;
     // Only a viewer who still has to confirm 18+ goes on to settings; any
     // other answer changes the notice or plays the video.

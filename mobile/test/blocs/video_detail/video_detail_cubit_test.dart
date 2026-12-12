@@ -395,8 +395,10 @@ void main() {
       late HiddenVideoReason? hiddenReason;
       late int asks;
       late Future<void> Function() answer;
+      late bool screenGone;
 
       setUp(() {
+        screenGone = false;
         awaitingAccountStatus = true;
         hiddenReason = HiddenVideoReason.ageVerificationRequired;
         asks = 0;
@@ -420,8 +422,15 @@ void main() {
           videosRepository: () => repository,
           isRelayReady: () => true,
           relayReadyStream: () => const Stream<bool>.empty(),
-          visibilityOf: (_) => VideoVisibility(hiddenReason: hiddenReason),
-          isAwaitingAccountStatus: () => awaitingAccountStatus,
+          visibilityOf: (_) {
+            // As WidgetRef.read does once the screen has unmounted.
+            if (screenGone) throw StateError('read after unmount');
+            return VideoVisibility(hiddenReason: hiddenReason);
+          },
+          isAwaitingAccountStatus: () {
+            if (screenGone) throw StateError('read after unmount');
+            return awaitingAccountStatus;
+          },
           askForAccountStatus: () {
             asks++;
             return answer();
@@ -525,6 +534,7 @@ void main() {
 
         final outcome = cubit.verifyAge();
         await cubit.close();
+        screenGone = true;
         reply.complete();
 
         await expectLater(outcome, completes);
