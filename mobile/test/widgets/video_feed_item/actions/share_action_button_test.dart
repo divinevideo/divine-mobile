@@ -722,6 +722,7 @@ void main() {
               video: any(named: 'video'),
               watermarkText: any(named: 'watermarkText'),
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).thenAnswer((_) => render.future);
 
@@ -741,6 +742,7 @@ void main() {
               video: testVideo,
               watermarkText: any(named: 'watermarkText'),
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).called(1);
           verifyNever(() => instagramStoryShareService.shareVideo(any()));
@@ -759,6 +761,7 @@ void main() {
               video: any(named: 'video'),
               watermarkText: any(named: 'watermarkText'),
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).thenAnswer((_) => render.future);
           when(
@@ -797,6 +800,7 @@ void main() {
               video: any(named: 'video'),
               watermarkText: any(named: 'watermarkText'),
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).thenAnswer((_) => render.future);
 
@@ -825,6 +829,7 @@ void main() {
               video: testVideo,
               watermarkText: any(named: 'watermarkText'),
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).called(1);
           render.complete(const WatermarkDownloadFailure('stopped'));
@@ -841,6 +846,7 @@ void main() {
               video: any(named: 'video'),
               watermarkText: any(named: 'watermarkText'),
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
 
@@ -859,6 +865,7 @@ void main() {
               video: testVideo,
               watermarkText: '@Fixture Creator',
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).called(1);
         });

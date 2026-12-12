@@ -363,8 +363,12 @@ void main() {
           video: any(named: 'video'),
           watermarkText: any(named: 'watermarkText'),
           onProgress: any(named: 'onProgress'),
+          isCancelled: any(named: 'isCancelled'),
         ),
       ).thenAnswer((_) => render.future);
+      when(
+        () => watermarkDownloadService.cancelWatermarkedCopy(any()),
+      ).thenAnswer((_) async {});
       when(
         () => instagramStoryShareService.shareVideo(any()),
       ).thenAnswer((_) async {});
@@ -430,6 +434,9 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       verifyNever(() => instagramStoryShareService.shareVideo(any()));
+      verify(
+        () => watermarkDownloadService.cancelWatermarkedCopy(any()),
+      ).called(1);
       expect(find.byType(InstagramStoryShareView), findsNothing);
       expect(find.text('share'), findsOneWidget);
     });

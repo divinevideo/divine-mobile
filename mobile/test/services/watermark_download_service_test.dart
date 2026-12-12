@@ -494,6 +494,71 @@ void main() {
         expect(await copy, isA<WatermarkDownloadSuccess>());
         verify(() => mockGallerySave.saveVideoToGallery(any())).called(1);
       });
+
+      test('does not render a copy cancelled while the video was '
+          'downloading', () async {
+        final editor = _arrangeWatermarkRender(
+          tempPrefix: 'watermark-copy-cancelled-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        ).editor;
+
+        final stages = <WatermarkDownloadStage>[];
+        final result = await service.renderWatermarkedCopy(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: stages.add,
+          isCancelled: () => true,
+        );
+
+        expect(result, isA<WatermarkDownloadFailure>());
+        expect(stages, [
+          WatermarkDownloadStage.downloading,
+          WatermarkDownloadStage.watermarking,
+        ]);
+        expect(editor.lastRenderTask, isNull);
+        verifyNever(
+          () => mockC2pa.resignDerived(
+            outputPath: any(named: 'outputPath'),
+            sourcePath: any(named: 'sourcePath'),
+            action: any(named: 'action'),
+          ),
+        );
+      });
+    });
+
+    group('cancelWatermarkedCopy', () {
+      test('stops the copy that is rendering and leaves a Save Video of the '
+          'same video rendering', () async {
+        final editor = _HeldProVideoEditor();
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-copy-cancel-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+          fakeEditor: editor,
+        );
+        final video = _createTestVideo();
+
+        final save = service.downloadWithWatermark(
+          video: video,
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+        await editor.starts.moveNext();
+        final copy = service.renderWatermarkedCopy(
+          video: video,
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+        await editor.starts.moveNext();
+
+        await service.cancelWatermarkedCopy(video);
+        editor.releaseAll();
+
+        expect(await copy, isA<WatermarkDownloadFailure>());
+        expect(await save, isA<WatermarkDownloadSuccess>());
+        verify(() => mockGallerySave.saveVideoToGallery(any())).called(1);
+      });
     });
 
     group('_getVideoFile (cached file fallback)', () {
