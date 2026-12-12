@@ -150,6 +150,63 @@ void main() {
       );
     });
 
+    test('getKeys verifies v2 keyset IDs including fee metadata', () async {
+      final client = CashuMintClient(
+        'https://mint-1.example.com',
+        httpClient: MockClient((_) async {
+          return http.Response(
+            jsonEncode({
+              'keysets': [
+                {
+                  'id': InteropVectors.vector7IdV2WithFee100,
+                  'unit': 'sat',
+                  'input_fee_ppk': 100,
+                  'keys': {
+                    for (final entry in InteropVectors.vector7Keys.entries)
+                      '${entry.key}': entry.value,
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      final keys = await client.getKeys(
+        keysetId: InteropVectors.vector7IdV2WithFee100,
+      );
+      expect(keys.single.keys, equals(InteropVectors.vector7Keys));
+    });
+
+    test('getKeys rejects mismatched and unverifiable keysets', () async {
+      for (final id in [
+        InteropVectors.vector7IdV2,
+        InteropVectors.vector7IdV1,
+      ]) {
+        final client = CashuMintClient(
+          'https://mint-1.example.com',
+          httpClient: MockClient((_) async {
+            return http.Response(
+              jsonEncode({
+                'keysets': [
+                  {
+                    'id': id,
+                    'unit': 'sat',
+                    'keys': {'8': InteropVectors.vector7Keys[8]},
+                  },
+                ],
+              }),
+              200,
+            );
+          }),
+        );
+        await expectLater(
+          client.getKeys(keysetId: InteropVectors.vector7IdV1),
+          throwsA(isA<CashuMintHttpException>()),
+        );
+      }
+    });
+
     test('mint quote, check quote, and mintTokens roundtrip', () async {
       final mockClient = MockClient((request) async {
         if (request.url.path == '/v1/mint/quote/bolt11' &&

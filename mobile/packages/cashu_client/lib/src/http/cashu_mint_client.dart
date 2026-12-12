@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:cashu_client/src/codecs/mint_url.dart';
 import 'package:cashu_client/src/crypto/keyset_id.dart';
+import 'package:cashu_client/src/crypto/secp256k1_utils.dart';
 import 'package:cashu_client/src/exceptions/cashu_exception.dart';
 import 'package:cashu_client/src/models/blind_signature.dart';
 import 'package:cashu_client/src/models/blinded_message.dart';
@@ -87,16 +88,16 @@ class CashuMintClient {
   /// Fetches mint public keys (`GET /v1/keys` or `GET /v1/keys/{keysetId}`,
   /// NUT-01).
   ///
-  /// When [keysetId] is provided, validates it with [assertSupportedKeysetId]
-  /// before contacting the mint.
+  /// Returns supported keysets only, checking their IDs against the returned
+  /// public keys and, for v2, the associated metadata. When [keysetId] is
+  /// provided, the response must contain exactly that keyset.
   Future<List<CashuKeysetKeys>> getKeys({String? keysetId}) async {
-    final String path;
-    if (keysetId != null) {
-      final validated = assertSupportedKeysetId(keysetId);
-      path = '/v1/keys/${Uri.encodeComponent(validated)}';
-    } else {
-      path = '/v1/keys';
-    }
+    final requestedId = keysetId == null
+        ? null
+        : assertSupportedKeysetId(keysetId);
+    final path = requestedId == null
+        ? '/v1/keys'
+        : '/v1/keys/${Uri.encodeComponent(requestedId)}';
     final json = await _getJson(path);
     final rawKeysets = json['keysets'];
     if (rawKeysets is! List) {
@@ -104,7 +105,63 @@ class CashuMintClient {
         'Mint /v1/keys response missing keysets array',
       );
     }
-    return _parseObjectList(rawKeysets, path, CashuKeysetKeys.fromJson);
+    if (requestedId != null && rawKeysets.length != 1) {
+      throw const CashuMintHttpException('Expected a single mint keyset');
+    }
+    final keysets = <CashuKeysetKeys>[];
+    for (final item in rawKeysets) {
+      if (item is! Map<String, dynamic> || item['id'] is! String) {
+        throw const CashuMintHttpException('Invalid mint keyset response');
+      }
+      final id = (item['id'] as String).toLowerCase();
+      if (requestedId != null && id != requestedId) {
+        throw const CashuMintHttpException('Unexpected mint keyset ID');
+      }
+      if (!isSupportedKeysetId(id)) continue;
+      keysets.add(_parseVerifiedKeyset(item));
+    }
+    return List<CashuKeysetKeys>.unmodifiable(keysets);
+  }
+
+  CashuKeysetKeys _parseVerifiedKeyset(Map<String, dynamic> json) {
+    try {
+      final keyset = CashuKeysetKeys.fromJson(json);
+      if (keyset.keys.isEmpty) {
+        throw const FormatException('Empty mint keyset');
+      }
+      for (final key in keyset.keys.values) {
+        if (key.length != 66) {
+          throw const FormatException('Expected compressed mint key');
+        }
+        decodeSecp256k1PointHex(key);
+      }
+
+      final String derivedId;
+      if (keyset.id.startsWith('00')) {
+        derivedId = deriveKeysetIdV1(keyset.keys);
+      } else {
+        final fee = json['input_fee_ppk'];
+        final expiry = json['final_expiry'];
+        if ((fee != null && (fee is! int || fee < 0)) ||
+            (expiry != null && (expiry is! int || expiry < 0))) {
+          throw const FormatException('Invalid v2 mint keyset metadata');
+        }
+        derivedId = deriveKeysetIdV2(
+          keys: keyset.keys,
+          unit: keyset.unit,
+          inputFeePpk: fee is int ? fee : 0,
+          finalExpiry: expiry is int && expiry != 0 ? expiry : null,
+        );
+      }
+      if (keyset.id != derivedId) {
+        throw const CashuMintHttpException(
+          'Mint keys do not match their keyset ID',
+        );
+      }
+      return keyset;
+    } on FormatException {
+      throw const CashuMintHttpException('Invalid mint keyset response');
+    }
   }
 
   /// Requests a Lightning mint quote (`POST /v1/mint/quote/bolt11`, NUT-04).
