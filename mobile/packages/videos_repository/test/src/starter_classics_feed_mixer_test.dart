@@ -209,8 +209,8 @@ void main() {
         final tiedSecond = _video(504, originalLoops: 80_000_000);
         final missingLoops = _video(505);
         final negativeLoops = _video(506, originalLoops: -5);
-        // Include >32 tied entries so Dart's dual-pivot quicksort threshold
-        // would break stability if ties were not broken by original index.
+        // Enough entries that List.sort leaves insertion sort for its
+        // unstable quicksort, so ties must fall back to curated index.
         final extraTied = [
           for (var index = 0; index < 35; index++)
             _video(600 + index, originalLoops: 50_000_000),

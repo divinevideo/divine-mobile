@@ -36,8 +36,13 @@ const _maxSafeArchivalLoopCount = 9007199254740991;
 final _validArchivalLoopString = RegExp(r'^(?:\d+|\d{1,3}(?:,\d{3})+)$');
 final _leadingZeros = RegExp(r'^0+(?=\d)');
 
-/// Parses an archival loop count while rejecting malformed comma separators,
-/// fractional or negative numbers, unsafe values above 2^53 - 1, and known
+/// Parses an archived Vine loop count, returning null for anything that is
+/// not one.
+///
+/// Accepts a non-negative int, a whole-number double, or a string of digits
+/// written plain or in 3-digit comma groups, ignoring surrounding whitespace
+/// and leading zeros. Returns null for negative or fractional numbers,
+/// decimal strings such as `'42.0'`, values above 2^53 - 1, and the known
 /// max-int missing-count sentinels.
 int? tryParseArchivalLoopCount(dynamic value) {
   if (value is int) {
