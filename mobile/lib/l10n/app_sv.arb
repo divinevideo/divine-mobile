@@ -1551,6 +1551,7 @@
   "shareSheetAddToList": "Lägg till i lista",
   "shareSheetCopy": "Kopiera",
   "shareSheetShareVia": "Dela via",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "Händelse-JSON",
   "shareSheetEventId": "Händelse-ID",
   "shareSheetMoreActions": "Fler åtgärder",
@@ -1600,6 +1601,8 @@
   "watermarkDownloadStageDownloadingDesc": "Hämtar videon från nätverket...",
   "watermarkDownloadStageWatermarkingDesc": "Lägger till Divine-vattenmärket...",
   "watermarkDownloadStageSavingDesc": "Sparar den vattenmärkta videon i din kamerarulle...",
+  "instagramStoryShareOpening": "Öppnar Instagram",
+  "instagramStoryShareFailed": "Det gick inte att dela till Instagram",
   "shareMenuBookmarks": "Bokmärken",
   "shareMenuFollowSetsAvailable": "{count} följsamlingar tillgängliga",
   "@shareMenuFollowSetsAvailable": {

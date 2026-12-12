@@ -4436,6 +4436,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get shareSheetShareVia => 'Şununla paylaş';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'Olay JSON\'u';
 
   @override
@@ -4575,6 +4578,12 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Filigranlı video kamera rulosuna kaydediliyor...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram Açılıyor';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagram\'da paylaşılamadı';
 
   @override
   String get shareMenuBookmarks => 'Yer İmleri';

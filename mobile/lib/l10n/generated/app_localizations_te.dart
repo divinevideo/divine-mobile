@@ -4638,6 +4638,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get shareSheetShareVia => 'ద్వారా భాగస్వామ్యం చేయండి';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'ఈవెంట్ JSON';
 
   @override
@@ -4778,6 +4781,12 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'వాటర్‌మార్క్ చేసిన వీడియోను మీ కెమెరా రోల్‌లో సేవ్ చేస్తోంది...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram తెరుచుకుంటోంది';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagramకు షేర్ చేయడం విఫలమైంది';
 
   @override
   String get shareMenuBookmarks => 'బుక్‌మార్క్‌లు';

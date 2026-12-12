@@ -169,6 +169,11 @@ extension FlutterError: @retroactive Error {}
       messenger: engineBridge.applicationRegistrar.messenger()
     )
 
+    // Hands a video to Instagram's story composer.
+    InstagramStoryShareChannel.setup(
+      messenger: engineBridge.applicationRegistrar.messenger()
+    )
+
     NSLog("✅ AppDelegate: Implicit Flutter engine initialized with UIScene lifecycle")
   }
 
@@ -1034,5 +1039,133 @@ final class LibraryBackupFilesChannel: NSObject, UIDocumentPickerDelegate {
       top = presented
     }
     return top
+  }
+}
+
+/// The iOS side of `InstagramStoryShareService`.
+///
+/// Instagram takes a story background from the general pasteboard: the app
+/// puts the video there under Instagram's own type, then opens the
+/// `instagram-stories` scheme, and Instagram shows it in its story composer.
+/// Nothing is published until the user posts the story there.
+enum InstagramStoryShareChannel {
+  static let channelName = "divine/instagram_story_share"
+
+  /// The pasteboard type Instagram reads a story's background video from.
+  static let backgroundVideoType = "com.instagram.sharedSticker.backgroundVideo"
+
+  /// Instagram's documented time to live for the shared pasteboard items.
+  private static let pasteboardLifetime: TimeInterval = 5 * 60
+
+  /// Instagram's story composer scheme. `canOpenURL` answers for it only
+  /// while `LSApplicationQueriesSchemes` lists it.
+  static let scheme = "instagram-stories"
+
+  /// The video file exists but holds no bytes.
+  struct EmptyVideoError: LocalizedError {
+    var errorDescription: String? { "The video file is empty" }
+  }
+
+  static func setup(messenger: FlutterBinaryMessenger) {
+    FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        switch call.method {
+        case "isAvailable":
+          result(isAvailable)
+        case "shareVideo":
+          let args = call.arguments as? [String: Any]
+          shareVideo(
+            path: args?["path"] as? String,
+            appId: args?["appId"] as? String,
+            result: result
+          )
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+  }
+
+  /// The story composer's URL, which names the sharing app to Instagram.
+  static func shareURL(appId: String) -> URL? {
+    var components = URLComponents()
+    components.scheme = scheme
+    components.host = "share"
+    components.queryItems = [URLQueryItem(name: "source_application", value: appId)]
+    return components.url
+  }
+
+  /// What goes on the pasteboard for Instagram: the video, under the one
+  /// type its story composer reads a background video from.
+  static func pasteboardItems(video: Data) -> [[String: Any]] {
+    [[backgroundVideoType: video]]
+  }
+
+  static func writeVideo(_ video: Data, to pasteboard: UIPasteboard) -> Int {
+    pasteboard.setItems(
+      pasteboardItems(video: video),
+      options: [
+        .localOnly: true,
+        .expirationDate: Date().addingTimeInterval(pasteboardLifetime)
+      ]
+    )
+    return pasteboard.changeCount
+  }
+
+  static func clearVideo(from pasteboard: UIPasteboard, ifUnchangedSince changeCount: Int) {
+    guard pasteboard.changeCount == changeCount else { return }
+    pasteboard.items = []
+  }
+
+  /// The bytes of the video at `path`, for the pasteboard.
+  ///
+  /// Throws when the file is missing, unreadable or empty.
+  static func readVideo(atPath path: String) throws -> Data {
+    // Mapped, not read: the pasteboard copies the bytes itself.
+    let video = try Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe)
+    guard !video.isEmpty else { throw EmptyVideoError() }
+    return video
+  }
+
+  /// What went wrong, as the message of the error Dart receives. Dart logs
+  /// it, and that log is what a bug report carries.
+  static func errorDetail(_ error: Error) -> String {
+    let nsError = error as NSError
+    return "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)"
+  }
+
+  // True only when Instagram is installed: `canOpenURL` needs the scheme in
+  // `LSApplicationQueriesSchemes`.
+  private static var isAvailable: Bool {
+    guard let url = URL(string: "\(scheme)://share") else { return false }
+    return UIApplication.shared.canOpenURL(url)
+  }
+
+  private static func shareVideo(path: String?, appId: String?, result: @escaping FlutterResult) {
+    guard let path, let appId, !appId.isEmpty, let url = shareURL(appId: appId) else {
+      return result(error("INVALID_ARGUMENT", "A video path and an app id are required"))
+    }
+    guard isAvailable else {
+      return result(error("UNAVAILABLE", "Instagram is not installed"))
+    }
+    let video: Data
+    do {
+      video = try readVideo(atPath: path)
+    } catch let readError {
+      return result(error("FILE_UNREADABLE", errorDetail(readError)))
+    }
+    let pasteboard = UIPasteboard.general
+    let changeCount = writeVideo(video, to: pasteboard)
+    UIApplication.shared.open(url, options: [:]) { opened in
+      if opened {
+        result(nil)
+      } else {
+        clearVideo(from: pasteboard, ifUnchangedSince: changeCount)
+        result(error("LAUNCH_FAILED", "Instagram did not open"))
+      }
+    }
+  }
+
+  private static func error(_ code: String, _ message: String) -> FlutterError {
+    FlutterError(code: code, message: message, details: nil)
   }
 }

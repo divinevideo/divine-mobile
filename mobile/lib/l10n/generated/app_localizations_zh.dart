@@ -4211,6 +4211,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shareSheetShareVia => '分享方式';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => '事件 JSON';
 
   @override
@@ -4339,6 +4342,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get watermarkDownloadStageSavingDesc => '正在把带水印的视频保存到你的相册...';
+
+  @override
+  String get instagramStoryShareOpening => '正在打开 Instagram';
+
+  @override
+  String get instagramStoryShareFailed => '无法分享到 Instagram';
 
   @override
   String get shareMenuBookmarks => '收藏';

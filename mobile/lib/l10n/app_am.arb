@@ -1911,6 +1911,7 @@
   "shareSheetAddToList": "ወደ ዝርዝር ያክሉ",
   "shareSheetCopy": "ቅዳ",
   "shareSheetShareVia": "በ በኩል አጋራ",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "ክስተት JSON",
   "shareSheetEventId": "የክስተት መታወቂያ",
   "shareSheetMoreActions": "ተጨማሪ ድርጊቶች",
@@ -1960,6 +1961,8 @@
   "watermarkDownloadStageDownloadingDesc": "ቪዲዮውን ከአውታረ መረብ በማምጣት ላይ...",
   "watermarkDownloadStageWatermarkingDesc": "የDivine የውሃ ምልክትን በመተግበር ላይ...",
   "watermarkDownloadStageSavingDesc": "በውሃ ምልክት የተደረገበትን ቪዲዮ ወደ ካሜራ ጥቅልዎ በማስቀመጥ ላይ...",
+  "instagramStoryShareOpening": "Instagram በመክፈት ላይ",
+  "instagramStoryShareFailed": "ወደ Instagram ማጋራት አልተሳካም።",
   "shareMenuBookmarks": "ዕልባቶች",
   "shareMenuFollowSetsAvailable": "{count} የሚገኙ ስብስቦችን ይከተሉ",
   "@shareMenuFollowSetsAvailable": {

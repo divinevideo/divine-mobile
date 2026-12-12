@@ -38,10 +38,12 @@ import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
+import 'package:openvine/providers/instagram_story_share_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/user_ranking_providers.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
+import 'package:openvine/providers/watermark_download_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/router/share_delivery_host.dart';
@@ -49,11 +51,14 @@ import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/instagram_story_share_service.dart';
 import 'package:openvine/services/user_ranking/user_ranking_signals_loader.dart';
 import 'package:openvine/services/video_clip_import_service.dart';
 import 'package:openvine/services/video_sharing_service.dart';
+import 'package:openvine/services/watermark_download_service.dart';
 import 'package:openvine/widgets/crosspost_sheet.dart';
 import 'package:openvine/widgets/find_people_sheet.dart';
+import 'package:openvine/widgets/instagram_story_share_sheet.dart';
 import 'package:openvine/widgets/select_list_sheet/select_list_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/actions/share_action_button.dart';
 import 'package:profile_repository/profile_repository.dart';
@@ -115,6 +120,12 @@ class _FakeCuratedListsState extends CuratedListsState {
 }
 
 class _FakeVideoEvent extends Fake implements VideoEvent {}
+
+class _MockInstagramStoryShareService extends Mock
+    implements InstagramStoryShareService {}
+
+class _MockWatermarkDownloadService extends Mock
+    implements WatermarkDownloadService {}
 
 class _RecordingAnalyticsSink extends NoOpAnalyticsEventSink {
   _RecordingAnalyticsSink({this.pending});
@@ -636,6 +647,221 @@ void main() {
         expect(find.text(l10n.shareSheetSaveVideo), findsOneWidget);
         expect(find.text(l10n.shareSheetCopy), findsOneWidget);
         expect(find.text(l10n.shareSheetShareVia), findsOneWidget);
+      });
+
+      group('Instagram Stories', () {
+        late _MockInstagramStoryShareService instagramStoryShareService;
+        late _MockWatermarkDownloadService watermarkDownloadService;
+
+        setUp(() {
+          instagramStoryShareService = _MockInstagramStoryShareService();
+          watermarkDownloadService = _MockWatermarkDownloadService();
+        });
+
+        Future<void> pumpSheet(
+          WidgetTester tester, {
+          required bool instagramAvailable,
+        }) async {
+          when(
+            instagramStoryShareService.isAvailable,
+          ).thenAnswer((_) async => instagramAvailable);
+
+          await tester.pumpWidget(
+            testMaterialApp(
+              home: Scaffold(body: ShareActionButton(video: testVideo)),
+              additionalOverrides: [
+                userRankingSignalsLoaderProvider.overrideWithValue(
+                  mockRankingSignalsLoader,
+                ),
+                videoSharingServiceProvider.overrideWith(
+                  (ref) => mockVideoSharingService,
+                ),
+                instagramStoryShareServiceProvider.overrideWithValue(
+                  instagramStoryShareService,
+                ),
+                watermarkDownloadServiceProvider.overrideWithValue(
+                  watermarkDownloadService,
+                ),
+              ],
+              mockAuthService: createMockAuthService(),
+              mockProfileRepository: mockProfileRepository,
+            ),
+          );
+
+          await tester.tap(find.byType(GestureDetector));
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('offers the action when Instagram can take a story', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+
+          expect(find.text(l10n.shareSheetInstagramStories), findsOneWidget);
+        });
+
+        testWidgets('leaves the action out when Instagram cannot take a '
+            'story', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+
+          await pumpSheet(tester, instagramAvailable: false);
+
+          // The row itself rendered, so the absence is the availability's.
+          expect(find.text(l10n.shareSheetShareVia), findsOneWidget);
+          expect(find.text(l10n.shareSheetInstagramStories), findsNothing);
+        });
+
+        testWidgets('tapping it closes the share sheet and prepares the '
+            'video for Instagram', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final render = Completer<WatermarkDownloadResult>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).thenAnswer((_) => render.future);
+
+          await pumpSheet(tester, instagramAvailable: true);
+          // The share sheet is up, so its absence below is the tap's doing.
+          expect(find.text(l10n.shareSheetMoreActions), findsOneWidget);
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          // The progress sheet spins until the render ends, so it never
+          // settles: pump the dismissal and the new sheet's entrance.
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(find.byType(InstagramStoryShareView), findsOneWidget);
+          expect(find.text(l10n.shareSheetMoreActions), findsNothing);
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).called(1);
+          verifyNever(() => instagramStoryShareService.shareVideo(any()));
+
+          // End the pending render so no work outlives the test.
+          render.complete(const WatermarkDownloadFailure('stopped'));
+          await tester.pump();
+        });
+
+        testWidgets('hands the prepared video to Instagram, then closes the '
+            'progress sheet', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final render = Completer<WatermarkDownloadResult>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).thenAnswer((_) => render.future);
+          when(
+            () => instagramStoryShareService.shareVideo(any()),
+          ).thenAnswer((_) async {});
+
+          await pumpSheet(tester, instagramAvailable: true);
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(find.byType(InstagramStoryShareView), findsOneWidget);
+
+          render.complete(
+            const WatermarkDownloadSuccess('/tmp/watermarked.mp4'),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          verify(
+            () => instagramStoryShareService.shareVideo(
+              '/tmp/watermarked.mp4',
+            ),
+          ).called(1);
+          expect(find.byType(InstagramStoryShareView), findsNothing);
+          expect(find.byType(ShareActionButton), findsOneWidget);
+        });
+
+        testWidgets('two taps during profile lookup start one share', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final lookup = Completer<UserProfile?>();
+          final render = Completer<WatermarkDownloadResult>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).thenAnswer((_) => render.future);
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer((_) => lookup.future);
+          final action = find.text(l10n.shareSheetInstagramStories);
+          await tester.tap(action);
+          await tester.tap(action);
+          expect(action, findsOneWidget);
+
+          lookup.complete(null);
+          await tester.pump();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(
+            find.byType(InstagramStoryShareView, skipOffstage: false),
+            findsOneWidget,
+          );
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).called(1);
+          render.complete(const WatermarkDownloadFailure('stopped'));
+          await tester.pumpAndSettle();
+        });
+
+        testWidgets('uses the video author when the profile cache read fails', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          testVideo = testVideo.copyWith(authorName: 'Fixture Creator');
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer((_) async => throw StateError('Profile cache closed'));
+
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: '@Fixture Creator',
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).called(1);
+        });
       });
 
       testWidgets('copy action responds when tapping the icon-label gap', (

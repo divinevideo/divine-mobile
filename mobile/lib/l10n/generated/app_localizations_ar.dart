@@ -4500,6 +4500,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get shareSheetShareVia => 'مشاركة عبر';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'JSON الحدث';
 
   @override
@@ -4637,6 +4640,12 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'جاري حفظ الفيديو في ألبوم الكاميرا...';
+
+  @override
+  String get instagramStoryShareOpening => 'جاري فتح Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'تعذّرت المشاركة على Instagram';
 
   @override
   String get shareMenuBookmarks => 'الإشارات المرجعية';

@@ -1,0 +1,254 @@
+// ABOUTME: Tests for InstagramStoryShareService: when the share is offered,
+// ABOUTME: what reaches the native channel, and how its failures are classified.
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/config/app_config.dart';
+import 'package:openvine/services/instagram_story_share_service.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group(InstagramStoryShareService, () {
+    const channel = MethodChannel('divine/instagram_story_share');
+    const appId = '1234567890';
+    late List<MethodCall> calls;
+
+    void stubChannel(Future<Object?> Function(MethodCall call) handler) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) {
+            calls.add(call);
+            return handler(call);
+          });
+    }
+
+    Matcher throwsShareFailure(InstagramStoryShareFailure failure) => throwsA(
+      isA<InstagramStoryShareException>().having(
+        (e) => e.failure,
+        'failure',
+        failure,
+      ),
+    );
+
+    setUp(() {
+      calls = [];
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    });
+
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    group('isAvailable', () {
+      test('is true when Instagram is installed', () async {
+        stubChannel((_) async => true);
+
+        final available = await const InstagramStoryShareService(
+          appId: appId,
+        ).isAvailable();
+
+        expect(available, isTrue);
+        expect(calls.single.method, equals('isAvailable'));
+      });
+
+      test('is false when Instagram is not installed', () async {
+        stubChannel((_) async => false);
+
+        final available = await const InstagramStoryShareService(
+          appId: appId,
+        ).isAvailable();
+
+        expect(available, isFalse);
+        expect(calls, hasLength(1));
+      });
+
+      test('is false without asking when the build has no app id', () async {
+        stubChannel((_) async => true);
+
+        // Test builds set no META_APP_ID, so the default service has none.
+        expect(AppConfig.metaAppId, isEmpty);
+        final available = await const InstagramStoryShareService()
+            .isAvailable();
+
+        expect(available, isFalse);
+        expect(calls, isEmpty);
+      });
+
+      test('is false without asking off iOS and Android', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        stubChannel((_) async => true);
+
+        final available = await const InstagramStoryShareService(
+          appId: appId,
+        ).isAvailable();
+
+        expect(available, isFalse);
+        expect(calls, isEmpty);
+      });
+
+      test('asks the native side on Android', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        stubChannel((_) async => true);
+
+        final available = await const InstagramStoryShareService(
+          appId: appId,
+        ).isAvailable();
+
+        expect(available, isTrue);
+        expect(calls.single.method, equals('isAvailable'));
+      });
+
+      test('is false when the lookup fails', () async {
+        stubChannel((_) async => throw PlatformException(code: 'BOOM'));
+
+        final available = await const InstagramStoryShareService(
+          appId: appId,
+        ).isAvailable();
+
+        expect(available, isFalse);
+        expect(calls, hasLength(1));
+      });
+
+      test('is false when no native side is registered', () async {
+        final available = await const InstagramStoryShareService(
+          appId: appId,
+        ).isAvailable();
+
+        expect(available, isFalse);
+      });
+    });
+
+    group('shareVideo', () {
+      test('hands the video path and the app id to Instagram', () async {
+        stubChannel((_) async => null);
+
+        await const InstagramStoryShareService(
+          appId: appId,
+        ).shareVideo('/tmp/watermarked.mp4');
+
+        expect(calls.single.method, equals('shareVideo'));
+        expect(
+          calls.single.arguments,
+          equals({'path': '/tmp/watermarked.mp4', 'appId': appId}),
+        );
+      });
+
+      test('throws unavailable without calling out when the build has no '
+          'app id', () async {
+        stubChannel((_) async => null);
+
+        // Test builds set no META_APP_ID, so the default service has none.
+        expect(AppConfig.metaAppId, isEmpty);
+        await expectLater(
+          const InstagramStoryShareService().shareVideo('/tmp/v.mp4'),
+          throwsShareFailure(InstagramStoryShareFailure.unavailable),
+        );
+        expect(calls, isEmpty);
+      });
+
+      test('throws unavailable when Instagram is not installed', () async {
+        stubChannel((_) async => throw PlatformException(code: 'UNAVAILABLE'));
+
+        await expectLater(
+          const InstagramStoryShareService(
+            appId: appId,
+          ).shareVideo('/tmp/v.mp4'),
+          throwsShareFailure(InstagramStoryShareFailure.unavailable),
+        );
+      });
+
+      test('throws fileUnreadable when the video cannot be read', () async {
+        stubChannel(
+          (_) async => throw PlatformException(code: 'FILE_UNREADABLE'),
+        );
+
+        await expectLater(
+          const InstagramStoryShareService(
+            appId: appId,
+          ).shareVideo('/tmp/v.mp4'),
+          throwsShareFailure(InstagramStoryShareFailure.fileUnreadable),
+        );
+      });
+
+      test('throws launchFailed for any other native failure', () async {
+        stubChannel(
+          (_) async => throw PlatformException(code: 'LAUNCH_FAILED'),
+        );
+
+        await expectLater(
+          const InstagramStoryShareService(
+            appId: appId,
+          ).shareVideo('/tmp/v.mp4'),
+          throwsShareFailure(InstagramStoryShareFailure.launchFailed),
+        );
+      });
+
+      test('keeps what the native side said went wrong', () async {
+        stubChannel(
+          (_) async => throw PlatformException(
+            code: 'FILE_UNREADABLE',
+            message: 'IOException: The video file is empty',
+          ),
+        );
+
+        await expectLater(
+          const InstagramStoryShareService(
+            appId: appId,
+          ).shareVideo('/tmp/v.mp4'),
+          throwsA(
+            isA<InstagramStoryShareException>()
+                .having((e) => e.code, 'code', 'FILE_UNREADABLE')
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'IOException: The video file is empty',
+                )
+                .having(
+                  (e) => e.toString(),
+                  'toString',
+                  allOf(
+                    contains('FILE_UNREADABLE'),
+                    contains('IOException: The video file is empty'),
+                  ),
+                ),
+          ),
+        );
+      });
+
+      test(
+        'tells two native causes of one failure apart by their code',
+        () async {
+          final codes = <String?>[];
+          for (final code in ['LAUNCH_FAILED', 'INVALID_ARGUMENT']) {
+            stubChannel((_) async => throw PlatformException(code: code));
+            try {
+              await const InstagramStoryShareService(
+                appId: appId,
+              ).shareVideo('/tmp/v.mp4');
+            } on InstagramStoryShareException catch (e) {
+              expect(
+                e.failure,
+                equals(InstagramStoryShareFailure.launchFailed),
+              );
+              codes.add(e.code);
+            }
+          }
+
+          expect(codes, equals(['LAUNCH_FAILED', 'INVALID_ARGUMENT']));
+        },
+      );
+
+      test('throws unavailable when no native side is registered', () async {
+        await expectLater(
+          const InstagramStoryShareService(
+            appId: appId,
+          ).shareVideo('/tmp/v.mp4'),
+          throwsShareFailure(InstagramStoryShareFailure.unavailable),
+        );
+      });
+    });
+  });
+}

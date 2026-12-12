@@ -4568,6 +4568,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shareSheetShareVia => 'Partager via';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'JSON de l\'événement';
 
   @override
@@ -4709,6 +4712,12 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Enregistrement de la vidéo avec filigrane dans ta pellicule...';
+
+  @override
+  String get instagramStoryShareOpening => 'Ouverture d\'Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Partage sur Instagram échoué';
 
   @override
   String get shareMenuBookmarks => 'Favoris';

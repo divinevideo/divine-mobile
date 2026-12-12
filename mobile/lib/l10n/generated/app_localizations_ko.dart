@@ -4243,6 +4243,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shareSheetShareVia => '다른 곳으로 공유';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => '이벤트 JSON';
 
   @override
@@ -4374,6 +4377,12 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       '워터마크가 적용된 영상을 카메라 롤에 저장하는 중...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram 여는 중';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagram에 공유하지 못했어요';
 
   @override
   String get shareMenuBookmarks => '북마크';

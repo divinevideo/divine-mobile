@@ -1555,6 +1555,7 @@
   "shareSheetAddToList": "Agregar a lista",
   "shareSheetCopy": "Copiar",
   "shareSheetShareVia": "Compartir vía",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "JSON del evento",
   "shareSheetEventId": "ID del evento",
   "shareSheetMoreActions": "Más acciones",
@@ -1604,6 +1605,8 @@
   "watermarkDownloadStageDownloadingDesc": "Obteniendo el video de la red...",
   "watermarkDownloadStageWatermarkingDesc": "Aplicando la marca de agua de Divine...",
   "watermarkDownloadStageSavingDesc": "Guardando el video con marca de agua en tu carrete...",
+  "instagramStoryShareOpening": "Abriendo Instagram",
+  "instagramStoryShareFailed": "No se pudo compartir en Instagram",
   "shareMenuBookmarks": "Marcadores",
   "shareMenuFollowSetsAvailable": "{count} sets de seguidos disponibles",
   "@shareMenuFollowSetsAvailable": {

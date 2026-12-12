@@ -29,6 +29,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
+import 'package:openvine/providers/instagram_story_share_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
@@ -42,6 +43,7 @@ import 'package:openvine/utils/watermark_text_resolver.dart';
 import 'package:openvine/widgets/crosspost_sheet.dart';
 import 'package:openvine/widgets/email_confirmation/email_confirmation_share_prompt.dart';
 import 'package:openvine/widgets/find_people_sheet.dart';
+import 'package:openvine/widgets/instagram_story_share_sheet.dart';
 import 'package:openvine/widgets/save_original_progress_sheet.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/user_name.dart';
@@ -57,6 +59,7 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:openvine/widgets/watermark_download_progress_sheet.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:unified_logger/unified_logger.dart' show Log;
 
 part 'share_sheet_header.dart';
 part 'share_sheet_message_input.dart';
@@ -157,6 +160,7 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
   bool _crosspostRowExposed = false;
   late final String? _owner;
   bool _findingPeople = false;
+  bool _openingInstagramShare = false;
 
   @override
   void initState() {
@@ -261,6 +265,10 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
       },
       onSaveOriginal: isOwnContent ? _handleSaveOriginal : null,
       onSaveWithWatermark: _handleSaveWithWatermark,
+      onShareToInstagramStories:
+          ref.watch(instagramStoryShareAvailableProvider).value ?? false
+          ? _handleShareToInstagramStories
+          : null,
       onCrosspost:
           isOwnContent &&
               ref.watch(crosspostingAvailabilityProvider) !=
@@ -507,19 +515,50 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
     });
   }
 
-  Future<void> _handleSaveWithWatermark() async {
+  Future<String> _resolveWatermarkText() async {
     final profileRepo = ref.read(profileReadRepositoryProvider);
-    final profile = await profileRepo?.getCachedProfile(
-      pubkey: widget.video.pubkey,
-    );
-    final watermarkText = resolveWatermarkText(
+    UserProfile? profile;
+    try {
+      profile = await profileRepo?.getCachedProfile(
+        pubkey: widget.video.pubkey,
+      );
+    } catch (error) {
+      Log.warning(
+        'Could not read the cached profile for the watermark (${error.runtimeType})',
+        name: 'ShareActionButton',
+        category: LogCategory.ui,
+      );
+    }
+    return resolveWatermarkText(
       profile: profile,
       fallbackAuthorName: widget.video.displayAuthorName,
     );
+  }
+
+  Future<void> _handleSaveWithWatermark() async {
+    final watermarkText = await _resolveWatermarkText();
 
     if (!mounted) return;
     await presentAfterSheetDismiss<void>(context, (hostContext) {
       return showWatermarkDownloadSheet(
+        context: hostContext,
+        video: widget.video,
+        watermarkText: watermarkText,
+      );
+    });
+  }
+
+  Future<void> _handleShareToInstagramStories() async {
+    final watermarkText = await _resolveWatermarkText();
+
+    if (!mounted ||
+        _openingInstagramShare ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    _openingInstagramShare = true;
+    await presentAfterSheetDismiss<void>(context, (hostContext) {
+      return showInstagramStoryShareSheet(
         context: hostContext,
         video: widget.video,
         watermarkText: watermarkText,
@@ -545,6 +584,7 @@ class _UnifiedShareSheetView extends StatelessWidget {
     this.onEditVideo,
     this.onDeleteVideo,
     this.onSaveOriginal,
+    this.onShareToInstagramStories,
     this.onCrosspost,
   });
 
@@ -558,6 +598,9 @@ class _UnifiedShareSheetView extends StatelessWidget {
   final Future<void> Function()? onDeleteVideo;
   final Future<void> Function()? onSaveOriginal;
   final Future<void> Function() onSaveWithWatermark;
+
+  /// Null when Instagram is not installed or this build cannot share to it.
+  final Future<void> Function()? onShareToInstagramStories;
   final Future<void> Function()? onCrosspost;
   final VoidCallback onCrosspostShown;
 
@@ -704,6 +747,7 @@ class _UnifiedShareSheetView extends StatelessWidget {
                         onCrosspostShown: onCrosspostShown,
                         onSaveOriginal: onSaveOriginal,
                         onSaveWithWatermark: onSaveWithWatermark,
+                        onShareToInstagramStories: onShareToInstagramStories,
                         onEditVideo: onEditVideo,
                         onDeleteVideo: onDeleteVideo,
                         onAddToList: onAddToList,

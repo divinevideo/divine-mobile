@@ -1,0 +1,93 @@
+// ABOUTME: Cubit backing the share-to-Instagram-Stories progress sheet.
+// ABOUTME: Renders a watermarked copy of a video, then hands it to Instagram.
+
+import 'package:equatable/equatable.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:models/models.dart' show VideoEvent;
+import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/services/instagram_story_share_service.dart';
+import 'package:openvine/services/watermark_download_service.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+part 'instagram_story_share_state.dart';
+
+/// Shares one video to Instagram Stories.
+///
+/// The video leaves Divine with its watermark, as a saved video does. [cancel]
+/// stops the share while that copy is still being fetched or rendered. Once
+/// the handoff to Instagram has started it cannot be recalled.
+class InstagramStoryShareCubit extends Cubit<InstagramStoryShareState>
+    with CloseGuardedEmit<InstagramStoryShareState> {
+  InstagramStoryShareCubit({
+    required WatermarkDownloadService watermarkDownloadService,
+    required InstagramStoryShareService instagramStoryShareService,
+    required VideoEvent video,
+    required String watermarkText,
+  }) : _watermarkDownloadService = watermarkDownloadService,
+       _instagramStoryShareService = instagramStoryShareService,
+       _video = video,
+       _watermarkText = watermarkText,
+       super(const InstagramStoryShareState());
+
+  final WatermarkDownloadService _watermarkDownloadService;
+  final InstagramStoryShareService _instagramStoryShareService;
+  final VideoEvent _video;
+  final String _watermarkText;
+
+  static const _logName = 'InstagramStoryShareCubit';
+
+  Future<void> start() async {
+    final rendered = await _watermarkDownloadService.renderWatermarkedCopy(
+      video: _video,
+      watermarkText: _watermarkText,
+      onProgress: (stage) {
+        // Nothing is saved to the gallery here, so `saving` never arrives.
+        // A cancelled share stays cancelled, whatever the render reports.
+        if (stage == WatermarkDownloadStage.watermarking &&
+            state.status == InstagramStoryShareStatus.downloading) {
+          _emitStatus(InstagramStoryShareStatus.watermarking);
+        }
+      },
+    );
+    // Cancelled or closed while the copy rendered: leave Instagram shut.
+    if (isClosed || state.status == InstagramStoryShareStatus.cancelled) {
+      return;
+    }
+    if (rendered is! WatermarkDownloadSuccess) {
+      _emitStatus(InstagramStoryShareStatus.failure);
+      return;
+    }
+    _emitStatus(InstagramStoryShareStatus.opening);
+
+    try {
+      await _instagramStoryShareService.shareVideo(rendered.filePath);
+      _emitStatus(InstagramStoryShareStatus.opened);
+    } on InstagramStoryShareException catch (e, stackTrace) {
+      Log.warning(
+        'Could not hand the video to Instagram: $e',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      addError(e, stackTrace);
+      _emitStatus(InstagramStoryShareStatus.failure);
+    }
+  }
+
+  /// Stops the share so Instagram is not opened once the video is ready.
+  ///
+  /// Only a share that is still fetching or rendering its video can be
+  /// stopped. From [InstagramStoryShareStatus.opening] on the video is
+  /// already on its way to Instagram, and this does nothing.
+  void cancel() {
+    final status = state.status;
+    if (status != InstagramStoryShareStatus.downloading &&
+        status != InstagramStoryShareStatus.watermarking) {
+      return;
+    }
+    _emitStatus(InstagramStoryShareStatus.cancelled);
+  }
+
+  void _emitStatus(InstagramStoryShareStatus status) {
+    emitIfOpen(InstagramStoryShareState(status: status));
+  }
+}

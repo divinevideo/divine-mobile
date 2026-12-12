@@ -174,6 +174,9 @@ enum DivineIconName {
   infinity('infinity'),
   info('info'),
 
+  /// Instagram's camera glyph: sharing a video to Instagram.
+  instagramLogo('instagram_logo'),
+
   /// Two overlapping circles with their overlap filled: two pictures
   /// combined, as the video editor's Blend action mixes a layer with the
   /// video beneath it.

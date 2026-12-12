@@ -1641,6 +1641,7 @@
   "shareSheetAddToList": "Добави към списъка",
   "shareSheetCopy": "Копие",
   "shareSheetShareVia": "Сподели чрез",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "Събитие JSON",
   "shareSheetEventId": "ID на събитието",
   "shareSheetMoreActions": "Още действия",
@@ -1690,6 +1691,8 @@
   "watermarkDownloadStageDownloadingDesc": "Видеото се извлича от мрежата...",
   "watermarkDownloadStageWatermarkingDesc": "Добавя се воден знак Divine...",
   "watermarkDownloadStageSavingDesc": "Видеото с воден знак се запазва в галерията...",
+  "instagramStoryShareOpening": "Отваряне на Instagram",
+  "instagramStoryShareFailed": "Споделянето в Instagram не мина",
   "shareMenuBookmarks": "Отметки",
   "shareMenuFollowSetsAvailable": "{count} налични списъка за следване",
   "@shareMenuFollowSetsAvailable": {

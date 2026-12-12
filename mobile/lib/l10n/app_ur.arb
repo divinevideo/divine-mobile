@@ -2067,6 +2067,7 @@
   "shareSheetAddToList": "فہرست میں شامل کریں",
   "shareSheetCopy": "کاپی کریں",
   "shareSheetShareVia": "کے ذریعے شیئر کریں",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "ایونٹ JSON",
   "shareSheetEventId": "ایونٹ ID",
   "shareSheetMoreActions": "مزید کارروائیاں",
@@ -2116,6 +2117,8 @@
   "watermarkDownloadStageDownloadingDesc": "نیٹ ورک سے ویڈیو حاصل کی جا رہی ہے...",
   "watermarkDownloadStageWatermarkingDesc": "Divine واٹر مارک لگایا جا رہا ہے...",
   "watermarkDownloadStageSavingDesc": "واٹر مارک والی ویڈیو آپ کے کیمرہ رول میں محفوظ ہو رہی ہے...",
+  "instagramStoryShareOpening": "Instagram کھل رہا ہے",
+  "instagramStoryShareFailed": "Instagram پر شیئر نہیں ہو سکا",
   "shareMenuBookmarks": "بک مارکس",
   "shareMenuFollowSetsAvailable": "{count} فالو سیٹس دستیاب ہیں",
   "@shareMenuFollowSetsAvailable": {

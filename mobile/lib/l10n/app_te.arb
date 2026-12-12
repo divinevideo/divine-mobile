@@ -2412,6 +2412,7 @@
   "shareSheetAddToList": "జాబితాకు జోడించండి",
   "shareSheetCopy": "కాపీ",
   "shareSheetShareVia": "ద్వారా భాగస్వామ్యం చేయండి",
+  "shareSheetInstagramStories": "Instagram Stories",
   "shareSheetEventJson": "ఈవెంట్ JSON",
   "shareSheetEventId": "ఈవెంట్ ID",
   "shareSheetMoreActions": "మరిన్ని చర్యలు",
@@ -2461,6 +2462,8 @@
   "watermarkDownloadStageDownloadingDesc": "నెట్‌వర్క్ నుండి వీడియోని పొందుతోంది...",
   "watermarkDownloadStageWatermarkingDesc": "Divine వాటర్‌మార్క్‌ని వర్తింపజేస్తోంది...",
   "watermarkDownloadStageSavingDesc": "వాటర్‌మార్క్ చేసిన వీడియోను మీ కెమెరా రోల్‌లో సేవ్ చేస్తోంది...",
+  "instagramStoryShareOpening": "Instagram తెరుచుకుంటోంది",
+  "instagramStoryShareFailed": "Instagramకు షేర్ చేయడం విఫలమైంది",
   "shareMenuBookmarks": "బుక్‌మార్క్‌లు",
   "shareMenuFollowSetsAvailable": "{count, plural, =1{{count}ఫాలో సెట్ అందుబాటులో ఉంది} other{{count}ఫాలో సెట్‌లు అందుబాటులో ఉన్నాయి}}",
   "@shareMenuFollowSetsAvailable": {

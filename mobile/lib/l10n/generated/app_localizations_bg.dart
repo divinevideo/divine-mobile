@@ -4548,6 +4548,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get shareSheetShareVia => 'Сподели чрез';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'Събитие JSON';
 
   @override
@@ -4688,6 +4691,12 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Видеото с воден знак се запазва в галерията...';
+
+  @override
+  String get instagramStoryShareOpening => 'Отваряне на Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Споделянето в Instagram не мина';
 
   @override
   String get shareMenuBookmarks => 'Отметки';
