@@ -33,6 +33,38 @@ HomeFeedResult _page(
 void main() {
   group('StarterClassicsFeedMixer', () {
     test(
+      'falls back to rawTags loops when originalLoops is absent and rejects '
+      'malformed separators',
+      () async {
+        final rawTagFormatted = _video(521).copyWith(
+          rawTags: const {'loops': '123,000,000'},
+        );
+        final rawTagMalformed = _video(522).copyWith(
+          rawTags: const {'loops': '1,,0,000'},
+        );
+        final withOriginalLoops = _video(523, originalLoops: 80_000_000);
+
+        final mixer = StarterClassicsFeedMixer(
+          isEnabled: () => true,
+          loadStarterClassics: () async => [
+            rawTagMalformed,
+            withOriginalLoops,
+            rawTagFormatted,
+          ],
+          isWatched: (_) => false,
+        );
+
+        final page = await mixer.decorate(_page([1]));
+        expect(page.videos.map((v) => v.id), [
+          _id(521),
+          _id(523),
+          _id(522),
+          _id(1),
+        ]);
+      },
+    );
+
+    test(
       'ranks hydrated curated list items with comma-formatted archival loops '
       'consistently with web',
       () async {
