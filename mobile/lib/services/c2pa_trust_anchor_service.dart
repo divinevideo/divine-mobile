@@ -146,6 +146,16 @@ class C2paTrustAnchorService {
     return null;
   }
 
+  /// Forgets a failed request, so the next [load] asks the server again
+  /// instead of waiting out [refetchInterval]. A recent bundle is kept.
+  ///
+  /// For a retry the user asked for: after a cold or hanging server the
+  /// second request usually answers, and the failure memo would otherwise
+  /// make an immediate retry fail the same way.
+  void forgetFailedRequest() {
+    if (_lastRequest case (pem: null, at: _)) _lastRequest = null;
+  }
+
   /// The last request, when it was made less than [refetchInterval] ago.
   ({String? pem, DateTime at})? _recentRequest() {
     final last = _lastRequest;

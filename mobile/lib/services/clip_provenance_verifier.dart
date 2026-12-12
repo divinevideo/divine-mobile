@@ -147,6 +147,10 @@ class ClipProvenanceVerifier {
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
 
+  /// Lets the next [verify] fetch the trust anchors again right after a
+  /// failed fetch (see [C2paTrustAnchorService.forgetFailedRequest]).
+  void forgetFailedAnchorFetch() => _trustAnchors.forgetFailedRequest();
+
   /// Checks the video at [filePath]. Never throws.
   ///
   /// A clip signed after a key rotation fails against a cached bundle that

@@ -140,6 +140,11 @@ class C2paSigningService {
   static final ClipProvenanceVerifier _defaultSourceVerifier =
       ClipProvenanceVerifier(trustAnchors: C2paTrustAnchorService());
 
+  /// Lets the next source check fetch the trust anchors again right after a
+  /// failed fetch, for a re-sign the user asked for.
+  static void forgetFailedSourceChecks() =>
+      _defaultSourceVerifier.forgetFailedAnchorFetch();
+
   /// ProofSign rejects every request without a token, yet each attempt still
   /// pays its network round trips, so a token-less build does not try at all.
   bool get _hasToken => _signingToken.trim().isNotEmpty;

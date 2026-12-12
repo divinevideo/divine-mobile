@@ -2098,6 +2098,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     if (clip == null) return startRenderVideo();
 
     state = state.copyWith(isProcessing: true, c2paSigningFailed: false);
+    // The failure that raised the prompt is usually a trust-anchor fetch that
+    // timed out against a cold server. Its memo would fail this retry too.
+    C2paSigningService.forgetFailedSourceChecks();
 
     final generation = ++_renderGeneration;
     late final Future<void> future;
