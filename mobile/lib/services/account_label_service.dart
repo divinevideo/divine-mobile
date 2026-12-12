@@ -191,8 +191,9 @@ class AccountLabelService {
           event.pubkey != pubkey) {
         return;
       }
-      final sentEvent = await _nostrClient.publishEvent(event);
-      if (sentEvent is PublishSuccess) {
+      // A socket taking the frame is not a relay accepting it (#11979).
+      final outcome = await _nostrClient.publishEventAwaitOk(event);
+      if (outcome.acceptedByAny) {
         Log.info(
           'Published account labels: '
           '${labels.map((l) => l.value).join(", ")}',
@@ -201,7 +202,7 @@ class AccountLabelService {
         );
       } else {
         Log.warning(
-          'Failed to publish account labels to relays',
+          'Account labels not accepted by any relay (${outcome.summary})',
           name: 'AccountLabelService',
           category: LogCategory.system,
         );
