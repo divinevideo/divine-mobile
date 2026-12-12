@@ -111,6 +111,10 @@ const policeLightsVideoEffectId = 'divine.policeLights';
 /// native `AuroraVideoEffect` on Android, iOS and macOS.
 const auroraVideoEffectId = 'divine.aurora';
 
+/// The id Divine's firelight is registered under with pro_video_editor, by
+/// the native `FirelightVideoEffect` on Android, iOS and macOS.
+const firelightVideoEffectId = 'divine.firelight';
+
 /// The ids Divine's falling and floating particles are registered under with
 /// pro_video_editor, one per style, all drawn by the native
 /// `ParticlesVideoEffect` on Android, iOS and macOS.
@@ -707,6 +711,12 @@ class EditorEffectType {
   /// sky above the scene were glowing.
   static const aurora = EditorEffectType.custom(auroraVideoEffectId);
 
+  /// Firelight: the picture is lit warm by a campfire just below its bottom
+  /// edge, brightest near it and darker and cooler towards the corners, and
+  /// the glow flickers. The flicker is softly limited against both general
+  /// and saturated-red flashes.
+  static const firelight = EditorEffectType.custom(firelightVideoEffectId);
+
   /// Snow: soft flakes fall over the picture.
   static const snow = EditorEffectType.custom(snowVideoEffectId);
 
@@ -1099,6 +1109,7 @@ class EditorEffectType {
     lensFlare,
     policeLights,
     aurora,
+    firelight,
     snow,
     rain,
     fog,
@@ -1303,7 +1314,8 @@ class EditorEffectType {
       lightningVideoEffectId ||
       lensFlareVideoEffectId ||
       policeLightsVideoEffectId ||
-      auroraVideoEffectId => EditorEffectCategory.light,
+      auroraVideoEffectId ||
+      firelightVideoEffectId => EditorEffectCategory.light,
       handheldSwayVideoEffectId ||
       zoomBlurVideoEffectId ||
       spinBlurVideoEffectId ||
@@ -2365,13 +2377,15 @@ List<Duration> _spacedForFireworks(List<Duration> beats) {
 /// The custom effects timed to their window when they play all through it:
 /// the handheld sway, the speed lines and the hologram, which repeat over it,
 /// so one over the whole video ends where it began and loops without a jump,
-/// and the film burn, which burns through once over it; see
+/// the film burn, which burns through once over it, and the firelight, whose
+/// flicker blends back into its start over the window's last second; see
 /// [loopingEffectWindowUs].
 const Set<String> _loopingVideoEffectIds = {
   handheldSwayVideoEffectId,
   speedLinesVideoEffectId,
   hologramVideoEffectId,
   filmBurnVideoEffectId,
+  firelightVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the

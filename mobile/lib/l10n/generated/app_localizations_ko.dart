@@ -9741,6 +9741,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectAurora => '오로라';
 
   @override
+  String get videoEditorEffectFirelight => '모닥불 빛';
+
+  @override
   String get videoEditorEffectSnow => '눈';
 
   @override

@@ -10473,6 +10473,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectAurora => 'ధ్రువ కాంతి';
 
   @override
+  String get videoEditorEffectFirelight => 'నిప్పు వెలుగు';
+
+  @override
   String get videoEditorEffectSnow => 'మంచు';
 
   @override

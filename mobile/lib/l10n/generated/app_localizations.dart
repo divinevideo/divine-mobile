@@ -17094,6 +17094,12 @@ abstract class AppLocalizations {
   /// **'Aurora'**
   String get videoEditorEffectAurora;
 
+  /// Name of a video effect: the picture is lit warm and orange by a campfire just below its bottom edge, darker towards the corners, and the light flickers gently.
+  ///
+  /// In en, this message translates to:
+  /// **'Firelight'**
+  String get videoEditorEffectFirelight;
+
   /// Name of a video effect: snowflakes fall over the picture.
   ///
   /// In en, this message translates to:

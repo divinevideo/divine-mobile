@@ -2980,6 +2980,38 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testFirelightDrawsWhatTheAndroidShaderDraws() {
+    // Include the loop blend, saturated red and a case with no flicker.
+    let cases:
+      [(
+        intensity: Double, seconds: Double, loop: Double, center: Double, color: Int64,
+        reach: Double, flicker: Double, speed: Double
+      )] = [
+        (0.7, 0.0, 0, 0.35, 0xFFFF_8A2E, 0.55, 1, 1),
+        (1.0, 2.6, 6.3, 0.35, 0xFFFF_8A2E, 0.55, 2, 3),
+        (0.85, 5.9, 6.3, 0.1, 0xFF33_66FF, 0.9, 1.5, 0.5),
+        (1.0, 6.3, 6.3, 0.6, 0xFFFF_D27A, 0.3, 2, 2),
+        (1.0, 2.6, 6.3, 1, 0xFFFF_0000, 1, 2, 3),
+        (1.0, 4.2, 0, 0.9, 0xFFFF_8A2E, 0.25, 0, 1),
+      ]
+    for (intensity, seconds, loop, center, color, reach, flicker, speed) in cases {
+      let effect = FirelightVideoEffect(params: [
+        "intensity": intensity, "durationUs": Int64(loop * 1_000_000), "centerX": center,
+        "color": color, "reach": reach, "flicker": flicker, "speed": speed,
+      ])
+      let rgb: [Double] = [16, 8, 0].map { Double((color >> $0) & 0xFF) / 255 }
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.firelight(
+          px, py, intensity: intensity, seconds: seconds, loop: loop, center: center,
+          color: rgb, reach: reach, flicker: flicker, speed: speed)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // Half-float textures round to about 0.0005; a change to the glow, the
+      // grade or the flicker moves far more.
+      XCTAssertLessThan(difference.worst, 0.003, "intensity \(intensity), \(seconds) s")
+    }
+  }
+
   func testIntroOutroDrawsWhatTheAndroidShaderDraws() {
     let cases: [(Bool, Double, Double)] = [
       (false, 0.0, 0.3), (true, 0.45, 0.6), (true, 1.0, 1.15), (false, 0.8, 0.05),
@@ -4486,6 +4518,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       DiscoVideoEffect(params: ["intensity": 0]),
       LaserVideoEffect(params: ["intensity": 0]),
       AuroraVideoEffect(params: ["intensity": 0]),
+      FirelightVideoEffect(params: ["intensity": 0]),
       LightningVideoEffect(params: [
         "intensity": 0, "strikesUs": [0],
         "bolts": [Double](repeating: 0.5, count: LightningStrikes.boltValues),
@@ -5699,6 +5732,104 @@ final class ShaderVideoEffectTests: XCTestCase {
       out[k] = 1 - (1 - base[k]) * (1 - lit)
     }
     return out
+  }
+
+  private func fireWobble(_ t: Double, _ seed: Double) -> Double {
+    let a: Double = 0.5 * sin(3.1 * t + 1.7 * sin(0.83 * t + seed) + seed)
+    let b: Double = 0.3 * sin(7.3 * t + 1.1 * sin(1.9 * t + 2 * seed) + 3 * seed)
+    let c: Double = 0.2 * sin(13.1 * t + 0.6 * sin(3.7 * t + 3 * seed) + 5 * seed)
+    return a + b + c
+  }
+
+  /// The firelight's wobble `seed`, ahead by `lead`, blended into its start
+  /// over the end of a `loop` long window.
+  private func fireFlicker(
+    _ lead: Double, _ seed: Double, time: Double, loop: Double, speed: Double
+  ) -> Double {
+    let t: Double = time * speed + lead
+    let fadeStart: Double = loop - min(1, 0.3 * loop)
+    let blend: Double = loop > 0 ? smoothstep(fadeStart, loop, time) : 0
+    let now: Double = fireWobble(t, seed)
+    let start: Double = fireWobble(t - loop * speed, seed)
+    return now + (start - now) * blend
+  }
+
+  /// `base` lit by the firelight's glow at `qx`, `qy` of its radii from the
+  /// fire, `lick` times as bright, on top of `ambient`.
+  private func firelit(
+    _ base: [Double], _ ambient: [Double], _ qx: Double, _ qy: Double, lick: Double,
+    color: [Double]
+  ) -> [Double] {
+    let glow: Double = exp(-(qx * qx + qy * qy))
+    let heat: [Double] = mix(color, [1.0, 0.85, 0.6], 0.4 * glow)
+    var out = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let light: Double = ambient[k] + heat[k] * (0.9 * glow * lick)
+      let lit: Double = clamp(base[k] * light)
+      let haze: Double = clamp(heat[k] * (0.3 * glow * glow * lick))
+      out[k] = 1 - (1 - lit) * (1 - haze)
+    }
+    return out
+  }
+
+  private func limitFireFlicker(_ steady: [Double], _ flickering: [Double]) -> [Double] {
+    func linear(_ c: Double) -> Double {
+      c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+    }
+    let start = steady.map(linear)
+    let end = flickering.map(linear)
+    let delta = zip(end, start).map { $0.0 - $0.1 }
+    let lumaSwing = abs(0.2126 * delta[0] + 0.7152 * delta[1] + 0.0722 * delta[2])
+    let redStart = start[0] - start[1] - start[2]
+    let redEnd = end[0] - end[1] - end[2]
+    let redSwing = max(redStart, redEnd) > 0 ? abs(redEnd - redStart) : 0
+    let limit = 1 + max(lumaSwing / 0.035, redSwing / 0.016)
+    return zip(start, delta).map { start, delta in
+      let c = start + delta / limit
+      return c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1.0 / 2.4) - 0.055
+    }
+  }
+
+  private func firelight(
+    _ px: Double, _ py: Double, intensity: Double, seconds: Double, loop: Double,
+    center: Double, color: [Double], reach: Double, flicker: Double, speed: Double
+  ) -> [Double] {
+    let w = Double(width)
+    let h = Double(height)
+    let s: Double = min(w, h)
+    let rx: Double = 1.5 * reach * h
+    let ry: Double = reach * h
+    let fx: Double = center * w
+    let fy: Double = -0.15 * ry
+    let stillX: Double = (px - fx) / rx
+    let stillY: Double = (py - fy) / ry
+    let base: [Double] = tap(px, py)
+    let brightest: Double = max(max(color[0], color[1]), max(color[2], 0.001))
+    let cx: Double = px / w * 2 - 1
+    let cy: Double = py / h * 2 - 1
+    let corner: Double = smoothstep(0.5, 1.4, (cx * cx + cy * cy).squareRoot())
+    let still: Double = (stillX * stillX + stillY * stillY).squareRoot()
+    let far: Double = smoothstep(0.6, 1.8, still)
+    let shade: Double = clamp(0.6 * far + 0.4 * corner)
+    let cool: [Double] = [0.4, 0.46, 0.6]
+    var ambient = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let tint: Double = 1 + (color[k] / brightest - 1) * 0.35
+      let dim: Double = 0.8 + (cool[k] - 0.8) * shade
+      ambient[k] = dim * tint
+    }
+    let steady: [Double] = firelit(base, ambient, stillX, stillY, lick: 1, color: color)
+    let swayWobble: Double = fireFlicker(0, 4.1, time: seconds, loop: loop, speed: speed)
+    let reachWobble: Double = fireFlicker(0, 0, time: seconds, loop: loop, speed: speed)
+    let lickWobble: Double = fireFlicker(
+      0.4 * px / s, 2.3, time: seconds, loop: loop, speed: speed)
+    let sway: Double = 0.03 * s * flicker * swayWobble
+    let reachNow: Double = 1 + 0.12 * flicker * reachWobble
+    let lick: Double = 1 + 0.1 * flicker * lickWobble
+    let qx: Double = (px - fx - sway) / (rx * reachNow)
+    let qy: Double = (py - fy) / (ry * reachNow)
+    let flickering: [Double] = firelit(base, ambient, qx, qy, lick: lick, color: color)
+    return limitFireFlicker(mix(base, steady, intensity), mix(base, flickering, intensity))
   }
 
   private func hash3(_ px: Double, _ py: Double) -> [Double] {

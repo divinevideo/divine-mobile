@@ -9627,6 +9627,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectAurora => '极光';
 
   @override
+  String get videoEditorEffectFirelight => '火光';
+
+  @override
   String get videoEditorEffectSnow => '雪花';
 
   @override

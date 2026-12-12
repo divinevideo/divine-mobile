@@ -21,7 +21,8 @@ abstract final class EffectSettingKeys {
   /// subwoofer's cone is half the shorter side wide. For the speed lines, how
   /// far in from the edge the longest of them reach, as a share of the way to
   /// their centre. For the aurora, how far down its front curtain hangs, as a
-  /// share of the height from the top.
+  /// share of the height from the top. For the firelight, how far up its glow
+  /// rises, as a share of the height.
   static const reach = 'reach';
 
   /// How hard a hit rattles the picture, how far it punches in and how far
@@ -199,6 +200,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       lensFlareVideoEffectId => _lensFlareSettings,
       policeLightsVideoEffectId => _policeLightsSettings,
       auroraVideoEffectId => _auroraSettings,
+      firelightVideoEffectId => _firelightSettings,
       snowVideoEffectId ||
       confettiVideoEffectId ||
       heartsVideoEffectId ||
@@ -1078,6 +1080,40 @@ const _auroraSettings = <EffectSetting>[
     defaultValue: 0.45,
     min: 0.2,
     max: 0.8,
+  ),
+  _lightSpeed,
+];
+
+/// The fire's colour, amber by default; where it sits along the bottom edge
+/// and how far up its glow rises; and how strongly and how fast it flickers.
+/// However strongly and fast it flickers, it does not flash; see the native
+/// `FirelightVideoEffect`.
+const _firelightSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFF8A2E,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.centerX,
+    label: EffectSettingLabel.horizontal,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.35,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.reach,
+    label: EffectSettingLabel.reach,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.55,
+    min: 0.25,
+  ),
+  EffectSliderSetting(
+    key: VideoEffectParams.flicker,
+    label: EffectSettingLabel.flicker,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
   ),
   _lightSpeed,
 ];

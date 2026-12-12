@@ -10311,6 +10311,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectAurora => 'Aurora boreal';
 
   @override
+  String get videoEditorEffectFirelight => 'Luz da fogueira';
+
+  @override
   String get videoEditorEffectSnow => 'Neve';
 
   @override
