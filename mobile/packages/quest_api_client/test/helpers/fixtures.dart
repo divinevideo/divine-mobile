@@ -8,16 +8,17 @@ const _fixtureDirs = [
   'packages/quest_api_client/test/fixtures',
 ];
 
+/// Reads `test/fixtures/<name>` as text, byte for byte.
+String loadFixtureText(String name) => _fixtureDirs
+    .map((dir) => File('$dir/$name'))
+    .firstWhere(
+      (file) => file.existsSync(),
+      orElse: () => throw StateError('fixture $name not found'),
+    )
+    .readAsStringSync();
+
 /// Reads and decodes `test/fixtures/<name>`.
-Object? loadFixture(String name) {
-  final file = _fixtureDirs
-      .map((dir) => File('$dir/$name'))
-      .firstWhere(
-        (file) => file.existsSync(),
-        orElse: () => throw StateError('fixture $name not found'),
-      );
-  return jsonDecode(file.readAsStringSync());
-}
+Object? loadFixture(String name) => jsonDecode(loadFixtureText(name));
 
 /// Reads `test/fixtures/<name>` as a mutable JSON map.
 Map<String, Object?> loadFixtureMap(String name) =>
