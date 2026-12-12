@@ -16,6 +16,7 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/widgets/camera_tips/camera_tips_sheet.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -64,7 +65,10 @@ void _stubContentFilterPassThrough(_MockVideosRepository repository) {
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
 
-  setUpAll(() => registerFallbackValue(<VideoEvent>[]));
+  setUpAll(() {
+    registerFallbackValue(<VideoEvent>[]);
+    registerFallbackValue(const VideoRecorderRemoteRecordPaused());
+  });
 
   group(CameraTipsSheetBody, () {
     late _MockVideosRepository mockVideosRepository;
@@ -154,6 +158,13 @@ void main() {
         find.text('Need help combining your drawings?'),
         findsOneWidget,
       );
+      double top(Finder finder) => tester.getTopLeft(finder).dy;
+      final recommendedTop = top(find.text(l10n.cameraTipsRecommendedSection));
+      final moreTop = top(find.text(l10n.cameraTipsMoreSection));
+      final drawTop = top(find.text('Need help combining your drawings?'));
+      final audioTop = top(find.text('Want to add custom audio?'));
+      expect(drawTop, inExclusiveRange(recommendedTop, moreTop));
+      expect(audioTop, greaterThan(moreTop));
 
       // Tap a tutorial to open the inline player stage.
       await tester.tap(find.text('Need help combining your drawings?'));
@@ -210,6 +221,39 @@ void main() {
 
       expect(find.text('Request a tutorial!'), findsOneWidget);
       expect(find.text(l10n.cameraTipsAllSection), findsOneWidget);
+      verify(
+        () => mockVideosRepository.getAuthorFeed(
+          authorPubkey: AppConstants.howToDivinePubkey,
+          skipCache: true,
+        ),
+      ).called(1);
+    });
+
+    testWidgets('shows the empty message when no tutorials are available', (
+      tester,
+    ) async {
+      when(
+        () => mockVideosRepository.getAuthorFeed(
+          authorPubkey: AppConstants.howToDivinePubkey,
+        ),
+      ).thenAnswer(
+        (_) async => const AuthorFeedResult(
+          authorPubkey: AppConstants.howToDivinePubkey,
+        ),
+      );
+
+      final cubit = CameraTipsCubit(
+        videosRepository: mockVideosRepository,
+        tipsContext: CameraTipsContext.recorderCapture,
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      await tester.pumpWidget(buildSheetBody(cubit));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.cameraTipsEmptyMessage), findsOneWidget);
+      expect(find.text(l10n.cameraTipsAllSection), findsNothing);
     });
   });
 
@@ -305,6 +349,71 @@ void main() {
         ).called(1);
       },
     );
+
+    for (final (description, recorderState) in [
+      (
+        'leaves a camera that is not initialized alone',
+        const VideoRecorderBlocState(),
+      ),
+      (
+        'leaves the camera alone in a mode that does not record video',
+        const VideoRecorderBlocState(
+          isCameraInitialized: true,
+          recorderMode: VideoRecorderMode.upload,
+        ),
+      ),
+    ]) {
+      testWidgets(description, (tester) async {
+        final recorderBloc = _MockVideoRecorderBloc();
+        when(() => recorderBloc.state).thenReturn(recorderState);
+        when(() => recorderBloc.isClosed).thenReturn(false);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => ElevatedButton(
+                    onPressed: () => unawaited(
+                      showCameraTipsSheet(
+                        context,
+                        videosRepository: ref.read(videosRepositoryProvider),
+                        tipsContext: CameraTipsContext.recorderCapture,
+                        recorderBloc: recorderBloc,
+                      ),
+                    ),
+                    child: const Text('Open Tips'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Tips'));
+        await tester.pumpAndSettle();
+        Navigator.of(tester.element(find.text(l10n.cameraTipsSheetTitle)))
+            .pop();
+        await tester.pumpAndSettle();
+
+        verify(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordPaused()),
+        ).called(1);
+        verify(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+        ).called(1);
+        verifyNever(
+          () => recorderBloc.add(
+            any(that: isA<VideoRecorderAppLifecycleChanged>()),
+          ),
+        );
+      });
+    }
 
     for (final (description, initialState, shouldResume) in [
       (
