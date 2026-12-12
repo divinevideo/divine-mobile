@@ -19069,4 +19069,137 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine tiene tolerancia cero ante contenido objetable o usuarios abusivos.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Tips de 6 segundos';
+
+  @override
+  String get cameraTipsSheetTitle => 'Tips de 6 segundos';
+
+  @override
+  String get cameraTipsAttribution => 'Tutoriales de @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Para esta herramienta';
+
+  @override
+  String get cameraTipsMoreSection => 'Más tips de 6 segundos';
+
+  @override
+  String get cameraTipsAllSection => 'Mirá tutoriales de 6 segundos';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'No se pudieron cargar los tutoriales';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Probá de nuevo';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Volvé pronto para ver nuevos tutoriales de 6 segundos de @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Reproduciendo';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Reproducir tutorial';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Pausar tutorial';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Silenciar tutorial';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Activar sonido del tutorial';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Cerrar reproductor del tutorial';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Vista previa no disponible ahora';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Tocá o mantené el obturador para grabar clips de hasta 6 segundos y después pulilos en el editor.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Tocá el obturador para sacar cuadro por cuadro y armar una animación en bucle.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Invitá amigos para filmar juntos un bucle de 6 segundos en pantalla dividida.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Tocá y mantené en cualquier parte de la vista cuadrada para grabar bucles instantáneos de 6 segundos.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Cada video de Divine se graba en la app para que el feed siga siendo hecho por personas.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Recortá clips, sumá sonidos, dibujá o agregá stickers — tu borrador queda a salvo mientras explorás.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Estilizá textos y arrastralos a cualquier lugar del cuadro.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Dibujá directo sobre el video, destacá momentos o tapá zonas que quieras ocultar.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Sumá menciones, consignas o stickers de respuesta para que otros se sumen a tu bucle.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Superponé música, sonidos propios o voz en off y sincronizalos con tus clips.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Organizá clips en pantalla dividida o separalos como capas flotantes.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Combiná efectos visuales, filtros o ajustes de color para darle tu propio estilo al bucle.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Grabá varios clips con sonidos y efectos';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Capturá animación cuadro por cuadro';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Filmá un bucle en pantalla dividida con amigos';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Mantené donde sea para bucles cuadrados de 6s';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Por qué los videos de Divine se graban en la app';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'Tocá o mantené para filmar';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Tocá para capturar un cuadro';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Tocá y mantené donde sea para filmar';
 }

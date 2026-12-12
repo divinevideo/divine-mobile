@@ -3,17 +3,22 @@
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
+import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
+import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_overlay_controls.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 class _MockVideoEditorTuneBloc
     extends MockBloc<VideoEditorTuneEvent, VideoEditorTuneState>
@@ -22,6 +27,8 @@ class _MockVideoEditorTuneBloc
 class _MockVideoEditorMainBloc
     extends MockBloc<VideoEditorMainEvent, VideoEditorMainState>
     implements VideoEditorMainBloc {}
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -37,6 +44,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(const VideoEditorTuneCancelled());
     registerFallbackValue(const VideoEditorTuneConfirmed());
+    registerFallbackValue(<VideoEvent>[]);
   });
 
   group('VideoEditorTuneOverlayControls', () {
@@ -114,6 +122,43 @@ void main() {
       await tester.pump();
 
       verify(() => mockBloc.add(const VideoEditorTuneCancelled())).called(1);
+    });
+
+    testWidgets('opens the Tune tip without leaving the tool', (tester) async {
+      final repository = _MockVideosRepository();
+      when(
+        () => repository.applyContentPreferences(
+          any(),
+          includeFeedShape: any(named: 'includeFeedShape'),
+        ),
+      ).thenAnswer(
+        (invocation) =>
+            invocation.positionalArguments.first as List<VideoEvent>,
+      );
+      when(
+        () => repository.getAuthorFeed(
+          authorPubkey: AppConstants.howToDivinePubkey,
+        ),
+      ).thenAnswer(
+        (_) async => const AuthorFeedResult(
+          authorPubkey: AppConstants.howToDivinePubkey,
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [videosRepositoryProvider.overrideWithValue(repository)],
+          child: buildWidget(),
+        ),
+      );
+
+      await tester.tap(byLabel(l10n.cameraTipsOpenLabel));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.cameraTipsQuickTipEditorEffects), findsOneWidget);
+
+      Navigator.of(tester.element(find.text(l10n.cameraTipsSheetTitle))).pop();
+      await tester.pumpAndSettle();
+      expect(byLabel(doneLabel), findsOneWidget);
+      verifyNever(() => mockBloc.add(const VideoEditorTuneCancelled()));
     });
 
     testWidgets('tapping Done dispatches Confirmed', (tester) async {

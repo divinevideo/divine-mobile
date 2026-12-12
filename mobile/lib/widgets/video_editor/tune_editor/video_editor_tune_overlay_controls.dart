@@ -3,12 +3,14 @@
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
+import 'package:openvine/widgets/video_editor/video_editor_tips_button.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
@@ -129,6 +131,9 @@ class _TopBarContent extends StatelessWidget {
     return Align(
       alignment: .topCenter,
       child: VideoEditorToolbar(
+        secondaryTrailing: const VideoEditorTipsButton(
+          tipsContext: CameraTipsContext.editorTune,
+        ),
         closeSemanticLabel: context.l10n
             .videoEditorDiscardToolChangesSemanticLabel(
               context.l10n.videoEditorTuneLabel,

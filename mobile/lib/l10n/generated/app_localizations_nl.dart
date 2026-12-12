@@ -18947,4 +18947,137 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine tolereert geen aanstootgevende inhoud of grensoverschrijdende gebruikers.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Tips van 6 seconden';
+
+  @override
+  String get cameraTipsSheetTitle => 'Tips van 6 seconden';
+
+  @override
+  String get cameraTipsAttribution => 'Tutorials door @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Voor deze tool';
+
+  @override
+  String get cameraTipsMoreSection => 'Meer tips van 6 seconden';
+
+  @override
+  String get cameraTipsAllSection => 'Bekijk tutorials van 6 seconden';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Kon videotutorials niet laden';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Opnieuw proberen';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Kom binnenkort terug voor nieuwe tutorials van 6 seconden van @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Speelt af';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Tutorial afspelen';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Tutorial pauzeren';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Tutorial dempen';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Geluid van tutorial aanzetten';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Tutorialspeler sluiten';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Voorbeeld nu niet beschikbaar';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Tik of houd de sluiter vast om clips tot 6 seconden te filmen en werk ze af in de editor.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Tik op de sluiter om beeld voor beeld een herhalende animatie te maken.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Nodig vrienden uit om samen een split-screen loop van 6 seconden te filmen.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Tik en houd overal op het vierkante voorbeeld vast voor directe loops van 6 seconden.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Elke Divine-video wordt in de app gefilmd zodat de feed echt door mensen gemaakt blijft.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Knip clips, voeg geluiden toe, teken of plaats stickers — je concept blijft veilig terwijl je ontdekt.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Geef tekst-overlays stijl en sleep ze naar elke plek in je beeld.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Teken direct over je video, licht momenten uit of bedek delen die je wilt verbergen.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Voeg vermeldingen, prompts of antwoordstickers toe zodat anderen kunnen meedoen met je loop.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Combineer muziek, eigen geluiden of voice-over en stem ze af op je clips.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Zet clips in een split-screen lay-out of maak clips los als zwevende overlays.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Stapel effecten, filters of kleuraanpassingen om je loop een eigen uitstraling te geven.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Meerdere clips met geluid & effecten';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Maak beeld-voor-beeld animatie';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Film een split-screen loop met vrienden';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Houd overal vast voor vierkante 6s-loops';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Waarom Divine-video\'s in de app worden gefilmd';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'Tik of houd vast om te filmen';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Tik om een beeld vast te leggen';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Tik & houd overal vast om te filmen';
 }

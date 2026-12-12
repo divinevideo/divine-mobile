@@ -16867,5 +16867,158 @@
   "authTermsZeroToleranceNotice": " Divine has no tolerance for objectionable content or abusive users.",
   "@authTermsZeroToleranceNotice": {
     "description": "Sentence appended to the onboarding Terms/EULA notice stating zero tolerance for objectionable content or abusive users."
+  },
+  "cameraTipsOpenLabel": "6-second tips",
+  "@cameraTipsOpenLabel": {
+    "description": "Accessibility label for the question-mark button in the camera and video editor toolbars that opens contextual 6-second tips."
+  },
+  "cameraTipsSheetTitle": "6-Second Tips",
+  "@cameraTipsSheetTitle": {
+    "description": "Header title of the contextual camera and video editor tips bottom sheet."
+  },
+  "cameraTipsAttribution": "Tutorials by @howtodivine",
+  "@cameraTipsAttribution": {
+    "description": "Footer attribution crediting the @howtodivine tutorial account."
+  },
+  "cameraTipsRecommendedSection": "For this tool",
+  "@cameraTipsRecommendedSection": {
+    "description": "Section heading for tutorials matching the currently open camera mode or editor tool."
+  },
+  "cameraTipsMoreSection": "More 6-second tips",
+  "@cameraTipsMoreSection": {
+    "description": "Section heading for additional tutorials beyond the context-matched ones."
+  },
+  "cameraTipsAllSection": "Watch 6-second tutorials",
+  "@cameraTipsAllSection": {
+    "description": "Section heading when all @howtodivine tutorials are displayed in a single list."
+  },
+  "cameraTipsLoadErrorTitle": "Couldn't load video tutorials",
+  "@cameraTipsLoadErrorTitle": {
+    "description": "Error message shown inside the tips sheet when fetching @howtodivine videos fails."
+  },
+  "cameraTipsLoadErrorRetry": "Try again",
+  "@cameraTipsLoadErrorRetry": {
+    "description": "Button label to retry loading @howtodivine tutorials."
+  },
+  "cameraTipsEmptyMessage": "Check back soon for new 6-second tutorials from @howtodivine.",
+  "@cameraTipsEmptyMessage": {
+    "description": "Empty-state message shown if no tutorial videos are returned."
+  },
+  "cameraTipsPlayingBadge": "Playing",
+  "@cameraTipsPlayingBadge": {
+    "description": "Short pill label shown on the tutorial card currently playing inline."
+  },
+  "cameraTipsPlayVideoLabel": "Play tutorial",
+  "@cameraTipsPlayVideoLabel": {
+    "description": "Semantic label for the play button on the inline tutorial video player."
+  },
+  "cameraTipsPauseVideoLabel": "Pause tutorial",
+  "@cameraTipsPauseVideoLabel": {
+    "description": "Semantic label for the pause button on the inline tutorial video player."
+  },
+  "cameraTipsMuteVideoLabel": "Mute tutorial",
+  "@cameraTipsMuteVideoLabel": {
+    "description": "Semantic label for the mute button on the inline tutorial video player."
+  },
+  "cameraTipsUnmuteVideoLabel": "Unmute tutorial",
+  "@cameraTipsUnmuteVideoLabel": {
+    "description": "Semantic label for the unmute button on the inline tutorial video player."
+  },
+  "cameraTipsClosePlayerLabel": "Close tutorial player",
+  "@cameraTipsClosePlayerLabel": {
+    "description": "Semantic label for the close button on the inline tutorial video player."
+  },
+  "cameraTipsVideoUnavailable": "Preview unavailable right now",
+  "@cameraTipsVideoUnavailable": {
+    "description": "Fallback message shown if an inline tutorial video fails to play."
+  },
+  "cameraTipsDurationSeconds": "{seconds}s",
+  "@cameraTipsDurationSeconds": {
+    "description": "Compact duration badge for a tutorial video in seconds, e.g. '6s'.",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraTipsQuickTipCapture": "Tap or hold the shutter to shoot clips up to 6 seconds, then refine in the editor.",
+  "@cameraTipsQuickTipCapture": {
+    "description": "Offline-ready quick tip shown at the top of the tips sheet in Capture mode."
+  },
+  "cameraTipsQuickTipStopMotion": "Tap the shutter to snap one frame at a time and build a looping animation.",
+  "@cameraTipsQuickTipStopMotion": {
+    "description": "Offline-ready quick tip shown at the top of the tips sheet in Stop Motion mode."
+  },
+  "cameraTipsQuickTipTogether": "Invite friends to film a split-screen 6-second loop together.",
+  "@cameraTipsQuickTipTogether": {
+    "description": "Offline-ready quick tip shown at the top of the tips sheet in Together mode."
+  },
+  "cameraTipsQuickTipClassic": "Tap and hold anywhere on the square preview to capture instant 6-second loops.",
+  "@cameraTipsQuickTipClassic": {
+    "description": "Offline-ready quick tip shown at the top of the tips sheet in Classic mode."
+  },
+  "cameraTipsQuickTipUpload": "Every Divine video is captured in-app to keep the feed human-made.",
+  "@cameraTipsQuickTipUpload": {
+    "description": "Offline-ready quick tip shown at the top of the tips sheet in Upload mode."
+  },
+  "cameraTipsQuickTipEditorMain": "Trim clips, add sounds, draw, or layer stickers — your draft stays safe while you explore.",
+  "@cameraTipsQuickTipEditorMain": {
+    "description": "Offline-ready quick tip shown at the top of the tips sheet in the main video editor."
+  },
+  "cameraTipsQuickTipEditorText": "Style text overlays and drag them anywhere on your frame.",
+  "@cameraTipsQuickTipEditorText": {
+    "description": "Offline-ready quick tip shown when opening tips from the text editor."
+  },
+  "cameraTipsQuickTipEditorDraw": "Sketch directly over your video, highlight moments, or cover areas you want hidden.",
+  "@cameraTipsQuickTipEditorDraw": {
+    "description": "Offline-ready quick tip shown when opening tips from the drawing editor."
+  },
+  "cameraTipsQuickTipEditorStickers": "Add mentions, prompts, or reply stickers so others can jump into your loop.",
+  "@cameraTipsQuickTipEditorStickers": {
+    "description": "Offline-ready quick tip shown when opening tips from the stickers editor."
+  },
+  "cameraTipsQuickTipEditorAudio": "Layer music, custom sounds, or voice-over and time them to your clips.",
+  "@cameraTipsQuickTipEditorAudio": {
+    "description": "Offline-ready quick tip shown when opening tips from the audio or voice-over editor."
+  },
+  "cameraTipsQuickTipEditorLayout": "Arrange clips into split-screen layouts or detach clips as floating overlays.",
+  "@cameraTipsQuickTipEditorLayout": {
+    "description": "Offline-ready quick tip shown when opening tips from the layout editor."
+  },
+  "cameraTipsQuickTipEditorEffects": "Stack visual effects, filters, or color tweaks to give your loop its own look.",
+  "@cameraTipsQuickTipEditorEffects": {
+    "description": "Offline-ready quick tip shown when opening tips from effects, filters, or tune tools."
+  },
+  "videoRecorderModeHintCapture": "Multi-clip filming with sounds & effects",
+  "@videoRecorderModeHintCapture": {
+    "description": "Brief 1-line description shown above the camera mode wheel when switching to Capture mode."
+  },
+  "videoRecorderModeHintStopMotion": "Snap frame-by-frame animation",
+  "@videoRecorderModeHintStopMotion": {
+    "description": "Brief 1-line description shown above the camera mode wheel when switching to Stop Motion mode."
+  },
+  "videoRecorderModeHintTogether": "Film a split-screen loop with friends",
+  "@videoRecorderModeHintTogether": {
+    "description": "Brief 1-line description shown above the camera mode wheel when switching to Together mode."
+  },
+  "videoRecorderModeHintClassic": "Hold anywhere to shoot square 6s loops",
+  "@videoRecorderModeHintClassic": {
+    "description": "Brief 1-line description shown above the camera mode wheel when switching to Classic mode."
+  },
+  "videoRecorderModeHintUpload": "Why Divine videos are filmed in-app",
+  "@videoRecorderModeHintUpload": {
+    "description": "Brief 1-line description shown above the camera mode wheel when switching to Upload mode."
+  },
+  "videoRecorderShutterHintCapture": "Tap or hold to film",
+  "@videoRecorderShutterHintCapture": {
+    "description": "First-time non-blocking hint pill shown above the Capture record button."
+  },
+  "videoRecorderShutterHintStopMotion": "Tap to capture a frame",
+  "@videoRecorderShutterHintStopMotion": {
+    "description": "First-time non-blocking hint pill shown above the Stop Motion shutter button."
+  },
+  "videoRecorderShutterHintClassic": "Tap & hold anywhere to film",
+  "@videoRecorderShutterHintClassic": {
+    "description": "First-time non-blocking hint pill shown on the Classic square viewfinder."
   }
 }

@@ -2,13 +2,18 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/video_editor_utils.dart';
+import 'package:openvine/widgets/camera_tips/camera_tips_sheet.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_progress_bar.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Top bar for capture mode with close and confirm buttons, replaced by the
 /// recording-progress bar while recording.
@@ -41,12 +46,14 @@ class VideoRecorderCaptureTopBar extends ConsumerWidget {
     final (
       isRecording,
       isIntervalCaptureRunning,
+      recorderMode,
       capturesStills,
       stopMotionFrameCount,
     ) = context.select(
       (VideoRecorderBloc b) => (
         b.state.isRecording,
         b.state.isIntervalCaptureRunning,
+        b.state.recorderMode,
         b.state.recorderMode.capturesStills,
         b.state.stopMotionFrameCount,
       ),
@@ -98,38 +105,93 @@ class VideoRecorderCaptureTopBar extends ConsumerWidget {
                       ),
                     ),
                     ?center,
-                    AnimatedOpacity(
-                      duration: _animationDuration,
-                      opacity: showNext ? 1 : 0,
-                      // Opacity alone does not stop hit testing: a hidden
-                      // "next" would open the editor on an empty session.
-                      child: IgnorePointer(
-                        ignoring: !showNext,
-                        child: DivineIconButton(
-                          icon: .caretRight,
-                          semanticLabel:
-                              context.l10n.videoRecorderContinueToEditorLabel,
-                          semanticIdentifier: SemanticIds.cameraNextButton,
-                          size: .small,
-                          type: .ghostOverMedia,
-                          onPressed: assemblesStills
-                              ? () => context.read<VideoRecorderBloc>().add(
-                                  VideoRecorderStopMotionAssembleRequested(
-                                    appendToComposition: !fromEditor,
+                    Row(
+                      mainAxisSize: .min,
+                      children: [
+                        AnimatedOpacity(
+                          duration: _animationDuration,
+                          opacity: showClose ? 1 : 0,
+                          child: IgnorePointer(
+                            ignoring: !showClose,
+                            child: DivineIconButton(
+                              icon: .question,
+                              semanticLabel: context.l10n.cameraTipsOpenLabel,
+                              semanticIdentifier: SemanticIds.cameraTipsButton,
+                              size: .small,
+                              type: .ghostOverMedia,
+                              onPressed: () => runDetached(
+                                showCameraTipsSheet(
+                                  context,
+                                  videosRepository: ref.read(
+                                    videosRepositoryProvider,
                                   ),
-                                )
-                              : () async {
-                                  if (fromEditor) {
-                                    await Navigator.of(context).maybePop(true);
-                                  } else {
-                                    await openVideoEditorFromRecorder(
-                                      context,
-                                      ref,
-                                    );
-                                  }
-                                },
+                                  tipsContext:
+                                      CameraTipsContext.fromRecorderMode(
+                                        recorderMode,
+                                      ),
+                                  recorderBloc: context
+                                      .read<VideoRecorderBloc>(),
+                                ),
+                                'open camera tips',
+                                logName: 'VideoRecorderCaptureTopBar',
+                                category: LogCategory.video,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        ClipRect(
+                          child: AnimatedAlign(
+                            duration: _animationDuration,
+                            curve: Curves.easeInOut,
+                            alignment: Alignment.centerRight,
+                            widthFactor: showNext ? 1 : 0,
+                            heightFactor: 1,
+                            child: Padding(
+                              padding: const .only(left: 8),
+                              child: AnimatedOpacity(
+                                duration: _animationDuration,
+                                opacity: showNext ? 1 : 0,
+                                // Opacity alone does not stop hit testing: a hidden
+                                // "next" would open the editor on an empty session.
+                                child: IgnorePointer(
+                                  ignoring: !showNext,
+                                  child: DivineIconButton(
+                                    icon: .caretRight,
+                                    semanticLabel: context
+                                        .l10n
+                                        .videoRecorderContinueToEditorLabel,
+                                    semanticIdentifier:
+                                        SemanticIds.cameraNextButton,
+                                    size: .small,
+                                    type: .ghostOverMedia,
+                                    onPressed: assemblesStills
+                                        ? () => context
+                                              .read<VideoRecorderBloc>()
+                                              .add(
+                                                VideoRecorderStopMotionAssembleRequested(
+                                                  appendToComposition:
+                                                      !fromEditor,
+                                                ),
+                                              )
+                                        : () async {
+                                            if (fromEditor) {
+                                              await Navigator.of(
+                                                context,
+                                              ).maybePop(true);
+                                            } else {
+                                              await openVideoEditorFromRecorder(
+                                                context,
+                                                ref,
+                                              );
+                                            }
+                                          },
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

@@ -18834,4 +18834,139 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine tidak bertolak ansur terhadap kandungan yang tidak wajar atau pengguna yang menyalahgunakan platform.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Tip 6 saat';
+
+  @override
+  String get cameraTipsSheetTitle => 'Tip 6 Saat';
+
+  @override
+  String get cameraTipsAttribution => 'Tutorial oleh @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Untuk alat ini';
+
+  @override
+  String get cameraTipsMoreSection => 'Lagi tip 6 saat';
+
+  @override
+  String get cameraTipsAllSection => 'Tonton tutorial 6 saat';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Tidak dapat memuatkan tutorial video';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Cuba lagi';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Semak semula tidak lama lagi untuk tutorial 6 saat baharu daripada @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Dimainkan';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Mainkan tutorial';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Jeda tutorial';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Redam tutorial';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Nyahredam tutorial';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Tutup pemain tutorial';
+
+  @override
+  String get cameraTipsVideoUnavailable =>
+      'Pratonton tidak tersedia buat masa ini';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Ketik atau tahan pengatup untuk merakam klip hingga 6 saat, kemudian kemaskan di editor.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Ketik pengatup untuk merakam satu bingkai setiap kali dan bina animasi gelung.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Jemput rakan untuk merakam gelung 6 saat skrin belah bersama-sama.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Ketik dan tahan di mana-mana pada pratonton segi empat untuk merakam gelung 6 saat segera.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Setiap video Divine dirakam dalam aplikasi bagi mengekalkan suapan buatan manusia.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Pangkas klip, tambah bunyi, lukis, atau letak pelekat — draf anda kekal selamat semasa meneroka.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Gayakan teks tindanan dan seret ke mana-mana pada bingkai anda.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Lakar terus pada video anda, serlahkan detik, atau tutup bahagian yang ingin disembunyikan.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Tambah sebutan, gesaan, atau pelekat balasan supaya orang lain boleh sertai gelung anda.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Lapiskan muzik, bunyi tersuai, atau suara latar dan selaraskan masanya dengan klip anda.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Susun klip dalam reka letak skrin belah atau pisahkan klip sebagai tindanan terapung.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Gabungkan kesan visual, penapis, atau pelarasan warna untuk gaya gelung tersendiri.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Rakaman berbilang klip dengan bunyi & kesan';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Rakam animasi bingkai demi bingkai';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Rakam gelung skrin belah bersama rakan';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Tahan di mana-mana untuk gelung segi empat 6s';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Mengapa video Divine dirakam dalam aplikasi';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Ketik atau tahan untuk merakam';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Ketik untuk merakam bingkai';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Ketik & tahan di mana-mana untuk merakam';
 }

@@ -18962,4 +18962,134 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine has no tolerance for objectionable content or abusive users.';
+
+  @override
+  String get cameraTipsOpenLabel => '6-second tips';
+
+  @override
+  String get cameraTipsSheetTitle => '6-Second Tips';
+
+  @override
+  String get cameraTipsAttribution => 'Tutorials by @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'For this tool';
+
+  @override
+  String get cameraTipsMoreSection => 'More 6-second tips';
+
+  @override
+  String get cameraTipsAllSection => 'Watch 6-second tutorials';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Couldn\'t load video tutorials';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Try again';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Check back soon for new 6-second tutorials from @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Playing';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Play tutorial';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Pause tutorial';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Mute tutorial';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Unmute tutorial';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Close tutorial player';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Preview unavailable right now';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Tap or hold the shutter to shoot clips up to 6 seconds, then refine in the editor.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Tap the shutter to snap one frame at a time and build a looping animation.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Invite friends to film a split-screen 6-second loop together.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Tap and hold anywhere on the square preview to capture instant 6-second loops.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Every Divine video is captured in-app to keep the feed human-made.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Trim clips, add sounds, draw, or layer stickers — your draft stays safe while you explore.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Style text overlays and drag them anywhere on your frame.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Sketch directly over your video, highlight moments, or cover areas you want hidden.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Add mentions, prompts, or reply stickers so others can jump into your loop.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Layer music, custom sounds, or voice-over and time them to your clips.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Arrange clips into split-screen layouts or detach clips as floating overlays.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Stack visual effects, filters, or color tweaks to give your loop its own look.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Multi-clip filming with sounds & effects';
+
+  @override
+  String get videoRecorderModeHintStopMotion => 'Snap frame-by-frame animation';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Film a split-screen loop with friends';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Hold anywhere to shoot square 6s loops';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Why Divine videos are filmed in-app';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'Tap or hold to film';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => 'Tap to capture a frame';
+
+  @override
+  String get videoRecorderShutterHintClassic => 'Tap & hold anywhere to film';
 }

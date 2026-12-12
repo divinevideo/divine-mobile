@@ -19047,4 +19047,137 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' O Divine não tolera conteúdo impróprio nem usuários abusivos.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Dicas de 6 segundos';
+
+  @override
+  String get cameraTipsSheetTitle => 'Dicas de 6 segundos';
+
+  @override
+  String get cameraTipsAttribution => 'Tutoriais por @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Para esta ferramenta';
+
+  @override
+  String get cameraTipsMoreSection => 'Mais dicas de 6 segundos';
+
+  @override
+  String get cameraTipsAllSection => 'Assista aos tutoriais de 6 segundos';
+
+  @override
+  String get cameraTipsLoadErrorTitle =>
+      'Não foi possível carregar os tutoriais';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Tentar novamente';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Volte em breve para novos tutoriais de 6 segundos de @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Tocando';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Reproduzir tutorial';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Pausar tutorial';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Silenciar tutorial';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Ativar som do tutorial';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Fechar player do tutorial';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Prévia indisponível no momento';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Toque ou segure o botão para gravar clipes de até 6 segundos e depois ajuste no editor.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Toque no botão para capturar um quadro por vez e montar uma animação em loop.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Convide amigos para gravar juntos um loop de 6 segundos em tela dividida.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Toque e segure em qualquer lugar da prévia quadrada para gravar loops instantâneos de 6 segundos.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Todo vídeo no Divine é gravado no app para manter o feed feito por pessoas.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Corte clipes, adicione sons, desenhe ou coloque figurinhas — seu rascunho fica salvo enquanto você explora.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Estilize textos sobrepostos e arraste para qualquer ponto do quadro.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Desenhe direto no vídeo, destaque momentos ou cubra áreas que quiser esconder.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Adicione menções, desafios ou figurinhas de resposta para que outros entrem no seu loop.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Combine música, sons personalizados ou narração e sincronize com seus clipes.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Organize clipes em tela dividida ou destaque clipes como camadas flutuantes.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Combine efeitos visuais, filtros ou ajustes de cor para dar seu estilo ao loop.';
+
+  @override
+  String get videoRecorderModeHintCapture => 'Vários clipes com sons e efeitos';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Capture animação quadro a quadro';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Grave um loop em tela dividida com amigos';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Segure em qualquer lugar para loops quadrados de 6s';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Por que os vídeos do Divine são gravados no app';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'Toque ou segure para filmar';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Toque para capturar um quadro';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Toque e segure em qualquer lugar para filmar';
 }

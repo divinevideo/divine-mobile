@@ -19004,4 +19004,136 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Walang toleransiya ang Divine sa hindi katanggap-tanggap na content o mapang-abusong user.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Mga tip na 6 segundo';
+
+  @override
+  String get cameraTipsSheetTitle => 'Mga Tip na 6 Segundo';
+
+  @override
+  String get cameraTipsAttribution => 'Mga tutorial mula kay @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Para sa tool na ito';
+
+  @override
+  String get cameraTipsMoreSection => 'Higit pang 6-segundong tip';
+
+  @override
+  String get cameraTipsAllSection => 'Manood ng 6-segundong tutorial';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Hindi ma-load ang mga video tutorial';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Subukan ulit';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Bumalik muli para sa mga bagong 6-segundong tutorial mula kay @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Nagpe-play';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'I-play ang tutorial';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'I-pause ang tutorial';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'I-mute ang tutorial';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'I-unmute ang tutorial';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Isara ang tutorial player';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Hindi available ang preview ngayon';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'I-tap o pindutin nang matagal ang shutter para mag-shoot ng clip hanggang 6 segundo, saka ayusin sa editor.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'I-tap ang shutter para kumuha ng isang frame bawat pindot at gumawa ng umiikot na animation.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Mag-imbita ng mga kaibigan para mag-film ng split-screen na 6-segundong loop nang sabay.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'I-tap at hawakan kahit saan sa parisukat na preview para sa mabilisang 6-segundong loop.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Kinukunan sa loob ng app ang bawat Divine video para manatiling gawa ng tao ang feed.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Mag-trim ng clip, magdagdag ng tunog, gumuhit, o maglagay ng sticker — ligtas ang draft mo habang nag-e-explore.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'I-style ang mga text overlay at i-drag ang mga ito kahit saan sa frame mo.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Gumuhit direkta sa video mo, mag-highlight ng eksena, o takpan ang mga bahaging gusto mong itago.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Magdagdag ng mention, prompt, o reply sticker para makisali ang iba sa loop mo.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Magpatong ng musika, sariling tunog, o voice-over at itugma ang tiyempo sa mga clip mo.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Ayusin ang mga clip sa split-screen layout o ihiwalay ang mga clip bilang lumulutang na overlay.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Pagsamahin ang mga visual effect, filter, o kulay para bigyan ng sariling istilo ang loop mo.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Multi-clip na pag-film na may tunog at effect';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Kumuha ng frame-by-frame na animation';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Mag-film ng split-screen loop kasama ang kaibigan';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Pindutin kahit saan para sa parisukat na 6s loop';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Bakit kinukunan sa app ang mga Divine video';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'I-tap o hawakan para mag-film';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => 'I-tap para kumuha ng frame';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'I-tap at hawakan kahit saan para mag-film';
 }

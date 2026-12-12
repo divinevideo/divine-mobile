@@ -17754,4 +17754,117 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get authTermsZeroToleranceNotice => ' Divine 对不当内容和滥用行为的用户零容忍。';
+
+  @override
+  String get cameraTipsOpenLabel => '6秒技巧';
+
+  @override
+  String get cameraTipsSheetTitle => '6秒技巧';
+
+  @override
+  String get cameraTipsAttribution => '教程来自 @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => '适用于此工具';
+
+  @override
+  String get cameraTipsMoreSection => '更多6秒技巧';
+
+  @override
+  String get cameraTipsAllSection => '观看6秒教程';
+
+  @override
+  String get cameraTipsLoadErrorTitle => '无法加载视频教程';
+
+  @override
+  String get cameraTipsLoadErrorRetry => '重试';
+
+  @override
+  String get cameraTipsEmptyMessage => '请稍后再来看看 @howtodivine 的新6秒教程。';
+
+  @override
+  String get cameraTipsPlayingBadge => '播放中';
+
+  @override
+  String get cameraTipsPlayVideoLabel => '播放教程';
+
+  @override
+  String get cameraTipsPauseVideoLabel => '暂停教程';
+
+  @override
+  String get cameraTipsMuteVideoLabel => '静音教程';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => '取消静音教程';
+
+  @override
+  String get cameraTipsClosePlayerLabel => '关闭教程播放器';
+
+  @override
+  String get cameraTipsVideoUnavailable => '当前无法预览';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$seconds秒';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture => '轻点或长按快门拍摄最长6秒的片段，然后在编辑器中细调。';
+
+  @override
+  String get cameraTipsQuickTipStopMotion => '轻点快门逐帧拍摄，制作循环定格动画。';
+
+  @override
+  String get cameraTipsQuickTipTogether => '邀请好友一起拍摄分屏6秒循环视频。';
+
+  @override
+  String get cameraTipsQuickTipClassic => '在方形取景框任意位置长按，即可即拍6秒循环视频。';
+
+  @override
+  String get cameraTipsQuickTipUpload => '每条 Divine 视频都在应用内拍摄，让动态保持由人类亲手创作。';
+
+  @override
+  String get cameraTipsQuickTipEditorMain => '剪辑片段、添加音频、涂鸦或叠加贴纸——探索时你的草稿始终安全。';
+
+  @override
+  String get cameraTipsQuickTipEditorText => '自定义文字样式，并拖动到画面的任意位置。';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw => '直接在视频上涂鸦、标注精彩瞬间，或遮盖需要隐藏的区域。';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers => '添加提及、话题提示或回复贴纸，让更多人加入你的循环。';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio => '叠加音乐、自定义音效或配音，并与片段精准对齐。';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout => '将片段排成分屏布局，或分离片段作为悬浮画中画。';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects => '叠加视觉特效、滤镜或调色，为循环打造专属风格。';
+
+  @override
+  String get videoRecorderModeHintCapture => '多片段拍摄，支持音效与特效';
+
+  @override
+  String get videoRecorderModeHintStopMotion => '逐帧拍摄定格动画';
+
+  @override
+  String get videoRecorderModeHintTogether => '与好友合拍分屏循环';
+
+  @override
+  String get videoRecorderModeHintClassic => '任意位置长按拍摄方形6秒循环';
+
+  @override
+  String get videoRecorderModeHintUpload => '为什么 Divine 视频都在应用内拍摄';
+
+  @override
+  String get videoRecorderShutterHintCapture => '轻点或长按即可拍摄';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => '轻点拍摄一帧';
+
+  @override
+  String get videoRecorderShutterHintClassic => '任意位置轻点并长按即可拍摄';
 }

@@ -18876,4 +18876,138 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine har nolltolerans mot stötande innehåll och kränkande användare.';
+
+  @override
+  String get cameraTipsOpenLabel => '6-sekunderstips';
+
+  @override
+  String get cameraTipsSheetTitle => '6-sekunderstips';
+
+  @override
+  String get cameraTipsAttribution => 'Guider av @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'För det här verktyget';
+
+  @override
+  String get cameraTipsMoreSection => 'Fler 6-sekunderstips';
+
+  @override
+  String get cameraTipsAllSection => 'Se 6-sekundersguider';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Kunde inte läsa in videoguider';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Försök igen';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Titta in snart igen för nya 6-sekundersguider från @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Spelar';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Spela upp guide';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Pausa guide';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Stäng av ljudet på guiden';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Slå på ljudet på guiden';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Stäng guidespelaren';
+
+  @override
+  String get cameraTipsVideoUnavailable =>
+      'Förhandsvisning är inte tillgänglig just nu';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Tryck eller håll in avtryckaren för klipp upp till 6 sekunder och finjustera i redigeraren.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Tryck på avtryckaren för att ta en bildruta i taget och bygga en loopande animation.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Bjud in vänner för att filma en 6-sekundersloop i delad skärm tillsammans.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Tryck och håll var som helst på den kvadratiska förhandsvisningen för direkta 6-sekundersloopar.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Varje Divine-video filmas i appen för att hålla flödet mänskligt skapat.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Trimma klipp, lägg till ljud, rita eller lägg på klistermärken — ditt utkast är tryggt medan du utforskar.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Styla textlager och dra dem var som helst på bilden.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Rita direkt på videon, markera ögonblick eller täck över områden du vill dölja.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Lägg till omnämnanden, uppmaningar eller svarsklistermärken så andra kan haka på din loop.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Lägg på musik, egna ljud eller berättarröst och tajma dem med dina klipp.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Ordna klipp i delad skärm eller frigör klipp som flytande överlägg.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Kombinera visuella effekter, filter eller färgjusteringar för en egen stil på din loop.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Flera klipp med ljud och effekter';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Fånga animation bildruta för bildruta';
+
+  @override
+  String get videoRecorderModeHintTogether => 'Filma en delad loop med vänner';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Håll var som helst för kvadratiska 6s-loopar';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Varför Divine-videor filmas i appen';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Tryck eller håll för att filma';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Tryck för att ta en bildruta';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Tryck och håll var som helst för att filma';
 }
