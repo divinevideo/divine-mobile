@@ -62,7 +62,8 @@ class QuestRepository {
       ttl: _progressTtl,
       fetch: _fetch,
       fromJson: QuestProgressDocument.parse,
-      toJson: (document) => document.json,
+      // An empty payload tells CacheSync not to cache. See [_store].
+      toJson: (document) => _changes.isClosed ? '' : document.json,
     ).map((result) {
       _publish(result.data.progress, live: result.isLive);
       return result.data.progress;
@@ -155,6 +156,9 @@ class QuestRepository {
   }
 
   Future<void> _store(QuestProgressDocument document) async {
+    // Sign-out clears this account's cache entries and then disposes the
+    // repository. A response that lands after that must not write them back.
+    if (_changes.isClosed) return;
     _publish(document.progress, live: true);
     try {
       await CacheSync.write<QuestProgressDocument>(

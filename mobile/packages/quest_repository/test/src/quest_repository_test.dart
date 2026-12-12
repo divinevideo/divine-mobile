@@ -664,6 +664,57 @@ void main() {
     });
 
     group('dispose', () {
+      test('keeps a read that lands afterwards out of the cache', () async {
+        final reply = Completer<QuestProgressDocument>();
+        when(
+          () => client.fetchProgress(
+            pubkey: _alice,
+            timeZone: any(named: 'timeZone'),
+          ),
+        ).thenAnswer((_) => reply.future);
+        final repository = build();
+        final read = repository.watchProgress().toList();
+        await pumpEventQueue();
+
+        // Sign-out clears the account's entries, then disposes the repository.
+        await CacheSync.invalidatePrefix(_alice);
+        await repository.dispose();
+        reply.complete(progressDocument(today: 3));
+        await read;
+
+        expect(
+          await cacheDao.readEntry('$_alice:thirty_days_quest_progress'),
+          isNull,
+        );
+      });
+
+      test('keeps a report that lands afterwards out of the cache', () async {
+        stubFetch(progressDocument(today: 11));
+        final reply = Completer<QuestProgressDocument>();
+        when(
+          () => client.reportQuest(
+            pubkey: any(named: 'pubkey'),
+            report: any(named: 'report'),
+          ),
+        ).thenAnswer((_) => reply.future);
+        final repository = build();
+        await repository.refreshProgress();
+        final report = repository.reportAppAction(QuestAppAction.messageSent);
+        await pumpEventQueue();
+
+        await CacheSync.invalidatePrefix(_alice);
+        await repository.dispose();
+        reply.complete(
+          progressDocument(today: 11, days: {11: withState('done')}),
+        );
+        await report;
+
+        expect(
+          await cacheDao.readEntry('$_alice:thirty_days_quest_progress'),
+          isNull,
+        );
+      });
+
       test('closes progressChanges', () async {
         final repository = QuestRepository(
           pubkey: _alice,
