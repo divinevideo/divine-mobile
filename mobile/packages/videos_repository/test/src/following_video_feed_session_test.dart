@@ -97,9 +97,8 @@ void main() {
         when(keepsSeen.loadMore).thenAnswer((_) async => []);
         when(() => keepsSeen.hasMore).thenReturn(false);
         when(() => keepsSeen.seenVideosHidden).thenReturn(false);
-        when(
-          () => videos.createBadgeVideoPager(any(), hideSeen: false),
-        ).thenReturn(keepsSeen);
+        // Leaving hideSeen out matches the default, false.
+        when(() => videos.createBadgeVideoPager(any())).thenReturn(keepsSeen);
         final feed = session(holders: () async => ['2' * 64]);
         await loadWithSeen(feed);
         expect(feed.hasBadgeAuthors, isTrue);
