@@ -299,6 +299,9 @@ class WatermarkDownloadService {
       watermarkText: watermarkText,
     );
 
+    final tempDir = await getTemporaryDirectory();
+    // Check after the last await before registering the render. Cancelling
+    // before registration has no native task to stop.
     if (isCancelled?.call() ?? false) {
       Log.info(
         '$operation cancelled before rendering: videoId=${video.id}',
@@ -309,6 +312,7 @@ class WatermarkDownloadService {
     }
 
     final outputPath = await _renderWithWatermark(
+      tempDir: tempDir,
       videoFile: videoFile,
       watermarkBytes: watermarkBytes,
       taskId: renderTaskId,
@@ -491,12 +495,12 @@ class WatermarkDownloadService {
 
   /// Renders the video with the watermark overlay.
   Future<String?> _renderWithWatermark({
+    required Directory tempDir,
     required File videoFile,
     required Uint8List watermarkBytes,
     required String taskId,
   }) async {
     try {
-      final tempDir = await getTemporaryDirectory();
       deleteStaleWatermarkRenders(tempDir);
       final outputPath =
           '${tempDir.path}/watermarked_${DateTime.now().microsecondsSinceEpoch}.mp4';
