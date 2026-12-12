@@ -800,6 +800,51 @@ void main() {
           expect(find.byType(ShareActionButton), findsOneWidget);
         });
 
+        testWidgets('starts no share when the share sheet is closed during '
+            'the profile lookup', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final lookup = Completer<UserProfile?>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer((_) => lookup.future);
+          final action = find.text(l10n.shareSheetInstagramStories);
+          await tester.tap(action);
+          Navigator.of(tester.element(action)).pop();
+          // Still mounted while it slides away, so `mounted` alone would let
+          // the share through.
+          await tester.pump();
+          expect(action, findsOneWidget);
+
+          lookup.complete(null);
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byType(InstagramStoryShareView, skipOffstage: false),
+            findsNothing,
+          );
+          verifyNever(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          );
+          expect(find.byType(ShareActionButton), findsOneWidget);
+        });
+
         testWidgets('two taps during profile lookup start one share', (
           tester,
         ) async {
@@ -845,6 +890,48 @@ void main() {
           ).called(1);
           render.complete(const WatermarkDownloadFailure('stopped'));
           await tester.pumpAndSettle();
+        });
+
+        testWidgets("watermarks the creator's NIP-05 from the cached "
+            'profile', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          testVideo = testVideo.copyWith(authorName: 'Fixture Creator');
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer(
+            (_) async => UserProfile(
+              pubkey: testVideo.pubkey,
+              createdAt: DateTime.utc(2026),
+              eventId: 'e' * 64,
+              rawData: const {},
+              name: 'Carol',
+              nip05: '_@carol.divine.video',
+            ),
+          );
+
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: '@carol.divine.video',
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).called(1);
         });
 
         testWidgets('uses the video author when the profile cache read fails', (
