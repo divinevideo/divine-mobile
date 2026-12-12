@@ -5,13 +5,18 @@ import 'dart:convert';
 
 import 'package:bip340/bip340.dart' as schnorr;
 import 'package:c2pa_flutter/c2pa.dart';
+import 'package:cache_sync/cache_sync.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/services/c2pa_trust_anchor_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
 
 class _MockTrustAnchorService extends Mock implements C2paTrustAnchorService {}
+
+class _MockCacheDao extends Mock implements CacheDao {}
 
 const _manifestId = 'urn:c2pa:3fa85f64-5717-4562-b3fc-2c963f66afa6';
 const _ingredientManifestId = 'urn:c2pa:7c9e6679-7425-40de-944b-e07fc1f90ae7';
@@ -751,6 +756,51 @@ void main() {
         final result = await verifier.verify('/clip');
 
         expect(result.status, equals(ClipProvenanceStatus.unavailable));
+      });
+    });
+
+    group('forgetFailedAnchorFetch', () {
+      setUp(() async {
+        final cache = _MockCacheDao();
+        when(() => cache.readEntry(any())).thenAnswer((_) async => null);
+        when(
+          () => cache.write(
+            key: any(named: 'key'),
+            payload: any(named: 'payload'),
+            ttl: any(named: 'ttl'),
+          ),
+        ).thenAnswer((_) async {});
+        await CacheSync.init(dao: cache);
+      });
+
+      test('lets the next check fetch the anchors again', () async {
+        var requests = 0;
+        var serverUp = false;
+        final verifier = ClipProvenanceVerifier(
+          trustAnchors: C2paTrustAnchorService(
+            httpClient: MockClient((_) async {
+              requests++;
+              return serverUp
+                  ? http.Response(
+                      '-----BEGIN CERTIFICATE-----\n'
+                      'MIIB0zCCAXmgAwIBAgIUAAAA\n'
+                      '-----END CERTIFICATE-----\n',
+                      200,
+                    )
+                  : http.Response('unavailable', 503);
+            }),
+          ),
+          readManifestStore: (_, _) async => jsonEncode(_report()),
+        );
+        final failed = await verifier.verify('/clip');
+        serverUp = true;
+
+        verifier.forgetFailedAnchorFetch();
+        final result = await verifier.verify('/clip');
+
+        expect(failed.status, equals(ClipProvenanceStatus.unavailable));
+        expect(result.status, equals(ClipProvenanceStatus.verified));
+        expect(requests, equals(2));
       });
     });
   });
