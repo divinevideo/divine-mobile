@@ -644,7 +644,56 @@ void main() {
       );
     });
 
+    group('refreshAgeVerification', () {
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'shows the 18+ confirmation once the account status is known',
+        setUp: () {
+          when(() => ageService.isAdultContentVerified).thenReturn(true);
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(false);
+        },
+        build: buildCubit,
+        seed: () => const SafetySettingsState(
+          status: SafetySettingsStatus.ready,
+          isAwaitingAccountStatus: true,
+        ),
+        act: (cubit) => cubit.refreshAgeVerification(),
+        expect: () => const [
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAgeVerified: true,
+          ),
+        ],
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'clears the 18+ confirmation while the account status is unknown',
+        setUp: () {
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+        },
+        build: buildCubit,
+        seed: () => const SafetySettingsState(
+          status: SafetySettingsStatus.ready,
+          isAgeVerified: true,
+        ),
+        act: (cubit) => cubit.refreshAgeVerification(),
+        expect: () => const [
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAwaitingAccountStatus: true,
+          ),
+        ],
+      );
+    });
+
     group('closed mid-flight', () {
+      test('refreshAgeVerification does nothing after close', () async {
+        when(() => ageService.isAwaitingAccountStatus).thenReturn(false);
+        final cubit = buildCubit();
+        await cubit.close();
+
+        expect(cubit.refreshAgeVerification, returnsNormally);
+      });
+
       test('setPeopleIFollowEnabled drops a rollback after close', () async {
         final toggle = Completer<void>();
         when(
