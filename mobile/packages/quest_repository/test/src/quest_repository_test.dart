@@ -16,6 +16,20 @@ class _FakeQuestReferral extends Fake implements QuestReferral {}
 
 class _FakeQuestFeaturingChoice extends Fake implements QuestFeaturingChoice {}
 
+/// A cache whose storage fails, as a full or corrupt disk would.
+class _FailingCacheDao extends FakeCacheDao {
+  @override
+  Future<void> write({
+    required String key,
+    required String payload,
+    Duration? ttl,
+  }) async => throw StateError('cache write failed');
+
+  @override
+  Future<void> delete(String key) async =>
+      throw StateError('cache delete failed');
+}
+
 const _alice =
     'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
 const _bob = 'f0e1d2c3b4a5968778695a4b3c2d1e0ff0e1d2c3b4a5968778695a4b3c2d1e0f';
@@ -502,6 +516,23 @@ void main() {
         ).called(1);
       });
 
+      test('reports even when the progress cannot be cached', () async {
+        await CacheSync.init(dao: _FailingCacheDao());
+        stubFetch(progressDocument(today: 11));
+        stubReport(progressDocument(today: 11, days: {11: withState('done')}));
+        final repository = build();
+
+        final reported = await repository.reportAppAction(
+          QuestAppAction.messageSent,
+        );
+
+        expect(reported?.day, equals(11));
+        expect(
+          repository.currentProgress?.days[10].state,
+          equals(QuestDayState.done),
+        );
+      });
+
       test('rethrows a rejected report and keeps serving later ones', () async {
         stubFetch(progressDocument(today: 11));
         when(
@@ -582,6 +613,30 @@ void main() {
           await cacheDao.readEntry('$_alice:thirty_days_quest_progress'),
           isNull,
         );
+      });
+
+      test('saves the choice even when the cache cannot be cleared', () async {
+        await CacheSync.init(dao: _FailingCacheDao());
+        stubFetch(progressDocument(today: 11));
+        stubReport(progressDocument(today: 11, days: {11: withState('done')}));
+        when(
+          () => client.setFeaturing(
+            pubkey: any(named: 'pubkey'),
+            choice: any(named: 'choice'),
+          ),
+        ).thenAnswer((_) async {});
+        final repository = build();
+        await repository.refreshProgress();
+
+        await repository.setFeaturingOptIn(optIn: true);
+        await repository.reportAppAction(QuestAppAction.messageSent);
+
+        verify(
+          () => client.fetchProgress(
+            pubkey: _alice,
+            timeZone: any(named: 'timeZone'),
+          ),
+        ).called(2);
       });
 
       test('makes the next report reread progress', () async {

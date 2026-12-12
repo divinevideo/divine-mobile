@@ -117,7 +117,12 @@ class QuestRepository {
       choice: QuestFeaturingChoice(optIn: optIn),
     );
     _liveAt = null;
-    await CacheSync.invalidate(progressCacheKey);
+    try {
+      await CacheSync.invalidate(progressCacheKey);
+    } on Object {
+      // The choice is saved. A cached progress that outlives a failed delete
+      // is shown until the next live read replaces it, which is acceptable.
+    }
   }
 
   /// Closes [progressChanges].
@@ -150,13 +155,18 @@ class QuestRepository {
   }
 
   Future<void> _store(QuestProgressDocument document) async {
-    await CacheSync.write<QuestProgressDocument>(
-      key: progressCacheKey,
-      value: document,
-      toJson: (document) => document.json,
-      ttl: _progressTtl,
-    );
     _publish(document.progress, live: true);
+    try {
+      await CacheSync.write<QuestProgressDocument>(
+        key: progressCacheKey,
+        value: document,
+        toJson: (document) => document.json,
+        ttl: _progressTtl,
+      );
+    } on Object {
+      // The cache only speeds up the next read, as in CacheSync.watchOne. A
+      // failed write must not fail a read or a report that already succeeded.
+    }
   }
 
   void _publish(QuestProgress progress, {required bool live}) {
