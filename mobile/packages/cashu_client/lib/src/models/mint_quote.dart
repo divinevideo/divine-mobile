@@ -1,6 +1,8 @@
 // ABOUTME: NUT-04 mint quote, NUT-05 melt quote, and NUT-07 state models.
 // ABOUTME: Models quote lifecycles and proof states from the Cashu mint API.
 
+import 'dart:convert';
+
 import 'package:cashu_client/src/models/blind_signature.dart';
 import 'package:equatable/equatable.dart';
 import 'package:meta/meta.dart';
@@ -50,20 +52,38 @@ class MintQuote extends Equatable {
         'MintQuote requires string quote and string request',
       );
     }
-    final rawState = json['state'] as String?;
-    final legacyPaid = json['paid'] as bool?;
+    final rawState = json['state'];
+    final rawPaid = json['paid'];
+    final rawAmount = json['amount'];
+    final rawUnit = json['unit'];
+    final rawExpiry = json['expiry'];
+    if (rawState != null && rawState is! String) {
+      throw const FormatException('MintQuote state must be a string');
+    }
+    if (rawPaid != null && rawPaid is! bool) {
+      throw const FormatException('MintQuote paid must be a bool');
+    }
+    if (rawAmount != null && (rawAmount is! int || rawAmount <= 0)) {
+      throw const FormatException('MintQuote amount must be a positive int');
+    }
+    if (rawUnit != null && rawUnit is! String) {
+      throw const FormatException('MintQuote unit must be a string');
+    }
+    if (rawExpiry != null && rawExpiry is! int) {
+      throw const FormatException('MintQuote expiry must be an int');
+    }
     final state = rawState != null
-        ? MintQuoteState.parse(rawState)
-        : (legacyPaid ?? false)
+        ? MintQuoteState.parse(rawState as String)
+        : (rawPaid as bool? ?? false)
         ? MintQuoteState.paid
         : MintQuoteState.unpaid;
     return MintQuote(
       quote: quote,
       request: request,
       state: state,
-      amount: json['amount'] as int?,
-      unit: json['unit'] as String?,
-      expiry: json['expiry'] as int?,
+      amount: rawAmount as int?,
+      unit: rawUnit as String?,
+      expiry: rawExpiry as int?,
     );
   }
 
@@ -132,16 +152,41 @@ class MeltQuote extends Equatable {
     final quote = json['quote'];
     final amount = json['amount'];
     final feeReserve = json['fee_reserve'];
-    if (quote is! String || amount is! int || feeReserve is! int) {
+    if (quote is! String ||
+        amount is! int ||
+        amount <= 0 ||
+        feeReserve is! int ||
+        feeReserve < 0) {
       throw const FormatException(
-        'MeltQuote requires string quote, int amount, and int fee_reserve',
+        'MeltQuote requires string quote, positive int amount, and '
+        'non-negative int fee_reserve',
       );
     }
-    final rawState = json['state'] as String?;
-    final legacyPaid = json['paid'] as bool?;
+    final rawState = json['state'];
+    final rawPaid = json['paid'];
+    final rawUnit = json['unit'];
+    final rawExpiry = json['expiry'];
+    final rawPreimage = json['payment_preimage'];
+    if (rawState != null && rawState is! String) {
+      throw const FormatException('MeltQuote state must be a string');
+    }
+    if (rawPaid != null && rawPaid is! bool) {
+      throw const FormatException('MeltQuote paid must be a bool');
+    }
+    if (rawUnit != null && rawUnit is! String) {
+      throw const FormatException('MeltQuote unit must be a string');
+    }
+    if (rawExpiry != null && rawExpiry is! int) {
+      throw const FormatException('MeltQuote expiry must be an int');
+    }
+    if (rawPreimage != null && rawPreimage is! String) {
+      throw const FormatException(
+        'MeltQuote payment_preimage must be a string',
+      );
+    }
     final state = rawState != null
-        ? MeltQuoteState.parse(rawState)
-        : (legacyPaid ?? false)
+        ? MeltQuoteState.parse(rawState as String)
+        : (rawPaid as bool? ?? false)
         ? MeltQuoteState.paid
         : MeltQuoteState.unpaid;
 
@@ -160,9 +205,9 @@ class MeltQuote extends Equatable {
       amount: amount,
       feeReserve: feeReserve,
       state: state,
-      unit: json['unit'] as String?,
-      expiry: json['expiry'] as int?,
-      paymentPreimage: json['payment_preimage'] as String?,
+      unit: rawUnit as String?,
+      expiry: rawExpiry as int?,
+      paymentPreimage: rawPreimage as String?,
       change: List<BlindSignature>.unmodifiable(change),
     );
   }
@@ -246,10 +291,23 @@ class ProofStateCheck extends Equatable {
         'ProofStateCheck requires string Y and string state',
       );
     }
+    final rawWitness = json['witness'];
+    final String? witness;
+    if (rawWitness == null) {
+      witness = null;
+    } else if (rawWitness is String) {
+      witness = rawWitness;
+    } else if (rawWitness is Map<String, dynamic>) {
+      witness = jsonEncode(rawWitness);
+    } else {
+      throw const FormatException(
+        'ProofStateCheck witness must be a string or JSON object',
+      );
+    }
     return ProofStateCheck(
       y: y.toLowerCase(),
       state: ProofSpendState.parse(state),
-      witness: json['witness'] as String?,
+      witness: witness,
     );
   }
 

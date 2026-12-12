@@ -31,9 +31,14 @@ class CashuProof extends Equatable {
     final amount = json['amount'];
     final secret = json['secret'];
     final c = json['C'];
-    if (id is! String || amount is! int || secret is! String || c is! String) {
+    if (id is! String ||
+        amount is! int ||
+        amount <= 0 ||
+        secret is! String ||
+        c is! String) {
       throw const FormatException(
-        'Cashu proof requires string id, int amount, string secret, string C',
+        'Cashu proof requires string id, positive int amount, '
+        'string secret, string C',
       );
     }
 

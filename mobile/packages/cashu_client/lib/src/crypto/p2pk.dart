@@ -23,6 +23,9 @@ class P2pkSecretCondition extends Equatable {
     required this.lockPubkey,
     this.extraPubkeys = const <String>[],
     this.sigAll = false,
+    this.requiredSignatures = 1,
+    this.hasLocktime = false,
+    this.hasRefund = false,
   });
 
   /// Random hex nonce inside the P2PK secret.
@@ -38,6 +41,20 @@ class P2pkSecretCondition extends Equatable {
   /// Whether `["sigflag", "SIG_ALL"]` is set.
   final bool sigAll;
 
+  /// Signature threshold declared by `["n_sigs", ...]` (defaults to `1`).
+  final int requiredSignatures;
+
+  /// Whether a `["locktime", ...]` tag is present.
+  final bool hasLocktime;
+
+  /// Whether a `["refund", ...]` tag is present.
+  final bool hasRefund;
+
+  /// Whether this condition uses NUT-11 constraints not supported in v1
+  /// (`SIG_ALL`, `n_sigs > 1`, `locktime`, or `refund`).
+  bool get hasUnsupportedConstraints =>
+      sigAll || requiredSignatures > 1 || hasLocktime || hasRefund;
+
   /// All normalized 64-char x-only pubkeys permitted to sign this lock.
   Set<String> get xOnlyLockPubkeys => <String>{
     normalizeXOnlyPubkey(lockPubkey),
@@ -45,7 +62,15 @@ class P2pkSecretCondition extends Equatable {
   };
 
   @override
-  List<Object?> get props => [nonce, lockPubkey, extraPubkeys, sigAll];
+  List<Object?> get props => [
+    nonce,
+    lockPubkey,
+    extraPubkeys,
+    sigAll,
+    requiredSignatures,
+    hasLocktime,
+    hasRefund,
+  ];
 }
 
 /// Normalizes a recipient P2PK pubkey to a valid 66-char lowercase compressed
@@ -144,6 +169,9 @@ P2pkSecretCondition? parseP2pkSecret(String secret) {
 
   final extraPubkeys = <String>[];
   var sigAll = false;
+  var requiredSignatures = 1;
+  var hasLocktime = false;
+  var hasRefund = false;
   final rawTags = payload['tags'];
   if (rawTags is List) {
     for (final rawTag in rawTags) {
@@ -157,6 +185,21 @@ P2pkSecretCondition? parseP2pkSecret(String secret) {
         }
       } else if (tagName == 'sigflag' && rawTag[1] == 'SIG_ALL') {
         sigAll = true;
+      } else if (tagName == 'n_sigs') {
+        final rawThreshold = rawTag[1];
+        final parsed = rawThreshold is int
+            ? rawThreshold
+            : rawThreshold is String
+            ? int.tryParse(rawThreshold)
+            : null;
+        if (parsed == null || parsed < 1) {
+          throw const CashuP2pkException('Invalid P2PK n_sigs tag value');
+        }
+        requiredSignatures = parsed;
+      } else if (tagName == 'locktime') {
+        hasLocktime = true;
+      } else if (tagName == 'refund') {
+        hasRefund = true;
       }
     }
   }
@@ -166,6 +209,9 @@ P2pkSecretCondition? parseP2pkSecret(String secret) {
     lockPubkey: normalizedData,
     extraPubkeys: List<String>.unmodifiable(extraPubkeys),
     sigAll: sigAll,
+    requiredSignatures: requiredSignatures,
+    hasLocktime: hasLocktime,
+    hasRefund: hasRefund,
   );
 }
 
@@ -182,7 +228,7 @@ bool isProofLockedToPrivateKey(CashuProof proof, String privateKeyHex) {
   } on CashuP2pkException {
     return false;
   }
-  if (condition == null) return false;
+  if (condition == null || condition.hasUnsupportedConstraints) return false;
   final myXOnly = xOnlyPubkeyFromPrivateKey(privateKeyHex);
   return condition.xOnlyLockPubkeys.contains(myXOnly);
 }
@@ -212,6 +258,12 @@ CashuProof signP2pkProof(
   final condition = parseP2pkSecret(proof.secret);
   if (condition == null) {
     throw const CashuP2pkException('Proof does not contain a P2PK secret');
+  }
+  if (condition.hasUnsupportedConstraints) {
+    throw const CashuP2pkException(
+      'SIG_ALL, multisig (n_sigs > 1), locktime, and refund P2PK constraints '
+      'are not supported in v1',
+    );
   }
   final normalizedPriv = privateKeyHex.toLowerCase();
   parseSecp256k1Scalar(normalizedPriv);
@@ -263,7 +315,7 @@ bool verifyP2pkWitness(CashuProof proof) {
   } on CashuP2pkException {
     return false;
   }
-  if (condition == null) return false;
+  if (condition == null || condition.hasUnsupportedConstraints) return false;
 
   final rawSigs = proof.witness?['signatures'];
   if (rawSigs is! List || rawSigs.isEmpty) return false;

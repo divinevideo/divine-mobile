@@ -28,12 +28,20 @@ class CashuKeysetInfo extends Equatable {
         'Keyset info requires string id, string unit, and bool active',
       );
     }
+    if (inputFeePpk != null && (inputFeePpk is! int || inputFeePpk < 0)) {
+      throw const FormatException(
+        'Keyset info input_fee_ppk must be a non-negative int',
+      );
+    }
+    if (finalExpiry != null && finalExpiry is! int) {
+      throw const FormatException('Keyset info final_expiry must be an int');
+    }
     return CashuKeysetInfo(
       id: id.toLowerCase(),
       unit: unit.toLowerCase(),
       active: active,
-      inputFeePpk: inputFeePpk is int ? inputFeePpk : 0,
-      finalExpiry: finalExpiry is int ? finalExpiry : null,
+      inputFeePpk: inputFeePpk as int? ?? 0,
+      finalExpiry: finalExpiry as int?,
     );
   }
 
@@ -56,7 +64,9 @@ class CashuKeysetInfo extends Equatable {
   /// `ceil(proofCount * inputFeePpk / 1000)`.
   int feeForProofCount(int proofCount) {
     if (inputFeePpk <= 0 || proofCount <= 0) return 0;
-    return (proofCount * inputFeePpk + 999) ~/ 1000;
+    final totalPpk =
+        BigInt.from(proofCount) * BigInt.from(inputFeePpk) + BigInt.from(999);
+    return (totalPpk ~/ BigInt.from(1000)).toInt();
   }
 
   @override

@@ -33,7 +33,17 @@ String encodeCashuTokenV4(CashuToken token) {
     final shortId = shortKeysetIdBytes(entry.key);
     final proofMaps = <Map<String, Object?>>[];
     for (final proof in entry.value) {
-      final cBytes = hexToBytes(proof.c);
+      if (proof.amount <= 0) {
+        throw const CashuTokenCodecException(
+          'Cashu proof amount must be positive',
+        );
+      }
+      final Uint8List cBytes;
+      try {
+        cBytes = hexToBytes(proof.c);
+      } on FormatException catch (error) {
+        throw CashuTokenCodecException('Invalid proof C hex', error);
+      }
       if (cBytes.length != 33) {
         throw const CashuTokenCodecException(
           'Proof C point must be 33 bytes compressed',
@@ -46,13 +56,30 @@ String encodeCashuTokenV4(CashuToken token) {
       };
       final dleq = proof.dleq;
       if (dleq != null) {
-        final dleqMap = <String, Object?>{
-          'e': hexToBytes(dleq.e),
-          's': hexToBytes(dleq.s),
-        };
-        if (dleq.r != null) {
-          dleqMap['r'] = hexToBytes(dleq.r!);
+        final Uint8List eBytes;
+        final Uint8List sBytes;
+        Uint8List? rBytes;
+        try {
+          eBytes = hexToBytes(dleq.e);
+          sBytes = hexToBytes(dleq.s);
+          if (dleq.r != null) {
+            rBytes = hexToBytes(dleq.r!);
+          }
+        } on FormatException catch (error) {
+          throw CashuTokenCodecException('Invalid DLEQ hex', error);
         }
+        if (eBytes.length != 32 ||
+            sBytes.length != 32 ||
+            (rBytes != null && rBytes.length != 32)) {
+          throw const CashuTokenCodecException(
+            'DLEQ scalars e, s, and r must be 32 bytes',
+          );
+        }
+        final dleqMap = <String, Object?>{
+          'e': eBytes,
+          's': sBytes,
+          'r': ?rBytes,
+        };
         proofMap['d'] = dleqMap;
       }
       if (proof.witness != null) {
@@ -84,11 +111,26 @@ String encodeCashuTokenV3(CashuToken token) {
       'Cannot encode a Cashu token with no proofs',
     );
   }
+  for (final proof in token.proofs) {
+    if (proof.amount <= 0) {
+      throw const CashuTokenCodecException(
+        'Cashu proof amount must be positive',
+      );
+    }
+    assertSupportedKeysetId(proof.id);
+  }
   final payload = <String, dynamic>{
     'token': <Map<String, dynamic>>[
       <String, dynamic>{
         'mint': token.mint,
-        'proofs': token.proofs.map((p) => p.toEventJson()).toList(),
+        'proofs': token.proofs
+            .map(
+              (p) => <String, dynamic>{
+                ...p.toEventJson(),
+                if (p.witness != null) 'witness': jsonEncode(p.witness),
+              },
+            )
+            .toList(),
       },
     ],
     'unit': token.unit,
@@ -230,11 +272,12 @@ CashuToken _decodeCashuV4(
       final secret = rawProof['s'];
       final cBytes = rawProof['c'];
       if (amount is! int ||
+          amount <= 0 ||
           secret is! String ||
           cBytes is! Uint8List ||
           cBytes.length != 33) {
         throw const CashuTokenCodecException(
-          'cashuB proof requires int a, string s, and 33-byte c',
+          'cashuB proof requires positive int a, string s, and 33-byte c',
         );
       }
 
@@ -277,7 +320,15 @@ CashuToken _decodeCashuV4(
             'cashuB proof witness w must be a JSON string',
           );
         }
-        final decodedWitness = jsonDecode(rawWitness);
+        final dynamic decodedWitness;
+        try {
+          decodedWitness = jsonDecode(rawWitness);
+        } on FormatException catch (error) {
+          throw CashuTokenCodecException(
+            'cashuB proof witness must be valid JSON',
+            error,
+          );
+        }
         if (decodedWitness is! Map<String, dynamic>) {
           throw const CashuTokenCodecException(
             'cashuB proof witness must decode to a JSON object',
@@ -297,6 +348,10 @@ CashuToken _decodeCashuV4(
         ),
       );
     }
+  }
+
+  if (proofs.isEmpty) {
+    throw const CashuTokenCodecException('cashuB token contains no proofs');
   }
 
   return CashuToken(
@@ -341,13 +396,22 @@ CashuToken _decodeCashuV3(
       if (rawProof is! Map<String, dynamic>) {
         throw const CashuTokenCodecException('Malformed cashuA proof entry');
       }
-      final parsed = CashuProof.fromJson(rawProof);
+      final CashuProof parsed;
+      try {
+        parsed = CashuProof.fromJson(rawProof);
+      } on FormatException catch (error) {
+        throw CashuTokenCodecException('Malformed cashuA proof entry', error);
+      }
       final resolvedId = resolveTokenKeysetId(
         parsed.id,
         knownKeysetIds: knownKeysetIds,
       );
       proofs.add(parsed.copyWith(id: resolvedId));
     }
+  }
+
+  if (proofs.isEmpty) {
+    throw const CashuTokenCodecException('cashuA token contains no proofs');
   }
 
   return CashuToken(

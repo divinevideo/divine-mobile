@@ -28,11 +28,15 @@ class MintInfo extends Equatable {
         }
       }
     }
+    final name = json['name'];
+    final pubkey = json['pubkey'];
+    final version = json['version'];
+    final description = json['description'];
     return MintInfo(
-      name: json['name'] as String?,
-      pubkey: json['pubkey'] as String?,
-      version: json['version'] as String?,
-      description: json['description'] as String?,
+      name: name is String ? name : null,
+      pubkey: pubkey is String ? pubkey : null,
+      version: version is String ? version : null,
+      description: description is String ? description : null,
       nuts: Map<int, dynamic>.unmodifiable(parsedNuts),
     );
   }

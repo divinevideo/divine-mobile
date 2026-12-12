@@ -79,6 +79,9 @@ void _writeValue(BytesBuilder out, Object? value) {
 }
 
 void _writeMajorAndLength(BytesBuilder out, int majorType, int length) {
+  if (length < 0) {
+    throw const CashuTokenCodecException('CBOR unsigned integer overflow');
+  }
   final prefix = majorType << 5;
   if (length < 24) {
     out.addByte(prefix | length);
@@ -97,12 +100,24 @@ void _writeMajorAndLength(BytesBuilder out, int majorType, int length) {
       ..addByte(prefix | 26)
       ..add(buf.buffer.asUint8List());
   } else {
-    final buf = ByteData(8)..setUint64(0, length);
+    // Split into two 32-bit halves so encoding works on both VM and dart2js.
+    final high = length ~/ 0x100000000;
+    final low = length - (high * 0x100000000);
+    final buf = ByteData(8)
+      ..setUint32(0, high)
+      ..setUint32(4, low);
     out
       ..addByte(prefix | 27)
       ..add(buf.buffer.asUint8List());
   }
 }
+
+/// Maximum nesting depth permitted when decoding untrusted CBOR payloads.
+const int _maxCborDepth = 32;
+
+/// Maximum unsigned integer supported without signed 64-bit wraparound or
+/// IEEE-754 precision loss on web (`2^53 - 1`, ~90 million BTC in sats).
+const int _maxSafeHigh32 = 0x001fffff;
 
 class _CborReader {
   _CborReader(this._bytes) : _view = ByteData.sublistView(_bytes);
@@ -146,9 +161,15 @@ class _CborReader {
     }
     if (additionalInfo == 27) {
       _requireBytes(8);
-      final value = _view.getUint64(_offset);
+      final high = _view.getUint32(_offset);
+      final low = _view.getUint32(_offset + 4);
       _offset += 8;
-      return value;
+      if (high > _maxSafeHigh32) {
+        throw const CashuTokenCodecException(
+          'CBOR 64-bit integer exceeds safe bounds',
+        );
+      }
+      return (high * 0x100000000) + low;
     }
     throw CashuTokenCodecException(
       'Invalid CBOR additional info: $additionalInfo',
@@ -161,7 +182,12 @@ class _CborReader {
     }
   }
 
-  Object? readValue() {
+  Object? readValue({int depth = 0}) {
+    if (depth > _maxCborDepth) {
+      throw const CashuTokenCodecException(
+        'CBOR nesting depth exceeds maximum limit',
+      );
+    }
     final initial = _readByte();
     final major = initial >> 5;
     final info = initial & 0x1f;
@@ -179,7 +205,7 @@ class _CborReader {
               _offset++;
               return builder.takeBytes();
             }
-            final chunk = readValue();
+            final chunk = readValue(depth: depth + 1);
             if (chunk is! Uint8List) {
               throw const CashuTokenCodecException(
                 'Indefinite CBOR byte string chunk must be a byte string',
@@ -197,7 +223,7 @@ class _CborReader {
               _offset++;
               return buffer.toString();
             }
-            final chunk = readValue();
+            final chunk = readValue(depth: depth + 1);
             if (chunk is! String) {
               throw const CashuTokenCodecException(
                 'Indefinite CBOR text string chunk must be a text string',
@@ -216,22 +242,22 @@ class _CborReader {
         final items = <Object?>[];
         if (info == 31) {
           while (_peekByte() != 0xff) {
-            items.add(readValue());
+            items.add(readValue(depth: depth + 1));
           }
           _offset++;
           return items;
         }
         final length = _readUint(info);
         for (var i = 0; i < length; i++) {
-          items.add(readValue());
+          items.add(readValue(depth: depth + 1));
         }
         return items;
       case 5:
         final map = <Object?, Object?>{};
         if (info == 31) {
           while (_peekByte() != 0xff) {
-            final key = readValue();
-            final value = readValue();
+            final key = readValue(depth: depth + 1);
+            final value = readValue(depth: depth + 1);
             map[key] = value;
           }
           _offset++;
@@ -239,15 +265,15 @@ class _CborReader {
         }
         final length = _readUint(info);
         for (var i = 0; i < length; i++) {
-          final key = readValue();
-          final value = readValue();
+          final key = readValue(depth: depth + 1);
+          final value = readValue(depth: depth + 1);
           map[key] = value;
         }
         return map;
       case 6:
         // Skip semantic tag number and return tagged value.
         _readUint(info);
-        return readValue();
+        return readValue(depth: depth + 1);
       case 7:
         if (info == 20) return false;
         if (info == 21) return true;

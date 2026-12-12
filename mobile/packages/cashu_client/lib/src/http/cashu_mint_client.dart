@@ -48,7 +48,7 @@ class CashuMintClient {
   /// Fetches mint capabilities (`GET /v1/info`, NUT-06).
   Future<MintInfo> getInfo() async {
     final json = await _getJson('/v1/info');
-    return MintInfo.fromJson(json);
+    return _parseModel('/v1/info', () => MintInfo.fromJson(json));
   }
 
   /// Fetches all keyset metadata (`GET /v1/keysets`, NUT-02).
@@ -60,10 +60,10 @@ class CashuMintClient {
         'Mint /v1/keysets response missing keysets array',
       );
     }
-    return List<CashuKeysetInfo>.unmodifiable(
-      rawKeysets.map(
-        (item) => CashuKeysetInfo.fromJson(item as Map<String, dynamic>),
-      ),
+    return _parseObjectList(
+      rawKeysets,
+      '/v1/keysets',
+      CashuKeysetInfo.fromJson,
     );
   }
 
@@ -104,11 +104,7 @@ class CashuMintClient {
         'Mint /v1/keys response missing keysets array',
       );
     }
-    return List<CashuKeysetKeys>.unmodifiable(
-      rawKeysets.map(
-        (item) => CashuKeysetKeys.fromJson(item as Map<String, dynamic>),
-      ),
-    );
+    return _parseObjectList(rawKeysets, path, CashuKeysetKeys.fromJson);
   }
 
   /// Requests a Lightning mint quote (`POST /v1/mint/quote/bolt11`, NUT-04).
@@ -126,16 +122,15 @@ class CashuMintClient {
         'unit': unit.toLowerCase(),
       },
     );
-    return MintQuote.fromJson(json);
+    return _parseModel('/v1/mint/quote/bolt11', () => MintQuote.fromJson(json));
   }
 
   /// Checks a Lightning mint quote state (`GET /v1/mint/quote/bolt11/{quote}`,
   /// NUT-04).
   Future<MintQuote> checkMintQuote(String quoteId) async {
-    final json = await _getJson(
-      '/v1/mint/quote/bolt11/${Uri.encodeComponent(quoteId)}',
-    );
-    return MintQuote.fromJson(json);
+    final path = '/v1/mint/quote/bolt11/${Uri.encodeComponent(quoteId)}';
+    final json = await _getJson(path);
+    return _parseModel(path, () => MintQuote.fromJson(json));
   }
 
   /// Mints blind signatures for a paid quote (`POST /v1/mint/bolt11`, NUT-04).
@@ -170,16 +165,15 @@ class CashuMintClient {
         'unit': unit.toLowerCase(),
       },
     );
-    return MeltQuote.fromJson(json);
+    return _parseModel('/v1/melt/quote/bolt11', () => MeltQuote.fromJson(json));
   }
 
   /// Checks a Lightning melt quote state (`GET /v1/melt/quote/bolt11/{quote}`,
   /// NUT-05).
   Future<MeltQuote> checkMeltQuote(String quoteId) async {
-    final json = await _getJson(
-      '/v1/melt/quote/bolt11/${Uri.encodeComponent(quoteId)}',
-    );
-    return MeltQuote.fromJson(json);
+    final path = '/v1/melt/quote/bolt11/${Uri.encodeComponent(quoteId)}';
+    final json = await _getJson(path);
+    return _parseModel(path, () => MeltQuote.fromJson(json));
   }
 
   /// Melts [inputs] to pay [quoteId] (`POST /v1/melt/bolt11`, NUT-05 + NUT-08).
@@ -205,7 +199,7 @@ class CashuMintClient {
         'outputs': outputs.map((o) => o.toJson()).toList(),
     };
     final json = await _postJson('/v1/melt/bolt11', body);
-    return MeltQuote.fromJson(json);
+    return _parseModel('/v1/melt/bolt11', () => MeltQuote.fromJson(json));
   }
 
   /// Swaps [inputs] for fresh blind signatures on [outputs] (`POST /v1/swap`,
@@ -249,10 +243,10 @@ class CashuMintClient {
         'Mint /v1/checkstate response missing states array',
       );
     }
-    return List<ProofStateCheck>.unmodifiable(
-      rawStates.map(
-        (item) => ProofStateCheck.fromJson(item as Map<String, dynamic>),
-      ),
+    return _parseObjectList(
+      rawStates,
+      '/v1/checkstate',
+      ProofStateCheck.fromJson,
     );
   }
 
@@ -265,14 +259,13 @@ class CashuMintClient {
 
   Future<Map<String, dynamic>> _getJson(String path) async {
     final uri = Uri.parse('$mintUrl$path');
+    final request = http.Request('GET', uri)
+      ..followRedirects = false
+      ..headers['Accept'] = 'application/json';
     final http.Response response;
     try {
-      response = await _httpClient
-          .get(
-            uri,
-            headers: const <String, String>{'Accept': 'application/json'},
-          )
-          .timeout(_timeout);
+      final streamed = await _httpClient.send(request).timeout(_timeout);
+      response = await http.Response.fromStream(streamed).timeout(_timeout);
     } on Object catch (error) {
       throw CashuMintHttpException('GET $path failed', cause: error);
     }
@@ -284,11 +277,14 @@ class CashuMintClient {
     Map<String, dynamic> body,
   ) async {
     final uri = Uri.parse('$mintUrl$path');
+    final request = http.Request('POST', uri)
+      ..followRedirects = false
+      ..headers.addAll(_jsonHeaders)
+      ..body = jsonEncode(body);
     final http.Response response;
     try {
-      response = await _httpClient
-          .post(uri, headers: _jsonHeaders, body: jsonEncode(body))
-          .timeout(_timeout);
+      final streamed = await _httpClient.send(request).timeout(_timeout);
+      response = await http.Response.fromStream(streamed).timeout(_timeout);
     } on Object catch (error) {
       throw CashuMintHttpException('POST $path failed', cause: error);
     }
@@ -309,8 +305,10 @@ class CashuMintClient {
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final detail = decoded?['detail'] as String?;
-      final code = decoded?['code'] as int?;
+      final rawDetail = decoded?['detail'];
+      final rawCode = decoded?['code'];
+      final detail = rawDetail is String ? rawDetail : null;
+      final code = rawCode is int ? rawCode : null;
       throw CashuMintHttpException(
         detail ?? 'Mint $path returned HTTP ${response.statusCode}',
         statusCode: response.statusCode,
@@ -338,10 +336,34 @@ class CashuMintClient {
         'Mint $path response missing signatures array',
       );
     }
-    return List<BlindSignature>.unmodifiable(
-      rawSigs.map(
-        (item) => BlindSignature.fromJson(item as Map<String, dynamic>),
-      ),
-    );
+    return _parseObjectList(rawSigs, path, BlindSignature.fromJson);
+  }
+
+  T _parseModel<T>(String path, T Function() parse) {
+    try {
+      return parse();
+    } on FormatException catch (error) {
+      throw CashuMintHttpException(
+        'Mint $path returned malformed JSON payload',
+        cause: error,
+      );
+    }
+  }
+
+  List<T> _parseObjectList<T>(
+    List<dynamic> items,
+    String path,
+    T Function(Map<String, dynamic>) fromJson,
+  ) {
+    final parsed = <T>[];
+    for (final item in items) {
+      if (item is! Map<String, dynamic>) {
+        throw CashuMintHttpException(
+          'Mint $path returned non-object entry in list',
+        );
+      }
+      parsed.add(_parseModel(path, () => fromJson(item)));
+    }
+    return List<T>.unmodifiable(parsed);
   }
 }

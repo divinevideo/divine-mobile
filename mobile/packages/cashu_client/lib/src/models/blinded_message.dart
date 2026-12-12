@@ -19,9 +19,9 @@ class BlindedMessage extends Equatable {
     final amount = json['amount'];
     final id = json['id'];
     final b_ = json['B_'];
-    if (amount is! int || id is! String || b_ is! String) {
+    if (amount is! int || amount <= 0 || id is! String || b_ is! String) {
       throw const FormatException(
-        'BlindedMessage requires int amount, string id, string B_',
+        'BlindedMessage requires positive int amount, string id, string B_',
       );
     }
     return BlindedMessage(amount: amount, id: id, b_: b_);

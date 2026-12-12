@@ -5,6 +5,9 @@ import 'package:cashu_client/src/exceptions/cashu_exception.dart';
 
 final RegExp _percentEncodingPattern = RegExp('%[0-9a-fA-F]{2}');
 final RegExp _schemePattern = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.-]*):\/\/(.*)$');
+final RegExp _strictDigitsPattern = RegExp(r'^[0-9]+$');
+final RegExp _asciiHostLabelPattern = RegExp(r'^[a-z0-9-]+$');
+final RegExp _disallowedUrlCharsPattern = RegExp(r'[\x00-\x20\x7f\\]');
 
 /// Normalizes a Cashu mint URL according to the shared cross-client contract
 /// (Section 2.1 / Vector 8):
@@ -42,6 +45,12 @@ String normalizeMintUrl(
   }
 
   final remainder = schemeMatch.group(2)!;
+  if (_disallowedUrlCharsPattern.hasMatch(remainder)) {
+    throw const InvalidMintUrlException(
+      'Mint URL must not contain whitespace, control characters, '
+      'or backslashes',
+    );
+  }
   if (remainder.contains('?')) {
     throw const InvalidMintUrlException(
       'Mint URL must not contain query parameters',
@@ -117,6 +126,9 @@ String normalizeMintUrl(
 
   final colonIdx = authority.lastIndexOf(':');
   if (colonIdx == -1) return (authority, null);
+  if (authority.indexOf(':') != colonIdx) {
+    throw InvalidMintUrlException('Invalid authority "$authority"');
+  }
   final host = authority.substring(0, colonIdx);
   final portStr = authority.substring(colonIdx + 1);
   if (portStr.isEmpty) {
@@ -126,6 +138,9 @@ String normalizeMintUrl(
 }
 
 int _parsePort(String portStr) {
+  if (!_strictDigitsPattern.hasMatch(portStr)) {
+    throw InvalidMintUrlException('Invalid port "$portStr"');
+  }
   final port = int.tryParse(portStr);
   if (port == null || port < 1 || port > 65535) {
     throw InvalidMintUrlException('Invalid port "$portStr"');
@@ -135,7 +150,19 @@ int _parsePort(String portStr) {
 
 String _normalizeHost(String rawHost) {
   if (rawHost.startsWith('[')) {
+    if (!rawHost.endsWith(']') || rawHost.length <= 2) {
+      throw InvalidMintUrlException('Invalid IPv6 host "$rawHost"');
+    }
+    final inner = rawHost.substring(1, rawHost.length - 1);
+    try {
+      Uri.parseIPv6Address(inner);
+    } on FormatException catch (error) {
+      throw InvalidMintUrlException('Invalid IPv6 host "$rawHost"', error);
+    }
     return rawHost.toLowerCase();
+  }
+  if (rawHost.contains('[') || rawHost.contains(']')) {
+    throw InvalidMintUrlException('Invalid host "$rawHost"');
   }
   final labels = rawHost.toLowerCase().split('.');
   final encodedLabels = <String>[];
@@ -152,6 +179,9 @@ String _normalizeHost(String rawHost) {
     }
     final isAscii = label.codeUnits.every((c) => c < 0x80);
     if (isAscii) {
+      if (!_asciiHostLabelPattern.hasMatch(label)) {
+        throw InvalidMintUrlException('Invalid host label "$label"');
+      }
       encodedLabels.add(label);
     } else {
       encodedLabels.add('xn--${_encodePunycode(label)}');

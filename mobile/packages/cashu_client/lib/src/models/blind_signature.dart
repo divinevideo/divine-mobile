@@ -21,9 +21,9 @@ class BlindSignature extends Equatable {
     final amount = json['amount'];
     final id = json['id'];
     final c_ = json['C_'];
-    if (amount is! int || id is! String || c_ is! String) {
+    if (amount is! int || amount <= 0 || id is! String || c_ is! String) {
       throw const FormatException(
-        'BlindSignature requires int amount, string id, string C_',
+        'BlindSignature requires positive int amount, string id, string C_',
       );
     }
     DleqProof? dleq;
