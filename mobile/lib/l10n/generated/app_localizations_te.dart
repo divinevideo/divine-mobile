@@ -10428,6 +10428,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'పిక్సెల్ సార్ట్';
 
   @override
+  String get videoEditorEffectDeepFried => 'డీప్ ఫ్రైడ్';
+
+  @override
   String get videoEditorEffectFisheye => 'ఫిష్‌ఐ';
 
   @override

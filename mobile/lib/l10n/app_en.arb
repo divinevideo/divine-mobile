@@ -7946,6 +7946,10 @@
   "@videoEditorEffectPixelSort": {
     "description": "Name of a video effect ('pixel sorting', a glitch-art technique): the bright pixels of each column or row are sorted by brightness, so they run into long streaks from dark to bright. Keep it short."
   },
+  "videoEditorEffectDeepFried": "Deep Fried",
+  "@videoEditorEffectDeepFried": {
+    "description": "Name of a video effect (the 'deep-fried meme' look, internet slang): the picture looks like a meme saved as a low-quality JPEG over and over, with blown-out colours, a red-orange cast, bright halos on its edges and blocky compression. Keep the English term where your language's internet uses it; keep it short."
+  },
   "videoEditorEffectFisheye": "Fisheye",
   "@videoEditorEffectFisheye": {
     "description": "Name of a video effect: the middle of the picture bulges out, as through a fisheye (very wide-angle) lens."

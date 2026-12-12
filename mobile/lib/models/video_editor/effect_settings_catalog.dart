@@ -251,6 +251,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       timeWarpVideoEffectId => _timeWarpSettings,
       cloneTrailVideoEffectId => _cloneTrailSettings,
       pixelSortVideoEffectId => _pixelSortSettings,
+      deepFriedVideoEffectId => _deepFriedSettings,
       shockwaveVideoEffectId => _shockwaveSettings,
       subwooferVideoEffectId => _subwooferSettings,
       heartbeatVideoEffectId => _heartbeatSettings,
@@ -1751,6 +1752,34 @@ const _pixelSortSettings = <EffectSetting>[
       (value: 3, label: EffectSettingLabel.left),
     ],
     defaultValue: 0,
+  ),
+];
+
+/// The colour the deep fried look pushes the picture towards, red-orange by
+/// default; how large its compression blocks are, from half to three times
+/// the default of 45 across the shorter side; and how much grain it adds, up
+/// to three times the default. See the native `DeepFriedVideoEffect`.
+const _deepFriedSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFF5914,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 3,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.grain,
+    label: EffectSettingLabel.grain,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 3,
   ),
 ];
 

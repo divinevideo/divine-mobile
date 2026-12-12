@@ -17004,6 +17004,12 @@ abstract class AppLocalizations {
   /// **'Pixel Sort'**
   String get videoEditorEffectPixelSort;
 
+  /// Name of a video effect (the 'deep-fried meme' look, internet slang): the picture looks like a meme saved as a low-quality JPEG over and over, with blown-out colours, a red-orange cast, bright halos on its edges and blocky compression. Keep the English term where your language's internet uses it; keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep Fried'**
+  String get videoEditorEffectDeepFried;
+
   /// Name of a video effect: the middle of the picture bulges out, as through a fisheye (very wide-angle) lens.
   ///
   /// In en, this message translates to:

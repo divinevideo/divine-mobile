@@ -841,6 +841,7 @@ void main() {
           l10n.videoEditorEffectTapeRewind,
           l10n.videoEditorEffectDatamosh,
           l10n.videoEditorEffectPixelSort,
+          l10n.videoEditorEffectDeepFried,
           l10n.videoEditorEffectEightBit,
           l10n.videoEditorEffectAnaglyph,
           l10n.videoEditorEffectCamcorder,
@@ -1378,6 +1379,16 @@ void main() {
             .having((tile) => tile.asset, 'asset', 'shaders/datamosh.frag')
             .having((tile) => tile.values.single, 'shift', greaterThan(0)),
       );
+    });
+
+    // The native DeepFriedVideoEffect reads its cast as red, green and blue,
+    // then the block size and the grain, after the intensity.
+    test('fries the deep fried tile in its red-orange cast, at the default '
+        'block size and grain', () {
+      final tile = shaderTileOf(EditorEffectType.deepFried)!;
+
+      expect(tile.asset, 'shaders/deep_fried.frag');
+      expect(tile.values, [1.0, 1.0, 89 / 255, 20 / 255, 1.0, 1.0]);
     });
 
     // The clone trail tile's subject stands at 72% of the width, and its

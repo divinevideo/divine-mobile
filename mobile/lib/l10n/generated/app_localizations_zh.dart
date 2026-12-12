@@ -9582,6 +9582,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectPixelSort => '像素排序';
 
   @override
+  String get videoEditorEffectDeepFried => '油炸风';
+
+  @override
   String get videoEditorEffectFisheye => '鱼眼';
 
   @override

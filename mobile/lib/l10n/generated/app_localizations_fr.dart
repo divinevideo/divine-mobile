@@ -10320,6 +10320,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Tri de pixels';
 
   @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
   String get videoEditorEffectFisheye => 'Fish-eye';
 
   @override

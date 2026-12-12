@@ -10251,6 +10251,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Сортиране на пиксели';
 
   @override
+  String get videoEditorEffectDeepFried => 'Дийп фрайд';
+
+  @override
   String get videoEditorEffectFisheye => 'Рибешко око';
 
   @override

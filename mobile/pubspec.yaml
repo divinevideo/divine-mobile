@@ -611,6 +611,7 @@ flutter:
     - shaders/comic.frag
     - shaders/cross_stitch.frag
     - shaders/datamosh.frag
+    - shaders/deep_fried.frag
     - shaders/disco.frag
     - shaders/drops.frag
     - shaders/eight_bit.frag

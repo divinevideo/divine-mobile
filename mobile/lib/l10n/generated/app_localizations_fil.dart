@@ -10235,6 +10235,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Pixel Sort';
 
   @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
   String get videoEditorEffectFisheye => 'Fisheye';
 
   @override

@@ -9679,6 +9679,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'ピクセルソート';
 
   @override
+  String get videoEditorEffectDeepFried => 'ディープフライド';
+
+  @override
   String get videoEditorEffectFisheye => '魚眼';
 
   @override
