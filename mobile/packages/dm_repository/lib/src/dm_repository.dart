@@ -14662,7 +14662,11 @@ class DmRepository {
   final Duration _readStateRetryDelay;
   Timer? _readRetryTimer;
   int _readRetryAttempt = 0;
-  bool _readSigningBlocked = false;
+
+  /// Set when a retry would fail the same way: the signer needs the user, or
+  /// a relay refused the marker for good. Only an explicit flush (a read,
+  /// start-up, a reconnect) clears it; the timer does not.
+  bool _readTimerRetryPaused = false;
 
   /// Whether this account has durable read actions awaiting relay delivery.
   bool get hasPendingReadState {
@@ -14672,7 +14676,7 @@ class DmRepository {
 
   void _schedulePendingReadRetry() {
     if (_disposed ||
-        _readSigningBlocked ||
+        _readTimerRetryPaused ||
         !hasPendingReadState ||
         !isInitialized ||
         _messageService == null) {
@@ -14686,17 +14690,17 @@ class DmRepository {
     _readRetryAttempt++;
     _readRetryTimer = Timer(Duration(milliseconds: milliseconds), () {
       _readRetryTimer = null;
-      unawaited(_flushReadStateWithPolicy(allowSigning: false));
+      unawaited(_flushReadStateWithPolicy(explicit: false));
     });
   }
 
   /// Retries durable reads without requiring another user action.
   Future<void> flushPendingReadState() =>
-      _flushReadStateWithPolicy(allowSigning: true);
+      _flushReadStateWithPolicy(explicit: true);
 
-  Future<void> _flushReadStateWithPolicy({required bool allowSigning}) {
-    if (allowSigning) _readSigningBlocked = false;
-    if (_readSigningBlocked) return Future<void>.value();
+  Future<void> _flushReadStateWithPolicy({required bool explicit}) {
+    if (explicit) _readTimerRetryPaused = false;
+    if (_readTimerRetryPaused) return Future<void>.value();
     _readMarkerDebounce?.cancel();
     _readMarkerDebounce = null;
     final running = _readFlush;
@@ -14720,10 +14724,11 @@ class DmRepository {
   /// Build the current per-conversation read-cursor map and publish it as a
   /// self-addressed, NIP-44-sealed kind-30078 marker (#4977 v1).
   ///
-  /// A failed publication retains the durable retry revision. Published
-  /// through the normal pool so the marker keeps the pool's
-  /// write redundancy; other devices and a reinstall recover it from the
-  /// same pool that receives Divine's DM traffic.
+  /// The revision is acknowledged only once a relay accepts the marker;
+  /// otherwise it stays owed and is retried (#11979). Published through the
+  /// normal pool so the marker keeps the pool's write redundancy; other
+  /// devices and a reinstall recover it from the same pool that receives
+  /// Divine's DM traffic.
   Future<void> _publishReadMarker() async {
     final service = _messageService;
     if (service == null || !isInitialized) return;
@@ -14761,6 +14766,7 @@ class DmRepository {
         tags: const [
           ['d', _readMarkerDTag],
         ],
+        canPublish: () => lease.isCurrent,
       );
       if (!lease.isCurrent ||
           _disposed ||
@@ -14768,8 +14774,9 @@ class DmRepository {
           _ownerPubkey != owner) {
         return;
       }
-      if (published == SelfApplicationMarkerResult.signerUnavailable) {
-        _readSigningBlocked = true;
+      if (published == SelfApplicationMarkerResult.signerUnavailable ||
+          published == SelfApplicationMarkerResult.refused) {
+        _readTimerRetryPaused = true;
         _readRetryTimer?.cancel();
         _readRetryTimer = null;
       }

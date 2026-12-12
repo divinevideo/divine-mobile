@@ -110,8 +110,13 @@ enum SelfApplicationMarkerResult {
   /// At least one relay accepted the signed wrap.
   published,
 
-  /// The signed wrap could not reach transport successfully.
+  /// No relay accepted the wrap, and sending again may succeed: no relay
+  /// answered, the publish reached none, or one refused it for now.
   retryableFailure,
+
+  /// A relay refused the wrap for a reason a retry will not get past, and
+  /// none accepted it.
+  refused,
 
   /// Building/signing needs another deliberate trigger, never a timer prompt.
   signerUnavailable,
@@ -1841,12 +1846,18 @@ class NIP17MessageService {
       ) ==
       SelfApplicationMarkerResult.published;
 
-  /// Signer/build failures wait for an explicit trigger; a built wrap failing
-  /// transport remains eligible for automatic delivery retry.
+  /// Only a relay's `OK true` counts as
+  /// [SelfApplicationMarkerResult.published]. Signer/build failures and a
+  /// refusal for good wait for an explicit trigger; any other wrap no relay
+  /// accepted stays eligible for automatic retry.
+  ///
+  /// [canPublish] is checked at the socket, including when the same wrap is
+  /// sent again after a reconnect; returning false stops the send.
   Future<SelfApplicationMarkerResult> publishSelfApplicationMarkerDetailed({
     required String content,
     required List<List<String>> tags,
     int eventKind = EventKind.appSpecificData,
+    bool Function()? canPublish,
   }) async {
     final Event? selfWrapEvent;
     try {
@@ -1869,9 +1880,28 @@ class NIP17MessageService {
       return SelfApplicationMarkerResult.signerUnavailable;
     }
     try {
-      final published = await _nostrService.publishEvent(selfWrapEvent);
-      return published is PublishSuccess
-          ? SelfApplicationMarkerResult.published
+      // Only a relay's `OK true` makes the marker count: a socket that took
+      // the frame may belong to a connection that already closed, or to a
+      // relay that refuses it (#11979).
+      final outcome = await _nostrService.publishEventAwaitOk(
+        selfWrapEvent,
+        timeout: _selfWrapPublishTimeout,
+        canPublish: canPublish,
+      );
+      if (outcome.acceptedByAny) return SelfApplicationMarkerResult.published;
+      Log.warning(
+        'DM read marker not accepted by any relay — other devices and a '
+        'reinstall will not see these reads until one is accepted '
+        '(event=${selfWrapEvent.id}, ${outcome.summary})',
+        category: LogCategory.system,
+      );
+      final refusedForGood = outcome.rejectedBy.values.any(
+        (reason) => !_retryableRefusalCategories.contains(
+          relayRefusalCategoryForDiagnostics(reason),
+        ),
+      );
+      return refusedForGood
+          ? SelfApplicationMarkerResult.refused
           : SelfApplicationMarkerResult.retryableFailure;
     } on Object catch (e, stackTrace) {
       Log.error(
