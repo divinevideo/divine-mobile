@@ -30,6 +30,7 @@ import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/feed_viewer_preference_hints.dart';
 import 'package:openvine/providers/foreground_idle_warmup_provider.dart';
+import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -252,6 +253,7 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
     this.onBack,
     this.isAddYoursSeries = false,
     this.bottomBarBuilder,
+    this.filterOverriddenVideoId,
     super.key,
   });
 
@@ -314,6 +316,11 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
   /// series' episode strip. Comments stay one tap away on the right rail.
   final FullscreenFeedBottomBarBuilder? bottomBarBuilder;
 
+  /// The video the viewer chose to see although their hosting, camera-verified
+  /// or content choices hide it. Those choices still apply to the rest of the
+  /// feed, and a block still applies to this video.
+  final String? filterOverriddenVideoId;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (source case ClassicVinesViewSource(
@@ -366,8 +373,13 @@ class _FullscreenFeedBody extends ConsumerWidget {
     final videoEventService = ref.read(videoEventServiceProvider);
     // Viewer-aware block predicate (blocks ∪ mutes ∪ blocked-us ∪ muted-us) —
     // the same `shouldFilterFromFeeds` every other feed surface filters with.
-    // The bound method reads live blocklist state on each call.
-    final hideFilter = videoEventService.shouldHideVideo;
+    // Both checks read live blocklist state on each call. A video the viewer
+    // chose to see past their own filter keeps only the block check.
+    final isBlocked = ref.read(blockedVideoFilterProvider);
+    final overriddenId = screen.filterOverriddenVideoId;
+    bool hideFilter(VideoEvent video) => video.id == overriddenId
+        ? isBlocked(video)
+        : videoEventService.shouldHideVideo(video);
 
     // The removal bus is wired internally (no longer a per-caller parameter):
     // deletion / block / mute emit a removed id here and the bloc drops it,

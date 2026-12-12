@@ -2,6 +2,7 @@
 // ABOUTME: the name with no text, and a rename that arrives late loses.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
@@ -14,6 +15,7 @@ import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
+import 'package:nostr_sdk/nostr.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 
@@ -64,6 +66,10 @@ void main() {
     late DmRepository repository;
     late List<Event> published;
 
+    /// While set, relays refuse every wrap sent to a member.
+    late bool failPublishes;
+    Completer<void>? publishGate;
+
     setUp(() async {
       db = AppDatabase.test(NativeDatabase.memory());
       conversationsDao = ConversationsDao(db);
@@ -71,6 +77,8 @@ void main() {
       nostrClient = _MockNostrClient();
       relay = StreamController<Event>();
       published = [];
+      failPublishes = false;
+      publishGate = null;
 
       when(() => nostrClient.connectedRelayCount).thenReturn(1);
       when(() => nostrClient.configuredRelayCount).thenReturn(1);
@@ -115,10 +123,13 @@ void main() {
       ).thenAnswer((invocation) async {
         final event = invocation.positionalArguments.first as Event;
         published.add(event);
+        await publishGate?.future;
         return PublishOutcome(
           eventId: event.id,
-          acceptedBy: const [_pool],
-          rejectedBy: const {},
+          acceptedBy: failPublishes ? const [] : const [_pool],
+          rejectedBy: failPublishes
+              ? const {_pool: 'error: temporarily unavailable'}
+              : const {},
           noResponseFrom: const [],
         );
       });
@@ -164,6 +175,7 @@ void main() {
       required String author,
       String content = 'a room message',
       String? subject,
+      String? replyToId,
       int createdAt = _sentAt,
     }) => Event(
       author,
@@ -172,6 +184,7 @@ void main() {
         for (final pubkey in [_owner, _alice, _bob])
           if (pubkey != author) ['p', pubkey],
         if (subject != null) ['subject', subject],
+        if (replyToId != null) ['e', replyToId],
       ],
       content,
       createdAt: createdAt,
@@ -212,6 +225,17 @@ void main() {
       _roomId,
       ownerPubkey: _owner,
     ))?.subject;
+
+    /// The rumor inside [wrap], opened with [secret], the key it was sealed to.
+    Future<Event?> openWrap(Event wrap, {required String secret}) =>
+        GiftWrapUtil.getRumorEvent(
+          Nostr(
+            LocalNostrSigner(secret),
+            [],
+            (url) => throw UnimplementedError('no relays in this test'),
+          ),
+          wrap,
+        );
 
     group('received', () {
       test('names the room, trimmed', () async {
@@ -257,7 +281,180 @@ void main() {
 
         expect(await roomName(), equals('Pier crew'));
       });
+
+      test('gives the inbox row the name its last message gave', () async {
+        await deliver(
+          roomMessage(author: _alice, content: '', subject: 'Pier crew'),
+          authorSecret: _aliceSecret,
+        );
+
+        final row = await repository.getConversation(_roomId);
+
+        expect(row?.lastMessageSubject, equals('Pier crew'));
+      });
+
+      test('keeps the newest reply’s subject in the inbox metadata', () async {
+        final original = roomMessage(author: _alice);
+        await deliver(original, authorSecret: _aliceSecret);
+        await deliver(
+          roomMessage(
+            author: _bob,
+            subject: 'Pier crew',
+            replyToId: original.id,
+            createdAt: _sentAt + 30,
+          ),
+          authorSecret: _bobSecret,
+        );
+
+        final row = await repository.getConversation(_roomId);
+
+        expect(row?.subject, equals('Pier crew'));
+        expect(row?.lastMessageSubject, equals('Pier crew'));
+        expect(row?.lastMessageIsVideoShare, isFalse);
+      });
+
+      // The row is still named, but its last message renamed nothing.
+      test('gives the inbox row no name for a last message that gave '
+          'none', () async {
+        await deliver(
+          roomMessage(author: _alice, content: '', subject: 'Pier crew'),
+          authorSecret: _aliceSecret,
+        );
+        await deliver(
+          roomMessage(author: _bob, content: '', createdAt: _sentAt + 30),
+          authorSecret: _bobSecret,
+        );
+
+        final row = await repository.getConversation(_roomId);
+
+        expect(row?.subject, equals('Pier crew'));
+        expect(row?.lastMessageSenderPubkey, equals(_bob));
+        expect(row?.lastMessageSubject, isNull);
+      });
+
+      test('falls back to the earlier name when the newer rename is '
+          'deleted', () async {
+        await deliver(
+          roomMessage(author: _alice, content: '', subject: 'Pier crew'),
+          authorSecret: _aliceSecret,
+        );
+        final renamedAgain = roomMessage(
+          author: _alice,
+          content: '',
+          subject: 'Night owls',
+          createdAt: _sentAt + 60,
+        );
+        await deliver(renamedAgain, authorSecret: _aliceSecret);
+        expect(await roomName(), equals('Night owls'));
+
+        await deliver(
+          Event(
+            _alice,
+            EventKind.eventDeletion,
+            [
+              ['e', renamedAgain.id],
+              ['k', '${EventKind.privateDirectMessage}'],
+            ],
+            '',
+            createdAt: _sentAt + 120,
+          ),
+          authorSecret: _aliceSecret,
+        );
+
+        expect(await roomName(), equals('Pier crew'));
+      });
     });
+
+    test('keeps a pending rename and retitles after its confirmed deletion '
+        'without replacing a newer preview', () async {
+      await deliver(
+        roomMessage(author: _alice, content: '', subject: 'Old name'),
+        authorSecret: _aliceSecret,
+      );
+      final rename = roomMessage(
+        author: _owner,
+        content: '',
+        subject: 'Pier crew',
+        createdAt: _sentAt + 30,
+      );
+      await deliver(rename, authorSecret: _ownerSecret);
+      final latest = roomMessage(author: _bob, createdAt: _sentAt + 60);
+      await deliver(latest, authorSecret: _bobSecret);
+
+      final gate = publishGate = Completer<void>();
+      try {
+        await repository.deleteMessageForEveryone(rename.id);
+        expect(await roomName(), equals('Pier crew'));
+      } finally {
+        gate.complete();
+      }
+
+      final updated = await conversationsDao
+          .watchConversation(_roomId, ownerPubkey: _owner)
+          .firstWhere((row) => row?.subject == 'Old name')
+          .timeout(_settleTimeout);
+      expect(updated?.lastMessageId, equals(latest.id));
+    });
+
+    for (final latestName in ['Pier crew', 'Earlier name']) {
+      test('settling an older retraction after account switch keeps the '
+          'newer saved name $latestName until history is restored', () async {
+        Future<Event> receivedName(String subject, int createdAt) async {
+          final message = roomMessage(
+            author: _owner,
+            content: '',
+            subject: subject,
+            createdAt: createdAt,
+          );
+          await deliver(message, authorSecret: _ownerSecret);
+          return message;
+        }
+
+        Future<void> queueRetraction(Event message) async {
+          final deletion = Event(
+            _owner,
+            EventKind.eventDeletion,
+            [
+              ['e', message.id],
+              ['k', '${EventKind.privateDirectMessage}'],
+            ],
+            '',
+          );
+          await messagesDao.markMessageDeletionPending(
+            message.id,
+            deletionRumorJson: jsonEncode(deletion.toJson()),
+            ownerPubkey: _owner,
+          );
+        }
+
+        final oldest = await receivedName('Old name', _sentAt);
+        final retracted = await receivedName('Earlier name', _sentAt + 30);
+        final latest = await receivedName(latestName, _sentAt + 60);
+        await queueRetraction(oldest);
+        await messagesDao.markMessageDeletionBlocked(
+          oldest.id,
+          ownerPubkey: _owner,
+          restoreToThread: true,
+        );
+        await queueRetraction(retracted);
+        await messagesDao.clearForAccountSwitch(
+          _owner,
+          keepQueuedRetractions: true,
+        );
+        expect(await roomName(), equals(latestName));
+        expect(
+          await messagesDao.getMessageById(latest.id, ownerPubkey: _owner),
+          isNull,
+        );
+
+        final outcome = await repository.retryMessageDeletion(
+          rumorId: retracted.id,
+        );
+
+        expect(outcome, DmMessageDeletionOutcome.sent);
+        expect(await roomName(), equals(latestName));
+      });
+    }
 
     group('renameGroup', () {
       test('sends the name with no text and names the room', () async {
@@ -276,7 +473,27 @@ void main() {
         expect(stored!.content, isEmpty);
         expect(stored.subject, equals('Pier crew'));
         expect(await roomName(), equals('Pier crew'));
-        expect(published, isNotEmpty);
+        // The members get the trimmed name too, not only this device's copy.
+        final toAlice = [
+          for (final event in published)
+            if (event.tags.any(
+              (tag) => tag.length >= 2 && tag[0] == 'p' && tag[1] == _alice,
+            ))
+              event,
+        ];
+        expect(toAlice, hasLength(1));
+        final rumor = await openWrap(toAlice.single, secret: _aliceSecret);
+        expect(rumor, isNotNull);
+        expect(rumor!.content, isEmpty);
+        expect(
+          [
+            for (final tag in rumor.tags)
+              if (tag.isNotEmpty && tag.first == 'subject') tag,
+          ],
+          equals([
+            ['subject', 'Pier crew'],
+          ]),
+        );
       });
 
       test(
@@ -298,25 +515,59 @@ void main() {
         },
       );
 
-      test('refuses a blank name and sends nothing', () {
-        expect(
+      // A group is the sender and at least two others: one other member is a
+      // one-to-one, which a rename would send an empty message to.
+      test('refuses a single member and sends nothing', () async {
+        await expectLater(
+          () => repository.renameGroup(
+            recipientPubkeys: [_alice],
+            subject: 'Pier crew',
+          ),
+          throwsArgumentError,
+        );
+        // A send started before the refusal publishes turns later.
+        await pumpEventQueue();
+        expect(published, isEmpty);
+      });
+
+      for (final (description, recipients) in [
+        ('an owner and one peer', [_owner, _alice]),
+        ('the same peer twice', [_alice, _alice.toUpperCase()]),
+      ]) {
+        test('refuses to rename a group with $description', () async {
+          await expectLater(
+            () => repository.renameGroup(
+              recipientPubkeys: recipients,
+              subject: 'Pier crew',
+            ),
+            throwsArgumentError,
+          );
+          await pumpEventQueue();
+          expect(published, isEmpty);
+        });
+      }
+
+      test('refuses a blank name and sends nothing', () async {
+        await expectLater(
           () => repository.renameGroup(
             recipientPubkeys: [_alice, _bob],
             subject: '   ',
           ),
           throwsArgumentError,
         );
+        await pumpEventQueue();
         expect(published, isEmpty);
       });
 
-      test('refuses a name longer than the limit and sends nothing', () {
-        expect(
+      test('refuses a name longer than the limit and sends nothing', () async {
+        await expectLater(
           () => repository.renameGroup(
             recipientPubkeys: [_alice, _bob],
             subject: 'a' * (maxDmGroupSubjectLength + 1),
           ),
           throwsArgumentError,
         );
+        await pumpEventQueue();
         expect(published, isEmpty);
       });
 
@@ -353,6 +604,94 @@ void main() {
           ),
           throwsArgumentError,
         );
+      });
+
+      // A thumbs-up with a skin tone is two code points but one character,
+      // so a name of them at the limit only fits counted by grapheme.
+      test('counts grapheme clusters, not code points', () async {
+        final thumbsName = '👍🏽' * maxDmGroupSubjectLength;
+        expect(thumbsName.runes.length, greaterThan(maxDmGroupSubjectLength));
+
+        final results = await repository.renameGroup(
+          recipientPubkeys: [_alice, _bob],
+          subject: thumbsName,
+        );
+
+        expect(results.every((result) => result.success), isTrue);
+        expect(await roomName(), equals(thumbsName));
+        await expectLater(
+          () => repository.renameGroup(
+            recipientPubkeys: [_alice, _bob],
+            subject: '👍🏽' * (maxDmGroupSubjectLength + 1),
+          ),
+          throwsArgumentError,
+        );
+      });
+    });
+
+    // A rename whose first try reached no member is stored by the retry that
+    // delivers it, not by the send.
+    group('recoverFullSend', () {
+      late OutgoingDmsDao outgoingDao;
+      late DmRepository withQueue;
+
+      setUp(() {
+        outgoingDao = OutgoingDmsDao(db);
+        final signer = LocalNostrSigner(_ownerSecret);
+        withQueue = DmRepository(
+          nostrClient: nostrClient,
+          messageService: NIP17MessageService(
+            signer: signer,
+            senderPublicKey: _owner,
+            nostrService: nostrClient,
+          ),
+          directMessagesDao: messagesDao,
+          conversationsDao: conversationsDao,
+          outgoingDmsDao: outgoingDao,
+          userPubkey: _owner,
+          signer: signer,
+        );
+      });
+
+      tearDown(() => withQueue.stopListening());
+
+      test('stores the name on the message and the room', () async {
+        // An older name, which the room keeps if the retry stores none.
+        await deliver(
+          roomMessage(author: _alice, content: '', subject: 'Old name'),
+          authorSecret: _aliceSecret,
+        );
+        failPublishes = true;
+        final queued = await withQueue.renameGroup(
+          recipientPubkeys: [_alice, _bob],
+          subject: 'Pier crew',
+          backgroundDelivery: true,
+        );
+        final rowId = queued.first.queuedRumorId!;
+        expect(
+          (await withQueue.recoverFullSend(rumorId: rowId)).success,
+          isFalse,
+        );
+        final rumorId = (await outgoingDao.getById(rowId))!.rumorId;
+        expect(
+          await messagesDao.getMessageById(rumorId, ownerPubkey: _owner),
+          isNull,
+          reason: 'precondition: the first try stored nothing',
+        );
+        expect(await roomName(), equals('Old name'));
+
+        failPublishes = false;
+        expect(
+          (await withQueue.recoverFullSend(rumorId: rowId)).success,
+          isTrue,
+        );
+
+        final stored = await messagesDao.getMessageById(
+          rumorId,
+          ownerPubkey: _owner,
+        );
+        expect(stored?.subject, equals('Pier crew'));
+        expect(await roomName(), equals('Pier crew'));
       });
     });
 

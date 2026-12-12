@@ -3785,7 +3785,7 @@ abstract class AppLocalizations {
     String total,
   );
 
-  /// On the thumbnail of a video in a series' grid: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.
+  /// On the thumbnail of a video in a series' grid, and on an episode's cover in a series' row on Explore's Series tab: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.
   ///
   /// In en, this message translates to:
   /// **'Ep {episode}'**
@@ -3803,7 +3803,7 @@ abstract class AppLocalizations {
   /// **'Episodes'**
   String get seriesStripLabel;
 
-  /// Screen reader label of an episode in the strip under a series' player that the viewer has watched; episode is an already formatted number.
+  /// Screen reader label of an episode the viewer has watched, in the strip under a series' player and in a series' row on Explore's Series tab; episode is an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'Episode {episode}, watched'**
@@ -3815,7 +3815,7 @@ abstract class AppLocalizations {
   /// **'Episode {episode}, playing'**
   String seriesStripEpisodePlaying(String episode);
 
-  /// Screen reader label of an episode in the strip under a series' player that the viewer has not watched; episode is an already formatted number.
+  /// Screen reader label of an episode the viewer has not watched, in the strip under a series' player and in a series' row on Explore's Series tab; episode is an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'Episode {episode}, not watched yet'**
@@ -3833,7 +3833,7 @@ abstract class AppLocalizations {
   /// **'Episode {episode}, not available'**
   String seriesStripEpisodeUnavailable(String episode);
 
-  /// How many episodes a series has: before its creator's name in the series' episodes sheet, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.
+  /// How many episodes a series has: before its creator's name in the series' episodes sheet, after it in a series' row on Explore's Series tab, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{{formatted} episode} other{{formatted} episodes}}'**
@@ -3910,6 +3910,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No series yet'**
   String get seriesShelfEmpty;
+
+  /// Explore tab listing video series from every creator: a series is a set of videos a creator posts as numbered episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get exploreTabSeries;
+
+  /// Heading on Explore's Series tab when no creator has made a series yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No series yet'**
+  String get seriesDiscoveryEmptyTitle;
+
+  /// Under the heading on Explore's Series tab when no creator has made a series yet.
+  ///
+  /// In en, this message translates to:
+  /// **'When creators start posting episodes, their series show up here.'**
+  String get seriesDiscoveryEmptyBody;
+
+  /// Heading on Explore's Series tab when the series could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load series'**
+  String get seriesDiscoveryErrorTitle;
+
+  /// Under the heading on Explore's Series tab when the series could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get seriesDiscoveryErrorBody;
+
+  /// Button on Explore's Series tab that tries again after its series, or the next page of them, could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get seriesDiscoveryRetry;
+
+  /// Screen reader label of the placeholder rows shown while Explore's Series tab loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading series'**
+  String get seriesDiscoveryLoadingLabel;
+
+  /// Screen reader label of the first episode the viewer has not watched yet, in a series' row on Explore's Series tab; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, up next'**
+  String seriesDiscoveryEpisodeUpNext(String episode);
+
+  /// Screen reader label of an episode in a series' row on Explore's Series tab: its number and whether it was watched, such as 'Episode 2, watched', then its title.
+  ///
+  /// In en, this message translates to:
+  /// **'{status}: {title}'**
+  String seriesDiscoveryEpisodeWithTitle(String status, String title);
 
   /// Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again.
   ///
@@ -7523,6 +7577,12 @@ abstract class AppLocalizations {
   /// **'Share via'**
   String get shareSheetShareVia;
 
+  /// Share-sheet action that hands the video to Instagram's story composer. Instagram Stories is a product name; keep it as written.
+  ///
+  /// In en, this message translates to:
+  /// **'Instagram Stories'**
+  String get shareSheetInstagramStories;
+
   /// No description provided for @shareSheetEventJson.
   ///
   /// In en, this message translates to:
@@ -7774,6 +7834,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saving the watermarked video to your camera roll...'**
   String get watermarkDownloadStageSavingDesc;
+
+  /// Progress title while Divine hands a video to the Instagram app to post as a story. Follows the watermarkDownloadStage titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening Instagram'**
+  String get instagramStoryShareOpening;
+
+  /// Shown when a video could not be prepared for, or handed to, the Instagram app.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t share to Instagram'**
+  String get instagramStoryShareFailed;
 
   /// No description provided for @shareMenuBookmarks.
   ///
@@ -17214,6 +17286,18 @@ abstract class AppLocalizations {
   /// **'Butterflies'**
   String get videoEditorEffectButterflies;
 
+  /// Name of a video effect: flickering flames lick up from the bottom edge of the picture, with a warm glow above them and the odd spark, as from a fire burning just below the frame.
+  ///
+  /// In en, this message translates to:
+  /// **'Flames'**
+  String get videoEditorEffectFlames;
+
+  /// Name of a video effect: now and then a meteor streaks diagonally across the picture, a bright head trailing a fading tail, like a shooting star in the night sky.
+  ///
+  /// In en, this message translates to:
+  /// **'Shooting stars'**
+  String get videoEditorEffectShootingStars;
+
   /// Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look.
   ///
   /// In en, this message translates to:
@@ -17255,6 +17339,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Subwoofer'**
   String get videoEditorEffectSubwoofer;
+
+  /// Name of a video effect: the picture pumps in a double pulse, a strong beat and a weaker one, like a pounding heart in a tense moment, while a red vignette in the corners swells with each beat.
+  ///
+  /// In en, this message translates to:
+  /// **'Heartbeat'**
+  String get videoEditorEffectHeartbeat;
 
   /// Name of a video effect for heavy music: on each hit a white-hot blast bursts in the middle and spreads as a glowing ring of liquid that bends the picture like water. It flashes.
   ///
@@ -17346,6 +17436,24 @@ abstract class AppLocalizations {
   /// **'Handheld Screen'**
   String get videoEditorEffectHandheld;
 
+  /// Name of a video effect: glowing orange and white holes open in the picture and spread across it, like old film melting from the heat of a projector's lamp. Use the term your language uses for a burning or melting film strip.
+  ///
+  /// In en, this message translates to:
+  /// **'Film Burn'**
+  String get videoEditorEffectFilmBurn;
+
+  /// Name of a video effect: the picture is shown as round glowing lights on a dark grid, like a giant LED screen in a stadium or on a building.
+  ///
+  /// In en, this message translates to:
+  /// **'LED Wall'**
+  String get videoEditorEffectLedWall;
+
+  /// Name of a video effect: the picture looks like footage from a security or surveillance camera, grey and grainy, with a camera number and a running date and time over it. Use the everyday word your language uses for such cameras.
+  ///
+  /// In en, this message translates to:
+  /// **'Security Cam'**
+  String get videoEditorEffectCctv;
+
   /// Name of a video effect: the picture looks printed on a risograph, in grainy pink and blue ink on paper, slightly out of register. Keep Riso or use your language's word for risograph printing.
   ///
   /// In en, this message translates to:
@@ -17429,6 +17537,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'X-Ray'**
   String get videoEditorEffectXRay;
+
+  /// Name of a video effect: the picture looks like a sci-fi hologram, a translucent cyan-blue projection with scanlines, glowing outlines, a band rolling through and an occasional flicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Hologram'**
+  String get videoEditorEffectHologram;
 
   /// Name of a colour-graded look in the video effects picker: the blockbuster film grade, with teal (blue-green) shadows and greens, and warm orange skin and highlights. Keep the colour names short; "& " may become your language's "and".
   ///
@@ -17658,6 +17772,12 @@ abstract class AppLocalizations {
   /// **'Pixel size'**
   String get videoEditorEffectShapePixelateSize;
 
+  /// Screen reader label of the slider while a shutter intro or outro is picked: it sets how many blades the camera shutter has, from five to twelve.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of blades'**
+  String get videoEditorEffectShapeShutterBlades;
+
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
   /// In en, this message translates to:
@@ -17759,6 +17879,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pixelate Out'**
   String get videoEditorEffectPixelateOut;
+
+  /// Name of an intro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin open from the middle to reveal the picture at the start of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutter Open'**
+  String get videoEditorEffectShutterOpen;
+
+  /// Name of an outro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin shut over the picture at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutter Close'**
+  String get videoEditorEffectShutterClose;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///
@@ -17928,7 +18060,7 @@ abstract class AppLocalizations {
   /// **'Color fringes'**
   String get videoEditorDropsFringesLabel;
 
-  /// Button in the Drops effect settings that gives the drops a new random arrangement and new paths.
+  /// Button in the settings of the Drops and Film Burn video effects that gives the effect a new random arrangement: new places and paths for the drops, new spots for the film burn's holes to open at.
   ///
   /// In en, this message translates to:
   /// **'Shuffle'**
@@ -18222,7 +18354,7 @@ abstract class AppLocalizations {
   /// **'Wind'**
   String get videoEditorEffectSettingWind;
 
-  /// Slider label in a video effect's settings: how large the comic effect's printed dots are.
+  /// Slider label in a video effect's settings: how large the comic effect's printed dots, or the LED Wall effect's lights, are.
   ///
   /// In en, this message translates to:
   /// **'Dot size'**
@@ -18420,23 +18552,29 @@ abstract class AppLocalizations {
   /// **'Blinking REC'**
   String get videoEditorEffectSettingRecLight;
 
-  /// Switch label in the Camcorder video effect's settings: whether the date is printed in the bottom corner of the picture, as old camcorders recorded it into the video.
+  /// Switch label in the Camcorder and Security Cam video effects' settings: whether the date is printed on the picture, as old camcorders and security cameras recorded it into the video; the camcorder prints it in the bottom corner, the security cam in the top corner with a running clock.
   ///
   /// In en, this message translates to:
   /// **'Date stamp'**
   String get videoEditorEffectSettingDateStamp;
 
-  /// Label of a date wheel in the Camcorder video effect's settings: the day the date stamp shows.
+  /// Label of a date wheel in the Camcorder and Security Cam video effects' settings: the day the date stamp shows.
   ///
   /// In en, this message translates to:
   /// **'Date'**
   String get videoEditorEffectSettingDate;
 
-  /// Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026.
+  /// Label of a row of options in the Camcorder and Security Cam video effects' settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026.
   ///
   /// In en, this message translates to:
   /// **'Format'**
   String get videoEditorEffectSettingDateFormat;
+
+  /// Label of a time wheel in the Security Cam video effect's settings: the time of day the camera's clock shows when the effect starts, in hours and minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get videoEditorEffectSettingTime;
 
   /// Colour picker label in the Handheld Screen video effect's settings: the lightest of the four shades the screen shows.
   ///

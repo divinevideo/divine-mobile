@@ -1106,12 +1106,14 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// The subject of [conversationId]'s newest message that carries one, for
-  /// [ownerPubkey], or null when no message does.
+  /// [ownerPubkey], trimmed, or null when no message does.
   ///
   /// NIP-17: the newest `subject` in a room is the room's name. Messages
   /// arrive out of order, so the newest by `created_at` decides, not the one
-  /// stored last. Deleted messages and blank subjects do not count; a tie on
-  /// `created_at` goes to the larger id, so every device picks the same one.
+  /// stored last. A name is eligible while its message is visible in the
+  /// thread, including during the sender's unconfirmed retraction. Legacy
+  /// whitespace-only subjects do not count. Ties on `created_at` go to the
+  /// larger id.
   Future<String?> newestSubject({
     required String conversationId,
     required String ownerPubkey,
@@ -1120,8 +1122,12 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
       ..where(
         directMessages.conversationId.equals(conversationId) &
             directMessages.ownerPubkey.equals(ownerPubkey) &
-            directMessages.isDeleted.equals(false) &
-            directMessages.subject.trim().equals('').not(),
+            _visibleInThread(directMessages, ownerPubkey) &
+            // SQLite's one-argument TRIM strips spaces only.
+            FunctionCallExpression<String>('TRIM', [
+              directMessages.subject,
+              const Variable(_subjectWhitespace),
+            ]).equals('').not(),
       )
       ..addColumns([directMessages.subject])
       ..orderBy([
@@ -1130,8 +1136,15 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
       ])
       ..limit(1);
     final result = await query.getSingleOrNull();
-    return result?.read(directMessages.subject)?.trim();
+    final subject = result?.read(directMessages.subject)?.trim();
+    return subject == null || subject.isEmpty ? null : subject;
   }
+
+  /// The characters [String.trim] removes, so [newestSubject] skips every
+  /// subject it would otherwise return empty.
+  static const _subjectWhitespace =
+      '\t\n\v\f\r\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005 '
+      '\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
 
   /// Ids of every message, deleted ones included, that
   /// [deleteConversationMessages] would remove from [conversationIds] for

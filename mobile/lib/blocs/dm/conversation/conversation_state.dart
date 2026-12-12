@@ -504,10 +504,11 @@ class ConversationState extends Equatable {
   /// when none of them carries one.
   ///
   /// NIP-17 names a room with its newest `subject`, so a rename shows in the
-  /// thread's title as soon as it is sent or received. Unpersisted renames
-  /// that have terminally failed or been withheld do not retitle the thread,
-  /// and ties on `createdAt` go to the larger id to match
-  /// `DirectMessagesDao.newestSubject`.
+  /// thread's title as soon as it is sent or received. An unpersisted rename
+  /// does not retitle the thread while it is [DmDeliveryStatus.failed],
+  /// [DmDeliveryStatus.blocked] or [DmDeliveryStatus.notSent], even a failed
+  /// one the retry service will replay. Ties on `createdAt` go to the larger
+  /// id to match `DirectMessagesDao.newestSubject`.
   String? get newestSubject {
     final persistedIds = {for (final m in messages) m.id};
     DmMessage? best;

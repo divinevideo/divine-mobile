@@ -1,5 +1,6 @@
 // ABOUTME: Which messages in a group thread rename the group, and to what,
-// ABOUTME: so the thread can mark each rename with a line instead of a bubble.
+// ABOUTME: so the thread can mark each rename with a line. A rename with
+// ABOUTME: text keeps its bubble, under the line.
 
 import 'package:models/models.dart';
 

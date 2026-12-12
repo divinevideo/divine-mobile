@@ -2343,6 +2343,39 @@ class AppLocalizationsUr extends AppLocalizations {
   String get seriesShelfEmpty => 'ابھی کوئی سیریز نہیں';
 
   @override
+  String get exploreTabSeries => 'سیریز';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'ابھی کوئی سیریز نہیں';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'جب کری ایٹرز اقساط پوسٹ کرنا شروع کریں گے تو ان کی سیریز یہاں نظر آئیں گی۔';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'سیریز لوڈ نہیں ہو سکیں';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get seriesDiscoveryRetry => 'دوبارہ کوشش کریں';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'سیریز لوڈ ہو رہی ہیں';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'قسط $episode، اگلی';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
 
@@ -4508,6 +4541,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get shareSheetShareVia => 'کے ذریعے شیئر کریں';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'ایونٹ JSON';
 
   @override
@@ -4647,6 +4683,12 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'واٹر مارک والی ویڈیو آپ کے کیمرہ رول میں محفوظ ہو رہی ہے...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram کھل رہا ہے';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagram پر شیئر نہیں ہو سکا';
 
   @override
   String get shareMenuBookmarks => 'بک مارکس';
@@ -10265,6 +10307,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectButterflies => 'تتلیاں';
 
   @override
+  String get videoEditorEffectFlames => 'شعلے';
+
+  @override
+  String get videoEditorEffectShootingStars => 'ٹوٹتے تارے';
+
+  @override
   String get videoEditorEffectTiltShift => 'ٹلٹ شفٹ';
 
   @override
@@ -10284,6 +10332,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'سب ووفر';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'دل کی دھڑکن';
 
   @override
   String get videoEditorEffectPlasma => 'پلازما';
@@ -10331,6 +10382,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectHandheld => 'ہینڈہیلڈ گیم اسکرین';
 
   @override
+  String get videoEditorEffectFilmBurn => 'جلی ہوئی فلم';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED وال';
+
+  @override
+  String get videoEditorEffectCctv => 'سی سی ٹی وی کیمرا';
+
+  @override
   String get videoEditorEffectRiso => 'ریسو پرنٹ';
 
   @override
@@ -10371,6 +10431,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'ایکس رے';
+
+  @override
+  String get videoEditorEffectHologram => 'ہولوگرام';
 
   @override
   String get videoEditorEffectTealOrange => 'ٹیل اور نارنجی';
@@ -10498,6 +10561,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'پکسل کا سائز';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'بلیڈوں کی تعداد';
+
+  @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
 
   @override
@@ -10547,6 +10613,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'پکسلیٹ آؤٹ';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'شٹر کھلنا';
+
+  @override
+  String get videoEditorEffectShutterClose => 'شٹر بند ہونا';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';
@@ -10900,6 +10972,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'فارمیٹ';
+
+  @override
+  String get videoEditorEffectSettingTime => 'وقت';
 
   @override
   String get videoEditorEffectSettingLightShade => 'ہلکا رنگ';

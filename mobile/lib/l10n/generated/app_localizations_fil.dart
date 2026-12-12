@@ -2341,6 +2341,39 @@ class AppLocalizationsFil extends AppLocalizations {
   String get seriesShelfEmpty => 'Wala pang series';
 
   @override
+  String get exploreTabSeries => 'Mga series';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Wala pang series';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Kapag nagsimulang mag-post ng episodes ang mga creator, lalabas dito ang series nila.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Hindi ma-load ang mga series';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'I-check ang connection mo at subukan ulit.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Subukan ulit';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Naglo-load ng mga series';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Episode $episode, susunod';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.';
 
@@ -4529,6 +4562,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get shareSheetShareVia => 'I-share gamit ang';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'Event JSON';
 
   @override
@@ -4669,6 +4705,12 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Sina-save ang naka-watermark na video sa iyong camera roll...';
+
+  @override
+  String get instagramStoryShareOpening => 'Binubuksan ang Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Hindi na-share sa Instagram';
 
   @override
   String get shareMenuBookmarks => 'Mga Bookmark';
@@ -10338,6 +10380,12 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Mga paru-paro';
 
   @override
+  String get videoEditorEffectFlames => 'Liyab';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Mga bulalakaw';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
 
   @override
@@ -10357,6 +10405,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'Subwoofer';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Tibok ng Puso';
 
   @override
   String get videoEditorEffectPlasma => 'Plasma';
@@ -10404,6 +10455,15 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Handheld Screen';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Sunog na Film';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED Wall';
+
+  @override
+  String get videoEditorEffectCctv => 'CCTV Camera';
+
+  @override
   String get videoEditorEffectRiso => 'Riso Print';
 
   @override
@@ -10444,6 +10504,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'X-Ray';
+
+  @override
+  String get videoEditorEffectHologram => 'Hologram';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
@@ -10571,6 +10634,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Laki ng pixel';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Dami ng blade';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade In';
 
   @override
@@ -10620,6 +10686,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Pixelate Out';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Shutter Open';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Shutter Close';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -10974,6 +11046,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Oras';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Mapusyaw na kulay';

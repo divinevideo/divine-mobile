@@ -538,6 +538,7 @@ void main() {
               lastMessageTimestamp: null,
               lastMessageSenderPubkey: null,
               lastMessageIsVideoShare: false,
+              lastMessageSubject: null,
               hasUnread: false,
             ),
           },

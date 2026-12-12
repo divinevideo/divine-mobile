@@ -668,9 +668,24 @@ HashtagRepository hashtagRepository(Ref ref) {
 @Riverpod(keepAlive: true)
 CategoriesRepository categoriesRepository(Ref ref) {
   final funnelcakeClient = ref.watch(funnelcakeApiClientProvider);
+  final contentFilters = ref.watch(contentFilterServiceProvider);
+  var labels = ref.read(moderationLabelServiceProvider);
   return CategoriesRepository(
     funnelcakeApiClient: funnelcakeClient,
     blockFilter: createBlockedAuthorFilter(ref),
+    // Applied on every page and snapshot read, so it follows the viewer's
+    // current preferences without rebuilding the repository's caches. A new
+    // Nostr client replaces the label service, so that is read each time too:
+    // an open gallery keeps the repository it started with.
+    contentFilter: (video) {
+      if (ref.mounted) labels = ref.read(moderationLabelServiceProvider);
+      return createContentPreferenceApplier(
+        contentFilters,
+        moderationLabelService: labels,
+        viewerPubkey: () =>
+            ref.mounted ? ref.read(nostrSessionProvider).signedInPubkey : null,
+      )(video);
+    },
   );
 }
 

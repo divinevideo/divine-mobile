@@ -2405,6 +2405,39 @@ class AppLocalizationsPl extends AppLocalizations {
   String get seriesShelfEmpty => 'Nie ma jeszcze serii';
 
   @override
+  String get exploreTabSeries => 'Serie';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Nie ma jeszcze serii';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Gdy twórcy zaczną publikować odcinki, ich serie pojawią się tutaj.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Nie udało się wczytać serii';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'Sprawdź połączenie i spróbuj ponownie.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Spróbuj ponownie';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Wczytywanie serii';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Odcinek $episode, następny';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Nie udało się utworzyć serii. Sprawdź połączenie i spróbuj ponownie.';
 
@@ -4628,6 +4661,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get shareSheetShareVia => 'Udostępnij przez';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'JSON zdarzenia';
 
   @override
@@ -4766,6 +4802,13 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Zapisywanie filmu ze znakiem wodnym w rolce aparatu...';
+
+  @override
+  String get instagramStoryShareOpening => 'Otwieranie Instagrama';
+
+  @override
+  String get instagramStoryShareFailed =>
+      'Nie udało się udostępnić na Instagramie';
 
   @override
   String get shareMenuBookmarks => 'Zakładki';
@@ -10493,6 +10536,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Motyle';
 
   @override
+  String get videoEditorEffectFlames => 'Płomienie';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Spadające gwiazdy';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override
@@ -10512,6 +10561,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'Subwoofer';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Bicie serca';
 
   @override
   String get videoEditorEffectPlasma => 'Plazma';
@@ -10559,6 +10611,15 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Ekran konsoli przenośnej';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Przepalona taśma';
+
+  @override
+  String get videoEditorEffectLedWall => 'Ściana LED';
+
+  @override
+  String get videoEditorEffectCctv => 'Kamera monitoringu';
+
+  @override
   String get videoEditorEffectRiso => 'Risograf';
 
   @override
@@ -10599,6 +10660,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'Rentgen';
+
+  @override
+  String get videoEditorEffectHologram => 'Hologram';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
@@ -10726,6 +10790,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Rozmiar pikseli';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Liczba listków';
+
+  @override
   String get videoEditorEffectFadeIn => 'Pojawianie się';
 
   @override
@@ -10775,6 +10842,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Rozpad na piksele';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Otwarcie migawki';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Zamknięcie migawki';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturalne';
@@ -11128,6 +11201,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Godzina';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Jasny odcień';

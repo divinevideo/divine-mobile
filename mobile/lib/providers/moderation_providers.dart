@@ -151,9 +151,14 @@ class AdultContentVerificationVersion extends Notifier<int> {
   void increment() => state++;
 }
 
+/// Clears cached images for both access revocation and account cleanup.
+final openVineImageCacheClearProvider = Provider<Future<void> Function()>(
+  (ref) => clearOpenVineImageCache,
+);
+
 Future<void> _clearAdultMediaAccessCaches(Ref ref) async {
   try {
-    await clearOpenVineImageCache();
+    await ref.read(openVineImageCacheClearProvider)();
   } finally {
     if (ref.mounted) {
       ref.read(adultMediaAccessRevocationVersionProvider.notifier).increment();
@@ -171,6 +176,7 @@ AgeVerificationService ageVerificationService(Ref ref) {
     preferences: ref.watch(sharedPreferencesProvider),
     accountPreferences: ref.watch(accountPreferenceStoreProvider),
     isProtectedMinor: () => ref.read(isProtectedMinorProvider),
+    hasProtectedMinorClearance: () => ref.read(protectedMinorClearanceProvider),
     currentPubkeyHex: () => authService.currentPublicKeyHex,
     onAdultMediaAccessRevoked: () => _clearAdultMediaAccessCaches(ref),
     onAdultContentVerificationChanged: () {
@@ -184,8 +190,29 @@ AgeVerificationService ageVerificationService(Ref ref) {
     'initialize age verification',
     logName: 'AgeVerificationService',
   );
+  _listenForAccountStatus(ref, service.refreshEffectiveVerification);
+  // An 18+ confirmation waits on this answer, so keep asking for it.
+  ref.watch(protectedMinorStatusRetryProvider);
   ref.onDispose(service.dispose);
   return service;
+}
+
+/// Calls [onChanged] when what is known about the account's protected-minor
+/// status changes.
+///
+/// Uses the container's listener because these services are mostly read, not
+/// watched, and a provider nobody watches does not drive its own `ref.listen`.
+void _listenForAccountStatus(Ref ref, void Function() onChanged) {
+  for (final provider in [
+    isProtectedMinorProvider,
+    protectedMinorClearanceProvider,
+  ]) {
+    final subscription = ref.container.listen<bool>(
+      provider,
+      (_, _) => onChanged(),
+    );
+    ref.onDispose(subscription.close);
+  }
 }
 
 /// Content filter service for per-category Show/Warn/Hide preferences.
@@ -203,6 +230,7 @@ ContentFilterService contentFilterService(Ref ref) {
     'initialize content filters',
     logName: 'ContentFilterService',
   );
+  _listenForAccountStatus(ref, service.refreshAccountStatus);
   ref.onDispose(service.dispose);
   return service;
 }

@@ -7,7 +7,12 @@ import urllib.error
 from unittest.mock import patch
 
 import release_train_fakes  # noqa: F401 - adds repository scripts to sys.path
-from release_train.providers import Play, ProviderError, request_json
+from release_train.providers import (
+    ConsoleReviewRequired,
+    Play,
+    ProviderError,
+    request_json,
+)
 from test_release_train_providers import play_notes
 
 
@@ -30,9 +35,10 @@ class PlayReviewStateTest(unittest.TestCase):
         with patch("urllib.request.build_opener") as opener:
             opener.return_value.open.side_effect = error
             with self.assertRaisesRegex(
-                ProviderError, "requires.*Play Console"
+                ConsoleReviewRequired, "requires.*Play Console"
             ) as caught:
                 request_json("POST", "https://androidpublisher.googleapis.com/x")
+        self.assertIsInstance(caught.exception, ProviderError)
         self.assertEqual(caught.exception.diagnostic["status"], "INVALID_ARGUMENT")
         self.assertEqual(opener.return_value.open.call_count, 1)
 

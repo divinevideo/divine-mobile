@@ -25,6 +25,7 @@ import co.openvine.app.videoeffects.BassHitVideoEffect
 import co.openvine.app.videoeffects.BlastVideoEffect
 import co.openvine.app.videoeffects.BricksVideoEffect
 import co.openvine.app.videoeffects.CamcorderVideoEffect
+import co.openvine.app.videoeffects.CctvVideoEffect
 import co.openvine.app.videoeffects.ColorSplashVideoEffect
 import co.openvine.app.videoeffects.ComicVideoEffect
 import co.openvine.app.videoeffects.CrossStitchVideoEffect
@@ -34,13 +35,17 @@ import co.openvine.app.videoeffects.EchoVideoEffect
 import co.openvine.app.videoeffects.EffectShapeMasks
 import co.openvine.app.videoeffects.EightBitVideoEffect
 import co.openvine.app.videoeffects.EmojiRainVideoEffect
+import co.openvine.app.videoeffects.FilmBurnVideoEffect
 import co.openvine.app.videoeffects.FisheyeVideoEffect
 import co.openvine.app.videoeffects.FlutedGlassVideoEffect
 import co.openvine.app.videoeffects.HandheldSwayVideoEffect
 import co.openvine.app.videoeffects.HandheldVideoEffect
+import co.openvine.app.videoeffects.HeartbeatVideoEffect
 import co.openvine.app.videoeffects.HeatHazeVideoEffect
+import co.openvine.app.videoeffects.HologramVideoEffect
 import co.openvine.app.videoeffects.IntroOutroVideoEffect
 import co.openvine.app.videoeffects.LaserVideoEffect
+import co.openvine.app.videoeffects.LedWallVideoEffect
 import co.openvine.app.videoeffects.LensFlareVideoEffect
 import co.openvine.app.videoeffects.LightLeakVideoEffect
 import co.openvine.app.videoeffects.LightRaysVideoEffect
@@ -183,6 +188,9 @@ class MainActivity : FlutterFragmentActivity() {
         // Library backups, streamed to and from the document the user picks (#11841).
         flutterEngine.plugins.add(LibraryBackupFilesPlugin())
 
+        // Hands a video to Instagram's story composer.
+        flutterEngine.plugins.add(InstagramStorySharePlugin())
+
         // Divine's own video effects, for the editor preview and the export (#9708).
         // An effect limited to a shape draws it in the preview as the export
         // does (#11692).
@@ -218,12 +226,16 @@ class MainActivity : FlutterFragmentActivity() {
         SpinBlurVideoEffect.register()
         SpeedLinesVideoEffect.register()
         BassHitVideoEffect.register()
+        HeartbeatVideoEffect.register()
         BlastVideoEffect.register()
         ComicVideoEffect.register()
         EightBitVideoEffect.register()
         AnaglyphVideoEffect.register()
         CamcorderVideoEffect.register(applicationContext.assets)
         HandheldVideoEffect.register()
+        FilmBurnVideoEffect.register()
+        LedWallVideoEffect.register()
+        CctvVideoEffect.register(applicationContext.assets)
         RisoVideoEffect.register()
         PaintVideoEffect.register()
         PencilSketchVideoEffect.register()
@@ -233,6 +245,7 @@ class MainActivity : FlutterFragmentActivity() {
         ThermalVideoEffect.register()
         NightVisionVideoEffect.register()
         XRayVideoEffect.register()
+        HologramVideoEffect.register()
         PopArtVideoEffect.register()
         PaperCutVideoEffect.register()
         CrossStitchVideoEffect.register()

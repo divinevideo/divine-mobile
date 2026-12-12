@@ -15,23 +15,26 @@ class AgeVerificationService {
     required SharedPreferences preferences,
     AccountPreferenceStore? accountPreferences,
     bool Function()? isProtectedMinor,
+    bool Function()? hasProtectedMinorClearance,
     String? Function()? currentPubkeyHex,
     Future<void> Function()? onAdultMediaAccessRevoked,
     VoidCallback? onAdultContentVerificationChanged,
   }) : _preferences = preferences,
        _accountPreferences = accountPreferences,
        _isProtectedMinor = isProtectedMinor ?? _notProtected,
+       _hasProtectedMinorClearance = hasProtectedMinorClearance ?? _cleared,
        _currentPubkeyHex = currentPubkeyHex ?? _noPubkey,
        _onAdultMediaAccessRevoked = onAdultMediaAccessRevoked,
        _onAdultContentVerificationChanged = onAdultContentVerificationChanged {
     _lastEffectiveAdultVerified = isAdultContentVerified;
     _accountSubscription = _accountPreferences?.changes.listen(
-      (_) => _handleAccountPreferencesChanged(),
-      onDone: _handleAccountPreferencesChanged,
+      (_) => refreshEffectiveVerification(),
+      onDone: refreshEffectiveVerification,
     );
   }
 
   static bool _notProtected() => false;
+  static bool _cleared() => true;
   static String? _noPubkey() => null;
 
   final SharedPreferences _preferences;
@@ -43,6 +46,11 @@ class AgeVerificationService {
   /// Whether the current account is a protected minor. When true, adult content
   /// is force-locked off and the self-attestation bypass is unavailable (#175).
   final bool Function() _isProtectedMinor;
+
+  /// Whether the account is known not to be a protected minor, or is one whose
+  /// status can never be looked up. Until it is, an 18+ confirmation is neither
+  /// honored nor accepted. An unknown status is not [isProtectedMinor].
+  final bool Function() _hasProtectedMinorClearance;
 
   /// The active account's pubkey hex, or null when unauthenticated.
   /// Verification is scoped per account (#7816); a null pubkey resolves to
@@ -79,23 +87,38 @@ class AgeVerificationService {
   /// whether an ordinary account has completed adult self-attestation.
   bool get isProtectedMinor => _isProtectedMinor();
 
+  /// Whether an 18+ confirmation may be given or honored for this account.
+  bool get _mayConfirmAdult =>
+      !_isProtectedMinor() && _hasProtectedMinorClearance();
+
+  /// Whether a signed-in account cannot confirm 18+ yet because it is not known
+  /// whether it is a protected minor. Never true for a known protected minor.
+  bool get isAwaitingAccountStatus =>
+      (_currentPubkeyHex()?.isNotEmpty ?? false) &&
+      !_isProtectedMinor() &&
+      !_hasProtectedMinorClearance();
+
   DateTime? get verificationDate => _readDate(_verificationDateKey);
 
   bool get isAdultContentVerified {
-    if (_isProtectedMinor()) return false;
+    if (!_mayConfirmAdult) return false;
     final pubkey = _currentPubkeyHex();
     if (pubkey == null || pubkey.isEmpty) return false;
-    if (_accountPreferences != null && _accountPreferences.isBound) {
-      final synced = _accountPreferences.read(_adultContentVerifiedKey);
+    final accountPreferences = _accountPreferences;
+    // Settings still loaded for another account say nothing about this one.
+    if (accountPreferences != null &&
+        accountPreferences.isBound &&
+        accountPreferences.boundPubkey == pubkey) {
+      final synced = accountPreferences.read(_adultContentVerifiedKey);
       if (synced is bool) return synced;
-      if (usesWebOnlyNsfwControls) return false;
-    } else if (usesWebOnlyNsfwControls) {
-      return false;
     }
+    if (usesWebOnlyNsfwControls) return false;
     return _readBool(_adultContentVerifiedKey);
   }
 
-  void _handleAccountPreferencesChanged() {
+  /// Announces a change in [isAdultContentVerified] that happened outside this
+  /// service: in the synced settings, or in what is known about the account.
+  void refreshEffectiveVerification() {
     if (_disposed) return;
     final current = isAdultContentVerified;
     if (current == _lastEffectiveAdultVerified) return;
@@ -184,9 +207,20 @@ class AgeVerificationService {
       );
       return false;
     }
-    if (verified && _isProtectedMinor()) {
+    if (verified && !_mayConfirmAdult) {
       Log.warning(
-        'Blocked adult-content verification for a protected minor',
+        'Adult-content verification is unavailable until the account status '
+        'allows it',
+        name: 'AgeVerificationService',
+        category: LogCategory.system,
+      );
+      return false;
+    }
+    final settingsPubkey = _accountPreferences?.boundPubkey;
+    if (settingsPubkey != null && settingsPubkey != _currentPubkeyHex()) {
+      Log.warning(
+        'Account settings belong to another account; skipping adult-content '
+        'verification write',
         name: 'AgeVerificationService',
         category: LogCategory.system,
       );
@@ -272,8 +306,9 @@ class AgeVerificationService {
 
   /// Check if user can view adult content, showing verification dialog if needed
   Future<bool> verifyAdultContentAccess(BuildContext context) async {
-    // Protected minors can never unlock adult content; no dialog.
-    if (_isProtectedMinor()) return false;
+    // Protected minors can never unlock adult content, and an answer given
+    // before the account status is known would be discarded; no dialog.
+    if (!_mayConfirmAdult) return false;
     // First check if already verified
     if (await checkAdultContentVerification()) {
       return true;

@@ -102,6 +102,7 @@ void main() {
       repository: repository,
       authService: authService,
       displayOrder: displayOrder,
+      analyticsTracker: const AuthAnalyticsTracker.noop(),
     );
 
     const inProgressApple = SocialSignInState(
@@ -1002,6 +1003,76 @@ void main() {
           },
         ]);
       });
+
+      test('records a returning account as not newly registered', () async {
+        final sink = _RecordingAnalyticsSink();
+        final cubit = SocialSignInCubit(
+          repository: repository,
+          authService: authService,
+          displayOrder: const [SocialProvider.google],
+          analyticsTracker: AuthAnalyticsTracker(
+            analytics: sink,
+            collectionAllowed: () => true,
+          ),
+        );
+        addTearDown(cubit.close);
+
+        await cubit.signIn(SocialProvider.google);
+        await pumpEventQueue();
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'parameters': {'method': 'google', 'flow': 'social'},
+          },
+          {
+            'name': 'auth_method_completed',
+            'parameters': {
+              'method': 'google',
+              'flow': 'social',
+              'outcome': 'success',
+              'newly_registered': 0,
+            },
+          },
+        ]);
+      });
+
+      test(
+        'records a sign-in that did not authenticate as a failure',
+        () async {
+          final sink = _RecordingAnalyticsSink();
+          when(() => authService.isAuthenticated).thenReturn(false);
+          final cubit = SocialSignInCubit(
+            repository: repository,
+            authService: authService,
+            displayOrder: const [SocialProvider.apple],
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          );
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.apple);
+          await pumpEventQueue();
+
+          expect(sink.events, [
+            {
+              'name': 'auth_method_started',
+              'parameters': {'method': 'apple', 'flow': 'social'},
+            },
+            {
+              'name': 'auth_method_completed',
+              'parameters': {
+                'method': 'apple',
+                'flow': 'social',
+                'outcome': 'failure',
+                'failure_reason': 'failed',
+              },
+            },
+          ]);
+        },
+      );
 
       test(
         'records verification_required before mailbox cancellation',

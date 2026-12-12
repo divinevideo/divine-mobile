@@ -46,6 +46,11 @@ final class CategoryDeselected extends CategoriesEvent {
   const CategoryDeselected();
 }
 
+/// The viewer's content preferences or age verification changed.
+final class CategoriesContentPreferencesChanged extends CategoriesEvent {
+  const CategoriesContentPreferencesChanged();
+}
+
 /// A user was blocked or the blocklist changed.
 final class CategoriesBlocklistChanged extends CategoriesEvent {
   const CategoriesBlocklistChanged({this.blockedPubkey});

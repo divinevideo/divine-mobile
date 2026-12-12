@@ -60,13 +60,13 @@ void main() {
     });
 
     test(
-      'keeps server-selected Bunny playback internal and off by default',
+      'enables server-selected Bunny playback by default while staying internal',
       () {
         final flag = FeatureFlag.values.firstWhere(
           (flag) => flag.name == 'bunnyPlayback',
         );
         expect(flag.isInternal, isTrue);
-        expect(const BuildConfiguration().getDefault(flag), isFalse);
+        expect(const BuildConfiguration().getDefault(flag), isTrue);
         expect(
           const BuildConfiguration().getEnvironmentKey(flag),
           'FF_BUNNY_PLAYBACK',

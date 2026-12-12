@@ -337,14 +337,16 @@ class ConversationTile extends ConsumerWidget {
 
   /// The preview of a group whose last message renamed it, or null.
   ///
-  /// A rename is a message with no text that carries the group's new name
-  /// (NIP-17), and the row's name is that newest name.
+  /// A rename is a message with no text that carries a name (NIP-17). The
+  /// sentence names what that message named the group, which differs from
+  /// the row's title while the rename is still sending or when it landed
+  /// after a newer one.
   String? _renamePreview(BuildContext context, WidgetRef ref) {
-    final subject = conversation.subject?.trim();
+    final name = conversation.lastMessageSubject?.trim();
     final content = conversation.lastMessageContent;
     if (!conversation.isGroup ||
-        subject == null ||
-        subject.isEmpty ||
+        name == null ||
+        name.isEmpty ||
         content == null ||
         content.trim().isNotEmpty) {
       return null;
@@ -353,7 +355,7 @@ class ConversationTile extends ConsumerWidget {
     final isMine = sender != null && pubkeysEqual(sender, currentUserPubkey);
     return dmGroupRenameText(
       context.l10n,
-      name: subject,
+      name: name,
       isMine: isMine,
       senderName: isMine || sender == null || sender.isEmpty
           ? null

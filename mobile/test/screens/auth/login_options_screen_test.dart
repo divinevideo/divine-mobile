@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,6 +16,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/social_sign_in_providers.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
@@ -39,6 +42,16 @@ class _MockSocialSignInRepository extends Mock
     implements SocialSignInRepository {}
 
 class _MockPendingAuthAttempt extends Mock implements PendingAuthAttempt {}
+
+class _RecordingAnalyticsSink extends NoOpAnalyticsEventSink {
+  final events = <Map<String, Object>>[];
+
+  @override
+  Future<void> logEvent({
+    required String name,
+    required Map<String, Object> parameters,
+  }) async => events.add({'name': name, ...parameters});
+}
 
 /// Where the harness mounts the screen; it does not need the app's route.
 const _loginOptionsPath = '/login-options';
@@ -76,6 +89,7 @@ void main() {
     String initialLocation = _loginOptionsPath,
     bool offerSocialSignIn = false,
     bool sessionExpired = false,
+    AuthAnalyticsTracker? analyticsTracker,
   }) {
     when(
       () => mockAuthService.hasExpiredOAuthSession,
@@ -105,6 +119,8 @@ void main() {
           mockPendingVerification,
         ),
         socialSignInRepositoryProvider.overrideWithValue(mockSocialSignIn),
+        if (analyticsTracker != null)
+          authAnalyticsTrackerProvider.overrideWithValue(analyticsTracker),
       ],
       child: MaterialApp.router(
         localizationsDelegates: appLocalizationsDelegates,
@@ -532,6 +548,119 @@ void main() {
           verify(() => mockAuthService.connectWithNip07()).called(1);
         },
       );
+
+      testWidgets('records a failed browser-extension sign-in', (
+        tester,
+      ) async {
+        final sink = _RecordingAnalyticsSink();
+        when(() => mockAuthService.isNip07Available).thenReturn(true);
+        when(
+          () => mockAuthService.connectWithNip07(),
+        ).thenAnswer((_) async => AuthResult.failure('stubbed'));
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        await tester.pumpWidget(
+          createTestWidget(
+            analyticsTracker: AuthAnalyticsTracker(
+              analytics: sink,
+              collectionAllowed: () => true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final button = find.widgetWithText(
+          DivineButton,
+          l10n.authSignInWithBrowserExtension,
+        );
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(sink.events, [
+          {
+            'name': 'auth_method_started',
+            'method': 'nostr_nip07',
+            'flow': 'sign_in',
+          },
+          {
+            'name': 'auth_method_completed',
+            'method': 'nostr_nip07',
+            'flow': 'sign_in',
+            'outcome': 'failure',
+            'failure_reason': 'nostr_sign_in_failed',
+          },
+        ]);
+      });
+
+      for (final installed in [false, true]) {
+        testWidgets(
+          installed
+              ? 'records a failed Amber sign-in'
+              : 'records a missing Amber app as amber_not_installed',
+          (tester) async {
+            const androidPlugin = MethodChannel('nostrmoPlugin');
+            final messenger = TestDefaultBinaryMessengerBinding
+                .instance
+                .defaultBinaryMessenger;
+            messenger.setMockMethodCallHandler(
+              androidPlugin,
+              (call) async => installed,
+            );
+            addTearDown(
+              () => messenger.setMockMethodCallHandler(androidPlugin, null),
+            );
+            when(
+              () => mockAuthService.connectWithAmber(),
+            ).thenAnswer((_) async => AuthResult.failure('stubbed'));
+            final sink = _RecordingAnalyticsSink();
+            await tester.pumpWidget(
+              createTestWidget(
+                analyticsTracker: AuthAnalyticsTracker(
+                  analytics: sink,
+                  collectionAllowed: () => true,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            final l10n = lookupAppLocalizations(const Locale('en'));
+            final amberButton = find.text(l10n.authSignInWithAmber);
+            await scrollUntilTappable(
+              tester,
+              amberButton,
+              200,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await tester.tap(amberButton);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 100));
+
+            expect(sink.events, [
+              {
+                'name': 'auth_method_started',
+                'method': 'nostr_amber',
+                'flow': 'sign_in',
+              },
+              {
+                'name': 'auth_method_completed',
+                'method': 'nostr_amber',
+                'flow': 'sign_in',
+                'outcome': 'failure',
+                'failure_reason': installed
+                    ? 'nostr_sign_in_failed'
+                    : 'amber_not_installed',
+              },
+            ]);
+            if (installed) {
+              verify(() => mockAuthService.connectWithAmber()).called(1);
+            } else {
+              verifyNever(() => mockAuthService.connectWithAmber());
+            }
+          },
+        );
+      }
 
       testWidgets('tapping forgot password shows dialog', (tester) async {
         await tester.pumpWidget(createTestWidget());

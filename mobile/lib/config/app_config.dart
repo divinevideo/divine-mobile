@@ -52,6 +52,13 @@ class AppConfig {
     defaultValue: 'https://crossposter.divine.video',
   );
 
+  /// The Meta app id that names Divine to Instagram when a video is handed
+  /// to its story composer, set per build with `META_APP_ID`.
+  ///
+  /// Instagram refuses a story share that carries no app id, so sharing to
+  /// Instagram Stories is offered only in builds that set one.
+  static const String metaAppId = String.fromEnvironment('META_APP_ID');
+
   // App configuration
   static const String appName = 'Divine';
 }

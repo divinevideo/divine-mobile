@@ -6,6 +6,7 @@ import 'package:dm_repository/dm_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart' show NIP17SendResult;
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Where the Rename group screen is.
 enum RenameGroupStatus {
@@ -119,8 +120,21 @@ class RenameGroupCubit extends Cubit<RenameGroupState>
   }
 
   /// Sends the typed name to [recipientPubkeys], the group's other members.
+  ///
+  /// Fails without sending when they are fewer than two: that is a
+  /// one-to-one, or no conversation the screen could resolve.
   Future<void> save(List<String> recipientPubkeys) async {
-    if (!state.canSave || recipientPubkeys.isEmpty) return;
+    if (!state.canSave) return;
+    if (recipientPubkeys.length < 2) {
+      Log.warning(
+        'Group rename refused, too few members: '
+        '${recipientPubkeys.length} besides the sender',
+        name: 'RenameGroupCubit',
+        category: LogCategory.ui,
+      );
+      emit(state.copyWith(status: RenameGroupStatus.failed));
+      return;
+    }
     emit(state.copyWith(status: RenameGroupStatus.saving));
     try {
       final results = await _dmRepository.renameGroup(
@@ -128,15 +142,24 @@ class RenameGroupCubit extends Cubit<RenameGroupState>
         subject: state.name,
         backgroundDelivery: true,
       );
+      final sent = _isSent(results);
+      if (!sent) {
+        // A refusal comes back as results, not an error, so this is the only
+        // record of why the rename failed.
+        Log.warning(
+          'Group rename reached no member: '
+          '${results.map((result) => result.error).toSet().join('; ')}',
+          name: 'RenameGroupCubit',
+          category: LogCategory.ui,
+        );
+      }
       emitIfOpen(
         state.copyWith(
-          status: _isSent(results)
-              ? RenameGroupStatus.saved
-              : RenameGroupStatus.failed,
+          status: sent ? RenameGroupStatus.saved : RenameGroupStatus.failed,
         ),
       );
     } catch (error, stackTrace) {
-      // Repository and relay failures: expected, so not reportable.
+      // Logged; a StateError, as from an uninitialized repository, is reported.
       addError(error, stackTrace);
       emitIfOpen(state.copyWith(status: RenameGroupStatus.failed));
     }

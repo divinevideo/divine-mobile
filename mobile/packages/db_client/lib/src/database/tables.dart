@@ -1536,6 +1536,16 @@ class OutgoingDms extends Table {
   BoolColumn get isVideoShare =>
       boolean().named('is_video_share').withDefault(const Constant(false))();
 
+  /// The signed self-addressed gift wrap (kind 1059, as JSON) of the latest
+  /// attempt whose own copy no relay accepted (#11524). A relay may still hold
+  /// it, so the next attempt sends this same event again: a relay that has it
+  /// answers `OK` without storing a second copy. Null until an own copy goes
+  /// unaccepted; cleared when a relay refuses it for a reason sending it again
+  /// cannot get past, and ignored once the own copy is sent. Separate from
+  /// [unconfirmedRecipientWrapJson], the recipient's.
+  TextColumn get unconfirmedSelfWrapJson =>
+      text().nullable().named('unconfirmed_self_wrap_json')();
+
   @override
   Set<Column> get primaryKey => {id};
 

@@ -97,6 +97,9 @@ void main() {
       when(
         () => mockAuthService.currentPublicKeyHex,
       ).thenReturn('viewer-pubkey');
+      when(
+        () => mockAuthService.authenticationSource,
+      ).thenReturn(AuthenticationSource.importedKeys);
     });
 
     test(

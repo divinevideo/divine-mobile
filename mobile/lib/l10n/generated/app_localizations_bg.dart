@@ -2373,6 +2373,38 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seriesShelfEmpty => 'Още няма поредици';
 
   @override
+  String get exploreTabSeries => 'Поредици';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Още няма поредици';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Когато авторите започнат да публикуват епизоди, поредиците им ще се появят тук.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Поредиците не можаха да се заредят';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Провери връзката си и опитай пак.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Опитай пак';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Зареждане на поредици';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Епизод $episode, следващ';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
 
@@ -4558,6 +4590,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get shareSheetShareVia => 'Сподели чрез';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'Събитие JSON';
 
   @override
@@ -4698,6 +4733,12 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Видеото с воден знак се запазва в галерията...';
+
+  @override
+  String get instagramStoryShareOpening => 'Отваряне на Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Споделянето в Instagram не мина';
 
   @override
   String get shareMenuBookmarks => 'Отметки';
@@ -10354,6 +10395,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Пеперуди';
 
   @override
+  String get videoEditorEffectFlames => 'Пламъци';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Падащи звезди';
+
+  @override
   String get videoEditorEffectTiltShift => 'Тилт-шифт';
 
   @override
@@ -10373,6 +10420,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'Субуфер';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Сърцебиене';
 
   @override
   String get videoEditorEffectPlasma => 'Плазма';
@@ -10420,6 +10470,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Екран на джобна конзола';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Изгоряла лента';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED стена';
+
+  @override
+  String get videoEditorEffectCctv => 'Охранителна камера';
+
+  @override
   String get videoEditorEffectRiso => 'Ризограф';
 
   @override
@@ -10460,6 +10519,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'Рентген';
+
+  @override
+  String get videoEditorEffectHologram => 'Холограма';
 
   @override
   String get videoEditorEffectTealOrange => 'Тюркоаз и оранжево';
@@ -10587,6 +10649,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Размер на пикселите';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Брой ламели';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -10636,6 +10701,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Пикселизация в края';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Отваряне на блендата';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Затваряне на блендата';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';
@@ -10989,6 +11060,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Формат';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Час';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Светъл нюанс';

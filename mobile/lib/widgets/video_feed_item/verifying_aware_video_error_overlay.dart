@@ -9,6 +9,7 @@ import 'package:infinite_video_feed/infinite_video_feed.dart'
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_state.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/screens/feed/pooled_age_restricted_retry.dart';
 import 'package:openvine/widgets/video_feed_item/pooled_video_error_overlay.dart';
@@ -65,6 +66,9 @@ class VerifyingAwareVideoErrorOverlay extends ConsumerWidget {
       ),
       builder: (context, status) {
         final isAdultContentLocked = ref.watch(isProtectedMinorProvider);
+        // The overlay tries playback again when it rebuilds, so rebuild once a
+        // viewer becomes verified while it is on screen.
+        ref.watch(adultContentVerificationVersionProvider);
         return PooledVideoErrorOverlay(
           video: video,
           onRetry: onRetry,

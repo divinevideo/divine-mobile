@@ -3174,8 +3174,13 @@ class FunnelcakeApiClient {
   /// owner has posted a video. The index refreshes every 30 minutes. [cursor]
   /// is the [ListSearchResponse.nextCursor] of the page before.
   ///
+  /// [series] keeps only video series or leaves them out; it applies to
+  /// [PublicListKind.videos] only. A server from before series discovery
+  /// ignores it, so callers check [PublicListCard.isSeries] themselves.
+  ///
   /// Throws:
-  /// - [ArgumentError] if [limit] is not between 1 and [maxListSearchLimit].
+  /// - [ArgumentError] if [limit] is not between 1 and [maxListSearchLimit],
+  ///   or [series] is given for [PublicListKind.people].
   /// - [FunnelcakeNotConfiguredException] if the API is not configured.
   /// - [FunnelcakeApiException] if the request fails.
   /// - [FunnelcakeTimeoutException] if the request times out.
@@ -3184,12 +3189,20 @@ class FunnelcakeApiClient {
     required PublicListKind kind,
     int limit = 25,
     String? cursor,
+    PublicListSeriesFilter? series,
   }) async {
     if (limit < 1 || limit > maxListSearchLimit) {
       throw ArgumentError.value(
         limit,
         'limit',
         'Must be between 1 and $maxListSearchLimit',
+      );
+    }
+    if (series != null && kind != PublicListKind.videos) {
+      throw ArgumentError.value(
+        series,
+        'series',
+        'Only video lists can be series',
       );
     }
     if (!isAvailable) {
@@ -3201,6 +3214,7 @@ class FunnelcakeApiClient {
         'kind': kind.value.toString(),
         'limit': limit.toString(),
         if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+        'series': ?series?.value,
       },
     );
     return _getListPage(uri, action: 'discover lists');

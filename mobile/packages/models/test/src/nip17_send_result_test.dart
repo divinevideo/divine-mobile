@@ -65,9 +65,69 @@ void main() {
 
         expect(result.queuedRumorId, equals('queue-handle'));
       });
+
+      test('keeps the own copy that no relay answered, so a retry re-sends '
+          'that same event (#11524)', () {
+        final ownCopy = Event(
+          recipientPubkey,
+          EventKind.giftWrap,
+          [
+            ['p', recipientPubkey],
+          ],
+          'ciphertext',
+          createdAt: 1700000000,
+        );
+        final unanswered = NIP17SendResult.success(
+          rumorEventId: rumorEventId,
+          messageEventId: messageEventId,
+          recipientPubkey: recipientPubkey,
+          selfWrapPublished: false,
+          unconfirmedSelfWrap: ownCopy,
+        );
+        final refused = NIP17SendResult.success(
+          rumorEventId: rumorEventId,
+          messageEventId: messageEventId,
+          recipientPubkey: recipientPubkey,
+          selfWrapPublished: false,
+        );
+
+        expect(unanswered.unconfirmedSelfWrap, same(ownCopy));
+        expect(refused.unconfirmedSelfWrap, isNull);
+        expect(unanswered, isNot(equals(refused)));
+        expect(unanswered.toString(), contains(ownCopy.id));
+      });
     });
 
     group('failure factory', () {
+      test('keeps the own copy a recovery attempt wrote without hearing an '
+          'OK (#11524)', () {
+        final ownCopy = Event(
+          recipientPubkey,
+          EventKind.giftWrap,
+          [
+            ['p', recipientPubkey],
+          ],
+          'ciphertext',
+          createdAt: 1700000000,
+        );
+        final unanswered = NIP17SendResult.failure(
+          'Self-wrap not accepted by any relay',
+          unconfirmedSelfWrap: ownCopy,
+        );
+        const refused = NIP17SendResult.failure(
+          'Self-wrap not accepted by any relay',
+        );
+
+        expect(unanswered.unconfirmedSelfWrap, same(ownCopy));
+        expect(refused.unconfirmedSelfWrap, isNull);
+        expect(unanswered, isNot(equals(refused)));
+        expect(unanswered.toString(), contains(ownCopy.id));
+        expect(
+          const NIP17SendResult.blocked('policy').unconfirmedSelfWrap,
+          isNull,
+        );
+      });
+
       test('builds a failure result with error and no message ids', () {
         const result = NIP17SendResult.failure('publish to relays failed');
 

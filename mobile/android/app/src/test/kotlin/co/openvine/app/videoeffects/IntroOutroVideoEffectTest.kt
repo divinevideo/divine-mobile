@@ -9,7 +9,9 @@ class IntroOutroVideoEffectTest {
 
     @Test
     fun branchesOnTheIndexOfTheDartLookAndNamesItsIdsAfterIt() {
-        val looks = listOf("Fade", "Circle", "Cinema", "Curtain", "Focus", "Tv", "Countdown", "Glitch", "Pixelate")
+        val looks = listOf(
+            "Fade", "Circle", "Cinema", "Curtain", "Focus", "Tv", "Countdown", "Glitch", "Pixelate", "Shutter",
+        )
         assertEquals(looks.size, Style.values().size)
         for ((index, style) in Style.values().withIndex()) {
             assertEquals(style.name, index.toFloat(), style.shaderValue)

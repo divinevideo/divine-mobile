@@ -2185,6 +2185,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesShelfEmpty => '还没有系列';
 
   @override
+  String get exploreTabSeries => '系列';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => '还没有系列';
+
+  @override
+  String get seriesDiscoveryEmptyBody => '创作者开始发布剧集后，他们的系列会显示在这里。';
+
+  @override
+  String get seriesDiscoveryErrorTitle => '无法加载系列';
+
+  @override
+  String get seriesDiscoveryErrorBody => '请检查网络连接后重试。';
+
+  @override
+  String get seriesDiscoveryRetry => '再试一次';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => '正在加载系列';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return '第 $episode 集，接下来看';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status：$title';
+  }
+
+  @override
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
 
   @override
@@ -4222,6 +4253,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shareSheetShareVia => '分享方式';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => '事件 JSON';
 
   @override
@@ -4350,6 +4384,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get watermarkDownloadStageSavingDesc => '正在把带水印的视频保存到你的相册...';
+
+  @override
+  String get instagramStoryShareOpening => '正在打开 Instagram';
+
+  @override
+  String get instagramStoryShareFailed => '无法分享到 Instagram';
 
   @override
   String get shareMenuBookmarks => '收藏';
@@ -9686,6 +9726,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectButterflies => '蝴蝶';
 
   @override
+  String get videoEditorEffectFlames => '火焰';
+
+  @override
+  String get videoEditorEffectShootingStars => '流星';
+
+  @override
   String get videoEditorEffectTiltShift => '移轴';
 
   @override
@@ -9705,6 +9751,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => '低音炮';
+
+  @override
+  String get videoEditorEffectHeartbeat => '心跳';
 
   @override
   String get videoEditorEffectPlasma => '等离子';
@@ -9752,6 +9801,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectHandheld => '掌机屏幕';
 
   @override
+  String get videoEditorEffectFilmBurn => '胶片灼烧';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED大屏';
+
+  @override
+  String get videoEditorEffectCctv => '监控摄像头';
+
+  @override
   String get videoEditorEffectRiso => '孔版印刷';
 
   @override
@@ -9792,6 +9850,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'X 光';
+
+  @override
+  String get videoEditorEffectHologram => '全息投影';
 
   @override
   String get videoEditorEffectTealOrange => '青橙';
@@ -9916,6 +9977,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => '像素大小';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => '叶片数量';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -9965,6 +10029,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => '像素化退场';
+
+  @override
+  String get videoEditorEffectShutterOpen => '快门开启';
+
+  @override
+  String get videoEditorEffectShutterClose => '快门关闭';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';
@@ -10312,6 +10382,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => '格式';
+
+  @override
+  String get videoEditorEffectSettingTime => '时间';
 
   @override
   String get videoEditorEffectSettingLightShade => '浅色';

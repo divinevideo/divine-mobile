@@ -2388,6 +2388,39 @@ class AppLocalizationsTe extends AppLocalizations {
   String get seriesShelfEmpty => 'ఇంకా సిరీస్‌లు లేవు';
 
   @override
+  String get exploreTabSeries => 'సిరీస్‌లు';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'ఇంకా సిరీస్‌లు లేవు';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'క్రియేటర్లు ఎపిసోడ్‌లు పోస్ట్ చేయడం మొదలుపెట్టినప్పుడు, వారి సిరీస్‌లు ఇక్కడ కనిపిస్తాయి.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'సిరీస్‌లను లోడ్ చేయలేకపోయాము';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get seriesDiscoveryRetry => 'మళ్లీ ప్రయత్నించండి';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'సిరీస్‌లను లోడ్ చేస్తోంది';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'ఎపిసోడ్ $episode, తదుపరి';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'మీ సిరీస్‌ను సృష్టించలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
 
@@ -4647,6 +4680,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get shareSheetShareVia => 'ద్వారా భాగస్వామ్యం చేయండి';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'ఈవెంట్ JSON';
 
   @override
@@ -4787,6 +4823,12 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'వాటర్‌మార్క్ చేసిన వీడియోను మీ కెమెరా రోల్‌లో సేవ్ చేస్తోంది...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram తెరుచుకుంటోంది';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagramకు షేర్ చేయడం విఫలమైంది';
 
   @override
   String get shareMenuBookmarks => 'బుక్‌మార్క్‌లు';
@@ -10530,6 +10572,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectButterflies => 'సీతాకోకచిలుకలు';
 
   @override
+  String get videoEditorEffectFlames => 'మంటలు';
+
+  @override
+  String get videoEditorEffectShootingStars => 'రాలే నక్షత్రాలు';
+
+  @override
   String get videoEditorEffectTiltShift => 'టిల్ట్-షిఫ్ట్';
 
   @override
@@ -10549,6 +10597,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'సబ్‌వూఫర్';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'గుండె చప్పుడు';
 
   @override
   String get videoEditorEffectPlasma => 'ప్లాస్మా';
@@ -10596,6 +10647,15 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectHandheld => 'హ్యాండ్‌హెల్డ్ గేమ్ స్క్రీన్';
 
   @override
+  String get videoEditorEffectFilmBurn => 'కాలిన ఫిల్మ్';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED వాల్';
+
+  @override
+  String get videoEditorEffectCctv => 'సీసీటీవీ కెమెరా';
+
+  @override
   String get videoEditorEffectRiso => 'రిసో ప్రింట్';
 
   @override
@@ -10636,6 +10696,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'ఎక్స్-రే';
+
+  @override
+  String get videoEditorEffectHologram => 'హోలోగ్రామ్';
 
   @override
   String get videoEditorEffectTealOrange => 'టీల్ & ఆరెంజ్';
@@ -10762,6 +10825,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'పిక్సెల్ పరిమాణం';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'బ్లేడ్‌ల సంఖ్య';
+
+  @override
   String get videoEditorEffectFadeIn => 'ఫేడ్ ఇన్';
 
   @override
@@ -10811,6 +10877,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'పిక్సలేట్ అవుట్';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'షట్టర్ తెరుచుకోవడం';
+
+  @override
+  String get videoEditorEffectShutterClose => 'షట్టర్ మూసుకోవడం';
 
   @override
   String get videoEditorFilterCategoryNatural => 'సహజం';
@@ -11163,6 +11235,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'ఫార్మాట్';
+
+  @override
+  String get videoEditorEffectSettingTime => 'సమయం';
 
   @override
   String get videoEditorEffectSettingLightShade => 'లేత రంగు';

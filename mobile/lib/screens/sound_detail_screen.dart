@@ -21,6 +21,7 @@ import 'package:openvine/providers/sound_library_service_provider.dart';
 import 'package:openvine/providers/sounds_providers.dart';
 import 'package:openvine/router/nav_extensions.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/services/nsfw_content_filter.dart';
 import 'package:openvine/services/saved_sound_context_builder.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/video_update_stream.dart';
@@ -957,6 +958,19 @@ class _SoundVideoGrid extends ConsumerStatefulWidget {
   ConsumerState<_SoundVideoGrid> createState() => _SoundVideoGridState();
 }
 
+/// The viewer's content preferences, applied as the feeds apply them: these
+/// videos are loaded by id, outside the repository's filtered readers.
+VideoEvent? Function(VideoEvent video) _contentPreferencesFor(WidgetRef ref) {
+  ref
+    ..watch(contentFilterVersionProvider)
+    ..watch(adultContentVerificationVersionProvider);
+  return createContentPreferenceApplier(
+    ref.watch(contentFilterServiceProvider),
+    moderationLabelService: ref.watch(moderationLabelServiceProvider),
+    viewerPubkey: () => ref.read(nostrSessionProvider).signedInPubkey,
+  );
+}
+
 class _SoundVideoGridState extends ConsumerState<_SoundVideoGrid> {
   final _revisions = <String, VideoEvent>{};
 
@@ -992,15 +1006,19 @@ class _SoundVideoGridState extends ConsumerState<_SoundVideoGrid> {
       ref.listen(_soundVideoUpdatesProvider, (_, next) {
         if (next.asData?.value case final revision?) _onVideoUpdated(revision);
       });
-      visibleVideos = visibleVideos
-          .map(_withLatestRevision)
-          .where(
-            (video) =>
-                !videoEventService.isVideoEventKnownDeleted(video) &&
-                (!widget.applyFeedFilter ||
-                    !videoEventService.shouldHideVideo(video)),
-          )
-          .toList();
+      final applyContentPreferences = widget.applyFeedFilter
+          ? _contentPreferencesFor(ref)
+          : null;
+      visibleVideos = [
+        for (final video in visibleVideos.map(_withLatestRevision))
+          if (!videoEventService.isVideoEventKnownDeleted(video) &&
+              (!widget.applyFeedFilter ||
+                  !videoEventService.shouldHideVideo(video)))
+            if (applyContentPreferences == null)
+              video
+            else
+              ?applyContentPreferences(video),
+      ];
     }
     return ComposableVideoGrid(
       videos: visibleVideos,

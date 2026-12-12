@@ -15,4 +15,5 @@ export 'src/curated_list_thumbnail_resolver.dart'
         kListThumbnailRelayReadTimeout,
         kMaxFiltersPerRelayRequest;
 export 'src/curated_list_video.dart';
+export 'src/discovered_series.dart';
 export 'src/lists_holding_video.dart';

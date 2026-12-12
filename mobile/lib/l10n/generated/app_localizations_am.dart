@@ -2290,6 +2290,38 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesShelfEmpty => 'እስካሁን ተከታታይ የለም';
 
   @override
+  String get exploreTabSeries => 'ተከታታዮች';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'እስካሁን ተከታታይ የለም';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'ፈጣሪዎች ክፍሎችን መለጠፍ ሲጀምሩ ተከታታዮቻቸው እዚህ ይታያሉ።';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'ተከታታዮችን መጫን አልተቻለም';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get seriesDiscoveryRetry => 'እንደገና ይሞክሩ';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'ተከታታዮችን በመጫን ላይ';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'ክፍል $episode፣ ቀጣይ';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
 
@@ -4407,6 +4439,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get shareSheetShareVia => 'በ በኩል አጋራ';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'ክስተት JSON';
 
   @override
@@ -4542,6 +4577,12 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'በውሃ ምልክት የተደረገበትን ቪዲዮ ወደ ካሜራ ጥቅልዎ በማስቀመጥ ላይ...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram በመክፈት ላይ';
+
+  @override
+  String get instagramStoryShareFailed => 'ወደ Instagram ማጋራት አልተሳካም።';
 
   @override
   String get shareMenuBookmarks => 'ዕልባቶች';
@@ -10036,6 +10077,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectButterflies => 'ቢራቢሮዎች';
 
   @override
+  String get videoEditorEffectFlames => 'ነበልባል';
+
+  @override
+  String get videoEditorEffectShootingStars => 'ተወርዋሪ ኮከቦች';
+
+  @override
   String get videoEditorEffectTiltShift => 'ቲልት-ሺፍት';
 
   @override
@@ -10055,6 +10102,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'ሰብዉፈር';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'የልብ ምት';
 
   @override
   String get videoEditorEffectPlasma => 'ፕላዝማ';
@@ -10102,6 +10152,15 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectHandheld => 'የእጅ ጌም ስክሪን';
 
   @override
+  String get videoEditorEffectFilmBurn => 'የተቃጠለ ፊልም';
+
+  @override
+  String get videoEditorEffectLedWall => 'የLED ግድግዳ';
+
+  @override
+  String get videoEditorEffectCctv => 'የደህንነት ካሜራ';
+
+  @override
   String get videoEditorEffectRiso => 'ሪሶ ህትመት';
 
   @override
@@ -10142,6 +10201,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'ኤክስሬይ';
+
+  @override
+  String get videoEditorEffectHologram => 'ሆሎግራም';
 
   @override
   String get videoEditorEffectTealOrange => 'ቲል እና ብርቱካናማ';
@@ -10267,6 +10329,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'የፒክሰል መጠን';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'የምላጮች ብዛት';
+
+  @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
 
   @override
@@ -10316,6 +10381,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'ፒክሰሌት መውጫ';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'ሸተር መክፈቻ';
+
+  @override
+  String get videoEditorEffectShutterClose => 'ሸተር መዝጊያ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';
@@ -10666,6 +10737,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'ቅርጸት';
+
+  @override
+  String get videoEditorEffectSettingTime => 'ሰዓት';
 
   @override
   String get videoEditorEffectSettingLightShade => 'ፈዛዛ ቀለም';

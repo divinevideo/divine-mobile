@@ -248,12 +248,35 @@ void main() {
               lastMessageTimestamp: _createdAt + 100,
               lastMessageSenderPubkey: _visibleMember,
               lastMessageIsVideoShare: false,
+              lastMessageSubject: null,
               hasUnread: true,
             ),
           }),
         );
       },
     );
+
+    test('maps the name the newest visible message gave the group', () async {
+      await seedRoom();
+      await messagesDao.insertMessage(
+        id: 'visible-rename',
+        conversationId: roomId,
+        senderPubkey: _visibleMember,
+        content: '',
+        createdAt: _createdAt + 150,
+        giftWrapId: 'wrap-visible-rename',
+        subject: 'Pier crew',
+        tagsJson: '[["subject","Pier crew"]]',
+        ownerPubkey: _owner,
+      );
+
+      final activity = await buildRepository().visibleActivityExcluding({
+        roomId: {_hiddenMember},
+      });
+
+      expect(activity[roomId]?.lastMessageContent, isEmpty);
+      expect(activity[roomId]?.lastMessageSubject, equals('Pier crew'));
+    });
 
     test(
       'uses the newest visible non-reply citation after deletion',
@@ -330,6 +353,7 @@ void main() {
               lastMessageTimestamp: null,
               lastMessageSenderPubkey: null,
               lastMessageIsVideoShare: false,
+              lastMessageSubject: null,
               hasUnread: false,
             ),
           }),

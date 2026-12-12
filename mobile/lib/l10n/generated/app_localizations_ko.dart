@@ -2182,6 +2182,37 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesShelfEmpty => '아직 시리즈가 없어요';
 
   @override
+  String get exploreTabSeries => '시리즈';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => '아직 시리즈가 없어요';
+
+  @override
+  String get seriesDiscoveryEmptyBody => '크리에이터가 에피소드를 올리기 시작하면 여기에 시리즈가 나타나요.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => '시리즈를 불러오지 못했어요';
+
+  @override
+  String get seriesDiscoveryErrorBody => '연결을 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get seriesDiscoveryRetry => '다시 시도';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => '시리즈 불러오는 중';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return '$episode화, 다음 차례';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated => '시리즈를 만들지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override
@@ -4254,6 +4285,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shareSheetShareVia => '다른 곳으로 공유';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => '이벤트 JSON';
 
   @override
@@ -4385,6 +4419,12 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       '워터마크가 적용된 영상을 카메라 롤에 저장하는 중...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram 여는 중';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagram에 공유하지 못했어요';
 
   @override
   String get shareMenuBookmarks => '북마크';
@@ -9800,6 +9840,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectButterflies => '나비';
 
   @override
+  String get videoEditorEffectFlames => '불길';
+
+  @override
+  String get videoEditorEffectShootingStars => '별똥별';
+
+  @override
   String get videoEditorEffectTiltShift => '틸트 시프트';
 
   @override
@@ -9819,6 +9865,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => '서브우퍼';
+
+  @override
+  String get videoEditorEffectHeartbeat => '심장 박동';
 
   @override
   String get videoEditorEffectPlasma => '플라즈마';
@@ -9866,6 +9915,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectHandheld => '휴대용 게임기 화면';
 
   @override
+  String get videoEditorEffectFilmBurn => '필름 번';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED 전광판';
+
+  @override
+  String get videoEditorEffectCctv => 'CCTV 화면';
+
+  @override
   String get videoEditorEffectRiso => '리소 인쇄';
 
   @override
@@ -9906,6 +9964,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => '엑스레이';
+
+  @override
+  String get videoEditorEffectHologram => '홀로그램';
 
   @override
   String get videoEditorEffectTealOrange => '틸 & 오렌지';
@@ -10031,6 +10092,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => '픽셀 크기';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => '날개 개수';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -10080,6 +10144,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => '픽셀화 아웃';
+
+  @override
+  String get videoEditorEffectShutterOpen => '셔터 열기';
+
+  @override
+  String get videoEditorEffectShutterClose => '셔터 닫기';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';
@@ -10429,6 +10499,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => '형식';
+
+  @override
+  String get videoEditorEffectSettingTime => '시간';
 
   @override
   String get videoEditorEffectSettingLightShade => '밝은 색';

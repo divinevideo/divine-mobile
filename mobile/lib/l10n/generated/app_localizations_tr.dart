@@ -2278,6 +2278,38 @@ class AppLocalizationsTr extends AppLocalizations {
   String get seriesShelfEmpty => 'Henüz seri yok';
 
   @override
+  String get exploreTabSeries => 'Seriler';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Henüz seri yok';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Üreticiler bölüm paylaşmaya başladığında serileri burada görünür.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Seriler yüklenemedi';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Tekrar dene';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Seriler yükleniyor';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return '$episode. bölüm, sıradaki';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.';
 
@@ -4446,6 +4478,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get shareSheetShareVia => 'Şununla paylaş';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'Olay JSON\'u';
 
   @override
@@ -4585,6 +4620,12 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Filigranlı video kamera rulosuna kaydediliyor...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram Açılıyor';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagram\'da paylaşılamadı';
 
   @override
   String get shareMenuBookmarks => 'Yer İmleri';
@@ -10184,6 +10225,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Kelebekler';
 
   @override
+  String get videoEditorEffectFlames => 'Alevler';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Kayan yıldızlar';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
 
   @override
@@ -10203,6 +10250,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'Subwoofer';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Kalp Atışı';
 
   @override
   String get videoEditorEffectPlasma => 'Plazma';
@@ -10250,6 +10300,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectHandheld => 'El Konsolu Ekranı';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Film Yanığı';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED Ekran';
+
+  @override
+  String get videoEditorEffectCctv => 'Güvenlik Kamerası';
+
+  @override
   String get videoEditorEffectRiso => 'Riso Baskı';
 
   @override
@@ -10290,6 +10349,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'Röntgen';
+
+  @override
+  String get videoEditorEffectHologram => 'Hologram';
 
   @override
   String get videoEditorEffectTealOrange => 'Turkuaz ve Turuncu';
@@ -10415,6 +10477,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Piksel boyutu';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Kanat Sayısı';
+
+  @override
   String get videoEditorEffectFadeIn => 'Belirme';
 
   @override
@@ -10464,6 +10529,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Piksel Kapanış';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Deklanşör Açılış';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Deklanşör Kapanış';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Doğal';
@@ -10816,6 +10887,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Biçim';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Saat';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Açık ton';

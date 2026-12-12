@@ -109,6 +109,15 @@ void main() {
     });
   });
 
+  group('dateStampGlyphCharacters', () {
+    test('keeps the glyphs the camcorder draws where they were, and adds the '
+        "security cam's after them", () {
+      expect(dateStampGlyphCharacters, startsWith('0123456789./-REC'));
+      expect(dateStampGlyphCharacters.substring(16), 'AM:');
+      expect(dateStampGlyphCount, 19);
+    });
+  });
+
   group('dateStampDayOf', () {
     test('stores a date as yyyymmdd, and reads it back at midnight', () {
       final day = dateStampDayOf(DateTime(1998, 12, 24, 18, 30));
@@ -122,6 +131,33 @@ void main() {
       expect(dateStampDateOf(maxDateStampDay), DateTime(2099, 12, 31));
       expect(dateStampDateOf(minDateStampDay - 1), isNull);
       expect(dateStampDateOf(21000101), isNull);
+    });
+  });
+
+  group('dateStampSecondOf', () {
+    test('stores a time of day as whole seconds since midnight', () {
+      expect(dateStampSecondOf(DateTime(2026, 3, 5)), 0);
+      expect(dateStampSecondOf(DateTime(2026, 3, 5, 14, 23, 5, 900)), 51785);
+      expect(dateStampSecondOf(DateTime(2026, 3, 5, 23, 59, 59)), 86399);
+    });
+  });
+
+  group('dateStampTimeGlyphs', () {
+    test('writes the time of day as hh:mm:ss in glyphs of the atlas', () {
+      final glyphs = dateStampTimeGlyphs(51785);
+
+      expect(
+        glyphs.map((glyph) => dateStampGlyphCharacters[glyph]).join(),
+        '14:23:05',
+      );
+    });
+
+    test('carries a time past the end of the day on into the next', () {
+      expect(dateStampTimeGlyphs(86400 + 61), dateStampTimeGlyphs(61));
+      expect(
+        dateStampTimeGlyphs(61).map((g) => dateStampGlyphCharacters[g]).join(),
+        '00:01:01',
+      );
     });
   });
 }

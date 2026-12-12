@@ -197,8 +197,11 @@ sources without waiting for DNS.
 
 ### Server-selected Bunny playback
 
-`bunnyPlayback` is an internal flag, off by default. Enable it per device in
-Developer Mode, or use `--dart-define=FF_BUNNY_PLAYBACK=true` in a test build.
+`bunnyPlayback` is an internal flag, enabled by default (override with
+`--dart-define=FF_BUNNY_PLAYBACK=false` or per device in Developer Mode).
+
+Server-side `bunny_playback_rollout_percent` (`0`–`100`) controls which new lookups can return Bunny sources. At `0`, new server responses contain no Bunny paths. The lookup cache can reuse a prior result for 30 seconds, and existing players can continue using their current source.
+
 Android and iOS feeds query the canonical media service for each public parent;
 the server controls readiness, market and cohort selection. This includes exact
 original, 720p/480p MP4 and HLS master paths, without changing rendition order.
@@ -207,7 +210,10 @@ and 480p paths through `BUNNY_PLAYBACK_PATHS` for isolated fixtures. B2 canary
 selection takes precedence. Authenticated retries remain canonical.
 
 Selection requests have a one-second deadline, at most eight concurrent parents,
-256 cached parents and 30-second expiry. Transport/configuration failures keep
+256 cached parents, 30-second expiry, and a 30-second pause after three
+consecutive transport/5xx failures. Neither the pause nor the concurrency bound
+skips the lookup for a video that would play from disk cache, so a denial still
+blocks cached bytes. Transport/configuration failures keep
 canonical playback. A policy denial remains terminal, including when event-key
 video bytes are cached. Bunny network/timeout/503 failures can use the matching
 canonical source; 401/403/404 and unknown failures stop. HLS children carry no viewer credentials. Android bypasses its app-owned
@@ -215,12 +221,9 @@ disk cache for every Bunny request. iOS HLS uses a direct AVURLAsset rather than
 the progressive download cache; native streaming-cache behavior still needs
 device validation.
 
-Turning the flag off rebuilds live and queued sources and ignores late selection
-responses. Disk prefetch is suspended while server selection is active. Uploads
-continue through the canonical upload flow, and signed post URLs remain canonical;
-a newly published video can select Bunny after server enrollment is verified.
-Deploy the selection endpoint and verified publisher before testing this flag.
-There is no visual change outside the developer flag entry.
+With the client flag on, eligible videos still perform selection before opening cached bytes, even at `0` rollout. The server checks the video's policy only inside the rollout percentage and country list. Outside them it returns an empty list, and cached videos open as they do with the flag off. Disk prefetch skips those videos. Turning the client flag off restores their normal cache and prefetch paths, rebuilds live and queued sources, and ignores late selection responses.
+
+Uploads continue through the canonical upload flow, and signed post URLs remain canonical. A newly published video can select Bunny after server enrollment is verified.
 
 ## Song catalog
 

@@ -7,6 +7,9 @@ import 'package:openvine/services/effective_content_labels.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+export 'package:openvine/services/effective_content_labels.dart'
+    show ContentFilterHideReason;
+
 /// Creates a [VideoContentFilter] that filters NSFW content based on
 /// per-category preferences from [contentFilterService].
 ///
@@ -23,19 +26,14 @@ VideoContentFilter createNsfwFilter(
   ModerationLabelService? moderationLabelService,
   String? Function()? viewerPubkey,
 }) {
-  return (VideoEvent video) {
-    final sources = resolveEffectiveContentLabelSources(
-      video,
-      moderationLabelService: moderationLabelService,
-    );
-    final decision = resolveEffectiveContentFilterDecision(
-      sources: sources,
-      moderationLabels: video.moderationLabels,
-      contentFilterService: contentFilterService,
-      isOwner: contentOwnerMatches(video.pubkey, viewerPubkey?.call()),
-    );
-    return decision.preference == ContentFilterPreference.hide;
-  };
+  return (VideoEvent video) =>
+      _decide(
+        video,
+        contentFilterService,
+        moderationLabelService,
+        viewerPubkey,
+      ).preference ==
+      ContentFilterPreference.hide;
 }
 
 /// Creates a [VideoWarningLabelsResolver] that returns matched labels whose
@@ -45,18 +43,12 @@ VideoWarningLabelsResolver createNsfwWarnLabels(
   ModerationLabelService? moderationLabelService,
   String? Function()? viewerPubkey,
 }) {
-  return (VideoEvent video) {
-    final sources = resolveEffectiveContentLabelSources(
-      video,
-      moderationLabelService: moderationLabelService,
-    );
-    return resolveEffectiveContentFilterDecision(
-      sources: sources,
-      moderationLabels: video.moderationLabels,
-      contentFilterService: contentFilterService,
-      isOwner: contentOwnerMatches(video.pubkey, viewerPubkey?.call()),
-    ).warnLabels;
-  };
+  return (VideoEvent video) => _decide(
+    video,
+    contentFilterService,
+    moderationLabelService,
+    viewerPubkey,
+  ).warnLabels;
 }
 
 /// Creates a [VideoWarningLabelsResolver] for a list that leaves nothing out,
@@ -69,15 +61,11 @@ VideoWarningLabelsResolver createNsfwReviewLabels(
   String? Function()? viewerPubkey,
 }) {
   return (VideoEvent video) {
-    final sources = resolveEffectiveContentLabelSources(
+    final decision = _decide(
       video,
-      moderationLabelService: moderationLabelService,
-    );
-    final decision = resolveEffectiveContentFilterDecision(
-      sources: sources,
-      moderationLabels: video.moderationLabels,
-      contentFilterService: contentFilterService,
-      isOwner: contentOwnerMatches(video.pubkey, viewerPubkey?.call()),
+      contentFilterService,
+      moderationLabelService,
+      viewerPubkey,
     );
     if (decision.preference != ContentFilterPreference.hide) {
       return decision.warnLabels;
@@ -89,3 +77,54 @@ VideoWarningLabelsResolver createNsfwReviewLabels(
     }.toList();
   };
 }
+
+EffectiveContentFilterDecision _decide(
+  VideoEvent video,
+  ContentFilterService contentFilterService,
+  ModerationLabelService? moderationLabelService,
+  String? Function()? viewerPubkey,
+) => resolveEffectiveContentFilterDecision(
+  sources: resolveEffectiveContentLabelSources(
+    video,
+    moderationLabelService: moderationLabelService,
+  ),
+  moderationLabels: video.moderationLabels,
+  contentFilterService: contentFilterService,
+  isOwner: contentOwnerMatches(video.pubkey, viewerPubkey?.call()),
+);
+
+/// Creates a resolver for the whole content-preference decision on one video,
+/// for a surface that explains why it is hidden.
+EffectiveContentFilterDecision Function(VideoEvent video)
+createContentFilterDecision(
+  ContentFilterService contentFilterService, {
+  ModerationLabelService? moderationLabelService,
+  String? Function()? viewerPubkey,
+}) =>
+    (video) => _decide(
+      video,
+      contentFilterService,
+      moderationLabelService,
+      viewerPubkey,
+    );
+
+/// Creates a function that applies the viewer's content preferences to one
+/// video, as the feeds do: null when they hide it, otherwise the video
+/// carrying the labels its warning overlay names.
+///
+/// For surfaces that load videos outside [VideosRepository] and
+/// `VideoEventService.filterVideoList`.
+VideoEvent? Function(VideoEvent video) createContentPreferenceApplier(
+  ContentFilterService contentFilterService, {
+  ModerationLabelService? moderationLabelService,
+  String? Function()? viewerPubkey,
+}) =>
+    (video) => applyContentFilterDecision(
+      video,
+      _decide(
+        video,
+        contentFilterService,
+        moderationLabelService,
+        viewerPubkey,
+      ),
+    );

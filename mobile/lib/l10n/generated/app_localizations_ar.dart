@@ -2348,6 +2348,39 @@ class AppLocalizationsAr extends AppLocalizations {
   String get seriesShelfEmpty => 'لا توجد سلاسل بعد';
 
   @override
+  String get exploreTabSeries => 'السلاسل';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'لا توجد سلاسل بعد';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'عندما يبدأ صنّاع المحتوى بنشر الحلقات، ستظهر سلاسلهم هنا.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'تعذّر تحميل السلاسل';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
+
+  @override
+  String get seriesDiscoveryRetry => 'حاول مجددًا';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'جارٍ تحميل السلاسل';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'الحلقة $episode، التالية';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
 
@@ -4509,6 +4542,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get shareSheetShareVia => 'مشاركة عبر';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'JSON الحدث';
 
   @override
@@ -4646,6 +4682,12 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'جاري حفظ الفيديو في ألبوم الكاميرا...';
+
+  @override
+  String get instagramStoryShareOpening => 'جاري فتح Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'تعذّرت المشاركة على Instagram';
 
   @override
   String get shareMenuBookmarks => 'الإشارات المرجعية';
@@ -10286,6 +10328,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectButterflies => 'فراشات';
 
   @override
+  String get videoEditorEffectFlames => 'لهب';
+
+  @override
+  String get videoEditorEffectShootingStars => 'شهب';
+
+  @override
   String get videoEditorEffectTiltShift => 'منظر مصغّر';
 
   @override
@@ -10305,6 +10353,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'مضخم الجهير';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'نبض القلب';
 
   @override
   String get videoEditorEffectPlasma => 'بلازما';
@@ -10352,6 +10403,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectHandheld => 'شاشة جهاز ألعاب محمول';
 
   @override
+  String get videoEditorEffectFilmBurn => 'احتراق الفيلم';
+
+  @override
+  String get videoEditorEffectLedWall => 'شاشة LED عملاقة';
+
+  @override
+  String get videoEditorEffectCctv => 'كاميرا مراقبة';
+
+  @override
   String get videoEditorEffectRiso => 'طباعة ريسو';
 
   @override
@@ -10392,6 +10452,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'أشعة سينية';
+
+  @override
+  String get videoEditorEffectHologram => 'هولوغرام';
 
   @override
   String get videoEditorEffectTealOrange => 'تيل وبرتقالي';
@@ -10519,6 +10582,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'حجم البكسل';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'عدد الشفرات';
+
+  @override
   String get videoEditorEffectFadeIn => 'ظهور تدريجي';
 
   @override
@@ -10568,6 +10634,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'خروج بالبكسلة';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'فتح الغالق';
+
+  @override
+  String get videoEditorEffectShutterClose => 'إغلاق الغالق';
 
   @override
   String get videoEditorFilterCategoryNatural => 'طبيعي';
@@ -10922,6 +10994,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'التنسيق';
+
+  @override
+  String get videoEditorEffectSettingTime => 'الوقت';
 
   @override
   String get videoEditorEffectSettingLightShade => 'الدرجة الفاتحة';
@@ -17777,7 +17852,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get inboxRenameGroupFailed =>
-      'تعذّرت إعادة تسمية المجموعة. حاول مرة أخرى.';
+      'تعذّرت إعادة تسمية المجموعة. يُرجى المحاولة مرة أخرى.';
 
   @override
   String inboxGroupRenamedByYou(String name) {
@@ -17786,7 +17861,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String inboxGroupRenamedBy(String sender, String name) {
-    return 'غيّر $sender اسم المجموعة إلى «$name»';
+    return '$sender: تغيير اسم المجموعة إلى «$name»';
   }
 
   @override

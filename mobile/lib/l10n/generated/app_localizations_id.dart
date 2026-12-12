@@ -2275,6 +2275,38 @@ class AppLocalizationsId extends AppLocalizations {
   String get seriesShelfEmpty => 'Belum ada seri';
 
   @override
+  String get exploreTabSeries => 'Seri';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Belum ada seri';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Saat kreator mulai mengunggah episode, serinya muncul di sini.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Seri gagal dimuat';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Periksa koneksimu dan coba lagi.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Coba lagi';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Memuat seri';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Episode $episode, berikutnya';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Seri kamu gagal dibuat. Periksa koneksimu dan coba lagi.';
 
@@ -4428,6 +4460,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get shareSheetShareVia => 'Bagikan via';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'Event JSON';
 
   @override
@@ -4567,6 +4602,12 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Menyimpan video ber-watermark ke camera roll-mu...';
+
+  @override
+  String get instagramStoryShareOpening => 'Membuka Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Gagal membagikan ke Instagram';
 
   @override
   String get shareMenuBookmarks => 'Bookmark';
@@ -10174,6 +10215,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Kupu-kupu';
 
   @override
+  String get videoEditorEffectFlames => 'Nyala api';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Bintang jatuh';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
 
   @override
@@ -10193,6 +10240,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'Subwoofer';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Detak Jantung';
 
   @override
   String get videoEditorEffectPlasma => 'Plasma';
@@ -10240,6 +10290,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Layar Konsol Genggam';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Film Terbakar';
+
+  @override
+  String get videoEditorEffectLedWall => 'Layar LED';
+
+  @override
+  String get videoEditorEffectCctv => 'Kamera CCTV';
+
+  @override
   String get videoEditorEffectRiso => 'Cetak Riso';
 
   @override
@@ -10280,6 +10339,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'Sinar-X';
+
+  @override
+  String get videoEditorEffectHologram => 'Hologram';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Oranye';
@@ -10406,6 +10468,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Ukuran piksel';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Jumlah Bilah Rana';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -10455,6 +10520,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Pikselasi Keluar';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Rana Terbuka';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Rana Tertutup';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Alami';
@@ -10807,6 +10878,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Waktu';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Warna terang';

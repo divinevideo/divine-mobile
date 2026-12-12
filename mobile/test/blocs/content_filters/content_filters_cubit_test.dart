@@ -107,6 +107,29 @@ void main() {
       },
     );
 
+    test(
+      'unlocks and locks rows when verification changes while open',
+      () async {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+        expect(cubit.state.isLabelLocked(ContentLabel.gambling), isTrue);
+        final filtersChanged =
+            verify(() => filterService.addListener(captureAny()))
+                    .captured
+                    .single
+                as void Function();
+
+        when(() => ageService.isAdultContentVerified).thenReturn(true);
+        filtersChanged();
+        expect(cubit.state.isLabelLocked(ContentLabel.gambling), isFalse);
+
+        when(() => ageService.isAdultContentVerified).thenReturn(false);
+        filtersChanged();
+        expect(cubit.state.isLabelLocked(ContentLabel.gambling), isTrue);
+      },
+    );
+
     blocTest<ContentFiltersCubit, ContentFiltersState>(
       'setPreference persists then emits the re-read stored value',
       seed: () => ContentFiltersState(

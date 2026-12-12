@@ -2387,6 +2387,38 @@ class AppLocalizationsFr extends AppLocalizations {
   String get seriesShelfEmpty => 'Pas encore de séries';
 
   @override
+  String get exploreTabSeries => 'Séries';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Pas encore de séries';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Quand les créateurs commenceront à publier des épisodes, leurs séries apparaîtront ici.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Impossible de charger les séries';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Vérifie ta connexion et réessaie.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Réessayer';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Chargement des séries';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Épisode $episode, à suivre';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status : $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Impossible de créer ta série. Vérifie ta connexion et réessaie.';
 
@@ -4578,6 +4610,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shareSheetShareVia => 'Partager via';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'JSON de l\'événement';
 
   @override
@@ -4719,6 +4754,12 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Enregistrement de la vidéo avec filigrane dans ta pellicule...';
+
+  @override
+  String get instagramStoryShareOpening => 'Ouverture d\'Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Partage sur Instagram échoué';
 
   @override
   String get shareMenuBookmarks => 'Favoris';
@@ -10423,6 +10464,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Papillons';
 
   @override
+  String get videoEditorEffectFlames => 'Flammes';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Étoiles filantes';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override
@@ -10442,6 +10489,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'Caisson de basses';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Battement de cœur';
 
   @override
   String get videoEditorEffectPlasma => 'Plasma';
@@ -10489,6 +10539,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Écran de console portable';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Pellicule brûlée';
+
+  @override
+  String get videoEditorEffectLedWall => 'Mur LED';
+
+  @override
+  String get videoEditorEffectCctv => 'Caméra de surveillance';
+
+  @override
   String get videoEditorEffectRiso => 'Risographie';
 
   @override
@@ -10529,6 +10588,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'Rayons X';
+
+  @override
+  String get videoEditorEffectHologram => 'Hologramme';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
@@ -10656,6 +10718,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Taille des pixels';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Nombre de lamelles';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fondu d\'ouverture';
 
   @override
@@ -10705,6 +10770,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Pixelisation de fermeture';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Ouverture du diaphragme';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Fermeture du diaphragme';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturel';
@@ -11060,6 +11131,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Heure';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Teinte claire';

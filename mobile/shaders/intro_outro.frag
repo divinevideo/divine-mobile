@@ -3,7 +3,7 @@
 //
 // The renderers draw the effects natively, with `IntroOutroVideoEffect` on
 // Android, iOS and macOS. This is the same shader: the picture is covered by
-// `uAmount` in one of nine looks, whose structure `uShape` sets. 0 fades it to
+// `uAmount` in one of ten looks, whose structure `uShape` sets. 0 fades it to
 // a colour from black to white, 1 closes a shape on it (a circle, a heart, a
 // star, a triangle, a diamond or a hexagon, `uIris`) with an edge from hard to
 // soft, 2 closes black bars over it in one to eight bands, 3 draws red stage
@@ -11,9 +11,10 @@
 // slightly to heavily, 5 switches it off like an old TV, squashing it into a
 // glowing line and then a dot, with a thin to wide glow, 6 is a film leader
 // counting down 3, 2, 1 (an intro only), clean to worn, 7 breaks it into
-// black blocks, square to thin slices, and 8 pixelates it into blocks, fine to
-// coarse. The native effect works out the amount from the time since the
-// effect started; the tile animates it.
+// black blocks, square to thin slices, 8 pixelates it into blocks, fine to
+// coarse, and 9 spins a camera shutter shut on it, with five to twelve blades.
+// The native effect works out the amount from the time since the effect
+// started; the tile animates it.
 //
 // Distances are in pixels with y up, from the bottom left, as natively;
 // Flutter counts y down, so it is flipped on the way in. `s` is the shorter
@@ -45,6 +46,18 @@
 // place of its 33.33. The heart, the star, the triangle and the hexagon are
 // Inigo Quilez's `sdHeart`, `sdStar5`, `sdEquilateralTriangle` and
 // `sdHexagon`, and the digits are strokes with round ends.
+//
+// The shutter's blades are dark plates with straight edges, each square to a
+// direction `turn` plus a whole number of `wedge`s, `a` from the middle; the
+// opening between them is the polygon they leave, which turns as it shrinks.
+// Each blade lies on the one before it, so where a pixel lies under several,
+// the top one is the last of them going round, `top`, the one whose edge's
+// direction lies `acos(a / r)` ahead of the pixel's or less. Its edge runs on
+// from the corner of the opening across the blade below, as a real iris's
+// does. The pixel is drawn from the blades either side of the top one, laid
+// over the picture in order, so every edge is smooth; each blade darkens near
+// the edge of the one above it and catches the light, from the top left, along
+// its own edge, and the picture darkens near the edge of the opening, `near`.
 
 #include <flutter/runtime_effect.glsl>
 
@@ -58,7 +71,7 @@ uniform float uAmount;
 uniform float uShape;
 
 // The look: 0 fade, 1 circle, 2 cinema bars, 3 curtain, 4 focus, 5 TV,
-// 6 countdown, 7 glitch, 8 pixelate.
+// 6 countdown, 7 glitch, 8 pixelate, 9 shutter.
 uniform float uStyle;
 
 // How far the bottom of a moving curtain trails behind its top, 0 at rest:
@@ -203,6 +216,21 @@ float digit(vec2 p, float n) {
   return d - 0.075;
 }
 
+// A shutter blade laid over `under` at `d` from the middle: a dark plate whose
+// straight edge lies `a` from the middle, square to `n`, under the blade whose
+// edge is square to `above`. `dim` darkens it towards the frame's edge.
+vec3 shutterBlade(vec3 under, vec2 d, float a, vec2 n, vec2 above, float s, float dim) {
+  float depth = dot(d, n) - a;
+  float gap = max(a - dot(d, above), 0.0);
+  float lit = dot(n, vec2(-0.6, 0.8));
+  float glint = 0.5 - 0.5 * lit;
+  float tone = (0.085 + 0.055 * lit) * dim;
+  float edge = clamp(max(1.0, 0.004 * s) + 0.5 - depth, 0.0, 1.0) + 0.3 * exp(-max(depth, 0.0) / (0.012 * s));
+  vec3 plate = mix(tone * vec3(0.92, 0.95, 1.0), vec3(0.86, 0.88, 0.92), min(edge * (0.15 + 0.85 * glint * glint), 1.0));
+  plate *= 1.0 - 0.6 * exp(-gap / (0.03 * s));
+  return mix(under, plate, clamp(depth + 0.5, 0.0, 1.0));
+}
+
 void main() {
   vec2 fragCoord = FlutterFragCoord().xy;
   vec2 p = vec2(fragCoord.x, uSize.y - fragCoord.y);
@@ -330,7 +358,7 @@ void main() {
     vec2 q = p + vec2(shift, 0.0);
     float split = 0.02 * s * hit * (h.z + 0.25);
     color = vec3(tap(q + vec2(split, 0.0)).r, tap(q).g, tap(q - vec2(split, 0.0)).b) * step(k, order);
-  } else {
+  } else if (uStyle < 8.5) {
     float coarse = floor(10.0 * k + 0.5) / 10.0;
     float size = pow(s / (40.0 - 36.0 * uShape), coarse);
     if (size < 1.5) {
@@ -345,6 +373,25 @@ void main() {
       }
       color = sum / 16.0;
     }
+  } else {
+    float wedge = 6.2831853 / (5.0 + floor(7.0 * uShape + 0.5));
+    float rim = 0.05 * s;
+    float a = (length(c) + rim + 3.0) * (1.0 - k) - 2.0;
+    float turn = 0.5 - 1.6 * k;
+    vec2 d = p - c;
+    float r = max(length(d), 0.001);
+    float top = floor((atan(d.y, d.x + 0.0001) + acos(clamp(a / r, -1.0, 1.0)) - turn) / wedge);
+    float phi = turn + (top - 1.0) * wedge;
+    vec2 n0 = vec2(cos(phi), sin(phi));
+    vec2 n1 = vec2(cos(phi + wedge), sin(phi + wedge));
+    vec2 n2 = vec2(cos(phi + 2.0 * wedge), sin(phi + 2.0 * wedge));
+    vec2 n3 = vec2(cos(phi + 3.0 * wedge), sin(phi + 3.0 * wedge));
+    float near = 1.0 - clamp((a - max(max(dot(d, n0), dot(d, n1)), dot(d, n2))) / rim, 0.0, 1.0);
+    float dim = 1.1 - 0.45 * min(r / length(c), 1.0);
+    color = tap(p) * (1.0 - 0.45 * near * near);
+    color = shutterBlade(color, d, a, n0, n1, s, dim);
+    color = shutterBlade(color, d, a, n1, n2, s, dim);
+    color = shutterBlade(color, d, a, n2, n3, s, dim);
   }
   fragColor = vec4(color, 1.0);
 }

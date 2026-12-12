@@ -13,6 +13,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/notifications/providers/notification_repository_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/screens/notification_settings_screen.dart';
@@ -183,6 +184,7 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(sharedPreferences),
             authServiceProvider.overrideWithValue(mockAuthService),
             notificationRepositoryProvider.overrideWithValue(null),
+            isProtectedMinorProvider.overrideWithValue(false),
             // The real store starts an `openBox('notifications')` this test
             // never pumps to completion, stranding it for the whole isolate.
             notificationPreferencesServiceProvider.overrideWithValue(
@@ -216,6 +218,7 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(sharedPreferences),
             authServiceProvider.overrideWithValue(mockAuthService),
             notificationRepositoryProvider.overrideWithValue(null),
+            isProtectedMinorProvider.overrideWithValue(false),
             // The real store starts an `openBox('notifications')` this test
             // never pumps to completion, stranding it for the whole isolate.
             notificationPreferencesServiceProvider.overrideWithValue(

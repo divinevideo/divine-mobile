@@ -1,7 +1,7 @@
 -- Experience Review Impact Report (BigQuery GA4 export)
 --
--- Measures app-version adoption, retention, Day-0 onboarding funnel,
--- auth-method conversion, feed/surface latency, and supporter checkout
+-- Measures app-version adoption, retention, Day-0 milestone reach, auth
+-- attempt outcomes, feed load latency, and supporter checkout and restore
 -- outcomes from `openvine-co.analytics_505815521.events_*`.
 --
 -- Usage:
@@ -9,8 +9,9 @@
 -- Or via helper script:
 --   bash scripts/analytics/run_experience_review_impact.sh
 
--- Allow the daily GA4 export its three-day late-arrival window.
-DECLARE end_date DATE DEFAULT DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 4 DAY);
+-- Leave the daily GA4 export its three-day late-arrival window, plus a day
+-- because the property's calendar runs behind UTC.
+DECLARE end_date DATE DEFAULT DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 5 DAY);
 DECLARE start_date DATE DEFAULT DATE_SUB(end_date, INTERVAL 27 DAY);
 
 -- BEGIN GA4 SOURCE
@@ -45,7 +46,8 @@ GROUP BY 2, 3
 HAVING active_users_14d >= 10 OR new_installs_14d >= 5
 ORDER BY 2, 6 DESC, 7 DESC;
 
--- 2. Weekly install cohorts: Day-0 sign-in rate and D1/D3/D7/D14 retention
+-- 2. Weekly install cohorts: Day-0 signed-in share (any identity, anonymous
+-- accounts included) and D1/D3/D7/D14 retention
 WITH cohort AS (
   SELECT
     user_pseudo_id,
@@ -187,6 +189,7 @@ SELECT
   platform,
   app_version,
   (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'feed_type') AS feed_type,
+  (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'load_reason') AS load_reason,
   COUNT(*) AS loads,
   APPROX_QUANTILES((SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'total_load_time_ms'), 100)[OFFSET(50)] AS p50_ms,
   APPROX_QUANTILES((SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'total_load_time_ms'), 100)[OFFSET(95)] AS p95_ms
@@ -197,9 +200,9 @@ WHERE d >= DATE_SUB(end_date, INTERVAL 9 DAY)
     'classic', 'forYou', 'classics', 'for_you', 'following',
     'new_vines', 'new_creators', 'popular', 'latest', 'profile'
   )
-GROUP BY 2, 3, 4, 5
+GROUP BY 2, 3, 4, 5, 6
 HAVING loads >= 50
-ORDER BY 5, 3, 2, 4;
+ORDER BY 5, 6, 3, 2, 4;
 
 -- 6. Supporter checkout funnel over the last 14 days
 SELECT
@@ -211,13 +214,15 @@ SELECT
   COUNTIF(event_name = 'supporter_subscribe_cancelled') AS cancelled,
   COUNTIF(event_name = 'supporter_subscribe_failed') AS failed,
   COUNTIF(event_name = 'supporter_restore_tapped') AS restore_tapped,
-  COUNTIF(event_name = 'supporter_restore_completed') AS restore_completed
+  COUNTIF(event_name = 'supporter_restore_completed') AS restore_completed,
+  COUNTIF(event_name = 'supporter_restore_failed') AS restore_failed
 FROM report_events
 WHERE d >= DATE_SUB(end_date, INTERVAL 13 DAY)
   AND event_name IN (
     'supporter_subscribe_tapped', 'supporter_subscribe_succeeded',
     'supporter_subscribe_cancelled', 'supporter_subscribe_failed',
-    'supporter_restore_tapped', 'supporter_restore_completed'
+    'supporter_restore_tapped', 'supporter_restore_completed',
+    'supporter_restore_failed'
   )
 GROUP BY 2, 3
 ORDER BY 2, 4 DESC;

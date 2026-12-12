@@ -1683,7 +1683,7 @@
   },
   "videoSeriesEpisodeBadge": "Ep {episode}",
   "@videoSeriesEpisodeBadge": {
-    "description": "On the thumbnail of a video in a series' grid: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.",
+    "description": "On the thumbnail of a video in a series' grid, and on an episode's cover in a series' row on Explore's Series tab: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.",
     "placeholders": {
       "episode": {
         "type": "String"
@@ -1705,7 +1705,7 @@
   },
   "seriesStripEpisodeWatched": "Episode {episode}, watched",
   "@seriesStripEpisodeWatched": {
-    "description": "Screen reader label of an episode in the strip under a series' player that the viewer has watched; episode is an already formatted number.",
+    "description": "Screen reader label of an episode the viewer has watched, in the strip under a series' player and in a series' row on Explore's Series tab; episode is an already formatted number.",
     "placeholders": {
       "episode": {
         "type": "String"
@@ -1723,7 +1723,7 @@
   },
   "seriesStripEpisodeNotWatched": "Episode {episode}, not watched yet",
   "@seriesStripEpisodeNotWatched": {
-    "description": "Screen reader label of an episode in the strip under a series' player that the viewer has not watched; episode is an already formatted number.",
+    "description": "Screen reader label of an episode the viewer has not watched, in the strip under a series' player and in a series' row on Explore's Series tab; episode is an already formatted number.",
     "placeholders": {
       "episode": {
         "type": "String"
@@ -1750,7 +1750,7 @@
   },
   "seriesSheetEpisodeCount": "{count, plural, =1{{formatted} episode} other{{formatted} episodes}}",
   "@seriesSheetEpisodeCount": {
-    "description": "How many episodes a series has: before its creator's name in the series' episodes sheet, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.",
+    "description": "How many episodes a series has: before its creator's name in the series' episodes sheet, after it in a series' row on Explore's Series tab, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -1846,6 +1846,55 @@
   "seriesShelfEmpty": "No series yet",
   "@seriesShelfEmpty": {
     "description": "Shown on the screen of every series a creator made when they have made none."
+  },
+  "exploreTabSeries": "Series",
+  "@exploreTabSeries": {
+    "description": "Explore tab listing video series from every creator: a series is a set of videos a creator posts as numbered episodes."
+  },
+  "seriesDiscoveryEmptyTitle": "No series yet",
+  "@seriesDiscoveryEmptyTitle": {
+    "description": "Heading on Explore's Series tab when no creator has made a series yet."
+  },
+  "seriesDiscoveryEmptyBody": "When creators start posting episodes, their series show up here.",
+  "@seriesDiscoveryEmptyBody": {
+    "description": "Under the heading on Explore's Series tab when no creator has made a series yet."
+  },
+  "seriesDiscoveryErrorTitle": "Couldn't load series",
+  "@seriesDiscoveryErrorTitle": {
+    "description": "Heading on Explore's Series tab when the series could not be loaded."
+  },
+  "seriesDiscoveryErrorBody": "Check your connection and try again.",
+  "@seriesDiscoveryErrorBody": {
+    "description": "Under the heading on Explore's Series tab when the series could not be loaded."
+  },
+  "seriesDiscoveryRetry": "Try again",
+  "@seriesDiscoveryRetry": {
+    "description": "Button on Explore's Series tab that tries again after its series, or the next page of them, could not be loaded."
+  },
+  "seriesDiscoveryLoadingLabel": "Loading series",
+  "@seriesDiscoveryLoadingLabel": {
+    "description": "Screen reader label of the placeholder rows shown while Explore's Series tab loads."
+  },
+  "seriesDiscoveryEpisodeUpNext": "Episode {episode}, up next",
+  "@seriesDiscoveryEpisodeUpNext": {
+    "description": "Screen reader label of the first episode the viewer has not watched yet, in a series' row on Explore's Series tab; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
+  "@seriesDiscoveryEpisodeWithTitle": {
+    "description": "Screen reader label of an episode in a series' row on Explore's Series tab: its number and whether it was watched, such as 'Episode 2, watched', then its title.",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
   },
   "videoSeriesNotCreated": "Couldn't create your series. Check your connection and try again.",
   "@videoSeriesNotCreated": {
@@ -3477,6 +3526,10 @@
   "shareSheetAddToList": "Add to List",
   "shareSheetCopy": "Copy",
   "shareSheetShareVia": "Share via",
+  "shareSheetInstagramStories": "Instagram Stories",
+  "@shareSheetInstagramStories": {
+    "description": "Share-sheet action that hands the video to Instagram's story composer. Instagram Stories is a product name; keep it as written."
+  },
   "shareSheetEventJson": "Event JSON",
   "shareSheetEventId": "Event ID",
   "shareSheetMoreActions": "More actions",
@@ -3540,6 +3593,14 @@
   "watermarkDownloadStageDownloadingDesc": "Fetching the video from the network...",
   "watermarkDownloadStageWatermarkingDesc": "Applying the Divine watermark...",
   "watermarkDownloadStageSavingDesc": "Saving the watermarked video to your camera roll...",
+  "instagramStoryShareOpening": "Opening Instagram",
+  "@instagramStoryShareOpening": {
+    "description": "Progress title while Divine hands a video to the Instagram app to post as a story. Follows the watermarkDownloadStage titles."
+  },
+  "instagramStoryShareFailed": "Couldn't share to Instagram",
+  "@instagramStoryShareFailed": {
+    "description": "Shown when a video could not be prepared for, or handed to, the Instagram app."
+  },
   "shareMenuBookmarks": "Bookmarks",
   "shareMenuFollowSetsAvailable": "{count, plural, =1{{count} follow set available} other{{count} follow sets available}}",
   "@shareMenuFollowSetsAvailable": {
@@ -8080,6 +8141,14 @@
   "@videoEditorEffectButterflies": {
     "description": "Name of a video effect: colourful butterflies flutter across the picture, flapping their wings."
   },
+  "videoEditorEffectFlames": "Flames",
+  "@videoEditorEffectFlames": {
+    "description": "Name of a video effect: flickering flames lick up from the bottom edge of the picture, with a warm glow above them and the odd spark, as from a fire burning just below the frame."
+  },
+  "videoEditorEffectShootingStars": "Shooting stars",
+  "@videoEditorEffectShootingStars": {
+    "description": "Name of a video effect: now and then a meteor streaks diagonally across the picture, a bright head trailing a fading tail, like a shooting star in the night sky."
+  },
   "videoEditorEffectTiltShift": "Tilt-Shift",
   "@videoEditorEffectTiltShift": {
     "description": "Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look."
@@ -8107,6 +8176,10 @@
   "videoEditorEffectSubwoofer": "Subwoofer",
   "@videoEditorEffectSubwoofer": {
     "description": "Name of a video effect for heavy music, named after a bass loudspeaker: on each hit the middle of the picture bulges out like a speaker cone and springs back."
+  },
+  "videoEditorEffectHeartbeat": "Heartbeat",
+  "@videoEditorEffectHeartbeat": {
+    "description": "Name of a video effect: the picture pumps in a double pulse, a strong beat and a weaker one, like a pounding heart in a tense moment, while a red vignette in the corners swells with each beat."
   },
   "videoEditorEffectPlasma": "Plasma",
   "@videoEditorEffectPlasma": {
@@ -8168,6 +8241,18 @@
   "@videoEditorEffectHandheld": {
     "description": "Name of a video effect: the picture is shown in four shades of green with large pixels, like the screen of an early handheld video game console. Avoid brand names."
   },
+  "videoEditorEffectFilmBurn": "Film Burn",
+  "@videoEditorEffectFilmBurn": {
+    "description": "Name of a video effect: glowing orange and white holes open in the picture and spread across it, like old film melting from the heat of a projector's lamp. Use the term your language uses for a burning or melting film strip."
+  },
+  "videoEditorEffectLedWall": "LED Wall",
+  "@videoEditorEffectLedWall": {
+    "description": "Name of a video effect: the picture is shown as round glowing lights on a dark grid, like a giant LED screen in a stadium or on a building."
+  },
+  "videoEditorEffectCctv": "Security Cam",
+  "@videoEditorEffectCctv": {
+    "description": "Name of a video effect: the picture looks like footage from a security or surveillance camera, grey and grainy, with a camera number and a running date and time over it. Use the everyday word your language uses for such cameras."
+  },
   "videoEditorEffectRiso": "Riso Print",
   "@videoEditorEffectRiso": {
     "description": "Name of a video effect: the picture looks printed on a risograph, in grainy pink and blue ink on paper, slightly out of register. Keep Riso or use your language's word for risograph printing."
@@ -8223,6 +8308,10 @@
   "videoEditorEffectXRay": "X-Ray",
   "@videoEditorEffectXRay": {
     "description": "Name of a video effect: the picture looks like an X-ray image, its dark and bright parts swapped into blue-white on black."
+  },
+  "videoEditorEffectHologram": "Hologram",
+  "@videoEditorEffectHologram": {
+    "description": "Name of a video effect: the picture looks like a sci-fi hologram, a translucent cyan-blue projection with scanlines, glowing outlines, a band rolling through and an occasional flicker."
   },
   "videoEditorEffectTealOrange": "Teal & Orange",
   "@videoEditorEffectTealOrange": {
@@ -8400,6 +8489,10 @@
   "@videoEditorEffectShapePixelateSize": {
     "description": "Screen reader label of the slider while a pixelate intro or outro is picked: it sets how large the pixels get."
   },
+  "videoEditorEffectShapeShutterBlades": "Number of blades",
+  "@videoEditorEffectShapeShutterBlades": {
+    "description": "Screen reader label of the slider while a shutter intro or outro is picked: it sets how many blades the camera shutter has, from five to twelve."
+  },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
     "description": "Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video."
@@ -8467,6 +8560,14 @@
   "videoEditorEffectPixelateOut": "Pixelate Out",
   "@videoEditorEffectPixelateOut": {
     "description": "Name of an outro effect in the video effects picker: the picture dissolves into coarse pixels at the end of the video."
+  },
+  "videoEditorEffectShutterOpen": "Shutter Open",
+  "@videoEditorEffectShutterOpen": {
+    "description": "Name of an intro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin open from the middle to reveal the picture at the start of the video."
+  },
+  "videoEditorEffectShutterClose": "Shutter Close",
+  "@videoEditorEffectShutterClose": {
+    "description": "Name of an outro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin shut over the picture at the end of the video."
   },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {
@@ -8590,7 +8691,7 @@
   },
   "videoEditorDropsShuffle": "Shuffle",
   "@videoEditorDropsShuffle": {
-    "description": "Button in the Drops effect settings that gives the drops a new random arrangement and new paths."
+    "description": "Button in the settings of the Drops and Film Burn video effects that gives the effect a new random arrangement: new places and paths for the drops, new spots for the film burn's holes to open at."
   },
   "videoEditorEffectsTimeReplaced": "One Time effect or Datamosh at a time. Two together would look different once exported, so we swapped out the other one here.",
   "@videoEditorEffectsTimeReplaced": {
@@ -8798,7 +8899,7 @@
   },
   "videoEditorEffectSettingDotSize": "Dot size",
   "@videoEditorEffectSettingDotSize": {
-    "description": "Slider label in a video effect's settings: how large the comic effect's printed dots are."
+    "description": "Slider label in a video effect's settings: how large the comic effect's printed dots, or the LED Wall effect's lights, are."
   },
   "videoEditorEffectSettingOutline": "Outline",
   "@videoEditorEffectSettingOutline": {
@@ -8930,15 +9031,19 @@
   },
   "videoEditorEffectSettingDateStamp": "Date stamp",
   "@videoEditorEffectSettingDateStamp": {
-    "description": "Switch label in the Camcorder video effect's settings: whether the date is printed in the bottom corner of the picture, as old camcorders recorded it into the video."
+    "description": "Switch label in the Camcorder and Security Cam video effects' settings: whether the date is printed on the picture, as old camcorders and security cameras recorded it into the video; the camcorder prints it in the bottom corner, the security cam in the top corner with a running clock."
   },
   "videoEditorEffectSettingDate": "Date",
   "@videoEditorEffectSettingDate": {
-    "description": "Label of a date wheel in the Camcorder video effect's settings: the day the date stamp shows."
+    "description": "Label of a date wheel in the Camcorder and Security Cam video effects' settings: the day the date stamp shows."
   },
   "videoEditorEffectSettingDateFormat": "Format",
   "@videoEditorEffectSettingDateFormat": {
-    "description": "Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026."
+    "description": "Label of a row of options in the Camcorder and Security Cam video effects' settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026."
+  },
+  "videoEditorEffectSettingTime": "Time",
+  "@videoEditorEffectSettingTime": {
+    "description": "Label of a time wheel in the Security Cam video effect's settings: the time of day the camera's clock shows when the effect starts, in hours and minutes."
   },
   "videoEditorEffectSettingLightShade": "Light shade",
   "@videoEditorEffectSettingLightShade": {

@@ -194,12 +194,15 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
   ///
   /// A group gets its own sheet because the one-to-one sheet acts on a single
   /// account, and a group has none: it used to act on whichever member sorted
-  /// first.
-  Future<void> _onGroupOptions() async {
+  /// first. Rename is offered only when [canRename].
+  Future<void> _onGroupOptions({required bool canRename}) async {
     if (_isOpeningOptions) return;
     _isOpeningOptions = true;
     try {
-      final result = await GroupOptionsSheet.show(context);
+      final result = await GroupOptionsSheet.show(
+        context,
+        canRename: canRename,
+      );
       if (!mounted || result == null) return;
       switch (result) {
         case GroupOptionsResult.members:
@@ -241,11 +244,16 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     }
   }
 
-  Future<void> _onOptions(String otherPubkey) async {
+  Future<void> _onOptions(
+    String otherPubkey, {
+    required bool canRenameGroup,
+  }) async {
     if (otherPubkey.isEmpty || _isOpeningOptions) return;
     // Self is already excluded from the route's counterparty list, so more
     // than one of them is a group, which has its own sheet.
-    if (widget.participantPubkeys.length > 1) return _onGroupOptions();
+    if (widget.participantPubkeys.length > 1) {
+      return _onGroupOptions(canRename: canRenameGroup);
+    }
     _isOpeningOptions = true;
     // In a note to yourself the counterparty is the viewer.
     final isNoteToSelf = isDmNoteToSelf(
@@ -823,7 +831,14 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                                   ).push<void>(context)
                                 : null,
                             onOptions: otherPubkey.isNotEmpty
-                                ? () => _onOptions(otherPubkey)
+                                ? () => _onOptions(
+                                    otherPubkey,
+                                    // A rename is a message to every member,
+                                    // so only a thread open to replies has it.
+                                    canRenameGroup:
+                                        threadWritability ==
+                                        DmThreadWritability.writable,
+                                  )
                                 : null,
                           ),
                           Expanded(

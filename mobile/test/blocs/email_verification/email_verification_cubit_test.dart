@@ -64,6 +64,7 @@ void main() {
       return EmailVerificationCubit(
         oauthClient: mockOAuth,
         authService: mockAuthService,
+        analyticsTracker: const AuthAnalyticsTracker.noop(),
       );
     }
 
@@ -516,6 +517,7 @@ void main() {
           final cubit2 = EmailVerificationCubit(
             oauthClient: zombieOAuth,
             authService: zombieAuthService,
+            analyticsTracker: const AuthAnalyticsTracker.noop(),
           );
           cubit2.startPolling(
             deviceCode: testDeviceCode,
@@ -582,6 +584,7 @@ void main() {
           final cubit2 = EmailVerificationCubit(
             oauthClient: newOAuth,
             authService: newAuthService,
+            analyticsTracker: const AuthAnalyticsTracker.noop(),
           );
           cubit2.startPolling(
             deviceCode: newDeviceCode,
@@ -938,6 +941,33 @@ void main() {
         ).thenAnswer((_) async {});
       }
 
+      List<(String, Map<String, Object>)> submitPinAndRecord(
+        FakeAsync fake, {
+        bool newlyRegistered = true,
+      }) {
+        final sink = _RecordingSink();
+        final cubit =
+            EmailVerificationCubit(
+              oauthClient: mockOAuth,
+              authService: mockAuthService,
+              analyticsTracker: AuthAnalyticsTracker(
+                analytics: sink,
+                collectionAllowed: () => true,
+              ),
+            )..startPolling(
+              deviceCode: testDeviceCode,
+              verifier: testVerifier,
+              email: testEmail,
+              newlyRegistered: newlyRegistered,
+            );
+
+        unawaited(cubit.submitPin(pin));
+        fake.elapse(const Duration(seconds: 30));
+        unawaited(cubit.close());
+        fake.flushMicrotasks();
+        return sink.events;
+      }
+
       test('records successful activation after a registration PIN', () {
         stubExchangeSuccess();
         var authenticated = false;
@@ -984,6 +1014,93 @@ void main() {
           });
           unawaited(cubit.close());
           fake.flushMicrotasks();
+        });
+      });
+
+      test('records a session that did not activate as a failure', () {
+        stubExchangeSuccess();
+
+        fakeAsync((fake) {
+          final (name, parameters) = submitPinAndRecord(fake).single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'failure',
+            'failure_reason': 'session_activation_failed',
+          });
+        });
+      });
+
+      test('records nothing when an existing account confirms its email', () {
+        stubExchangeSuccess();
+        // The default newlyRegistered: false is the email-upgrade sign-in.
+        when(
+          () => mockAuthService.signInWithDivineOAuth(any()),
+        ).thenAnswer((_) async {});
+
+        fakeAsync((fake) {
+          expect(submitPinAndRecord(fake, newlyRegistered: false), isEmpty);
+          verify(() => mockAuthService.signInWithDivineOAuth(any())).called(1);
+        });
+      });
+
+      test('records a refused cleanup with the shared cleanup reason', () {
+        stubExchangeSuccess();
+        when(
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
+        ).thenThrow(
+          const UserDataCleanupException('Could not clear account data'),
+        );
+
+        fakeAsync((fake) {
+          final (name, parameters) = submitPinAndRecord(fake).single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'failure',
+            'failure_reason': 'accountCleanupFailed',
+          });
+        });
+      });
+
+      test('records a rejected exchange with the shared OAuth reason', () {
+        stubExchangeSuccess();
+        when(
+          () => mockOAuth.exchangeCode(code: pinCode, verifier: testVerifier),
+        ).thenThrow(OAuthException('invalid_grant'));
+
+        fakeAsync((fake) {
+          final (name, parameters) = submitPinAndRecord(fake).single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'failure',
+            'failure_reason': 'oauth_exchange_failed',
+          });
+        });
+      });
+
+      test('records an exchange that keeps failing as a network failure', () {
+        stubExchangeSuccess();
+        when(
+          () => mockOAuth.exchangeCode(code: pinCode, verifier: testVerifier),
+        ).thenThrow(Exception('connection reset'));
+
+        fakeAsync((fake) {
+          final (name, parameters) = submitPinAndRecord(fake).single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'failure',
+            'failure_reason': 'networkExchange',
+          });
         });
       });
 

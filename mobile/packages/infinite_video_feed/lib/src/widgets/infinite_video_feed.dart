@@ -151,7 +151,12 @@ class InfiniteVideoFeed extends StatefulWidget {
   final Set<String> bunnyPlaybackPaths;
 
   /// Fetches the server-selected public playback inventory. Null disables it.
-  final Future<Set<String>> Function(VideoEvent video)? bunnyPlaybackSelector;
+  /// `opensCachedBytes` is true when the slot would otherwise play disk bytes.
+  final Future<Set<String>> Function(
+    VideoEvent video, {
+    bool opensCachedBytes,
+  })?
+  bunnyPlaybackSelector;
 
   /// Builder for the loading state shown while a video initializes.
   final LoadingBuilder? loadingBuilder;
@@ -1379,6 +1384,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   bool _hasViewerHeaders(int? index) =>
       _httpHeadersByIndex[index]?.isNotEmpty ?? false;
 
+  bool _canSelectBunny(VideoEvent video) =>
+      !widget.preferB2Original &&
+      bunnyProgressivePath(video.videoUrl) != null &&
+      unsignedCanonicalMediaPath(_resolveUrl(video)) != null;
+
   List<String> _playbackSources(VideoEvent video, {int? index}) =>
       resolvePlaybackSources(
         video,
@@ -1664,10 +1674,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       endIndex: prefetchEnd,
       videos: widget.videos,
       resolveUrls: (video) {
-        final sources = _playbackSources(video);
-        if (widget.bunnyPlaybackSelector != null && !widget.preferB2Original) {
+        // Keep speculative downloads away from server-selected media.
+        if (widget.bunnyPlaybackSelector != null && _canSelectBunny(video)) {
           return const [];
         }
+        final sources = _playbackSources(video);
         // Event-key disk bytes can mask the Bunny attempt or its policy denial.
         if (sources.any(isBunnyPlaybackSource)) return const [];
         return sources
@@ -1824,12 +1835,18 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     try {
       final selector = widget.bunnyPlaybackSelector;
-      if (selector != null &&
-          !widget.preferB2Original &&
+      final canSelect =
+          selector != null &&
           !_hasViewerHeaders(index) &&
-          bunnyProgressivePath(video.videoUrl) != null &&
-          unsignedCanonicalMediaPath(_resolveUrl(video)) != null) {
-        final paths = await selector(video);
+          _canSelectBunny(video);
+      final preselectedCachedFile = canSelect && !skipCache
+          ? widget.cache.getCachedFileSync(video.id)
+          : null;
+      if (canSelect) {
+        final paths = await selector(
+          video,
+          opensCachedBytes: preselectedCachedFile != null,
+        );
         if (!guardInitOwnership('Bunny selection')) return false;
         _selectedBunnyPaths[index] = paths;
       }
@@ -1840,6 +1857,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
               _hasViewerHeaders(index) ||
               _bypassesDiskCache(playbackSources)
           ? null
+          : canSelect
+          ? preselectedCachedFile
           : widget.cache.getCachedFileSync(video.id);
       final fromCache = cachedFile != null;
       _log(

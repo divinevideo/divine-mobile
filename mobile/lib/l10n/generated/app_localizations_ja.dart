@@ -2171,6 +2171,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesShelfEmpty => 'まだシリーズはありません';
 
   @override
+  String get exploreTabSeries => 'シリーズ';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'まだシリーズはありません';
+
+  @override
+  String get seriesDiscoveryEmptyBody => 'クリエイターがエピソードを投稿し始めると、ここにシリーズが表示されます。';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'シリーズを読み込めませんでした';
+
+  @override
+  String get seriesDiscoveryErrorBody => '接続を確認して、もう一度お試しください。';
+
+  @override
+  String get seriesDiscoveryRetry => 'もう一回';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'シリーズを読み込み中';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return '第$episode話、次に見る';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status：$title';
+  }
+
+  @override
   String get videoSeriesNotCreated => 'シリーズを作成できませんでした。接続を確認して、もう一度お試しください。';
 
   @override
@@ -4235,6 +4266,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shareSheetShareVia => '他のアプリで共有';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'イベント JSON';
 
   @override
@@ -4366,6 +4400,12 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'ウォーターマーク付き動画をカメラロールに保存してるよ...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagramを開いています';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagramへの共有がうまくいかなかった';
 
   @override
   String get shareMenuBookmarks => 'ブックマーク';
@@ -9782,6 +9822,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectButterflies => '蝶';
 
   @override
+  String get videoEditorEffectFlames => '炎';
+
+  @override
+  String get videoEditorEffectShootingStars => '流れ星';
+
+  @override
   String get videoEditorEffectTiltShift => 'ティルトシフト';
 
   @override
@@ -9801,6 +9847,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'サブウーファー';
+
+  @override
+  String get videoEditorEffectHeartbeat => '鼓動';
 
   @override
   String get videoEditorEffectPlasma => 'プラズマ';
@@ -9848,6 +9897,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectHandheld => '携帯ゲーム機の画面';
 
   @override
+  String get videoEditorEffectFilmBurn => 'フィルム焼け';
+
+  @override
+  String get videoEditorEffectLedWall => 'LEDビジョン';
+
+  @override
+  String get videoEditorEffectCctv => '防犯カメラ';
+
+  @override
   String get videoEditorEffectRiso => 'リソグラフ';
 
   @override
@@ -9888,6 +9946,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'X線';
+
+  @override
+  String get videoEditorEffectHologram => 'ホログラム';
 
   @override
   String get videoEditorEffectTealOrange => 'ティール＆オレンジ';
@@ -10012,6 +10073,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'ピクセルの大きさ';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => '羽根の数';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -10061,6 +10125,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'モザイクアウト';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'シャッターオープン';
+
+  @override
+  String get videoEditorEffectShutterClose => 'シャッタークローズ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';
@@ -10409,6 +10479,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => '表示形式';
+
+  @override
+  String get videoEditorEffectSettingTime => '時刻';
 
   @override
   String get videoEditorEffectSettingLightShade => '明るい色';

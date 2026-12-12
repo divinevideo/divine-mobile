@@ -2309,6 +2309,38 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seriesShelfEmpty => 'Chưa có loạt video nào';
 
   @override
+  String get exploreTabSeries => 'Loạt video';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Chưa có loạt video nào';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Khi nhà sáng tạo bắt đầu đăng tập, loạt video của họ sẽ hiện ở đây.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Không thể tải loạt video';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Hãy kiểm tra kết nối rồi thử lại.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Thử lại';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Đang tải loạt video';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Tập $episode, xem tiếp';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.';
 
@@ -4469,6 +4501,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get shareSheetShareVia => 'Chia sẻ qua';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'JSON sự kiện';
 
   @override
@@ -4607,6 +4642,12 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Đang lưu video đã gắn watermark vào thư viện ảnh của bạn...';
+
+  @override
+  String get instagramStoryShareOpening => 'Đang mở Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Không chia sẻ được lên Instagram';
 
   @override
   String get shareMenuBookmarks => 'Dấu trang';
@@ -10221,6 +10262,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Bướm';
 
   @override
+  String get videoEditorEffectFlames => 'Ngọn lửa';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Sao băng';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override
@@ -10240,6 +10287,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'Loa siêu trầm';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Nhịp tim';
 
   @override
   String get videoEditorEffectPlasma => 'Plasma';
@@ -10287,6 +10337,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Màn hình máy chơi game cầm tay';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Phim cháy';
+
+  @override
+  String get videoEditorEffectLedWall => 'Màn hình LED';
+
+  @override
+  String get videoEditorEffectCctv => 'Camera an ninh';
+
+  @override
   String get videoEditorEffectRiso => 'In Riso';
 
   @override
@@ -10327,6 +10386,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'X-quang';
+
+  @override
+  String get videoEditorEffectHologram => 'Ảnh toàn ký';
 
   @override
   String get videoEditorEffectTealOrange => 'Xanh ngọc & Cam';
@@ -10453,6 +10515,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Kích thước điểm ảnh';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Số lá khẩu';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -10502,6 +10567,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Pixel hóa kết thúc';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Mở màn trập';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Đóng màn trập';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';
@@ -10854,6 +10925,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Định dạng';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Giờ';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Tông sáng';

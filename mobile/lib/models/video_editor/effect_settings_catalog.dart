@@ -116,15 +116,24 @@ abstract final class EffectSettingKeys {
   /// Whether the camcorder shows its blinking REC.
   static const rec = 'rec';
 
-  /// Whether the camcorder shows its date stamp.
+  /// Whether the camcorder shows its date stamp, or the security cam its
+  /// timestamp.
   static const stamp = 'stamp';
 
-  /// The day the camcorder's date stamp shows, as `yyyymmdd`.
+  /// The day the camcorder's date stamp or the security cam's timestamp
+  /// shows, as `yyyymmdd`.
   static const date = 'date';
 
-  /// How the camcorder's date stamp writes its day, as the index of a
-  /// [DateStampLayout].
+  /// How the camcorder's date stamp or the security cam's timestamp writes
+  /// its day, as the index of a [DateStampLayout].
   static const dateFormat = 'dateFormat';
+
+  /// The time of day the security cam's clock starts at, in whole seconds
+  /// since midnight.
+  static const time = 'time';
+
+  /// How green the security cam's picture turns, 0 (grey) to 1.
+  static const tint = 'tint';
 
   /// How strongly the gaps between the handheld screen's pixels show, as a
   /// share of the default.
@@ -207,12 +216,17 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       balloonsVideoEffectId ||
       fireworksVideoEffectId ||
       fogVideoEffectId ||
-      butterfliesVideoEffectId => _particleSettings,
+      butterfliesVideoEffectId ||
+      flamesVideoEffectId ||
+      shootingStarsVideoEffectId => _particleSettings,
       emojiRainVideoEffectId => _emojiRainSettings,
       comicVideoEffectId => _comicSettings,
       eightBitVideoEffectId => _eightBitSettings,
       camcorderVideoEffectId => _camcorderSettings,
       handheldVideoEffectId => _handheldSettings,
+      filmBurnVideoEffectId => _filmBurnSettings,
+      ledWallVideoEffectId => _ledWallSettings,
+      cctvVideoEffectId => _cctvSettings,
       anaglyphVideoEffectId => _anaglyphSettings,
       risoVideoEffectId => _risoSettings,
       colorSplashVideoEffectId => _colorSplashSettings,
@@ -225,6 +239,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       thermalVideoEffectId => _thermalSettings,
       nightVisionVideoEffectId => _nightVisionSettings,
       xRayVideoEffectId => _xRaySettings,
+      hologramVideoEffectId => _hologramSettings,
       popArtVideoEffectId => _popArtSettings,
       paperCutVideoEffectId => _paperCutSettings,
       crossStitchVideoEffectId => _crossStitchSettings,
@@ -238,6 +253,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       pixelSortVideoEffectId => _pixelSortSettings,
       shockwaveVideoEffectId => _shockwaveSettings,
       subwooferVideoEffectId => _subwooferSettings,
+      heartbeatVideoEffectId => _heartbeatSettings,
       plasmaVideoEffectId => _plasmaSettings,
       energyWaveVideoEffectId => _energyWaveSettings,
       smokeBurstVideoEffectId => _smokeBurstSettings,
@@ -275,10 +291,11 @@ EffectSettingValues effectSettingValuesOf(
 }
 
 /// What each setting of a new effect of [type] starts at: its default,
-/// except that a date and how it is written start at [dateStamp]'s day and
-/// layout, the day the video was recorded in the creator's locale, when the
-/// editor knows them, and an emoji takes its picture from [emojiImages], the
-/// pictures the editor drew by emoji, once it has drawn it.
+/// except that a date, how it is written and a time of day start at
+/// [dateStamp]'s day, layout and time, when the video was recorded in the
+/// creator's locale, when the editor knows them, and an emoji takes its
+/// picture from [emojiImages], the pictures the editor drew by emoji, once it
+/// has drawn it.
 EffectSettingValues effectSettingStartsOf(
   EditorEffectType type, {
   DateStampDefaults? dateStamp,
@@ -291,6 +308,9 @@ EffectSettingValues effectSettingStartsOf(
       ),
       EffectDateFormatSetting() when dateStamp != null =>
         dateStamp.layout.index,
+      EffectTimeSetting() when dateStamp?.secondOfDay != null => setting.read(
+        dateStamp!.secondOfDay,
+      ),
       EffectEmojiSetting() => EffectEmojiSetting.valueOf(
         EffectEmojiSetting.defaultEmoji,
         image: emojiImages[EffectEmojiSetting.defaultEmoji],
@@ -500,6 +520,40 @@ const _subwooferSettings = <EffectSetting>[
   _centerY,
   _subwooferSize,
   _hitShake,
+];
+
+/// How long a heartbeat lasts and how long after one the next comes: 0.7 s,
+/// about 86 beats a minute, as its [EditorEffectType.hitTiming] says.
+const _heartbeatDuration = EffectSliderSetting(
+  key: HitTimingSettings.hitParam,
+  label: EffectSettingLabel.duration,
+  group: EffectSettingGroup.timing,
+  defaultValue: 0.7,
+  min: 0.2,
+  max: 3,
+  divisions: 28,
+  unit: EffectSliderUnit.seconds,
+);
+
+const _heartbeatInterval = EffectSliderSetting(
+  key: HitTimingSettings.intervalParam,
+  label: EffectSettingLabel.interval,
+  group: EffectSettingGroup.timing,
+  defaultValue: 0.7,
+  min: 0.4,
+  max: 4,
+  divisions: 36,
+  unit: EffectSliderUnit.seconds,
+  shownWhen: _whenRepeating,
+);
+
+/// How far the heartbeat pumps the picture in; the corner vignette has no
+/// separate setting.
+const _heartbeatSettings = <EffectSetting>[
+  _heartbeatDuration,
+  _hitRepeat,
+  _heartbeatInterval,
+  _hitPunch,
 ];
 
 /// The colour of a blast's glow, liquid or smoke: electric blue for the
@@ -1227,6 +1281,71 @@ const _handheldSettings = <EffectSetting>[
   ),
 ];
 
+/// Where the film burn's holes open: a new arrangement of its spots for each
+/// shuffle.
+const _filmBurnSettings = <EffectSetting>[
+  EffectShuffleSetting(
+    key: DropsEffectSettings.seedParam,
+    label: EffectSettingLabel.shuffle,
+    group: EffectSettingGroup.look,
+  ),
+];
+
+/// How large the LED wall's lights are, as a share of the default.
+const _ledWallSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.dotSize,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2.5,
+  ),
+];
+
+/// The security cam's timestamp, how green its picture turns and how much
+/// noise its sensor adds. A new one's timestamp shows the day and time the
+/// video was recorded, in the creator's locale (see [effectSettingStartsOf]).
+const _cctvSettings = <EffectSetting>[
+  EffectToggleSetting(
+    key: EffectSettingKeys.stamp,
+    label: EffectSettingLabel.dateStamp,
+    group: EffectSettingGroup.look,
+    defaultValue: true,
+  ),
+  EffectDateSetting(
+    key: EffectSettingKeys.date,
+    label: EffectSettingLabel.date,
+    group: EffectSettingGroup.look,
+    shownWhen: _whenStamp,
+  ),
+  EffectTimeSetting(
+    key: EffectSettingKeys.time,
+    label: EffectSettingLabel.time,
+    group: EffectSettingGroup.look,
+    shownWhen: _whenStamp,
+  ),
+  EffectDateFormatSetting(
+    key: EffectSettingKeys.dateFormat,
+    label: EffectSettingLabel.dateFormat,
+    group: EffectSettingGroup.look,
+    shownWhen: _whenStamp,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.tint,
+    label: EffectSettingLabel.tint,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.35,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.grain,
+    label: EffectSettingLabel.grain,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 3,
+  ),
+];
+
 /// How far an effect's copies part, from not at all to three times as far.
 const _offset = EffectSliderSetting(
   key: EffectSettingKeys.offset,
@@ -1417,6 +1536,41 @@ const _xRaySettings = <EffectSetting>[
     label: EffectSettingLabel.color,
     group: EffectSettingGroup.look,
     defaultColor: 0xFFC7E6FF,
+  ),
+];
+
+/// The hologram's beam colour, cyan-blue by default; how dark the gaps
+/// between its scanlines are and how far its colours part; and how strongly
+/// its band rolls through and it flickers. Each goes from none to twice the
+/// default, and even at twice the default it does not flash; see the native
+/// `HologramVideoEffect`.
+const _hologramSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF40D0FF,
+  ),
+  EffectSliderSetting(
+    key: VideoEffectParams.scanlines,
+    label: EffectSettingLabel.scanlines,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.fringe,
+    label: EffectSettingLabel.fringes,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: VideoEffectParams.flicker,
+    label: EffectSettingLabel.flicker,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
   ),
 ];
 

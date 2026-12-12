@@ -2399,6 +2399,39 @@ class AppLocalizationsRo extends AppLocalizations {
   String get seriesShelfEmpty => 'Încă nu există serii';
 
   @override
+  String get exploreTabSeries => 'Serii';
+
+  @override
+  String get seriesDiscoveryEmptyTitle => 'Încă nu există serii';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Când creatorii încep să posteze episoade, seriile lor apar aici.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Nu am putut încărca seriile';
+
+  @override
+  String get seriesDiscoveryErrorBody =>
+      'Verifică-ți conexiunea și încearcă din nou.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Încearcă din nou';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Se încarcă seriile';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Episodul $episode, urmează';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Nu ți-am putut crea seria. Verifică-ți conexiunea și încearcă din nou.';
 
@@ -4629,6 +4662,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get shareSheetShareVia => 'Partajează prin';
 
   @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
+
+  @override
   String get shareSheetEventJson => 'JSON eveniment';
 
   @override
@@ -4767,6 +4803,12 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Se salvează videoclipul cu filigran în galeria ta...';
+
+  @override
+  String get instagramStoryShareOpening => 'Se deschide Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Partajarea pe Instagram a eșuat';
 
   @override
   String get shareMenuBookmarks => 'Semne de carte';
@@ -10489,6 +10531,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Fluturi';
 
   @override
+  String get videoEditorEffectFlames => 'Flăcări';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Stele căzătoare';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override
@@ -10508,6 +10556,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'Subwoofer';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Bătăi de inimă';
 
   @override
   String get videoEditorEffectPlasma => 'Plasmă';
@@ -10555,6 +10606,15 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Ecran de consolă portabilă';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Peliculă arsă';
+
+  @override
+  String get videoEditorEffectLedWall => 'Perete LED';
+
+  @override
+  String get videoEditorEffectCctv => 'Cameră de supraveghere';
+
+  @override
   String get videoEditorEffectRiso => 'Risografie';
 
   @override
@@ -10595,6 +10655,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectXRay => 'Raze X';
+
+  @override
+  String get videoEditorEffectHologram => 'Hologramă';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
@@ -10722,6 +10785,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Mărimea pixelilor';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Numărul de lamele';
+
+  @override
   String get videoEditorEffectFadeIn => 'Apariție treptată';
 
   @override
@@ -10771,6 +10837,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelateOut => 'Pixelare la ieșire';
+
+  @override
+  String get videoEditorEffectShutterOpen => 'Deschiderea obturatorului';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Închiderea obturatorului';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -11124,6 +11196,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Ora';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Nuanță deschisă';

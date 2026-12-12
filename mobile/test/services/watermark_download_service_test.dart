@@ -1,6 +1,7 @@
 // ABOUTME: Tests for WatermarkDownloadService result types and stage enums
 // ABOUTME: Validates the sealed class hierarchy and download flow contracts
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show Size;
 
@@ -64,6 +65,38 @@ class _FakeProVideoEditor extends ProVideoEditor {
   Future<void> cancel(String taskId) async {}
 }
 
+/// Holds every render until it is released or cancelled, as a native render
+/// that takes a while does.
+class _HeldProVideoEditor extends _FakeProVideoEditor {
+  final _held = <String, Completer<void>>{};
+  final _starts = StreamController<String>();
+
+  /// The task id of each render, as it reaches the native side.
+  late final StreamIterator<String> starts = StreamIterator(_starts.stream);
+
+  void releaseAll() {
+    for (final render in _held.values) {
+      if (!render.isCompleted) render.complete();
+    }
+  }
+
+  @override
+  Future<String> renderVideoToFile(
+    String filePath,
+    VideoRenderData value, {
+    NativeLogLevel? nativeLogLevel,
+  }) async {
+    final render = _held[value.id] = Completer<void>();
+    _starts.add(value.id);
+    await render.future;
+    return super.renderVideoToFile(filePath, value);
+  }
+
+  @override
+  Future<void> cancel(String taskId) async =>
+      _held[taskId]?.completeError(const RenderCanceledException());
+}
+
 VideoEvent _createTestVideo() => VideoEvent(
   id: 'test-video-id-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
   pubkey:
@@ -83,6 +116,7 @@ VideoEvent _createTestVideo() => VideoEvent(
   required String tempPrefix,
   required _MockMediaCacheManager mockCache,
   required _MockGallerySaveService mockGallerySave,
+  _FakeProVideoEditor? fakeEditor,
 }) {
   final tempDir = Directory.systemTemp.createTempSync(tempPrefix);
   addTearDown(() {
@@ -99,7 +133,7 @@ VideoEvent _createTestVideo() => VideoEvent(
     PathProviderPlatform.instance = originalPathProvider;
   });
 
-  final editor = _FakeProVideoEditor();
+  final editor = fakeEditor ?? _FakeProVideoEditor();
   final originalEditor = ProVideoEditor.instance;
   ProVideoEditor.instance = editor;
   addTearDown(() {
@@ -373,6 +407,92 @@ void main() {
         // still treats as ordinary, so a lower cap would throw away frames a
         // genuine 60 fps source actually has.
         expect(editor.lastRenderTask!.maxFrameRate, 60);
+      });
+    });
+
+    group('renderWatermarkedCopy', () {
+      test('renders the watermarked copy without saving it to the '
+          'gallery', () async {
+        final videoFile = _arrangeWatermarkRender(
+          tempPrefix: 'watermark-copy-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        ).videoFile;
+
+        final stages = <WatermarkDownloadStage>[];
+        final result = await service.renderWatermarkedCopy(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: stages.add,
+        );
+
+        expect(result, isA<WatermarkDownloadSuccess>());
+        final outputPath = (result as WatermarkDownloadSuccess).filePath;
+        expect(outputPath, isNot(equals(videoFile.path)));
+        expect(File(outputPath).existsSync(), isTrue);
+        expect(stages, [
+          WatermarkDownloadStage.downloading,
+          WatermarkDownloadStage.watermarking,
+        ]);
+        verify(
+          () => mockC2pa.resignDerived(
+            outputPath: outputPath,
+            sourcePath: videoFile.path,
+            action: C2paEditActions.edited,
+          ),
+        ).called(1);
+        verifyNever(() => mockGallerySave.saveVideoToGallery(any()));
+      });
+
+      test('fails when the video cannot be downloaded', () async {
+        when(() => mockCache.getCachedFileSync(any())).thenReturn(null);
+        when(
+          () => mockCache.cacheFile(any(), key: any(named: 'key')),
+        ).thenAnswer((_) async => null);
+
+        final stages = <WatermarkDownloadStage>[];
+        final result = await service.renderWatermarkedCopy(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: stages.add,
+        );
+
+        expect(result, isA<WatermarkDownloadFailure>());
+        expect(stages, [WatermarkDownloadStage.downloading]);
+        verifyNever(() => mockGallerySave.saveVideoToGallery(any()));
+      });
+
+      test('leaves a Save Video that is still rendering the same video '
+          'alone', () async {
+        final editor = _HeldProVideoEditor();
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-concurrent-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+          fakeEditor: editor,
+        );
+        final video = _createTestVideo();
+
+        // Dismissing the Save Video sheet leaves its render running, so the
+        // same video can be shared before the save is done.
+        final save = service.downloadWithWatermark(
+          video: video,
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+        await editor.starts.moveNext();
+
+        final copy = service.renderWatermarkedCopy(
+          video: video,
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+        await editor.starts.moveNext();
+        editor.releaseAll();
+
+        expect(await save, isA<WatermarkDownloadSuccess>());
+        expect(await copy, isA<WatermarkDownloadSuccess>());
+        verify(() => mockGallerySave.saveVideoToGallery(any())).called(1);
       });
     });
 
