@@ -594,7 +594,9 @@ final class DivineCameraSlowMotionTests: XCTestCase {
     let url = FileManager.default.temporaryDirectory
       .appendingPathComponent("slowmo-\(UUID().uuidString).mp4")
     defer { try? FileManager.default.removeItem(at: url) }
-    try writeClip(to: url, frames: 24, frameRate: 240)
+    try XCTUnwrap(
+      Data(base64Encoded: Self.takeBase64, options: .ignoreUnknownCharacters)
+    ).write(to: url)
 
     XCTAssertNil(SlowMotion.retime(fileAt: url, slowdown: 8))
 
@@ -617,55 +619,59 @@ final class DivineCameraSlowMotionTests: XCTestCase {
     XCTAssertEqual(try Data(contentsOf: url), Data("not a movie".utf8))
   }
 
-  /// Writes `frames` gray frames, `1 / frameRate` apart, as an H.264 file
-  /// the way the camera writes a slow-motion take.
-  private func writeClip(to url: URL, frames: Int, frameRate: Int32) throws {
-    let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-    let input = AVAssetWriterInput(
-      mediaType: .video,
-      outputSettings: [
-        AVVideoCodecKey: AVVideoCodecType.h264,
-        AVVideoWidthKey: 128,
-        AVVideoHeightKey: 128,
-        // As the camera writes a slow-motion take.
-        AVVideoCompressionPropertiesKey: [AVVideoAllowFrameReorderingKey: false],
-      ]
-    )
-    input.expectsMediaDataInRealTime = false
-    input.mediaTimeScale = SlowMotion.mediaTimeScale
-    let adaptor = AVAssetWriterInputPixelBufferAdaptor(
-      assetWriterInput: input,
-      sourcePixelBufferAttributes: [
-        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-        kCVPixelBufferWidthKey as String: 128,
-        kCVPixelBufferHeightKey as String: 128,
-      ]
-    )
-    writer.add(input)
-    XCTAssertTrue(writer.startWriting())
-    writer.startSession(atSourceTime: .zero)
-    for index in 0..<frames {
-      while !input.isReadyForMoreMediaData {
-        RunLoop.current.run(until: Date().addingTimeInterval(0.01))
-      }
-      var buffer: CVPixelBuffer?
-      CVPixelBufferPoolCreatePixelBuffer(nil, try XCTUnwrap(adaptor.pixelBufferPool), &buffer)
-      let frame = try XCTUnwrap(buffer)
-      CVPixelBufferLockBaseAddress(frame, [])
-      memset(
-        CVPixelBufferGetBaseAddress(frame), Int32(index * 8 % 256),
-        CVPixelBufferGetDataSize(frame))
-      CVPixelBufferUnlockBaseAddress(frame, [])
-      XCTAssertTrue(
-        adaptor.append(frame, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: frameRate)))
-    }
-    input.markAsFinished()
-    writer.endSession(atSourceTime: CMTime(value: CMTimeValue(frames), timescale: frameRate))
-    let finished = expectation(description: "clip written")
-    writer.finishWriting { finished.fulfill() }
-    wait(for: [finished], timeout: 10)
-    XCTAssertEqual(writer.status, .completed)
-  }
+  /// A 240 fps take as the camera writes one: 24 grey 64×64 H.264 frames,
+  /// 1/240 s apart in the 9600 media timescale, without frame reordering.
+  /// Committed rather than encoded per run: `AVAssetWriter` runs an offline
+  /// encode at utility priority, and on a busy CI simulator that encode made
+  /// no progress for minutes.
+  private static let takeBase64 = """
+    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
+    AAA2AAAAFHN0Y28AAAAAAAAAAQAAACw=
+    """
 
   /// The presentation times of `asset`'s video samples, in seconds, sorted.
   private func presentationTimes(in asset: AVAsset) throws -> [Double] {
