@@ -269,11 +269,11 @@ class _QuickTipBanner extends StatelessWidget {
           crossAxisAlignment: .start,
           spacing: 12,
           children: [
-            const Padding(
-              padding: .only(top: 2),
+            Padding(
+              padding: const .only(top: 2),
               child: DivineIcon(
                 icon: DivineIconName.info,
-                color: VineTheme.primary,
+                color: colors.accentBrand,
                 size: 20,
               ),
             ),
@@ -407,7 +407,7 @@ class _TutorialCard extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: .circular(16),
             side: BorderSide(
-              color: isSelected ? VineTheme.primary : colors.outline,
+              color: isSelected ? colors.accentBrand : colors.outline,
               width: isSelected ? 1.5 : 1,
             ),
           ),
@@ -486,7 +486,7 @@ class _TutorialCard extends StatelessWidget {
                             if (isSelected)
                               DecoratedBox(
                                 decoration: BoxDecoration(
-                                  color: VineTheme.primary.withValues(
+                                  color: colors.accentBrand.withValues(
                                     alpha: 0.16,
                                   ),
                                   borderRadius: .circular(999),
@@ -499,7 +499,7 @@ class _TutorialCard extends StatelessWidget {
                                   child: Text(
                                     l10n.cameraTipsPlayingBadge,
                                     style: VineTheme.labelSmallFont(
-                                      color: VineTheme.primary,
+                                      color: colors.accentBrand,
                                     ),
                                   ),
                                 ),
