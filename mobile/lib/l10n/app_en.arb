@@ -8254,6 +8254,10 @@
   "@videoEditorEffectHologram": {
     "description": "Name of a video effect: the picture looks like a sci-fi hologram, a translucent cyan-blue projection with scanlines, glowing outlines, a band rolling through and an occasional flicker."
   },
+  "videoEditorEffectEmboss": "Emboss",
+  "@videoEditorEffectEmboss": {
+    "description": "Name of a video effect: the picture looks pressed into a grey metal plate, its shapes standing out in relief, lit from the top left like a stamped coin or medal."
+  },
   "videoEditorEffectTealOrange": "Teal & Orange",
   "@videoEditorEffectTealOrange": {
     "description": "Name of a colour-graded look in the video effects picker: the blockbuster film grade, with teal (blue-green) shadows and greens, and warm orange skin and highlights. Keep the colour names short; \"& \" may become your language's \"and\"."
@@ -8845,6 +8849,10 @@
   "videoEditorEffectSettingOutline": "Outline",
   "@videoEditorEffectSettingOutline": {
     "description": "Slider label in a video effect's settings: how strong or wide the drawn outlines are, such as the comic effect's ink or the lead between stained glass panes."
+  },
+  "videoEditorEffectSettingDepth": "Depth",
+  "@videoEditorEffectSettingDepth": {
+    "description": "Slider label in the Emboss video effect's settings: how deep the picture is pressed into the metal plate, from flat to a strong relief."
   },
   "videoEditorEffectSettingLevels": "Levels",
   "@videoEditorEffectSettingLevels": {

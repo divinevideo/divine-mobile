@@ -4376,6 +4376,40 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testEmbossDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, settings: [String: Any])] = [
+      (1.0, [:]), (0.45, [:]), (0.8, ["depth": 2]), (1.0, ["depth": 0]),
+    ]
+    for (intensity, settings) in cases {
+      let effect = EmbossVideoEffect(params: settings.merging(["intensity": intensity]) { $1 })
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.emboss(px, py, intensity: intensity, settings: settings)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      XCTAssertLessThan(
+        difference.worst, 0.006, "intensity \(intensity), \(settings)")
+    }
+  }
+
+  func testEmbossLightsTheSlopesThatFaceTheTopLeft() {
+    // The checkerboard square from x 12 to 24 and y 24 to 36 is brighter than
+    // its neighbours, so it stands up from the plate: its left and top edges
+    // face the light, its right and bottom edges are turned away from it.
+    let plate = drawn(EmbossVideoEffect(params: ["intensity": 1.0]))
+    func at(_ x: Int, _ y: Int) -> Double {
+      let i: Int = (y * width + x) * 3
+      return luma(Array(plate[i..<(i + 3)]))
+    }
+    let middle: Double = at(18, 30)
+    XCTAssertGreaterThan(at(12, 30), middle + 0.1, "left edge")
+    XCTAssertGreaterThan(at(18, 35), middle + 0.1, "top edge")
+    XCTAssertLessThan(at(23, 30), middle - 0.1, "right edge")
+    XCTAssertLessThan(at(18, 24), middle - 0.1, "bottom edge")
+    // Without depth the plate is flat across the edges.
+    let flat = drawn(EmbossVideoEffect(params: ["intensity": 1.0, "depth": 0]))
+    XCTAssertEqual(flat[(30 * width + 12) * 3], flat[(30 * width + 18) * 3], accuracy: 0.02)
+  }
+
   func testPopArtDrawsWhatTheAndroidShaderDraws() {
     let cases: [(intensity: Double, settings: [String: Any])] = [
       (1.0, [:]), (0.45, [:]), (0.8, ["grid": 3]),
@@ -4533,6 +4567,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       NightVisionVideoEffect(params: ["intensity": 0]),
       XRayVideoEffect(params: ["intensity": 0]),
       HologramVideoEffect(params: ["intensity": 0]),
+      EmbossVideoEffect(params: ["intensity": 0]),
       PopArtVideoEffect(params: ["intensity": 0]),
       BricksVideoEffect(params: ["intensity": 0]),
       CrossStitchVideoEffect(params: ["intensity": 0]),
@@ -8117,6 +8152,63 @@ final class ShaderVideoEffectTests: XCTestCase {
       return clamp(floor[k] + light * scan * stripes * clock[3] * (1 + 0.25 * band))
     }
     return mix(tap(px, py), holo, intensity)
+  }
+
+  /// The emboss's shader.
+  private func emboss(
+    _ px: Double, _ py: Double, intensity: Double, settings: [String: Any]
+  ) -> [Double] {
+    let s = Double(min(width, height))
+    let r: Double = 2 * max(1, s / 540)
+    let depth: Double = setting(settings, "depth", 1)
+    let color: [Double] = tap(px, py)
+    let tl: Double = luma(tap(px - r, py + r))
+    let tc: Double = luma(tap(px, py + r))
+    let tr: Double = luma(tap(px + r, py + r))
+    let ml: Double = luma(tap(px - r, py))
+    let mr: Double = luma(tap(px + r, py))
+    let bl: Double = luma(tap(px - r, py - r))
+    let bc: Double = luma(tap(px, py - r))
+    let br: Double = luma(tap(px + r, py - r))
+    let gx: Double = tr + 2 * mr + br - tl - 2 * ml - bl
+    let gy: Double = tl + 2 * tc + tr - bl - 2 * bc - br
+    let sum: Double = luma(color) + tl + tc + tr + ml + mr + bl + bc + br
+    let level: Double = sum / 9
+    let nx: Double = -0.5 * depth * gx
+    let ny: Double = -0.5 * depth * gy
+    let norm: Double = sqrt(nx * nx + ny * ny + 1)
+    let facing: Double = 0.57735027 * (-nx + ny + 1) / norm
+    let lit: Double = max(facing, 0) / 0.57735027
+    let halfway: Double = (-0.32505758 * nx + 0.32505758 * ny + 0.88807383) / norm
+    let shine: Double = pow(max(halfway, 0), 16)
+    let diagonal: Double = (0.5 - px / Double(width)) + (py / Double(height) - 0.5)
+    let tone: Double = (0.8 + 0.3 * level) * (1 + 0.14 * diagonal)
+    let shade: Double = 0.1 + 0.9 * lit
+    let plate: [Double] = [0.56, 0.58, 0.61].map { (metal: Double) -> Double in
+      clamp(metal * tone * shade + 0.6 * shine)
+    }
+    return mix(color, plate, intensity)
+  }
+
+  /// What `effect` draws over the frame at its start, as red, green and blue
+  /// for each pixel, bottom row first, as ``eachPixel`` lays them out.
+  private func drawn(_ effect: ShaderVideoEffect) -> [Double] {
+    let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 0)
+    var pixels = [Float](repeating: 0, count: width * height * 4)
+    pixels.withUnsafeMutableBytes {
+      context.render(
+        output, toBitmap: $0.baseAddress!, rowBytes: width * 16,
+        bounds: frame.extent, format: .RGBAf, colorSpace: nil)
+    }
+    var out = [Double](repeating: 0, count: rgb.count)
+    for y in 0..<height {
+      for x in 0..<width {
+        for k in 0..<3 {
+          out[(y * width + x) * 3 + k] = Double(pixels[((height - 1 - y) * width + x) * 4 + k])
+        }
+      }
+    }
+    return out
   }
 
   /// Pop art's colour for copy `i` among `a`, `b`, `c` and `d`.

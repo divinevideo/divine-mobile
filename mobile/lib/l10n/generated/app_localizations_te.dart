@@ -10659,6 +10659,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectHologram => 'హోలోగ్రామ్';
 
   @override
+  String get videoEditorEffectEmboss => 'ఎంబాస్';
+
+  @override
   String get videoEditorEffectTealOrange => 'టీల్ & ఆరెంజ్';
 
   @override
@@ -11091,6 +11094,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingOutline => 'అవుట్‌లైన్';
+
+  @override
+  String get videoEditorEffectSettingDepth => 'లోతు';
 
   @override
   String get videoEditorEffectSettingLevels => 'స్థాయిలు';

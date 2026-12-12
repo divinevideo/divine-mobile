@@ -614,6 +614,7 @@ flutter:
     - shaders/disco.frag
     - shaders/drops.frag
     - shaders/eight_bit.frag
+    - shaders/emboss.frag
     - shaders/emoji_rain.frag
     - shaders/film_burn.frag
     - shaders/fisheye.frag

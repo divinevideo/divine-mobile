@@ -10164,6 +10164,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectHologram => 'ሆሎግራም';
 
   @override
+  String get videoEditorEffectEmboss => 'ጎልቶ የወጣ ቅርጽ';
+
+  @override
   String get videoEditorEffectTealOrange => 'ቲል እና ብርቱካናማ';
 
   @override
@@ -10593,6 +10596,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingOutline => 'ዝርዝር መስመር';
+
+  @override
+  String get videoEditorEffectSettingDepth => 'ጥልቀት';
 
   @override
   String get videoEditorEffectSettingLevels => 'ደረጃዎች';
