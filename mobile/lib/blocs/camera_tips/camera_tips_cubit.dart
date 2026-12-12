@@ -25,8 +25,9 @@ class CameraTipsCubit extends Cubit<CameraTipsState> {
   final VideosRepository _videosRepository;
   final String _authorPubkey;
 
-  /// Loads `@howtodivine` tutorials from [VideosRepository] and ranks them for
-  /// the current [CameraTipsContext].
+  /// Loads `@howtodivine` tutorials from [VideosRepository], drops the ones
+  /// the viewer's block, deletion and content preferences exclude, and ranks
+  /// the rest for the current [CameraTipsContext].
   Future<void> load({bool forceRefresh = false}) async {
     if (isClosed) return;
     emit(state.copyWith(status: CameraTipsStatus.loading));
@@ -37,7 +38,13 @@ class CameraTipsCubit extends Cubit<CameraTipsState> {
         skipCache: forceRefresh,
       );
       if (isClosed) return;
-      final ranked = rankTutorialsForContext(result.videos, state.tipsContext);
+      // The author feed comes back unfiltered. The feed-shape preference is
+      // about what the home feed shows, so it does not hide help content.
+      final permitted = _videosRepository.applyContentPreferences(
+        result.videos,
+        includeFeedShape: false,
+      );
+      final ranked = rankTutorialsForContext(permitted, state.tipsContext);
       emit(
         state.copyWith(
           status: CameraTipsStatus.loaded,

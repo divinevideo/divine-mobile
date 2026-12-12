@@ -172,9 +172,25 @@ void main() {
   group(CameraTipsCubit, () {
     late _MockVideosRepository mockVideosRepository;
 
+    setUpAll(() => registerFallbackValue(<VideoEvent>[]));
+
     setUp(() {
       mockVideosRepository = _MockVideosRepository();
     });
+
+    void stubContentFilter([
+      List<VideoEvent> Function(List<VideoEvent> videos)? filter,
+    ]) {
+      when(
+        () => mockVideosRepository.applyContentPreferences(
+          any(),
+          includeFeedShape: any(named: 'includeFeedShape'),
+        ),
+      ).thenAnswer((invocation) {
+        final videos = invocation.positionalArguments.first as List<VideoEvent>;
+        return filter?.call(videos) ?? videos;
+      });
+    }
 
     final drawVideo = _video(
       id: 'draw',
@@ -190,6 +206,7 @@ void main() {
     blocTest<CameraTipsCubit, CameraTipsState>(
       'emits loading then loaded with ranked tutorials',
       build: () {
+        stubContentFilter();
         when(
           () => mockVideosRepository.getAuthorFeed(
             authorPubkey: AppConstants.howToDivinePubkey,
@@ -221,8 +238,52 @@ void main() {
     );
 
     blocTest<CameraTipsCubit, CameraTipsState>(
+      'drops tutorials the viewer content preferences exclude',
+      build: () {
+        stubContentFilter(
+          (videos) => videos.where((video) => video.id != 'draw').toList(),
+        );
+        when(
+          () => mockVideosRepository.getAuthorFeed(
+            authorPubkey: AppConstants.howToDivinePubkey,
+          ),
+        ).thenAnswer(
+          (_) async => AuthorFeedResult(
+            authorPubkey: AppConstants.howToDivinePubkey,
+            videos: [layoutVideo, drawVideo],
+          ),
+        );
+        return CameraTipsCubit(
+          videosRepository: mockVideosRepository,
+          tipsContext: CameraTipsContext.editorDraw,
+        );
+      },
+      act: (cubit) => cubit.load(),
+      expect: () => [
+        const CameraTipsState(
+          tipsContext: CameraTipsContext.editorDraw,
+          status: CameraTipsStatus.loading,
+        ),
+        CameraTipsState(
+          tipsContext: CameraTipsContext.editorDraw,
+          status: CameraTipsStatus.loaded,
+          more: [layoutVideo],
+        ),
+      ],
+      verify: (_) {
+        verify(
+          () => mockVideosRepository.applyContentPreferences(
+            [layoutVideo, drawVideo],
+            includeFeedShape: false,
+          ),
+        ).called(1);
+      },
+    );
+
+    blocTest<CameraTipsCubit, CameraTipsState>(
       'passes skipCache: true on forceRefresh',
       build: () {
+        stubContentFilter();
         when(
           () => mockVideosRepository.getAuthorFeed(
             authorPubkey: AppConstants.howToDivinePubkey,

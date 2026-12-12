@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
 import 'package:openvine/constants/app_constants.dart';
@@ -43,6 +44,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(const VideoEditorTuneCancelled());
     registerFallbackValue(const VideoEditorTuneConfirmed());
+    registerFallbackValue(<VideoEvent>[]);
   });
 
   group('VideoEditorTuneOverlayControls', () {
@@ -124,6 +126,15 @@ void main() {
 
     testWidgets('opens the Tune tip without leaving the tool', (tester) async {
       final repository = _MockVideosRepository();
+      when(
+        () => repository.applyContentPreferences(
+          any(),
+          includeFeedShape: any(named: 'includeFeedShape'),
+        ),
+      ).thenAnswer(
+        (invocation) =>
+            invocation.positionalArguments.first as List<VideoEvent>,
+      );
       when(
         () => repository.getAuthorFeed(
           authorPubkey: AppConstants.howToDivinePubkey,

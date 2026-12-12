@@ -49,14 +49,29 @@ VideoEvent _tutorial({
   );
 }
 
+/// Lets every tutorial through the repository's content filter.
+void _stubContentFilterPassThrough(_MockVideosRepository repository) {
+  when(
+    () => repository.applyContentPreferences(
+      any(),
+      includeFeedShape: any(named: 'includeFeedShape'),
+    ),
+  ).thenAnswer(
+    (invocation) => invocation.positionalArguments.first as List<VideoEvent>,
+  );
+}
+
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
+
+  setUpAll(() => registerFallbackValue(<VideoEvent>[]));
 
   group(CameraTipsSheetBody, () {
     late _MockVideosRepository mockVideosRepository;
 
     setUp(() {
       mockVideosRepository = _MockVideosRepository();
+      _stubContentFilterPassThrough(mockVideosRepository);
     });
 
     Widget buildSheetBody(CameraTipsCubit cubit) {
@@ -203,6 +218,7 @@ void main() {
 
     setUp(() {
       mockVideosRepository = _MockVideosRepository();
+      _stubContentFilterPassThrough(mockVideosRepository);
       when(
         () => mockVideosRepository.getAuthorFeed(
           authorPubkey: AppConstants.howToDivinePubkey,
