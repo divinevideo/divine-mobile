@@ -37,6 +37,10 @@ class DeferredReview(ProviderError):
     pass
 
 
+class ConsoleReviewRequired(ProviderError):
+    """Google Play requires manual review submission from Play Console."""
+
+
 class NotFound(ProviderError):
     pass
 
@@ -162,7 +166,7 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
             and "Changes cannot be sent for review automatically." in diagnostic["message"]
             and "changesNotSentForReview" in diagnostic["message"]
         ):
-            raise ProviderError(
+            raise ConsoleReviewRequired(
                 "Google Play requires review submission from Play Console; "
                 "inspect pending or rejected changes before retrying. "
                 "Its required commit parameter is changesNotSentForReview=true.",
@@ -311,7 +315,12 @@ class Play:
                 "bundle inventory" if path.endswith("/bundles") else
                 "track inventory" if path.endswith("/tracks") else "edit"
             )
-            raise ProviderError(
+            error_cls = (
+                ConsoleReviewRequired
+                if isinstance(error, ConsoleReviewRequired)
+                else ProviderError
+            )
+            raise error_cls(
                 f"Google Play {operation} failed: {error}", diagnostic=error.diagnostic
             ) from None
 
@@ -409,10 +418,11 @@ class Play:
     def edit(self):
         return self.call("POST", "/edits", {})["id"]
 
-    def commit(self, edit):
-        return self.call(
-            "POST", f"/edits/{edit}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW"
-        )
+    def commit(self, edit, *, changes_not_sent_for_review=False):
+        query = "changesInReviewBehavior=ERROR_IF_IN_REVIEW"
+        if changes_not_sent_for_review:
+            query += "&changesNotSentForReview=true"
+        return self.call("POST", f"/edits/{edit}:commit?{query}")
 
     def tracks(self):
         edit = self.edit()
@@ -492,7 +502,15 @@ class Play:
                 "Uploaded AAB versionCode differs from authenticated release identity"
             )
         self.track(edit, "internal", number, notes=notes)
-        return self.commit(edit)
+        try:
+            return self.commit(edit)
+        except ConsoleReviewRequired:
+            # When Google Play requires review submission from Play Console
+            # (for example after a prior rejection), committing an internal
+            # bundle upload with changesNotSentForReview=true still places the
+            # signed AAB in the App Bundle Library and internal track without
+            # sending anything for review automatically.
+            return self.commit(edit, changes_not_sent_for_review=True)
 
 
 class Apple:

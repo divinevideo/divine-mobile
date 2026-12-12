@@ -12,6 +12,7 @@ import release_train_fakes  # adds repository scripts to sys.path
 from release_train.providers import (
     Apple,
     BeforeStoreMutationError,
+    ConsoleReviewRequired,
     DeferredReview,
     Play,
     ProviderError,
@@ -25,7 +26,7 @@ class FakeHTTP:
         self.calls = []
         self.responses = []
 
-    def __call__(self, method, url, headers=None, body=None):
+    def __call__(self, method, url, headers=None, body=None, **_kwargs):
         self.calls.append((method, url, headers, body))
         result = self.responses.pop(0) if self.responses else {"id": "edit"}
         if isinstance(result, Exception):
@@ -94,6 +95,72 @@ class ProviderTest(unittest.TestCase):
         with self.assertRaises(DeferredReview):
             Play("token", request=http).promote(123, notes=play_notes())
         self.assertEqual([call[0] for call in http.calls], ["POST", "PUT", "POST", "POST"])
+
+    def test_play_upload_retries_commit_with_changes_not_sent_for_review_when_console_required(self):
+        with tempfile.TemporaryDirectory() as d:
+            bundle = Path(d) / "app-release.aab"
+            bundle.write_bytes(b"signed bundle")
+            digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+            http = FakeHTTP()
+            http.responses = [
+                {"id": "edit-1"},
+                {"versionCode": 981},
+                {},
+                ConsoleReviewRequired(
+                    "Google Play requires review submission from Play Console",
+                    diagnostic={"code": 400, "status": "INVALID_ARGUMENT"},
+                ),
+                {"id": "edit-1"},
+            ]
+            result = Play("token", request=http).upload(
+                bundle, 981, digest, notes=play_notes()
+            )
+            self.assertEqual(result, {"id": "edit-1"})
+            commit_urls = [c[1] for c in http.calls if ":commit" in c[1]]
+            self.assertEqual(
+                commit_urls,
+                [
+                    "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/co.openvine.app/edits/edit-1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW",
+                    "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/co.openvine.app/edits/edit-1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW&changesNotSentForReview=true",
+                ],
+            )
+            # Bundle upload ran only once; retry reused the open edit.
+            self.assertEqual(
+                sum(1 for c in http.calls if "/bundles?uploadType=media" in c[1]), 1
+            )
+
+    def test_play_upload_does_not_retry_on_deferred_review_or_generic_provider_error(self):
+        for failure in [DeferredReview("CHANGES_ALREADY_IN_REVIEW"), ProviderError("HTTP 500")]:
+            with self.subTest(failure=type(failure).__name__), tempfile.TemporaryDirectory() as d:
+                bundle = Path(d) / "app-release.aab"
+                bundle.write_bytes(b"signed bundle")
+                digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+                http = FakeHTTP()
+                http.responses = [{"id": "edit-1"}, {"versionCode": 981}, {}, failure]
+                with self.assertRaises(type(failure)):
+                    Play("token", request=http).upload(
+                        bundle, 981, digest, notes=play_notes()
+                    )
+                commit_urls = [c[1] for c in http.calls if ":commit" in c[1]]
+                self.assertEqual(len(commit_urls), 1)
+                self.assertNotIn("changesNotSentForReview", commit_urls[0])
+
+    def test_play_promote_never_falls_back_to_changes_not_sent_for_review(self):
+        http = FakeHTTP()
+        http.responses = [
+            {"id": "edit-1"},
+            {},
+            {},
+            ConsoleReviewRequired(
+                "Google Play requires review submission from Play Console",
+                diagnostic={"code": 400, "status": "INVALID_ARGUMENT"},
+            ),
+        ]
+        with self.assertRaises(ConsoleReviewRequired):
+            Play("token", request=http).promote(981, notes=play_notes())
+        commit_urls = [c[1] for c in http.calls if ":commit" in c[1]]
+        self.assertEqual(len(commit_urls), 1)
+        self.assertNotIn("changesNotSentForReview", commit_urls[0])
 
     def test_digest_mismatch_and_missing_artifact_fail_closed(self):
         with tempfile.TemporaryDirectory() as d:
