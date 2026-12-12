@@ -113,7 +113,7 @@ class ProviderTest(unittest.TestCase):
                 {"id": "edit-1"},
             ]
             result = Play("token", request=http).upload(
-                bundle, 981, digest, notes=play_notes()
+                bundle, 981, digest, notes=play_notes(), allow_console_review=True
             )
             self.assertEqual(result, {"id": "edit-1"})
             commit_urls = [c[1] for c in http.calls if ":commit" in c[1]]
@@ -129,8 +129,13 @@ class ProviderTest(unittest.TestCase):
                 sum(1 for c in http.calls if "/bundles?uploadType=media" in c[1]), 1
             )
 
-    def test_play_upload_does_not_retry_on_deferred_review_or_generic_provider_error(self):
-        for failure in [DeferredReview("CHANGES_ALREADY_IN_REVIEW"), ProviderError("HTTP 500")]:
+    def test_play_upload_retries_only_opted_in_console_submission_errors(self):
+        cases = [
+            (DeferredReview("CHANGES_ALREADY_IN_REVIEW"), {"allow_console_review": True}),
+            (ProviderError("HTTP 500"), {"allow_console_review": True}),
+            (ConsoleReviewRequired("Play Console submission required"), {}),
+        ]
+        for failure, options in cases:
             with self.subTest(failure=type(failure).__name__), tempfile.TemporaryDirectory() as d:
                 bundle = Path(d) / "app-release.aab"
                 bundle.write_bytes(b"signed bundle")
@@ -139,7 +144,7 @@ class ProviderTest(unittest.TestCase):
                 http.responses = [{"id": "edit-1"}, {"versionCode": 981}, {}, failure]
                 with self.assertRaises(type(failure)):
                     Play("token", request=http).upload(
-                        bundle, 981, digest, notes=play_notes()
+                        bundle, 981, digest, notes=play_notes(), **options
                     )
                 commit_urls = [c[1] for c in http.calls if ":commit" in c[1]]
                 self.assertEqual(len(commit_urls), 1)

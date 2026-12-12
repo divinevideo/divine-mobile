@@ -6,6 +6,7 @@ import base64
 import hashlib
 import http.client
 import json
+import logging
 import re
 import subprocess
 import tempfile
@@ -472,7 +473,7 @@ class Play:
             ) from None
         return self.commit(edit)
 
-    def upload(self, path, number, digest, *, notes):
+    def upload(self, path, number, digest, *, notes, allow_console_review=False):
         from release_train.release_notes import PLAY_LOCALES, validate_localizations
 
         notes = validate_localizations(notes, limit=500, required=PLAY_LOCALES)
@@ -505,12 +506,19 @@ class Play:
         try:
             return self.commit(edit)
         except ConsoleReviewRequired:
+            if not allow_console_review:
+                raise
             # When Google Play requires review submission from Play Console
             # (for example after a prior rejection), committing an internal
             # bundle upload with changesNotSentForReview=true still places the
             # signed AAB in the App Bundle Library and internal track without
             # sending anything for review automatically.
-            return self.commit(edit, changes_not_sent_for_review=True)
+            result = self.commit(edit, changes_not_sent_for_review=True)
+            logging.getLogger(__name__).warning(
+                "Google Play internal edit committed without sending for review; "
+                "submit it for review in Play Console when ready."
+            )
+            return result
 
 
 class Apple:

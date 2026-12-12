@@ -49,7 +49,7 @@ class OriginalDownloadsTest(unittest.TestCase):
         outer = self
 
         class Play:
-            def upload(self, path, number, digest, *, notes):
+            def upload(self, path, number, digest, *, notes, allow_console_review=False):
                 outer.uploads.append(number)
 
         self.play = Play()
