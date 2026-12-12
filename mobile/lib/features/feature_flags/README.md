@@ -204,9 +204,9 @@ It stays off until the selection path and the normal playback path enforce the
 same policy, as Daniel Cadenas recommended in the review of #11974. Two costs
 apply to every Android and iOS user while it is on, whatever the server
 rollout. Eligible videos wait on a lookup and skip disk prefetch even at `0`
-rollout (see below). And for 30 seconds after three failed lookups, the app
-stops asking, so a video that is not cached plays from the normal media host
-without the lookup's policy check.
+rollout (see below). And for 30 seconds after three failed lookups in a row,
+the app stops asking, so a video that is not cached plays from the normal media
+host without the lookup's policy check.
 
 Server-side `bunny_playback_rollout_percent` (`0`–`100`) controls which new lookups can return Bunny sources. At `0`, new server responses contain no Bunny paths. The lookup cache can reuse a prior result for 30 seconds, and existing players can continue using their current source.
 
