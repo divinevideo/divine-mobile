@@ -1826,26 +1826,13 @@ class NIP17MessageService {
 
   /// Build a kind-[eventKind] rumor with [content] + [tags] and publish it as
   /// a **self-addressed** NIP-59 gift wrap (never to a counterparty) to the
-  /// default pool. Returns `true` when the wrap reached at least one relay.
+  /// default pool.
   ///
   /// Used for the DM read-state cursor marker (#4977): a kind-30078
   /// application-data rumor whose `content` is the read map. The gift-wrap seal
   /// (kind 13) NIP-44-encrypts it to the user's own key, so the read map is
-  /// never world-readable on the (unauthenticated) relay. Self-wrap failure is
-  /// non-fatal — a missed marker just means read state is restored on the next
-  /// publish.
-  Future<bool> publishSelfApplicationMarker({
-    required String content,
-    required List<List<String>> tags,
-    int eventKind = EventKind.appSpecificData,
-  }) async =>
-      await publishSelfApplicationMarkerDetailed(
-        content: content,
-        tags: tags,
-        eventKind: eventKind,
-      ) ==
-      SelfApplicationMarkerResult.published;
-
+  /// never world-readable on the (unauthenticated) relay.
+  ///
   /// Only a relay's `OK true` counts as
   /// [SelfApplicationMarkerResult.published]. Signer/build failures and a
   /// refusal for good wait for an explicit trigger; any other wrap no relay

@@ -261,9 +261,9 @@ abstract final class DmSendBudget {
   ///
   /// This covers out-of-band recovery (`NIP17MessageService.publishSelfWrap`,
   /// driven by `DmRepository.recoverSelfWrap`) and
-  /// `NIP17MessageService.publishSelfApplicationMarker`. The build is the same
-  /// two round trips, so at [selfWrapBuild] it could never finish against a
-  /// signer running near its own 20s-per-op bound.
+  /// `NIP17MessageService.publishSelfApplicationMarkerDetailed`. The build is
+  /// the same two round trips, so at [selfWrapBuild] it could never finish
+  /// against a signer running near its own 20s-per-op bound.
   ///
   /// It deliberately does **not** cover `sendPrivateMessage`, which builds its
   /// self wrap uncapped. A bound only makes sense where a timed-out build can
