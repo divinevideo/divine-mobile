@@ -23,6 +23,7 @@ import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
@@ -1932,6 +1933,32 @@ void main() {
         );
         expect(player, findsOneWidget);
         expect(played?.warnLabels, ['alcohol']);
+      });
+
+      testWidgets('acts on a change made outside a frame without waiting for '
+          'one', (tester) async {
+        final viewer = await setUpViewer();
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [
+            VideoRouteHiddenByFilter(video(labels: const ['alcohol'])),
+            VideoRouteFound(video(labels: const ['alcohol'])),
+          ],
+        );
+        final notice = find.text(l10n.videoErrorVerifyAgeBody);
+        expect(notice, findsOneWidget);
+        final cubit = tester.element(notice).read<VideoDetailCubit>();
+
+        expect(await viewer.age.setAdultContentVerified(true), isTrue);
+        reportVerificationChange(tester);
+        // Between frames: whatever reads the visibility next recomputes it.
+        ProviderScope.containerOf(
+          tester.element(find.byType(VideoDetailScreen)),
+        ).read(videoVisibilityProvider);
+
+        // No frame has run, yet the video is already being looked up again.
+        expect(cubit.state.status, isNot(VideoDetailStatus.hiddenBySettings));
       });
 
       testWidgets('offers a retry, not an override, when nothing explains why '
