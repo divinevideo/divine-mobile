@@ -16960,10 +16960,23 @@ class DmRepository {
       return _conversationFromRow(
         row,
         lastMessageIsVideoShare: _hasVideoCitation(preview?.citationTagsJson),
-        lastMessageSubject: normalizedDmSubject(preview?.subject),
+        lastMessageSubject: preview == null
+            ? _subjectOfUnstoredRename(row)
+            : normalizedDmSubject(preview.subject),
       );
     }).toList();
   }
+
+  /// The stored name of a group whose preview shows a rename, when no stored
+  /// message backs that preview.
+  ///
+  /// An account switch keeps the row but clears its messages until history is
+  /// downloaded again (#10276). The rename the preview shows set the stored
+  /// name, which no later message has changed.
+  String? _subjectOfUnstoredRename(ConversationRow row) =>
+      row.isGroup && row.lastMessageContent?.trim() == ''
+      ? normalizedDmSubject(row.subject)
+      : null;
 
   // -------------------------------------------------------------------------
   // Helpers

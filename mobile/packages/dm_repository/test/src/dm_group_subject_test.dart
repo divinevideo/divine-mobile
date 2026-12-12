@@ -332,6 +332,47 @@ void main() {
         expect(row?.lastMessageSubject, isNull);
       });
 
+      // An account switch clears the messages but keeps the row (#10276).
+      test('keeps the rename sentence when the rename is no longer '
+          'stored', () async {
+        await deliver(
+          roomMessage(author: _alice, content: '', subject: 'Pier crew'),
+          authorSecret: _aliceSecret,
+        );
+        await messagesDao.clearForAccountSwitch(_owner);
+
+        final row = await repository.getConversation(_roomId);
+
+        expect(row?.subject, equals('Pier crew'));
+        expect(row?.lastMessageSenderPubkey, equals(_alice));
+        expect(row?.lastMessageSubject, equals('Pier crew'));
+      });
+
+      test('gives no name for a stored empty reply that named '
+          'nothing', () async {
+        await deliver(
+          roomMessage(author: _alice, content: '', subject: 'Pier crew'),
+          authorSecret: _aliceSecret,
+        );
+        final original = roomMessage(author: _bob, createdAt: _sentAt + 10);
+        await deliver(original, authorSecret: _bobSecret);
+        await deliver(
+          roomMessage(
+            author: _bob,
+            content: '',
+            replyToId: original.id,
+            createdAt: _sentAt + 30,
+          ),
+          authorSecret: _bobSecret,
+        );
+
+        final row = await repository.getConversation(_roomId);
+
+        expect(row?.subject, equals('Pier crew'));
+        expect(row?.lastMessageContent, isEmpty);
+        expect(row?.lastMessageSubject, isNull);
+      });
+
       test('falls back to the earlier name when the newer rename is '
           'deleted', () async {
         await deliver(

@@ -952,7 +952,8 @@ LEFT JOIN (
   /// Reads metadata from the visible message behind each inbox snapshot.
   /// Old snapshots may outlive message history after sign-out. Only non-reply
   /// text messages supply citation tags. Any matched message can supply its
-  /// own subject.
+  /// own subject, and a message with no text always yields a row, so a
+  /// missing row for an empty preview means its message is not stored.
   Future<Map<String, ConversationPreviewMetadata>> latestPreviewMetadata(
     Iterable<String> ids, {
     required String ownerPubkey,
@@ -997,7 +998,7 @@ WHERE c.id IN (${List.filled(batch.length, '?').join(', ')})
   AND (c.owner_pubkey = ?1 OR (COALESCE(c.owner_pubkey, '') = ''
     AND NOT EXISTS (SELECT 1 FROM conversations owned
                     WHERE owned.id = c.id AND owned.owner_pubkey = ?1)))
-  AND (dm.subject IS NOT NULL OR (dm.tags_json IS NOT NULL AND dm.reply_to_id IS NULL AND dm.message_kind = 14))
+  AND (dm.subject IS NOT NULL OR dm.content = '' OR (dm.tags_json IS NOT NULL AND dm.reply_to_id IS NULL AND dm.message_kind = 14))
   AND dm.content = c.last_message_content
   AND dm.sender_pubkey = c.last_message_sender_pubkey
 ''',
