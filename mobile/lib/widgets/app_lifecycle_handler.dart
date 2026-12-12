@@ -302,7 +302,9 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
         // Refetch protected-minor account state so a server-side flip that
         // landed while idle-authenticated is picked up on resume, rather than
         // waiting for the next relaunch or re-auth. TTL-guarded internally so a
-        // frequent backgrounder doesn't hit Keycast on every foreground.
+        // frequent backgrounder doesn't hit Keycast on every foreground. An
+        // account with no answer yet is asked again by
+        // ProtectedMinorStatusRetry.
         ref
             .read(accountStateResumeRefresherProvider)
             .refreshOnResume(

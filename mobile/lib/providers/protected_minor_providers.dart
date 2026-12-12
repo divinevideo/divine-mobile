@@ -51,11 +51,13 @@ final protectedMinorRepositoryProvider = Provider<ProtectedMinorRepository>((
 ///   reused with no refresh. A session that is not bound to the signed-in
 ///   account yields no token at all, which reads as unknown — the fail-safe
 ///   answer for a session whose owner cannot be named.
-/// - This only recomputes when auth state changes. An account approved as a
-///   minor mid-session (no auth-state transition) will not refetch until the
-///   provider is invalidated. When the answer may just have changed, call
-///   `ProtectedMinorRecheck.requireFreshAnswer` rather than invalidating
-///   directly, so the personalization gate waits for the new answer.
+/// - This recomputes when auth state changes or when it is invalidated: on
+///   resume (`AccountStateResumeRefresher`) and, while the answer is
+///   unknown, by [ProtectedMinorStatusRetry]. An account approved as a minor
+///   mid-session is not refetched until one of those. When the answer may
+///   just have changed, call `ProtectedMinorRecheck.requireFreshAnswer`
+///   rather than invalidating directly, so the personalization gate waits for
+///   the new answer.
 final protectedMinorStatusProvider = FutureProvider<ProtectedMinorStatus>((
   ref,
 ) async {
@@ -279,7 +281,8 @@ final confirmedNotProtectedMinorProvider = Provider<bool>(
 /// account. Returns `true` only for OAuth-authenticated accounts and for
 /// accounts that have previously been marked as Keycast-custodial.
 ///
-/// The #182 key-management restriction uses this to distinguish accounts that
+/// Key management (#182) and the 18+ gate, both through
+/// [protectedMinorClearanceProvider], use this to distinguish accounts that
 /// may have an unknown verdict from Keycast (and must fail closed) from pure
 /// self-custody accounts that Keycast can never produce a verdict for (and must
 /// not be permanently restricted by an unanswerable check).
@@ -294,21 +297,22 @@ final keycastSignalApplicableProvider = Provider<bool>((ref) {
   final authSource = authService.authenticationSource;
   final store = ref.watch(protectedMinorStickyStoreProvider);
 
-  // OAuth accounts can receive a Keycast verdict, so key management fails
-  // closed on unknown.
+  // OAuth accounts can receive a Keycast verdict, so key management and the
+  // 18+ gate fail closed on unknown.
   if (authSource == AuthenticationSource.divineOAuth) {
     return true;
   }
 
-  // Key management stays fail-closed for self-custody accounts that were
-  // previously seen by Keycast, since a pubkey can flip between auth sources
-  // on the same device.
+  // Key management and the 18+ gate stay fail-closed for self-custody accounts
+  // that were previously seen by Keycast, since a pubkey can flip between auth
+  // sources on the same device.
   if (pubkey != null && store.wasKeycastAccountFor(pubkey)) {
     return true;
   }
 
   // Keep this exhaustive so every new auth source requires an explicit
-  // key-management fail-direction decision at this child-safety boundary.
+  // fail-direction decision for key management and the 18+ gate at this
+  // child-safety boundary.
   return switch (authSource) {
     AuthenticationSource.divineOAuth => true,
     AuthenticationSource.none ||
@@ -427,10 +431,10 @@ const _askNowLimit = Duration(seconds: 10);
 /// minor and this device has no earlier answer to go by.
 ///
 /// [protectedMinorStatusProvider] reports a failed check as unknown instead of
-/// throwing, so nothing else repeats it, and an unknown account is not cleared
-/// (see [protectedMinorClearanceProvider]). The checks are few and spaced out,
-/// stop at the first real answer, and only run while the app is in the
-/// foreground. Signing in, or coming back to the app, starts them over.
+/// throwing, so Riverpod never retries it, and an unknown account is not
+/// cleared (see [protectedMinorClearanceProvider]). The checks are few and
+/// spaced out, stop at the first real answer, and only run while the app is in
+/// the foreground. Signing in, or coming back to the app, starts them over.
 ///
 /// A repeated check is an ordinary reload: it never counts as the fresh answer
 /// [ProtectedMinorRecheck.requireFreshAnswer] waits for unless Keycast gives

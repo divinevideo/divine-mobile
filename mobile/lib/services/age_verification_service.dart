@@ -207,6 +207,14 @@ class AgeVerificationService {
     return isAgeVerified;
   }
 
+  /// Saves the viewer's 18+ confirmation for the signed-in account, and
+  /// returns whether it was saved.
+  ///
+  /// Returns false without saving where the storefront manages it on the web,
+  /// when the account's status does not allow confirming, when the synced
+  /// settings belong to another account, with no account signed in, or when
+  /// the account changes while it saves. A failed write is logged and
+  /// rethrown.
   Future<bool> setAdultContentVerified(bool verified) async {
     if (usesWebOnlyNsfwControls) {
       Log.warning(
@@ -313,7 +321,9 @@ class AgeVerificationService {
       ? _preferences.remove(key)
       : _preferences.setInt(key, value);
 
-  /// Check if user can view adult content, showing verification dialog if needed
+  /// Whether the viewer can see adult content, showing the 18+ dialog if
+  /// needed. The dialog is never shown to a protected minor or while the
+  /// account's status is unknown; both return false.
   Future<bool> verifyAdultContentAccess(BuildContext context) async {
     // Protected minors can never unlock adult content, and an answer given
     // before the account status is known would be discarded; no dialog.

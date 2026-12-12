@@ -138,7 +138,8 @@ class AdultMediaAccessRevocationVersion extends Notifier<int> {
   void increment() => state++;
 }
 
-/// Increments after persisted 18+ verification loads or changes.
+/// Increments after 18+ verification loads or is saved, and whenever it changes
+/// because the synced settings or the account's protected-minor status did.
 final adultContentVerificationVersionProvider =
     NotifierProvider<AdultContentVerificationVersion, int>(
       AdultContentVerificationVersion.new,
