@@ -4476,8 +4476,11 @@ final class ShaderVideoEffectTests: XCTestCase {
   }
 
   func testDeepFriedDrawsWhatTheAndroidShaderDraws() {
+    // On this 144-pixel-wide frame a block pixel is never smaller than one of
+    // the frame's, so every size up to 2.5 draws the default blocks; size 3
+    // is what makes them larger, and off the frame's pixel grid.
     let cases: [(intensity: Double, settings: [String: Any])] = [
-      (1.0, [:]), (0.7, [:]), (0.9, ["color": 0xFF20_80FF, "size": 2.5, "grain": 3]),
+      (1.0, [:]), (0.7, [:]), (0.9, ["color": 0xFF20_80FF, "size": 3, "grain": 3]),
       (1.0, ["size": 0.5, "grain": 0]),
     ]
     for (intensity, settings) in cases {
