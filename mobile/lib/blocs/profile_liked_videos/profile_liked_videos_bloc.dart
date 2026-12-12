@@ -607,7 +607,8 @@ class ProfileLikedVideosBloc
   /// Handle load more request - fetches the next page of videos.
   ///
   /// Uses [state.nextPageOffset] to track the position in [state.likedEventIds]
-  /// and fetches the next [ProfileTabPagination.pageSize] IDs. The offset
+  /// and fills the next page of [ProfileTabPagination.pageSize] videos through
+  /// [_fetchVideoPage], which looks up IDs in growing batches. The offset
   /// advances by the number of IDs consumed, not the number of videos loaded
   /// (some IDs may not resolve to videos due to relay unavailability or
   /// format filtering).
