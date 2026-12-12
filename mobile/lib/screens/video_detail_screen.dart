@@ -119,6 +119,10 @@ class VideoDetailScreen extends ConsumerWidget {
               (statuses) => statuses.values.any((status) => status.isConnected),
             ),
         visibilityOf: (video) => ref.read(videoVisibilityProvider)(video),
+        isAwaitingAccountStatus: () =>
+            ref.read(ageVerificationServiceProvider).isAwaitingAccountStatus,
+        askForAccountStatus: () =>
+            ref.read(protectedMinorStatusRetryProvider).askNow(),
         loadTelemetry: ScreenLoadTelemetry(
           tracker: ref.read(surfacePerformanceTrackerProvider),
           surface: AnalyticsSurface.videoDetail,
@@ -163,6 +167,8 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
     ref.listenManual(videoVisibilityProvider, (_, visibilityOf) {
       if (SchedulerBinding.instance.schedulerPhase !=
           SchedulerPhase.persistentCallbacks) {
+        // Not always deferred: a post-frame callback does not schedule a
+        // frame, so the change could wait for an unrelated one.
         _onVisibilityMayHaveChanged(visibilityOf);
         return;
       }
@@ -534,7 +540,7 @@ class _BlockedAuthorScreen extends StatelessWidget {
 /// the website instead. So does the age gate there; elsewhere it offers age
 /// verification. A protected minor or a category Divine always filters gets
 /// no way past.
-class _HiddenBySettingsScreen extends ConsumerStatefulWidget {
+class _HiddenBySettingsScreen extends StatelessWidget {
   const _HiddenBySettingsScreen({
     required this.video,
     required this.reason,
@@ -549,47 +555,23 @@ class _HiddenBySettingsScreen extends ConsumerStatefulWidget {
 
   final VoidCallback onClose;
 
-  @override
-  ConsumerState<_HiddenBySettingsScreen> createState() =>
-      _HiddenBySettingsScreenState();
-}
-
-class _HiddenBySettingsScreenState
-    extends ConsumerState<_HiddenBySettingsScreen> {
-  bool _askingForAccountStatus = false;
-
-  VideoEvent get video => widget.video;
-  HiddenVideoReason get reason => widget.reason;
-
-  /// Opens Safety settings, unless it is not yet known whether the account is
-  /// a protected minor. The 18+ checkbox there is disabled until it is, so ask
-  /// now, as the feed's Verify age does, and go on with the answer.
-  Future<void> _verifyAge() async {
-    if (ref.read(ageVerificationServiceProvider).isAwaitingAccountStatus) {
-      setState(() => _askingForAccountStatus = true);
-      try {
-        await ref.read(protectedMinorStatusRetryProvider).askNow();
-      } finally {
-        if (mounted) setState(() => _askingForAccountStatus = false);
-      }
-      if (!mounted) return;
-      final ageVerification = ref.read(ageVerificationServiceProvider);
-      if (ageVerification.isAwaitingAccountStatus) {
+  /// Opens Safety settings, unless confirming 18+ still waits on whether the
+  /// account is a protected minor; then the cubit asks first.
+  Future<void> _verifyAge(BuildContext context) async {
+    final outcome = await context.read<VideoDetailCubit>().verifyAge();
+    if (!context.mounted) return;
+    switch (outcome) {
+      case VerifyAgeOutcome.openSettings:
+        unawaited(context.push(SafetySettingsScreen.path));
+      case VerifyAgeOutcome.noAnswer:
         ScaffoldMessenger.of(context).showSnackBar(
           DivineSnackbarContainer.snackBar(
             context.l10n.videoErrorVerifyAgeFailed,
           ),
         );
-        return;
-      }
-      // A verified adult or a protected minor gets a different screen from the
-      // notice itself once the answer is in.
-      if (ageVerification.isAdultContentVerified ||
-          ageVerification.isProtectedMinor) {
-        return;
-      }
+      case VerifyAgeOutcome.answered:
+        break;
     }
-    unawaited(context.push(SafetySettingsScreen.path));
   }
 
   String _host() {
@@ -641,11 +623,13 @@ class _HiddenBySettingsScreenState
           context.read<VideoDetailCubit>().showHiddenVideoAnyway,
         HiddenVideoReason.ageVerificationRequired
             when !usesWebOnlyNsfwControls =>
-          _verifyAge,
+          () => _verifyAge(context),
         _ => null,
       },
-      actionLoading: _askingForAccountStatus,
-      onClose: widget.onClose,
+      actionLoading: context.select(
+        (VideoDetailCubit cubit) => cubit.state.isVerifyingAge,
+      ),
+      onClose: onClose,
       closeSemanticLabel: l10n.videoDetailCloseSemanticLabel,
       footer: overridable
           ? DivineButton(

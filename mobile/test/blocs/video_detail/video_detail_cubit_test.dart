@@ -389,5 +389,146 @@ void main() {
         expect(lookups(repository), 1);
       });
     });
+
+    group('verifyAge', () {
+      late bool awaitingAccountStatus;
+      late HiddenVideoReason? hiddenReason;
+      late int asks;
+      late Future<void> Function() answer;
+
+      setUp(() {
+        awaitingAccountStatus = true;
+        hiddenReason = HiddenVideoReason.ageVerificationRequired;
+        asks = 0;
+        answer = () async {};
+      });
+
+      Future<VideoDetailCubit> openHidden() async {
+        final repository = _MockVideosRepository();
+        when(
+          () => repository.lookupVideoForRouteId(
+            any(),
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            expectedAuthor: any(named: 'expectedAuthor'),
+          ),
+        ).thenAnswer(
+          (_) async => hiddenReason == null
+              ? VideoRouteFound(_video)
+              : VideoRouteHiddenByFilter(_video),
+        );
+        final cubit = VideoDetailCubit(
+          videosRepository: () => repository,
+          isRelayReady: () => true,
+          relayReadyStream: () => const Stream<bool>.empty(),
+          visibilityOf: (_) => VideoVisibility(hiddenReason: hiddenReason),
+          isAwaitingAccountStatus: () => awaitingAccountStatus,
+          askForAccountStatus: () {
+            asks++;
+            return answer();
+          },
+        )..search(routeId: _routeId);
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        expect(cubit.state.status, VideoDetailStatus.hiddenBySettings);
+        return cubit;
+      }
+
+      test('opens settings without asking when the account status is '
+          'known', () async {
+        awaitingAccountStatus = false;
+        final cubit = await openHidden();
+        final states = <VideoDetailState>[];
+        final subscription = cubit.stream.listen(states.add);
+        addTearDown(subscription.cancel);
+
+        expect(await cubit.verifyAge(), VerifyAgeOutcome.openSettings);
+        await pumpEventQueue();
+
+        expect(asks, 0);
+        expect(states.where((state) => state.isVerifyingAge), isEmpty);
+      });
+
+      test('shows as verifying until the answer is in', () async {
+        final reply = Completer<void>();
+        answer = () => reply.future;
+        final cubit = await openHidden();
+
+        final outcome = cubit.verifyAge();
+        expect(asks, 1);
+        expect(cubit.state.isVerifyingAge, isTrue);
+
+        awaitingAccountStatus = false;
+        hiddenReason = null;
+        reply.complete();
+        await outcome;
+
+        expect(cubit.state.isVerifyingAge, isFalse);
+      });
+
+      test('offers to try again when there is still no answer', () async {
+        final cubit = await openHidden();
+
+        expect(await cubit.verifyAge(), VerifyAgeOutcome.noAnswer);
+        expect(asks, 1);
+        expect(cubit.state.isVerifyingAge, isFalse);
+      });
+
+      test('leaves it to the notice when the answer lets the video '
+          'play', () async {
+        answer = () async {
+          awaitingAccountStatus = false;
+          hiddenReason = null;
+        };
+        final cubit = await openHidden();
+
+        expect(await cubit.verifyAge(), VerifyAgeOutcome.answered);
+      });
+
+      test('leaves it to the notice when the answer is a protected '
+          'minor', () async {
+        answer = () async {
+          awaitingAccountStatus = false;
+          hiddenReason = HiddenVideoReason.protectedMinor;
+        };
+        final cubit = await openHidden();
+
+        expect(await cubit.verifyAge(), VerifyAgeOutcome.answered);
+      });
+
+      test('goes on to settings when the viewer still has to confirm '
+          '18+', () async {
+        answer = () async => awaitingAccountStatus = false;
+        final cubit = await openHidden();
+
+        expect(await cubit.verifyAge(), VerifyAgeOutcome.openSettings);
+      });
+
+      test('keeps showing as verifying across a new search', () async {
+        final reply = Completer<void>();
+        answer = () => reply.future;
+        final cubit = await openHidden();
+
+        final outcome = cubit.verifyAge();
+        cubit.searchAgainIfHidden();
+        expect(cubit.state.status, VideoDetailStatus.searching);
+        expect(cubit.state.isVerifyingAge, isTrue);
+
+        reply.complete();
+        await outcome;
+        expect(cubit.state.isVerifyingAge, isFalse);
+      });
+
+      test('stays quiet when closed before the answer', () async {
+        final reply = Completer<void>();
+        answer = () => reply.future;
+        final cubit = await openHidden();
+
+        final outcome = cubit.verifyAge();
+        await cubit.close();
+        reply.complete();
+
+        await expectLater(outcome, completes);
+      });
+    });
   });
 }

@@ -24,11 +24,15 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
     required bool Function() isRelayReady,
     required Stream<bool> Function() relayReadyStream,
     required VideoVisibility Function(VideoEvent video) visibilityOf,
+    bool Function()? isAwaitingAccountStatus,
+    Future<void> Function()? askForAccountStatus,
     ScreenLoadTelemetry? loadTelemetry,
   }) : _videosRepository = videosRepository,
        _isRelayReady = isRelayReady,
        _relayReadyStream = relayReadyStream,
        _visibilityOf = visibilityOf,
+       _isAwaitingAccountStatus = isAwaitingAccountStatus ?? _never,
+       _askForAccountStatus = askForAccountStatus ?? _noAsk,
        _loadTelemetry = loadTelemetry,
        super(const VideoDetailState());
 
@@ -49,6 +53,16 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
   /// override, so the answer follows their current settings and age
   /// verification.
   final VideoVisibility Function(VideoEvent video) _visibilityOf;
+
+  /// Whether it is not yet known if the account is a protected minor, which
+  /// keeps the viewer from confirming 18+.
+  final bool Function() _isAwaitingAccountStatus;
+
+  /// Asks for that answer now, completing once it is in or given up on.
+  final Future<void> Function() _askForAccountStatus;
+
+  static bool _never() => false;
+  static Future<void> _noAsk() async {}
 
   /// Times each lookup until the video, its hidden notice or the load error
   /// shows; null where unmeasured.
@@ -109,6 +123,7 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
             ? VideoDetailStatus.searching
             : VideoDetailStatus.ready,
         video: initialVideo,
+        isVerifyingAge: state.isVerifyingAge,
       ),
     );
     if (initialVideo != null) return;
@@ -150,6 +165,30 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
         overridden: visibility,
       ),
     );
+  }
+
+  /// Verify age on the age notice. Confirming 18+ waits on whether the account
+  /// is a protected minor, so while that is unknown this asks for the answer
+  /// first, as the feed's Verify age does, and says what the notice does next.
+  Future<VerifyAgeOutcome> verifyAge() async {
+    if (!_isAwaitingAccountStatus()) return VerifyAgeOutcome.openSettings;
+    emitIfOpen(state.copyWith(isVerifyingAge: true));
+    try {
+      await _askForAccountStatus();
+    } finally {
+      emitIfOpen(state.copyWith(isVerifyingAge: false));
+    }
+    if (_isAwaitingAccountStatus()) return VerifyAgeOutcome.noAnswer;
+    // Only a viewer who still has to confirm 18+ goes on to settings; any
+    // other answer changes the notice or plays the video.
+    final video = state.video;
+    final stillAgeGated =
+        video != null &&
+        _visibilityOf(video).hiddenReason ==
+            HiddenVideoReason.ageVerificationRequired;
+    return stillAgeGated
+        ? VerifyAgeOutcome.openSettings
+        : VerifyAgeOutcome.answered;
   }
 
   /// Looks a hidden video up again after the settings that hid it changed, so
