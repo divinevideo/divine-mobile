@@ -38,6 +38,34 @@ void main() {
       expect(fromV4.totalAmount, equals(24));
     });
 
+    test('rejects totals outside the exact integer range in both codecs', () {
+      final proofs = [
+        expectedToken.proofs.first.copyWith(amount: 0x1fffffffffffff),
+        expectedToken.proofs.last,
+      ];
+      final token = CashuToken(
+        mint: expectedToken.mint,
+        unit: 'sat',
+        proofs: proofs,
+      );
+      for (final encode in [encodeCashuTokenV3, encodeCashuTokenV4]) {
+        expect(() => encode(token), throwsA(isA<CashuTokenCodecException>()));
+      }
+      final payload = jsonEncode({
+        'token': [
+          {
+            'mint': token.mint,
+            'proofs': [for (final proof in proofs) proof.toEventJson()],
+          },
+        ],
+      });
+      expect(
+        () =>
+            decodeCashuToken('cashuA${base64Url.encode(utf8.encode(payload))}'),
+        throwsA(isA<CashuTokenCodecException>()),
+      );
+    });
+
     test(
       'encodes canonical cashuB matching @cashu/cashu-ts@4.14.1 byte-for-byte',
       () {

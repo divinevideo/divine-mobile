@@ -16,11 +16,7 @@ import 'package:cashu_client/src/models/dleq_proof.dart';
 /// Encodes [token] as a canonical `cashuB` (CBOR v4, unpadded base64url)
 /// string, matching `@cashu/cashu-ts@4.14.1` `getEncodedToken()`.
 String encodeCashuTokenV4(CashuToken token) {
-  if (token.proofs.isEmpty) {
-    throw const CashuTokenCodecException(
-      'Cannot encode a Cashu token with no proofs',
-    );
-  }
+  _validateProofAmounts(token.proofs);
 
   // Group proofs by keyset ID preserving insertion order.
   final grouped = <String, List<CashuProof>>{};
@@ -34,11 +30,6 @@ String encodeCashuTokenV4(CashuToken token) {
     final shortId = shortKeysetIdBytes(entry.key);
     final proofMaps = <Map<String, Object?>>[];
     for (final proof in entry.value) {
-      if (proof.amount <= 0) {
-        throw const CashuTokenCodecException(
-          'Cashu proof amount must be positive',
-        );
-      }
       final Uint8List cBytes;
       try {
         cBytes = hexToBytes(proof.c);
@@ -107,17 +98,8 @@ String encodeCashuTokenV4(CashuToken token) {
 
 /// Encodes [token] as a legacy `cashuA` (base64url JSON v3) string.
 String encodeCashuTokenV3(CashuToken token) {
-  if (token.proofs.isEmpty) {
-    throw const CashuTokenCodecException(
-      'Cannot encode a Cashu token with no proofs',
-    );
-  }
+  _validateProofAmounts(token.proofs);
   for (final proof in token.proofs) {
-    if (proof.amount <= 0) {
-      throw const CashuTokenCodecException(
-        'Cashu proof amount must be positive',
-      );
-    }
     assertSupportedKeysetId(proof.id);
   }
   final payload = <String, dynamic>{
@@ -348,9 +330,7 @@ CashuToken _decodeCashuV4(
     }
   }
 
-  if (proofs.isEmpty) {
-    throw const CashuTokenCodecException('cashuB token contains no proofs');
-  }
+  _validateProofAmounts(proofs);
 
   return CashuToken(
     mint: mint,
@@ -408,9 +388,7 @@ CashuToken _decodeCashuV3(
     }
   }
 
-  if (proofs.isEmpty) {
-    throw const CashuTokenCodecException('cashuA token contains no proofs');
-  }
+  _validateProofAmounts(proofs);
 
   return CashuToken(
     mint: mint!,
@@ -427,6 +405,20 @@ Map<Object?, Object?> _decodeV4Root(String b64Payload) {
     throw const CashuTokenCodecException('cashuB root must be a CBOR map');
   }
   return decoded;
+}
+
+void _validateProofAmounts(List<CashuProof> proofs) {
+  if (proofs.isEmpty) {
+    throw const CashuTokenCodecException('Cashu token must contain proofs');
+  }
+  const maxSafeAmount = 0x1fffffffffffff;
+  var total = 0;
+  for (final proof in proofs) {
+    if (proof.amount <= 0 || proof.amount > maxSafeAmount - total) {
+      throw const CashuTokenCodecException('Invalid Cashu token amount');
+    }
+    total += proof.amount;
+  }
 }
 
 Map<String, dynamic> _decodeV3Root(String b64Payload) {
