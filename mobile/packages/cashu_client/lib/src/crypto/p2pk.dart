@@ -139,6 +139,15 @@ String createP2pkSecret(String lockPubkey, {String? nonceHex}) {
   ]);
 }
 
+const _p2pkTags = <String>{
+  'sigflag',
+  'pubkeys',
+  'n_sigs',
+  'locktime',
+  'refund',
+  'n_sigs_refund',
+};
+
 /// Parses a copy of [secret] to inspect NUT-11 P2PK spending conditions.
 ///
 /// Returns `null` when [secret] is not a JSON `["P2PK", {...}]` spending
@@ -168,42 +177,64 @@ P2pkSecretCondition? parseP2pkSecret(String secret) {
   final normalizedData = normalizeP2pkLockPubkey(data);
 
   final extraPubkeys = <String>[];
+  final xOnlyKeys = <String>{normalizedData.substring(2)};
+  final seenTags = <String>{};
   var sigAll = false;
   var requiredSignatures = 1;
-  var hasLocktime = false;
-  var hasRefund = false;
   final rawTags = payload['tags'];
+  if (rawTags != null && rawTags is! List) {
+    throw const CashuP2pkException('P2PK tags must be an array');
+  }
   if (rawTags is List) {
     for (final rawTag in rawTags) {
-      if (rawTag is! List || rawTag.length < 2) continue;
-      final tagName = rawTag[0];
-      if (tagName == 'pubkeys') {
-        for (final entry in rawTag.skip(1)) {
-          if (entry is String) {
-            extraPubkeys.add(normalizeP2pkLockPubkey(entry));
+      if (rawTag is! List || rawTag.isEmpty || rawTag.first is! String) {
+        throw const CashuP2pkException('Invalid P2PK tag');
+      }
+      final tagName = rawTag.first as String;
+      if (!_p2pkTags.contains(tagName)) continue;
+      if (rawTag.length < 2 || !seenTags.add(tagName)) {
+        throw CashuP2pkException(
+          'Missing value or duplicate P2PK $tagName tag',
+        );
+      }
+
+      switch (tagName) {
+        case 'pubkeys':
+          for (final entry in rawTag.skip(1)) {
+            if (entry is! String) {
+              throw const CashuP2pkException('Invalid P2PK pubkeys tag value');
+            }
+            final key = normalizeP2pkLockPubkey(entry);
+            if (!xOnlyKeys.add(key.substring(2))) {
+              throw const CashuP2pkException('Duplicate P2PK lock pubkey');
+            }
+            extraPubkeys.add(key);
           }
-        }
-      } else if (tagName == 'sigflag' && rawTag[1] == 'SIG_ALL') {
-        sigAll = true;
-      } else if (tagName == 'n_sigs') {
-        final rawThreshold = rawTag[1];
-        final parsed = rawThreshold is int
-            ? rawThreshold
-            : rawThreshold is String
-            ? int.tryParse(rawThreshold)
-            : null;
-        if (parsed == null || parsed < 1) {
-          throw const CashuP2pkException('Invalid P2PK n_sigs tag value');
-        }
-        if (parsed > requiredSignatures) {
+        case 'sigflag':
+          final flag = rawTag[1];
+          if (flag != 'SIG_INPUTS' && flag != 'SIG_ALL') {
+            throw const CashuP2pkException('Invalid P2PK sigflag tag value');
+          }
+          sigAll = flag == 'SIG_ALL';
+        case 'n_sigs':
+          final rawThreshold = rawTag[1];
+          final parsed = rawThreshold is int
+              ? rawThreshold
+              : rawThreshold is String
+              ? int.tryParse(rawThreshold, radix: 10)
+              : null;
+          if (parsed == null || parsed < 1) {
+            throw const CashuP2pkException('Invalid P2PK n_sigs tag value');
+          }
           requiredSignatures = parsed;
-        }
-      } else if (tagName == 'locktime') {
-        hasLocktime = true;
-      } else if (tagName == 'refund') {
-        hasRefund = true;
       }
     }
+  }
+  if (requiredSignatures > xOnlyKeys.length) {
+    throw const CashuP2pkException('P2PK n_sigs exceeds the number of keys');
+  }
+  if (seenTags.contains('n_sigs_refund') && !seenTags.contains('refund')) {
+    throw const CashuP2pkException('P2PK n_sigs_refund requires refund keys');
   }
 
   return P2pkSecretCondition(
@@ -212,8 +243,8 @@ P2pkSecretCondition? parseP2pkSecret(String secret) {
     extraPubkeys: List<String>.unmodifiable(extraPubkeys),
     sigAll: sigAll,
     requiredSignatures: requiredSignatures,
-    hasLocktime: hasLocktime,
-    hasRefund: hasRefund,
+    hasLocktime: seenTags.contains('locktime'),
+    hasRefund: seenTags.contains('refund'),
   );
 }
 

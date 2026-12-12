@@ -404,10 +404,13 @@ void main() {
     }
 
     test(
-      'SIG_ALL, multisig n_sigs > 1, duplicate n_sigs, locktime, and refund '
-      'fail closed even with a valid BIP-340 signature',
+      'rejects malformed and unsupported locks with valid Schnorr signatures',
       () {
-        final controlProof = signedProofWithTags(const <List<dynamic>>[]);
+        final controlProof = signedProofWithTags(const <List<dynamic>>[
+          <String>['sigflag', 'SIG_INPUTS'],
+          <String>['n_sigs', '1'],
+          <String>['extension', 'ignore'],
+        ]);
         expect(isProofLockedToPrivateKey(controlProof, validPrivKey), isTrue);
         expect(verifyP2pkWitness(controlProof), isTrue);
 
@@ -419,8 +422,20 @@ void main() {
             <String>['n_sigs', '2'],
           ]),
           signedProofWithTags(const <List<dynamic>>[
-            <String>['n_sigs', '2'],
             <String>['n_sigs', '1'],
+            <String>['n_sigs', '1'],
+          ]),
+          signedProofWithTags(const <List<dynamic>>[
+            <String>['sigflag', 'UNKNOWN'],
+          ]),
+          signedProofWithTags(const <List<dynamic>>[
+            <String>['sigflag'],
+          ]),
+          signedProofWithTags(const <List<dynamic>>[
+            <String>['pubkeys', validCompressedC],
+          ]),
+          signedProofWithTags(const <List<dynamic>>[
+            <String>['n_sigs_refund', '1'],
           ]),
           signedProofWithTags(const <List<dynamic>>[
             <String>['locktime', '1700000000'],
