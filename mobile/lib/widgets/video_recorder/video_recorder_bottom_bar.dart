@@ -20,12 +20,22 @@ final List<VideoRecorderMode> _modesWithoutTogether = [
 ];
 
 /// Bottom bar with the recorder mode selector wheel and library button.
-class VideoRecorderBottomBar extends ConsumerWidget {
+class VideoRecorderBottomBar extends ConsumerStatefulWidget {
   /// Creates a video recorder bottom bar widget.
   const VideoRecorderBottomBar({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<VideoRecorderBottomBar> createState() =>
+      _VideoRecorderBottomBarState();
+}
+
+class _VideoRecorderBottomBarState
+    extends ConsumerState<VideoRecorderBottomBar> {
+  VideoRecorderMode? _pendingWheelSelection;
+  int _selectionRevision = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final state = context.select(
       (VideoRecorderBloc b) => (
         isShutterActive: b.state.isShutterActive,
@@ -43,45 +53,60 @@ class VideoRecorderBottomBar extends ConsumerWidget {
       });
     }
 
-    return SafeArea(
-      top: false,
-      // The bar fades out while recording or capturing on an interval — a mode
-      // switch there would discard work the user can't get back. Opacity alone
-      // still hit-tests, so the gate has to ignore pointers rather than just
-      // fade.
-      child: IgnorePointer(
-        ignoring: state.isShutterActive,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 220),
-          opacity: state.isShutterActive ? 0 : 1,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Column(
-              mainAxisSize: .min,
-              children: [
-                VideoRecorderModeHint(
-                  selectedMode: state.recorderMode,
-                  isHidden: state.isShutterActive,
-                ),
-                Stack(
-                  alignment: .center,
-                  children: [
-                    VideoRecorderModeSelectorWheel(
-                      modes: dmRestricted
-                          ? _modesWithoutTogether
-                          : VideoRecorderMode.values,
-                      selectedMode: state.recorderMode,
-                      onModeChanged: (mode) => context
-                          .read<VideoRecorderBloc>()
-                          .add(VideoRecorderRecorderModeSet(mode)),
-                    ),
-                    const Align(
-                      alignment: .centerLeft,
-                      child: VideoRecorderLibraryButton(),
-                    ),
-                  ],
-                ),
-              ],
+    return BlocListener<VideoRecorderBloc, VideoRecorderBlocState>(
+      listenWhen: (previous, next) =>
+          previous.recorderMode != next.recorderMode,
+      listener: (context, state) {
+        final fromWheel = state.recorderMode == _pendingWheelSelection;
+        _pendingWheelSelection = null;
+        if (fromWheel) setState(() => _selectionRevision++);
+      },
+      child: SafeArea(
+        top: false,
+        // The bar fades out while recording or capturing on an interval — a mode
+        // switch there would discard work the user can't get back. Opacity alone
+        // still hit-tests, so the gate has to ignore pointers rather than just
+        // fade.
+        child: IgnorePointer(
+          ignoring: state.isShutterActive,
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 220),
+            opacity: state.isShutterActive ? 0 : 1,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Column(
+                mainAxisSize: .min,
+                children: [
+                  VideoRecorderModeHint(
+                    selectedMode: state.recorderMode,
+                    selectionRevision: _selectionRevision,
+                    isHidden: state.isShutterActive,
+                  ),
+                  Stack(
+                    alignment: .center,
+                    children: [
+                      VideoRecorderModeSelectorWheel(
+                        modes: dmRestricted
+                            ? _modesWithoutTogether
+                            : VideoRecorderMode.values,
+                        selectedMode: state.recorderMode,
+                        onModeChanged: (mode) {
+                          _pendingWheelSelection = mode == state.recorderMode
+                              ? null
+                              : mode;
+                          context.read<VideoRecorderBloc>().add(
+                            VideoRecorderRecorderModeSet(mode),
+                          );
+                        },
+                      ),
+                      const Align(
+                        alignment: .centerLeft,
+                        child: VideoRecorderLibraryButton(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

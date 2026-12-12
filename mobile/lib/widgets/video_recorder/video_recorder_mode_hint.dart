@@ -18,12 +18,16 @@ import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 class VideoRecorderModeHint extends StatefulWidget {
   const VideoRecorderModeHint({
     required this.selectedMode,
+    required this.selectionRevision,
     required this.isHidden,
     this.displayDuration = const Duration(milliseconds: 3500),
     super.key,
   });
 
   final VideoRecorderMode selectedMode;
+
+  /// Changes only when the recorder confirms a selection made on the wheel.
+  final int selectionRevision;
   final bool isHidden;
   final Duration displayDuration;
 
@@ -44,9 +48,11 @@ class _VideoRecorderModeHintState extends State<VideoRecorderModeHint> {
       _cancelAndHide();
       return;
     }
-    if (oldWidget.selectedMode != widget.selectedMode &&
+    if (oldWidget.selectionRevision != widget.selectionRevision &&
         !ScreenshotMode.enabled) {
       _showTemporarily();
+    } else if (oldWidget.selectedMode != widget.selectedMode) {
+      _cancelAndHide();
     }
   }
 
@@ -75,31 +81,34 @@ class _VideoRecorderModeHintState extends State<VideoRecorderModeHint> {
 
   @override
   Widget build(BuildContext context) {
-    final show = _visible && !widget.isHidden && !ScreenshotMode.enabled;
+    if (ScreenshotMode.enabled) return const SizedBox.shrink();
+    final show = _visible && !widget.isHidden;
     final colors = context.vineColors;
     final hintText = _modeHintText(context.l10n, widget.selectedMode);
+    final style = VineTheme.labelSmallFont(color: colors.secondaryText);
 
     return IgnorePointer(
-      child: AnimatedSize(
-        duration: _fadeDuration.autoReduceMotion(context),
-        curve: Curves.easeOutCubic,
-        child: AnimatedSwitcher(
+      child: ExcludeSemantics(
+        excluding: !show,
+        // Reserve one line even when hidden: the viewfinder's height must
+        // not change when this hint appears or expires.
+        child: AnimatedOpacity(
+          opacity: show ? 1 : 0,
           duration: _fadeDuration.autoReduceMotion(context),
-          child: show
-              ? Padding(
-                  key: ValueKey(widget.selectedMode),
-                  padding: const .fromLTRB(24, 0, 24, 6),
-                  child: Text(
-                    hintText,
-                    textAlign: .center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: VineTheme.labelSmallFont(
-                      color: colors.secondaryText,
-                    ),
-                  ),
-                )
-              : const SizedBox.shrink(key: ValueKey('hidden')),
+          child: Padding(
+            padding: const .fromLTRB(24, 0, 24, 6),
+            child: Text(
+              hintText,
+              textAlign: .center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+              strutStyle: StrutStyle.fromTextStyle(
+                style,
+                forceStrutHeight: true,
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -39,6 +39,7 @@ void main() {
   group(VideoRecorderModeHint, () {
     Widget buildHint({
       required VideoRecorderMode mode,
+      int selectionRevision = 0,
       bool isHidden = false,
       Duration displayDuration = const Duration(seconds: 2),
     }) {
@@ -48,6 +49,7 @@ void main() {
         home: Scaffold(
           body: VideoRecorderModeHint(
             selectedMode: mode,
+            selectionRevision: selectionRevision,
             isHidden: isHidden,
             displayDuration: displayDuration,
           ),
@@ -55,13 +57,22 @@ void main() {
       );
     }
 
+    double hintOpacity(WidgetTester tester) => tester
+        .widget<AnimatedOpacity>(
+          find.descendant(
+            of: find.byType(VideoRecorderModeHint),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+
     testWidgets('stays hidden on initial mount without starting timers', (
       tester,
     ) async {
       await tester.pumpWidget(buildHint(mode: VideoRecorderMode.capture));
       await tester.pumpAndSettle();
 
-      expect(find.text(l10n.videoRecorderModeHintCapture), findsNothing);
+      expect(hintOpacity(tester), 0);
     });
 
     testWidgets('shows hint when switching mode and fades out after duration', (
@@ -70,28 +81,50 @@ void main() {
       await tester.pumpWidget(buildHint(mode: VideoRecorderMode.capture));
       await tester.pump();
 
-      await tester.pumpWidget(buildHint(mode: VideoRecorderMode.stopMotion));
+      final slotHeight = tester
+          .getSize(find.byType(VideoRecorderModeHint))
+          .height;
+      expect(slotHeight, greaterThan(0));
+
+      await tester.pumpWidget(
+        buildHint(mode: VideoRecorderMode.stopMotion, selectionRevision: 1),
+      );
       await tester.pump(const Duration(milliseconds: 250));
 
       expect(find.text(l10n.videoRecorderModeHintStopMotion), findsOneWidget);
+      expect(hintOpacity(tester), 1);
+      expect(
+        tester.getSize(find.byType(VideoRecorderModeHint)).height,
+        slotHeight,
+      );
 
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
-      expect(find.text(l10n.videoRecorderModeHintStopMotion), findsNothing);
+      expect(hintOpacity(tester), 0);
+      expect(
+        tester.getSize(find.byType(VideoRecorderModeHint)).height,
+        slotHeight,
+      );
     });
 
     testWidgets('hides immediately when isHidden becomes true', (tester) async {
       await tester.pumpWidget(buildHint(mode: VideoRecorderMode.capture));
-      await tester.pumpWidget(buildHint(mode: VideoRecorderMode.classic));
+      await tester.pumpWidget(
+        buildHint(mode: VideoRecorderMode.classic, selectionRevision: 1),
+      );
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.text(l10n.videoRecorderModeHintClassic), findsOneWidget);
 
       await tester.pumpWidget(
-        buildHint(mode: VideoRecorderMode.classic, isHidden: true),
+        buildHint(
+          mode: VideoRecorderMode.classic,
+          selectionRevision: 1,
+          isHidden: true,
+        ),
       );
       await tester.pumpAndSettle();
-      expect(find.text(l10n.videoRecorderModeHintClassic), findsNothing);
+      expect(hintOpacity(tester), 0);
     });
   });
 

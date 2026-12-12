@@ -1,6 +1,8 @@
 // ABOUTME: Tests for VideoRecorderBottomBar widget
 // ABOUTME: Validates bottom bar UI, mode selector, library button, and opacity
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +17,7 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_bottom_bar.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_mode_hint.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_mode_selector.dart';
 
 class _MockClipLibraryService extends Mock implements ClipLibraryService {}
@@ -53,6 +56,13 @@ void main() {
         ),
       );
     }
+
+    Finder barOpacity() => find
+        .descendant(
+          of: find.byType(VideoRecorderBottomBar),
+          matching: find.byType(AnimatedOpacity),
+        )
+        .first;
 
     group('renders', () {
       testWidgets('renders $VideoRecorderBottomBar', (tester) async {
@@ -138,13 +148,59 @@ void main() {
       testWidgets('wraps content in $AnimatedOpacity', (tester) async {
         await tester.pumpWidget(buildTestWidget());
 
-        expect(
-          find.descendant(
-            of: find.byType(VideoRecorderBottomBar),
-            matching: find.byType(AnimatedOpacity),
-          ),
-          findsOneWidget,
+        expect(barOpacity(), findsOneWidget);
+      });
+
+      testWidgets('only shows a hint for a confirmed wheel selection', (
+        tester,
+      ) async {
+        final states = StreamController<VideoRecorderBlocState>();
+        addTearDown(states.close);
+        whenListen(
+          recorderBloc,
+          states.stream,
+          initialState: const VideoRecorderBlocState(),
         );
+        await tester.pumpWidget(buildTestWidget());
+
+        final hintOpacity = find.descendant(
+          of: find.byType(VideoRecorderModeHint),
+          matching: find.byType(AnimatedOpacity),
+        );
+        final wheelFinder = find.byType(VideoRecorderModeSelectorWheel);
+        final barFinder = find.byType(VideoRecorderBottomBar);
+        final height = tester.getSize(barFinder).height;
+        expect(height, greaterThan(0));
+
+        states.add(
+          const VideoRecorderBlocState(recorderMode: VideoRecorderMode.classic),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.widget<AnimatedOpacity>(hintOpacity).opacity, 0);
+        expect(
+          tester
+              .widget<VideoRecorderModeSelectorWheel>(wheelFinder)
+              .selectedMode,
+          VideoRecorderMode.classic,
+        );
+
+        tester
+            .widget<VideoRecorderModeSelectorWheel>(wheelFinder)
+            .onModeChanged(
+              VideoRecorderMode.stopMotion,
+            );
+        states.add(
+          const VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.stopMotion,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.widget<AnimatedOpacity>(hintOpacity).opacity, 1);
+        expect(tester.getSize(barFinder).height, height);
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(tester.widget<AnimatedOpacity>(hintOpacity).opacity, 0);
+        expect(tester.getSize(barFinder).height, height);
       });
 
       testWidgets('library button is aligned to center-left', (tester) async {
@@ -168,12 +224,7 @@ void main() {
       testWidgets('is fully opaque when not recording', (tester) async {
         await tester.pumpWidget(buildTestWidget());
 
-        final opacity = tester.widget<AnimatedOpacity>(
-          find.descendant(
-            of: find.byType(VideoRecorderBottomBar),
-            matching: find.byType(AnimatedOpacity),
-          ),
-        );
+        final opacity = tester.widget<AnimatedOpacity>(barOpacity());
         expect(opacity.opacity, equals(1.0));
       });
 
