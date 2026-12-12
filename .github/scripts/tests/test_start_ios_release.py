@@ -645,7 +645,7 @@ class IOSReleaseTest(unittest.TestCase):
 
                 def fake_asc(method, url, headers=None, body=None, **kwargs):
                     asc_calls.append((method, url, dict(headers or {}), body))
-                    if method == 'GET' and '/builds?' in url:
+                    if method == 'GET' and '/v1/builds?' in url:
                         return build_pages.pop(0)
                     if method == 'GET' and '/apps/6747959501/betaGroups' in url:
                         return {'data': [
@@ -653,7 +653,7 @@ class IOSReleaseTest(unittest.TestCase):
                             {'id': 'grp-1', 'attributes': {'name': 'OpenVineTesters', 'isInternalGroup': False}},
                             {'id': 'grp-2', 'attributes': {'name': 'VIP Testers', 'isInternalGroup': False}},
                         ]}
-                    if method == 'GET' and '/builds/asc-build-979/betaGroups' in url:
+                    if method == 'GET' and '/betaGroups/' in url and '/relationships/builds' in url:
                         return {'data': []}
                     if method == 'GET' and '/builds/asc-build-979/betaBuildLocalizations' in url:
                         return {'data': []}
@@ -694,15 +694,17 @@ class IOSReleaseTest(unittest.TestCase):
 
         def fake_asc(method, url, headers=None, body=None, **kwargs):
             asc_calls.append((method, url, body))
-            if method == 'GET' and '/builds?' in url:
+            if method == 'GET' and '/v1/builds?' in url:
                 return self._asc_build_page(processing='VALID', external='WAITING_FOR_BETA_REVIEW')
             if method == 'GET' and '/apps/6747959501/betaGroups' in url:
                 return {'data': [
                     {'id': 'grp-1', 'attributes': {'name': 'OpenVineTesters', 'isInternalGroup': False}},
                     {'id': 'grp-2', 'attributes': {'name': 'VIP Testers', 'isInternalGroup': False}},
                 ]}
-            if method == 'GET' and '/builds/asc-build-979/betaGroups' in url:
-                return {'data': [{'id': 'grp-1'}]}
+            if method == 'GET' and '/betaGroups/grp-1/relationships/builds' in url:
+                return {'data': [{'type': 'builds', 'id': 'asc-build-979'}]}
+            if method == 'GET' and '/betaGroups/grp-2/relationships/builds' in url:
+                return {'data': []}
             if method == 'GET' and '/builds/asc-build-979/betaBuildLocalizations' in url:
                 return {'data': [{'id': 'loc-1', 'attributes': {'locale': 'en-US'}}]}
             return {'data': {}}
@@ -729,6 +731,7 @@ class IOSReleaseTest(unittest.TestCase):
         cases = [
             ('INVALID', 'READY_FOR_BETA_SUBMISSION', False, 'rejected iOS 1.0.39 \\(979\\)'),
             ('FAILED', 'READY_FOR_BETA_SUBMISSION', False, 'rejected iOS 1.0.39 \\(979\\)'),
+            ('MYSTERY', 'READY_FOR_BETA_SUBMISSION', False, 'unexpected processing state'),
             ('VALID', 'READY_FOR_BETA_SUBMISSION', True, 'expired'),
             ('VALID', 'BETA_REJECTED', False, 'BETA_REJECTED'),
             ('VALID', 'PROCESSING_EXCEPTION', False, 'PROCESSING_EXCEPTION'),
@@ -826,6 +829,67 @@ class IOSReleaseTest(unittest.TestCase):
                 apple_request=lambda method, url, headers=None, body=None, **kwargs: {'data': [], 'included': []},
                 apple_token_factory=lambda _: 'jwt-1',
             )
+
+    def test_ios_recovery_rejects_partial_credentials_and_submit_to_app_store(self):
+        self.api = FakeAPI(polls=[build(status='finished', asc='failed')])
+        self.api.source_config = self._ios_publishing_yaml(submit=True, groups=['OpenVineTesters'])
+        ledger = self._recovery_ledger()
+        asc_called = []
+
+        partial_env = self._asc_recovery_env() | {'APP_STORE_CONNECT_PRIVATE_KEY': '   '}
+        with self.assertRaisesRegex(self.driver.ReleaseError, 'Codemagic build or App Store Connect publishing failed'):
+            self.run_driver(
+                env=partial_env,
+                ledger=ledger,
+                apple_request=lambda *a, **kw: asc_called.append(a) or {},
+                apple_token_factory=lambda _: asc_called.append('token') or 'jwt-1',
+            )
+        self.assertEqual(asc_called, [])
+
+        self.api = FakeAPI(polls=[build(status='finished', asc='failed')])
+        self.api.source_config = (
+            'workflows:\n'
+            '  ios-build:\n'
+            '    publishing:\n'
+            '      app_store_connect:\n'
+            '        submit_to_app_store: true\n'
+        )
+        with self.assertRaisesRegex(self.driver.ReleaseError, 'submit_to_app_store: true'):
+            self.run_driver(
+                env=self._asc_recovery_env(),
+                ledger=ledger,
+                apple_request=lambda *a, **kw: asc_called.append(a) or {},
+                apple_token_factory=lambda _: asc_called.append('token') or 'jwt-1',
+            )
+        self.assertEqual(asc_called, [])
+
+    def test_ios_recovery_never_leaks_asc_secrets_on_failure(self):
+        from release_train.providers import ProviderError
+
+        self.api = FakeAPI(polls=[build(status='finished', asc='failed')])
+        self.api.source_config = self._ios_publishing_yaml(submit=True, groups=['OpenVineTesters'])
+        ledger = self._recovery_ledger()
+        secret_key = 'SUPER-SECRET-PRIVATE-KEY-VALUE'
+        secret_jwt = 'SUPER-SECRET-JWT-TOKEN'
+        env = self._asc_recovery_env() | {
+            'APP_STORE_CONNECT_PRIVATE_KEY': secret_key,
+            'APP_STORE_CONNECT_KEY_ID': 'SECRETKEYID99',
+            'APP_STORE_CONNECT_ISSUER_ID': 'SECRET-ISSUER-UUID-99',
+        }
+
+        def fail_asc(*args, **kwargs):
+            raise ProviderError('Apple API returned HTTP 401')
+
+        with self.assertRaises(self.driver.ReleaseError) as ctx:
+            self.run_driver(
+                env=env,
+                ledger=ledger,
+                apple_request=fail_asc,
+                apple_token_factory=lambda _: secret_jwt,
+            )
+        combined = f'{ctx.exception}\n{self.output.getvalue()}'
+        for secret in (secret_key, secret_jwt, 'SECRETKEYID99', 'SECRET-ISSUER-UUID-99'):
+            self.assertNotIn(secret, combined)
 
 
 if __name__ == '__main__':

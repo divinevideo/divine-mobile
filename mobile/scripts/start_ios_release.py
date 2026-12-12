@@ -25,7 +25,10 @@ ASC_REQUIRED_ENV = (
 ASC_TOKEN_REFRESH_SECONDS = 900
 ASC_POLL_INTERVAL_SECONDS = 30
 ASC_BUILD_REJECTED_STATES = {'INVALID', 'FAILED'}
-ASC_EXTERNAL_REJECTED_STATES = {'PROCESSING_EXCEPTION', 'BETA_REJECTED', 'EXPIRED', 'MISSING_BETA_ENTITLEMENT'}
+ASC_EXTERNAL_REJECTED_STATES = {
+    'PROCESSING_EXCEPTION', 'BETA_REJECTED', 'EXPIRED', 'MISSING_BETA_ENTITLEMENT',
+    'INVALID_BINARY', 'REJECTED',
+}
 ASC_EXTERNAL_ACTIONABLE_STATES = {
     'READY_FOR_BETA_SUBMISSION', 'WAITING_FOR_BETA_REVIEW', 'IN_BETA_REVIEW',
     'BETA_APPROVED', 'READY_FOR_BETA_TESTING', 'IN_BETA_TESTING',
@@ -235,6 +238,8 @@ def recover_ios_testflight(
     from release_train.release_notes import notes_for
 
     version, number = resolve_allocated_ios_build(ledger, selected, source)
+    if publishing_config.get('submit_to_app_store') is True:
+        raise ReleaseError('Direct recovery does not support submit_to_app_store: true; inspect App Store Connect.')
     submit_to_testflight = publishing_config.get('submit_to_testflight') is True
     configured_groups = publishing_config.get('beta_groups') or []
     if (
@@ -311,13 +316,18 @@ def recover_ios_testflight(
             )
         if attrs.get('expired') is True:
             raise ReleaseError(f'App Store Connect build iOS {version} ({number}) is expired.')
-        if processing_state != 'VALID':
+        if processing_state == 'PROCESSING':
             obs = f'processing:{processing_state}'
             if obs != last_asc_state:
                 record(env, f'App Store Connect recovery: iOS {version} ({number}) state is {processing_state}.')
                 last_asc_state = obs
             sleep(ASC_POLL_INTERVAL_SECONDS)
             continue
+        if processing_state != 'VALID':
+            raise ReleaseError(
+                f'App Store Connect returned unexpected processing state for iOS {version} ({number}) '
+                f'({processing_state}); inspect App Store Connect.'
+            )
 
         beta_rel = (candidate.get('relationships') or {}).get('buildBetaDetail', {}).get('data')
         beta_detail = included.get((beta_rel['type'], beta_rel['id'])) if isinstance(beta_rel, dict) else None
@@ -378,7 +388,12 @@ def recover_ios_testflight(
                         )
                     group_ids = [external_by_name[name] for name in configured_groups]
                 attached = {
-                    g['id'] for g in apple.pages(f'/builds/{asc_build_id}/betaGroups?limit=200')
+                    group_id
+                    for group_id in group_ids
+                    if any(
+                        item.get('id') == asc_build_id
+                        for item in apple.pages(f'/betaGroups/{group_id}/relationships/builds?limit=200')
+                    )
                 }
                 apple.groups = group_ids
                 notes = notes_for(bundle, 'testflight')
