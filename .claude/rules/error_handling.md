@@ -333,6 +333,14 @@ intentionally left intact for triage value — call sites that need to
 redact those should do so explicitly before constructing the error
 message.
 
+A database error's text quotes every value its statement bound: message
+text, rumor JSON, pubkeys. `redactLogSecrets` drops those values and keeps
+the header and the statement, which binds its values as placeholders; the
+log sink and `CrashReportingService` both apply it, and the service unwraps
+drift's `CouldNotRollBackException` so the cause's result code survives
+(#12017). Any other sink that formats a database error runs
+`redactLogSecrets` first.
+
 If you opt a project-owned exception in by `implements ReportableError`
 directly (skipping the `Reportable` wrapper), the marker bypasses the
 sanitizer. Make sure your `toString()` does not embed `npub` / `nsec`
