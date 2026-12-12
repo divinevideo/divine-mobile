@@ -22,6 +22,7 @@ class TvStaticMessageScreen extends StatelessWidget {
     this.description,
     this.actionLabel,
     this.onAction,
+    this.actionLoading = false,
     this.closeSemanticLabel,
     this.footer,
     super.key,
@@ -40,6 +41,9 @@ class TvStaticMessageScreen extends StatelessWidget {
 
   /// Primary action. Rendered only alongside [actionLabel].
   final VoidCallback? onAction;
+
+  /// Shows the primary action as busy while its work is in flight.
+  final bool actionLoading;
 
   /// Invoked by the top-left close button.
   final VoidCallback onClose;
@@ -84,6 +88,7 @@ class TvStaticMessageScreen extends StatelessWidget {
                           description: description,
                           actionLabel: actionLabel,
                           onAction: onAction,
+                          actionLoading: actionLoading,
                         ),
                       ),
                     ),
@@ -107,6 +112,7 @@ class _TvStaticMessage extends StatelessWidget {
     required this.description,
     required this.actionLabel,
     required this.onAction,
+    required this.actionLoading,
   });
 
   final DivineStickerName sticker;
@@ -114,6 +120,7 @@ class _TvStaticMessage extends StatelessWidget {
   final String? description;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final bool actionLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +150,11 @@ class _TvStaticMessage extends StatelessWidget {
         ],
         if ((actionLabel, onAction) case (final label?, final onAction?)) ...[
           const SizedBox(height: 32),
-          DivineButton(label: label, onPressed: onAction),
+          DivineButton(
+            label: label,
+            onPressed: onAction,
+            isLoading: actionLoading,
+          ),
         ],
       ],
     );
