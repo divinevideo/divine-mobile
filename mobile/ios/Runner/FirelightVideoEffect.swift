@@ -23,12 +23,10 @@ import pro_video_editor
 /// whole video loops without a jump.
 ///
 /// It must not flash (WCAG 2.3.1): the picture is drawn twice, with a steady
-/// and with a flickering fire, and the difference is softly limited so no
-/// pixel's luminance strays more than about 0.04 from the steady picture's,
-/// however strongly or fast it is set to flicker. WCAG counts a change of 0.1
-/// as half a flash. Every term is a function of the position, the time since
-/// the effect started and its window, so the preview and the export flicker
-/// alike.
+/// and with a flickering fire, and the difference is softly limited in linear
+/// light against the general and saturated-red flash thresholds. The flicker
+/// depends on position, time and the effect window, so the preview and export
+/// flicker alike.
 ///
 /// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
 /// strong the effect is), `color` (the fire's colour, ARGB, amber by
@@ -107,8 +105,30 @@ final class FirelightVideoEffect: ShaderVideoEffect {
       return 1.0 - (1.0 - lit) * (1.0 - haze);
     }
 
-    static float fireLuminance(float3 c) {
-      return dot(c * c, float3(0.2126, 0.7152, 0.0722));
+    static float fireLinearChannel(float c) {
+      return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+    }
+
+    static float3 fireLinearRgb(float3 c) {
+      return float3(fireLinearChannel(c.r), fireLinearChannel(c.g), fireLinearChannel(c.b));
+    }
+
+    static float fireSrgbChannel(float c) {
+      return c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1.0 / 2.4) - 0.055;
+    }
+
+    static float3 limitFireFlicker(float3 steady, float3 flickering) {
+      float3 start = fireLinearRgb(steady);
+      float3 end = fireLinearRgb(flickering);
+      float3 delta = end - start;
+      float lumaSwing = abs(dot(delta, float3(0.2126, 0.7152, 0.0722)));
+      float3 redWeights = float3(1.0, -1.0, -1.0);
+      float redStart = dot(start, redWeights);
+      float redEnd = dot(end, redWeights);
+      float redSwing = max(redStart, redEnd) > 0.0 ? abs(redEnd - redStart) : 0.0;
+      // Same linear-light bounds as the Android and picker shaders.
+      float3 lit = start + delta / (1.0 + max(lumaSwing / 0.035, redSwing / 0.016));
+      return float3(fireSrgbChannel(lit.r), fireSrgbChannel(lit.g), fireSrgbChannel(lit.b));
     }
 
     kernel void divineFirelight(
@@ -145,9 +165,9 @@ final class FirelightVideoEffect: ShaderVideoEffect {
       float lick = 1.0 + 0.1 * uFlicker * fireFlicker(0.4 * p.x / s, 2.3, uTime, uLoop, uSpeed);
       float3 flickering =
         firelit(base, ambient, (p - fire - float2(sway, 0.0)) / (radii * reach), lick, uColor);
-      float swing = abs(fireLuminance(flickering) - fireLuminance(steady));
-      float3 lit = steady + (flickering - steady) / (1.0 + swing / 0.035);
-      target.write(float4(mix(base, lit, uIntensity), 1.0), gid);
+      float3 lit = limitFireFlicker(mix(base, steady, uIntensity),
+                                   mix(base, flickering, uIntensity));
+      target.write(float4(lit, 1.0), gid);
     }
     """
 }

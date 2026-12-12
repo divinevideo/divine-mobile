@@ -65,6 +65,9 @@ Future<Uint8List> _render(
   required double loop,
   required double flicker,
   required double speed,
+  List<double> color = _amber,
+  double? reach,
+  double? center,
 }) async {
   final width = picture.width.toDouble();
   final height = picture.height.toDouble();
@@ -75,9 +78,9 @@ Future<Uint8List> _render(
     1.0,
     seconds,
     loop,
-    _default(EffectSettingKeys.centerX),
-    ..._amber,
-    _default(EffectSettingKeys.reach),
+    center ?? _default(EffectSettingKeys.centerX),
+    ...color,
+    reach ?? _default(EffectSettingKeys.reach),
     flicker,
     speed,
   ];
@@ -205,6 +208,52 @@ void main() {
         // The flicker shows: some pixel brightens and dims by a good share
         // of what the limit leaves it.
         expect(widest, greaterThan(threshold / 4));
+      });
+
+      testWidgets('limits saturated red flicker on red footage', (
+        tester,
+      ) async {
+        final flicker = _setting(VideoEffectParams.flicker).max;
+        final speed = _setting(EffectSettingKeys.speed).max;
+        final loop = VideoEditorConstants.maxDuration.inMicroseconds / 1e6;
+        const width = 64;
+        const height = 36;
+        await tester.runAsync(() async {
+          final picture = await _draw(
+            width,
+            height,
+            ui.Paint()..color = const ui.Color(0xFFFF0000),
+          );
+          try {
+            final detector = FlashDetector();
+            final frames = (loop * _framesPerSecond).floor();
+            for (var frame = 0; frame <= frames; frame++) {
+              final bytes = await _render(
+                program,
+                picture,
+                seconds: frame / _framesPerSecond,
+                loop: loop,
+                flicker: flicker,
+                speed: speed,
+                color: const [1, 0, 0],
+                center: 1,
+                reach: 1,
+              );
+              detector.addFrame(
+                rgb: _rgb(bytes),
+                width: width,
+                height: height,
+                time: Duration(
+                  microseconds: frame * 1000000 ~/ _framesPerSecond,
+                ),
+              );
+            }
+            detector.closeLoop();
+            expect(detector.result.exceedsThreshold, isFalse);
+          } finally {
+            picture.dispose();
+          }
+        });
       });
 
       testWidgets('holds the light steady with no flicker', (tester) async {

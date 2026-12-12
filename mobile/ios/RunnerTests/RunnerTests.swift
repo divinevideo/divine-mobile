@@ -2981,8 +2981,7 @@ final class ShaderVideoEffectTests: XCTestCase {
   }
 
   func testFirelightDrawsWhatTheAndroidShaderDraws() {
-    // The third and fourth cases sit in the last second of a 6.3 s window,
-    // where the flicker blends back into its start; the last holds it still.
+    // Include the loop blend, saturated red and a case with no flicker.
     let cases:
       [(
         intensity: Double, seconds: Double, loop: Double, center: Double, color: Int64,
@@ -2992,6 +2991,7 @@ final class ShaderVideoEffectTests: XCTestCase {
         (1.0, 2.6, 6.3, 0.35, 0xFFFF_8A2E, 0.55, 2, 3),
         (0.85, 5.9, 6.3, 0.1, 0xFF33_66FF, 0.9, 1.5, 0.5),
         (1.0, 6.3, 6.3, 0.6, 0xFFFF_D27A, 0.3, 2, 2),
+        (1.0, 2.6, 6.3, 1, 0xFFFF_0000, 1, 2, 3),
         (1.0, 4.2, 0, 0.9, 0xFFFF_8A2E, 0.25, 0, 1),
       ]
     for (intensity, seconds, loop, center, color, reach, flicker, speed) in cases {
@@ -5772,11 +5772,22 @@ final class ShaderVideoEffectTests: XCTestCase {
     return out
   }
 
-  private func fireLuminance(_ c: [Double]) -> Double {
-    let r: Double = 0.2126 * c[0] * c[0]
-    let g: Double = 0.7152 * c[1] * c[1]
-    let b: Double = 0.0722 * c[2] * c[2]
-    return r + g + b
+  private func limitFireFlicker(_ steady: [Double], _ flickering: [Double]) -> [Double] {
+    func linear(_ c: Double) -> Double {
+      c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+    }
+    let start = steady.map(linear)
+    let end = flickering.map(linear)
+    let delta = zip(end, start).map { $0.0 - $0.1 }
+    let lumaSwing = abs(0.2126 * delta[0] + 0.7152 * delta[1] + 0.0722 * delta[2])
+    let redStart = start[0] - start[1] - start[2]
+    let redEnd = end[0] - end[1] - end[2]
+    let redSwing = max(redStart, redEnd) > 0 ? abs(redEnd - redStart) : 0
+    let limit = 1 + max(lumaSwing / 0.035, redSwing / 0.016)
+    return zip(start, delta).map { start, delta in
+      let c = start + delta / limit
+      return c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1.0 / 2.4) - 0.055
+    }
   }
 
   private func firelight(
@@ -5818,14 +5829,7 @@ final class ShaderVideoEffectTests: XCTestCase {
     let qx: Double = (px - fx - sway) / (rx * reachNow)
     let qy: Double = (py - fy) / (ry * reachNow)
     let flickering: [Double] = firelit(base, ambient, qx, qy, lick: lick, color: color)
-    let swing: Double = abs(fireLuminance(flickering) - fireLuminance(steady))
-    let limit: Double = 1 + swing / 0.035
-    var out = [Double](repeating: 0, count: 3)
-    for k in 0..<3 {
-      let lit: Double = steady[k] + (flickering[k] - steady[k]) / limit
-      out[k] = base[k] + (lit - base[k]) * intensity
-    }
-    return out
+    return limitFireFlicker(mix(base, steady, intensity), mix(base, flickering, intensity))
   }
 
   private func hash3(_ px: Double, _ py: Double) -> [Double] {

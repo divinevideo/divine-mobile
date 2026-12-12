@@ -26,12 +26,10 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * video loops without a jump.
  *
  * It must not flash (WCAG 2.3.1): the picture is drawn twice, with a steady
- * and with a flickering fire, and the difference is softly limited so no
- * pixel's luminance strays more than about 0.04 from the steady picture's,
- * however strongly or fast it is set to flicker. WCAG counts a change of 0.1
- * as half a flash. Every term is a function of the position, the time since
- * the effect started and its window, so the preview and the export flicker
- * alike.
+ * and with a flickering fire, and the difference is softly limited in linear
+ * light against the general and saturated-red flash thresholds. The flicker
+ * depends on position, time and the effect window, so the preview and export
+ * flicker alike.
  *
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
  * strong the effect is) and those [FirelightSettings] reads. `fadeInUs`,
@@ -101,8 +99,32 @@ vec3 firelit(vec3 base, vec3 ambient, vec2 q, float lick) {
   return 1.0 - (1.0 - lit) * (1.0 - haze);
 }
 
-float luminance(vec3 c) {
-  return dot(c * c, vec3(0.2126, 0.7152, 0.0722));
+float linearChannel(float c) {
+  return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+}
+
+vec3 linearRgb(vec3 c) {
+  return vec3(linearChannel(c.r), linearChannel(c.g), linearChannel(c.b));
+}
+
+float srgbChannel(float c) {
+  return c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1.0 / 2.4) - 0.055;
+}
+
+vec3 limitFlicker(vec3 steady, vec3 flickering) {
+  vec3 start = linearRgb(steady);
+  vec3 end = linearRgb(flickering);
+  vec3 delta = end - start;
+  float lumaSwing = abs(dot(delta, vec3(0.2126, 0.7152, 0.0722)));
+  vec3 redWeights = vec3(1.0, -1.0, -1.0);
+  float redStart = dot(start, redWeights);
+  float redEnd = dot(end, redWeights);
+  float redSwing = max(redStart, redEnd) > 0.0 ? abs(redEnd - redStart) : 0.0;
+  // In linear RGB both signals are linear along this blend. Bound the
+  // change either way from steady: 2 * 0.035 < 0.1, and
+  // 2 * 0.016 * 320 < 20, with room for output quantization.
+  vec3 lit = start + delta / (1.0 + max(lumaSwing / 0.035, redSwing / 0.016));
+  return vec3(srgbChannel(lit.r), srgbChannel(lit.g), srgbChannel(lit.b));
 }
 
 void main() {
@@ -122,9 +144,8 @@ void main() {
   float reach = 1.0 + 0.12 * uFlicker * flicker(0.0, 0.0);
   float lick = 1.0 + 0.1 * uFlicker * flicker(0.4 * p.x / s, 2.3);
   vec3 flickering = firelit(base, ambient, (p - fire - vec2(sway, 0.0)) / (radii * reach), lick);
-  float swing = abs(luminance(flickering) - luminance(steady));
-  vec3 lit = steady + (flickering - steady) / (1.0 + swing / 0.035);
-  gl_FragColor = vec4(mix(base, lit, uIntensity), 1.0);
+  gl_FragColor = vec4(limitFlicker(mix(base, steady, uIntensity),
+                                 mix(base, flickering, uIntensity)), 1.0);
 }
 """
     }

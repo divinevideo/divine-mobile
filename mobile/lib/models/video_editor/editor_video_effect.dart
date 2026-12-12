@@ -713,8 +713,8 @@ class EditorEffectType {
 
   /// Firelight: the picture is lit warm by a campfire just below its bottom
   /// edge, brightest near it and darker and cooler towards the corners, and
-  /// the glow flickers. The flicker is softly limited so no pixel's
-  /// luminance swings far, so it does not flash.
+  /// the glow flickers. The flicker is softly limited against both general
+  /// and saturated-red flashes.
   static const firelight = EditorEffectType.custom(firelightVideoEffectId);
 
   /// Snow: soft flakes fall over the picture.
