@@ -2464,6 +2464,11 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             "videoWidth": videoWidth,
             "videoHeight": videoHeight,
         ]
+        if clipIndex < clipOffsets.count, clipIndex < clipDurations.count {
+            map["clipPositionMs"] = max(reportedTime - clipOffsets[clipIndex], 0)
+                .millisecondsClamped
+            map["clipDurationMs"] = clipDurations[clipIndex].millisecondsClamped
+        }
         if textureOutput != nil {
             map["isPictureAdvancing"] = playing && pictureAdvancing
         }

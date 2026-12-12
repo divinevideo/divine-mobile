@@ -2410,6 +2410,16 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoSeriesNameLabel => 'Nama siri';
 
   @override
+  String get videoSeriesContinuousLabel => 'Main sebagai satu video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle => 'Episod bersambung tanpa jeda';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Satu episod pada satu masa, leret untuk seterusnya';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

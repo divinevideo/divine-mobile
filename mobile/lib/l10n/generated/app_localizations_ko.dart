@@ -2269,6 +2269,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoSeriesNameLabel => '시리즈 이름';
 
   @override
+  String get videoSeriesContinuousLabel => '하나의 영상으로 재생';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle => '에피소드가 끊김 없이 이어져요';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle => '한 화씩 재생돼요. 스와이프하면 다음 화로 넘어가요';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

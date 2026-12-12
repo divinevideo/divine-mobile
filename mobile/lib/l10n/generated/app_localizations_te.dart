@@ -2479,6 +2479,17 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoSeriesNameLabel => 'సిరీస్ పేరు';
 
   @override
+  String get videoSeriesContinuousLabel => 'ఒకే వీడియోగా ప్లే చేయండి';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'ఎపిసోడ్‌లు విరామం లేకుండా ఒకదాని తర్వాత ఒకటి సాగుతాయి';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'ఒక్కో ఎపిసోడ్, తర్వాతి దాని కోసం స్వైప్ చేయండి';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

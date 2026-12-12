@@ -451,6 +451,82 @@ void main() {
       verifyNever(() => prefs.setStringList(key, [_secondVideo.id]));
     });
 
+    group('in a player of several clips', () {
+      DivineVideoPlayerState clipState(int index) => DivineVideoPlayerState(
+        status: PlaybackStatus.playing,
+        duration: const Duration(seconds: 15),
+        position: Duration(seconds: index * 5 + 1),
+        currentClipIndex: index,
+        clipCount: 3,
+        clipPosition: const Duration(seconds: 1),
+        clipDuration: const Duration(seconds: 5),
+        isFirstFrameRendered: true,
+      );
+
+      testWidgets('starts the view only once its own clip plays', (
+        tester,
+      ) async {
+        final controller = _stubController(isPlaying: true);
+        addTearDown(controller.close);
+        controller.setStateSilently(clipState(0));
+
+        await tester.pumpWidget(
+          _buildTracker(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            isActive: true,
+            clipIndex: 1,
+            clock: () => now,
+          ),
+        );
+
+        expect(
+          analyticsService.events.map((event) => event.eventType),
+          isNot(contains('view_start')),
+        );
+
+        controller.setState(clipState(1));
+        await tester.pump();
+
+        expect(
+          analyticsService.events.map((event) => event.eventType),
+          contains('view_start'),
+        );
+      });
+
+      testWidgets('measures the view by its own clip, not the whole player', (
+        tester,
+      ) async {
+        final controller = _stubController(isPlaying: true);
+        addTearDown(controller.close);
+        controller.setStateSilently(clipState(1));
+
+        await tester.pumpWidget(
+          _buildTracker(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            isActive: true,
+            clipIndex: 1,
+            clock: () => now,
+          ),
+        );
+        now = now.add(const Duration(seconds: 3));
+        // The player moves on to the next clip: this one stops playing.
+        controller.setState(clipState(2));
+        await tester.pump();
+        now = now.add(const Duration(seconds: 4));
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        final end = _viewEndEvents(analyticsService).single;
+        expect(end.totalDuration, const Duration(seconds: 5));
+        expect(end.watchDuration, const Duration(seconds: 3));
+      });
+    });
+
     testWidgets('active tracker sends view_start once playback starts', (
       tester,
     ) async {
@@ -2032,6 +2108,7 @@ Widget _buildTracker({
   VideoLoopsCubit? loopCounts,
   VideoEvent? video,
   AccountStateWriteBarrier? writeBarrier,
+  int? clipIndex,
 }) {
   return ProviderScope(
     overrides: [
@@ -2054,6 +2131,7 @@ Widget _buildTracker({
         isActive: isActive,
         trafficSource: trafficSource,
         fromMessage: fromMessage,
+        clipIndex: clipIndex,
         clock: clock,
         child: const SizedBox.shrink(),
       ),

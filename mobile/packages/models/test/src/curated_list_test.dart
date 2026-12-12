@@ -461,6 +461,87 @@ void main() {
         );
       });
 
+      test('playsContinuously reads the playback tag of a series', () {
+        const continuous = [
+          ['series', 'true'],
+          ['playback', 'continuous'],
+        ];
+
+        expect(
+          createSubject().copyWith(preservedTags: series).playsContinuously,
+          isFalse,
+        );
+        expect(
+          createSubject().copyWith(preservedTags: continuous).playsContinuously,
+          isTrue,
+        );
+        expect(
+          createSubject()
+              .copyWith(preservedPrivateTags: continuous)
+              .playsContinuously,
+          isTrue,
+        );
+        expect(
+          createSubject()
+              .copyWith(
+                preservedTags: const [
+                  ['playback', 'continuous'],
+                ],
+              )
+              .playsContinuously,
+          isFalse,
+          reason: 'only a series plays as one video',
+        );
+        expect(
+          createSubject()
+              .copyWith(
+                preservedTags: const [
+                  ['series', 'true'],
+                  ['playback', 'episodes'],
+                  ['playback'],
+                ],
+              )
+              .playsContinuously,
+          isFalse,
+        );
+      });
+
+      test('withContinuousPlayback sets one playback tag and keeps the '
+          'others in place', () {
+        final list = createSubject().copyWith(
+          preservedTags: const [
+            ['series', 'true'],
+            ['playback', 'episodes'],
+            ['L', 'genre'],
+          ],
+        );
+
+        final continuous = list.withContinuousPlayback(continuous: true);
+        expect(continuous.playsContinuously, isTrue);
+        expect(
+          continuous.preservedTags,
+          equals(const [
+            ['series', 'true'],
+            ['L', 'genre'],
+            ['playback', 'continuous'],
+          ]),
+        );
+        expect(
+          continuous.withContinuousPlayback(continuous: true).preservedTags,
+          equals(continuous.preservedTags),
+        );
+
+        final episodes = continuous.withContinuousPlayback(continuous: false);
+        expect(episodes.playsContinuously, isFalse);
+        expect(
+          episodes.preservedTags,
+          equals(const [
+            ['series', 'true'],
+            ['L', 'genre'],
+          ]),
+        );
+      });
+
       test('seriesEpisodes keeps the author short videos in order', () {
         final author = 'a' * 64;
         final first = '34236:$author:first';

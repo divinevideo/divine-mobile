@@ -464,14 +464,15 @@ class CuratedListService extends ChangeNotifier {
   }
 
   /// Creates an empty public series named [name] and described by
-  /// [description] (#8105).
+  /// [description] (#8105), which plays as one video when [continuous].
   ///
   /// A successful result requires relay acceptance and a saved local copy.
   /// A rejected send leaves no series for the picker or background backfill.
   Future<SeriesCreationResult> createSeries(
     String name, {
     String? description,
-  }) => _queueSeriesCreation(name, description);
+    bool continuous = false,
+  }) => _queueSeriesCreation(name, description, continuous: continuous);
 
   /// Appends the published video at [episodeCoordinate]
   /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]
@@ -709,6 +710,7 @@ class CuratedListService extends ChangeNotifier {
     List<String>? allowedCollaborators,
     String? thumbnailEventId,
     PlayOrder? playOrder,
+    bool? continuousPlayback,
     void Function()? onLocalSaved,
     void Function()? onPublicationUnconfirmed,
   }) => updateListWithResult(
@@ -722,12 +724,16 @@ class CuratedListService extends ChangeNotifier {
     allowedCollaborators: allowedCollaborators,
     thumbnailEventId: thumbnailEventId,
     playOrder: playOrder,
+    continuousPlayback: continuousPlayback,
     onLocalSaved: onLocalSaved,
     onPublicationUnconfirmed: onPublicationUnconfirmed,
   ).then((result) => result.succeeded);
 
   /// Updates metadata while identifying an impossible new private target.
   /// Other updates preserve the existing local-save and relay-ACK milestones.
+  ///
+  /// A non-null [continuousPlayback] sets whether a series plays as one
+  /// video; it changes nothing on a list that is not a series.
   Future<CuratedListUpdateResult> updateListWithResult({
     required String listId,
     String? name,
@@ -740,6 +746,7 @@ class CuratedListService extends ChangeNotifier {
     List<String>? previousAllowedCollaborators,
     String? thumbnailEventId,
     PlayOrder? playOrder,
+    bool? continuousPlayback,
     void Function()? onLocalSaved,
     void Function()? onPublicationUnconfirmed,
   }) {
@@ -782,6 +789,7 @@ class CuratedListService extends ChangeNotifier {
         previousAllowedCollaborators: collaboratorBaseline,
         thumbnailEventId: thumbnailEventId,
         playOrder: playOrder,
+        continuousPlayback: continuousPlayback,
         onLocalSaved: onLocalSaved,
         onPublicationUnconfirmed: onPublicationUnconfirmed,
       ),
@@ -802,6 +810,7 @@ class CuratedListService extends ChangeNotifier {
     List<String>? allowedCollaborators,
     String? thumbnailEventId,
     PlayOrder? playOrder,
+    bool? continuousPlayback,
     void Function()? onLocalSaved,
     void Function()? onPublicationUnconfirmed,
   }) async {
@@ -849,7 +858,7 @@ class CuratedListService extends ChangeNotifier {
           ? collaborators.isNotEmpty
           : isCollaborative ?? list.isCollaborative;
 
-      final updatedList = list.copyWith(
+      final edited = list.copyWith(
         pubkey: list.pubkey ?? _relayGateway.currentAuthenticatedPubkey(),
         name: name ?? list.name,
         description: description ?? list.description,
@@ -864,6 +873,9 @@ class CuratedListService extends ChangeNotifier {
         playOrder: playOrder ?? list.playOrder,
         updatedAt: clock.now(),
       );
+      final updatedList = continuousPlayback == null || !list.isSeries
+          ? edited
+          : edited.withContinuousPlayback(continuous: continuousPlayback);
       if (!hasValidCuratedListVisibility(
         updatedList.isPublic,
         updatedList.isCollaborative,

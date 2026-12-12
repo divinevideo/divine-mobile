@@ -4049,6 +4049,24 @@ abstract class AppLocalizations {
   /// **'Series name'**
   String get videoSeriesNameLabel;
 
+  /// Switch in the New series form and in a series' settings that makes the series play as one video: its episodes run into each other without a break, as for a music video split into parts.
+  ///
+  /// In en, this message translates to:
+  /// **'Play as one video'**
+  String get videoSeriesContinuousLabel;
+
+  /// Subtitle of the play-as-one-video switch while it is on: the episodes join with no gap between them.
+  ///
+  /// In en, this message translates to:
+  /// **'Episodes run into each other with no gap'**
+  String get videoSeriesContinuousOnSubtitle;
+
+  /// Subtitle of the play-as-one-video switch while it is off: viewers watch one episode at a time and swipe to the next.
+  ///
+  /// In en, this message translates to:
+  /// **'One episode at a time, swipe for the next'**
+  String get videoSeriesContinuousOffSubtitle;
+
   /// On an Add yours sticker in the player: how many people answered its prompt with a video.
   ///
   /// In en, this message translates to:

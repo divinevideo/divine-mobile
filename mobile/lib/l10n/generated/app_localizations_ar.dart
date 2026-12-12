@@ -2443,6 +2443,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoSeriesNameLabel => 'اسم السلسلة';
 
   @override
+  String get videoSeriesContinuousLabel => 'التشغيل كفيديو واحد';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'تتصل الحلقات ببعضها دون أي فاصل';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'حلقة واحدة في كل مرة، والانتقال إلى التالية بالسحب';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

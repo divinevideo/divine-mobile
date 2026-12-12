@@ -2398,6 +2398,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoSeriesNameLabel => 'Tên loạt video';
 
   @override
+  String get videoSeriesContinuousLabel => 'Phát như một video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Các tập nối liền nhau, không ngắt quãng';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Từng tập một, vuốt để xem tập tiếp theo';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

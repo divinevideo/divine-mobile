@@ -1,5 +1,5 @@
-// ABOUTME: Tests the New series form's cubit: a series needs a name, and its
-// ABOUTME: name and description are handed back trimmed.
+// ABOUTME: Tests the New series form's cubit: a series needs a name, its name
+// ABOUTME: and description come back trimmed, and it can play as one video.
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,20 +43,39 @@ void main() {
 
         expect(form.series, const NewVideoSeries(name: 'Road trip'));
       });
+
+      test(
+        'plays one episode at a time unless the creator chose one video',
+        () {
+          final form = NewVideoSeriesFormCubit()..nameChanged('Song');
+          addTearDown(form.close);
+
+          expect(form.series?.continuous, isFalse);
+
+          form.continuousChanged(continuous: true);
+
+          expect(
+            form.series,
+            const NewVideoSeries(name: 'Song', continuous: true),
+          );
+        },
+      );
     });
 
     group('typing', () {
-      blocTest<NewVideoSeriesFormCubit, ({String name, String description})>(
-        'keeps what was typed in each field',
+      blocTest<NewVideoSeriesFormCubit, NewVideoSeriesFormState>(
+        'keeps what was set in each field',
         build: NewVideoSeriesFormCubit.new,
         act: (form) => form
           ..nameChanged('Road')
           ..descriptionChanged('About')
+          ..continuousChanged(continuous: true)
           ..nameChanged('Road trip'),
         expect: () => const [
-          (name: 'Road', description: ''),
-          (name: 'Road', description: 'About'),
-          (name: 'Road trip', description: 'About'),
+          (name: 'Road', description: '', continuous: false),
+          (name: 'Road', description: 'About', continuous: false),
+          (name: 'Road', description: 'About', continuous: true),
+          (name: 'Road trip', description: 'About', continuous: true),
         ],
       );
     });

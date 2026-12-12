@@ -1975,6 +1975,18 @@
   "@videoSeriesNameLabel": {
     "description": "Label of the name field in the New series form."
   },
+  "videoSeriesContinuousLabel": "Play as one video",
+  "@videoSeriesContinuousLabel": {
+    "description": "Switch in the New series form and in a series' settings that makes the series play as one video: its episodes run into each other without a break, as for a music video split into parts."
+  },
+  "videoSeriesContinuousOnSubtitle": "Episodes run into each other with no gap",
+  "@videoSeriesContinuousOnSubtitle": {
+    "description": "Subtitle of the play-as-one-video switch while it is on: the episodes join with no gap between them."
+  },
+  "videoSeriesContinuousOffSubtitle": "One episode at a time, swipe for the next",
+  "@videoSeriesContinuousOffSubtitle": {
+    "description": "Subtitle of the play-as-one-video switch while it is off: viewers watch one episode at a time and swipe to the next."
+  },
   "videoStickerAddYoursJoined": "{count, plural, =0{Be the first} =1{1 joined} other{{count} joined}}",
   "@videoStickerAddYoursJoined": {
     "description": "On an Add yours sticker in the player: how many people answered its prompt with a video.",

@@ -58,6 +58,31 @@ Series created by Divine are non-collaborative and public. When reading a
 series, the app only accepts kind-34236 coordinates whose embedded author
 matches the list author. Malformed or foreign-author entries are ignored.
 
+#### Playing as one video
+
+A creator can choose that a series plays as one video, for example a music
+video posted in parts. The series list then carries one more tag:
+
+```text
+["playback", "continuous"]
+```
+
+The tag counts only on a list that also carries `["series", "true"]`; on any
+other list it is ignored. A series without it plays one part at a time, as
+before. The creator sets it on the New series form and can change it later in
+the series settings. Apps that do not know the tag keep it, because the list
+converter carries every tag it does not read through `preservedTags`, and an
+offline edit replays the choice the owner made rather than the copy it was
+made on.
+
+Only the series player reads the tag. Feeds still show each part on its own.
+In the series player, every part becomes a clip of one native player, starting
+at the tapped part and looping the whole series. Each clip ends where both its
+picture and its sound end (`trimToCommonTrackEnd`), so the sound runs from one
+part into the next without a gap. A series falls back to one part at a time
+when any part needs a content warning first, has no playable URL, or the player
+cannot load the parts.
+
 ### Video reference
 
 Each newly published series video carries a marked reference to the list:

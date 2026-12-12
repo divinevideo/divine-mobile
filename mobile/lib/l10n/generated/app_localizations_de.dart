@@ -2467,6 +2467,17 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoSeriesNameLabel => 'Name der Serie';
 
   @override
+  String get videoSeriesContinuousLabel => 'Als ein Video abspielen';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Die Folgen gehen ohne Lücke ineinander über';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Eine Folge nach der anderen, wischen für die nächste';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

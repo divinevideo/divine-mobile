@@ -281,6 +281,41 @@ class CuratedList extends Equatable {
   static bool _isSeriesMarker(List<String> tag) =>
       tag.length >= 2 && tag[0] == 'series' && tag[1] == 'true';
 
+  /// The tag that makes a series play as one video.
+  static const continuousPlaybackTag = ['playback', 'continuous'];
+
+  /// Whether this series plays as one video: its episodes run on into each
+  /// other without a break (`["playback", "continuous"]`), instead of one at
+  /// a time.
+  bool get playsContinuously =>
+      isSeries &&
+      [
+        ...preservedTags,
+        ...preservedPrivateTags,
+      ].any(_isContinuousPlaybackMarker);
+
+  /// A copy of this list that plays as one video when [continuous], or one
+  /// episode at a time when not.
+  ///
+  /// Every other preserved tag keeps its place.
+  CuratedList withContinuousPlayback({required bool continuous}) {
+    final kept = [
+      for (final tag in preservedTags)
+        if (!_isPlaybackTag(tag)) tag,
+    ];
+    return copyWith(
+      preservedTags: [...kept, if (continuous) continuousPlaybackTag],
+    );
+  }
+
+  static bool _isPlaybackTag(List<String> tag) =>
+      tag.isNotEmpty && tag[0] == continuousPlaybackTag[0];
+
+  static bool _isContinuousPlaybackMarker(List<String> tag) =>
+      tag.length >= 2 &&
+      tag[0] == continuousPlaybackTag[0] &&
+      tag[1] == continuousPlaybackTag[1];
+
   /// The episodes of a series in its creator's order: the list's kind-34236
   /// addresses by the list's own author.
   ///

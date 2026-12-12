@@ -2258,6 +2258,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoSeriesNameLabel => 'シリーズ名';
 
   @override
+  String get videoSeriesContinuousLabel => '1本の動画として再生';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle => '各話が途切れずにつながって再生されます';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle => '1話ずつ再生します。スワイプで次の話へ';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

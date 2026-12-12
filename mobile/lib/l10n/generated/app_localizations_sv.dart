@@ -2429,6 +2429,17 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoSeriesNameLabel => 'Seriens namn';
 
   @override
+  String get videoSeriesContinuousLabel => 'Spela som en video';
+
+  @override
+  String get videoSeriesContinuousOnSubtitle =>
+      'Avsnitten går rakt in i varandra utan glapp';
+
+  @override
+  String get videoSeriesContinuousOffSubtitle =>
+      'Ett avsnitt i taget, svep för nästa';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

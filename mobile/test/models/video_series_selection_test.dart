@@ -51,7 +51,17 @@ void main() {
         final restored = VideoSeriesSelection.fromJson(json);
 
         expect(json, isNot(contains('newDescription')));
+        expect(json, isNot(contains('newContinuous')));
         expect(restored, equals(selection));
+      });
+
+      test('reads back a $NewVideoSeries that plays as one video', () {
+        const selection = NewVideoSeries(name: 'Song', continuous: true);
+
+        final restored = VideoSeriesSelection.fromJson(selection.toJson());
+
+        expect(restored, equals(selection));
+        expect((restored! as NewVideoSeries).continuous, isTrue);
       });
 
       test('drops a blank description', () {
@@ -144,6 +154,18 @@ void main() {
           a,
           isNot(
             equals(const NewVideoSeries(name: 'Other', description: 'About')),
+          ),
+        );
+        expect(
+          a,
+          isNot(
+            equals(
+              const NewVideoSeries(
+                name: 'Series',
+                description: 'About',
+                continuous: true,
+              ),
+            ),
           ),
         );
       });
