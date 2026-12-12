@@ -31,6 +31,7 @@ class AccountLabelService {
 
   final AccountPreferenceStore? _accountPreferences;
   StreamSubscription<void>? _accountSubscription;
+  bool _disposed = false;
   Stream<void>? get changes => _accountPreferences?.changes;
   void _refreshAccount() {
     _accountLabels = ContentLabel.fromCsv(
@@ -39,6 +40,7 @@ class AccountLabelService {
   }
 
   void dispose() {
+    _disposed = true;
     unawaited(_accountSubscription?.cancel());
   }
 
@@ -155,7 +157,9 @@ class AccountLabelService {
     String? expectedPubkey,
   }) async {
     final pubkey = expectedPubkey ?? _authService.currentPublicKeyHex;
-    if (pubkey != _authService.currentPublicKeyHex) return;
+    bool canPublish() =>
+        !_disposed && pubkey == _authService.currentPublicKeyHex;
+    if (!canPublish()) return;
     if (pubkey == null) {
       Log.warning(
         'Cannot publish account labels - not authenticated',
@@ -187,12 +191,12 @@ class AccountLabelService {
         return;
       }
 
-      if (pubkey != _authService.currentPublicKeyHex ||
-          event.pubkey != pubkey) {
-        return;
-      }
+      if (!canPublish() || event.pubkey != pubkey) return;
       // A socket taking the frame is not a relay accepting it (#11979).
-      final outcome = await _nostrClient.publishEventAwaitOk(event);
+      final outcome = await _nostrClient.publishEventAwaitOk(
+        event,
+        canPublish: canPublish,
+      );
       if (outcome.acceptedByAny) {
         Log.info(
           'Published account labels: '

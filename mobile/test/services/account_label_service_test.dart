@@ -209,6 +209,30 @@ void main() {
           .where((entry) => entry.name == 'AccountLabelService')
           .toList();
 
+      test('only allows a delayed send in the originating session', () async {
+        relayAnswers(acceptedBy: [relay]);
+        await service.setAccountLabels({ContentLabel.nudity});
+
+        final captured = verify(
+          () => nostrClient.publishEventAwaitOk(
+            event,
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            canPublish: captureAny(named: 'canPublish'),
+          ),
+        ).captured.single;
+        expect(captured, isA<bool Function()>());
+        final canPublish = captured as bool Function();
+        expect(canPublish(), isTrue);
+
+        when(() => authService.currentPublicKeyHex).thenReturn('b' * 64);
+        expect(canPublish(), isFalse);
+
+        when(() => authService.currentPublicKeyHex).thenReturn(pubkey);
+        service.dispose();
+        expect(canPublish(), isFalse);
+      });
+
       test('does not report labels no relay accepted as published', () async {
         relayAnswers(rejectedBy: const {relay: 'blocked: injected'});
 
