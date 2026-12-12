@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
@@ -22,6 +23,7 @@ import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect
     show videoEffectLabel;
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_saved_effect_styles_sheet.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
+import 'package:openvine/widgets/video_editor/video_editor_tips_button.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectPreview;
@@ -355,6 +357,9 @@ class _TopBarContent extends StatelessWidget {
     return Align(
       alignment: .topCenter,
       child: VideoEditorToolbar(
+        secondaryTrailing: const VideoEditorTipsButton(
+          tipsContext: CameraTipsContext.editorEffects,
+        ),
         closeSemanticLabel: context.l10n
             .videoEditorDiscardToolChangesSemanticLabel(toolName),
         doneSemanticLabel: context.l10n

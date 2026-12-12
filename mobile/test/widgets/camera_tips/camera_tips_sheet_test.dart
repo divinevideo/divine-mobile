@@ -134,6 +134,7 @@ void main() {
       expect(find.text(l10n.cameraTipsQuickTipEditorDraw), findsOneWidget);
       expect(find.text(l10n.cameraTipsRecommendedSection), findsOneWidget);
       expect(find.text(l10n.cameraTipsMoreSection), findsOneWidget);
+      expect(find.text('6s'), findsWidgets);
       expect(
         find.text('Need help combining your drawings?'),
         findsOneWidget,
@@ -240,7 +241,7 @@ void main() {
                     onPressed: () => unawaited(
                       showCameraTipsSheet(
                         context,
-                        ref,
+                        videosRepository: ref.read(videosRepositoryProvider),
                         tipsContext: CameraTipsContext.recorderCapture,
                         recorderBloc: recorderBloc,
                       ),
@@ -289,57 +290,86 @@ void main() {
       },
     );
 
-    testWidgets('externally pauses and resumes editor playback', (
-      tester,
-    ) async {
-      final editorBloc = _MockVideoEditorMainBloc();
-      when(() => editorBloc.state).thenReturn(const VideoEditorMainState());
-      when(() => editorBloc.isClosed).thenReturn(false);
+    for (final (description, initialState, shouldResume) in [
+      (
+        'pauses and resumes a playing editor preview',
+        const VideoEditorMainState(isPlaying: true),
+        true,
+      ),
+      (
+        'leaves a user-paused editor preview paused',
+        const VideoEditorMainState(),
+        false,
+      ),
+      (
+        'does not release an existing external pause',
+        const VideoEditorMainState(
+          isPlaying: true,
+          isExternalPauseRequested: true,
+        ),
+        false,
+      ),
+    ]) {
+      testWidgets(description, (tester) async {
+        final editorBloc = _MockVideoEditorMainBloc();
+        when(() => editorBloc.state).thenReturn(initialState);
+        when(() => editorBloc.isClosed).thenReturn(false);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            videosRepositoryProvider.overrideWithValue(mockVideosRepository),
-          ],
-          child: MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: Consumer(
-                builder: (context, ref, _) => ElevatedButton(
-                  onPressed: () => unawaited(
-                    showCameraTipsSheet(
-                      context,
-                      ref,
-                      tipsContext: CameraTipsContext.editorMain,
-                      editorMainBloc: editorBloc,
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => ElevatedButton(
+                    onPressed: () => unawaited(
+                      showCameraTipsSheet(
+                        context,
+                        videosRepository: ref.read(videosRepositoryProvider),
+                        tipsContext: CameraTipsContext.editorMain,
+                        editorMainBloc: editorBloc,
+                      ),
                     ),
+                    child: const Text('Open Editor Tips'),
                   ),
-                  child: const Text('Open Editor Tips'),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.text('Open Editor Tips'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Open Editor Tips'));
+        await tester.pumpAndSettle();
 
-      verify(
-        () => editorBloc.add(
+        final sheetTitle = find.text(l10n.cameraTipsSheetTitle);
+        expect(sheetTitle, findsOneWidget);
+        void pausePlayback() => editorBloc.add(
           const VideoEditorExternalPauseRequested(isPaused: true),
-        ),
-      ).called(1);
-
-      Navigator.of(tester.element(find.text(l10n.cameraTipsSheetTitle))).pop();
-      await tester.pumpAndSettle();
-
-      verify(
-        () => editorBloc.add(
+        );
+        void resumePlayback() => editorBloc.add(
           const VideoEditorExternalPauseRequested(isPaused: false),
-        ),
-      ).called(1);
-    });
+        );
+
+        if (shouldResume) {
+          verify(pausePlayback).called(1);
+          verifyNever(resumePlayback);
+        } else {
+          verifyNever(pausePlayback);
+        }
+
+        Navigator.of(tester.element(sheetTitle)).pop();
+        await tester.pumpAndSettle();
+
+        if (shouldResume) {
+          verify(resumePlayback).called(1);
+        } else {
+          verifyNever(resumePlayback);
+        }
+      });
+    }
   });
 }

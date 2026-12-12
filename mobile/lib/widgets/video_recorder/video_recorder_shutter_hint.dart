@@ -1,8 +1,6 @@
 // ABOUTME: First-time non-blocking shutter hint pill for the camera recorder.
 // ABOUTME: Auto-dismisses permanently in SharedPreferences on first capture.
 
-import 'dart:async';
-
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +12,8 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/utils/detached_future.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// SharedPreferences key recording that the user has filmed at least once and
 /// no longer needs the first-time shutter hint.
@@ -60,10 +60,13 @@ class _VideoRecorderShutterHintState
   void _markDismissed() {
     if (_dismissed) return;
     setState(() => _dismissed = true);
-    unawaited(
+    runDetached(
       ref
           .read(sharedPreferencesProvider)
           .setBool(kCameraShutterHintDismissedKey, true),
+      'persist shutter hint dismissal',
+      logName: 'VideoRecorderShutterHint',
+      category: LogCategory.video,
     );
   }
 

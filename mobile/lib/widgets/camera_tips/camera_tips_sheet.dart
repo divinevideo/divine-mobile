@@ -5,7 +5,7 @@ import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
@@ -14,11 +14,11 @@ import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/camera_tips/camera_tips_video_player.dart';
 import 'package:openvine/widgets/video_recorder/remote_record_pause.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 /// Builder for the inline tutorial video player, overrideable in tests so
 /// widget tests can exercise selection and mute controls without native player
@@ -38,17 +38,15 @@ typedef CameraTipsPlayerBuilder = Widget Function(
 /// tutorial video playback does not contend with the camera session.
 ///
 /// When opened from the editor ([editorMainBloc] provided), the editor's
-/// preview playback is externally paused while the sheet is open and resumed
-/// once it closes.
+/// preview playback is paused and resumed only if it was playing when opened.
 Future<void> showCameraTipsSheet(
-  BuildContext context,
-  WidgetRef ref, {
+  BuildContext context, {
+  required VideosRepository videosRepository,
   required CameraTipsContext tipsContext,
   VideoRecorderBloc? recorderBloc,
   VideoEditorMainBloc? editorMainBloc,
   CameraTipsPlayerBuilder? playerBuilder,
 }) async {
-  final videosRepository = ref.read(videosRepositoryProvider);
   final cubit = CameraTipsCubit(
     videosRepository: videosRepository,
     tipsContext: tipsContext,
@@ -99,7 +97,9 @@ Future<void> showCameraTipsSheet(
           );
         }
       }
-    } else if (editorMainBloc != null) {
+    } else if (editorMainBloc != null &&
+        editorMainBloc.state.isPlaying &&
+        !editorMainBloc.state.isExternalPauseRequested) {
       editorMainBloc.addIfOpen(
         const VideoEditorExternalPauseRequested(isPaused: true),
       );
@@ -272,7 +272,7 @@ class _QuickTipBanner extends StatelessWidget {
             const Padding(
               padding: .only(top: 2),
               child: DivineIcon(
-                icon: DivineIconName.sparkle,
+                icon: DivineIconName.info,
                 color: VineTheme.primary,
                 size: 20,
               ),
@@ -506,7 +506,11 @@ class _TutorialCard extends StatelessWidget {
                               )
                             else if (duration != null && duration > 0)
                               Text(
-                                l10n.cameraTipsDurationSeconds('$duration'),
+                                l10n.cameraTipsDurationSeconds(
+                                  NumberFormat.decimalPattern(
+                                    l10n.localeName,
+                                  ).format(duration),
+                                ),
                                 style: VineTheme.labelSmallFont(
                                   color: colors.mutedText,
                                 ),

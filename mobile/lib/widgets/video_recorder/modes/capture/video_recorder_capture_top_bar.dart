@@ -9,6 +9,7 @@ import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/utils/video_editor_utils.dart';
 import 'package:openvine/widgets/camera_tips/camera_tips_sheet.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
@@ -121,7 +122,9 @@ class VideoRecorderCaptureTopBar extends ConsumerWidget {
                               onPressed: () => unawaited(
                                 showCameraTipsSheet(
                                   context,
-                                  ref,
+                                  videosRepository: ref.read(
+                                    videosRepositoryProvider,
+                                  ),
                                   tipsContext:
                                       CameraTipsContext.fromRecorderMode(
                                         recorderMode,
