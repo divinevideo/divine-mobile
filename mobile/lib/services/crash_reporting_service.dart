@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:drift/drift.dart' show CouldNotRollBackException;
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:openvine/observability/crash_reporter.dart';
@@ -444,18 +445,32 @@ class CrashReportingService implements DeduplicatingCrashReporter {
   }
 }
 
-/// [error], or a stand-in with the same text minus every secret the log sink
-/// removes (Nostr private keys, DM push tickets) when its text quotes one.
+/// [error], or a stand-in with the same text minus everything the log sink
+/// removes (Nostr private keys, DM push tickets, the values a database
+/// statement bound) when its text quotes one.
 ///
 /// Crashlytics reports an error by its `toString`, and a database error quotes
-/// its statement's parameters, so a failed DM write would otherwise send the
-/// push ticket in the rumor's tags to a third party.
+/// every value its statement bound, so a failed DM write would otherwise send
+/// the message text and its pubkeys to a third party (#12017).
 Object? _withoutSecrets(Object? error) {
   if (error == null) return null;
   final text = error.toString();
-  final redacted = redactLogSecrets(text);
+  final redacted = _redactedText(error);
   return redacted == text ? error : _RedactedReportError(redacted);
 }
+
+/// [error]'s text as [redactLogSecrets] leaves it, keeping a rollback's cause.
+///
+/// The redaction cuts the text at its first statement's values, and a failed
+/// rollback prints its own statement before the error that caused it. SQLite
+/// rolls a transaction back by itself on a full disk, so that cause is the one
+/// a report needs: redact the two apart.
+String _redactedText(Object error) => switch (error) {
+  CouldNotRollBackException(:final exception, :final cause) =>
+    'CouldNotRollBackException: ${_redactedText(exception)}\n'
+        'Rolled back because of ${_redactedText(cause)}',
+  _ => redactLogSecrets(error.toString()),
+};
 
 /// An error whose text had a secret removed before it was reported.
 class _RedactedReportError implements Exception {
