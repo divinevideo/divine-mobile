@@ -10116,6 +10116,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectAurora => 'Aurora';
 
   @override
+  String get videoEditorEffectFirelight => 'Cahaya api';
+
+  @override
   String get videoEditorEffectSnow => 'Salju';
 
   @override

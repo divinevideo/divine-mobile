@@ -9724,6 +9724,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectAurora => 'オーロラ';
 
   @override
+  String get videoEditorEffectFirelight => '焚き火の明かり';
+
+  @override
   String get videoEditorEffectSnow => '雪';
 
   @override

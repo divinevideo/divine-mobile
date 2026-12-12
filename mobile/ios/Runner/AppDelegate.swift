@@ -40,6 +40,7 @@ extension FlutterError: @retroactive Error {}
     LensFlareVideoEffect.register()
     PoliceLightsVideoEffect.register()
     AuroraVideoEffect.register()
+    FirelightVideoEffect.register()
     ParticlesVideoEffect.register()
     EmojiRainVideoEffect.register()
     TiltShiftVideoEffect.register()

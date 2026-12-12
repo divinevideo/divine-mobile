@@ -1757,7 +1757,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(117));
+      expect(custom, hasLength(118));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2010,8 +2010,8 @@ void main() {
     });
 
     test('lists the light rays, anamorphic, prism, window light, spotlight, '
-        'disco, laser, lightning, lens flare, police lights and aurora under '
-        'light, after the light leak', () {
+        'disco, laser, lightning, lens flare, police lights, aurora and '
+        'firelight under light, after the light leak', () {
       expect(EditorEffectCategory.light.types, [
         const EditorEffectType.builtIn(VideoEffectType.strobe),
         const EditorEffectType.builtIn(VideoEffectType.negativeFlash),
@@ -2029,6 +2029,7 @@ void main() {
         EditorEffectType.lensFlare,
         EditorEffectType.policeLights,
         EditorEffectType.aurora,
+        EditorEffectType.firelight,
       ]);
     });
 
@@ -2153,6 +2154,29 @@ void main() {
       expect(EditorEffectType.fireworks.isFlashing, isFalse);
       expect(EditorEffectType.fireworks.exclusiveGroup, isNull);
       expect(isFlashingCustomVideoEffect(fireworksVideoEffectId), isFalse);
+    });
+
+    test('lets the firelight flicker without counting as flashing, so it '
+        'needs no content warning and plays all through its window', () {
+      const firelight = EditorEffectType.firelight;
+      expect(firelight.customId, 'divine.firelight');
+      expect(firelight.category, EditorEffectCategory.light);
+      expect(firelight.isFlashing, isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: firelightVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(firelight.supportsOnBeat, isFalse);
+      expect(firelight.exclusiveGroup, isNull);
+      expect(firelight.placement, EditorEffectPlacement.wholeVideo);
     });
 
     test('plays the camcorder, the handheld screen, the film burn, the LED '
@@ -2746,14 +2770,15 @@ void main() {
         endTime: end,
       );
 
-      test('hands the handheld sway, the speed lines, the hologram and the '
-          'film burn how long their window lasts, which they repeat or burn '
-          'through over', () {
+      test('hands the handheld sway, the speed lines, the hologram, the '
+          'film burn and the firelight how long their window lasts, which '
+          'they repeat, burn through or blend their flicker back over', () {
         for (final type in [
           EditorEffectType.handheldSway,
           EditorEffectType.speedLines,
           EditorEffectType.hologram,
           EditorEffectType.filmBurn,
+          EditorEffectType.firelight,
         ]) {
           expect(
             customVideoEffectRenderParams(looping(type), plain, const []),

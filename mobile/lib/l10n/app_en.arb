@@ -8006,6 +8006,10 @@
   "@videoEditorEffectAurora": {
     "description": "Name of a video effect: soft curtains of green and violet light, like the northern lights, ripple and drift slowly across the upper part of the picture."
   },
+  "videoEditorEffectFirelight": "Firelight",
+  "@videoEditorEffectFirelight": {
+    "description": "Name of a video effect: the picture is lit warm and orange by a campfire just below its bottom edge, darker towards the corners, and the light flickers gently."
+  },
   "videoEditorEffectSnow": "Snow",
   "@videoEditorEffectSnow": {
     "description": "Name of a video effect: snowflakes fall over the picture."

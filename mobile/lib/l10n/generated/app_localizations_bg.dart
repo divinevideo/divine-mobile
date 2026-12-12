@@ -10296,6 +10296,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectAurora => 'Северно сияние';
 
   @override
+  String get videoEditorEffectFirelight => 'Светлина от огън';
+
+  @override
   String get videoEditorEffectSnow => 'Сняг';
 
   @override
