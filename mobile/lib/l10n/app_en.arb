@@ -4009,6 +4009,14 @@
   },
   "feedForYouEmpty": "Your For You feed is empty.\nExplore videos and follow creators to shape it.",
   "feedFollowingNothingNew": "Nothing new from people you follow.\nFind more creators you like and follow them.",
+  "feedFollowingAllSeen": "You're all caught up.\nYou've seen every video from people you follow.",
+  "@feedFollowingAllSeen": {
+    "description": "Following feed empty state when the viewer has already seen every video from the people they follow."
+  },
+  "feedFollowingShowSeen": "Watch them again",
+  "@feedFollowingShowSeen": {
+    "description": "Button in the Following caught-up state that shows the videos the viewer has already seen again."
+  },
   "feedLatestEmpty": "No new videos yet.\nCheck back soon.",
   "feedClassicEmpty": "No classic Vines yet.\nCheck back soon.",
   "feedExploreVideos": "Explore Videos",

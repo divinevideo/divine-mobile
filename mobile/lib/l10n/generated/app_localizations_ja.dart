@@ -4964,6 +4964,12 @@ class AppLocalizationsJa extends AppLocalizations {
       'フォロー中の人の新しい動画はありません。\n気に入ったクリエイターをもっと見つけてフォローしましょう。';
 
   @override
+  String get feedFollowingAllSeen => 'すべて見終わりました。\nフォロー中の人の動画はすべて視聴済みです。';
+
+  @override
+  String get feedFollowingShowSeen => 'もう一度見る';
+
+  @override
   String get feedLatestEmpty => '新しい動画はまだありません。\nしばらくしてからもう一度確認してください。';
 
   @override

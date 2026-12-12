@@ -5280,6 +5280,13 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کے فالو کردہ لوگوں کی طرف سے کچھ نیا نہیں۔\nمزید پسندیدہ کریئیٹرز تلاش کریں اور انہیں فالو کریں۔';
 
   @override
+  String get feedFollowingAllSeen =>
+      'سب کچھ دیکھا جا چکا ہے۔\nآپ کے فالو کردہ لوگوں کی تمام ویڈیوز دیکھی جا چکی ہیں۔';
+
+  @override
+  String get feedFollowingShowSeen => 'دوبارہ دیکھیں';
+
+  @override
   String get feedLatestEmpty => 'ابھی کوئی نئی ویڈیو نہیں۔\nجلد دوبارہ دیکھیں۔';
 
   @override

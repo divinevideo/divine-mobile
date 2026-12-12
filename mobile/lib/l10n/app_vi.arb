@@ -2429,6 +2429,8 @@
   },
   "feedForYouEmpty": "Bảng tin Dành cho bạn đang trống.\nKhám phá video và theo dõi nhà sáng tạo để định hình nó.",
   "feedFollowingNothingNew": "Không có gì mới từ người bạn theo dõi.\nTìm thêm nhà sáng tạo bạn thích và theo dõi họ nhé.",
+  "feedFollowingAllSeen": "Bạn đã xem hết rồi.\nBạn đã xem tất cả video từ những người bạn theo dõi.",
+  "feedFollowingShowSeen": "Xem lại",
   "feedLatestEmpty": "Chưa có video mới.\nQuay lại sau nhé.",
   "feedClassicEmpty": "Chưa có Vine kinh điển nào.\nQuay lại sau nhé.",
   "feedExploreVideos": "Khám phá video",

@@ -5332,6 +5332,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'No hay nada nuevo de las personas que seguís.\nEncontrá más creadores que te gusten y seguilos.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Estás al día.\nYa viste todos los videos de las personas que seguís.';
+
+  @override
+  String get feedFollowingShowSeen => 'Volver a verlos';
+
+  @override
   String get feedLatestEmpty => 'Aún no hay videos nuevos.\nVuelve pronto.';
 
   @override

@@ -5340,6 +5340,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nichts Neues von Personen, denen du folgst.\nFinde weitere Creator:innen, die dir gefallen, und folge ihnen.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Du bist auf dem neuesten Stand.\nDu hast alle Videos von Personen gesehen, denen du folgst.';
+
+  @override
+  String get feedFollowingShowSeen => 'Nochmal ansehen';
+
+  @override
   String get feedLatestEmpty =>
       'Noch keine neuen Videos.\nSchau bald wieder vorbei.';
 

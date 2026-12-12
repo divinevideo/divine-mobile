@@ -5210,6 +5210,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Takip ettiğin kişilerden yeni bir şey yok.\nBeğendiğin daha fazla içerik üreticisini bulup takip et.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Her şeyi gördün.\nTakip ettiğin kişilerin tüm videolarını izledin.';
+
+  @override
+  String get feedFollowingShowSeen => 'Tekrar izle';
+
+  @override
   String get feedLatestEmpty =>
       'Henüz yeni video yok.\nYakında tekrar kontrol et.';
 

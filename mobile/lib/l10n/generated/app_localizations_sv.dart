@@ -5268,6 +5268,13 @@ class AppLocalizationsSv extends AppLocalizations {
       'Inget nytt från personer du följer.\nHitta fler kreatörer du gillar och följ dem.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Du är ikapp.\nDu har sett alla videor från personer du följer.';
+
+  @override
+  String get feedFollowingShowSeen => 'Se dem igen';
+
+  @override
   String get feedLatestEmpty => 'Inga nya videor än.\nTitta in igen snart.';
 
   @override

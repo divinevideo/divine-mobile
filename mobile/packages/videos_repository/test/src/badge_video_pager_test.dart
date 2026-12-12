@@ -515,6 +515,32 @@ void main() {
         expect(pager.hasMore, isTrue);
       });
 
+      group('seen videos', () {
+        BadgeVideoPager pagerSeeing({required bool visible}) => BadgeVideoPager(
+          client: client,
+          authors: ['a' * 64],
+          transform: (stats) => stats.map((v) => v.toVideoEvent()).toList(),
+          isVisible: (_) => visible,
+          isSeen: (_) => true,
+          maxHiddenPerPage: 3,
+        );
+
+        test('are left out and reported', () async {
+          final pager = pagerSeeing(visible: true);
+
+          expect(await pager.loadMore(), isEmpty);
+          expect(pager.seenVideosHidden, isTrue);
+          expect(pager.hasMore, isFalse);
+        });
+
+        test('are not reported when they would be hidden anyway', () async {
+          final pager = pagerSeeing(visible: false);
+
+          expect(await pager.loadMore(), isEmpty);
+          expect(pager.seenVideosHidden, isFalse);
+        });
+      });
+
       test('waits for beforePage before choosing visible videos', () async {
         var ready = false;
         final pager = pagerHiding(

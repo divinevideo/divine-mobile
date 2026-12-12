@@ -5343,6 +5343,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Nothing new from people you follow.\nFind more creators you like and follow them.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'You\'re all caught up.\nYou\'ve seen every video from people you follow.';
+
+  @override
+  String get feedFollowingShowSeen => 'Watch them again';
+
+  @override
   String get feedLatestEmpty => 'No new videos yet.\nCheck back soon.';
 
   @override

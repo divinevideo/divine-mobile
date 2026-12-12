@@ -2188,6 +2188,8 @@
   "videoAuthorAvatarSemanticLabel": "የፈጣሪ ፎቶ",
   "feedForYouEmpty": "የእርስዎ ለአንተ ምግብ ባዶ ነው።\nቪዲዮዎችን ያስሱ እና ለመቅረጽ ፈጣሪዎችን ይከተሉ።",
   "feedFollowingNothingNew": "ከሚከተሏቸው ሰዎች አዲስ ነገር የለም።\nተጨማሪ የሚወዷቸውን ፈጣሪዎች ያግኙ እና ይከተሉዋቸው።",
+  "feedFollowingAllSeen": "ሁሉንም አይተዋል።\nከሚከተሏቸው ሰዎች ያሉትን ሁሉንም ቪዲዮዎች አይተዋል።",
+  "feedFollowingShowSeen": "እንደገና ይመልከቱ",
   "feedLatestEmpty": "እስካሁን ምንም አዲስ ቪዲዮዎች የሉም።\nበቅርቡ ተመልሰው ይመልከቱ።",
   "feedClassicEmpty": "እስካሁን ምንም ክላሲኮች የሉም።\nበቅርቡ ተመልሰው ይመልከቱ።",
   "feedExploreVideos": "ቪዲዮዎችን ያስሱ",

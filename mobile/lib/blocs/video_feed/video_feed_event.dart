@@ -92,6 +92,17 @@ final class VideoFeedRefreshRequested extends VideoFeedEvent {
   List<Object?> get props => [];
 }
 
+/// Request to show Following again with the videos the viewer has seen.
+///
+/// Sent from Following's caught-up state. Reloads Following from its first
+/// page, which keeps the seen videos until another source is selected.
+final class VideoFeedSeenVideosRequested extends VideoFeedEvent {
+  const VideoFeedSeenVideosRequested();
+
+  @override
+  List<Object?> get props => [];
+}
+
 /// Request an auto-refresh of the home feed.
 ///
 /// On app resume, refreshes Following, For You or New when the previous load

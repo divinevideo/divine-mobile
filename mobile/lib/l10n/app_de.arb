@@ -1725,6 +1725,8 @@
   "videoAuthorAvatarSemanticLabel": "Avatar des Urhebers",
   "feedForYouEmpty": "Dein Für-dich-Feed ist leer.\nEntdecke Videos und folge Creator:innen, um ihn zu personalisieren.",
   "feedFollowingNothingNew": "Nichts Neues von Personen, denen du folgst.\nFinde weitere Creator:innen, die dir gefallen, und folge ihnen.",
+  "feedFollowingAllSeen": "Du bist auf dem neuesten Stand.\nDu hast alle Videos von Personen gesehen, denen du folgst.",
+  "feedFollowingShowSeen": "Nochmal ansehen",
   "feedLatestEmpty": "Noch keine neuen Videos.\nSchau bald wieder vorbei.",
   "feedClassicEmpty": "Noch keine Klassiker.\nSchau bald wieder vorbei.",
   "feedExploreVideos": "Videos entdecken",

@@ -1725,6 +1725,8 @@
   "videoAuthorAvatarSemanticLabel": "Awatar autora",
   "feedForYouEmpty": "Twój kanał Dla Ciebie jest pusty.\nOdkrywaj filmy i obserwuj twórców, aby go ukształtować.",
   "feedFollowingNothingNew": "Nic nowego od osób, które obserwujesz.\nZnajdź więcej twórców, których lubisz, i zacznij ich obserwować.",
+  "feedFollowingAllSeen": "Jesteś na bieżąco.\nWszystkie filmy od osób, które obserwujesz, są już obejrzane.",
+  "feedFollowingShowSeen": "Obejrzyj ponownie",
   "feedLatestEmpty": "Brak nowych filmów.\nWróć tu wkrótce.",
   "feedClassicEmpty": "Brak klasyków.\nWróć tu wkrótce.",
   "feedExploreVideos": "Odkrywaj filmy",
