@@ -333,7 +333,9 @@ intentionally left intact for triage value — call sites that need to
 redact those should do so explicitly before constructing the error
 message.
 
-A database error can quote the statement and its bound values, including message text, rumor JSON, and pubkeys. The log sink and `CrashReportingService` apply `redactLogSecrets` to remove the bound values and keep the header and SQL. The service also preserves the cause's result code when Drift reports a failed rollback (#12017). Any other sink that formats a database error runs `redactLogSecrets` first. If a statement embeds private values directly in its SQL, its caller must sanitize the error before reporting it.
+`package:sqlite3` errors can quote the statement and its bound values, including message text, rumor JSON, and pubkeys. The log sink and `CrashReportingService` apply `redactLogSecrets` to remove those values and keep the header and SQL. The service also preserves the cause's result code when Drift reports a failed rollback (#12017).
+
+Before any other sink reports a database error, apply `redactLogSecrets`. If the error uses a different parameter format or embeds private values directly in SQL, remove those values separately before reporting it.
 
 If you opt a project-owned exception in by `implements ReportableError`
 directly (skipping the `Reportable` wrapper), the marker bypasses the
