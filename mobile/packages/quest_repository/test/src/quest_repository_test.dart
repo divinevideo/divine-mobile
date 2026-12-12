@@ -458,7 +458,7 @@ void main() {
           QuestAppAction.messageSent: (11, 'send_message'),
           QuestAppAction.inviteLinkShared: (7, 'invite_friend'),
           QuestAppAction.groupChatCreated: (16, 'start_group_chat'),
-          QuestAppAction.videoSharedOutside: (20, 'share_outside'),
+          QuestAppAction.videoSharedOutside: (20, 'share_external'),
           QuestAppAction.videoSharedToGroup: (21, 'share_to_group'),
           QuestAppAction.listShared: (26, 'share_list'),
         };

@@ -23,7 +23,7 @@ const questIdsByDay = <String>[
   'invite_collaborator',
   'reply_own_comment',
   'daily_prompt',
-  'share_outside',
+  'share_external',
   'share_to_group',
   'share_invite_link',
   'post_with_friend',

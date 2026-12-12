@@ -10,7 +10,7 @@ enum QuestAppAction {
   groupChatCreated({'start_group_chat'}),
 
   /// A video was shared outside the app.
-  videoSharedOutside({'share_outside'}),
+  videoSharedOutside({'share_external'}),
 
   /// A video was shared into a group conversation.
   videoSharedToGroup({'share_to_group'}),
