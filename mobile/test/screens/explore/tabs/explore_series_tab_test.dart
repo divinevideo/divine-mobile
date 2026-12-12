@@ -8,6 +8,7 @@ import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -20,9 +21,12 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/screens/explore/tabs/explore_series_tab.dart';
 import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/widgets/vine_cached_image.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../../../helpers/go_router.dart';
 import '../../../helpers/scroll.dart';
+import '../../../helpers/test_helpers.dart';
 import '../../../helpers/test_provider_overrides.dart';
 import '../../../helpers/test_pubkeys.dart';
 
@@ -33,6 +37,19 @@ class _MockCuratedListRepository extends Mock
     implements CuratedListRepository {}
 
 class _MockSeenVideosService extends Mock implements SeenVideosService {}
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
+
+final _hideAllCoversProvider = NotifierProvider<_HideAllCovers, bool>(
+  _HideAllCovers.new,
+);
+
+class _HideAllCovers extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void hideAll() => state = true;
+}
 
 final String _author = testPubkeyFromSeed(3);
 final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
@@ -86,12 +103,13 @@ void main() {
       when(() => cubit.state).thenReturn(state);
     }
 
-    Widget buildView() => testMaterialApp(
+    Widget buildView({List<Override> overrides = const []}) => testMaterialApp(
       theme: VineTheme.theme,
       additionalOverrides: [
         userProfileReactiveProvider.overrideWith(
           (ref, pubkey) => Stream.value(null),
         ),
+        ...overrides,
       ],
       home: MockGoRouterProvider(
         goRouter: goRouter,
@@ -105,6 +123,110 @@ void main() {
     );
 
     group('renders', () {
+      testWidgets(
+        'loads covers only for episodes allowed by the thumbnail policy',
+        (
+          tester,
+        ) async {
+          debugImageCacheOverride = createMockMediaCacheManager();
+          addTearDown(() => debugImageCacheOverride = null);
+          const allowedUrl = 'https://example.com/allowed.jpg';
+          const hiddenUrl = 'https://example.com/hidden.jpg';
+          final allowed = TestHelpers.createVideoEvent(
+            id: 'e1',
+            pubkey: _author,
+            thumbnailUrl: allowedUrl,
+          );
+          final hidden = TestHelpers.createVideoEvent(
+            id: 'e2',
+            pubkey: _author,
+            thumbnailUrl: hiddenUrl,
+          );
+          final videos = _MockVideosRepository();
+          final metadata = Completer<List<VideoEvent>>();
+          final refreshedMetadata = Completer<List<VideoEvent>>();
+          when(
+            () => videos.getVideosByIds(
+              ['e1', 'e2', 'e3'],
+              hydrateBulkStats: false,
+              includeFeedShape: false,
+            ),
+          ).thenAnswer(
+            (_) => metadata.isCompleted
+                ? refreshedMetadata.future
+                : metadata.future,
+          );
+          final series = DiscoveredSeries(
+            list: _series().list,
+            episodeCount: 3,
+            episodes: const [
+              DiscoveredSeriesEpisode(
+                number: 1,
+                videoId: 'e1',
+                title: 'Allowed episode',
+                thumbnailUrl: 'https://example.com/index-preview.jpg',
+              ),
+              DiscoveredSeriesEpisode(
+                number: 2,
+                videoId: 'e2',
+                title: 'Hidden cover',
+                thumbnailUrl: hiddenUrl,
+              ),
+              DiscoveredSeriesEpisode(
+                number: 3,
+                videoId: 'e3',
+                thumbnailUrl: 'https://example.com/unverified.jpg',
+              ),
+            ],
+          );
+          givenState(
+            SeriesDiscoveryState(
+              status: SeriesDiscoveryStatus.success,
+              pages: [
+                [series],
+              ],
+            ),
+          );
+
+          await tester.pumpWidget(
+            buildView(
+              overrides: [
+                videosRepositoryProvider.overrideWithValue(videos),
+                curatedListThumbnailFilterProvider.overrideWith((ref) {
+                  final hideAll = ref.watch(_hideAllCoversProvider);
+                  return (video) => hideAll || video.id == hidden.id;
+                }),
+                curatedListThumbnailPolicyInitializedProvider.overrideWith(
+                  (ref) async {},
+                ),
+              ],
+            ),
+          );
+          expect(find.byType(VineCachedImage), findsNothing);
+
+          metadata.complete([allowed, hidden]);
+          await tester.pump();
+          expect(
+            tester
+                .widget<VineCachedImage>(find.byType(VineCachedImage))
+                .imageUrl,
+            allowedUrl,
+          );
+          expect(find.text('Hidden cover'), findsOneWidget);
+
+          final container = ProviderScope.containerOf(
+            tester.element(find.byType(ExploreSeriesView)),
+          );
+          container.read(_hideAllCoversProvider.notifier).hideAll();
+          await tester.pump();
+          expect(find.byType(VineCachedImage), findsNothing);
+
+          refreshedMetadata.complete([allowed, hidden]);
+          await tester.pump();
+          expect(find.byType(VineCachedImage), findsNothing);
+        },
+      );
+
       testWidgets('placeholder rows while the first page loads', (
         tester,
       ) async {

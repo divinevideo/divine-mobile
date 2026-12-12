@@ -4,11 +4,14 @@
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show UserProfile;
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart'
     show ListSkeletonizer;
 import 'package:openvine/widgets/series/series_shelf_card.dart';
@@ -44,6 +47,36 @@ const double _progressBarHeight = 3;
 double _coverWidthFor(double rowWidth) =>
     (rowWidth - _sidePadding - _coverGap * _coversAcross.floor()) /
     _coversAcross;
+
+/// Loads video metadata in one batch per visible row. The index's cover URLs
+/// lack the metadata needed to apply the viewer's preview policy.
+final FutureProviderFamily<
+  Map<String, String>,
+  ({String? author, List<DiscoveredSeriesEpisode> episodes})
+>
+_episodeCoverUrlsProvider = FutureProvider.autoDispose.family((ref, row) async {
+  final ids = [
+    for (final episode in row.episodes)
+      if (episode.thumbnailUrl != null) episode.videoId,
+  ];
+  if (ids.isEmpty) return const {};
+
+  final videos = ref.watch(videosRepositoryProvider);
+  final hidesPreview = ref.watch(curatedListThumbnailFilterProvider);
+  await ref.watch(curatedListThumbnailPolicyInitializedProvider.future);
+  if (!ref.mounted) return const {};
+
+  final episodes = await videos.getVideosByIds(
+    ids,
+    hydrateBulkStats: false,
+    includeFeedShape: false,
+  );
+  return {
+    for (final episode in episodes)
+      if (episode.pubkey == row.author && !hidesPreview(episode))
+        episode.id: ?episode.effectiveThumbnailUrl,
+  };
+});
 
 /// One series on Explore's Series tab.
 ///
@@ -95,7 +128,7 @@ class SeriesDiscoveryRow extends StatelessWidget {
             _SeriesHeader(series: series, onTap: onOpenSeries),
             if (series.episodes.isNotEmpty)
               _EpisodeCovers(
-                episodes: series.episodes,
+                series: series,
                 watchedVideoIds: watchedVideoIds,
                 nextEpisodeNumber: nextEpisodeNumber,
                 onOpenEpisode: onOpenEpisode,
@@ -228,21 +261,35 @@ class _CreatorLine extends ConsumerWidget {
 }
 
 /// The episode covers in order, scrolling sideways.
-class _EpisodeCovers extends StatelessWidget {
+class _EpisodeCovers extends ConsumerWidget {
   const _EpisodeCovers({
-    required this.episodes,
+    required this.series,
     required this.watchedVideoIds,
     required this.nextEpisodeNumber,
     required this.onOpenEpisode,
   });
 
-  final List<DiscoveredSeriesEpisode> episodes;
+  final DiscoveredSeries series;
   final Set<String> watchedVideoIds;
   final int? nextEpisodeNumber;
   final ValueChanged<DiscoveredSeriesEpisode> onOpenEpisode;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final episodes = series.episodes;
+    final covers = ref
+        .watch(
+          _episodeCoverUrlsProvider((
+            author: series.list.pubkey,
+            episodes: episodes,
+          )),
+        )
+        .when(
+          skipLoadingOnRefresh: false,
+          data: (urls) => urls,
+          error: (_, _) => const <String, String>{},
+          loading: () => const <String, String>{},
+        );
     return LayoutBuilder(
       builder: (context, constraints) {
         final coverWidth = _coverWidthFor(constraints.maxWidth);
@@ -260,6 +307,7 @@ class _EpisodeCovers extends StatelessWidget {
               return _EpisodeCover(
                 key: ValueKey(episode.videoId),
                 episode: episode,
+                thumbnailUrl: covers[episode.videoId],
                 width: coverWidth,
                 isWatched: watchedVideoIds.contains(episode.videoId),
                 isNext: episode.number == nextEpisodeNumber,
@@ -287,6 +335,7 @@ double _episodeTitleHeight(BuildContext context) {
 class _EpisodeCover extends StatelessWidget {
   const _EpisodeCover({
     required this.episode,
+    required this.thumbnailUrl,
     required this.width,
     required this.isWatched,
     required this.isNext,
@@ -295,6 +344,7 @@ class _EpisodeCover extends StatelessWidget {
   });
 
   final DiscoveredSeriesEpisode episode;
+  final String? thumbnailUrl;
   final double width;
   final bool isWatched;
   final bool isNext;
@@ -335,7 +385,7 @@ class _EpisodeCover extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       _CoverImage(
-                        thumbnailUrl: episode.thumbnailUrl,
+                        thumbnailUrl: thumbnailUrl,
                         width: width,
                       ),
                       PositionedDirectional(
