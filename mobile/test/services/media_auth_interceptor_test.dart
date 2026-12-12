@@ -52,6 +52,9 @@ void main() {
       () => mockContentFilterService.adultPlaybackPreference,
     ).thenReturn(ContentFilterPreference.warn);
     when(() => mockAgeVerificationService.initialized).thenAnswer((_) async {});
+    when(
+      () => mockAgeVerificationService.isAwaitingAccountStatus,
+    ).thenReturn(false);
     when(() => mockContentFilterService.initialized).thenAnswer((_) async {});
   });
 
@@ -342,6 +345,78 @@ void main() {
         expect(result, isA<ViewerAuthSignerUnreachable>());
       },
     );
+
+    group('while the account status is unknown', () {
+      late bool awaitingAccountStatus;
+
+      setUp(() {
+        awaitingAccountStatus = true;
+        when(() => mockContext.mounted).thenReturn(true);
+        when(
+          () => mockAgeVerificationService.isAwaitingAccountStatus,
+        ).thenAnswer((_) => awaitingAccountStatus);
+        when(
+          () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+        ).thenAnswer((_) async => true);
+      });
+
+      test('reports a status that is still unknown after asking, without '
+          'asking for an 18+ confirmation', () async {
+        when(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).thenAnswer((_) async {});
+
+        final result = await interceptor.handleUnauthorizedMedia(
+          context: mockContext,
+          sha256Hash: 'abc123',
+          category: 'nudity',
+        );
+
+        expect(result, isA<ViewerAuthAccountStatusUnknown>());
+        verify(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).called(1);
+        verifyNever(
+          () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+        );
+        verifyNever(
+          () => mockMediaViewerAuthService.createAuthHeaders(
+            sha256Hash: any(named: 'sha256Hash'),
+            url: any(named: 'url'),
+            serverUrl: any(named: 'serverUrl'),
+          ),
+        );
+      });
+
+      test('lets a verified adult in once asking brings the status', () async {
+        when(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).thenAnswer((_) async => awaitingAccountStatus = false);
+        when(
+          () => mockAgeVerificationService.isAdultContentVerified,
+        ).thenAnswer((_) => !awaitingAccountStatus);
+        when(
+          () => mockMediaViewerAuthService.createAuthHeaders(
+            sha256Hash: any(named: 'sha256Hash'),
+            url: any(named: 'url'),
+            serverUrl: any(named: 'serverUrl'),
+          ),
+        ).thenAnswer(
+          (_) async => const ViewerAuthAuthorized({'Authorization': 'x'}),
+        );
+
+        final result = await interceptor.handleUnauthorizedMedia(
+          context: mockContext,
+          sha256Hash: 'abc123',
+          category: 'nudity',
+        );
+
+        expect(result, isA<ViewerAuthAuthorized>());
+        verify(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).called(1);
+      });
+    });
   });
 
   group('MediaAuthInterceptor - helper methods', () {

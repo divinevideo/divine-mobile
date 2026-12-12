@@ -76,7 +76,10 @@ class _Account {
       ),
       store = AccountPreferenceStore(preferences) {
     filters = ContentFilterService(
-      ageVerificationService: AgeVerificationService(preferences: preferences),
+      ageVerificationService: AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
+        preferences: preferences,
+      ),
       accountPreferences: store,
     );
   }

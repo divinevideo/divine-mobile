@@ -51,6 +51,7 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       final age = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: await SharedPreferences.getInstance(),
         currentPubkeyHex: () => '11' * 32,
       );
@@ -197,6 +198,7 @@ void main() {
         ContentFilterService.filterMigratedStorageKey: true,
       });
       final age = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: await SharedPreferences.getInstance(),
         currentPubkeyHex: () => '11' * 32,
       );

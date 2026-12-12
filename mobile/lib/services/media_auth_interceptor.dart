@@ -121,11 +121,16 @@ class MediaAuthInterceptor {
 
   /// Handle 401 unauthorized response from Blossom media server.
   ///
+  /// While the account's status is unknown it asks for it first, since the
+  /// viewer can be neither let in nor asked to confirm 18+ without it.
+  ///
   /// Returns [ViewerAuthAuthorized] with request headers when the viewer can
   /// see adult content, [ViewerAuthSignerUnreachable] when a remote signer
   /// timed out, [ViewerAuthBlockedByPreference] when a verified viewer's
-  /// Content Filters keep adult content hidden, or [ViewerAuthUnavailable]
-  /// when the viewer declined / no headers could be created.
+  /// Content Filters keep adult content hidden,
+  /// [ViewerAuthAccountStatusUnknown] when the account's status is still
+  /// unknown after asking, or [ViewerAuthUnavailable] when the viewer declined
+  /// / no headers could be created.
   Future<ViewerAuthResult> handleUnauthorizedMedia({
     required BuildContext context,
     String? sha256Hash,
@@ -141,6 +146,18 @@ class MediaAuthInterceptor {
       );
 
       await _awaitModerationServicesReady();
+
+      if (_ageVerificationService.isAwaitingAccountStatus) {
+        await _ageVerificationService.askForAccountStatus();
+        if (_ageVerificationService.isAwaitingAccountStatus) {
+          Log.info(
+            'Account status still unknown; not asking for age verification',
+            name: 'MediaAuthInterceptor',
+            category: LogCategory.system,
+          );
+          return const ViewerAuthAccountStatusUnknown();
+        }
+      }
 
       final playbackPreference = _contentFilterService.adultPlaybackPreference;
 

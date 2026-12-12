@@ -13,7 +13,6 @@ import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/providers/app_providers.dart';
-import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
 import 'package:openvine/utils/blossom_blob_hash.dart';
@@ -102,13 +101,6 @@ Future<void> retryAgeRestrictedPooledVideo({
       return;
     }
 
-    // Without an answer about the account, the viewer can be neither let in nor
-    // asked, so get one first.
-    if (ref.read(ageVerificationServiceProvider).isAwaitingAccountStatus) {
-      await ref.read(protectedMinorStatusRetryProvider).askNow();
-      if (!context.mounted) return;
-    }
-
     final authResult = await ref
         .read(mediaAuthInterceptorProvider)
         .handleUnauthorizedMedia(
@@ -167,11 +159,20 @@ Future<void> retryAgeRestrictedPooledVideo({
         // of implying verification failed. Unawaited so the "Verify age"
         // spinner clears as the sheet opens rather than when it closes.
         unawaited(_promptAdultContentHidden(context));
+      case ViewerAuthAccountStatusUnknown():
+        Log.warning(
+          'Age-gated playback still waiting on the account status for event '
+          '${video.id}',
+          name: _logName,
+          category: LogCategory.video,
+        );
+        _showVerifyAgeFailed(context);
       case ViewerAuthUnavailable():
-        // Unavailable covers a deliberate decline (stay silent), an
-        // accept-then-no-header case, and an account whose status is not known
-        // yet, so it was never asked. Surface feedback for the last two, so
-        // neither is a silent no-op.
+        // Unavailable covers a deliberate decline (stay silent) and an
+        // accept-then-no-header case. It can also arrive while the account's
+        // status is unknown, if checking it failed or the account changed
+        // meanwhile. Surface feedback for all but the decline, so none of them
+        // is a silent no-op.
         final ageVerification = ref.read(ageVerificationServiceProvider);
         if (ageVerification.isAdultContentVerified ||
             ageVerification.isAwaitingAccountStatus) {
@@ -248,6 +249,7 @@ Future<void> autoRetryAgeRestrictedPooledVideo({
           ..report(video.id, PlaybackStatus.ready);
       case ViewerAuthSignerUnreachable():
       case ViewerAuthBlockedByPreference():
+      case ViewerAuthAccountStatusUnknown():
       case ViewerAuthUnavailable():
         break;
     }

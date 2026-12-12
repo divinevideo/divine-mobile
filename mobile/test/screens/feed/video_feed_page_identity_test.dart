@@ -207,6 +207,7 @@ Future<_SafetyPolicyHome> _mountSafetyPolicyHome(
   ).thenAnswer((_) async => const HomeFeedResult(videos: []));
   late ProviderContainer container;
   final ageVerification = AgeVerificationService(
+    hasProtectedMinorClearance: () => true,
     preferences: preferences,
     currentPubkeyHex: () => _policyViewer,
     onAdultContentVerificationChanged: () => container

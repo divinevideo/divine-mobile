@@ -87,7 +87,7 @@ void main() {
         },
       );
       await viewer.loadAccountSettings();
-      expect(viewer.age, isNotNull);
+      viewer.startAgeVerification();
       await viewer.settle();
       expect(viewer.age.isAwaitingAccountStatus, isTrue);
 
@@ -266,6 +266,7 @@ void main() {
       expect(checks, 2);
       expect(played, 0);
       expect(find.byType(AgeVerificationDialog), findsNothing);
+      expect(find.text(failureText), findsNothing);
       await close(tester, viewer);
     });
   });

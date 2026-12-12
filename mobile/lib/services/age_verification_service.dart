@@ -13,16 +13,18 @@ import 'package:unified_logger/unified_logger.dart';
 class AgeVerificationService {
   AgeVerificationService({
     required SharedPreferences preferences,
+    required bool Function() hasProtectedMinorClearance,
     AccountPreferenceStore? accountPreferences,
     bool Function()? isProtectedMinor,
-    bool Function()? hasProtectedMinorClearance,
+    Future<void> Function()? askForAccountStatus,
     String? Function()? currentPubkeyHex,
     Future<void> Function()? onAdultMediaAccessRevoked,
     VoidCallback? onAdultContentVerificationChanged,
   }) : _preferences = preferences,
        _accountPreferences = accountPreferences,
        _isProtectedMinor = isProtectedMinor ?? _notProtected,
-       _hasProtectedMinorClearance = hasProtectedMinorClearance ?? _cleared,
+       _hasProtectedMinorClearance = hasProtectedMinorClearance,
+       _askForAccountStatus = askForAccountStatus ?? _noAsk,
        _currentPubkeyHex = currentPubkeyHex ?? _noPubkey,
        _onAdultMediaAccessRevoked = onAdultMediaAccessRevoked,
        _onAdultContentVerificationChanged = onAdultContentVerificationChanged {
@@ -34,7 +36,7 @@ class AgeVerificationService {
   }
 
   static bool _notProtected() => false;
-  static bool _cleared() => true;
+  static Future<void> _noAsk() async {}
   static String? _noPubkey() => null;
 
   final SharedPreferences _preferences;
@@ -51,6 +53,8 @@ class AgeVerificationService {
   /// status can never be looked up. Until it is, an 18+ confirmation is neither
   /// honored nor accepted. An unknown status is not [isProtectedMinor].
   final bool Function() _hasProtectedMinorClearance;
+
+  final Future<void> Function() _askForAccountStatus;
 
   /// The active account's pubkey hex, or null when unauthenticated.
   /// Verification is scoped per account (#7816); a null pubkey resolves to
@@ -98,6 +102,10 @@ class AgeVerificationService {
       !_isProtectedMinor() &&
       !_hasProtectedMinorClearance();
 
+  /// Asks for the account's status now instead of at the next scheduled check,
+  /// and completes once it is known or the ask stops waiting for it.
+  Future<void> askForAccountStatus() => _askForAccountStatus();
+
   DateTime? get verificationDate => _readDate(_verificationDateKey);
 
   bool get isAdultContentVerified {
@@ -109,7 +117,9 @@ class AgeVerificationService {
     if (accountPreferences != null &&
         accountPreferences.isBound &&
         accountPreferences.boundPubkey == pubkey) {
-      final synced = accountPreferences.read(_adultContentVerifiedKey);
+      final synced = accountPreferences.read(
+        AccountPreferenceRegistry.adultContentVerified,
+      );
       if (synced is bool) return synced;
     }
     if (usesWebOnlyNsfwControls) return false;
@@ -198,6 +208,14 @@ class AgeVerificationService {
     return isAgeVerified;
   }
 
+  /// Saves the viewer's 18+ confirmation for the signed-in account, and
+  /// returns whether it was saved.
+  ///
+  /// Returns false without saving where the storefront manages it on the web,
+  /// when the account's status does not allow confirming, when the synced
+  /// settings belong to another account, with no account signed in, or when
+  /// the account changes while it saves. A failed write is logged and
+  /// rethrown.
   Future<bool> setAdultContentVerified(bool verified) async {
     if (usesWebOnlyNsfwControls) {
       Log.warning(
@@ -234,7 +252,10 @@ class AgeVerificationService {
       );
       if (!written) return false;
       if (_accountPreferences != null && _accountPreferences.isBound) {
-        await _accountPreferences.write(_adultContentVerifiedKey, verified);
+        await _accountPreferences.write(
+          AccountPreferenceRegistry.adultContentVerified,
+          verified,
+        );
       }
       _lastEffectiveAdultVerified = isAdultContentVerified;
       _onAdultContentVerificationChanged?.call();
@@ -304,7 +325,9 @@ class AgeVerificationService {
       ? _preferences.remove(key)
       : _preferences.setInt(key, value);
 
-  /// Check if user can view adult content, showing verification dialog if needed
+  /// Whether the viewer can see adult content, showing the 18+ dialog if
+  /// needed. The dialog is never shown to a protected minor or while the
+  /// account's status is unknown; both return false.
   Future<bool> verifyAdultContentAccess(BuildContext context) async {
     // Protected minors can never unlock adult content, and an answer given
     // before the account status is known would be discarded; no dialog.

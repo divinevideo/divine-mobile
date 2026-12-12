@@ -244,7 +244,7 @@ final class AgeVerificationServiceProvider
 }
 
 String _$ageVerificationServiceHash() =>
-    r'13b6b798c181e17fc8263e9e7ee708cfc027dcf9';
+    r'17680da80315f68b83f484251a85b47a28278dd9';
 
 /// Content filter service for per-category Show/Warn/Hide preferences.
 /// keepAlive ensures preferences persist and are consistent across the app.

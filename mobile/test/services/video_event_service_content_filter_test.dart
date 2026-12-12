@@ -135,6 +135,7 @@ void main() {
     ).thenAnswer((_) => StreamController<Event>.broadcast().stream);
 
     ageVerificationService = AgeVerificationService(
+      hasProtectedMinorClearance: () => true,
       preferences: prefs,
       isProtectedMinor: () => isProtectedMinor,
       currentPubkeyHex: () =>

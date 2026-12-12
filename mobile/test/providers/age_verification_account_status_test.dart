@@ -47,7 +47,7 @@ void main() {
       }) async {
         await viewer.loadAccountSettings();
         // Starting the service asks Keycast; let that answer land.
-        expect(viewer.age, isNotNull);
+        viewer.startAgeVerification();
         await viewer.settle();
         // The settings did load, so an unverified result is the gate's.
         expect(
@@ -99,8 +99,10 @@ void main() {
           expect(viewer.age.isProtectedMinor, isFalse);
         });
 
-        test('follows the last known answer when Keycast $name', () async {
-          for (final lastKnownMinor in [false, true]) {
+        for (final lastKnownMinor in [false, true]) {
+          test('follows a last known answer of '
+              '${lastKnownMinor ? 'minor' : 'not a minor'} when Keycast '
+              '$name', () async {
             final viewer = await openAccountStatusViewer(
               platform: platform,
               keycast: keycast,
@@ -109,8 +111,8 @@ void main() {
             );
             await expectVerified(viewer, verified: !lastKnownMinor);
             expect(viewer.age.isProtectedMinor, lastKnownMinor);
-          }
-        });
+          });
+        }
       }
 
       for (final source in [
@@ -351,14 +353,19 @@ void main() {
     });
 
     test('is the only thing that refreshes the feeds', () async {
+      var checks = 0;
       final viewer = await openAccountStatusViewer(
         platform: TargetPlatform.iOS,
-        keycast: _notMinor,
+        keycast: (request) {
+          checks++;
+          return _notMinor(request);
+        },
       );
       await viewer.loadAccountSettings();
       viewer.countRefreshes();
       await viewer.settle();
       expect(viewer.age.isAdultContentVerified, isTrue);
+      expect(checks, 1);
       viewer
         ..filterRefreshes = 0
         ..verificationRefreshes = 0
@@ -369,6 +376,7 @@ void main() {
       viewer.container.invalidate(protectedMinorStatusProvider);
       await viewer.settle();
 
+      expect(checks, 2);
       expect(viewer.age.isAdultContentVerified, isTrue);
       expect(viewer.filterRefreshes, 0);
       expect(viewer.verificationRefreshes, 0);
@@ -435,7 +443,7 @@ void main() {
           }),
         ],
       );
-      expect(viewer.filters, isNotNull);
+      viewer.startContentFilters();
       await viewer.settle();
       final following = listeners;
       expect(following, greaterThan(0));
@@ -444,7 +452,7 @@ void main() {
         viewer.container
           ..invalidate(ageVerificationServiceProvider)
           ..invalidate(contentFilterServiceProvider);
-        expect(viewer.filters, isNotNull);
+        viewer.startContentFilters();
         await viewer.settle();
       }
 
@@ -540,7 +548,7 @@ void main() {
         },
       );
       await viewer.loadAccountSettings();
-      expect(viewer.age, isNotNull);
+      viewer.startAgeVerification();
       await viewer.settle();
       expect(viewer.container.read(protectedMinorClearanceProvider), isTrue);
 
@@ -596,7 +604,7 @@ void main() {
         synced: const {},
       );
       await viewer.loadAccountSettings();
-      expect(viewer.age, isNotNull);
+      viewer.startAgeVerification();
       await viewer.settle();
       await viewer.switchTo(_otherPubkey);
 

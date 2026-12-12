@@ -12,9 +12,11 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 ///
 /// Guarded by [minInterval]: resolving [protectedMinorStatusProvider] can
 /// trigger a Keycast token refresh, so a frequent backgrounder must not force a
-/// refetch on every foreground. Invalidation only ever strengthens protection
-/// or correctly lifts it — the gate providers read the sticky last-known value
-/// during the reload, so a protected minor never flickers open.
+/// refetch on every foreground. An account with no answer yet is asked again
+/// separately, by [ProtectedMinorStatusRetry]. Invalidation only ever
+/// strengthens protection or correctly lifts it — the gate providers read the
+/// sticky last-known value during the reload, so a protected minor never
+/// flickers open.
 class AccountStateResumeRefresher {
   AccountStateResumeRefresher({
     required VoidCallback invalidateProtectedMinorStatus,

@@ -153,6 +153,7 @@ void main() {
     labelsReady = true;
     protectedMinor = false;
     age = AgeVerificationService(
+      hasProtectedMinorClearance: () => true,
       preferences: await SharedPreferences.getInstance(),
       currentPubkeyHex: () => owner,
       isProtectedMinor: () => protectedMinor,
