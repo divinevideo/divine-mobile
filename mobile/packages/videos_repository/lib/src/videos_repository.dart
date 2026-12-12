@@ -5130,6 +5130,11 @@ class VideosRepository {
         skipCache:
             skipCache || isFallbackContinuation || recommendationCursor != null,
         revalidate: revalidate,
+        // Once a multi-page session fails mid-pagination, stay in popular
+        // pagination rather than restarting recommendations from page 1 with
+        // the same session seed.
+        recommendationsExhausted:
+            recommendationCursor != null && !isInvalidCursor,
         seedVideoId: effectiveSeedVideoId,
       );
       // When a paginated request fails while offline, popular fallback also

@@ -2440,7 +2440,7 @@ void main() {
 
         expect(result.videos.map((v) => v.id), equals(['popular-unseen']));
         expect(result.hasMore, isTrue);
-        expect(result.paginationCursor, startsWith('recommended-fallback:'));
+        expect(result.paginationCursor, startsWith('recommended-popular:'));
       },
     );
 
