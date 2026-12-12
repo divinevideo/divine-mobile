@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/widgets.dart';
+import 'package:infinite_video_feed/src/utils/display_aspect_ratio.dart';
 
 /// Displays a single video item with a native video player.
 ///
@@ -18,6 +19,7 @@ class VideoItemWidget extends StatefulWidget {
   const VideoItemWidget({
     this.controller,
     this.shouldPortraitExpand = true,
+    this.mayHaveLegacyStretch = false,
     super.key,
   });
 
@@ -32,13 +34,20 @@ class VideoItemWidget extends StatefulWidget {
   /// When `false`, all videos use [BoxFit.contain].
   final bool shouldPortraitExpand;
 
+  /// Whether the video may be served from a rendition the pre-fix
+  /// transcoder stretched to 16:9, so a matching decoded frame is laid out
+  /// square. See [mayHaveLegacyStretchedRendition].
+  final bool mayHaveLegacyStretch;
+
   @override
   State<VideoItemWidget> createState() => _VideoItemWidgetState();
 }
 
 class _VideoItemWidgetState extends State<VideoItemWidget> {
   StreamSubscription<DivineVideoPlayerState>? _subscription;
-  double _aspectRatio = 0;
+
+  /// The latest controller state that carried video dimensions.
+  DivineVideoPlayerState _layout = const DivineVideoPlayerState();
 
   @override
   void initState() {
@@ -63,25 +72,28 @@ class _VideoItemWidgetState extends State<VideoItemWidget> {
 
   void _subscribe(DivineVideoPlayerController? controller) {
     if (controller == null) {
-      _aspectRatio = 0;
+      _layout = const DivineVideoPlayerState();
       return;
     }
-    _aspectRatio = controller.state.aspectRatio;
+    _layout = controller.state;
     _subscription = controller.stateStream.listen((state) {
-      final newRatio = state.aspectRatio;
-      if (newRatio != _aspectRatio && newRatio > 0) {
-        if (!mounted) return;
-        setState(() => _aspectRatio = newRatio);
-      }
+      if (state.aspectRatio <= 0 || !_changesLayout(state)) return;
+      if (!mounted) return;
+      setState(() => _layout = state);
     });
   }
 
+  bool _changesLayout(DivineVideoPlayerState state) =>
+      state.aspectRatio != _layout.aspectRatio ||
+      state.videoWidth != _layout.videoWidth ||
+      state.videoHeight != _layout.videoHeight;
+
   /// Resolves the [BoxFit] based on `widget.shouldPortraitExpand` and
-  /// the actual video aspect ratio.
-  BoxFit _resolveBoxFit() {
+  /// the ratio the video is laid out at.
+  BoxFit _resolveBoxFit(double aspectRatio) {
     if (!widget.shouldPortraitExpand) return BoxFit.contain;
     // Allow float32 rounding in Media3's pixel ratio for square videos.
-    if ((_aspectRatio - 1.0).abs() < 1e-6) return BoxFit.contain;
+    if ((aspectRatio - 1.0).abs() < 1e-6) return BoxFit.contain;
     return BoxFit.cover;
   }
 
@@ -89,15 +101,30 @@ class _VideoItemWidgetState extends State<VideoItemWidget> {
   Widget build(BuildContext context) {
     if (widget.controller == null) return const SizedBox.shrink();
 
-    final player = DivineVideoPlayer(controller: widget.controller);
+    if (_layout.aspectRatio <= 0) {
+      return DivineVideoPlayer(controller: widget.controller);
+    }
 
-    if (_aspectRatio <= 0) return player;
+    final aspectRatio = displayAspectRatio(
+      _layout,
+      mayHaveLegacyStretch: widget.mayHaveLegacyStretch,
+    );
+    // The box below is laid out square for a legacy rendition; the web and
+    // Linux backends must squeeze the picture into it rather than crop or
+    // letterbox it.
+    final player = DivineVideoPlayer(
+      controller: widget.controller,
+      stretchToBox: isLegacyStretchedFrame(
+        _layout,
+        mayHaveLegacyStretch: widget.mayHaveLegacyStretch,
+      ),
+    );
 
     return ClipRect(
       child: FittedBox(
-        fit: _resolveBoxFit(),
+        fit: _resolveBoxFit(aspectRatio),
         child: SizedBox(
-          width: _aspectRatio * 100,
+          width: aspectRatio * 100,
           height: 100,
           child: player,
         ),

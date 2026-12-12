@@ -66,7 +66,11 @@ abstract interface class LinuxVideoPlayerBackend {
   Future<void> setAudioTrackVolume(int index, double volume);
 
   /// Builds the platform-specific render widget.
-  Widget buildView();
+  ///
+  /// When [stretchToBox] is `true` the picture is scaled to the exact size of
+  /// the widget's box, ignoring the media's own aspect ratio. Otherwise it
+  /// keeps that ratio and is letterboxed inside the box.
+  Widget buildView({bool stretchToBox = false});
 
   /// Disposes the backend and releases native resources.
   Future<void> dispose();
@@ -81,7 +85,7 @@ class MediaKitLinuxVideoPlayerBackend
     Player Function()? playerFactory,
     Object Function(Player player)? videoControllerFactory,
     Future<void> Function(Object controller)? videoControllerReady,
-    Widget Function(Object controller)? videoViewBuilder,
+    Widget Function(Object controller, BoxFit fit)? videoViewBuilder,
     Future<Duration> Function(String uri)? durationProbe,
   }) : _mediaKitInitializer = mediaKitInitializer ?? MediaKit.ensureInitialized,
        _playerFactory = playerFactory ?? Player.new,
@@ -100,7 +104,7 @@ class MediaKitLinuxVideoPlayerBackend
   final Player Function() _playerFactory;
   final Object Function(Player player) _videoControllerFactory;
   final Future<void> Function(Object controller) _videoControllerReady;
-  final Widget Function(Object controller) _videoViewBuilder;
+  final Widget Function(Object controller, BoxFit fit) _videoViewBuilder;
   final Future<Duration> Function(String uri)? _durationProbe;
 
   /// Resets the one-time media_kit initialization latch for tests.
@@ -453,12 +457,15 @@ class MediaKitLinuxVideoPlayerBackend
   }
 
   @override
-  Widget buildView() {
+  Widget buildView({bool stretchToBox = false}) {
     _ensureReady();
     if (!_ownsPlayer) return const SizedBox.expand();
     return KeyedSubtree(
       key: ObjectKey(_videoController),
-      child: _videoViewBuilder(_videoController),
+      child: _videoViewBuilder(
+        _videoController,
+        stretchToBox ? BoxFit.fill : BoxFit.contain,
+      ),
     );
   }
 
@@ -760,12 +767,13 @@ class MediaKitLinuxVideoPlayerBackend
     );
   }
 
-  static Widget _defaultVideoViewBuilder(Object controller) {
+  static Widget _defaultVideoViewBuilder(Object controller, BoxFit fit) {
     if (controller is _DisabledVideoController) {
       return const SizedBox.expand();
     }
     return media_kit.Video(
       controller: controller as media_kit.VideoController,
+      fit: fit,
       controls: null,
     );
   }

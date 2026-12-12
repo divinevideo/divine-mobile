@@ -14,7 +14,7 @@ class FakeConsentPreviewController extends DivineVideoPlayerController {
   bool get usesLinuxBackend => true;
 
   @override
-  Widget buildLinuxView() => const SizedBox.expand();
+  Widget buildLinuxView({bool stretchToBox = false}) => const SizedBox.expand();
 
   @override
   Future<void> initialize() async {}

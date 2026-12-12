@@ -86,7 +86,7 @@ class _TraceDesktopBackend extends Fake
   Future<void> dispose() async {}
 
   @override
-  Widget buildView() => const SizedBox.shrink();
+  Widget buildView({bool stretchToBox = false}) => const SizedBox.shrink();
 }
 
 /// Seeds the editor with [clips] instead of the recorder's session.

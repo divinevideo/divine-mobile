@@ -113,6 +113,20 @@ void main() {
       expect(errors, isEmpty);
     });
 
+    test('buildView keeps the video at its own aspect ratio by default', () {
+      backend.buildView();
+
+      expect(backend.debugVideoElement.style.objectFit, 'cover');
+    });
+
+    test('buildView stretches the video to its box when asked', () {
+      backend.buildView(stretchToBox: true);
+      expect(backend.debugVideoElement.style.objectFit, 'fill');
+
+      backend.buildView();
+      expect(backend.debugVideoElement.style.objectFit, 'cover');
+    });
+
     test('setVolume zero also mutes the video element', () async {
       await backend.setVolume(0);
 
