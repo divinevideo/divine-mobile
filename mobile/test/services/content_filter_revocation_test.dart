@@ -41,7 +41,10 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       // Construct in the widget zone without warming or pumping the service.
       final filters = ContentFilterService(
-        ageVerificationService: AgeVerificationService(preferences: prefs),
+        ageVerificationService: AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
+          preferences: prefs,
+        ),
       );
       addTearDown(filters.dispose);
       await tester.runAsync(() async {
@@ -59,6 +62,7 @@ void main() {
         var disposed = false;
         final filters = ContentFilterService(
           ageVerificationService: AgeVerificationService(
+            hasProtectedMinorClearance: () => true,
             preferences: prefs,
             isProtectedMinor: () {
               if (disposed) throw StateError('account provider disposed');
@@ -83,6 +87,7 @@ void main() {
           final store = AccountPreferenceStore(preferences);
           final filters = ContentFilterService(
             ageVerificationService: AgeVerificationService(
+              hasProtectedMinorClearance: () => true,
               preferences: preferences,
             ),
             accountPreferences: usePort ? store : null,
@@ -120,6 +125,7 @@ void main() {
       final preferences = await SharedPreferences.getInstance();
       final store = AccountPreferenceStore(preferences);
       final age = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: preferences,
         currentPubkeyHex: () => _account,
       );
@@ -193,6 +199,7 @@ void main() {
           final store = _HeldProjectionStore(preferences);
           await store.bind(repository);
           final age = AgeVerificationService(
+            hasProtectedMinorClearance: () => true,
             preferences: preferences,
             currentPubkeyHex: () => _account,
           );

@@ -26,6 +26,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       preferences = await SharedPreferences.getInstance();
       ageService = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: preferences,
         currentPubkeyHex: () => _testPubkey,
       );
@@ -586,6 +587,7 @@ void main() {
           'adult_content_verified_$_testPubkey': true,
         });
         final minorAgeService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: await SharedPreferences.getInstance(),
           currentPubkeyHex: () => _testPubkey,
           isProtectedMinor: () => true,
@@ -936,6 +938,7 @@ void main() {
         await service.unlockAdultCategories();
 
         final newAgeService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _testPubkey,
         );
@@ -1132,6 +1135,7 @@ void main() {
         () async {
           var clearCount = 0;
           ageService = AgeVerificationService(
+            hasProtectedMinorClearance: () => true,
             preferences: preferences,
             currentPubkeyHex: () => _testPubkey,
           );
@@ -1262,6 +1266,7 @@ void main() {
         await migrationService.initialize();
 
         final restartedAgeService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _testPubkey,
         );

@@ -420,7 +420,10 @@ void main() {
           (tester) async {
             SharedPreferences.setMockInitialValues({});
             final preferences = await SharedPreferences.getInstance();
-            final age = AgeVerificationService(preferences: preferences);
+            final age = AgeVerificationService(
+              hasProtectedMinorClearance: () => true,
+              preferences: preferences,
+            );
             await age.initialize();
             final service = _MockCuratedListService();
             final videos = _MockCuratedListRepository();

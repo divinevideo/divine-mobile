@@ -55,6 +55,7 @@ Future<_HydratedPolicy> _open(
   final client = _Client();
   when(() => client.signer).thenReturn(_signer);
   final age = AgeVerificationService(
+    hasProtectedMinorClearance: () => true,
     preferences: prefs,
     currentPubkeyHex: () => _owner,
   );

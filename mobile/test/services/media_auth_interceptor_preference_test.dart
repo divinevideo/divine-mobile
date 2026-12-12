@@ -64,6 +64,7 @@ void main() {
         final preferences = await SharedPreferences.getInstance();
 
         final realAgeVerificationService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _testPubkey,
         );
@@ -120,6 +121,7 @@ void main() {
         final preferences = await SharedPreferences.getInstance();
 
         final realAgeVerificationService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _testPubkey,
         );
@@ -176,6 +178,7 @@ void main() {
         final preferences = await SharedPreferences.getInstance();
 
         final realAgeVerificationService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           currentPubkeyHex: () => _testPubkey,
         );

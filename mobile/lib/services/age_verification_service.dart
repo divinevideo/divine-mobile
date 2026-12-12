@@ -13,9 +13,9 @@ import 'package:unified_logger/unified_logger.dart';
 class AgeVerificationService {
   AgeVerificationService({
     required SharedPreferences preferences,
+    required bool Function() hasProtectedMinorClearance,
     AccountPreferenceStore? accountPreferences,
     bool Function()? isProtectedMinor,
-    bool Function()? hasProtectedMinorClearance,
     Future<void> Function()? askForAccountStatus,
     String? Function()? currentPubkeyHex,
     Future<void> Function()? onAdultMediaAccessRevoked,
@@ -23,7 +23,7 @@ class AgeVerificationService {
   }) : _preferences = preferences,
        _accountPreferences = accountPreferences,
        _isProtectedMinor = isProtectedMinor ?? _notProtected,
-       _hasProtectedMinorClearance = hasProtectedMinorClearance ?? _cleared,
+       _hasProtectedMinorClearance = hasProtectedMinorClearance,
        _askForAccountStatus = askForAccountStatus ?? _noAsk,
        _currentPubkeyHex = currentPubkeyHex ?? _noPubkey,
        _onAdultMediaAccessRevoked = onAdultMediaAccessRevoked,
@@ -36,7 +36,6 @@ class AgeVerificationService {
   }
 
   static bool _notProtected() => false;
-  static bool _cleared() => true;
   static Future<void> _noAsk() async {}
   static String? _noPubkey() => null;
 

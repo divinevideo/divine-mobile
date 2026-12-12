@@ -25,6 +25,7 @@ void main() {
         });
         preferences = await SharedPreferences.getInstance();
         final service = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           isProtectedMinor: () => true,
           currentPubkeyHex: () => pubkey,
@@ -40,6 +41,7 @@ void main() {
       () async {
         var protected = true;
         final service = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           isProtectedMinor: () => protected,
           currentPubkeyHex: () => pubkey,
@@ -54,6 +56,7 @@ void main() {
 
     test('non-protected account behaves normally', () async {
       final service = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: preferences,
         isProtectedMinor: () => false,
         currentPubkeyHex: () => pubkey,
@@ -67,6 +70,7 @@ void main() {
 
     test('defaults to not-protected when no callback supplied', () async {
       final service = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: preferences,
         currentPubkeyHex: () => pubkey,
       );

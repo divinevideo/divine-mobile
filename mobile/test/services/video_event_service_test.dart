@@ -215,6 +215,7 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         final contentFilterService = ContentFilterService(
           ageVerificationService: AgeVerificationService(
+            hasProtectedMinorClearance: () => true,
             preferences: await SharedPreferences.getInstance(),
           ),
         );

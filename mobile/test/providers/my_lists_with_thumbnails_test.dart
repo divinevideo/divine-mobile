@@ -52,6 +52,7 @@ class _GatedAgeVerification extends AgeVerificationService {
     required this.gate,
     required void Function() onChanged,
   }) : super(
+         hasProtectedMinorClearance: () => true,
          currentPubkeyHex: () => _ownerA,
          onAdultContentVerificationChanged: onChanged,
        );

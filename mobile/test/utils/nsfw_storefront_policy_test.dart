@@ -55,6 +55,7 @@ void main() {
       'blocks in-app adult verification and adult filter mutations',
       () async {
         final ageService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           accountPreferences: store,
           isProtectedMinor: () => protectedMinor,
@@ -98,6 +99,7 @@ void main() {
     test('honors synced web adult verification and NSFW filter preferences '
         'only for logged-in non-minor accounts', () async {
       final ageService = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: preferences,
         accountPreferences: store,
         isProtectedMinor: () => protectedMinor,
@@ -177,6 +179,7 @@ void main() {
     test('an unverified choice to show drug use does not take effect once the '
         'website verifies the viewer', () async {
       final ageService = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: preferences,
         accountPreferences: store,
         currentPubkeyHex: () => currentPubkey,
