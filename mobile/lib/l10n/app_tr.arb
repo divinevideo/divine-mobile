@@ -5346,6 +5346,10 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
+  "safetySettingsAgeCheckingAccount": "Hesabın kontrol ediliyor. O zamana kadar bu ayar beklemede.",
+  "safetySettingsAgeCheckTryAgain": "Tekrar dene",
+  "safetySettingsAgeCheckInProgress": "Kontrol ediliyor...",
+  "safetySettingsAgeCheckFailed": "Hesabın şu an kontrol edilemiyor. Biraz sonra tekrar dene.",
   "shareSheetNameClipTitle": "Bu klibi adlandır",
   "@shareSheetNameClipTitle": {
     "description": "Title for the sheet that lets a user choose the local library title for an imported clip"

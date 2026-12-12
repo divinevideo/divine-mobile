@@ -3582,6 +3582,20 @@ class AppLocalizationsRo extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Blocat pentru contul tău';
 
   @override
+  String get safetySettingsAgeCheckingAccount =>
+      'Îți verificăm contul. Până atunci, această setare este în așteptare.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Încearcă din nou';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Se verifică...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Nu putem verifica contul tău acum. Încearcă din nou puțin mai târziu.';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override

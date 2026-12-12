@@ -1610,6 +1610,10 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
+  "safetySettingsAgeCheckingAccount": "Menyemak akaun anda. Tetapan ini ditangguhkan sehingga selesai.",
+  "safetySettingsAgeCheckTryAgain": "Cuba lagi",
+  "safetySettingsAgeCheckInProgress": "Menyemak...",
+  "safetySettingsAgeCheckFailed": "Akaun anda tidak dapat disemak sekarang. Cuba lagi sebentar nanti.",
   "safetySettingsDivine": "Divine",
   "safetySettingsDivineSubtitle": "Perkhidmatan kesederhanaan rasmi (hidup secara lalai)",
   "safetySettingsPeopleIFollow": "Orang yang saya ikuti",

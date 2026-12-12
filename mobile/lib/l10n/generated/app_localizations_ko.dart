@@ -3264,6 +3264,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => '계정을 위해 잠겨 있어요';
 
   @override
+  String get safetySettingsAgeCheckingAccount =>
+      '계정을 확인하고 있어요. 그때까지 이 설정은 보류돼요.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => '다시 시도';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => '확인 중...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      '지금은 계정을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override

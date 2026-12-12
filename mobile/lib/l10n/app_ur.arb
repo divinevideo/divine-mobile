@@ -1610,6 +1610,10 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
+  "safetySettingsAgeCheckingAccount": "آپ کا اکاؤنٹ چیک ہو رہا ہے۔ تب تک یہ سیٹنگ روکی ہوئی ہے۔",
+  "safetySettingsAgeCheckTryAgain": "دوبارہ کوشش کریں",
+  "safetySettingsAgeCheckInProgress": "چیک ہو رہا ہے...",
+  "safetySettingsAgeCheckFailed": "ابھی آپ کے اکاؤنٹ کی جانچ نہیں ہو سکی۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔",
   "safetySettingsDivine": "Divine",
   "safetySettingsDivineSubtitle": "سرکاری موڈریشن سروس (ڈیفالٹ طور پر فعال)",
   "safetySettingsPeopleIFollow": "میرے فالو کیے ہوئے لوگ",

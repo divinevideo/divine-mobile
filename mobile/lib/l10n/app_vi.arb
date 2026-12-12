@@ -1610,6 +1610,10 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
+  "safetySettingsAgeCheckingAccount": "Đang kiểm tra tài khoản của bạn. Cài đặt này tạm dừng cho đến lúc đó.",
+  "safetySettingsAgeCheckTryAgain": "Thử lại",
+  "safetySettingsAgeCheckInProgress": "Đang kiểm tra...",
+  "safetySettingsAgeCheckFailed": "Hiện không kiểm tra được tài khoản của bạn. Thử lại sau một lát nhé.",
   "safetySettingsDivine": "Divine",
   "safetySettingsDivineSubtitle": "Dịch vụ kiểm duyệt chính thức (bật mặc định)",
   "safetySettingsPeopleIFollow": "Người tôi theo dõi",

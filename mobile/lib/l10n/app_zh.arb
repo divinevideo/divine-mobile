@@ -1610,6 +1610,10 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
+  "safetySettingsAgeCheckingAccount": "正在检查你的账号。在此之前，这项设置暂时搁置。",
+  "safetySettingsAgeCheckTryAgain": "再试一次",
+  "safetySettingsAgeCheckInProgress": "正在检查...",
+  "safetySettingsAgeCheckFailed": "现在无法检查你的账号，请稍后再试。",
   "safetySettingsDivine": "Divine",
   "safetySettingsDivineSubtitle": "官方内容管理服务（默认开启）",
   "safetySettingsPeopleIFollow": "我关注的人",

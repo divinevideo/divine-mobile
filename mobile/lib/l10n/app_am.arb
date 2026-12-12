@@ -5433,6 +5433,10 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
+  "safetySettingsAgeCheckingAccount": "መለያዎን በመፈተሽ ላይ። እስከዚያ ድረስ ይህ ቅንብር ተይዟል።",
+  "safetySettingsAgeCheckTryAgain": "እንደገና ይሞክሩ",
+  "safetySettingsAgeCheckInProgress": "በመፈተሽ ላይ...",
+  "safetySettingsAgeCheckFailed": "አሁን መለያዎን ማረጋገጥ አልተቻለም። ትንሽ ቆይተው እንደገና ይሞክሩ።",
   "shareSheetNameClipTitle": "ይህን ክሊፕ ሰይም",
   "@shareSheetNameClipTitle": {
     "description": "Title for the sheet that lets a user choose the local library title for an imported clip"

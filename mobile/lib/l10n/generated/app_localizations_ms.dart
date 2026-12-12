@@ -3456,6 +3456,20 @@ class AppLocalizationsMs extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Dikunci untuk akaun anda';
 
   @override
+  String get safetySettingsAgeCheckingAccount =>
+      'Menyemak akaun anda. Tetapan ini ditangguhkan sehingga selesai.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Cuba lagi';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Menyemak...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Akaun anda tidak dapat disemak sekarang. Cuba lagi sebentar nanti.';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override

@@ -3251,6 +3251,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'あなたのアカウントではロックされてるよ';
 
   @override
+  String get safetySettingsAgeCheckingAccount =>
+      'アカウントを確認中です。それまでこの設定は保留になります。';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'もう一度試す';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => '確認中...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      '今はアカウントを確認できません。少し経ってからもう一度お試しください。';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override

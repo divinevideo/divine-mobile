@@ -5463,6 +5463,10 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
+  "safetySettingsAgeCheckingAccount": "Проверяваме профила ти. Дотогава тази настройка е на изчакване.",
+  "safetySettingsAgeCheckTryAgain": "Опитай пак",
+  "safetySettingsAgeCheckInProgress": "Проверяваме...",
+  "safetySettingsAgeCheckFailed": "Не можем да проверим профила ти в момента. Опитай пак след малко.",
   "shareSheetNameClipTitle": "Дай име на този клип",
   "@shareSheetNameClipTitle": {
     "description": "Title for the sheet that lets a user choose the local library title for an imported clip"
