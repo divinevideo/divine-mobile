@@ -26,6 +26,10 @@ ASC_TOKEN_REFRESH_SECONDS = 900
 ASC_POLL_INTERVAL_SECONDS = 30
 ASC_BUILD_REJECTED_STATES = {'INVALID', 'FAILED'}
 ASC_EXTERNAL_REJECTED_STATES = {'PROCESSING_EXCEPTION', 'BETA_REJECTED', 'EXPIRED', 'MISSING_BETA_ENTITLEMENT'}
+ASC_EXTERNAL_ACTIONABLE_STATES = {
+    'READY_FOR_BETA_SUBMISSION', 'WAITING_FOR_BETA_REVIEW', 'IN_BETA_REVIEW',
+    'BETA_APPROVED', 'READY_FOR_BETA_TESTING', 'IN_BETA_TESTING',
+}
 INPUTS = {'DEFAULT_ENV': 'PRODUCTION', 'RELEASE_CHANNEL': 'BETA', 'PUBLISH_TO_GITHUB': 'NO'}
 ACTIVE = {'initializing', 'queued', 'waiting', 'preparing', 'fetching', 'testing',
           'building', 'publishing', 'finishing'}
@@ -312,6 +316,11 @@ def recover_ios_testflight(
             except ProviderError as error:
                 raise ReleaseError(f'Could not read TestFlight detail for iOS {version} ({number}): {error}.') from None
         external = (beta_detail or {}).get('attributes', {}).get('externalBuildState')
+        if not isinstance(external, str) or not external:
+            raise ReleaseError(
+                f'App Store Connect build iOS {version} ({number}) has no verified TestFlight state; '
+                'inspect App Store Connect.'
+            )
         if external == 'PROCESSING':
             obs = 'external:PROCESSING'
             if obs != last_asc_state:
@@ -326,6 +335,11 @@ def recover_ios_testflight(
             )
 
         if submit_to_testflight or configured_groups:
+            if external not in ASC_EXTERNAL_ACTIONABLE_STATES:
+                raise ReleaseError(
+                    f'App Store Connect build iOS {version} ({number}) is not ready for TestFlight ({external}); '
+                    'inspect App Store Connect.'
+                )
             try:
                 group_ids = []
                 if configured_groups:

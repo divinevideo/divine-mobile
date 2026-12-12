@@ -712,13 +712,18 @@ class IOSReleaseTest(unittest.TestCase):
             ],
         )
 
-    def test_ios_recovery_fails_immediately_when_apple_rejects_build(self):
+    def test_ios_recovery_stops_before_writes_when_apple_state_is_not_actionable(self):
         cases = [
             ('INVALID', 'READY_FOR_BETA_SUBMISSION', False, 'rejected iOS 1.0.39 \\(979\\)'),
             ('FAILED', 'READY_FOR_BETA_SUBMISSION', False, 'rejected iOS 1.0.39 \\(979\\)'),
             ('VALID', 'READY_FOR_BETA_SUBMISSION', True, 'expired'),
             ('VALID', 'BETA_REJECTED', False, 'BETA_REJECTED'),
             ('VALID', 'PROCESSING_EXCEPTION', False, 'PROCESSING_EXCEPTION'),
+            ('VALID', 'MISSING_EXPORT_COMPLIANCE', False, 'MISSING_EXPORT_COMPLIANCE'),
+            ('VALID', 'IN_EXPORT_COMPLIANCE_REVIEW', False, 'IN_EXPORT_COMPLIANCE_REVIEW'),
+            ('VALID', 'INVALID_BINARY', False, 'INVALID_BINARY'),
+            ('VALID', 'UNKNOWN_STATE', False, 'UNKNOWN_STATE'),
+            ('VALID', None, False, 'no verified TestFlight state'),
         ]
         for processing, external, expired, pattern in cases:
             with self.subTest(processing=processing, external=external, expired=expired):
@@ -730,7 +735,13 @@ class IOSReleaseTest(unittest.TestCase):
                 def fake_asc(method, url, headers=None, body=None, **kwargs):
                     if method != 'GET':
                         mutations.append((method, url))
-                    return self._asc_build_page(processing=processing, external=external, expired=expired)
+                    if '/builds?' in url:
+                        return self._asc_build_page(processing=processing, external=external, expired=expired)
+                    if '/apps/6747959501/betaGroups' in url:
+                        return {'data': [
+                            {'id': 'grp-1', 'attributes': {'name': 'OpenVineTesters', 'isInternalGroup': False}},
+                        ]}
+                    return {'data': []}
 
                 with self.assertRaisesRegex(self.driver.ReleaseError, pattern):
                     self.run_driver(
