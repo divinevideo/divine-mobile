@@ -135,13 +135,62 @@ void main() {
       );
     }
 
+    /// The hint stays in the tree while hidden, so visibility is its opacity.
+    double hintOpacity(WidgetTester tester, String text) => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(
+            of: find.text(text),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+
     testWidgets('shows capture hint for first-time user with 0 clips', (
       tester,
     ) async {
       await tester.pumpWidget(buildShutterHint());
       await tester.pumpAndSettle();
 
-      expect(find.text(l10n.videoRecorderShutterHintCapture), findsOneWidget);
+      expect(
+        hintOpacity(tester, l10n.videoRecorderShutterHintCapture),
+        equals(1),
+      );
+    });
+
+    testWidgets('stays invisible until the camera is ready', (tester) async {
+      await tester.pumpWidget(
+        buildShutterHint(
+          state: const VideoRecorderBlocState(canRecord: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        hintOpacity(tester, l10n.videoRecorderShutterHintCapture),
+        equals(0),
+      );
+      expect(prefs.getBool(kCameraShutterHintDismissedKey), isNull);
+    });
+
+    testWidgets('stays invisible while the zoom indicator shows', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildShutterHint(
+          state: const VideoRecorderBlocState(
+            isCameraInitialized: true,
+            canRecord: true,
+            showZoomIndicator: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        hintOpacity(tester, l10n.videoRecorderShutterHintCapture),
+        equals(0),
+      );
+      expect(prefs.getBool(kCameraShutterHintDismissedKey), isNull);
     });
 
     testWidgets('shows stop-motion hint in stop-motion mode', (tester) async {
@@ -157,8 +206,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text(l10n.videoRecorderShutterHintStopMotion),
-        findsOneWidget,
+        hintOpacity(tester, l10n.videoRecorderShutterHintStopMotion),
+        equals(1),
       );
     });
 
