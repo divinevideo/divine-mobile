@@ -13,6 +13,7 @@ import 'package:openvine/blocs/camera_tips/camera_tips_cubit.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
+import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/camera_tips/camera_tips_video_player.dart';
@@ -80,10 +81,7 @@ Future<void> showCameraTipsSheet(
           recorderBloc.state.isCameraInitialized;
       if (shouldPauseCamera) {
         recorderBloc.addIfOpen(
-          const VideoRecorderAppLifecycleChanged(
-            AppLifecycleState.paused,
-            isTabTransition: true,
-          ),
+          const VideoRecorderAppLifecycleChanged.tipsSheet(isOpen: true),
         );
       }
       try {
@@ -91,10 +89,7 @@ Future<void> showCameraTipsSheet(
       } finally {
         if (shouldPauseCamera) {
           recorderBloc.addIfOpen(
-            const VideoRecorderAppLifecycleChanged(
-              AppLifecycleState.resumed,
-              isTabTransition: true,
-            ),
+            const VideoRecorderAppLifecycleChanged.tipsSheet(isOpen: false),
           );
         }
       }
@@ -239,6 +234,10 @@ class CameraTipsSheetBody extends StatelessWidget {
     final willSelect = cubit.state.selectedVideo?.id != video.id;
     cubit.selectVideo(video);
     if (willSelect && scrollController.hasClients) {
+      if (context.reduceMotion) {
+        scrollController.jumpTo(0);
+        return;
+      }
       scrollController.animateTo(
         0,
         duration: const Duration(milliseconds: 220),
@@ -334,7 +333,7 @@ class _SelectedTutorialStage extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
         borderRadius: .circular(20),
-        border: Border.all(color: VineTheme.primary.withValues(alpha: 0.4)),
+        border: Border.all(color: colors.accentBrand.withValues(alpha: 0.4)),
       ),
       child: Padding(
         padding: const .all(12),

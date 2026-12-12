@@ -64,13 +64,20 @@ final class VideoRecorderAppLifecycleChanged extends VideoRecorderEvent {
   const VideoRecorderAppLifecycleChanged(
     this.state, {
     this.isTabTransition = false,
-  });
+  }) : isTipsSheetTransition = false;
+
+  /// Holds the preview paused across actual OS foreground transitions.
+  const VideoRecorderAppLifecycleChanged.tipsSheet({required bool isOpen})
+    : state = isOpen ? AppLifecycleState.paused : AppLifecycleState.resumed,
+      isTabTransition = false,
+      isTipsSheetTransition = true;
 
   final AppLifecycleState state;
   final bool isTabTransition;
+  final bool isTipsSheetTransition;
 
   @override
-  List<Object?> get props => [state, isTabTransition];
+  List<Object?> get props => [state, isTabTransition, isTipsSheetTransition];
 }
 
 /// Temporarily pauses remote record control (volume buttons / Bluetooth).

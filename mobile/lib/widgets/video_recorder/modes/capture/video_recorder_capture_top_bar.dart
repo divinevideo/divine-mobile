@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,10 +8,12 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/video_editor_utils.dart';
 import 'package:openvine/widgets/camera_tips/camera_tips_sheet.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_progress_bar.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Top bar for capture mode with close and confirm buttons, replaced by the
 /// recording-progress bar while recording.
@@ -119,7 +119,7 @@ class VideoRecorderCaptureTopBar extends ConsumerWidget {
                               semanticIdentifier: SemanticIds.cameraTipsButton,
                               size: .small,
                               type: .ghostOverMedia,
-                              onPressed: () => unawaited(
+                              onPressed: () => runDetached(
                                 showCameraTipsSheet(
                                   context,
                                   videosRepository: ref.read(
@@ -132,6 +132,9 @@ class VideoRecorderCaptureTopBar extends ConsumerWidget {
                                   recorderBloc: context
                                       .read<VideoRecorderBloc>(),
                                 ),
+                                'open camera tips',
+                                logName: 'VideoRecorderCaptureTopBar',
+                                category: LogCategory.video,
                               ),
                             ),
                           ),

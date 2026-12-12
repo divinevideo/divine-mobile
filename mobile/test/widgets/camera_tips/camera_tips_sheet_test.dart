@@ -319,10 +319,7 @@ void main() {
 
         verify(
           () => recorderBloc.add(
-            const VideoRecorderAppLifecycleChanged(
-              AppLifecycleState.paused,
-              isTabTransition: true,
-            ),
+            const VideoRecorderAppLifecycleChanged.tipsSheet(isOpen: true),
           ),
         ).called(1);
         verify(
@@ -341,10 +338,7 @@ void main() {
         ).called(1);
         verify(
           () => recorderBloc.add(
-            const VideoRecorderAppLifecycleChanged(
-              AppLifecycleState.resumed,
-              isTabTransition: true,
-            ),
+            const VideoRecorderAppLifecycleChanged.tipsSheet(isOpen: false),
           ),
         ).called(1);
       },

@@ -4268,6 +4268,47 @@ void main() {
       );
 
       test(
+        'keeps the camera paused on foregrounding until tips close',
+        () async {
+          final bloc = buildBloc()..emit(initialized);
+          addTearDown(bloc.close);
+
+          bloc.add(
+            const VideoRecorderAppLifecycleChanged.tipsSheet(isOpen: true),
+          );
+          await pumpEventQueue();
+          verify(
+            () =>
+                cameraService.handleAppLifecycleState(AppLifecycleState.paused),
+          ).called(1);
+
+          bloc
+            ..add(
+              const VideoRecorderAppLifecycleChanged(AppLifecycleState.paused),
+            )
+            ..add(
+              const VideoRecorderAppLifecycleChanged(AppLifecycleState.resumed),
+            );
+          await pumpEventQueue();
+          verifyNever(
+            () => cameraService.handleAppLifecycleState(
+              AppLifecycleState.resumed,
+            ),
+          );
+
+          bloc.add(
+            const VideoRecorderAppLifecycleChanged.tipsSheet(isOpen: false),
+          );
+          await pumpEventQueue();
+          verify(
+            () => cameraService.handleAppLifecycleState(
+              AppLifecycleState.resumed,
+            ),
+          ).called(1);
+        },
+      );
+
+      test(
         'keeps the Watch shutter unavailable until the preview resumes '
         'after foregrounding on Upload',
         () async {

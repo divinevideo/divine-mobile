@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,8 +9,10 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/camera_tips/camera_tips_sheet.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class VideoRecorderClassicTopBar extends ConsumerWidget {
   const VideoRecorderClassicTopBar({super.key});
@@ -58,7 +58,7 @@ class VideoRecorderClassicTopBar extends ConsumerWidget {
                       type: .ghostSecondary,
                       onPressed: isRecording
                           ? null
-                          : () => unawaited(
+                          : () => runDetached(
                               showCameraTipsSheet(
                                 context,
                                 videosRepository: ref.read(
@@ -67,6 +67,9 @@ class VideoRecorderClassicTopBar extends ConsumerWidget {
                                 tipsContext: CameraTipsContext.recorderClassic,
                                 recorderBloc: context.read<VideoRecorderBloc>(),
                               ),
+                              'open camera tips',
+                              logName: 'VideoRecorderClassicTopBar',
+                              category: LogCategory.video,
                             ),
                     ),
                     DivineIconButton(
