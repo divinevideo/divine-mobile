@@ -202,16 +202,19 @@ class AccountLabelService {
         );
       } else {
         Log.warning(
-          'Account labels not accepted by any relay (${outcome.summary})',
+          'Account labels not accepted by any relay '
+          '(event=${event.id}, ${outcome.summary})',
           name: 'AccountLabelService',
           category: LogCategory.system,
         );
       }
     } catch (e, stackTrace) {
       Log.error(
-        'Error publishing account labels: $e\n$stackTrace',
+        'Error publishing account labels',
         name: 'AccountLabelService',
         category: LogCategory.system,
+        error: e,
+        stackTrace: stackTrace,
       );
     }
   }

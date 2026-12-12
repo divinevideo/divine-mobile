@@ -225,8 +225,30 @@ void main() {
         expect(warnings, hasLength(1));
         expect(
           warnings.single.message,
-          allOf(contains(relay), contains('blocked')),
+          allOf(contains(relay), contains('blocked'), contains(event.id)),
         );
+      });
+
+      test('logs a publish that threw with its error kept out of the '
+          'message', () async {
+        when(
+          () => nostrClient.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenThrow(StateError('socket gone'));
+
+        await service.setAccountLabels({ContentLabel.nudity});
+
+        final errors = serviceLogs()
+            .where((entry) => entry.level == LogLevel.error)
+            .toList();
+        expect(errors, hasLength(1));
+        expect(errors.single.message, isNot(contains('socket gone')));
+        expect(errors.single.error, contains('socket gone'));
+        expect(errors.single.stackTrace, isNotNull);
       });
 
       test('reports labels published once a relay accepts them', () async {
