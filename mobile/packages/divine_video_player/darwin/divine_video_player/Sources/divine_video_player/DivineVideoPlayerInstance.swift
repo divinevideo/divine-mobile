@@ -103,8 +103,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             }
         )
     }
-    /// Bumped at the start of each `setClips` call, before that call awaits.
-    /// A call that resumes after a newer one has started must not install —
+    /// Bumped by `setClips` and `stop`, before awaited preparation can install.
+    /// A call that resumes after a newer command must not install —
     /// publishing its mix earlier would let prewarm stamp that mix onto the
     /// item still looping — and answers CANCELLED, as on Android.
     private var setClipsGeneration = 0
@@ -292,17 +292,26 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// Read when that seek lands, not when it is sent, so a pause arriving in
     /// between still wins.
     private var playsWhenLeavingEnd = false
-    /// Whether a queue rebuilt for a looping change plays on once its seek
-    /// lands: it was playing when the rebuild began, and no pause, stop or
-    /// replacement has arrived since.
+    /// Whether a pending looping restoration should play once its winning
+    /// seek lands: playback was already wanted, or a later play/speed command
+    /// requested it, and no pause, stop or replacement has cancelled it.
     ///
     /// Read when that seek lands, as [playsWhenLeavingEnd] is. The editor's
     /// detached clips send `setLooping` and `pause` back to back, and a
     /// resume decided when the rebuild began played them again after the
     /// pause (#9861).
     private var resumesAfterLoopingRebuild = false
-    /// Set when a seek off the end that should resume playback lands while
-    /// the app is inactive, so the clip plays once it is active again.
+    /// One owner for a seek's generation and target. Ordinary seeks retain
+    /// their target too, so stale output recovery cannot redirect them.
+    private struct PendingSeek {
+        let generation: Int
+        let target: CMTime
+        let defersPlayback: Bool
+    }
+    private var pendingSeek: PendingSeek?
+    private var defersPlaybackForSeek: Bool { pendingSeek?.defersPlayback == true }
+    /// Set when a winning seek that should resume playback lands while the
+    /// app is inactive, so the clip plays once it is active again.
     /// Separate from [wasPlayingBeforePause]: a pause cancels this, never that.
     private var resumesSeekOnForeground = false
     /// Bumped by every call that moves, replaces or releases the media, so a
@@ -377,20 +386,33 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             // As in `rebuildQueueForLoopingChange`: `AVPlayerItem` raises on
             // a seek to an invalid time rather than ignoring it.
             guard let self, stuckTime.isNumeric,
-                  self.player?.currentItem != nil else { return }
+                let seekingPlayer = self.player, let seekingItem = seekingPlayer.currentItem
+            else { return }
+            // A recovery for an older position must not cancel a newer
+            // pending seek or consume its end-resume intent.
+            if let pending = self.pendingSeek,
+                CMTimeCompare(pending.target, stuckTime) != 0 { return }
+            let targetTime = self.pendingSeek?.target ?? stuckTime
+            let generation = self.beginSeek(to: targetTime)
             let tolerance = CMTime(value: 1, timescale: 10)
             let pastContentStart = CMTimeMaximum(
                 .zero,
-                CMTimeSubtract(stuckTime, self.contentStart)
+                CMTimeSubtract(targetTime, self.contentStart)
             )
-            self.player?.seek(
-                to: stuckTime,
+            seekingPlayer.seek(
+                to: targetTime,
                 toleranceBefore: CMTimeMinimum(tolerance, pastContentStart),
                 toleranceAfter: tolerance
-            ) { [weak self] _ in
-                guard let self else { return }
-                let actualTime = self.player?.currentTime() ?? stuckTime
+            ) { [weak self, weak seekingPlayer, weak seekingItem] finished in
+                guard let self, finished, !self.diagnosticDisposed,
+                    self.seekGeneration == generation,
+                    let seekingPlayer, self.player === seekingPlayer,
+                    let seekingItem, seekingPlayer.currentItem === seekingItem
+                else { return }
+                let actualTime = seekingPlayer.currentTime()
                 self.textureOutput?.forceRefresh(for: actualTime, isRetry: true)
+                self.syncAudioOverlays()
+                self.resumeAfterCompletedSeek()
                 self.safePreroll(at: actualTime)
             }
         }
@@ -426,9 +448,13 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 result(nil)
                 return
             }
-            player?.play()
-            player?.rate = Float(speed)
-            audioOverlayManager.resumeActive(speed: speed)
+            if defersPlaybackForSeek {
+                resumesAfterLoopingRebuild = true
+            } else {
+                player?.play()
+                player?.rate = Float(speed)
+                audioOverlayManager.resumeActive(speed: speed)
+            }
             result(nil)
         case "pause":
             resumesSeekOnForeground = false
@@ -489,7 +515,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     // MARK: - Clip composition
 
     /// Answers a `setClips` caller whose load was cancelled because the
-    /// instance was disposed while it was suspended in an await.
+    /// instance was disposed or its load superseded while suspended in an await.
     ///
     /// `DivineVideoPlayerController` swallows `CANCELLED`, so an awaiting
     /// caller is unblocked without surfacing an error — the same contract the
@@ -509,7 +535,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     }
 
     /// Whether the setClips call numbered [generation] was overtaken by a
-    /// newer one, or the instance disposed, while it awaited — and if so
+    /// newer load or stop, or the instance disposed, while it awaited — and if so
     /// answers it, drops [built]'s download and reports true.
     private func abandonsSetClips(
         _ generation: Int,
@@ -527,7 +553,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         if built?.streamedLoop?.loader !== remoteClipLoader {
             built?.streamedLoop?.loader.cancel()
         }
-        answerCancelledSetClips(result, reason: "Superseded by a newer setClips")
+        answerCancelledSetClips(result, reason: "Superseded by a newer playback command")
         return true
     }
 
@@ -541,9 +567,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             return
         }
 
-        seekGeneration += 1
+        invalidatePendingSeek()
         playsWhenLeavingEnd = false
-        resumesAfterLoopingRebuild = false
         resumesSeekOnForeground = false
         wasPlayingBeforePause = false
         armSetClipsTimeout()
@@ -581,6 +606,13 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 guard !self.abandonsSetClips(callGeneration, built: built, result: result) else {
                     return
                 }
+                // Commands on the outgoing media may have created a seek
+                // while preparation awaited. Installation retires them too;
+                // clearing only on entry would leave their playback gate live.
+                self.invalidatePendingSeek()
+                self.playsWhenLeavingEnd = false
+                self.resumesSeekOnForeground = false
+                self.wasPlayingBeforePause = false
                 let playerItem = built.item
                 let offsets = built.offsets
                 let durations = built.durations
@@ -654,11 +686,15 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 self.reportedPositionOverrideMs = requestedStartPositionMs
                     ?? Int64(min(startTime.seconds, self.totalDuration).millisecondsClamped)
 
+                let startSeekGeneration = self.beginSeek(to: startTime, defersPlayback: false)
+                let seekingPlayer: AVQueuePlayer
+                let seekingItem: AVPlayerItem?
+                let startSeekFinished: Bool
                 if let existing = self.player {
+                    seekingPlayer = existing
                     self.configureQueue(with: playerItem)
-                    await existing.seek(to: startTime, toleranceBefore: .zero, toleranceAfter: .zero)
-                    guard !self.abandonsSetClips(callGeneration, result: result) else { return }
-                    self.textureOutput?.forceRefresh(for: startTime)
+                    seekingItem = existing.currentItem
+                    startSeekFinished = await existing.seek(to: startTime, toleranceBefore: .zero, toleranceAfter: .zero)
                 } else {
                     let newPlayer = AVQueuePlayer()
                     self.player = newPlayer
@@ -666,16 +702,27 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     self.addTimeObserver()
                     self.observeTimeControl()
                     self.observeCurrentItem()
+                    seekingPlayer = newPlayer
                     self.configureQueue(with: playerItem)
-                    await newPlayer.seek(to: startTime, toleranceBefore: .zero, toleranceAfter: .zero)
-                    guard !self.abandonsSetClips(callGeneration, result: result) else { return }
-                    self.textureOutput?.forceRefresh(for: startTime)
+                    seekingItem = newPlayer.currentItem
+                    startSeekFinished = await newPlayer.seek(to: startTime, toleranceBefore: .zero, toleranceAfter: .zero)
+                }
+                guard !self.abandonsSetClips(callGeneration, result: result) else { return }
+
+                // A command issued during the awaited start seek owns its
+                // own record; this load must not clear that newer owner.
+                if self.pendingSeek?.generation == startSeekGeneration {
+                    self.pendingSeek = nil
                 }
 
-                // Preroll so the texture has a real frame at startTime
-                // even while paused. Deferred via safePreroll because
-                // preroll throws before status reaches .readyToPlay.
-                self.safePreroll(at: startTime)
+                // A newer seek may already have finished and cleared its
+                // record. Its generation still owns the frame, not this start.
+                if startSeekFinished, self.seekGeneration == startSeekGeneration,
+                    self.player === seekingPlayer, let seekingItem,
+                    seekingPlayer.currentItem === seekingItem {
+                    self.textureOutput?.forceRefresh(for: startTime)
+                    self.safePreroll(at: startTime)
+                }
 
                 self.currentStatus = "ready"
                 self.playsWhenLeavingEnd = false
@@ -1341,13 +1388,13 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         let time = CMTime(value: targetPositionMs, timescale: 1000)
         // Seeking off the end leaves it, as ExoPlayer leaves STATE_ENDED.
         if currentStatus == "completed" { currentStatus = "ready" }
-        seekGeneration += 1
-        let generation = seekGeneration
+        let generation = beginSeek(to: time)
         // A failed item never completes a seek: answer now instead of leaving
         // the call, and the block AVPlayer would hold for it, pending.
         guard let seekingPlayer = player, let seekingItem = seekingPlayer.currentItem,
             seekingItem.status != .failed
         else {
+            invalidatePendingSeek()
             result(nil)
             return
         }
@@ -1367,16 +1414,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             self.syncAudioOverlays()
             // Pause may arrive while AVPlayer is seeking. Keep the end intent
             // live until the latest successful seek consumes it.
-            if self.playsWhenLeavingEnd {
-                self.playsWhenLeavingEnd = false
-                if self.isBackgrounded {
-                    self.resumesSeekOnForeground = true
-                } else {
-                    self.player?.play()
-                    self.player?.rate = Float(self.speed)
-                    self.audioOverlayManager.resumeActive(speed: self.speed)
-                }
-            }
+            self.resumeAfterCompletedSeek()
             // The loop's sound runs on its own clock; the seek only moved
             // the picture.
             self.realignClipAudioLoop(force: true)
@@ -1385,6 +1423,41 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             // returning the pre-seek buffer until play() is pressed.
             self.safePreroll(at: time)
             result(nil)
+        }
+    }
+
+    /// A newer seek inherits a loop restoration's deferred-playback contract.
+    /// A media installation explicitly starts a fresh, non-deferred contract.
+    private func beginSeek(to target: CMTime, defersPlayback: Bool? = nil) -> Int {
+        let defers = defersPlayback ?? (pendingSeek?.defersPlayback ?? false)
+        seekGeneration += 1
+        pendingSeek = PendingSeek(
+            generation: seekGeneration, target: target, defersPlayback: defers
+        )
+        return seekGeneration
+    }
+
+    private func invalidatePendingSeek() {
+        seekGeneration += 1
+        pendingSeek = nil
+        resumesAfterLoopingRebuild = false
+    }
+
+    /// Only a current, successfully completed seek may consume playback
+    /// intent. A superseding seek inherits it; pause/stop/replacement cancel it.
+    private func resumeAfterCompletedSeek() {
+        guard pendingSeek?.generation == seekGeneration else { return }
+        pendingSeek = nil
+        let shouldResume = playsWhenLeavingEnd || resumesAfterLoopingRebuild
+        playsWhenLeavingEnd = false
+        resumesAfterLoopingRebuild = false
+        guard shouldResume else { return }
+        if isBackgrounded {
+            resumesSeekOnForeground = true
+        } else {
+            player?.play()
+            player?.rate = Float(speed)
+            syncAudioOverlays()
         }
     }
 
@@ -1464,8 +1537,12 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             return
         }
         speed = spd
-        player?.rate = Float(spd)
-        audioOverlayManager.setSpeed(spd)
+        if defersPlaybackForSeek {
+            resumesAfterLoopingRebuild = spd != 0
+        } else {
+            player?.rate = Float(spd)
+            audioOverlayManager.setSpeed(spd)
+        }
         // The loop plays the recording at its own rate and has no stretcher
         // to follow a speed change with, so an off-speed player keeps its
         // own sound.
@@ -1502,20 +1579,32 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             result(nil)
             return
         }
-        seekGeneration += 1
         playsWhenLeavingEnd = false
         resumesSeekOnForeground = false
         let targetPositionMs = Int64((clipOffsets[index] * 1000).rounded())
         reportedPositionOverrideMs = targetPositionMs
         let targetTime = CMTime(seconds: clipOffsets[index], preferredTimescale: 600)
-        player?.seek(to: targetTime, toleranceBefore: .zero, toleranceAfter: .zero) {
-            [weak self] _ in
-            guard let self else {
+        let generation = beginSeek(to: targetTime)
+        guard let seekingPlayer = player, let seekingItem = seekingPlayer.currentItem,
+            seekingItem.status != .failed
+        else {
+            invalidatePendingSeek()
+            result(nil)
+            return
+        }
+        seekingPlayer.seek(to: targetTime, toleranceBefore: .zero, toleranceAfter: .zero) {
+            [weak self, weak seekingPlayer, weak seekingItem] finished in
+            guard let self, finished, !self.diagnosticDisposed,
+                self.seekGeneration == generation,
+                let seekingPlayer, self.player === seekingPlayer,
+                let seekingItem, seekingPlayer.currentItem === seekingItem
+            else {
                 result(nil)
                 return
             }
             self.textureOutput?.forceRefresh(for: targetTime)
             self.syncAudioOverlays()
+            self.resumeAfterCompletedSeek()
             // As after handleSeekTo: the loop's sound runs on its own clock.
             self.realignClipAudioLoop(force: true)
             // Same stuck-frame guard as handleSeekTo: a paused player
@@ -1529,16 +1618,16 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     // MARK: - Stop
 
     private func handleStop(result: @escaping FlutterResult) {
+        setClipsGeneration += 1
         wasPlayingBeforePause = false
         resumesSeekOnForeground = false
-        seekGeneration += 1
+        invalidatePendingSeek()
         audioOverlayManager.pauseAndDeactivateAll()
         clearSetClipsTimeout()
         clearBufferingWatchdog(resetReported: true)
         // Pause and clear media so the surface goes blank.
         player?.pause()
         playsWhenLeavingEnd = false
-        resumesAfterLoopingRebuild = false
         releaseClipAudioLoop()
         clipLoopSource = nil
         remoteClipLoader?.cancel()
@@ -1938,28 +2027,40 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private func rebuildQueueForLoopingChange() {
         guard let player, let item = templateItem else { return }
-        seekGeneration += 1
-        playsWhenLeavingEnd = false
-        resumesSeekOnForeground = false
+        // An in-flight seek off the end already owns playback intent. An
+        // ended item with no pending seek keeps its existing paused behavior.
+        if pendingSeek == nil { playsWhenLeavingEnd = false }
         // `currentTime()` answers an invalid time whenever the queue has no
         // current item — an item still loading, or a queue already drained by
         // an earlier rebuild. `AVPlayerItem` raises `NSInvalidArgumentException`
         // on a seek to one rather than ignoring it, so restarting from the
         // beginning is the only safe resume position.
-        let playerTime = player.currentTime()
+        let playerTime = pendingSeek?.target ?? player.currentTime()
         let resumeTime = playerTime.isNumeric ? playerTime : .zero
-        resumesAfterLoopingRebuild = player.rate > 0
+        let generation = beginSeek(to: resumeTime, defersPlayback: true)
+        resumesAfterLoopingRebuild = resumesAfterLoopingRebuild || player.rate > 0
+        // A replacement inherits the queue's rate and can finish before the
+        // restoration seek is even sent if preparing its outputs holds main.
+        player.pause()
+        audioOverlayManager.pauseAndDeactivateAll()
         currentStatus = "ready"
         configureQueue(with: item)
-        player.seek(to: resumeTime, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-            guard let self else { return }
+        guard let seekingItem = player.currentItem else {
+            // No seek can own this gate. Do not hold future transport commands
+            // indefinitely if queue setup leaves no current item.
+            invalidatePendingSeek()
+            return
+        }
+        player.seek(to: resumeTime, toleranceBefore: .zero, toleranceAfter: .zero) {
+            [weak self, weak player, weak seekingItem] finished in
+            guard let self, finished, !self.diagnosticDisposed,
+                self.seekGeneration == generation,
+                let player, self.player === player,
+                let seekingItem, player.currentItem === seekingItem
+            else { return }
             self.textureOutput?.forceRefresh(for: resumeTime)
             self.syncAudioOverlays()
-            guard self.resumesAfterLoopingRebuild else { return }
-            self.resumesAfterLoopingRebuild = false
-            self.player?.play()
-            self.player?.rate = Float(self.speed)
-            self.audioOverlayManager.resumeActive(speed: self.speed)
+            self.resumeAfterCompletedSeek()
         }
     }
 
@@ -2030,7 +2131,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     /// Calls `AVPlayer.preroll(atRate:)` only when the player is ready;
     /// otherwise defers via a one-shot KVO on `status`. No-op while
-    /// `player.rate != 0` (preroll is only useful when paused).
+    /// playing or seeking: a current seek primes its own settled frame.
     ///
     /// Must be called on the main thread — `pendingPrerollObservation`
     /// is mutated here without synchronization. All current callers
@@ -2040,19 +2141,20 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         assert(Thread.isMainThread, "safePreroll must be called on the main thread")
         pendingPrerollObservation?.invalidate()
         pendingPrerollObservation = nil
-        guard let player = self.player, let item = player.currentItem,
+        guard pendingSeek == nil, let player = self.player, let item = player.currentItem,
             player.rate == 0 else { return }
         if player.status == .readyToPlay {
             prerollReadyPlayer(player, item: item, at: time)
             return
         }
+        let generation = seekGeneration
         pendingPrerollObservation = player.observe(
             \.status,
             options: [.new]
         ) { [weak self] obsPlayer, _ in
             guard obsPlayer.status == .readyToPlay else { return }
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.player === obsPlayer,
+                guard let self, self.seekGeneration == generation, self.player === obsPlayer,
                     obsPlayer.currentItem === item else { return }
                 self.pendingPrerollObservation?.invalidate()
                 self.pendingPrerollObservation = nil
@@ -2062,29 +2164,33 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     }
 
     private func prerollReadyPlayer(_ player: AVPlayer, item: AVPlayerItem, at time: CMTime) {
-        guard player.rate == 0, player.status == .readyToPlay,
+        guard pendingSeek == nil, player.rate == 0, player.status == .readyToPlay,
             player.currentItem === item else { return }
+        let generation = seekGeneration
         player.preroll(atRate: 1.0) { [weak self, weak player, weak item] prerolled in
             guard prerolled else { return }
             DispatchQueue.main.async { [weak self, weak player, weak item] in
-                guard let self, let player, let item else { return }
+                guard let self, self.seekGeneration == generation, let player, let item else { return }
                 self.finishPausedPreroll(player, item: item, at: time)
             }
         }
     }
 
     /// Applies a paused-frame preroll only while its original player and item
-    /// are still paused; stepping after play() would stop playback again.
+    /// are still paused with no newer seek. Stepping cancels an in-flight
+    /// seek, just as stepping after play() would stop playback again.
     func finishPausedPreroll(_ player: AVPlayer, item: AVPlayerItem, at time: CMTime) {
         assert(Thread.isMainThread, "finishPausedPreroll must be called on the main thread")
-        guard self.player === player, player.currentItem === item,
+        guard pendingSeek == nil, self.player === player, player.currentItem === item,
             player.rate == 0 else { return }
+        let generation = seekGeneration
         nudgeOutputQueue()
         textureOutput?.forceRefresh(for: time)
         // Stepping produces its output asynchronously; only a real frame
         // delivered to the texture may mark firstFrameRendered.
         DispatchQueue.main.async { [weak self, weak player, weak item] in
-            guard let self, let player, let item, self.player === player,
+            guard let self, self.seekGeneration == generation, self.pendingSeek == nil,
+                let player, let item, self.player === player,
                 player.currentItem === item, player.rate == 0 else { return }
             self.textureOutput?.tryPullFrameNow(at: time)
         }
@@ -2125,10 +2231,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// Hands the looper's queued items to the texture output so each one
     /// carries a video output before it becomes current.
     ///
-    /// `AVPlayerLooper` builds its copies asynchronously, so the set can still
-    /// be empty right after the looper is created and fills in later; running
-    /// this again on every current-item change picks up whatever it has by
-    /// then. It is idempotent — an item already warmed is skipped.
+    /// Revisit the queued replicas on current-item changes too. This is
+    /// idempotent — an item already warmed is skipped — and keeps newly
+    /// current items' outputs ready without assuming a preparation schedule.
     ///
     /// With no looper the set is empty on purpose: that is what drops the
     /// previous looper's items, outputs and decoders when looping is switched
@@ -2616,7 +2721,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // (#9342).
         textureOutput?.suspendFrameDelivery()
         clipAudioSyncClock.stop()
-        wasPlayingBeforePause = player?.rate ?? 0 > 0
+        wasPlayingBeforePause = resumesAfterLoopingRebuild || (player?.rate ?? 0 > 0)
         // A looping rebuild still seeking hands its resume to the foreground,
         // which [wasPlayingBeforePause] already carries.
         resumesAfterLoopingRebuild = false
@@ -2638,9 +2743,13 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         if surfaceActive { textureOutput?.restoreForegroundFrameIfNeeded() }
         updateClipAudioSync()
         if surfaceActive && (wasPlayingBeforePause || resumesSeekOnForeground) {
-            player?.play()
-            player?.rate = Float(speed)
-            audioOverlayManager.resumeActive(speed: speed)
+            if defersPlaybackForSeek {
+                resumesAfterLoopingRebuild = true
+            } else {
+                player?.play()
+                player?.rate = Float(speed)
+                audioOverlayManager.resumeActive(speed: speed)
+            }
         }
         wasPlayingBeforePause = false
         resumesSeekOnForeground = false
@@ -2660,9 +2769,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// messenger's own shell-guarded paths.
     func dispose(engineTearingDown: Bool = false) {
         diagnosticDisposed = true
-        seekGeneration += 1
+        invalidatePendingSeek()
         playsWhenLeavingEnd = false
-        resumesAfterLoopingRebuild = false
         resumesSeekOnForeground = false
         if let observer = timeObserver {
             player?.removeTimeObserver(observer)

@@ -1924,6 +1924,644 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     }
   }
 
+  func testLoopingRebuildWaitsForSeekBeforePlayingReplacement() throws {
+    let player = try playLooping()
+    var replacementRates: [Float] = []
+    let observation = player.observe(\.currentItem, options: [.prior, .new]) { player, _ in
+      replacementRates.append(player.rate)
+    }
+
+    _ = try invoke("setLooping", ["looping": false])
+    observation.invalidate()
+
+    // A replacement inherits the player's rate. It must not run from its
+    // own start and finish while the seek back to the old position waits.
+    XCTAssertFalse(replacementRates.isEmpty, "the rebuild must replace the queue")
+    XCTAssertEqual(
+      replacementRates.filter { $0 != 0 }, [],
+      "the replacement must stay paused until its restoration seek lands"
+    )
+    try waitForState("the restored clip plays on to its end") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testConsecutiveLoopingRebuildsPreservePlaybackIntent() throws {
+    try playLooping()
+    let reportsBeforeRebuilds = registrar.fakeMessenger.sentMessages.count
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("setLooping", ["looping": false])
+
+    try waitForState("the latest rebuild plays on to its end", since: reportsBeforeRebuilds) {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testLoopingRebuildFollowedBySeekKeepsPlaying() throws {
+    try playLooping()
+    let reportsBeforeSeek = registrar.fakeMessenger.sentMessages.count
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("seekTo", ["positionMs": 400])
+
+    try waitForState("the resynchronized clip plays on to its end", since: reportsBeforeSeek) {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testLoopingRebuildWhileInactivePreservesForegroundResume() throws {
+    let player = try playLooping()
+    _ = try invoke("setLooping", ["looping": false])
+    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    defer {
+      NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+    // Complete a resynchronization seek while inactive, as detached clips
+    // send, before returning to the foreground.
+    _ = try invoke("seekTo", ["positionMs": 400])
+    XCTAssertEqual(player.rate, 0, "the rebuilding player must stay paused while inactive")
+
+    let reportsBeforeForeground = registrar.fakeMessenger.sentMessages.count
+    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+    try waitForState("the rebuild resumes and plays to its end", since: reportsBeforeForeground) {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testPlayDuringLoopingRebuildWaitsForRestoration() throws {
+    let player = try playLooping()
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("play")
+
+    XCTAssertEqual(player.rate, 0, "play must wait for the pending restoration seek")
+    try waitForState("explicit play resumes after restoration") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testPlaybackSpeedDuringLoopingRebuildWaitsForRestoration() throws {
+    let player = try playLooping()
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("setPlaybackSpeed", ["speed": 2.0])
+
+    XCTAssertEqual(player.rate, 0, "a speed change must not start the replacement before seeking")
+    try waitForState("the restored clip plays at the new speed") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testImmediateForegroundDuringLoopingRebuildWaitsForRestoration() throws {
+    let player = try playLooping()
+    _ = try invoke("setLooping", ["looping": false])
+    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+    XCTAssertEqual(player.rate, 0, "foreground must wait for the pending restoration seek")
+    try waitForState("foreground resumes after restoration") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testConsecutiveLoopingRebuildsRestoreTheOriginalPlayhead() throws {
+    let player = try playLooping()
+    try pollUntil("the original clip moves away from its start") {
+      let position = player.currentTime().seconds
+      return position > 0.35 && position < 0.65
+    }
+    let originalPosition = player.currentTime().seconds
+    let resumed = expectation(description: "latest rebuild resumes")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("setLooping", ["looping": false])
+    wait(for: [resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(
+      try XCTUnwrap(resumedPosition), originalPosition - 0.01,
+      "the second rebuild must retain the original playhead, not the replacement's start"
+    )
+  }
+
+  func testNewerSeekOwnsLoopingRebuildResume() throws {
+    let player = try playLooping()
+    let resumed = expectation(description: "latest seek resumes")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("seekTo", ["positionMs": 700])
+    wait(for: [resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(
+      try XCTUnwrap(resumedPosition), 0.69,
+      "a superseded rebuild completion must not resume before the winning seek"
+    )
+  }
+
+  func testPlayCanResumeAPausedLoopingRebuild() throws {
+    let player = try playLooping()
+    _ = try invoke("pause")
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("play")
+
+    XCTAssertEqual(player.rate, 0, "play still waits for the paused rebuild's seek")
+    try waitForState("a new play request resumes the paused rebuild") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testPositiveSpeedCanResumeAPausedLoopingRebuild() throws {
+    let player = try playLooping()
+    _ = try invoke("pause")
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("setPlaybackSpeed", ["speed": 2.0])
+
+    XCTAssertEqual(player.rate, 0, "speed still waits for the paused rebuild's seek")
+    try waitForState("a positive speed request resumes the paused rebuild") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testJumpSupersedingALoopingRebuildRetainsPlaybackIntent() throws {
+    let player = try playLooping()
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("jumpToClip", ["index": 0])
+
+    XCTAssertGreaterThan(player.rate, 0, "the winning jump must consume the pending resume")
+    try waitForState("playback continues after the winning jump") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testRebuildAfterANewerSeekRetainsTheNewTarget() throws {
+    let player = try playLooping()
+    let resumed = expectation(description: "last rebuild resumes at the newer target")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let sought = expectation(description: "superseded user seek is answered")
+
+    _ = try invoke("setLooping", ["looping": false])
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 700]
+    ))) { _ in sought.fulfill() }
+    _ = try invoke("setLooping", ["looping": false])
+    wait(for: [sought, resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(
+      try XCTUnwrap(resumedPosition), 0.69,
+      "a later rebuild must carry the newer seek target, not the abandoned original target"
+    )
+  }
+
+  func testFrameRecoveryDuringLoopingRebuildRetainsPlaybackIntent() throws {
+    let player = try playLooping()
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let recover = try XCTUnwrap(instance.textureOutput?.onSeekStuck)
+    _ = try invoke("setLooping", ["looping": false])
+    // The output's existing recovery seek can supersede the restoration,
+    // just as a user seek can. It must inherit the pending playback intent.
+    recover(CMTime(seconds: 0.4, preferredTimescale: 600))
+
+    try waitForState("frame recovery retains the rebuilding player's resume") {
+      $0["status"] as? String == "completed"
+    }
+    XCTAssertEqual(player.rate, 0, "the non-looping clip ends normally")
+  }
+
+  func testEnablingLoopingRestoresAPlayingClip() throws {
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    _ = try invoke("play")
+    try pollUntil("the non-looping clip moves away from its start") {
+      let position = player.currentTime().seconds
+      return position > 0.2 && position < 0.7
+    }
+    let originalPosition = player.currentTime().seconds
+    let resumed = expectation(description: "the looping queue resumes")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+
+    _ = try invoke("setLooping", ["looping": true])
+    wait(for: [resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(resumedPosition), originalPosition - 0.01)
+  }
+
+  func testNewLoadRetiresAnOldMediaLoopingRestoration() throws {
+    let player = try playLooping()
+    try pollUntil("the outgoing clip moves away from its start") {
+      let position = player.currentTime().seconds
+      return position > 0.35 && position < 0.65
+    }
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let loaded = expectation(description: "the new media is installed")
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips",
+      arguments: ["clips": [["uri": clipURL.path, "startMs": 0]], "startPositionMs": 700]
+    ))) { _ in loaded.fulfill() }
+    _ = try invoke("setLooping", ["looping": false])
+    let outgoingItem = try XCTUnwrap(player.currentItem)
+    // Replacing the outgoing item cancels its seek. Do that cancellation
+    // now so this ordering does not depend on decoder preparation speed.
+    outgoingItem.cancelPendingSeeks()
+    wait(for: [loaded], timeout: Self.mediaTimeout)
+    XCTAssertFalse(player.currentItem === outgoingItem)
+
+    _ = try invoke("play")
+
+    XCTAssertGreaterThan(player.rate, 0, "an old media gate must not hold the incoming media")
+    XCTAssertGreaterThanOrEqual(player.currentTime().seconds, 0.69)
+  }
+
+  func testStaleFrameRecoveryCannotConsumeANewerOrdinarySeek() throws {
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let player = try XCTUnwrap(instance.getPlayer())
+    let recover = try XCTUnwrap(instance.textureOutput?.onSeekStuck)
+    _ = try invoke("play")
+    try waitForState("the clip reaches its end") { $0["status"] as? String == "completed" }
+    let resumed = expectation(description: "the current seek resumes")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let sought = expectation(description: "the current seek is answered")
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 700]
+    ))) { _ in sought.fulfill() }
+    recover(.zero)
+    wait(for: [sought, resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(
+      try XCTUnwrap(resumedPosition), 0.69,
+      "an obsolete recovery must not redirect and resume the current ordinary seek"
+    )
+  }
+
+  func testMatchingFrameRecoveryKeepsOrdinarySeekPlaybackIntent() throws {
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let player = try XCTUnwrap(instance.getPlayer())
+    let recover = try XCTUnwrap(instance.textureOutput?.onSeekStuck)
+    _ = try invoke("play")
+    try waitForState("the clip reaches its end") { $0["status"] as? String == "completed" }
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let sought = expectation(description: "the retried seek is answered")
+    let reportsBeforeSeek = registrar.fakeMessenger.sentMessages.count
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 700]
+    ))) { _ in sought.fulfill() }
+    recover(CMTime(value: 700, timescale: 1000))
+    wait(for: [sought], timeout: Self.mediaTimeout)
+    try waitForState("a current-position recovery still plays to the end", since: reportsBeforeSeek) {
+      $0["status"] as? String == "completed"
+    }
+    XCTAssertEqual(player.rate, 0)
+  }
+
+  func testMatchingFrameRecoveryKeepsLoopingRestorationIntent() throws {
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let player = try XCTUnwrap(instance.getPlayer())
+    let recover = try XCTUnwrap(instance.textureOutput?.onSeekStuck)
+    _ = try invoke("seekTo", ["positionMs": 400])
+    let target = player.currentTime()
+    _ = try invoke("setLooping", ["looping": false])
+    recover(target)
+    _ = try invoke("play")
+
+    XCTAssertEqual(player.rate, 0, "a matching retry still owns the deferred play")
+    try waitForState("the matching restoration retry plays to the end") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testLoopingRestorationPausesOverlayTransportAndSpeed() throws {
+    let audioURL = try makeSilentOverlay()
+    defer {
+      _ = try? invoke("removeAllAudioTracks")
+      try? FileManager.default.removeItem(at: audioURL)
+    }
+    _ = try invoke("setAudioTracks", ["tracks": [["uri": audioURL.path]]])
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let manager = try XCTUnwrap(
+      Mirror(reflecting: instance).descendant("audioOverlayManager") as? AudioOverlayManager
+    )
+    let entries = try XCTUnwrap(
+      Mirror(reflecting: manager).descendant("overlays") as? [AudioOverlayEntry]
+    )
+    let overlay = try XCTUnwrap(entries.first?.player)
+    let video = try playLooping()
+    try pollUntil("the real audio overlay clock is playing") {
+      overlay.rate > 0 && overlay.currentTime().seconds > 0.02
+    }
+
+    _ = try invoke("setLooping", ["looping": false])
+    XCTAssertEqual(overlay.rate, 0, "the overlay must pause with the rebuilding picture")
+    _ = try invoke("setPlaybackSpeed", ["speed": 2.0])
+    XCTAssertEqual(overlay.rate, 0, "a pending speed change must not restart the overlay")
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let sought = expectation(description: "the winning seek answers after restoring transport")
+    var overlayRateWhenAnswered: Float = 0
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 400]
+    ))) { _ in
+      overlayRateWhenAnswered = overlay.rate
+      sought.fulfill()
+    }
+    wait(for: [sought], timeout: Self.mediaTimeout)
+    XCTAssertGreaterThan(video.rate, 0)
+    XCTAssertGreaterThan(
+      overlayRateWhenAnswered, 0, "the winning seek must resync/reactivate the audio transport"
+    )
+  }
+
+  func testLoopingRebuildRetainsAnOrdinarySeeksEndResumeIntent() throws {
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    _ = try invoke("play")
+    try waitForState("the clip reaches its end") { $0["status"] as? String == "completed" }
+    let resumed = expectation(description: "the rebuild retains the ordinary seek's resume")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let sought = expectation(description: "the superseded ordinary seek is answered")
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 700]
+    ))) { _ in sought.fulfill() }
+    _ = try invoke("setLooping", ["looping": false])
+    wait(for: [sought, resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(resumedPosition), 0.69)
+  }
+
+  func testOlderPausedFrameCompletionCannotStrandANewerRestoration() throws {
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let player = try XCTUnwrap(instance.getPlayer())
+    _ = try invoke("seekTo", ["positionMs": 400])
+    let item = try XCTUnwrap(player.currentItem)
+    let oldFrameTime = player.currentTime()
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let sought = expectation(description: "the newer seek is answered")
+    let resumed = expectation(description: "the newer restoration resumes")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+
+    _ = try invoke("setLooping", ["looping": false])
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 700]
+    ))) { _ in sought.fulfill() }
+    _ = try invoke("play")
+    // The existing paused-frame callback must not step a newer seek out
+    // from under its owner just because restoration intentionally pauses it.
+    instance.finishPausedPreroll(player, item: item, at: oldFrameTime)
+    wait(for: [sought, resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(resumedPosition), 0.59)
+  }
+
+  func testNewLoadDropsTheOutgoingLoopResume() throws {
+    let player = try playLooping()
+    try pollUntil("the outgoing clip moves away from its start") {
+      let position = player.currentTime().seconds
+      return position > 0.35 && position < 0.65
+    }
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let loaded = expectation(description: "the new media is installed")
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips",
+      arguments: ["clips": [["uri": clipURL.path, "startMs": 0]], "startPositionMs": 700]
+    ))) { _ in loaded.fulfill() }
+    _ = try invoke("setLooping", ["looping": false])
+    let outgoingItem = try XCTUnwrap(player.currentItem)
+    outgoingItem.cancelPendingSeeks()
+    wait(for: [loaded], timeout: Self.mediaTimeout)
+    XCTAssertFalse(player.currentItem === outgoingItem)
+    XCTAssertEqual(player.rate, 0, "the incoming media starts paused")
+    var unexpectedPlay = false
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      if player.rate > 0 { unexpectedPlay = true }
+    }
+    defer { observation.invalidate() }
+    // The ordinary seek's reply follows consumption of any deferred intent;
+    // observe the real transport rather than waiting an arbitrary interval.
+    _ = try invoke("seekTo", ["positionMs": 300])
+    if !unexpectedPlay, player.rate == 0 {
+      let output = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.textureOutput)
+      try pollUntil("the paused ordinary seek delivers its new frame") {
+        output.shownFrameTime.isNumeric && abs(output.shownFrameTime.seconds - 0.3) < 0.04
+      }
+    }
+
+    XCTAssertEqual(player.rate, 0, "outgoing restoration must not start the new media")
+    XCTAssertFalse(unexpectedPlay, "no play was requested on the incoming media")
+  }
+
+  func testLoopingChangeKeepsAnEarnedForegroundSeekResume() throws {
+    defer {
+      NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+    let player = try prepareEarnedForegroundSeekResume()
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+
+    _ = try invoke("setLooping", ["looping": false])
+    try waitForPendingSeekToFinish(instance)
+    XCTAssertEqual(player.rate, 0, "the rebuilt clip must remain paused while inactive")
+    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+    XCTAssertGreaterThan(player.rate, 0, "the completed background seek earned a foreground resume")
+    XCTAssertGreaterThanOrEqual(player.currentTime().seconds, 0.39)
+  }
+
+  func testPauseAfterLoopingChangeCancelsAnEarnedForegroundResume() throws {
+    defer {
+      NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+    let player = try prepareEarnedForegroundSeekResume()
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("pause")
+    try waitForPendingSeekToFinish(instance)
+    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+    XCTAssertEqual(player.rate, 0, "explicit pause still cancels the earned foreground resume")
+  }
+
+  func testStopAfterLoopingChangeCancelsAnEarnedForegroundResume() throws {
+    defer {
+      NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+    let player = try prepareEarnedForegroundSeekResume()
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("stop")
+    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+    XCTAssertEqual(player.rate, 0)
+    XCTAssertNil(player.currentItem)
+    XCTAssertEqual(latestState()?["status"] as? String, "idle")
+  }
+
+  func testSupersededLoadStartDoesNotRefreshItsOldFrameTarget() throws {
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let player = try XCTUnwrap(instance.getPlayer())
+    let output = try XCTUnwrap(instance.textureOutput)
+    let outgoingItem = try XCTUnwrap(player.currentItem)
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let loaded = expectation(description: "the superseded load start is answered")
+    let sought = expectation(description: "the newer user seek is answered")
+    var newerSeekSent = false
+    var targetAtLoadReply = CMTime.invalid
+    let observation = player.observe(\.currentItem, options: [.new]) { player, _ in
+      guard let item = player.currentItem, item !== outgoingItem, !newerSeekSent else { return }
+      // Issue the ordinary next command after installation has reached its
+      // awaited start seek, without delaying or replacing AVFoundation callbacks.
+      DispatchQueue.main.async {
+        guard !newerSeekSent else { return }
+        newerSeekSent = true
+        handler(Self.codec.encode(FlutterMethodCall(
+          methodName: "seekTo", arguments: ["positionMs": 700]
+        ))) { _ in sought.fulfill() }
+      }
+    }
+    defer { observation.invalidate() }
+
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips",
+      arguments: ["clips": [["uri": clipURL.path, "startMs": 0]], "startPositionMs": 100]
+    ))) { _ in
+      XCTAssertTrue(newerSeekSent, "the start seek must actually have been superseded")
+      targetAtLoadReply = Mirror(reflecting: output).descendant("pendingSeekTime") as? CMTime ?? .invalid
+      loaded.fulfill()
+    }
+    wait(for: [loaded, sought], timeout: Self.mediaTimeout)
+
+    XCTAssertFalse(
+      targetAtLoadReply.isNumeric && abs(targetAtLoadReply.seconds - 0.1) < 0.001,
+      "the superseded load must not prime its obsolete 100 ms frame"
+    )
+    XCTAssertGreaterThanOrEqual(player.currentTime().seconds, 0.69)
+    try pollUntil("the newer seek produces its requested frame") {
+      output.shownFrameTime.isNumeric && output.shownFrameTime.seconds >= 0.69
+    }
+  }
+
+  func testFreshLoadStartStillWarmsItsRequestedFrame() throws {
+    let id = Self.playerId - 1
+    let channel = "divine_video_player/player_\(id)"
+    plugin.handle(
+      FlutterMethodCall(methodName: "create", arguments: ["id": id, "useTexture": true])
+    ) { _ in }
+    defer {
+      plugin.handle(FlutterMethodCall(methodName: "dispose", arguments: ["id": id])) { _ in }
+    }
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(id))
+    XCTAssertNil(instance.getPlayer(), "this control must exercise initial player creation")
+
+    _ = try invoke(
+      "setClips",
+      ["clips": [["uri": clipURL.path, "startMs": 0]], "startPositionMs": 400],
+      on: channel
+    )
+    let player = try XCTUnwrap(instance.getPlayer())
+    let output = try XCTUnwrap(instance.textureOutput)
+    try pollUntil("the current load start produces its requested paused frame") {
+      output.shownFrameTime.isNumeric && abs(output.shownFrameTime.seconds - 0.4) < 0.04
+    }
+
+    XCTAssertEqual(player.rate, 0)
+    XCTAssertGreaterThanOrEqual(player.currentTime().seconds, 0.39)
+  }
+
+  func testStopRetiresPendingClipLoadWithoutCancellingPreload() throws {
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let loaded = expectation(description: "the stopped load caller is settled")
+    let preloaded = expectation(description: "instance-free preload still completes")
+    var loadReply: Any?
+    var preloadReply: Any?
+    plugin.handle(FlutterMethodCall(
+      methodName: "preload", arguments: ["clips": [["uri": clipURL.path, "startMs": 0]]]
+    )) { reply in
+      preloadReply = reply
+      preloaded.fulfill()
+    }
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips",
+      arguments: ["clips": [["uri": clipURL.path, "startMs": 0]], "startPositionMs": 700]
+    ))) { reply in
+      loadReply = reply.flatMap { Self.codec.decodeEnvelope($0) }
+      loaded.fulfill()
+    }
+
+    _ = try invoke("stop")
+    wait(for: [loaded, preloaded], timeout: Self.mediaTimeout)
+
+    XCTAssertEqual((loadReply as? FlutterError)?.code, "CANCELLED")
+    XCTAssertNil(preloadReply, "stopping an instance must not cancel global metadata preload")
+    XCTAssertNil(player.currentItem, "the accepted old load must not reinstall media after stop")
+    XCTAssertEqual(latestState()?["status"] as? String, "idle")
+
+    _ = try invoke("setClips", ["clips": [["uri": clipURL.path, "startMs": 0]]])
+    try waitForLoad("a new load after stop still succeeds paused")
+    XCTAssertNotNil(player.currentItem)
+    XCTAssertEqual(player.rate, 0)
+  }
+
+  private func prepareEarnedForegroundSeekResume() throws -> AVPlayer {
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    _ = try invoke("play")
+    try waitForState("the clip reaches its end") { $0["status"] as? String == "completed" }
+    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    _ = try invoke("seekTo", ["positionMs": 400])
+    XCTAssertEqual(player.rate, 0)
+    return player
+  }
+
+  private func waitForPendingSeekToFinish(_ instance: DivineVideoPlayerInstance) throws {
+    try pollUntil("the real restoration seek finishes while inactive") {
+      let owner = try XCTUnwrap(
+        Mirror(reflecting: instance).children.first { $0.label == "pendingSeek" }
+      )
+      return Mirror(reflecting: owner.value).children.isEmpty
+    }
+  }
+
   func testPauseDuringLoopingRebuildStaysPaused() throws {
     let player = try playLooping()
     // Far enough in that the rebuild's seek back to here is told apart from
@@ -1974,6 +2612,30 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     RunLoop.main.run(until: Date().addingTimeInterval(0.5))
     XCTAssertEqual(player.rate, 0)
     XCTAssertEqual(latestState()?["status"] as? String, "paused")
+  }
+
+  /// A real, silent PCM audio track; transport can be measured without
+  /// requiring an audible output device or reusing the video-only fixture.
+  private func makeSilentOverlay() throws -> URL {
+    func littleEndian(_ value: UInt32) -> Data {
+      Data((0..<4).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) })
+    }
+    let samples = Data(repeating: 0, count: 22_050 * 2 * 2)
+    var wave = Data("RIFF".utf8)
+    wave.append(littleEndian(UInt32(36 + samples.count)))
+    wave.append(Data("WAVEfmt ".utf8))
+    wave.append(littleEndian(16))
+    wave.append(contentsOf: [1, 0, 1, 0])
+    wave.append(littleEndian(22_050))
+    wave.append(littleEndian(44_100))
+    wave.append(contentsOf: [2, 0, 16, 0])
+    wave.append(Data("data".utf8))
+    wave.append(littleEndian(UInt32(samples.count)))
+    wave.append(samples)
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("playback_overlay_\(UUID().uuidString).wav")
+    try wave.write(to: url)
+    return url
   }
 
   /// Plays the clip with looping on, so that a `setLooping(false)` after it
