@@ -122,7 +122,7 @@ class WatermarkDownloadService {
     required ValueChanged<WatermarkDownloadStage> onProgress,
   }) {
     const operation = 'downloadWithWatermark';
-    return _reportingFailures(() async {
+    return _reportingFailures(operation, () async {
       final rendered = await _renderWatermarked(
         operation: operation,
         renderTaskId: '${video.id}_watermark',
@@ -185,6 +185,7 @@ class WatermarkDownloadService {
     required ValueChanged<WatermarkDownloadStage> onProgress,
     bool Function()? isCancelled,
   }) => _reportingFailures(
+    'renderWatermarkedCopy',
     () => _renderWatermarked(
       operation: 'renderWatermarkedCopy',
       renderTaskId: _watermarkedCopyTaskId(video),
@@ -207,22 +208,27 @@ class WatermarkDownloadService {
       '${video.id}_watermarked_copy';
 
   Future<WatermarkDownloadResult> _reportingFailures(
-    Future<WatermarkDownloadResult> Function() operation,
+    String operation,
+    Future<WatermarkDownloadResult> Function() run,
   ) async {
     try {
-      return await operation();
-    } on WatermarkGenerationException catch (e) {
+      return await run();
+    } on WatermarkGenerationException catch (e, stackTrace) {
       Log.warning(
-        'Watermark generation failed: ${e.message}',
+        '$operation: watermark generation failed: ${e.message}',
         name: _logName,
         category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
       );
       return WatermarkDownloadFailure('Watermark error: ${e.message}');
-    } catch (e) {
+    } catch (e, stackTrace) {
       Log.warning(
-        'Watermark download failed: $e',
+        '$operation failed: $e',
         name: _logName,
         category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
       );
       return WatermarkDownloadFailure('Unexpected error: $e');
     }

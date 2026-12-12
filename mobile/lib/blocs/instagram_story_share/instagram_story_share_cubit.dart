@@ -57,6 +57,12 @@ class InstagramStoryShareCubit extends Cubit<InstagramStoryShareState>
       return;
     }
     if (rendered is! WatermarkDownloadSuccess) {
+      Log.warning(
+        'Could not prepare the video for Instagram: '
+        '${rendered is WatermarkDownloadFailure ? rendered.reason : rendered.runtimeType}',
+        name: _logName,
+        category: LogCategory.video,
+      );
       _emitStatus(InstagramStoryShareStatus.failure);
       return;
     }
