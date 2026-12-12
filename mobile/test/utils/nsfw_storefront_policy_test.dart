@@ -11,8 +11,9 @@ import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _testPubkey =
-    '1111111111111111111111111111111111111111111111111111111111111111';
+import '../helpers/test_pubkeys.dart';
+
+const String _testPubkey = syntheticTestPubkey;
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
