@@ -232,7 +232,8 @@ class IOSReleaseTest(unittest.TestCase):
         self.addCleanup(self.stdout.__exit__, None, None, None)
 
     def run_driver(self, **kwargs):
-        return self.driver.run_release(self.env, request=self.api, checked_out_sha=SHA,
+        env = kwargs.pop("env", self.env)
+        return self.driver.run_release(env, request=self.api, checked_out_sha=SHA,
                                        sleep=lambda _: None, notes_generator=kwargs.pop("notes_generator", self.generate), **kwargs)
 
     def test_missing_secret_rejects_before_network_or_mutation(self):
@@ -508,7 +509,9 @@ class IOSReleaseTest(unittest.TestCase):
             'print JSON.generate(YAML.load_file(ARGV[0]))', str(path)], text=True))
         trigger = data.get('on', data.get('true'))
         self.assertEqual(['workflow_dispatch'], list(trigger))
+        self.assertEqual('store-release-train', data['concurrency']['group'])
         self.assertEqual(False, data['concurrency']['cancel-in-progress'])
+        self.assertEqual('max', data['concurrency']['queue'])
         self.assertEqual({'contents': 'read', 'checks': 'read', 'actions': 'read'}, data['permissions'])
         job = data['jobs']['release']
         self.assertEqual(job['environment'], 'store-release')
@@ -539,6 +542,266 @@ class IOSReleaseTest(unittest.TestCase):
         else:
             for name in ['APP_STORE_CONNECT_ISSUER_ID', 'APP_STORE_CONNECT_KEY_ID', 'APP_STORE_CONNECT_PRIVATE_KEY']:
                 self.assertIn(name, step['env'])
+
+    def _asc_recovery_env(self):
+        return self.env | {
+            'APP_STORE_CONNECT_ISSUER_ID': 'issuer-id',
+            'APP_STORE_CONNECT_KEY_ID': 'key-id',
+            'APP_STORE_CONNECT_PRIVATE_KEY': 'private-asc-key',
+        }
+
+    def _recovery_ledger(self, *, version='1.0.39', number=979, build_id=BUILD_ID,
+                         source=SHA, include_provenance=True, patchable=True):
+        files = {
+            f'allocations/keys/ios/manual--{build_id}/{number}.json': {
+                'schema': 1,
+                'platform': 'ios',
+                'version': version,
+                'build_number': number,
+                'codemagic_build_id': build_id,
+                'source_sha': source,
+                'origin': 'manual',
+                'reservation_key': f'manual/{build_id}',
+            }
+        }
+        if include_provenance:
+            files[f'releases/ios/{version}+{number}.json'] = {
+                'schema_version': 1,
+                'platform': 'ios',
+                'release_version': f'{version}+{number}',
+                'build_source_commit': source,
+                'patchable': patchable,
+            }
+        return release_train_fakes.MemoryLedgerStore(files)
+
+    def _ios_publishing_yaml(self, *, submit=True, groups=None):
+        group_lines = ''
+        if groups:
+            group_lines = '        beta_groups:\n' + ''.join(f'          - {g}\n' for g in groups)
+        return (
+            'workflows:\n'
+            '  ios-build:\n'
+            '    publishing:\n'
+            '      app_store_connect:\n'
+            f'        submit_to_testflight: {"true" if submit else "false"}\n'
+            '        submit_to_app_store: false\n'
+            + group_lines
+        )
+
+    def _asc_build_page(self, *, asc_build_id='asc-build-979', version='1.0.39', number=979,
+                        processing='VALID', external='READY_FOR_BETA_SUBMISSION', expired=False):
+        return {
+            'data': [{
+                'type': 'builds',
+                'id': asc_build_id,
+                'attributes': {
+                    'version': str(number),
+                    'processingState': processing,
+                    'expired': expired,
+                },
+                'relationships': {
+                    'preReleaseVersion': {'data': {'type': 'preReleaseVersions', 'id': 'prv-1'}},
+                    'buildBetaDetail': {'data': {'type': 'buildBetaDetails', 'id': 'bbd-1'}},
+                },
+            }],
+            'included': [
+                {'type': 'preReleaseVersions', 'id': 'prv-1', 'attributes': {'version': version}},
+                {'type': 'buildBetaDetails', 'id': 'bbd-1', 'attributes': {'externalBuildState': external}},
+            ],
+        }
+
+    def test_ios_recovers_after_codemagic_asc_timeout_and_completes_testflight_submission(self):
+        groups = ['OpenVineTesters', 'VIP Testers']
+        for asc_status in ['failed', 'timeout']:
+            with self.subTest(asc_status=asc_status):
+                self.api = FakeAPI(polls=[build(status='finished', asc=asc_status)])
+                self.api.source_config = self._ios_publishing_yaml(submit=True, groups=groups)
+                ledger = self._recovery_ledger()
+                build_pages = [
+                    {'data': [], 'included': []},
+                    self._asc_build_page(processing='PROCESSING', external='PROCESSING'),
+                    self._asc_build_page(processing='VALID', external='PROCESSING'),
+                    self._asc_build_page(processing='VALID', external='READY_FOR_BETA_SUBMISSION'),
+                ]
+                asc_calls = []
+                tokens_minted = []
+
+                def fake_token(env):
+                    tokens_minted.append(len(tokens_minted) + 1)
+                    return f'jwt-{len(tokens_minted)}'
+
+                def fake_asc(method, url, headers=None, body=None, **kwargs):
+                    asc_calls.append((method, url, dict(headers or {}), body))
+                    if method == 'GET' and '/builds?' in url:
+                        return build_pages.pop(0)
+                    if method == 'GET' and '/apps/6747959501/betaGroups' in url:
+                        return {'data': [
+                            {'id': 'grp-internal', 'attributes': {'name': 'OpenVineTesters', 'isInternalGroup': True}},
+                            {'id': 'grp-1', 'attributes': {'name': 'OpenVineTesters', 'isInternalGroup': False}},
+                            {'id': 'grp-2', 'attributes': {'name': 'VIP Testers', 'isInternalGroup': False}},
+                        ]}
+                    if method == 'GET' and '/builds/asc-build-979/betaGroups' in url:
+                        return {'data': []}
+                    if method == 'GET' and '/builds/asc-build-979/betaBuildLocalizations' in url:
+                        return {'data': []}
+                    return {'data': {}}
+
+                # Advance clock past ASC_TOKEN_REFRESH_SECONDS between polls to exercise JWT refresh.
+                clock = iter([0, 10, 10, 20, 20, 950, 950, 960, 960, 970, 970, 980])
+                selected = self.run_driver(
+                    env=self._asc_recovery_env(),
+                    ledger=ledger,
+                    monotonic=lambda: next(clock),
+                    apple_request=fake_asc,
+                    apple_token_factory=fake_token,
+                )
+                self.assertEqual(selected, BUILD_ID)
+                self.assertGreaterEqual(len(tokens_minted), 2)
+                mutations = [(m, u.split('/v1', 1)[1], b) for m, u, _, b in asc_calls if m != 'GET']
+                self.assertEqual(
+                    [(m, p) for m, p, _ in mutations],
+                    [
+                        ('POST', '/betaBuildLocalizations'),
+                        ('PATCH', '/buildBetaDetails/bbd-1'),
+                        ('POST', '/betaAppReviewSubmissions'),
+                        ('POST', '/betaGroups/grp-1/relationships/builds'),
+                        ('POST', '/betaGroups/grp-2/relationships/builds'),
+                    ],
+                )
+                self.assertEqual(mutations[1][2]['data']['attributes'], {'autoNotifyEnabled': True})
+                self.assertIn('direct recovery for iOS 1.0.39 (979)', self.output.getvalue())
+
+    def test_ios_recovery_on_retry_loads_bundle_and_skips_duplicate_beta_submission(self):
+        env = self._asc_recovery_env() | {'GITHUB_RUN_ATTEMPT': '2'}
+        existing = build(status='finished', asc='failed', labels=[LABEL])
+        self.api = FakeAPI(builds=[existing], polls=[existing])
+        self.api.source_config = self._ios_publishing_yaml(submit=True, groups=['OpenVineTesters', 'VIP Testers'])
+        ledger = self._recovery_ledger()
+        asc_calls = []
+
+        def fake_asc(method, url, headers=None, body=None, **kwargs):
+            asc_calls.append((method, url, body))
+            if method == 'GET' and '/builds?' in url:
+                return self._asc_build_page(processing='VALID', external='WAITING_FOR_BETA_REVIEW')
+            if method == 'GET' and '/apps/6747959501/betaGroups' in url:
+                return {'data': [
+                    {'id': 'grp-1', 'attributes': {'name': 'OpenVineTesters', 'isInternalGroup': False}},
+                    {'id': 'grp-2', 'attributes': {'name': 'VIP Testers', 'isInternalGroup': False}},
+                ]}
+            if method == 'GET' and '/builds/asc-build-979/betaGroups' in url:
+                return {'data': [{'id': 'grp-1'}]}
+            if method == 'GET' and '/builds/asc-build-979/betaBuildLocalizations' in url:
+                return {'data': [{'id': 'loc-1', 'attributes': {'locale': 'en-US'}}]}
+            return {'data': {}}
+
+        selected = self.run_driver(
+            env=env,
+            ledger=ledger,
+            apple_request=fake_asc,
+            apple_token_factory=lambda _: 'jwt-1',
+        )
+        self.assertEqual(selected, BUILD_ID)
+        self.assertFalse(self.api.posts)
+        mutations = [(m, u.split('/v1', 1)[1]) for m, u, _ in asc_calls if m != 'GET']
+        self.assertEqual(
+            mutations,
+            [
+                ('PATCH', '/betaBuildLocalizations/loc-1'),
+                ('PATCH', '/buildBetaDetails/bbd-1'),
+                ('POST', '/betaGroups/grp-2/relationships/builds'),
+            ],
+        )
+
+    def test_ios_recovery_fails_immediately_when_apple_rejects_build(self):
+        cases = [
+            ('INVALID', 'READY_FOR_BETA_SUBMISSION', False, 'rejected iOS 1.0.39 \\(979\\)'),
+            ('FAILED', 'READY_FOR_BETA_SUBMISSION', False, 'rejected iOS 1.0.39 \\(979\\)'),
+            ('VALID', 'READY_FOR_BETA_SUBMISSION', True, 'expired'),
+            ('VALID', 'BETA_REJECTED', False, 'BETA_REJECTED'),
+            ('VALID', 'PROCESSING_EXCEPTION', False, 'PROCESSING_EXCEPTION'),
+        ]
+        for processing, external, expired, pattern in cases:
+            with self.subTest(processing=processing, external=external, expired=expired):
+                self.api = FakeAPI(polls=[build(status='finished', asc='failed')])
+                self.api.source_config = self._ios_publishing_yaml(submit=True, groups=['OpenVineTesters'])
+                ledger = self._recovery_ledger()
+                mutations = []
+
+                def fake_asc(method, url, headers=None, body=None, **kwargs):
+                    if method != 'GET':
+                        mutations.append((method, url))
+                    return self._asc_build_page(processing=processing, external=external, expired=expired)
+
+                with self.assertRaisesRegex(self.driver.ReleaseError, pattern):
+                    self.run_driver(
+                        env=self._asc_recovery_env(),
+                        ledger=ledger,
+                        apple_request=fake_asc,
+                        apple_token_factory=lambda _: 'jwt-1',
+                    )
+                self.assertEqual(mutations, [])
+
+    def test_ios_recovery_fails_closed_on_invalid_provenance_groups_or_failed_build(self):
+        cases = [
+            ('missing_allocation', build(status='finished', asc='failed'),
+             release_train_fakes.MemoryLedgerStore({}), 'allocated iOS build number', None),
+            ('mismatched_source', build(status='finished', asc='failed'),
+             self._recovery_ledger(source=OTHER), 'does not match', None),
+            ('missing_provenance', build(status='finished', asc='failed'),
+             self._recovery_ledger(include_provenance=False), 'Completed Shorebird provenance', None),
+            ('non_patchable', build(status='finished', asc='failed'),
+             self._recovery_ledger(patchable=False), 'does not match', None),
+            ('failed_codemagic_build', build(status='failed', asc='failed'),
+             self._recovery_ledger(), 'Codemagic build or App Store Connect publishing failed', None),
+            ('missing_group', build(status='finished', asc='failed'),
+             self._recovery_ledger(), 'not found in App Store Connect: VIP Testers',
+             [{'id': 'grp-1', 'attributes': {'name': 'OpenVineTesters', 'isInternalGroup': False}}]),
+            ('duplicate_group', build(status='finished', asc='failed'),
+             self._recovery_ledger(), 'Multiple external TestFlight groups share a configured name: OpenVineTesters',
+             [
+                 {'id': 'grp-1', 'attributes': {'name': 'OpenVineTesters', 'isInternalGroup': False}},
+                 {'id': 'grp-2', 'attributes': {'name': 'OpenVineTesters', 'isInternalGroup': False}},
+                 {'id': 'grp-3', 'attributes': {'name': 'VIP Testers', 'isInternalGroup': False}},
+             ]),
+        ]
+        for label_name, cm_build, ledger, pattern, group_list in cases:
+            with self.subTest(case=label_name):
+                self.api = FakeAPI(polls=[cm_build])
+                self.api.source_config = self._ios_publishing_yaml(submit=True, groups=['OpenVineTesters', 'VIP Testers'])
+                asc_calls = []
+
+                def fake_asc(method, url, headers=None, body=None, **kwargs):
+                    asc_calls.append((method, url))
+                    if '/builds?' in url:
+                        return self._asc_build_page()
+                    if '/apps/6747959501/betaGroups' in url:
+                        return {'data': group_list or []}
+                    raise AssertionError('unexpected ASC call: ' + url)
+
+                with self.assertRaisesRegex(self.driver.ReleaseError, pattern):
+                    self.run_driver(
+                        env=self._asc_recovery_env(),
+                        ledger=ledger,
+                        apple_request=fake_asc,
+                        apple_token_factory=lambda _: 'jwt-1',
+                    )
+                if label_name == 'failed_codemagic_build':
+                    self.assertEqual(asc_calls, [])
+
+    def test_ios_recovery_times_out_cleanly_when_build_never_appears_in_asc(self):
+        self.api = FakeAPI(polls=[build(status='finished', asc='failed')])
+        self.api.source_config = self._ios_publishing_yaml(submit=True, groups=['OpenVineTesters'])
+        ledger = self._recovery_ledger()
+        clock = iter([0, 1, 1, 1, 2, 2, 10])
+        with self.assertRaisesRegex(self.driver.ReleaseError, 'Timed out waiting for App Store Connect to process iOS 1.0.39 \\(979\\)'):
+            self.run_driver(
+                env=self._asc_recovery_env(),
+                ledger=ledger,
+                timeout=5,
+                monotonic=lambda: next(clock, 10),
+                apple_request=lambda method, url, headers=None, body=None, **kwargs: {'data': [], 'included': []},
+                apple_token_factory=lambda _: 'jwt-1',
+            )
 
 
 if __name__ == '__main__':

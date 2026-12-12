@@ -17,6 +17,15 @@ import urllib.request
 
 APP_ID = '69370e59eac15e6c367b661b'
 TEAM_ID = '692de5e382bd4a97332896df'
+ASC_REQUIRED_ENV = (
+    'APP_STORE_CONNECT_ISSUER_ID',
+    'APP_STORE_CONNECT_KEY_ID',
+    'APP_STORE_CONNECT_PRIVATE_KEY',
+)
+ASC_TOKEN_REFRESH_SECONDS = 900
+ASC_POLL_INTERVAL_SECONDS = 30
+ASC_BUILD_REJECTED_STATES = {'INVALID', 'FAILED'}
+ASC_EXTERNAL_REJECTED_STATES = {'PROCESSING_EXCEPTION', 'BETA_REJECTED', 'EXPIRED', 'MISSING_BETA_ENTITLEMENT'}
 INPUTS = {'DEFAULT_ENV': 'PRODUCTION', 'RELEASE_CHANNEL': 'BETA', 'PUBLISH_TO_GITHUB': 'NO'}
 ACTIVE = {'initializing', 'queued', 'waiting', 'preparing', 'fetching', 'testing',
           'building', 'publishing', 'finishing'}
@@ -111,8 +120,278 @@ def validate_build(build, expected_sha, *, require_main=True, platform='ios'):
     return status, asc, commit
 
 
+def has_asc_credentials(env):
+    return all(isinstance(env.get(name), str) and env.get(name).strip() for name in ASC_REQUIRED_ENV)
+
+
+def load_ios_publishing_config(gh, commit, workflow_id, cache):
+    cache_key = (commit, workflow_id)
+    if cache_key not in cache:
+        contents = gh('/contents/codemagic.yaml?' + urllib.parse.urlencode({'ref': commit}))
+        if contents.get('encoding') != 'base64' or len(contents['content']) > 1_000_000:
+            raise ValueError('Unavailable source')
+        source_yaml = base64.b64decode(contents['content'])
+        ruby = (
+            "require 'yaml'; require 'json'; "
+            "p=YAML.safe_load(STDIN.read, aliases: true).fetch('workflows')"
+            ".fetch(ARGV.fetch(0)).fetch('publishing').fetch('app_store_connect'); "
+            "puts JSON.generate(p)"
+        )
+        parsed = subprocess.run(['ruby', '-e', ruby, workflow_id], input=source_yaml,
+                                capture_output=True, check=True, timeout=10)
+        config = json.loads(parsed.stdout)
+        if not isinstance(config, dict):
+            raise ValueError('Invalid publishing config')
+        cache[cache_key] = config
+    return cache[cache_key]
+
+
+def resolve_allocated_ios_build(ledger, selected, source):
+    from release_train.ledger import LedgerError, provenance_path
+
+    try:
+        if hasattr(ledger, 'refresh'):
+            ledger.refresh()
+        prefix = f'allocations/keys/ios/manual--{selected}/'
+        matches = sorted(path for path in ledger.paths() if path.startswith(prefix) and path.endswith('.json'))
+        if len(matches) != 1:
+            raise ReleaseError(
+                'Could not uniquely identify the allocated iOS build number for this Codemagic build; '
+                'inspect the recorded build URL and App Store Connect.'
+            )
+        allocation = ledger.read_json(matches[0])
+    except LedgerError:
+        raise ReleaseError('Could not read iOS build allocation from provenance ledger.') from None
+    version = allocation.get('version')
+    number = allocation.get('build_number')
+    if (
+        allocation.get('platform') != 'ios'
+        or allocation.get('codemagic_build_id') != selected
+        or allocation.get('source_sha') != source
+        or not isinstance(version, str)
+        or not version.strip()
+        or type(number) is not int
+        or number <= 0
+    ):
+        raise ReleaseError('Allocated iOS build record does not match the finished Codemagic build.')
+    completed_path = provenance_path('ios', version, number)
+    if completed_path not in ledger.paths():
+        raise ReleaseError(
+            f'Completed Shorebird provenance for iOS {version} ({number}) is missing; '
+            'inspect the recorded build URL before continuing.'
+        )
+    try:
+        provenance = ledger.read_json(completed_path)
+    except LedgerError:
+        raise ReleaseError('Could not read completed iOS Shorebird provenance from ledger.') from None
+    if (
+        provenance.get('platform') != 'ios'
+        or provenance.get('release_version') != f'{version}+{number}'
+        or provenance.get('build_source_commit') != source
+        or provenance.get('patchable') is not True
+    ):
+        raise ReleaseError('Completed iOS Shorebird provenance does not match the finished build.')
+    return version, number
+
+
+def recover_ios_testflight(
+    env,
+    *,
+    selected,
+    source,
+    asc_status,
+    ledger,
+    bundle,
+    publishing_config,
+    started,
+    timeout,
+    monotonic,
+    sleep,
+    apple_request=None,
+    apple_token_factory=None,
+):
+    from release_train.providers import (
+        APP_ID as ASC_APP_ID,
+        Apple,
+        ProviderError,
+        apple_token,
+        request_json as provider_request_json,
+    )
+    from release_train.release_notes import notes_for
+
+    version, number = resolve_allocated_ios_build(ledger, selected, source)
+    submit_to_testflight = publishing_config.get('submit_to_testflight') is True
+    configured_groups = publishing_config.get('beta_groups') or []
+    if (
+        not isinstance(configured_groups, list)
+        or any(not isinstance(name, str) or not name.strip() for name in configured_groups)
+        or len(configured_groups) != len(set(configured_groups))
+    ):
+        raise ReleaseError('Invalid iOS beta_groups configuration in codemagic.yaml.')
+
+    record(
+        env,
+        f'Codemagic App Store Connect post-processing reported {asc_status} after finished build; '
+        f'verifying iOS {version} ({number}) directly in App Store Connect.',
+    )
+
+    asc_request = apple_request or provider_request_json
+    token_factory = apple_token_factory or apple_token
+    try:
+        token_issued = monotonic()
+        apple = Apple(token_factory(env), '', request=asc_request)
+    except ProviderError as error:
+        raise ReleaseError(f'Could not authenticate with App Store Connect for recovery: {error}.') from None
+
+    query_path = '/builds?' + urllib.parse.urlencode(
+        {
+            'filter[app]': ASC_APP_ID,
+            'filter[preReleaseVersion.platform]': 'IOS',
+            'filter[preReleaseVersion.version]': version,
+            'filter[version]': str(number),
+            'include': 'preReleaseVersion,buildBetaDetail',
+            'limit': 10,
+        }
+    )
+    last_asc_state = None
+    while monotonic() - started < timeout:
+        if monotonic() - token_issued >= ASC_TOKEN_REFRESH_SECONDS:
+            try:
+                token_issued = monotonic()
+                apple.headers = {'Authorization': 'Bearer ' + token_factory(env)}
+            except ProviderError as error:
+                raise ReleaseError(f'Could not refresh App Store Connect token during recovery: {error}.') from None
+        try:
+            builds, included = apple.pages_including(query_path)
+        except ProviderError as error:
+            raise ReleaseError(f'App Store Connect build check failed during recovery: {error}.') from None
+
+        exact = []
+        for candidate in builds:
+            attrs = candidate.get('attributes') or {}
+            if str(attrs.get('version')) != str(number):
+                continue
+            rel = (candidate.get('relationships') or {}).get('preReleaseVersion', {}).get('data')
+            pre = included.get((rel['type'], rel['id'])) if isinstance(rel, dict) else None
+            if (pre or {}).get('attributes', {}).get('version') == version:
+                exact.append((candidate, attrs))
+        if len(exact) > 1:
+            raise ReleaseError(f'App Store Connect returned multiple builds for iOS {version} ({number}).')
+
+        if not exact:
+            obs = 'not_found'
+            if obs != last_asc_state:
+                record(env, f'App Store Connect recovery: iOS {version} ({number}) not visible yet; waiting for Apple processing.')
+                last_asc_state = obs
+            sleep(ASC_POLL_INTERVAL_SECONDS)
+            continue
+
+        candidate, attrs = exact[0]
+        asc_build_id = candidate['id']
+        processing_state = attrs.get('processingState')
+        if processing_state in ASC_BUILD_REJECTED_STATES:
+            raise ReleaseError(
+                f'App Store Connect rejected iOS {version} ({number}) during processing ({processing_state}); '
+                'check Apple Developer email for ITMS feedback.'
+            )
+        if attrs.get('expired') is True:
+            raise ReleaseError(f'App Store Connect build iOS {version} ({number}) is expired.')
+        if processing_state != 'VALID':
+            obs = f'processing:{processing_state}'
+            if obs != last_asc_state:
+                record(env, f'App Store Connect recovery: iOS {version} ({number}) state is {processing_state}.')
+                last_asc_state = obs
+            sleep(ASC_POLL_INTERVAL_SECONDS)
+            continue
+
+        beta_rel = (candidate.get('relationships') or {}).get('buildBetaDetail', {}).get('data')
+        beta_detail = included.get((beta_rel['type'], beta_rel['id'])) if isinstance(beta_rel, dict) else None
+        if beta_detail is None:
+            try:
+                beta_detail = apple.beta_detail(asc_build_id, None)
+            except ProviderError as error:
+                raise ReleaseError(f'Could not read TestFlight detail for iOS {version} ({number}): {error}.') from None
+        external = (beta_detail or {}).get('attributes', {}).get('externalBuildState')
+        if external == 'PROCESSING':
+            obs = 'external:PROCESSING'
+            if obs != last_asc_state:
+                record(env, f'App Store Connect recovery: iOS {version} ({number}) TestFlight state is PROCESSING.')
+                last_asc_state = obs
+            sleep(ASC_POLL_INTERVAL_SECONDS)
+            continue
+        if external in ASC_EXTERNAL_REJECTED_STATES:
+            raise ReleaseError(
+                f'App Store Connect build iOS {version} ({number}) cannot be submitted to TestFlight ({external}); '
+                'inspect App Store Connect.'
+            )
+
+        if submit_to_testflight or configured_groups:
+            try:
+                group_ids = []
+                if configured_groups:
+                    all_groups = apple.pages(f'/apps/{ASC_APP_ID}/betaGroups?limit=200')
+                    external_by_name = {}
+                    duplicate_names = set()
+                    for group in all_groups:
+                        g_attrs = group.get('attributes') or {}
+                        if g_attrs.get('isInternalGroup') is not False:
+                            continue
+                        name = g_attrs.get('name')
+                        if name in external_by_name:
+                            duplicate_names.add(name)
+                        elif isinstance(name, str):
+                            external_by_name[name] = group['id']
+                    ambiguous = [name for name in configured_groups if name in duplicate_names]
+                    if ambiguous:
+                        raise ReleaseError(
+                            'Multiple external TestFlight groups share a configured name: ' + ', '.join(ambiguous)
+                        )
+                    missing = [name for name in configured_groups if name not in external_by_name]
+                    if missing:
+                        raise ReleaseError(
+                            'Configured external TestFlight group(s) not found in App Store Connect: ' + ', '.join(missing)
+                        )
+                    group_ids = [external_by_name[name] for name in configured_groups]
+                attached = {
+                    g['id'] for g in apple.pages(f'/builds/{asc_build_id}/betaGroups?limit=200')
+                }
+                apple.groups = group_ids
+                notes = notes_for(bundle, 'testflight')
+                asc_build = {
+                    'id': asc_build_id,
+                    'version': version,
+                    'number': number,
+                    'beta_detail_id': beta_detail['id'] if beta_detail else None,
+                    'external': external,
+                    'groups': sorted(attached),
+                }
+                if submit_to_testflight:
+                    apple.submit_beta(asc_build, notes)
+                else:
+                    apple.set_beta_notes(asc_build, notes)
+                    apple.attach_groups(asc_build)
+            except ProviderError as error:
+                raise ReleaseError(
+                    f'App Store Connect TestFlight recovery failed for iOS {version} ({number}): {error}.'
+                ) from None
+
+        record(
+            env,
+            f'App Store Connect processing finished via direct recovery for iOS {version} ({number}). '
+            'Upload/submission completed; verify Beta App Review and group availability in App Store Connect separately.',
+            {'result': 'uploaded'},
+        )
+        return
+
+    raise ReleaseError(
+        f'Timed out waiting for App Store Connect to process iOS {version} ({number}) after Codemagic '
+        f'post-processing {asc_status}; inspect App Store Connect and Apple Developer email before retrying.'
+    )
+
+
 def run_release(env, *, request=request_json, checked_out_sha=None, sleep=time.sleep,
-                monotonic=time.monotonic, timeout=4800, notes_generator=None, ledger=None):
+                monotonic=time.monotonic, timeout=4800, notes_generator=None, ledger=None,
+                apple_request=None, apple_token_factory=None):
     platform = env.get('RELEASE_PLATFORM', 'ios')
     if platform not in {'ios', 'android'}:
         raise ReleaseError('RELEASE_PLATFORM must be ios or android.')
@@ -175,6 +454,7 @@ def run_release(env, *, request=request_json, checked_out_sha=None, sleep=time.s
         return request(method, 'https://codemagic.io/api/v3' + path, env['CODEMAGIC_API_TOKEN'], payload)
 
     upload_only_sources = {}
+    publishing_configs = {}
 
     def verified_upload_only(build):
         # Legacy upload-only builds have a null ASC task status even after a
@@ -187,21 +467,14 @@ def run_release(env, *, request=request_json, checked_out_sha=None, sleep=time.s
             return False
         if cache_key not in upload_only_sources:
             try:
-                contents = gh('/contents/codemagic.yaml?' + urllib.parse.urlencode({'ref': commit}))
-                if contents.get('encoding') != 'base64' or len(contents['content']) > 1_000_000:
-                    raise ValueError('Unavailable source')
-                source_yaml = base64.b64decode(contents['content'])
-                ruby = (
-                    "require 'yaml'; require 'json'; "
-                    "p=YAML.safe_load(STDIN.read, aliases: true).fetch('workflows')"
-                    ".fetch(ARGV.fetch(0)).fetch('publishing').fetch('app_store_connect'); "
-                    "puts JSON.generate(p['submit_to_testflight']==false && "
-                    "p['submit_to_app_store']==false && (p['beta_groups'].nil? || p['beta_groups']==[]) && "
-                    "!p['expire_build_submitted_for_review'] && !p['cancel_previous_submissions'])"
+                config = load_ios_publishing_config(gh, commit, workflow_id, publishing_configs)
+                upload_only_sources[cache_key] = (
+                    config.get('submit_to_testflight') is False
+                    and config.get('submit_to_app_store') is False
+                    and (config.get('beta_groups') is None or config.get('beta_groups') == [])
+                    and not config.get('expire_build_submitted_for_review')
+                    and not config.get('cancel_previous_submissions')
                 )
-                parsed = subprocess.run(['ruby', '-e', ruby, workflow_id], input=source_yaml,
-                                        capture_output=True, check=True, timeout=10)
-                upload_only_sources[cache_key] = json.loads(parsed.stdout) is True
             except (APIError, KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
                 upload_only_sources[cache_key] = False
         return upload_only_sources[cache_key]
@@ -243,6 +516,7 @@ def run_release(env, *, request=request_json, checked_out_sha=None, sleep=time.s
         raise ReleaseError('Another native build has active or unverified store processing: ' + ', '.join(blockers))
     if len(matches) > 1:
         raise ReleaseError('Multiple builds match this GitHub run; reconcile in Codemagic before continuing.')
+    bundle = None
     if matches:
         selected = build_id(matches[0]['id'])
     else:
@@ -307,18 +581,63 @@ def run_release(env, *, request=request_json, checked_out_sha=None, sleep=time.s
             record(env, f'Build `{selected}`: {status}; App Store Connect: {asc or "not reported"}; '
                        f'commit: {commit or "not fetched yet"}.')
             last_state = state
-        if status in TERMINAL - {'finished'} or asc in {'failed', 'timeout'}:
+        if status in TERMINAL - {'finished'}:
             raise ReleaseError('Codemagic build or App Store Connect publishing failed; inspect the recorded build URL.')
         if status == 'finished':
             if commit != source:
                 raise ReleaseError('Finished build has no verified source commit.')
             if platform == 'android':
+                if asc in {'failed', 'timeout'}:
+                    raise ReleaseError('Codemagic build or App Store Connect publishing failed; inspect the recorded build URL.')
                 record(env, 'Android native workflow finished. Verify the observed Play track and review state separately.', {'result': 'built'})
                 return selected
             if asc == 'finished':
                 record(env, 'App Store Connect processing finished. Upload/submission completed in Codemagic; '
                            'verify Beta App Review and group availability in App Store Connect separately.', {'result': 'uploaded'})
                 return selected
+            if asc in {'failed', 'timeout'}:
+                if not has_asc_credentials(env):
+                    raise ReleaseError('Codemagic build or App Store Connect publishing failed; inspect the recorded build URL.')
+                from release_train.ledger import GhLedgerStore
+                from release_train.providers import ProviderError
+                from release_train.release_notes import (
+                    bundle_for_native,
+                    bundle_from_env,
+                    ensure_bundle,
+                )
+                ledger = ledger or GhLedgerStore(
+                    env.get('SHOREBIRD_PROVENANCE_REPOSITORY', 'divinevideo/divine-release-provenance'),
+                    token=env['PROVENANCE_TOKEN'])
+                try:
+                    publishing_config = load_ios_publishing_config(gh, source, 'ios-build', publishing_configs)
+                except (APIError, KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
+                    raise ReleaseError('Could not read iOS publishing configuration for App Store Connect recovery.') from None
+                if bundle is None and (publishing_config.get('submit_to_testflight') is True or publishing_config.get('beta_groups')):
+                    generator = notes_generator or ensure_bundle
+                    try:
+                        generated = generator(platform, source, env=env, ledger=ledger)
+                        bundle = bundle_for_native(bundle_from_env(
+                            {"RELEASE_NOTES_BUNDLE": json.dumps(generated, ensure_ascii=False)}, source, platform))
+                    except ProviderError as error:
+                        raise ReleaseError(f'Could not prepare release notes for App Store Connect recovery: {error}.') from None
+                recover_ios_testflight(
+                    env,
+                    selected=selected,
+                    source=source,
+                    asc_status=asc,
+                    ledger=ledger,
+                    bundle=bundle,
+                    publishing_config=publishing_config,
+                    started=started,
+                    timeout=timeout,
+                    monotonic=monotonic,
+                    sleep=sleep,
+                    apple_request=apple_request,
+                    apple_token_factory=apple_token_factory,
+                )
+                return selected
+        elif asc in {'failed', 'timeout'}:
+            raise ReleaseError('Codemagic build or App Store Connect publishing failed; inspect the recorded build URL.')
         sleep(15)
     raise ReleaseError('Timed out monitoring Codemagic; the build may still be running. Use the recorded build URL; do not start a duplicate.')
 
