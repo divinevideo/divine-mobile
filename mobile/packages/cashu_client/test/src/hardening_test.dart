@@ -134,7 +134,7 @@ void main() {
       }
 
       expect(
-        () => MeltQuote.fromJson(<String, dynamic>{
+        () => MeltQuote.fromJson(const <String, dynamic>{
           'quote': 'q1',
           'amount': 10,
           'fee_reserve': -1,
@@ -179,7 +179,7 @@ void main() {
 
     test('rejects negative input_fee_ppk and avoids 64-bit fee overflow', () {
       expect(
-        () => CashuKeysetInfo.fromJson(<String, dynamic>{
+        () => CashuKeysetInfo.fromJson(const <String, dynamic>{
           'id': validKeysetId,
           'unit': 'sat',
           'active': true,
