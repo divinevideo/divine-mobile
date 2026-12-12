@@ -32,9 +32,18 @@ void main() {
         unit: 'sat',
         finalExpiry: 1765500000,
       );
-      expect(withExpiry, startsWith('01'));
-      expect(withExpiry, hasLength(66));
-      expect(withExpiry, isNot(equals(InteropVectors.vector7IdV2)));
+      expect(
+        withExpiry,
+        '01a685cb5777fff074cee4fd35d75603914dd41adfd4328a60f909b95ae7eb262b',
+      );
+      expect(
+        deriveKeysetIdV2(
+          keys: InteropVectors.vector7Keys,
+          unit: 'sat',
+          finalExpiry: 0,
+        ),
+        InteropVectors.vector7IdV2,
+      );
     });
 
     test('D12: accepts 00 (16 hex) and 01 (66 hex) and rejects 02 (v3)', () {

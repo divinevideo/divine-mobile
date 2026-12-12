@@ -235,7 +235,7 @@ void main() {
       }
     });
 
-    test('getKeys rejects mismatched and unverifiable keysets', () async {
+    test('getKeys rejects keys that do not derive the returned ID', () async {
       for (final id in [
         InteropVectors.vector7IdV2,
         InteropVectors.vector7IdV1,
@@ -258,8 +258,14 @@ void main() {
           }),
         );
         await expectLater(
-          client.getKeys(keysetId: InteropVectors.vector7IdV1),
-          throwsA(isA<CashuMintHttpException>()),
+          client.getKeys(keysetId: id),
+          throwsA(
+            isA<CashuMintHttpException>().having(
+              (error) => error.message,
+              'message',
+              'Mint keys do not match their keyset ID',
+            ),
+          ),
         );
       }
     });

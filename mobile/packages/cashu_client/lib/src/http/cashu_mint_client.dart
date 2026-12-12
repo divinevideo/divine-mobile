@@ -153,7 +153,7 @@ class CashuMintClient {
           keys: allKeys,
           unit: keyset.unit,
           inputFeePpk: fee is int ? fee : 0,
-          finalExpiry: expiry is int && expiry != 0 ? expiry : null,
+          finalExpiry: expiry as int?,
         );
       }
       if (keyset.id != derivedId) {

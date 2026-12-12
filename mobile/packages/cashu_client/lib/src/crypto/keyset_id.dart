@@ -114,7 +114,7 @@ String deriveKeysetIdV2FromAmounts({
   if (inputFeePpk > 0) {
     buffer.write('|input_fee_ppk:$inputFeePpk');
   }
-  if (finalExpiry != null) {
+  if (finalExpiry != null && finalExpiry != 0) {
     buffer.write('|final_expiry:$finalExpiry');
   }
   final digestHex = sha256Hex(utf8.encode(buffer.toString()));
