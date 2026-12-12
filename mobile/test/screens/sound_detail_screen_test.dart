@@ -14,6 +14,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/saved_sounds/saved_sound_media_probe.dart';
 import 'package:openvine/blocs/saved_sounds/saved_sounds_scope.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -22,7 +23,10 @@ import 'package:openvine/providers/sound_library_service_provider.dart';
 import 'package:openvine/providers/sounds_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/sound_detail_screen.dart';
+import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
+import 'package:openvine/services/content_filter_service.dart';
+import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/sound_library_service.dart';
 import 'package:openvine/services/video_event_service.dart';
@@ -36,6 +40,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sound_service/sound_service.dart';
 
 import '../helpers/go_router.dart';
+import '../helpers/synced_viewer.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
@@ -2151,6 +2156,175 @@ void main() {
     });
 
     group('Videos Grid', () {
+      group('with a labeled video', () {
+        late AudioEvent testSound;
+        late VideoEvent labeled;
+        late VideoEvent plain;
+
+        setUp(() {
+          testSound = createTestAudioEvent(id: 'sound1');
+          labeled = createTestVideoEvent(
+            id: 'labeled',
+            title: 'Labeled video',
+          ).copyWith(contentWarningLabels: const ['nudity']);
+          plain = createTestVideoEvent(id: 'plain', title: 'Plain video');
+          for (final video in [labeled, plain]) {
+            when(
+              () => mockVideoEventService.getVideoById(video.id),
+            ).thenReturn(video);
+          }
+          when(
+            () => mockVideoEventService.shouldHideVideo(any()),
+          ).thenReturn(false);
+          when(
+            () => mockVideoEventService.isVideoEventKnownDeleted(any()),
+          ).thenReturn(false);
+          when(
+            () => mockVideoEventService.removedVideoIds,
+          ).thenAnswer((_) => const Stream.empty());
+          when(
+            () => mockVideoEventService.deletionTombstonesChanged,
+          ).thenAnswer((_) => const Stream.empty());
+        });
+
+        Future<void> openSound(
+          WidgetTester tester,
+          ContentFilterService filters, {
+          ModerationLabelService? labelService,
+        }) async {
+          final sharedPreferences = await SharedPreferences.getInstance();
+          await tester.pumpWidget(
+            createTestWidget(
+              child: SoundDetailScreen(sound: testSound),
+              videoEventService: mockVideoEventService,
+              overrides: [
+                sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+                contentFilterServiceProvider.overrideWithValue(filters),
+                if (labelService != null)
+                  moderationLabelServiceProvider.overrideWithValue(
+                    labelService,
+                  ),
+                nostrServiceProvider.overrideWithValue(mockNostrClient),
+                soundUsageCountProvider(
+                  testSound.id,
+                ).overrideWith((ref) async => 2),
+                videosUsingSoundProvider(
+                  testSound.id,
+                ).overrideWith((ref) async => [labeled.id, plain.id]),
+                audioPlaybackServiceProvider.overrideWithValue(
+                  mockAudioService,
+                ),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        void expectGrid({required bool showsLabeled}) {
+          expect(find.text('Plain video'), findsOneWidget);
+          expect(
+            find.text('Labeled video'),
+            showsLabeled ? findsOneWidget : findsNothing,
+          );
+        }
+
+        testWidgets(
+          'leaves it out until an adult opts in, and again once their '
+          'verification ends',
+          (tester) async {
+            SharedPreferences.setMockInitialValues({});
+            final age = AgeVerificationService(
+              preferences: await SharedPreferences.getInstance(),
+              currentPubkeyHex: () => testPubkeyFromSeed(3),
+            );
+            await age.initialize();
+            final filters = ContentFilterService(ageVerificationService: age);
+            addTearDown(filters.dispose);
+            await filters.initialize();
+            await openSound(tester, filters);
+            expectGrid(showsLabeled: false);
+
+            expect(await age.setAdultContentVerified(true), isTrue);
+            await filters.setPreference(
+              ContentLabel.nudity,
+              ContentFilterPreference.show,
+            );
+            await tester.pumpAndSettle();
+            expectGrid(showsLabeled: true);
+
+            // Verification can end without any preference changing.
+            expect(await age.setAdultContentVerified(false), isTrue);
+            ProviderScope.containerOf(
+                  tester.element(find.byType(SoundDetailScreen)),
+                )
+                .read(adultContentVerificationVersionProvider.notifier)
+                .increment();
+            await tester.pumpAndSettle();
+            expectGrid(showsLabeled: false);
+          },
+        );
+
+        testWidgets('leaves out a video only a labeler labeled', (
+          tester,
+        ) async {
+          SharedPreferences.setMockInitialValues({});
+          final age = AgeVerificationService(
+            preferences: await SharedPreferences.getInstance(),
+            currentPubkeyHex: () => testPubkeyFromSeed(3),
+          );
+          await age.initialize();
+          final filters = ContentFilterService(ageVerificationService: age);
+          addTearDown(filters.dispose);
+          await filters.initialize();
+          labeled = labeled.copyWith(contentWarningLabels: const []);
+          when(
+            () => mockVideoEventService.getVideoById(labeled.id),
+          ).thenReturn(labeled);
+          final labelService = createMockModerationLabelService();
+          when(() => labelService.getContentWarnings(labeled.id)).thenReturn([
+            ModerationLabel(
+              labelValue: 'nudity',
+              labelerPubkey: testPubkeyFromSeed(4),
+              targetEventId: labeled.id,
+            ),
+          ]);
+
+          await openSound(tester, filters, labelService: labelService);
+
+          expectGrid(showsLabeled: false);
+        });
+
+        testWidgets(
+          'follows the choice an adult made on the website on Apple platforms',
+          (tester) async {
+            final viewer = (await tester.runAsync(
+              () => createSyncedViewer(pubkey: testPubkeyFromSeed(3)),
+            ))!;
+            await openSound(tester, viewer.filters);
+            expectGrid(showsLabeled: false);
+
+            await tester.runAsync(
+              () => viewer.receive({
+                'adult_content_verified': true,
+                'content_filter/nudity': 'show',
+              }),
+            );
+            await tester.pumpAndSettle();
+            expectGrid(showsLabeled: true);
+
+            await tester.runAsync(
+              () => viewer.receive({'adult_content_verified': false}),
+            );
+            await tester.pumpAndSettle();
+            expectGrid(showsLabeled: false);
+          },
+          variant: const TargetPlatformVariant({
+            TargetPlatform.iOS,
+            TargetPlatform.macOS,
+          }),
+        );
+      });
+
       testWidgets('labels no grid of videos using the sound', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 

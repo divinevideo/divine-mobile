@@ -10554,6 +10554,15 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Ecran de consolă portabilă';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Peliculă arsă';
+
+  @override
+  String get videoEditorEffectLedWall => 'Perete LED';
+
+  @override
+  String get videoEditorEffectCctv => 'Cameră de supraveghere';
+
+  @override
   String get videoEditorEffectRiso => 'Risografie';
 
   @override
@@ -11135,6 +11144,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Ora';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Nuanță deschisă';

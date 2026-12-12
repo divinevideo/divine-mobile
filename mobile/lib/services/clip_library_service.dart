@@ -926,20 +926,21 @@ class ClipLibraryService {
       ownerPubkey: ownerPubkey,
     );
     if (expired.isEmpty) return 0;
+    Log.info(
+      '🧹 Purging ${expired.length} trashed clip(s) older than '
+      '${retention.inDays}d',
+      name: 'ClipLibraryService',
+      category: LogCategory.video,
+    );
 
     final documentsPath = await getDocumentsPath();
-    var purged = 0;
+    final purgedClips = <DivineVideoClip>[];
     for (final row in expired) {
       try {
         final clipJson = json.decode(row.data) as Map<String, dynamic>;
         final clip = DivineVideoClip.fromJson(clipJson, documentsPath);
         await _clipsDao.deleteClip(row.id);
-        await FileCleanupService.deleteRecordingClipFiles(
-          clip,
-          draftsDao: _draftsDao,
-          clipsDao: _clipsDao,
-        );
-        purged++;
+        purgedClips.add(clip);
       } catch (e, s) {
         Log.error(
           '⚠️ Failed to purge trashed clip ${row.id}: $e',
@@ -951,6 +952,26 @@ class ClipLibraryService {
       }
     }
 
+    // Files are reaped once for the whole purge, after every row is gone: a
+    // check per clip rescanned every clip and draft for each one, and a
+    // backlog of expired trash kept startup busy for many minutes.
+    try {
+      await FileCleanupService.deleteRecordingClipsFiles(
+        purgedClips,
+        draftsDao: _draftsDao,
+        clipsDao: _clipsDao,
+      );
+    } catch (e, s) {
+      Log.error(
+        '⚠️ Failed to delete the files of purged trashed clips: $e',
+        name: 'ClipLibraryService',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: s,
+      );
+    }
+
+    final purged = purgedClips.length;
     Log.info(
       '🧹 Purged $purged trashed clip(s) older than ${retention.inDays}d',
       name: 'ClipLibraryService',
@@ -980,6 +1001,12 @@ class ClipLibraryService {
       keepDraftIds: const {VideoEditorConstants.autoSaveId},
     );
     if (orphans.isEmpty) return 0;
+    Log.info(
+      '🧹 Removed ${orphans.length} clip row(s) of deleted drafts, deleting '
+      'their files',
+      name: 'ClipLibraryService',
+      category: LogCategory.video,
+    );
 
     final documentsPath = await getDocumentsPath();
     final clips = [
@@ -993,7 +1020,7 @@ class ClipLibraryService {
     );
 
     Log.info(
-      '🧹 Removed ${orphans.length} clip row(s) of deleted drafts',
+      '🧹 Deleted the files of ${orphans.length} clip row(s) of deleted drafts',
       name: 'ClipLibraryService',
       category: LogCategory.video,
     );

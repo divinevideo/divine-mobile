@@ -658,10 +658,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       contentFilterService: service,
       isOwner: contentOwnerMatches(video.pubkey, _currentUserPubkey()),
     );
-    if (decision.preference == ContentFilterPreference.hide) return null;
-    return _listEquals(video.warnLabels, decision.warnLabels)
-        ? video
-        : video.copyWith(warnLabels: decision.warnLabels);
+    return applyContentFilterDecision(video, decision);
   }
 
   VideoEvent? _prepareSubscriptionVideo(Event event) {

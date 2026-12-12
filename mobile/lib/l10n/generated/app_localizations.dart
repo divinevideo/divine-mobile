@@ -17340,6 +17340,24 @@ abstract class AppLocalizations {
   /// **'Handheld Screen'**
   String get videoEditorEffectHandheld;
 
+  /// Name of a video effect: glowing orange and white holes open in the picture and spread across it, like old film melting from the heat of a projector's lamp. Use the term your language uses for a burning or melting film strip.
+  ///
+  /// In en, this message translates to:
+  /// **'Film Burn'**
+  String get videoEditorEffectFilmBurn;
+
+  /// Name of a video effect: the picture is shown as round glowing lights on a dark grid, like a giant LED screen in a stadium or on a building.
+  ///
+  /// In en, this message translates to:
+  /// **'LED Wall'**
+  String get videoEditorEffectLedWall;
+
+  /// Name of a video effect: the picture looks like footage from a security or surveillance camera, grey and grainy, with a camera number and a running date and time over it. Use the everyday word your language uses for such cameras.
+  ///
+  /// In en, this message translates to:
+  /// **'Security Cam'**
+  String get videoEditorEffectCctv;
+
   /// Name of a video effect: the picture looks printed on a risograph, in grainy pink and blue ink on paper, slightly out of register. Keep Riso or use your language's word for risograph printing.
   ///
   /// In en, this message translates to:
@@ -17946,7 +17964,7 @@ abstract class AppLocalizations {
   /// **'Color fringes'**
   String get videoEditorDropsFringesLabel;
 
-  /// Button in the Drops effect settings that gives the drops a new random arrangement and new paths.
+  /// Button in the settings of the Drops and Film Burn video effects that gives the effect a new random arrangement: new places and paths for the drops, new spots for the film burn's holes to open at.
   ///
   /// In en, this message translates to:
   /// **'Shuffle'**
@@ -18240,7 +18258,7 @@ abstract class AppLocalizations {
   /// **'Wind'**
   String get videoEditorEffectSettingWind;
 
-  /// Slider label in a video effect's settings: how large the comic effect's printed dots are.
+  /// Slider label in a video effect's settings: how large the comic effect's printed dots, or the LED Wall effect's lights, are.
   ///
   /// In en, this message translates to:
   /// **'Dot size'**
@@ -18438,23 +18456,29 @@ abstract class AppLocalizations {
   /// **'Blinking REC'**
   String get videoEditorEffectSettingRecLight;
 
-  /// Switch label in the Camcorder video effect's settings: whether the date is printed in the bottom corner of the picture, as old camcorders recorded it into the video.
+  /// Switch label in the Camcorder and Security Cam video effects' settings: whether the date is printed on the picture, as old camcorders and security cameras recorded it into the video; the camcorder prints it in the bottom corner, the security cam in the top corner with a running clock.
   ///
   /// In en, this message translates to:
   /// **'Date stamp'**
   String get videoEditorEffectSettingDateStamp;
 
-  /// Label of a date wheel in the Camcorder video effect's settings: the day the date stamp shows.
+  /// Label of a date wheel in the Camcorder and Security Cam video effects' settings: the day the date stamp shows.
   ///
   /// In en, this message translates to:
   /// **'Date'**
   String get videoEditorEffectSettingDate;
 
-  /// Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026.
+  /// Label of a row of options in the Camcorder and Security Cam video effects' settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026.
   ///
   /// In en, this message translates to:
   /// **'Format'**
   String get videoEditorEffectSettingDateFormat;
+
+  /// Label of a time wheel in the Security Cam video effect's settings: the time of day the camera's clock shows when the effect starts, in hours and minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get videoEditorEffectSettingTime;
 
   /// Colour picker label in the Handheld Screen video effect's settings: the lightest of the four shades the screen shows.
   ///

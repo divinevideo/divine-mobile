@@ -17,6 +17,8 @@ import 'package:curated_list_repository/curated_list_repository.dart'
     show CuratedListRepository;
 import 'package:db_client/db_client.dart' hide Filter;
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -30,6 +32,7 @@ import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/nip02/contact_list.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -46,9 +49,12 @@ import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
+import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/connection_status_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:rsvp_repository/rsvp_repository.dart' show RsvpRepository;
@@ -60,6 +66,7 @@ import '../helpers/committed_list_account.dart';
 import '../helpers/curated_list_publish_stubs.dart';
 
 import '../helpers/stub_blocklist_mute_subscription.dart';
+import '../helpers/synced_viewer.dart';
 import '../helpers/test_pubkeys.dart';
 
 class _MockMyFollowersDao extends Mock implements MyFollowersDao {}
@@ -104,6 +111,11 @@ class _MockIdentityEventsDao extends Mock implements IdentityEventsDao {}
 class _MockVanishedProfilesDao extends Mock implements VanishedProfilesDao {}
 
 class _MockProfileReader extends Mock implements ProfileReader {}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
+
+class _MockModerationLabelService extends Mock
+    implements ModerationLabelService {}
 
 class _TestNostrSession extends NostrSession {
   _TestNostrSession(this._readiness);
@@ -232,6 +244,244 @@ void main() {
         engine: ContentPolicyEngine.defaultRules(),
       );
       expect(filter(author, rootAuthorPubkey: owner), isTrue);
+    });
+  });
+
+  group('categoriesRepositoryProvider', () {
+    // A labeler's answer, by the id of the video it names.
+    ModerationLabelService labelerNaming(Map<String, String> labels) {
+      final service = _MockModerationLabelService();
+      when(() => service.getContentWarnings(any())).thenAnswer((i) {
+        final id = i.positionalArguments.single as String;
+        return [
+          if (labels[id] case final value?)
+            ModerationLabel(
+              labelValue: value,
+              labelerPubkey: syntheticTestPubkey,
+              targetEventId: id,
+            ),
+        ];
+      });
+      when(
+        () => service.getContentWarningsByAddressableId(any()),
+      ).thenReturn([]);
+      when(() => service.getContentWarningsByHash(any())).thenReturn([]);
+      when(() => service.getLabelsForPubkey(any())).thenReturn([]);
+      return service;
+    }
+
+    Future<ContentFilterService> unverifiedFilters() async {
+      SharedPreferences.setMockInitialValues({});
+      final age = AgeVerificationService(
+        preferences: await SharedPreferences.getInstance(),
+        currentPubkeyHex: () => pubkey,
+      );
+      await age.initialize();
+      final filters = ContentFilterService(ageVerificationService: age);
+      addTearDown(filters.dispose);
+      await filters.initialize();
+      return filters;
+    }
+
+    // The server answers with one video the creator labeled, nudity unless
+    // told otherwise, and one unlabeled.
+    Future<List<VideoEvent>> Function() categoryReader(
+      ContentFilterService filters, {
+      List<String> creatorLabels = const ['nudity'],
+      String author = syntheticTestPubkey,
+      ModerationLabelService Function(Ref ref)? labelService,
+      void Function(ProviderContainer container)? onContainer,
+    }) {
+      VideoStats stats(String id, {List<String> labels = const []}) =>
+          VideoStats(
+            id: id,
+            pubkey: author,
+            createdAt: DateTime(2026),
+            kind: 34236,
+            dTag: id,
+            title: id,
+            thumbnail: 'https://cdn.divine.video/$id.jpg',
+            videoUrl: 'https://cdn.divine.video/$id.mp4',
+            reactions: 0,
+            comments: 0,
+            reposts: 0,
+            engagementScore: 0,
+            contentWarningLabels: labels,
+          );
+      final api = _MockFunnelcakeApiClient();
+      when(
+        () => api.getVideosByCategory(
+          category: 'music',
+          before: any(named: 'before'),
+          sort: any(named: 'sort'),
+          platform: any(named: 'platform'),
+        ),
+      ).thenAnswer(
+        (_) async => [
+          stats('labeled', labels: creatorLabels),
+          stats('plain'),
+        ],
+      );
+      final blocks = _MockBlocklistRepository();
+      when(() => blocks.currentState).thenReturn(
+        const ContentPolicyState(
+          currentUserPubkey: pubkey,
+          mutedPubkeys: {},
+          blockedPubkeys: {},
+          pubkeysBlockingUs: {},
+          pubkeysMutingUs: {},
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          funnelcakeApiClientProvider.overrideWithValue(api),
+          contentFilterServiceProvider.overrideWithValue(filters),
+          moderationLabelServiceProvider.overrideWith(
+            labelService ?? (_) => labelerNaming(const {}),
+          ),
+          contentBlocklistRepositoryProvider.overrideWithValue(blocks),
+          contentPolicyEngineProvider.overrideWithValue(
+            ContentPolicyEngine.defaultRules(),
+          ),
+          nostrSessionProvider.overrideWith(
+            () => _TestNostrSession(
+              const NostrSessionReadiness.identityKnown(pubkey: pubkey),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      onContainer?.call(container);
+      final repository = container.read(categoriesRepositoryProvider);
+      return () async =>
+          (await repository.getVideosForCategory(category: 'music')).videos;
+    }
+
+    void expectLabeledWithWarning(List<VideoEvent> videos) {
+      expect(videos.map((video) => video.id), ['labeled', 'plain']);
+      expect(videos.first.warnLabels, ['nudity']);
+    }
+
+    test('leaves out a labeled video until an adult opts in', () async {
+      SharedPreferences.setMockInitialValues({});
+      final age = AgeVerificationService(
+        preferences: await SharedPreferences.getInstance(),
+        currentPubkeyHex: () => pubkey,
+      );
+      await age.initialize();
+      final filters = ContentFilterService(ageVerificationService: age);
+      addTearDown(filters.dispose);
+      await filters.initialize();
+      final read = categoryReader(filters);
+
+      expect((await read()).map((video) => video.id), ['plain']);
+
+      expect(await age.setAdultContentVerified(true), isTrue);
+      await filters.setPreference(
+        ContentLabel.nudity,
+        ContentFilterPreference.warn,
+      );
+      expectLabeledWithWarning(await read());
+    });
+
+    test('leaves out a video only a labeler labeled', () async {
+      final read = categoryReader(
+        await unverifiedFilters(),
+        creatorLabels: const [],
+        labelService: (_) => labelerNaming(const {'plain': 'nudity'}),
+      );
+
+      expect((await read()).map((video) => video.id), ['labeled']);
+    });
+
+    test('keeps a video the viewer made and labeled, with a '
+        'warning', () async {
+      final filters = await unverifiedFilters();
+      Future<List<VideoEvent>> readFrom(String author) => categoryReader(
+        filters,
+        creatorLabels: const ['alcohol'],
+        author: author,
+      )();
+
+      expect((await readFrom(syntheticTestPubkey)).map((v) => v.id), [
+        'plain',
+      ]);
+      final own = await readFrom(pubkey);
+      expect(own.map((video) => video.id), ['labeled', 'plain']);
+      expect(own.first.warnLabels, ['alcohol']);
+    });
+
+    test('follows a replaced label service without losing its '
+        'cache', () async {
+      late Ref labelRef;
+      var labels = const <String, String>{};
+      final read = categoryReader(
+        await unverifiedFilters(),
+        creatorLabels: const [],
+        labelService: (ref) {
+          labelRef = ref;
+          return labelerNaming(labels);
+        },
+      );
+      expect((await read()).map((video) => video.id), ['labeled', 'plain']);
+
+      // A new Nostr client replaces the service while a gallery that read the
+      // repository once stays open.
+      labels = const {'plain': 'nudity'};
+      labelRef.invalidateSelf();
+
+      expect((await read()).map((video) => video.id), ['labeled']);
+    });
+
+    test('keeps filtering for a gallery that outlives a replaced '
+        'repository', () async {
+      late ProviderContainer container;
+      final read = categoryReader(
+        await unverifiedFilters(),
+        creatorLabels: const [],
+        labelService: (_) => labelerNaming(const {'plain': 'nudity'}),
+        onContainer: (value) => container = value,
+      );
+
+      // A new environment or blocklist replaces the repository while a gallery
+      // still reads the one it started with.
+      container.invalidate(categoriesRepositoryProvider);
+      container.read(categoriesRepositoryProvider);
+
+      expect((await read()).map((video) => video.id), ['labeled']);
+    });
+
+    test('follows the choice an adult made on the website on Apple '
+        'platforms', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final viewer = await createSyncedViewer(pubkey: pubkey);
+      final read = categoryReader(viewer.filters);
+
+      expect((await read()).map((video) => video.id), ['plain']);
+
+      await viewer.receive({
+        'adult_content_verified': true,
+        'content_filter/nudity': 'warn',
+      });
+      expectLabeledWithWarning(await read());
+    });
+
+    test('leaves out a labeled video for a protected minor whatever the '
+        'account says', () async {
+      final viewer = await createSyncedViewer(
+        pubkey: pubkey,
+        protectedMinor: true,
+      );
+      await viewer.receive({
+        'adult_content_verified': true,
+        'content_filter/nudity': 'show',
+      });
+
+      expect(
+        (await categoryReader(viewer.filters)()).map((video) => video.id),
+        ['plain'],
+      );
     });
   });
 

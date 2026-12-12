@@ -726,4 +726,107 @@ void main() {
       });
     });
   });
+
+  group('per-video content preference resolvers', () {
+    late AgeVerificationService ageService;
+    late ContentFilterService contentFilterService;
+    var protectedMinor = false;
+
+    setUp(() async {
+      protectedMinor = false;
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      ageService = AgeVerificationService(
+        preferences: prefs,
+        currentPubkeyHex: () => _testPubkey,
+        isProtectedMinor: () => protectedMinor,
+      );
+      contentFilterService = ContentFilterService(
+        ageVerificationService: ageService,
+      );
+      addTearDown(contentFilterService.dispose);
+      await contentFilterService.initialize();
+    });
+
+    group('createContentFilterDecision', () {
+      test('names the age gate for an unverified viewer', () {
+        final decide = createContentFilterDecision(contentFilterService);
+
+        expect(
+          decide(_createVideo(contentWarningLabels: ['nudity'])).hideReason,
+          ContentFilterHideReason.ageVerificationRequired,
+        );
+        expect(decide(_createVideo()).hideReason, ContentFilterHideReason.none);
+      });
+
+      test('treats the viewer as the owner when their key matches', () {
+        protectedMinor = true;
+        final decide = createContentFilterDecision(
+          contentFilterService,
+          viewerPubkey: () => _testPubkey,
+        );
+
+        expect(
+          decide(_createVideo(contentWarningLabels: ['profanity'])).hideReason,
+          ContentFilterHideReason.protectedMinor,
+        );
+      });
+
+      test('names a server moderation label Divine always filters', () async {
+        await ageService.setAdultContentVerified(true);
+        final decide = createContentFilterDecision(contentFilterService);
+
+        expect(
+          decide(_createVideo(moderationLabels: ['graphic-media'])).hideReason,
+          ContentFilterHideReason.alwaysFiltered,
+        );
+      });
+    });
+
+    group('createContentPreferenceApplier', () {
+      test('drops a video the preferences hide', () {
+        final apply = createContentPreferenceApplier(contentFilterService);
+
+        expect(apply(_createVideo(contentWarningLabels: ['nudity'])), isNull);
+        expect(apply(_createVideo(moderationLabels: ['porn'])), isNull);
+      });
+
+      test('keeps a warned video with its warning labels', () async {
+        await ageService.setAdultContentVerified(true);
+        await contentFilterService.setPreference(
+          ContentLabel.nudity,
+          ContentFilterPreference.warn,
+        );
+        final apply = createContentPreferenceApplier(contentFilterService);
+
+        expect(
+          apply(_createVideo(contentWarningLabels: ['nudity']))?.warnLabels,
+          ['nudity'],
+        );
+      });
+
+      test('clears warning labels the preferences no longer apply', () async {
+        final apply = createContentPreferenceApplier(contentFilterService);
+        final unlabeled = _createVideo();
+
+        expect(apply(unlabeled), same(unlabeled));
+        expect(
+          apply(unlabeled.copyWith(warnLabels: ['nudity']))?.warnLabels,
+          isEmpty,
+        );
+      });
+
+      test('treats the viewer as the owner when their key matches', () {
+        final apply = createContentPreferenceApplier(
+          contentFilterService,
+          viewerPubkey: () => _testPubkey,
+        );
+
+        expect(
+          apply(_createVideo(contentWarningLabels: ['profanity']))?.warnLabels,
+          ['profanity'],
+        );
+      });
+    });
+  });
 }

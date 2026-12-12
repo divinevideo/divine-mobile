@@ -1620,6 +1620,47 @@ void main() {
       );
     }
 
+    testWidgets(
+      'runtime canonical rendition HTTP 416 fails over to HLS on B2 ladder',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final harness = _NativePlayerHarness(tester);
+        await harness.install(playerIds: const [0]);
+        try {
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                videos: [_makeVideo('range416', videoUrl: raw)],
+                cache: cache,
+                preferB2Original: true,
+                urlResolver: (_) => '$raw/720p.mp4',
+                prefetchCount: 0,
+                autoRetryMaxAttempts: 0,
+                preloadGracePeriod: Duration.zero,
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          await harness.sendEvent(0, {
+            'status': 'error',
+            'errorCode': 'http_client_error',
+            'errorMessage': 'HTTP 416',
+          });
+          await tester.pump();
+          await tester.pump();
+          expect(harness.clipsHandedToPlayer.map((clip) => clip['uri']), [
+            '$raw/720p.mp4',
+            '$raw/hls/master.m3u8',
+          ]);
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await harness.dispose();
+        }
+      },
+    );
+
     for (final (code, fallsBack) in [
       ('not_found', false),
       ('http_server_error', false),

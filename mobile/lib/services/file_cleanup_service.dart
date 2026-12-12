@@ -1,9 +1,10 @@
 // ABOUTME: Central service for safe file deletion with reference checking
 // ABOUTME: Only deletes files when not referenced by drafts OR clip library
-// ABOUTME: Uses indexed file_path columns for efficient lookups
+// ABOUTME: Checks every file of a batch against both tables in two queries
 
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:path/path.dart' as p;
@@ -14,23 +15,94 @@ import 'package:unified_logger/unified_logger.dart';
 /// Files may be shared between drafts and the clip library. This service
 /// checks both storage locations before deleting to prevent data loss.
 ///
-/// Uses indexed `file_path` / `thumbnail_path` columns on the clips table
-/// and draft-owned file reference columns on the drafts table for efficient
-/// lookups without loading all rows.
+/// References are resolved for a whole batch at once, by the DAOs' set
+/// queries; asking per file pays for a scan of both tables each time.
 class FileCleanupService {
-  /// Checks if a file is referenced by any clip or draft.
+  /// A reference check that takes this long is logged as a warning, so a
+  /// cleanup that holds up the database shows in a user's log.
+  static const slowReferenceCheck = Duration(milliseconds: 250);
+
+  /// The subset of [filenames] that a clip or draft still references.
   ///
-  /// Extracts the basename from [filePath] and queries the indexed
-  /// columns in both the clips and drafts tables.
-  static Future<bool> _isFileReferenced(
-    String filePath, {
+  /// One query per table however many files are asked about: each reads the
+  /// JSON of every row, so asking per file made cleaning up N files cost N
+  /// scans of both tables.
+  static Future<Set<String>> _referencedFilenames(
+    Set<String> filenames, {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
   }) async {
-    final filename = p.basename(filePath);
-    if (await clipsDao.isFileReferenced(filename)) return true;
-    if (await draftsDao.isDraftFileReferenced(filename)) return true;
-    return false;
+    final stopwatch = clock.stopwatch()..start();
+    final referencedByClips = await clipsDao.referencedFilenames(filenames);
+    final unresolved = filenames.difference(referencedByClips);
+    final referenced = unresolved.isEmpty
+        ? referencedByClips
+        : {
+            ...referencedByClips,
+            ...await draftsDao.referencedDraftFilenames(unresolved),
+          };
+    _logReferenceCheck(
+      fileCount: filenames.length,
+      referencedCount: referenced.length,
+      elapsed: stopwatch.elapsed,
+    );
+    return referenced;
+  }
+
+  static void _logReferenceCheck({
+    required int fileCount,
+    required int referencedCount,
+    required Duration elapsed,
+  }) {
+    final summary =
+        'Reference check for $fileCount file(s) took '
+        '${elapsed.inMilliseconds} ms ($referencedCount still referenced)';
+    if (elapsed >= slowReferenceCheck) {
+      Log.warning(
+        '🐢 Slow $summary',
+        name: 'FileCleanupService',
+        category: LogCategory.video,
+      );
+    } else {
+      Log.debug(
+        '🔎 $summary',
+        name: 'FileCleanupService',
+        category: LogCategory.video,
+      );
+    }
+  }
+
+  /// Deletes every file in [filePaths] that exists and nothing references,
+  /// checking references for all of them at once.
+  ///
+  /// Throws:
+  ///
+  /// * Exceptions from filesystem existence checks or either reference query
+  ///   are propagated to the caller, before any file is deleted. File
+  ///   deletion failures are logged and otherwise ignored.
+  static Future<void> _deleteUnreferenced(
+    Iterable<String> filePaths, {
+    required DraftsDao draftsDao,
+    required ClipsDao clipsDao,
+  }) async {
+    final existing = {
+      for (final path in filePaths)
+        if (path.isNotEmpty && File(path).existsSync()) path,
+    };
+    if (existing.isEmpty) return;
+
+    final referenced = await _referencedFilenames(
+      existing.map(p.basename).toSet(),
+      draftsDao: draftsDao,
+      clipsDao: clipsDao,
+    );
+    for (final path in existing) {
+      if (referenced.contains(p.basename(path))) {
+        _logStillReferenced(path);
+        continue;
+      }
+      await _deleteFile(path);
+    }
   }
 
   /// Deletes a file only if it's not referenced elsewhere.
@@ -45,26 +117,19 @@ class FileCleanupService {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
   }) async {
-    if (filePath == null || filePath.isEmpty) return;
-    if (!File(filePath).existsSync()) return;
-
-    if (await _isFileReferenced(
-      filePath,
+    if (filePath == null) return;
+    await _deleteUnreferenced(
+      [filePath],
       draftsDao: draftsDao,
       clipsDao: clipsDao,
-    )) {
-      Log.info(
-        '🔗 File still referenced, skipping delete: $filePath',
-        name: 'FileCleanupService',
-        category: LogCategory.video,
-      );
-      return;
-    }
-
-    await _deleteFile(filePath);
+    );
   }
 
   /// Deletes multiple files, only those not referenced elsewhere.
+  ///
+  /// References are checked for the whole batch at once: a stop-motion clip
+  /// hands every one of its stills to this call, and the startup sweeps hand
+  /// over every file they free.
   ///
   /// A file is kept when its reference state cannot be established or its
   /// deletion fails. The returned paths were not safely processed and may be
@@ -76,34 +141,12 @@ class FileCleanupService {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
   }) async {
-    final validPaths = filePaths
-        .where((path) => path != null && path.isNotEmpty)
-        .cast<String>()
-        .toList();
-    if (validPaths.isEmpty) return {};
-
-    // Resolved as one set: a stop-motion clip hands every one of its stills to
-    // this call, and the clip references that hold them are in an unindexed
-    // JSON blob — asking per file would scan the table once per still.
-    late final Set<String> referencedByClips;
-    try {
-      referencedByClips = await clipsDao.referencedFilenames(
-        validPaths.map(p.basename).toSet(),
-      );
-    } catch (error) {
-      Log.warning(
-        '⚠️ Failed to check clip references for cleanup batch: $error',
-        name: 'FileCleanupService',
-        category: LogCategory.video,
-      );
-      return validPaths.toSet();
-    }
-
     final unprocessed = <String>{};
-
-    for (final path in validPaths) {
+    final existing = <String>{};
+    for (final path in filePaths) {
+      if (path == null || path.isEmpty) continue;
       try {
-        if (!File(path).existsSync()) continue;
+        if (File(path).existsSync()) existing.add(path);
       } catch (error) {
         Log.warning(
           '⚠️ Failed to check file existence during cleanup: '
@@ -112,41 +155,31 @@ class FileCleanupService {
           category: LogCategory.video,
         );
         unprocessed.add(path);
-        continue;
       }
+    }
+    if (existing.isEmpty) return unprocessed;
 
-      final filename = p.basename(path);
-      if (referencedByClips.contains(filename)) {
-        Log.info(
-          '🔗 File still referenced, skipping delete: $path',
-          name: 'FileCleanupService',
-          category: LogCategory.video,
-        );
-        continue;
-      }
+    final Set<String> referenced;
+    try {
+      referenced = await _referencedFilenames(
+        existing.map(p.basename).toSet(),
+        draftsDao: draftsDao,
+        clipsDao: clipsDao,
+      );
+    } catch (error) {
+      Log.warning(
+        '⚠️ Failed to check references for cleanup batch: $error',
+        name: 'FileCleanupService',
+        category: LogCategory.video,
+      );
+      return {...unprocessed, ...existing};
+    }
 
-      late final bool referencedByDraft;
-      try {
-        referencedByDraft = await draftsDao.isDraftFileReferenced(filename);
-      } catch (error) {
-        Log.warning(
-          '⚠️ Failed to check draft references during cleanup: '
-          '$path - $error',
-          name: 'FileCleanupService',
-          category: LogCategory.video,
-        );
-        unprocessed.add(path);
+    for (final path in existing) {
+      if (referenced.contains(p.basename(path))) {
+        _logStillReferenced(path);
         continue;
       }
-      if (referencedByDraft) {
-        Log.info(
-          '🔗 File still referenced, skipping delete: $path',
-          name: 'FileCleanupService',
-          category: LogCategory.video,
-        );
-        continue;
-      }
-
       if (!await _deleteFile(path)) unprocessed.add(path);
     }
 
@@ -198,6 +231,7 @@ class FileCleanupService {
     required ClipsDao clipsDao,
     Set<String> referencedAudioFilenames = const {},
   }) async {
+    final candidates = <String>[];
     for (final path in audioFilePaths) {
       if (path.isEmpty) continue;
       if (referencedAudioFilenames.contains(p.basename(path))) {
@@ -208,12 +242,13 @@ class FileCleanupService {
         );
         continue;
       }
-      await deleteFileIfUnreferenced(
-        path,
-        draftsDao: draftsDao,
-        clipsDao: clipsDao,
-      );
+      candidates.add(path);
     }
+    await _deleteUnreferenced(
+      candidates,
+      draftsDao: draftsDao,
+      clipsDao: clipsDao,
+    );
   }
 
   /// Deletes clip ghost-frame files in [ghostFramePaths], skipping any still
@@ -238,7 +273,16 @@ class FileCleanupService {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
     Set<String> referencedGhostFrameFilenames = const {},
-  }) async {
+  }) => _deleteUnreferenced(
+    _unclaimedGhostFramePaths(ghostFramePaths, referencedGhostFrameFilenames),
+    draftsDao: draftsDao,
+    clipsDao: clipsDao,
+  );
+
+  static Iterable<String> _unclaimedGhostFramePaths(
+    Iterable<String?> ghostFramePaths,
+    Set<String> referencedGhostFrameFilenames,
+  ) sync* {
     for (final path in ghostFramePaths) {
       if (path == null || path.isEmpty) continue;
       if (referencedGhostFrameFilenames.contains(p.basename(path))) {
@@ -250,11 +294,7 @@ class FileCleanupService {
         );
         continue;
       }
-      await deleteFileIfUnreferenced(
-        path,
-        draftsDao: draftsDao,
-        clipsDao: clipsDao,
-      );
+      yield path;
     }
   }
 
@@ -293,18 +333,16 @@ class FileCleanupService {
     required ClipsDao clipsDao,
     Set<String> referencedGhostFrameFilenames = const {},
   }) async {
-    final indexedPaths = clips.expand(_recordingClipFilePaths).toList();
-
     await deleteFilesIfUnreferenced(
-      indexedPaths,
+      [
+        ...clips.expand(_recordingClipFilePaths),
+        ..._unclaimedGhostFramePaths(
+          clips.map((clip) => clip.ghostFramePath),
+          referencedGhostFrameFilenames,
+        ),
+      ],
       draftsDao: draftsDao,
       clipsDao: clipsDao,
-    );
-    await deleteGhostFrameFiles(
-      clips.map((clip) => clip.ghostFramePath),
-      draftsDao: draftsDao,
-      clipsDao: clipsDao,
-      referencedGhostFrameFilenames: referencedGhostFrameFilenames,
     );
   }
 
@@ -324,6 +362,12 @@ class FileCleanupService {
       clipsDao: clipsDao,
     );
   }
+
+  static void _logStillReferenced(String filePath) => Log.info(
+    '🔗 File still referenced, skipping delete: $filePath',
+    name: 'FileCleanupService',
+    category: LogCategory.video,
+  );
 
   /// Internal helper to delete a single file
   static Future<bool> _deleteFile(String filePath) async {

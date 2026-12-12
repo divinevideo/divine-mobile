@@ -8,12 +8,16 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/observability/crash_reporter.dart';
+import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 
 class MockNostrService extends Mock implements NostrClient {}
 
 class MockContentFilterService extends Mock implements ContentFilterService {}
+
+class _MockAgeVerificationService extends Mock
+    implements AgeVerificationService {}
 
 VideoEvent _buildVideo({
   required String id,
@@ -39,6 +43,12 @@ void main() {
   setUp(() {
     mockNostrService = MockNostrService();
     mockContentFilterService = MockContentFilterService();
+    final ageVerification = _MockAgeVerificationService();
+    when(() => ageVerification.isProtectedMinor).thenReturn(false);
+    when(() => ageVerification.isAdultContentVerified).thenReturn(true);
+    when(
+      () => mockContentFilterService.ageVerificationService,
+    ).thenReturn(ageVerification);
     when(() => mockNostrService.publicKey).thenReturn('e' * 64);
 
     videoEventService = VideoEventService(

@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/models/video_visibility.dart';
 import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -22,10 +23,12 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
     required VideosRepository Function() videosRepository,
     required bool Function() isRelayReady,
     required Stream<bool> Function() relayReadyStream,
+    required VideoVisibility Function(VideoEvent video) visibilityOf,
     ScreenLoadTelemetry? loadTelemetry,
   }) : _videosRepository = videosRepository,
        _isRelayReady = isRelayReady,
        _relayReadyStream = relayReadyStream,
+       _visibilityOf = visibilityOf,
        _loadTelemetry = loadTelemetry,
        super(const VideoDetailState());
 
@@ -41,6 +44,11 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
   final VideosRepository Function() _videosRepository;
   final bool Function() _isRelayReady;
   final Stream<bool> Function() _relayReadyStream;
+
+  /// What the viewer's settings say about a video. Asked at the time of an
+  /// override, so the answer follows their current settings and age
+  /// verification.
+  final VideoVisibility Function(VideoEvent video) _visibilityOf;
 
   /// Times each lookup until the video, its hidden notice or the load error
   /// shows; null where unmeasured.
@@ -79,14 +87,14 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
     required String? expectedAuthor,
     required List<String> fallbackRouteIds,
     required bool allowRelayReadyRetry,
-    required String loadEntryPoint,
+    required String? loadEntryPoint,
     VideoEvent? initialVideo,
   }) {
     if (isClosed) return;
     cancelSearch();
     // A video handed over by the screen that opened this one shows at once,
     // so only a lookup is timed.
-    if (initialVideo == null) {
+    if (initialVideo == null && loadEntryPoint != null) {
       _loadTelemetry?.start(entryPoint: loadEntryPoint);
     } else {
       _loadTelemetry?.dismiss();
@@ -129,13 +137,33 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
     _cancelRelayReadySubscription();
   }
 
-  /// Overrides the viewer's filter for this already-resolved video only.
+  /// Overrides the viewer's filter for this already-resolved video only,
+  /// when the viewer may override what hides it.
   void showHiddenVideoAnyway() {
     final video = state.video;
-    if (state.status != VideoDetailStatus.hiddenBySettings || video == null) {
-      return;
-    }
-    emitIfOpen(state.copyWith(status: VideoDetailStatus.ready, video: video));
+    if (video == null) return;
+    final visibility = _visibilityOf(video);
+    if (!visibility.allowsOverride) return;
+    emitIfOpen(
+      state.copyWith(
+        status: VideoDetailStatus.ready,
+        overridden: visibility,
+      ),
+    );
+  }
+
+  /// Looks a hidden video up again after the settings that hid it changed, so
+  /// it plays with everything a lookup adds. Not timed: it is neither the
+  /// screen's first load nor the viewer's Retry.
+  void searchAgainIfHidden() {
+    if (state.status != VideoDetailStatus.hiddenBySettings) return;
+    _startSearch(
+      routeId: state.routeId,
+      expectedAuthor: state.expectedAuthor,
+      fallbackRouteIds: state.fallbackRouteIds,
+      allowRelayReadyRetry: false,
+      loadEntryPoint: null,
+    );
   }
 
   /// Completes a timed lookup once its outcome shows. A video the viewer's
@@ -168,11 +196,18 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
   bool _isCurrent(int generation) =>
       !isClosed && generation == state.generation;
 
-  void _loadDetached({bool allowRelayReadyRetry = true}) {
+  void _loadDetached({
+    bool allowRelayReadyRetry = true,
+    bool recheckUnexplained = true,
+  }) {
     final generation = state.generation + 1;
     emitIfOpen(state.copyWith(generation: generation));
     runDetached(
-      _load(generation, allowRelayReadyRetry: allowRelayReadyRetry),
+      _load(
+        generation,
+        allowRelayReadyRetry: allowRelayReadyRetry,
+        recheckUnexplained: recheckUnexplained,
+      ),
       'search for video',
       logName: 'VideoDetailCubit',
       category: LogCategory.video,
@@ -182,6 +217,7 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
   Future<void> _load(
     int generation, {
     required bool allowRelayReadyRetry,
+    required bool recheckUnexplained,
   }) async {
     try {
       final wasRelayReady = _isRelayReady();
@@ -204,6 +240,15 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
             state.copyWith(status: VideoDetailStatus.ready, video: video),
           );
         case VideoRouteHiddenByFilter(:final video):
+          // A setting, an age verification or a label can change while the
+          // lookup runs, so a hide that nothing explains gets one more lookup.
+          if (recheckUnexplained && _visibilityOf(video).hiddenReason == null) {
+            _loadDetached(
+              allowRelayReadyRetry: allowRelayReadyRetry,
+              recheckUnexplained: false,
+            );
+            return;
+          }
           cancelSearch();
           emitIfOpen(
             state.copyWith(

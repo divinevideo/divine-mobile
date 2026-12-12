@@ -8,8 +8,8 @@
 // REC in the top left corner, and the date stamped in the bottom right one.
 //
 // The REC and the date are drawn from the glyph atlas
-// `tools/generate_date_stamp_glyphs.dart` writes: sixteen cells of 12x16
-// texels side by side, `0123456789./-REC`, each a 5x7 dot character two
+// `tools/generate_date_stamp_glyphs.dart` writes: nineteen cells of 12x16
+// texels side by side, `0123456789./-RECAM:`, each a 5x7 dot character two
 // texels to a dot, red the character and green its outline, a texel wide. A cell's texels are read at their centres, blended across a frame
 // pixel at their edges, so the characters stay blocky at any size.
 //
@@ -57,7 +57,7 @@ uniform sampler2D uGlyphs;
 
 out vec4 fragColor;
 
-const float kGlyphs = 16.0;
+const float kGlyphs = 19.0;
 const float kCellWidth = 12.0;
 const float kCellHeight = 16.0;
 

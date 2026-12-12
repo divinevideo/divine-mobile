@@ -10249,6 +10249,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectHandheld => 'El Konsolu Ekranı';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Film Yanığı';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED Ekran';
+
+  @override
+  String get videoEditorEffectCctv => 'Güvenlik Kamerası';
+
+  @override
   String get videoEditorEffectRiso => 'Riso Baskı';
 
   @override
@@ -10827,6 +10836,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Biçim';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Saat';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Açık ton';

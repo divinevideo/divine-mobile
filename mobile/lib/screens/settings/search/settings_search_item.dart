@@ -20,6 +20,7 @@ enum SettingsSearchRequirement {
   credentials,
   directMessages,
   newPosts,
+  deliveryChoice,
   inAppAdultControls,
   typingIndicators,
 }
@@ -79,7 +80,7 @@ enum SettingsSearchItem {
   safetySettingsPeopleIFollow(SettingsSearchRequirement.always),
   safetySettingsBlurDmVideoPreviews(SettingsSearchRequirement.always),
   safetySettingsBlockedUsers(SettingsSearchRequirement.always),
-  notificationSettingsDelivery(SettingsSearchRequirement.always),
+  notificationSettingsDelivery(SettingsSearchRequirement.deliveryChoice),
   notificationSettingsLikes(SettingsSearchRequirement.always),
   notificationSettingsComments(SettingsSearchRequirement.always),
   notificationSettingsFollows(SettingsSearchRequirement.always),

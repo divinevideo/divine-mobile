@@ -8170,6 +8170,18 @@
   "@videoEditorEffectHandheld": {
     "description": "Name of a video effect: the picture is shown in four shades of green with large pixels, like the screen of an early handheld video game console. Avoid brand names."
   },
+  "videoEditorEffectFilmBurn": "Film Burn",
+  "@videoEditorEffectFilmBurn": {
+    "description": "Name of a video effect: glowing orange and white holes open in the picture and spread across it, like old film melting from the heat of a projector's lamp. Use the term your language uses for a burning or melting film strip."
+  },
+  "videoEditorEffectLedWall": "LED Wall",
+  "@videoEditorEffectLedWall": {
+    "description": "Name of a video effect: the picture is shown as round glowing lights on a dark grid, like a giant LED screen in a stadium or on a building."
+  },
+  "videoEditorEffectCctv": "Security Cam",
+  "@videoEditorEffectCctv": {
+    "description": "Name of a video effect: the picture looks like footage from a security or surveillance camera, grey and grainy, with a camera number and a running date and time over it. Use the everyday word your language uses for such cameras."
+  },
   "videoEditorEffectRiso": "Riso Print",
   "@videoEditorEffectRiso": {
     "description": "Name of a video effect: the picture looks printed on a risograph, in grainy pink and blue ink on paper, slightly out of register. Keep Riso or use your language's word for risograph printing."
@@ -8608,7 +8620,7 @@
   },
   "videoEditorDropsShuffle": "Shuffle",
   "@videoEditorDropsShuffle": {
-    "description": "Button in the Drops effect settings that gives the drops a new random arrangement and new paths."
+    "description": "Button in the settings of the Drops and Film Burn video effects that gives the effect a new random arrangement: new places and paths for the drops, new spots for the film burn's holes to open at."
   },
   "videoEditorEffectsTimeReplaced": "One Time effect or Datamosh at a time. Two together would look different once exported, so we swapped out the other one here.",
   "@videoEditorEffectsTimeReplaced": {
@@ -8816,7 +8828,7 @@
   },
   "videoEditorEffectSettingDotSize": "Dot size",
   "@videoEditorEffectSettingDotSize": {
-    "description": "Slider label in a video effect's settings: how large the comic effect's printed dots are."
+    "description": "Slider label in a video effect's settings: how large the comic effect's printed dots, or the LED Wall effect's lights, are."
   },
   "videoEditorEffectSettingOutline": "Outline",
   "@videoEditorEffectSettingOutline": {
@@ -8948,15 +8960,19 @@
   },
   "videoEditorEffectSettingDateStamp": "Date stamp",
   "@videoEditorEffectSettingDateStamp": {
-    "description": "Switch label in the Camcorder video effect's settings: whether the date is printed in the bottom corner of the picture, as old camcorders recorded it into the video."
+    "description": "Switch label in the Camcorder and Security Cam video effects' settings: whether the date is printed on the picture, as old camcorders and security cameras recorded it into the video; the camcorder prints it in the bottom corner, the security cam in the top corner with a running clock."
   },
   "videoEditorEffectSettingDate": "Date",
   "@videoEditorEffectSettingDate": {
-    "description": "Label of a date wheel in the Camcorder video effect's settings: the day the date stamp shows."
+    "description": "Label of a date wheel in the Camcorder and Security Cam video effects' settings: the day the date stamp shows."
   },
   "videoEditorEffectSettingDateFormat": "Format",
   "@videoEditorEffectSettingDateFormat": {
-    "description": "Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026."
+    "description": "Label of a row of options in the Camcorder and Security Cam video effects' settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026."
+  },
+  "videoEditorEffectSettingTime": "Time",
+  "@videoEditorEffectSettingTime": {
+    "description": "Label of a time wheel in the Security Cam video effect's settings: the time of day the camera's clock shows when the effect starts, in hours and minutes."
   },
   "videoEditorEffectSettingLightShade": "Light shade",
   "@videoEditorEffectSettingLightShade": {

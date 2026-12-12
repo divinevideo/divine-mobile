@@ -68,6 +68,17 @@ class _CategoryGalleryScreenState extends ConsumerState<CategoryGalleryScreen> {
         _bloc.add(const CategoriesBlocklistChanged());
       }
     });
+    // Age verification can change without any preference changing with it.
+    for (final version in [
+      contentFilterVersionProvider,
+      adultContentVerificationVersionProvider,
+    ]) {
+      ref.listen(version, (previous, current) {
+        if (previous != null && current > previous) {
+          _bloc.add(const CategoriesContentPreferencesChanged());
+        }
+      });
+    }
 
     return BlocProvider.value(
       value: _bloc,

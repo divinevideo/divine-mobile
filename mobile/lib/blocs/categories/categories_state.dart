@@ -99,6 +99,9 @@ final class CategoriesState extends Equatable {
     selectedCategory,
     videosStatus,
     videos,
+    // VideoEvent.== compares ids only; include warnLabels so show<->warn
+    // preference updates emit even when the video list keeps the same ids.
+    [for (final video in videos) video.warnLabels.join('\u0000')],
     hasMoreVideos,
     isLoadingMore,
     isRefreshing,

@@ -555,6 +555,44 @@ void main() {
     );
 
     test(
+      'synced category settings cannot show an always-filtered category, even '
+      'to a verified adult',
+      () async {
+        final age = AgeVerificationService(
+          preferences: preferences,
+          currentPubkeyHex: () => _accountA,
+        );
+        expect(await age.setAdultContentVerified(true), isTrue);
+        final filters = ContentFilterService(
+          ageVerificationService: age,
+          accountPreferences: store,
+        );
+        repository.receive({
+          for (final label in ContentFilterService.alwaysFilteredCategories)
+            'content_filter/${label.value}': 'show',
+          'content_filter/flashing-lights': 'show',
+        });
+        await pumpEventQueue();
+
+        // The synced store does hold the show values, so a hide here comes
+        // from the always-filtered rule rather than a missing entry.
+        expect(store.read('content_filter/porn'), 'show');
+        expect(
+          filters.getPreference(ContentLabel.flashingLights),
+          ContentFilterPreference.show,
+        );
+        for (final label in ContentFilterService.alwaysFilteredCategories) {
+          expect(
+            filters.getPreference(label),
+            ContentFilterPreference.hide,
+            reason: '${label.value} must stay hidden',
+          );
+        }
+        filters.dispose();
+      },
+    );
+
+    test(
       'only explicit legacy fields with proven matching owner seed absent entries',
       () async {
         await preferences.setString('current_user_pubkey_hex', _accountB);

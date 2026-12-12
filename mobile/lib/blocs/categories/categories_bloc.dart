@@ -30,6 +30,7 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
     on<CategoryVideosSortChanged>(_onSortChanged);
     on<CategoryDeselected>(_onDeselected);
     on<CategoriesBlocklistChanged>(_onBlocklistChanged);
+    on<CategoriesContentPreferencesChanged>(_onContentPreferencesChanged);
   }
 
   final CategoriesRepository _categoriesRepository;
@@ -365,6 +366,22 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
     if (filtered.length != state.videos.length) {
       emit(state.copyWith(videos: filtered));
     }
+  }
+
+  /// Drops what the new preferences hide right away, so it goes even when the
+  /// reload fails, then reloads for what they now allow.
+  Future<void> _onContentPreferencesChanged(
+    CategoriesContentPreferencesChanged event,
+    Emitter<CategoriesState> emit,
+  ) async {
+    final category = state.selectedCategory;
+    if (category == null) return;
+    emit(
+      state.copyWith(
+        videos: _categoriesRepository.applyViewerFilters(state.videos),
+      ),
+    );
+    await _onCategorySelected(CategorySelected(category), emit);
   }
 
   String _apiSortFor(String sortOrder) {

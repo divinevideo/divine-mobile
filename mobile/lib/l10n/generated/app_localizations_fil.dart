@@ -10403,6 +10403,15 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectHandheld => 'Handheld Screen';
 
   @override
+  String get videoEditorEffectFilmBurn => 'Sunog na Film';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED Wall';
+
+  @override
+  String get videoEditorEffectCctv => 'CCTV Camera';
+
+  @override
   String get videoEditorEffectRiso => 'Riso Print';
 
   @override
@@ -10985,6 +10994,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Oras';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Mapusyaw na kulay';

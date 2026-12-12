@@ -160,8 +160,9 @@ class _EffectItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = thumbnailPath;
-    // The camcorder's tile stamps the date a new one starts with, and the
-    // emoji rain's rains the emoji a new one starts with, once it is drawn.
+    // The camcorder's tile stamps the date a new one starts with, the
+    // security cam's the date and time, and the emoji rain's rains the emoji
+    // a new one starts with, once it is drawn.
     final dateStamp = context.select(
       (VideoEditorEffectsCubit cubit) => cubit.state.dateStamp,
     );
@@ -710,6 +711,39 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
   ];
 }
 
+/// How far the film burn tile shows its holes grown: halfway through its
+/// window, the first spot wide open, the second just caught and the edges
+/// starting to char.
+@visibleForTesting
+const filmBurnTileProgress = 0.5;
+
+/// The security cam tile's values: at full strength, with its first noise
+/// pattern, and the timestamp a new one starts with, from [dateStamp],
+/// standing at the time of day the video was recorded; the clock alone, at
+/// midnight, while it is `null`.
+@visibleForTesting
+List<double> cctvTileValues(DateStampDefaults? dateStamp) {
+  const type = EditorEffectType.cctv;
+  final params = cctvTimestampParams(
+    effectSettingStartsOf(type, dateStamp: dateStamp),
+  );
+  final line = cctvTimestampGlyphs(
+    params[EditorVideoEffect.stampParam]! as List<int>,
+    params[EffectSettingKeys.time] as int?,
+  );
+  return [
+    1.0,
+    0.0,
+    ..._settingDefaults(type, const [
+      EffectSettingKeys.grain,
+      EffectSettingKeys.tint,
+    ]),
+    line.length.toDouble(),
+    ...line.map((glyph) => glyph.toDouble()),
+    for (var slot = line.length; slot < cctvTimestampSlots; slot++) -1.0,
+  ];
+}
+
 /// The tile of [type], or `null` for an effect whose tile is drawn otherwise.
 ///
 /// Each shows the effect at full strength, with every setting its shader reads
@@ -747,10 +781,13 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
 /// another, told apart by their third (see [hitTileValues]). The looks share
 /// one shader, which reads the look's table from
 /// [lookTableAssets]; the ASCII shader reads its glyphs from [asciiGlyphsAsset]
-/// and the camcorder's from [dateStampGlyphsAsset] (see
+/// and the camcorder's and the security cam's from [dateStampGlyphsAsset] (see
 /// [shaderTileTextureOf]). The camcorder shows its first grain pattern with
 /// its REC lit, and the date stamp a new one starts with, from [dateStamp]
-/// (see [camcorderTileValues]).
+/// (see [camcorderTileValues]), and the security cam its first noise pattern
+/// and the timestamp a new one starts with, from [dateStamp] too (see
+/// [cctvTileValues]). The film burn shows its holes halfway grown (see
+/// [filmBurnTileProgress]).
 @visibleForTesting
 ShaderTile? shaderTileOf(
   EditorEffectType type, {
@@ -1233,6 +1270,21 @@ ShaderTile? shaderTileOf(
       ]),
     ],
   ),
+  filmBurnVideoEffectId => (
+    asset: 'shaders/film_burn.frag',
+    values: const [1.0, filmBurnTileProgress, 0.0, 0.0],
+  ),
+  ledWallVideoEffectId => (
+    asset: 'shaders/led_wall.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.size]),
+    ],
+  ),
+  cctvVideoEffectId => (
+    asset: 'shaders/cctv.frag',
+    values: cctvTileValues(dateStamp),
+  ),
   risoVideoEffectId => (
     asset: 'shaders/riso.frag',
     values: [
@@ -1547,7 +1599,7 @@ class _IntroOutroTileState extends State<IntroOutroTile>
 @visibleForTesting
 String? shaderTileTextureOf(EditorEffectType type) => switch (type.customId) {
   asciiVideoEffectId => asciiGlyphsAsset,
-  camcorderVideoEffectId => dateStampGlyphsAsset,
+  camcorderVideoEffectId || cctvVideoEffectId => dateStampGlyphsAsset,
   final id? => lookTableAssets[id],
   null => null,
 };
@@ -1795,6 +1847,9 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     anaglyphVideoEffectId => context.l10n.videoEditorEffectAnaglyph,
     camcorderVideoEffectId => context.l10n.videoEditorEffectCamcorder,
     handheldVideoEffectId => context.l10n.videoEditorEffectHandheld,
+    filmBurnVideoEffectId => context.l10n.videoEditorEffectFilmBurn,
+    ledWallVideoEffectId => context.l10n.videoEditorEffectLedWall,
+    cctvVideoEffectId => context.l10n.videoEditorEffectCctv,
     risoVideoEffectId => context.l10n.videoEditorEffectRiso,
     watercolorVideoEffectId => context.l10n.videoEditorEffectWatercolor,
     oilPaintVideoEffectId => context.l10n.videoEditorEffectOilPaint,

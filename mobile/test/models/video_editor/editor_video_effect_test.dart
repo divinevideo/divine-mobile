@@ -1757,7 +1757,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(114));
+      expect(custom, hasLength(115));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2076,8 +2076,9 @@ void main() {
       }
     });
 
-    test('lists the tape, film, screen, game, 3D and home video looks under '
-        'retro, the ones Divine draws after the built-in ones', () {
+    test('lists the tape, film, screen, game, 3D, home video and security '
+        'camera looks under retro, the ones Divine draws after the built-in '
+        'ones', () {
       expect(EditorEffectCategory.retro.types, [
         const EditorEffectType.builtIn(VideoEffectType.vhs),
         const EditorEffectType.builtIn(VideoEffectType.tvStatic),
@@ -2089,6 +2090,9 @@ void main() {
         EditorEffectType.anaglyph,
         EditorEffectType.camcorder,
         EditorEffectType.handheld,
+        EditorEffectType.filmBurn,
+        EditorEffectType.ledWall,
+        EditorEffectType.cctv,
       ]);
     });
 
@@ -2151,11 +2155,15 @@ void main() {
       expect(isFlashingCustomVideoEffect(fireworksVideoEffectId), isFalse);
     });
 
-    test('plays the camcorder and the handheld screen all through their '
-        'window, fading as the others do, without flashing', () {
+    test('plays the camcorder, the handheld screen, the film burn, the LED '
+        'wall and the security cam all through their window, fading as the '
+        'others do, without flashing', () {
       for (final type in [
         EditorEffectType.camcorder,
         EditorEffectType.handheld,
+        EditorEffectType.filmBurn,
+        EditorEffectType.ledWall,
+        EditorEffectType.cctv,
       ]) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
         expect(type.isFlashing, isFalse, reason: type.name);
@@ -2165,13 +2173,13 @@ void main() {
       }
     });
 
-    test('ships the date stamp glyphs as the 192x16 strip the renderers read, '
+    test('ships the date stamp glyphs as the 228x16 strip the renderers read, '
         'each character inside its outline and clear of its border', () {
       final bytes = File(dateStampGlyphsAsset).readAsBytesSync();
       // The PNG's IHDR: width and height, 8-bit RGB.
       final header = ByteData.sublistView(bytes, 16, 26);
       const width = dateStampGlyphCount * 12;
-      expect(dateStampGlyphCount, 16);
+      expect(dateStampGlyphCount, 19);
       expect(header.getUint32(0), width);
       expect(header.getUint32(4), 16);
       expect(header.getUint8(8), 8);
@@ -2416,6 +2424,100 @@ void main() {
     });
   });
 
+  group('cctvTimestampParams', () {
+    test('writes the stored day the stored way and starts the clock at the '
+        'stored time', () {
+      expect(
+        cctvTimestampParams({
+          EditorVideoEffect.intensityParam: 0.7,
+          EffectSettingKeys.date: 20261202,
+          EffectSettingKeys.dateFormat: DateStampLayout.dayMonthYearDots.index,
+          EffectSettingKeys.time: 51785,
+        }),
+        {
+          EditorVideoEffect.intensityParam: 0.7,
+          EffectSettingKeys.date: 20261202,
+          EffectSettingKeys.dateFormat: DateStampLayout.dayMonthYearDots.index,
+          EditorVideoEffect.stampParam: [0, 2, 10, 1, 2, 10, 2, 0, 2, 6],
+          EffectSettingKeys.time: 51785,
+        },
+      );
+    });
+
+    test('starts the clock at midnight without a stored time', () {
+      final params = cctvTimestampParams({EffectSettingKeys.date: 20260305});
+
+      expect(params[EffectSettingKeys.time], 0);
+      expect(params[EditorVideoEffect.stampParam], hasLength(10));
+    });
+
+    test('leaves out the day and the clock while the timestamp is off', () {
+      final params = cctvTimestampParams({
+        EffectSettingKeys.stamp: false,
+        EffectSettingKeys.date: 20261202,
+        EffectSettingKeys.time: 51785,
+      });
+
+      expect(params[EditorVideoEffect.stampParam], isEmpty);
+      expect(params.containsKey(EffectSettingKeys.time), isFalse);
+    });
+
+    test('is what the security cam is rendered with', () {
+      final map = TransitionTimelineMap.fromClips([
+        DivineVideoClip(
+          id: 'a',
+          video: EditorVideo.file('${Directory.systemTemp.path}/a.mp4'),
+          duration: const Duration(seconds: 3),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: model.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+        ),
+      ]);
+      final cctv = EditorVideoEffect.of(
+        id: 'c',
+        type: EditorEffectType.cctv,
+        intensity: 0.7,
+        settings: {
+          EffectSettingKeys.date: 19981224,
+          EffectSettingKeys.dateFormat:
+              DateStampLayout.monthDayYearSlashes.index,
+          EffectSettingKeys.time: 3600,
+        },
+      ).custom!;
+
+      final rendered = customVideoEffectsOnOutput([cctv], map).single;
+
+      expect(rendered.params[EditorVideoEffect.stampParam], [
+        1, 2, 11, 2, 4, 11, 1, 9, 9, 8, //
+      ]);
+      expect(rendered.params[EffectSettingKeys.time], 3600);
+      expect(rendered.params[EditorVideoEffect.intensityParam], 0.7);
+    });
+  });
+
+  group('cctvTimestampGlyphs', () {
+    test('writes the day, a space and the clock in glyphs of the atlas', () {
+      final glyphs = cctvTimestampGlyphs([0, 2, 10], 86399);
+
+      expect(glyphs, [0, 2, 10, -1, 2, 3, 18, 5, 9, 18, 5, 9]);
+      expect(glyphs.length, lessThanOrEqualTo(cctvTimestampSlots));
+    });
+
+    test('fits the longest day and the clock in the slots the renderers '
+        'draw', () {
+      final day = DateStampLayout.yearMonthDayDashes.glyphs(20261231);
+
+      expect(cctvTimestampGlyphs(day, 0), hasLength(19));
+      expect(cctvTimestampSlots, greaterThanOrEqualTo(19));
+    });
+
+    test('writes the clock alone without a day, and nothing without a '
+        'time', () {
+      expect(cctvTimestampGlyphs(const [], 3661), [0, 1, 18, 0, 1, 18, 0, 1]);
+      expect(cctvTimestampGlyphs(const [0, 2], null), isEmpty);
+    });
+  });
+
   group(EditorEffectPlacement, () {
     test('places the intros at the start and the outros at the end, and '
         'every other effect over the whole video', () {
@@ -2644,12 +2746,14 @@ void main() {
         endTime: end,
       );
 
-      test('hands the handheld sway, the speed lines and the hologram how '
-          'long their window lasts, which they repeat over', () {
+      test('hands the handheld sway, the speed lines, the hologram and the '
+          'film burn how long their window lasts, which they repeat or burn '
+          'through over', () {
         for (final type in [
           EditorEffectType.handheldSway,
           EditorEffectType.speedLines,
           EditorEffectType.hologram,
+          EditorEffectType.filmBurn,
         ]) {
           expect(
             customVideoEffectRenderParams(looping(type), plain, const []),

@@ -131,15 +131,29 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
     });
   }
 
+  /// Runs one startup sweep and logs when it starts and how long it took, so
+  /// a sweep that never finishes still shows in a user's log.
   Future<void> _runStartupSweep(
     String label,
     Future<int> Function() sweep,
   ) async {
+    Log.info(
+      '🧹 $label sweep started',
+      name: 'AppLifecycleHandler',
+      category: LogCategory.video,
+    );
+    final stopwatch = Stopwatch()..start();
     try {
-      await sweep();
+      final count = await sweep();
+      Log.info(
+        '🧹 $label sweep finished: $count item(s) in '
+        '${stopwatch.elapsedMilliseconds} ms',
+        name: 'AppLifecycleHandler',
+        category: LogCategory.video,
+      );
     } catch (e, st) {
       Log.error(
-        '$label sweep failed: $e',
+        '$label sweep failed after ${stopwatch.elapsedMilliseconds} ms: $e',
         name: 'AppLifecycleHandler',
         category: LogCategory.video,
         error: e,
