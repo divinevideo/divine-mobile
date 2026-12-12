@@ -1,0 +1,21 @@
+name: cashu_client
+description: Pure Dart Cashu ecash client (NUT-00..07, NUT-10/11 P2PK, NUT-12 DLEQ, cashuB/cashuA).
+version: 0.1.0+1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  bip340: ^0.3.0
+  crypto: ^3.0.7
+  equatable: ^2.1.0
+  http: ^1.6.0
+  meta: ^1.18.3
+  pointycastle: ^3.9.1
+
+dev_dependencies:
+  mocktail: ^1.0.5
+  test: ^1.26.3
+  very_good_analysis: ^10.2.0
