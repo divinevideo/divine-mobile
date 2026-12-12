@@ -1,0 +1,29 @@
+# ABOUTME: CI workflow for the cashu_client package.
+# ABOUTME: Runs tests, formatting, and analysis only when cashu_client files change.
+
+name: Cashu Client CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/packages/cashu_client/**"
+      - ".github/workflows/cashu_client.yaml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "mobile/packages/cashu_client/**"
+      - ".github/workflows/cashu_client.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
+    with:
+      min_coverage: 95
+      run_bloc_lint: true
+      working_directory: "mobile/packages/cashu_client"
+      flutter_version: "3.47.9"

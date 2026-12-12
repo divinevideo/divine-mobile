@@ -1,0 +1,117 @@
+// ABOUTME: NUT-01/NUT-02 mint keyset metadata and public key set models.
+// ABOUTME: Carries keyset ID, unit, active status, input_fee_ppk, and keys.
+
+import 'package:equatable/equatable.dart';
+import 'package:meta/meta.dart';
+
+/// Metadata for a single mint keyset returned by `GET /v1/keysets`.
+@immutable
+class CashuKeysetInfo extends Equatable {
+  /// Creates a [CashuKeysetInfo].
+  const CashuKeysetInfo({
+    required this.id,
+    required this.unit,
+    required this.active,
+    this.inputFeePpk = 0,
+    this.finalExpiry,
+  });
+
+  /// Parses a [CashuKeysetInfo] from JSON.
+  factory CashuKeysetInfo.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final unit = json['unit'];
+    final active = json['active'];
+    final inputFeePpk = json['input_fee_ppk'];
+    final finalExpiry = json['final_expiry'];
+    if (id is! String || unit is! String || active is! bool) {
+      throw const FormatException(
+        'Keyset info requires string id, string unit, and bool active',
+      );
+    }
+    return CashuKeysetInfo(
+      id: id.toLowerCase(),
+      unit: unit.toLowerCase(),
+      active: active,
+      inputFeePpk: inputFeePpk is int ? inputFeePpk : 0,
+      finalExpiry: finalExpiry is int ? finalExpiry : null,
+    );
+  }
+
+  /// Full keyset ID (`16` hex for `00` v1, `66` hex for `01` v2).
+  final String id;
+
+  /// Currency unit (e.g. `"sat"`).
+  final String unit;
+
+  /// Whether the mint accepts new blind outputs on this keyset.
+  final bool active;
+
+  /// Input fee rate in parts-per-thousand (`input_fee_ppk`, NUT-02).
+  final int inputFeePpk;
+
+  /// Optional NUT-02 v2 final expiry unix timestamp.
+  final int? finalExpiry;
+
+  /// Computes the NUT-02 input fee for [proofCount] proofs on this keyset:
+  /// `ceil(proofCount * inputFeePpk / 1000)`.
+  int feeForProofCount(int proofCount) {
+    if (inputFeePpk <= 0 || proofCount <= 0) return 0;
+    return (proofCount * inputFeePpk + 999) ~/ 1000;
+  }
+
+  @override
+  List<Object?> get props => [id, unit, active, inputFeePpk, finalExpiry];
+}
+
+/// Public keys for a single mint keyset returned by `GET /v1/keys` or
+/// `GET /v1/keys/{keyset_id}`.
+@immutable
+class CashuKeysetKeys extends Equatable {
+  /// Creates a [CashuKeysetKeys].
+  const CashuKeysetKeys({
+    required this.id,
+    required this.unit,
+    required this.keys,
+  });
+
+  /// Parses a [CashuKeysetKeys] from JSON.
+  factory CashuKeysetKeys.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final unit = json['unit'];
+    final rawKeys = json['keys'];
+    if (id is! String || unit is! String || rawKeys is! Map<String, dynamic>) {
+      throw const FormatException(
+        'Keyset keys requires string id, string unit, and map keys',
+      );
+    }
+    final parsedKeys = <int, String>{};
+    for (final entry in rawKeys.entries) {
+      final amount = int.tryParse(entry.key);
+      final pubkey = entry.value;
+      if (amount == null || amount <= 0 || pubkey is! String) {
+        throw FormatException('Invalid keyset entry: ${entry.key}');
+      }
+      parsedKeys[amount] = pubkey.toLowerCase();
+    }
+    return CashuKeysetKeys(
+      id: id.toLowerCase(),
+      unit: unit.toLowerCase(),
+      keys: Map<int, String>.unmodifiable(parsedKeys),
+    );
+  }
+
+  /// Full keyset ID.
+  final String id;
+
+  /// Currency unit (e.g. `"sat"`).
+  final String unit;
+
+  /// Map of denomination (amount) to 66-char lowercase compressed pubkey hex.
+  final Map<int, String> keys;
+
+  /// Returns the compressed mint public key for [amount], or `null` if absent.
+  String? publicKeyForAmount(int amount) => keys[amount];
+
+  @override
+  List<Object?> get props => [id, unit, keys];
+}
