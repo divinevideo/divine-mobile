@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
 import 'package:openvine/constants/app_constants.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -60,6 +61,13 @@ class CameraTipsCubit extends Cubit<CameraTipsState> {
         error: error,
         stackTrace: stackTrace,
       );
+      addError(error, stackTrace);
+      if (isClosed) return;
+      emit(state.copyWith(status: CameraTipsStatus.failure));
+    } on Object catch (error, stackTrace) {
+      // Not a network or API failure: a programming error worth reporting.
+      // The sheet still needs a failure state, or it spins forever.
+      addError(Reportable(error, context: 'CameraTipsCubit.load'), stackTrace);
       if (isClosed) return;
       emit(state.copyWith(status: CameraTipsStatus.failure));
     }

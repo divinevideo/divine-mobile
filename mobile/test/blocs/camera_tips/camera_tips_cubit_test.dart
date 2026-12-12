@@ -11,6 +11,7 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
     show SubEditorType;
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -332,6 +333,46 @@ void main() {
         CameraTipsState(
           tipsContext: CameraTipsContext.recorderCapture,
           status: CameraTipsStatus.failure,
+        ),
+      ],
+      errors: () => [
+        isA<Exception>().having(
+          (error) => error is ReportableError,
+          'is reportable',
+          isFalse,
+        ),
+      ],
+    );
+
+    blocTest<CameraTipsCubit, CameraTipsState>(
+      'emits failure and reports a programming error',
+      build: () {
+        when(
+          () => mockVideosRepository.getAuthorFeed(
+            authorPubkey: AppConstants.howToDivinePubkey,
+          ),
+        ).thenThrow(StateError('bad page'));
+        return CameraTipsCubit(
+          videosRepository: mockVideosRepository,
+          tipsContext: CameraTipsContext.recorderCapture,
+        );
+      },
+      act: (cubit) => cubit.load(),
+      expect: () => const [
+        CameraTipsState(
+          tipsContext: CameraTipsContext.recorderCapture,
+          status: CameraTipsStatus.loading,
+        ),
+        CameraTipsState(
+          tipsContext: CameraTipsContext.recorderCapture,
+          status: CameraTipsStatus.failure,
+        ),
+      ],
+      errors: () => [
+        isA<Reportable<Object>>().having(
+          (reportable) => reportable.unwrap(),
+          'unwrap',
+          isA<StateError>(),
         ),
       ],
     );
