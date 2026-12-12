@@ -168,10 +168,11 @@ Future<void> retryAgeRestrictedPooledVideo({
         );
         _showVerifyAgeFailed(context);
       case ViewerAuthUnavailable():
-        // Unavailable covers a deliberate decline (stay silent), an
-        // accept-then-no-header case, and an account whose status is not known
-        // yet, so it was never asked. Surface feedback for the last two, so
-        // neither is a silent no-op.
+        // Unavailable covers a deliberate decline (stay silent) and an
+        // accept-then-no-header case. It can also arrive while the account's
+        // status is unknown, if checking it failed or the account changed
+        // meanwhile. Surface feedback for all but the decline, so none of them
+        // is a silent no-op.
         final ageVerification = ref.read(ageVerificationServiceProvider);
         if (ageVerification.isAdultContentVerified ||
             ageVerification.isAwaitingAccountStatus) {
