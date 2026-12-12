@@ -763,7 +763,10 @@ void main() {
         when(
           () => cache.getCachedFileSync('current'),
         ).thenReturn(File('/cache/canonical.mp4'));
-        Future<Set<String>> select(VideoEvent _) async => {hlsPath};
+        Future<Set<String>> select(
+          VideoEvent _, {
+          bool opensCachedBytes = false,
+        }) async => {hlsPath};
         Future<void> mount({required bool enabled}) async {
           await tester.pumpWidget(
             _wrapFeed(
@@ -807,7 +810,10 @@ void main() {
       await harness.install();
       final videos = [_makeVideo('current', videoUrl: raw)];
       final response = Completer<Set<String>>();
-      Future<Set<String>> select(VideoEvent _) => response.future;
+      Future<Set<String>> select(
+        VideoEvent _, {
+        bool opensCachedBytes = false,
+      }) => response.future;
       Future<void> mount({required bool enabled}) async {
         await tester.pumpWidget(
           _wrapFeed(
@@ -850,7 +856,10 @@ void main() {
         final key = GlobalKey<InfiniteVideoFeedState>();
         final videos = [_makeVideo('current', videoUrl: raw)];
         final response = Completer<Set<String>>();
-        Future<Set<String>> select(VideoEvent _) => response.future;
+        Future<Set<String>> select(
+          VideoEvent _, {
+          bool opensCachedBytes = false,
+        }) => response.future;
         Future<void> mount({required bool enabled}) async {
           await tester.pumpWidget(
             _wrapFeed(
@@ -891,14 +900,18 @@ void main() {
       },
     );
 
-    testWidgets('server selection suspends disk prefetch', (tester) async {
+    testWidgets('server selection suspends disk prefetch only for candidates', (
+      tester,
+    ) async {
       DivineVideoPlayerController.resetIdCounterForTesting();
       final harness = _NativePlayerHarness(tester);
-      await harness.install();
-      final videos = List.generate(
-        4,
-        (i) => _makeVideo('v$i', videoUrl: 'https://example.com/v$i.mp4'),
-      );
+      await harness.install(playerIds: const [0]);
+      const externalUrl = 'https://example.com/external.mp4';
+      final videos = [
+        _makeVideo('current', videoUrl: raw),
+        _makeVideo('eligible', videoUrl: raw),
+        _makeVideo('external', videoUrl: externalUrl),
+      ];
 
       try {
         await tester.pumpWidget(
@@ -906,22 +919,112 @@ void main() {
             InfiniteVideoFeed(
               videos: videos,
               cache: cache,
-              bunnyPlaybackSelector: (_) async => const {},
+              bunnyPlaybackSelector: (_, {opensCachedBytes = false}) async =>
+                  const {},
+              keepNextAlive: false,
               preloadGracePeriod: Duration.zero,
             ),
           ),
         );
         await tester.pumpAndSettle();
 
-        verifyNever(
-          () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
-        );
+        verifyNever(() => cache.cacheFileCancellable(any(), key: 'eligible'));
+        verify(
+          () => cache.cacheFileCancellable(externalUrl, key: 'external'),
+        ).called(1);
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
         await harness.dispose();
       }
     });
+
+    testWidgets('a cached slot asks the selector not to skip its lookup', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install();
+      when(
+        () => cache.getCachedFileSync('cached'),
+      ).thenReturn(File('/cache/canonical.mp4'));
+      final opened = <String, bool>{};
+      try {
+        await tester.pumpWidget(
+          _wrapFeed(
+            InfiniteVideoFeed(
+              videos: [
+                _makeVideo('cached', videoUrl: raw),
+                _makeVideo(
+                  'uncached',
+                  videoUrl: 'https://media.divine.video/${'b' * 64}',
+                ),
+              ],
+              cache: cache,
+              bunnyPlaybackSelector: (video, {opensCachedBytes = false}) async {
+                opened[video.id] = opensCachedBytes;
+                return const {};
+              },
+              prefetchCount: 0,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(opened, {'cached': true, 'uncached': false});
+        verify(() => cache.getCachedFileSync('cached')).called(1);
+        verify(() => cache.getCachedFileSync('uncached')).called(1);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await harness.dispose();
+      }
+    });
+
+    testWidgets(
+      'a file cached while selection is in flight is not opened when '
+      'opensCachedBytes was false',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final harness = _NativePlayerHarness(tester);
+        await harness.install();
+        final selection = Completer<Set<String>>();
+        bool? seenOpensCachedBytes;
+        try {
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                videos: [_makeVideo('late-cache', videoUrl: raw)],
+                cache: cache,
+                bunnyPlaybackSelector: (_, {opensCachedBytes = false}) {
+                  seenOpensCachedBytes = opensCachedBytes;
+                  return selection.future;
+                },
+                keepNextAlive: false,
+                prefetchCount: 0,
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(seenOpensCachedBytes, isFalse);
+
+          // Disk cache becomes populated before selection resolves.
+          when(
+            () => cache.getCachedFileSync('late-cache'),
+          ).thenReturn(File('/cache/late.mp4'));
+          selection.complete(const {});
+          await tester.pump();
+          await tester.pump();
+
+          expect(harness.clipsHandedToPlayer.map((clip) => clip['uri']), [raw]);
+          verify(() => cache.getCachedFileSync('late-cache')).called(1);
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await harness.dispose();
+        }
+      },
+    );
 
     testWidgets('server policy denial blocks cached playback', (tester) async {
       DivineVideoPlayerController.resetIdCounterForTesting();
@@ -936,7 +1039,7 @@ void main() {
             InfiniteVideoFeed(
               videos: [_makeVideo('current', videoUrl: raw)],
               cache: cache,
-              bunnyPlaybackSelector: (_) async =>
+              bunnyPlaybackSelector: (_, {opensCachedBytes = false}) async =>
                   throw const BunnyPlaybackDenied(),
               errorBuilder: (_, _, _, _) => const Text('PLAYBACK_DENIED'),
               keepNextAlive: false,
@@ -1290,7 +1393,10 @@ void main() {
         _makeVideo('second', videoUrl: raw),
       ];
       var selectionCalls = 0;
-      Future<Set<String>> select(VideoEvent _) async {
+      Future<Set<String>> select(
+        VideoEvent _, {
+        bool opensCachedBytes = false,
+      }) async {
         selectionCalls++;
         return {path};
       }

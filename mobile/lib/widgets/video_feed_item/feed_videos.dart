@@ -621,13 +621,13 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     final serverBunnyEnabled = ref.watch(
       isFeatureEnabledProvider(FeatureFlag.bunnyPlayback),
     );
-    final bunnySelector = serverBunnyEnabled
-        ? ref.watch(bunnyPlaybackSelectorProvider)
-        : null;
     final nativeBunny =
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS);
+    final bunnySelector = serverBunnyEnabled && nativeBunny && !preferB2Original
+        ? ref.watch(bunnyPlaybackSelectorProvider).select
+        : null;
     final playbackEligible = ref.watch(playbackEligibleProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     // A grid tile's picture flying over the page uncovers the video when it
@@ -734,9 +734,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           cache: ref.read(mediaCacheProvider),
           urlResolver: (video) => video.getOptimalVideoUrlForPlatform(),
           preferB2Original: preferB2Original,
-          bunnyPlaybackSelector: nativeBunny && !preferB2Original
-              ? bunnySelector?.select
-              : null,
+          bunnyPlaybackSelector: bunnySelector,
           bunnyPlaybackPaths: preferBunny && nativeBunny
               ? _bunnyPlaybackPaths
               : const {},

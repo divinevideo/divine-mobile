@@ -76,7 +76,11 @@ class BuildConfiguration {
         // else starts as a room.
         return const bool.fromEnvironment('FF_GROUP_MESSAGES');
       case FeatureFlag.bunnyPlayback:
-        return const bool.fromEnvironment('FF_BUNNY_PLAYBACK');
+        // The server controls which lookups return Bunny sources.
+        return const bool.fromEnvironment(
+          'FF_BUNNY_PLAYBACK',
+          defaultValue: true,
+        );
       case FeatureFlag.b2PlaybackCanary:
       case FeatureFlag.bunnyPlaybackCanary:
         // A device-local developer opt-in, never enabled for an entire build.

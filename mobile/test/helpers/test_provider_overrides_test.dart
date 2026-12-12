@@ -4,7 +4,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iap_repository/iap_repository.dart';
+import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/providers/bunny_playback_provider.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/supporter_providers.dart';
@@ -17,6 +19,9 @@ import 'test_provider_overrides.dart';
 class _FakeRankingLoader extends Fake implements UserRankingSignalsLoader {}
 
 class _FakeAuthService extends Fake implements AuthService {}
+
+class _FakeBunnyPlaybackSelector extends Fake
+    implements BunnyPlaybackSelector {}
 
 void main() {
   group('createMockAuthService', () {
@@ -52,6 +57,31 @@ void main() {
   });
 
   group('getStandardTestOverrides', () {
+    testWidgets('explicit Bunny selector replaces the standard fixture', (
+      tester,
+    ) async {
+      final selector = _FakeBunnyPlaybackSelector();
+      await tester.pumpWidget(
+        testProviderScope(
+          additionalOverrides: [
+            bunnyPlaybackSelectorProvider.overrideWithValue(selector),
+          ],
+          child: Builder(
+            builder: (context) {
+              expect(
+                ProviderScope.containerOf(
+                  context,
+                ).read(bunnyPlaybackSelectorProvider),
+                same(selector),
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('explicit ranking override replaces the standard fixture', (
       tester,
     ) async {

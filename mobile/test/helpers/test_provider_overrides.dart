@@ -8,6 +8,7 @@ import 'package:cache_sync/cache_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:iap_repository/iap_repository.dart';
+import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
@@ -21,6 +22,7 @@ import 'package:openvine/models/auth_rpc_capability.dart';
 import 'package:openvine/models/signer_readiness.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/app_version_provider.dart';
+import 'package:openvine/providers/bunny_playback_provider.dart';
 import 'package:openvine/providers/documents_path_provider.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -55,6 +57,14 @@ class _IneligibleOgDivinerService extends Fake
 
   @override
   Future<bool> isEligible(String pubkey) async => false;
+}
+
+class _NoopBunnyPlaybackSelector extends Fake implements BunnyPlaybackSelector {
+  @override
+  Future<Set<String>> select(
+    VideoEvent video, {
+    bool opensCachedBytes = false,
+  }) async => const {};
 }
 
 /// A [NostrSession] that starts in a phase the test chooses.
@@ -558,6 +568,12 @@ List<Override> getStandardTestOverrides({
       _IneligibleOgDivinerService(),
     ),
 
+    // Feed widget tests must not hit live media.divine.video or leave pending
+    // selector timeout timers after teardown when bunnyPlayback defaults on.
+    bunnyPlaybackSelectorProvider.overrideWithValue(
+      _NoopBunnyPlaybackSelector(),
+    ),
+
     // Always override FollowRepository: VideoFollowButton's MyFollowingBloc
     // calls watchMyFollowingCached(), which would otherwise reach CacheSync,
     // and every test starts with no CacheSync store.
@@ -657,6 +673,7 @@ Widget testProviderScope({
 /// Standard fixtures a caller's own override replaces instead of duplicating.
 final List<Object> _replaceableStandardOverrides = [
   analyticsServiceProvider,
+  bunnyPlaybackSelectorProvider,
   userRankingSignalsLoaderProvider,
   ownFollowListRankingSignalsLoaderProvider,
   profileFeedRetryTriggersProvider,
