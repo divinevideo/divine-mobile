@@ -5117,19 +5117,32 @@ class VideosRepository {
           recommendationCursor != null &&
           e is FunnelcakeApiException &&
           e.statusCode == 400;
-      if (recommendationCursor != null && !isInvalidCursor) rethrow;
-      return _popularVideosInsteadOfRecommendations(
+      final fallback = await _popularVideosInsteadOfRecommendations(
         reason: isInvalidCursor
             ? 'cursor rejected (400): $e'
             : isFallbackContinuation
             ? 'recommendations retry failed: $e'
+            : recommendationCursor != null
+            ? 'recommendations page failed: $e'
             : 'first page failed: $e',
         limit: limit,
         until: effectiveUntil,
-        skipCache: skipCache || isFallbackContinuation || isInvalidCursor,
+        skipCache:
+            skipCache || isFallbackContinuation || recommendationCursor != null,
         revalidate: revalidate,
         seedVideoId: effectiveSeedVideoId,
       );
+      // When a paginated request fails while offline, popular fallback also
+      // comes up empty (with hasMore: false). Rethrow instead of replacing the
+      // still-valid server cursor with end-of-feed so the viewer can retry
+      // once connectivity returns.
+      if (recommendationCursor != null &&
+          !isInvalidCursor &&
+          fallback.videos.isEmpty &&
+          fallback.hasMore != true) {
+        rethrow;
+      }
+      return fallback;
     }
 
     if (result.videos.isEmpty) {

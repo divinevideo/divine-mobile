@@ -108,6 +108,51 @@ void main() {
       expect(attempts, equals(1));
     });
 
+    test(
+      'does not retry HTTP 500 on getRecommendations so callers can fall back '
+      'immediately',
+      () async {
+        var attempts = 0;
+        when(
+          () => httpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async {
+          attempts++;
+          return http.Response('{"error":"Internal server error"}', 500);
+        });
+
+        await expectLater(
+          client.getRecommendations(pubkey: eventId),
+          throwsA(
+            isA<FunnelcakeApiException>().having(
+              (e) => e.statusCode,
+              'statusCode',
+              equals(500),
+            ),
+          ),
+        );
+        expect(attempts, equals(1));
+      },
+    );
+
+    test(
+      'still retries transient 503 on getRecommendations',
+      () async {
+        var attempts = 0;
+        when(
+          () => httpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async {
+          attempts++;
+          if (attempts == 1) return http.Response('upstream down', 503);
+          return http.Response('{"videos":[],"source":"personalized"}', 200);
+        });
+
+        final result = await client.getRecommendations(pubkey: eventId);
+
+        expect(result.source, equals('personalized'));
+        expect(attempts, equals(2));
+      },
+    );
+
     test('gives up after the attempt budget and throws', () async {
       var attempts = 0;
       when(

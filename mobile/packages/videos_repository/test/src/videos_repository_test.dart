@@ -18207,6 +18207,157 @@ void main() {
       );
 
       test(
+        'falls back to popular and stays paginated when a paginated '
+        'recommendations cursor times out or returns 500',
+        () async {
+          final firstPopular = _createVideoStats(
+            id: 'popular-after-paginated-timeout',
+            pubkey: 'popular-pubkey-1',
+            dTag: 'popular-dtag-1',
+            videoUrl: 'https://example.com/popular-1.mp4',
+            createdAt: 1700000500,
+          );
+          final secondPopular = _createVideoStats(
+            id: 'popular-after-paginated-500',
+            pubkey: 'popular-pubkey-2',
+            dTag: 'popular-dtag-2',
+            videoUrl: 'https://example.com/popular-2.mp4',
+            createdAt: 1700000300,
+          );
+
+          var recommendationCalls = 0;
+          when(
+            () => mockFunnelcakeClient.getRecommendations(
+              seed: any(named: 'seed'),
+              seedVideoId: any(named: 'seedVideoId'),
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+              fallback: any(named: 'fallback'),
+              category: any(named: 'category'),
+              preferredLanguages: any(named: 'preferredLanguages'),
+              viewerCountry: any(named: 'viewerCountry'),
+            ),
+          ).thenAnswer((_) async {
+            recommendationCalls++;
+            if (recommendationCalls == 1) {
+              throw const FunnelcakeTimeoutException(
+                'https://api.divine.video/api/users/user-pubkey/recommendations',
+              );
+            }
+            throw const FunnelcakeApiException(
+              message: 'Failed to fetch recommendations',
+              statusCode: 500,
+              url:
+                  'https://api.divine.video/api/users/user-pubkey/recommendations',
+            );
+          });
+          when(
+            () => mockFunnelcakeClient.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((invocation) async {
+            final before = invocation.namedArguments[#before] as int?;
+            return before == null ? [firstPopular] : [secondPopular];
+          });
+
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          final fallbackPage = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+            cursor: 'server-cursor-deep',
+          );
+          expect(
+            fallbackPage.videos.single.id,
+            equals('popular-after-paginated-timeout'),
+          );
+          expect(fallbackPage.hasMore, isTrue);
+          expect(
+            fallbackPage.paginationCursor,
+            startsWith('recommended-fallback:'),
+          );
+
+          final nextPage = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+            cursor: fallbackPage.paginationCursor,
+          );
+          expect(
+            nextPage.videos.single.id,
+            equals('popular-after-paginated-500'),
+          );
+          expect(nextPage.hasMore, isTrue);
+          expect(
+            nextPage.paginationCursor,
+            startsWith('recommended-fallback:'),
+          );
+          expect(
+            nextPage.paginationCursor,
+            isNot(fallbackPage.paginationCursor),
+          );
+        },
+      );
+
+      test(
+        'rethrows a paginated recommendations failure when popular fallback '
+        'also returns no videos',
+        () async {
+          when(
+            () => mockFunnelcakeClient.getRecommendations(
+              seed: any(named: 'seed'),
+              seedVideoId: any(named: 'seedVideoId'),
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+              fallback: any(named: 'fallback'),
+              category: any(named: 'category'),
+              preferredLanguages: any(named: 'preferredLanguages'),
+              viewerCountry: any(named: 'viewerCountry'),
+            ),
+          ).thenThrow(
+            const FunnelcakeTimeoutException(
+              'https://api.divine.video/api/users/user-pubkey/recommendations',
+            ),
+          );
+          when(
+            () => mockFunnelcakeClient.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenThrow(
+            const FunnelcakeTimeoutException(
+              'https://api.divine.video/api/v2/videos?sort=watching',
+            ),
+          );
+          when(
+            () => mockNostrClient.queryEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async => const []);
+
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          await expectLater(
+            repo.getRecommendedVideos(
+              userPubkey: 'user-pubkey',
+              limit: 10,
+              cursor: 'server-cursor-deep',
+            ),
+            throwsA(isA<FunnelcakeTimeoutException>()),
+          );
+        },
+      );
+
+      test(
         'drops recommendations the viewer has seen',
         () async {
           final recentlySeen = _createVideoStats(
