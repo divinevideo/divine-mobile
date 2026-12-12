@@ -1,5 +1,6 @@
 // ABOUTME: Patterns for Nostr private keys and the redaction the log sink
-// ABOUTME: applies, so no log line can carry an nsec or ncryptsec (#10385).
+// ABOUTME: applies, so no log line can carry an nsec or ncryptsec (#10385),
+// ABOUTME: or the values a failed database statement bound (#12017).
 
 /// Nostr private keys: bech32 `nsec` and NIP-49 `ncryptsec`, in any case.
 ///
@@ -76,10 +77,34 @@ String redactDmPushTickets(String text) {
   return redacted;
 }
 
-/// [text] with every secret the log sink knows removed: Nostr private keys
-/// and DM push tickets.
+/// Where package:sqlite3 starts quoting a failed statement, after the header
+/// that carries the result code.
+const _sqliteCausingStatement = '\n  Causing statement';
+
+/// What package:sqlite3 writes between that statement and its bound values.
+const _sqliteBoundValues = ', parameters: ';
+
+/// [text] cut at the values its first SQLite causing statement bound
+/// (#12017).
+///
+/// The values are message text, rumor JSON and pubkeys, and one of them can
+/// span lines, so no later point in the text is safe to resume from. The
+/// statement itself stays: every statement the app runs binds its values as
+/// placeholders, as `DatabaseCorruptionEvent` already relies on (#9163).
+String _redactSqliteBoundValues(String text) {
+  final statement = text.indexOf(_sqliteCausingStatement);
+  if (statement < 0) return text;
+  final values = text.indexOf(_sqliteBoundValues, statement);
+  if (values < 0) return text;
+  return '${text.substring(0, values)}$_sqliteBoundValues'
+      '$redactedNostrPrivateKey';
+}
+
+/// [text] with every secret the log sink knows removed: Nostr private keys,
+/// DM push tickets, and the values a failed database statement bound.
 ///
 /// The log sink applies this to every message, error and stack trace, and
 /// the crash-report sanitizer builds on it.
-String redactLogSecrets(String text) =>
-    redactDmPushTickets(redactNostrPrivateKeys(text));
+String redactLogSecrets(String text) => _redactSqliteBoundValues(
+  redactDmPushTickets(redactNostrPrivateKeys(text)),
+);

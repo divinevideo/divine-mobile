@@ -374,6 +374,25 @@ void main() {
       expect(entry.error, isNot(contains(ticket)));
     });
 
+    test('stores a database error without its statement values', () {
+      const databaseError =
+          'SqliteException(13): while executing, database or disk is full\n'
+          '  Causing statement: INSERT INTO "direct_messages" ("content") '
+          'VALUES (?), parameters: see you at noon';
+
+      Log.error(
+        'Failed to persist sent message locally: $databaseError',
+        name: 'Test',
+        error: StateError(databaseError),
+      );
+
+      final entry = LogCaptureService().getRecentLogs().last;
+      expect(entry.message, contains('SqliteException(13)'));
+      expect(entry.message, isNot(contains('see you at noon')));
+      expect(entry.error, contains('SqliteException(13)'));
+      expect(entry.error, isNot(contains('see you at noon')));
+    });
+
     test('stores public ids whole', () {
       Log.info('author $npub ($hex)', name: 'Test');
 
