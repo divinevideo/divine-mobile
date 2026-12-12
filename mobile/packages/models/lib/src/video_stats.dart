@@ -125,25 +125,30 @@ class VideoStats {
     // `total_loops` and `computed_loops` are live Divine counts on most
     // endpoints, and reading them here double-counts against `views` (#9554).
     int? loops;
-    final directLoops =
-        statsData['embedded_loops'] ??
-        json['embedded_loops'] ??
-        json['original_loops'];
-    if (directLoops is int) {
-      loops = directLoops;
-    } else if (directLoops is double) {
-      loops = directLoops.toInt();
-    } else if (directLoops is String) {
-      loops = int.tryParse(directLoops);
+    for (final candidate in [
+      statsData['embedded_loops'],
+      json['embedded_loops'],
+      json['original_loops'],
+    ]) {
+      final parsed = tryParseArchivalLoopCount(candidate);
+      if (parsed != null && parsed > 0) {
+        loops = parsed;
+        break;
+      }
+      loops ??= parsed;
     }
 
-    // Also check event tags for loops if not found directly
-    if (loops == null && eventData['tags'] is List) {
+    // Also check event tags for loops if not found directly (or placeholder 0)
+    if ((loops == null || loops == 0) && eventData['tags'] is List) {
       final tags = eventData['tags'] as List<dynamic>;
       for (final tag in tags) {
         if (tag is List && tag.length >= 2 && tag[0] == 'loops') {
-          loops = int.tryParse(tag[1].toString());
-          break;
+          final parsed = tryParseArchivalLoopCount(tag[1]);
+          if (parsed != null && parsed > 0) {
+            loops = parsed;
+            break;
+          }
+          loops ??= parsed;
         }
       }
     }
