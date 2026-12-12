@@ -104,6 +104,12 @@ class AccountStatusViewer {
   ContentFilterPreference get nudity =>
       filters.getPreference(ContentLabel.nudity);
 
+  /// Starts the 18+ service, as the first screen that reads it does.
+  void startAgeVerification() => container.read(ageVerificationServiceProvider);
+
+  /// Starts the content filters, as the first screen that reads them does.
+  void startContentFilters() => container.read(contentFilterServiceProvider);
+
   /// Attaches the account's synced settings, as the app does at sign-in.
   Future<void> loadAccountSettings() async {
     container.listen(accountPreferenceSyncProvider, (_, _) {});

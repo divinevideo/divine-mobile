@@ -69,7 +69,7 @@ void main() {
       ),
     );
     run(time, viewer.loadAccountSettings());
-    expect(viewer.age, isNotNull);
+    viewer.startAgeVerification();
     run(time, viewer.settle());
     return viewer;
   }
@@ -115,7 +115,7 @@ void main() {
         run(time, viewer.settle());
         expect(keycast.checks, 1);
 
-        expect(viewer.age, isNotNull);
+        viewer.startAgeVerification();
         time.elapse(const Duration(seconds: 11));
 
         expect(keycast.checks, 2);
@@ -137,7 +137,7 @@ void main() {
           ),
         );
         run(time, viewer.loadAccountSettings());
-        expect(viewer.age, isNotNull);
+        viewer.startAgeVerification();
         run(time, viewer.settle());
 
         time.elapse(const Duration(seconds: 12));
@@ -148,14 +148,21 @@ void main() {
 
     test('is asked for once, even if the retry is rebuilt', () {
       fakeAsync((time) {
-        final viewer = open(time, _Keycast([_unavailable]));
+        final keycast = _Keycast([_unavailable]);
+        final viewer = open(time, keycast);
+        expect(keycast.checks, 1);
 
         viewer.container.invalidate(protectedMinorStatusRetryProvider);
         viewer.container.read(protectedMinorStatusRetryProvider);
         setForeground(viewer, foreground: false);
         setForeground(viewer, foreground: true);
 
-        expect(time.pendingTimers, hasLength(1));
+        // A second copy would fire alongside the first and move the schedule
+        // on twice, so the next check would come later than a minute.
+        time.elapse(const Duration(seconds: 11));
+        expect(keycast.checks, 2);
+        time.elapse(const Duration(minutes: 1));
+        expect(keycast.checks, 3);
       });
     });
 
@@ -346,7 +353,7 @@ void main() {
           ),
         );
         run(time, viewer.loadAccountSettings());
-        expect(viewer.age, isNotNull);
+        viewer.startAgeVerification();
         run(time, viewer.settle());
         final retry = viewer.container.read(protectedMinorStatusRetryProvider);
 
@@ -373,7 +380,7 @@ void main() {
           ),
         );
         run(time, viewer.loadAccountSettings());
-        expect(viewer.age, isNotNull);
+        viewer.startAgeVerification();
         run(time, viewer.settle());
         run(time, viewer.switchTo(_otherPubkey));
         expect(checks, 2);
