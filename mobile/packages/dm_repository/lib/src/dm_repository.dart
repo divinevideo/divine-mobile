@@ -14664,7 +14664,7 @@ class DmRepository {
   int _readRetryAttempt = 0;
 
   /// Set when a retry would fail the same way: the signer needs the user, or
-  /// a relay refused the marker for good. Only an explicit flush (a read,
+  /// every relay refused the marker for good. Only an explicit flush (a read,
   /// start-up, a reconnect) clears it; the timer does not.
   bool _readTimerRetryPaused = false;
 

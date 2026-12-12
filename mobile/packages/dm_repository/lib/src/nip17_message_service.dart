@@ -105,7 +105,8 @@ typedef _OwnCopyAttempt = ({
   Event? unconfirmed,
 });
 
-/// Separates transport retry from signer work that may prompt for approval.
+/// Separates a marker the timer may retry from one that waits for an
+/// explicit trigger: a signer prompt, or a refusal no retry gets past.
 enum SelfApplicationMarkerResult {
   /// At least one relay accepted the signed wrap.
   published,
