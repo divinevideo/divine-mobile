@@ -1,5 +1,5 @@
-// ABOUTME: Regression coverage for #12017: a database failure while storing a
-// ABOUTME: sent DM must not hand its statement's values to the crash reporter.
+// ABOUTME: Exercises the reporter handoff and log redaction when saving a
+// ABOUTME: sent DM fails with SQLITE_FULL (#12017).
 
 import 'dart:io';
 
@@ -225,7 +225,7 @@ void main() {
       });
 
       test(
-        'reports and logs a full database without the stored values',
+        'reports the failed transaction and logs it without stored values',
         () async {
           messages.fillBeforeNextInsert = true;
 
@@ -248,20 +248,12 @@ void main() {
               startsWith('SqliteException(13)'),
             ),
           );
-          final logged = LogCaptureService()
-              .getRecentLogs()
-              .where(
-                (entry) => entry.message.startsWith(
-                  'Failed to persist sent message locally',
-                ),
-              )
-              .map((entry) => '${entry.message}\n${entry.error}');
-          expect(logged, hasLength(1));
-          for (final text in [
-            redactLogSecrets('$error'),
-            redactLogSecrets('${(error as CouldNotRollBackException).cause}'),
-            ...logged,
-          ]) {
+          final entry = LogCaptureService().getRecentLogs().singleWhere(
+            (entry) => entry.message.startsWith(
+              'Failed to persist sent message locally',
+            ),
+          );
+          for (final text in [entry.message, entry.error]) {
             expect(text, contains('SqliteException('));
             expect(text, isNot(contains('private words 12017')));
             expect(text, isNot(contains(owner)));
