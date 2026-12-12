@@ -651,6 +651,36 @@ void main() {
       expect(result.seenVideosHidden, isTrue);
     });
 
+    test('getHomeFeedVideos keeps seen relay videos when asked to', () async {
+      when(() => mockFunnelcake.isAvailable).thenReturn(false);
+      when(() => mockNostr.queryEventsDetailed(any())).thenAnswer(
+        (_) async => (
+          events: [
+            _event('relay-seen', createdAt: 1704067300),
+            _event('relay-unseen'),
+          ],
+          noRelays: false,
+          timedOut: false,
+        ),
+      );
+
+      final repo = VideosRepository(
+        nostrClient: mockNostr,
+        funnelcakeApiClient: mockFunnelcake,
+        seenVideoLookup: SeenVideoLookup(
+          wasSeenRecently: (id, {within = const Duration(hours: 24)}) =>
+              id == 'relay-seen',
+        ),
+      );
+
+      final result = await repo.getHomeFeedVideos(
+        authors: ['author'],
+        hideSeen: false,
+      );
+      expect(result.videos.map((v) => v.id), contains('relay-seen'));
+      expect(result.seenVideosHidden, isFalse);
+    });
+
     test(
       'getHomeFeedVideos reads past a relay page the viewer has all seen',
       () async {
