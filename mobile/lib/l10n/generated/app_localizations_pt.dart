@@ -10266,6 +10266,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Ordenação de pixels';
 
   @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
   String get videoEditorEffectFisheye => 'Olho de peixe';
 
   @override

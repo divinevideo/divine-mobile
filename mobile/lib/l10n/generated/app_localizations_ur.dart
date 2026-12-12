@@ -10162,6 +10162,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'پکسل ترتیب';
 
   @override
+  String get videoEditorEffectDeepFried => 'ڈیپ فرائیڈ';
+
+  @override
   String get videoEditorEffectFisheye => 'فش آئی';
 
   @override

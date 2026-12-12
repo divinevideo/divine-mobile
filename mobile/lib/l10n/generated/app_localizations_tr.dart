@@ -10081,6 +10081,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Piksel Sıralama';
 
   @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
   String get videoEditorEffectFisheye => 'Balık Gözü';
 
   @override

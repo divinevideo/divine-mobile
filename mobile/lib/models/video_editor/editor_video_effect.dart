@@ -49,6 +49,10 @@ const datamoshVideoEffectId = 'divine.datamosh';
 /// the native `PixelSortVideoEffect` on Android, iOS and macOS.
 const pixelSortVideoEffectId = 'divine.pixelSort';
 
+/// The id Divine's deep fried look is registered under with pro_video_editor,
+/// by the native `DeepFriedVideoEffect` on Android, iOS and macOS.
+const deepFriedVideoEffectId = 'divine.deepFried';
+
 /// The id Divine's fisheye is registered under with pro_video_editor, by the
 /// native `FisheyeVideoEffect` on Android, iOS and macOS.
 const fisheyeVideoEffectId = 'divine.fisheye';
@@ -640,6 +644,12 @@ class EditorEffectType {
   /// along its columns or rows, into long streaks from dark to bright.
   static const pixelSort = EditorEffectType.custom(pixelSortVideoEffectId);
 
+  /// Deep fried: the picture as a meme saved as a low-quality JPEG over and
+  /// over, with blown-out colours, a warm red-orange cast, bright halos on its
+  /// edges, posterized tones, blocky 8 × 8 compression and grain. It holds
+  /// still: nothing in it flickers.
+  static const deepFried = EditorEffectType.custom(deepFriedVideoEffectId);
+
   /// The fisheye: the middle of the picture bulges out, as through a
   /// wide-angle lens.
   static const fisheye = EditorEffectType.custom(fisheyeVideoEffectId);
@@ -1084,6 +1094,7 @@ class EditorEffectType {
     tapeRewind,
     datamosh,
     pixelSort,
+    deepFried,
     fisheye,
     pinch,
     drops,
@@ -1323,7 +1334,8 @@ class EditorEffectType {
       cloneTrailVideoEffectId ||
       tapeRewindVideoEffectId => EditorEffectCategory.time,
       datamoshVideoEffectId ||
-      pixelSortVideoEffectId => EditorEffectCategory.glitch,
+      pixelSortVideoEffectId ||
+      deepFriedVideoEffectId => EditorEffectCategory.glitch,
       snowVideoEffectId ||
       rainVideoEffectId ||
       leavesVideoEffectId ||

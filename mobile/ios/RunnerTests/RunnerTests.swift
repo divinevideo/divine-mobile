@@ -4475,6 +4475,25 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testDeepFriedDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, settings: [String: Any])] = [
+      (1.0, [:]), (0.7, [:]), (0.9, ["color": 0xFF20_80FF, "size": 2.5, "grain": 3]),
+      (1.0, ["size": 0.5, "grain": 0]),
+    ]
+    for (intensity, settings) in cases {
+      let effect = DeepFriedVideoEffect(params: settings.merging(["intensity": intensity]) { $1 })
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.deepFried(px, py, intensity: intensity, settings: settings)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // A coefficient right on a quantization step, or a channel right on a
+      // posterized level, can round either way on the GPU and here, and one
+      // coefficient moves its whole block; a change to the blocks, the
+      // tables, the cast or the posterizing moves far more.
+      XCTAssertLessThan(difference.share, 0.005, "intensity \(intensity), \(settings)")
+    }
+  }
+
   func testLeavesTheFrameAloneAtNoIntensity() {
     let effects: [ShaderVideoEffect] = [
       LightLeakVideoEffect(params: ["intensity": 0]),
@@ -4538,6 +4557,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       CrossStitchVideoEffect(params: ["intensity": 0]),
       PaperCutVideoEffect(params: ["intensity": 0]),
       PixelSortVideoEffect(params: ["intensity": 0]),
+      DeepFriedVideoEffect(params: ["intensity": 0]),
     ]
     for effect in effects {
       let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 1_000_000)
@@ -4699,6 +4719,100 @@ final class ShaderVideoEffectTests: XCTestCase {
       sorted = mix(c0, c1, r - r0)
     }
     return mix(own, sorted, intensity)
+  }
+
+  /// 1, cos a, cos 2a and cos 3a, from `c`, cos a, as deep fried's shader
+  /// works them out.
+  private func deepFriedWaves(_ c: Double) -> [Double] {
+    let c2: Double = 2 * c * c - 1
+    let c3: Double = c * (4 * c * c - 3)
+    return [1, c, c2, c3]
+  }
+
+  /// Deep fried's shader: each 8 × 8 block's 16 coarsest brightness
+  /// frequencies and mean colour, quantized and drawn back at the point, then
+  /// the cast, the contrast, the saturation, the grain and the posterizing.
+  private func deepFried(
+    _ px: Double, _ py: Double, intensity: Double, settings: [String: Any]
+  ) -> [Double] {
+    let s = Double(min(width, height))
+    let j: Double = max(1, s / 360 * setting(settings, "size", 1))
+    let b: Double = 8 * j
+    let cellX: Double = (px / b).rounded(.down)
+    let cellY: Double = (py / b).rounded(.down)
+    let ox: Double = cellX * b
+    let oy: Double = cellY * b
+    var k: [[Double]] = []
+    for i in 0..<8 {
+      let a: Double = (Double(i) + 0.5) * 0.39269908
+      k.append(deepFriedWaves(cos(a)))
+    }
+    var m = [[Double]](repeating: [0, 0, 0, 0], count: 4)
+    var cb: Double = 0
+    var cr: Double = 0
+    for y in 0..<8 {
+      var row: [Double] = [0, 0, 0, 0]
+      for x in 0..<8 {
+        let qx: Double = ox + (Double(x) + 0.5) * j
+        let qy: Double = oy + (Double(y) + 0.5) * j
+        let c: [Double] = tap(qx, qy)
+        let luma: Double = c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114
+        for u in 0..<4 { row[u] += luma * k[x][u] }
+        cb += c[0] * -0.168736 + c[1] * -0.331264 + c[2] * 0.5
+        cr += c[0] * 0.5 + c[1] * -0.418688 + c[2] * -0.081312
+      }
+      for v in 0..<4 {
+        for u in 0..<4 { m[v][u] += row[u] * k[y][v] }
+      }
+    }
+    let table: [[Double]] = [
+      [16, 11, 10, 16], [12, 12, 14, 19], [14, 13, 16, 24], [14, 17, 22, 29],
+    ]
+    let ax: Double = (px - ox) / j * 0.39269908
+    let ay: Double = (py - oy) / j * 0.39269908
+    let across: [Double] = deepFriedWaves(cos(ax))
+    let up: [Double] = deepFriedWaves(cos(ay))
+    let dc: Double = hash1(cellX, cellY)
+    var luma: Double = 0
+    for v in 0..<4 {
+      var band: Double = 0
+      for u in 0..<4 {
+        let alphaU: Double = u == 0 ? 0.70710678 : 1
+        let alphaV: Double = v == 0 ? 0.70710678 : 1
+        let scale: Double = alphaU * alphaV * 0.25
+        let boost: Double = 1 + 0.8 * Double(u + v)
+        let quant: Double = table[v][u] * (6.0 / 255.0)
+        let dither: Double = u == 0 && v == 0 ? dc : 0.5
+        let n: Double = (m[v][u] * scale * boost / quant + dither).rounded(.down)
+        band += n * quant * scale * across[u]
+      }
+      luma += up[v] * band
+    }
+    let quant: Double = 17.0 * 6.0 / 255.0 / 8.0
+    let cbDither: Double = hash1(cellX + 37, cellY + 11)
+    let crDither: Double = hash1(cellX + 71, cellY + 53)
+    let cbq: Double = (cb / 64 / quant + cbDither).rounded(.down) * quant
+    let crq: Double = (cr / 64 / quant + crDither).rounded(.down) * quant
+    let red: Double = luma + 1.402 * crq
+    let green: Double = luma - 0.344136 * cbq - 0.714136 * crq
+    let blue: Double = luma + 1.772 * cbq
+    let cast: [Double] = settingColor(settings, "color", 0xFFFF_5914)
+    var c: [Double] = [red, green, blue]
+    for i in 0..<3 {
+      let pushed: Double = c[i] * (0.7 + 0.6 * cast[i])
+      c[i] = (pushed - 0.5) * 1.55 + 0.56
+    }
+    let l: Double = c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114
+    let gx: Double = (px / j).rounded(.down) + 0.5
+    let gy: Double = (py / j).rounded(.down) + 0.5
+    let grain: Double = (hash1(gx, gy) - 0.5) * 0.2 * setting(settings, "grain", 1)
+    var fried = [Double](repeating: 0, count: 3)
+    for i in 0..<3 {
+      let saturated: Double = l + (c[i] - l) * 2
+      let level: Double = ((saturated + grain) * 6 + 0.5).rounded(.down)
+      fried[i] = min(max(level / 6, 0), 1)
+    }
+    return mix(tap(px, py), fried, intensity)
   }
 
   private func sign(_ x: Double) -> Double { x > 0 ? 1 : (x < 0 ? -1 : 0) }

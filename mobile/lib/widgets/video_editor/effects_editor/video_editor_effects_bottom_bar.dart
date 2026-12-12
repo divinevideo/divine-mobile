@@ -853,6 +853,17 @@ ShaderTile? shaderTileOf(
       1.0,
     ],
   ),
+  deepFriedVideoEffectId => (
+    asset: 'shaders/deep_fried.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.color,
+        EffectSettingKeys.size,
+        EffectSettingKeys.grain,
+      ]),
+    ],
+  ),
   fisheyeVideoEffectId => (
     asset: 'shaders/fisheye.frag',
     values: [0.8, ..._settingDefaults(type, _centerAndSize)],
@@ -1788,6 +1799,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     tapeRewindVideoEffectId => context.l10n.videoEditorEffectTapeRewind,
     datamoshVideoEffectId => context.l10n.videoEditorEffectDatamosh,
     pixelSortVideoEffectId => context.l10n.videoEditorEffectPixelSort,
+    deepFriedVideoEffectId => context.l10n.videoEditorEffectDeepFried,
     fisheyeVideoEffectId => context.l10n.videoEditorEffectFisheye,
     pinchVideoEffectId => context.l10n.videoEditorEffectPinch,
     dropsVideoEffectId => context.l10n.videoEditorEffectDrops,

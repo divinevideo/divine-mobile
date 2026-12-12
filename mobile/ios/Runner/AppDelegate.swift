@@ -26,6 +26,7 @@ extension FlutterError: @retroactive Error {}
     EchoVideoEffect.register()
     TimeVideoEffects.register()
     PixelSortVideoEffect.register()
+    DeepFriedVideoEffect.register()
     FisheyeVideoEffect.register()
     DropsVideoEffect.register()
     LightLeakVideoEffect.register()

@@ -29,6 +29,7 @@ import co.openvine.app.videoeffects.CctvVideoEffect
 import co.openvine.app.videoeffects.ColorSplashVideoEffect
 import co.openvine.app.videoeffects.ComicVideoEffect
 import co.openvine.app.videoeffects.CrossStitchVideoEffect
+import co.openvine.app.videoeffects.DeepFriedVideoEffect
 import co.openvine.app.videoeffects.DiscoVideoEffect
 import co.openvine.app.videoeffects.DropsVideoEffect
 import co.openvine.app.videoeffects.EchoVideoEffect
@@ -198,6 +199,7 @@ class MainActivity : FlutterFragmentActivity() {
         EchoVideoEffect.register()
         TimeVideoEffects.register()
         PixelSortVideoEffect.register()
+        DeepFriedVideoEffect.register()
         FisheyeVideoEffect.register()
         DropsVideoEffect.register()
         LightLeakVideoEffect.register()

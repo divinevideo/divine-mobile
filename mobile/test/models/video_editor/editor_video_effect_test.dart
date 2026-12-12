@@ -1757,7 +1757,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(117));
+      expect(custom, hasLength(118));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1955,8 +1955,8 @@ void main() {
       );
     });
 
-    test('lists the datamosh and the pixel sort under glitch, after the '
-        'built-in glitches', () {
+    test('lists the datamosh, the pixel sort and deep fried under glitch, '
+        'after the built-in glitches', () {
       expect(EditorEffectCategory.glitch.types, [
         const EditorEffectType.builtIn(VideoEffectType.glitch),
         const EditorEffectType.builtIn(VideoEffectType.rgbSplit),
@@ -1965,6 +1965,7 @@ void main() {
         const EditorEffectType.builtIn(VideoEffectType.blockGlitch),
         EditorEffectType.datamosh,
         EditorEffectType.pixelSort,
+        EditorEffectType.deepFried,
       ]);
     });
 
