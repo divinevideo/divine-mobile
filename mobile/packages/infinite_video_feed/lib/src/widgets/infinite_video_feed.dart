@@ -1835,13 +1835,17 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     try {
       final selector = widget.bunnyPlaybackSelector;
-      if (selector != null &&
+      final canSelect =
+          selector != null &&
           !_hasViewerHeaders(index) &&
-          _canSelectBunny(video)) {
+          _canSelectBunny(video);
+      final preselectedCachedFile = canSelect && !skipCache
+          ? widget.cache.getCachedFileSync(video.id)
+          : null;
+      if (canSelect) {
         final paths = await selector(
           video,
-          opensCachedBytes:
-              !skipCache && widget.cache.getCachedFileSync(video.id) != null,
+          opensCachedBytes: preselectedCachedFile != null,
         );
         if (!guardInitOwnership('Bunny selection')) return false;
         _selectedBunnyPaths[index] = paths;
@@ -1853,6 +1857,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
               _hasViewerHeaders(index) ||
               _bypassesDiskCache(playbackSources)
           ? null
+          : canSelect
+          ? preselectedCachedFile
           : widget.cache.getCachedFileSync(video.id);
       final fromCache = cachedFile != null;
       _log(

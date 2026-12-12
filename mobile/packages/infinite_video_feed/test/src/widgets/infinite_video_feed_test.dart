@@ -972,12 +972,59 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(opened, {'cached': true, 'uncached': false});
+        verify(() => cache.getCachedFileSync('cached')).called(1);
+        verify(() => cache.getCachedFileSync('uncached')).called(1);
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
         await harness.dispose();
       }
     });
+
+    testWidgets(
+      'a file cached while selection is in flight is not opened when '
+      'opensCachedBytes was false',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final harness = _NativePlayerHarness(tester);
+        await harness.install();
+        final selection = Completer<Set<String>>();
+        bool? seenOpensCachedBytes;
+        try {
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                videos: [_makeVideo('late-cache', videoUrl: raw)],
+                cache: cache,
+                bunnyPlaybackSelector: (_, {opensCachedBytes = false}) {
+                  seenOpensCachedBytes = opensCachedBytes;
+                  return selection.future;
+                },
+                keepNextAlive: false,
+                prefetchCount: 0,
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(seenOpensCachedBytes, isFalse);
+
+          // Disk cache becomes populated before selection resolves.
+          when(
+            () => cache.getCachedFileSync('late-cache'),
+          ).thenReturn(File('/cache/late.mp4'));
+          selection.complete(const {});
+          await tester.pump();
+          await tester.pump();
+
+          expect(harness.clipsHandedToPlayer.map((clip) => clip['uri']), [raw]);
+          verify(() => cache.getCachedFileSync('late-cache')).called(1);
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await harness.dispose();
+        }
+      },
+    );
 
     testWidgets('server policy denial blocks cached playback', (tester) async {
       DivineVideoPlayerController.resetIdCounterForTesting();

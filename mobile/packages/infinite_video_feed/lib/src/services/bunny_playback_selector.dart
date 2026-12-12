@@ -37,7 +37,7 @@ class BunnyPlaybackSelector {
   final DateTime Function() _now;
   final Duration _timeout;
   final _cache = <String, ({DateTime expires, Set<String> paths})>{};
-  final _pending = <String, Future<Set<String>>>{};
+  final _pending = <String, Future<Set<String>?>>{};
 
   // Each new video waits for its lookup, so an outage would otherwise cost the
   // full timeout per swipe. divine-web uses the same limits.
@@ -62,7 +62,7 @@ class BunnyPlaybackSelector {
     final cached = _cache[parent];
     if (cached != null && _now().isBefore(cached.expires)) return cached.paths;
     final pending = _pending[parent];
-    if (pending != null) return pending;
+    if (pending != null) return (await pending) ?? const {};
     if (!opensCachedBytes) {
       final pausedUntil = _pausedUntil;
       if (pausedUntil != null && _now().isBefore(pausedUntil)) return const {};
@@ -72,12 +72,14 @@ class BunnyPlaybackSelector {
     _pending[parent] = request;
     try {
       final paths = await request;
-      if (_cache.length >= 256) _cache.remove(_cache.keys.first);
-      _cache[parent] = (
-        expires: _now().add(const Duration(seconds: 30)),
-        paths: paths,
-      );
-      return paths;
+      if (paths != null) {
+        if (_cache.length >= 256) _cache.remove(_cache.keys.first);
+        _cache[parent] = (
+          expires: _now().add(const Duration(seconds: 30)),
+          paths: paths,
+        );
+      }
+      return paths ?? const {};
     } finally {
       unawaited(_pending.remove(parent));
     }
@@ -95,7 +97,7 @@ class BunnyPlaybackSelector {
     }
   }
 
-  Future<Set<String>> _fetch(String parent) async {
+  Future<Set<String>?> _fetch(String parent) async {
     final abort = Completer<void>();
     Future<Set<String>?> fetch() async {
       final request = http.AbortableRequest(
@@ -146,13 +148,13 @@ class BunnyPlaybackSelector {
         _recordAnswer();
         return result;
       }
-      return const {};
+      return null;
     } on BunnyPlaybackDenied {
       _recordAnswer();
       rethrow;
     } on Object {
       _recordFailure();
-      return const {};
+      return null;
     } finally {
       abort.complete();
     }

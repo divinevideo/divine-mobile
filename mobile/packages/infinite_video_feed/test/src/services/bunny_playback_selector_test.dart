@@ -383,5 +383,34 @@ void main() {
       held.complete(http.Response('', 503));
       await Future.wait(pending);
     });
+
+    test(
+      'failed lookups are not cached so a cached copy is re-checked on revisit',
+      () async {
+        String url(int i) =>
+            'https://media.divine.video/${i.toRadixString(16).padLeft(64, '0')}';
+        var calls = 0;
+        final selector = BunnyPlaybackSelector(
+          client: MockClient((_) async {
+            calls++;
+            return calls <= 3 ? http.Response('', 503) : http.Response('', 404);
+          }),
+        );
+
+        // Trip the pause on url(0..2); url(0) must not be cached as empty.
+        for (var i = 0; i < 3; i++) {
+          expect(await selector.select(video(url(i))), isEmpty);
+        }
+        expect(calls, 3);
+
+        // Revisiting url(0) with cached disk bytes still hits the server and
+        // enforces the refusal.
+        await expectLater(
+          selector.select(video(url(0)), opensCachedBytes: true),
+          throwsA(isA<BunnyPlaybackDenied>()),
+        );
+        expect(calls, 4);
+      },
+    );
   });
 }
