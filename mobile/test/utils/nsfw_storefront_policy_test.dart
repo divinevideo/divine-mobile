@@ -1,4 +1,5 @@
 import 'package:account_state_repository/account_state_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -216,5 +217,18 @@ void main() {
       expect(hasNsfwHashtag(const ['adult']), isTrue);
       expect(hasNsfwHashtag(const ['comedy', 'music']), isFalse);
     });
+  });
+
+  group('usesWebOnlyNsfwControls', () {
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    for (final platform in TargetPlatform.values) {
+      final webOnly =
+          platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
+      test('is $webOnly on ${platform.name}', () {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(usesWebOnlyNsfwControls, webOnly);
+      });
+    }
   });
 }
