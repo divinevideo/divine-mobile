@@ -234,7 +234,8 @@ void main() {
       });
 
       test('does not report labels no relay accepted as published', () async {
-        relayAnswers(rejectedBy: const {relay: 'blocked: injected'});
+        const privateRelay = '$relay/route?tenant=fixture-route';
+        relayAnswers(rejectedBy: const {privateRelay: 'blocked: injected'});
 
         await service.setAccountLabels({ContentLabel.nudity});
 
@@ -249,7 +250,11 @@ void main() {
         expect(warnings, hasLength(1));
         expect(
           warnings.single.message,
-          allOf(contains(relay), contains('blocked'), contains(event.id)),
+          allOf(
+            contains('blocked'),
+            contains(event.id),
+            isNot(contains('fixture-route')),
+          ),
         );
       });
 

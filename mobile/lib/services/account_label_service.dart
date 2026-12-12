@@ -207,7 +207,10 @@ class AccountLabelService {
       } else {
         Log.warning(
           'Account labels not accepted by any relay '
-          '(event=${event.id}, ${outcome.summary})',
+          '(event=${event.id}, '
+          'unanswered=${outcome.noResponseFrom.length}, '
+          'unreachable=${outcome.unreachableTargets.length}, '
+          'refusals=${outcome.rejectionCategories.values.toList()})',
           name: 'AccountLabelService',
           category: LogCategory.system,
         );

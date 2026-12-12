@@ -2011,12 +2011,13 @@ void main() {
 
         test(
           'logs that a marker refused everywhere waits for the next read, '
-          'start-up or reconnect, naming each refusal',
+          'start-up or reconnect, naming the refusal categories only',
           () async {
+            const privateRelay = '$otherRelay/route?tenant=fixture-route';
             relayAnswers(
               rejectedBy: const {
                 relay: 'blocked: injected',
-                otherRelay: 'invalid: injected',
+                privateRelay: 'invalid: injected',
               },
             );
 
@@ -2028,8 +2029,9 @@ void main() {
               warnings.single,
               allOf(
                 contains('waiting for the next read, start-up or reconnect'),
-                contains('$relay: blocked'),
-                contains('$otherRelay: invalid'),
+                contains('blocked'),
+                contains('invalid'),
+                isNot(contains('fixture-route')),
               ),
             );
           },
@@ -2043,6 +2045,34 @@ void main() {
           final warnings = markerWarnings();
           expect(warnings, hasLength(1));
           expect(warnings.single, contains('retrying'));
+        });
+
+        test('does not log a retry when the caller cancels the send', () async {
+          var current = true;
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).thenAnswer((inv) async {
+            current = false;
+            return PublishOutcome(
+              eventId: (inv.positionalArguments[0] as Event).id,
+              acceptedBy: const [],
+              rejectedBy: const {},
+              noResponseFrom: const [],
+              unreachableTargets: const [relay],
+            );
+          });
+
+          expect(
+            await publish(canPublish: () => current),
+            SelfApplicationMarkerResult.retryableFailure,
+          );
+          expect(current, isFalse);
+          expect(markerWarnings(), isEmpty);
         });
 
         test(

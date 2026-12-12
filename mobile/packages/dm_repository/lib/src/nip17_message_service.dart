@@ -1883,6 +1883,9 @@ class NIP17MessageService {
         canPublish: canPublish,
       );
       if (outcome.acceptedByAny) return SelfApplicationMarkerResult.published;
+      if (canPublish?.call() == false) {
+        return SelfApplicationMarkerResult.retryableFailure;
+      }
       // Refused only when no relay can take it on a retry: one that did not
       // answer, could not be reached or refused for now still might.
       final refusedForGood =
@@ -1899,8 +1902,10 @@ class NIP17MessageService {
           : 'retrying';
       Log.warning(
         'DM read marker not accepted by any relay; $next '
-        '(event=${selfWrapEvent.id}, ${outcome.summary}, '
-        'refusals=${outcome.rejectionCategories})',
+        '(event=${selfWrapEvent.id}, '
+        'unanswered=${outcome.noResponseFrom.length}, '
+        'unreachable=${outcome.unreachableTargets.length}, '
+        'refusals=${outcome.rejectionCategories.values.toList()})',
         category: LogCategory.system,
       );
       return refusedForGood
