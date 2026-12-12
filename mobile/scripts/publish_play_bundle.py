@@ -21,8 +21,9 @@ PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"
 
 
 def publish_bundle(env=os.environ, *, ledger=None, play=None):
+    scheduled = env.get("RELEASE_TRAIN_SCHEDULED") == "true"
     skip_play_upload = env.get(PLAY_UPLOAD_SKIP_ENV) == "true"
-    if skip_play_upload and env.get("RELEASE_TRAIN_SCHEDULED") != "true":
+    if skip_play_upload and not scheduled:
         raise ProviderError("SKIP_PLAY_UPLOAD requires a scheduled release train build")
     identity = dict(
         line.split("=", 1)
@@ -91,7 +92,9 @@ def publish_bundle(env=os.environ, *, ledger=None, play=None):
         return
     play = play or Play(play_token(env["GCLOUD_SERVICE_ACCOUNT_CREDENTIALS"]))
     try:
-        play.upload(path, number, digest, notes=notes)
+        # A manual build has an operator who can submit the pending edit.
+        # The train must keep recording this error as a Play upload failure.
+        play.upload(path, number, digest, notes=notes, allow_console_review=not scheduled)
         result = "uploaded"
     except DeferredReview:
         result = "deferred"
