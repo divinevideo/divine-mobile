@@ -353,7 +353,7 @@ class CrashReportingService implements DeduplicatingCrashReporter {
     for (final entry in customKeys.entries) {
       unawaited(setCustomKey(entry.key, entry.value));
     }
-    final safeException = _withoutSecrets(exception);
+    final safeException = exception == null ? null : _withoutSecrets(exception);
     final safeReason = reason == null ? null : redactLogSecrets(reason);
     return _dispatch(
       (crashlytics) =>
@@ -445,32 +445,39 @@ class CrashReportingService implements DeduplicatingCrashReporter {
   }
 }
 
-/// [error], or a stand-in with the same text minus everything the log sink
-/// removes (Nostr private keys, DM push tickets, the values a database
-/// statement bound) when its text quotes one.
+/// [error], or a stand-in with the same diagnostics and the log sink's
+/// redactions applied.
 ///
 /// Crashlytics reports an error by its `toString`, and a database error quotes
 /// every value its statement bound, so a failed DM write would otherwise send
 /// the message text and its pubkeys to a third party (#12017).
-Object? _withoutSecrets(Object? error) {
-  if (error == null) return null;
+Object _withoutSecrets(Object error) {
+  // Redact each part separately so a rollback statement's parameters do not
+  // truncate the cause or the stack where the original failure occurred.
+  if (error case CouldNotRollBackException(
+    :final cause,
+    :final originalStackTrace,
+    :final exception,
+  )) {
+    final safeCause = _withoutSecrets(cause);
+    final safeException = _withoutSecrets(exception);
+    final stackText = originalStackTrace.toString();
+    final safeStackText = redactLogSecrets(stackText);
+    if (identical(safeCause, cause) &&
+        identical(safeException, exception) &&
+        safeStackText == stackText) {
+      return error;
+    }
+    return CouldNotRollBackException(
+      safeCause,
+      StackTrace.fromString(safeStackText),
+      safeException,
+    );
+  }
   final text = error.toString();
-  final redacted = _redactedText(error);
+  final redacted = redactLogSecrets(text);
   return redacted == text ? error : _RedactedReportError(redacted);
 }
-
-/// [error]'s text as [redactLogSecrets] leaves it, keeping a rollback's cause.
-///
-/// The redaction cuts the text at its first statement's values, and a failed
-/// rollback prints its own statement before the error that caused it. SQLite
-/// rolls a transaction back by itself on a full disk, so that cause is the one
-/// a report needs: redact the two apart.
-String _redactedText(Object error) => switch (error) {
-  CouldNotRollBackException(:final exception, :final cause) =>
-    'CouldNotRollBackException: ${_redactedText(exception)}\n'
-        'Rolled back because of ${_redactedText(cause)}',
-  _ => redactLogSecrets(error.toString()),
-};
 
 /// An error whose text had a secret removed before it was reported.
 class _RedactedReportError implements Exception {

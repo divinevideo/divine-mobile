@@ -214,7 +214,7 @@ void main() {
       );
 
       test(
-        'forwards a database error without its statement values',
+        'preserves the database cause and stack while redacting its values',
         () async {
           // SQLite rolls a transaction back on SQLITE_FULL by itself, so
           // drift's own ROLLBACK fails and the real cause is nested (#12017).
@@ -237,10 +237,13 @@ void main() {
             causingStatement: 'ROLLBACK TRANSACTION',
             parametersToStatement: const [],
           );
+          final causeStack = StackTrace.fromString(
+            '#0      persistMessage (package:dm_repository/src/send.dart:42:7)',
+          );
           await service.initialize();
 
           await service.recordError(
-            CouldNotRollBackException(cause, StackTrace.current, rollback),
+            CouldNotRollBackException(cause, causeStack, rollback),
             null,
             reason: 'DmRepository.sendMessageOuterTransaction',
           );
@@ -254,10 +257,24 @@ void main() {
           ).captured.single.toString();
           expect(sent, contains('SqliteException(13)'));
           expect(sent, contains('INSERT OR IGNORE INTO "direct_messages"'));
+          expect(sent, contains(causeStack.toString()));
           expect(sent, isNot(contains(privateText)));
           expect(sent, isNot(contains(sender)));
         },
       );
+
+      test('forwards a rollback error without secrets unchanged', () async {
+        final error = CouldNotRollBackException(
+          StateError('transaction failed'),
+          StackTrace.current,
+          StateError('rollback failed'),
+        );
+        await service.initialize();
+
+        await service.recordError(error, null);
+
+        verify(() => crashlytics.recordError(error, null)).called(1);
+      });
 
       test('forwards an error without a secret unchanged', () async {
         final error = StateError('plain failure');
