@@ -34,8 +34,7 @@ class FeedEmptyWidget extends StatelessWidget {
       final isNoFollowedUsers = state.error == VideoFeedError.noFollowedUsers;
       // Following leaves seen videos out, so an empty Following can mean the
       // viewer has seen everything; offer to show those videos again.
-      final isCaughtUp =
-          !isPeopleList && !isNoFollowedUsers && state.isCaughtUp;
+      final isCaughtUp = !isPeopleList && state.isCaughtUp;
       return _FollowingFeedEmptyState(
         // A people list projects onto the Following mode, but it is not the
         // viewer's follows: "people you follow" would be the wrong people.
@@ -124,77 +123,81 @@ class _FollowingFeedEmptyState extends StatelessWidget {
   final String message;
   final bool showFindPeople;
 
-  /// Shows the videos the viewer has already seen; `null` hides the action.
+  /// Shows the videos the viewer has already seen. Non-null also switches to
+  /// the caught-up layout; `null` hides the action.
   final VoidCallback? onShowSeenVideos;
 
   @override
   Widget build(BuildContext context) {
-    // The show-again action leads; the others step back beside it.
+    // The show-again button leads; the buttons below it drop to secondary.
     final secondaryType = onShowSeenVideos == null
         ? DivineButtonType.primary
         : DivineButtonType.secondary;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (onShowSeenVideos == null)
-              const _FeedEmptyTestPatternMark()
-            else
-              // Decorative: the message below says the viewer is caught up.
-              const ExcludeSemantics(
-                child: DivineSticker(
-                  sticker: DivineStickerName.hangLoose,
-                  size: 120,
+        // The buttons span this width, so a wide window keeps them as narrow
+        // as the message.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onShowSeenVideos == null)
+                const _FeedEmptyTestPatternMark()
+              else
+                // Decorative: the message below says the viewer is caught up.
+                const ExcludeSemantics(
+                  child: DivineSticker(
+                    sticker: DivineStickerName.hangLoose,
+                    size: 120,
+                  ),
                 ),
-              ),
-            const SizedBox(height: 28),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: Text(
+              const SizedBox(height: 28),
+              Text(
                 message,
                 style: VineTheme.bodyLargeFont(
                   color: context.vineColors.onSurfaceVariant,
                 ),
                 textAlign: TextAlign.center,
               ),
-            ),
-            const SizedBox(height: 28),
-            if (onShowSeenVideos case final onShowSeenVideos?)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: DivineButton(
-                  label: context.l10n.feedFollowingShowSeen,
-                  leadingIcon: DivineIconName.arrowCounterClockwise,
-                  expanded: true,
-                  onPressed: onShowSeenVideos,
-                ),
-              ),
-            if (showFindPeople)
-              FeatureFlagWidget(
-                flag: FeatureFlag.findPeople,
-                child: Padding(
+              const SizedBox(height: 28),
+              if (onShowSeenVideos case final onShowSeenVideos?)
+                Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: DivineButton(
-                    label: context.l10n.findPeopleTitle,
-                    leadingIcon: DivineIconName.userPlus,
-                    type: secondaryType,
+                    label: context.l10n.feedFollowingShowSeen,
+                    leadingIcon: DivineIconName.arrowCounterClockwise,
                     expanded: true,
-                    onPressed: () =>
-                        const FindPeopleRouteData().push<void>(context),
+                    onPressed: onShowSeenVideos,
                   ),
                 ),
+              if (showFindPeople)
+                FeatureFlagWidget(
+                  flag: FeatureFlag.findPeople,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: DivineButton(
+                      label: context.l10n.findPeopleTitle,
+                      leadingIcon: DivineIconName.userPlus,
+                      type: secondaryType,
+                      expanded: true,
+                      onPressed: () =>
+                          const FindPeopleRouteData().push<void>(context),
+                    ),
+                  ),
+                ),
+              DivineButton(
+                label: context.l10n.feedExploreVideos,
+                trailingIcon: DivineIconName.arrowRight,
+                type: secondaryType,
+                expanded: true,
+                onPressed: () =>
+                    context.go(ExploreScreen.pathForTab('popular')),
               ),
-            DivineButton(
-              label: context.l10n.feedExploreVideos,
-              trailingIcon: DivineIconName.arrowRight,
-              type: secondaryType,
-              expanded: true,
-              onPressed: () => context.go(ExploreScreen.pathForTab('popular')),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -422,9 +422,9 @@ final class VideoFeedBlocState extends Equatable {
   /// from its caught-up state. Selecting another source turns it off.
   final bool includesSeenVideos;
 
-  /// Whether the feed is empty only because the viewer has seen every video
-  /// in it, not because it has none.
-  bool get isCaughtUp => isEmpty && seenVideosHidden;
+  /// Whether the first page is empty only because every video it read had
+  /// been seen, not because nothing was posted or nobody is followed.
+  bool get isCaughtUp => isEmpty && seenVideosHidden && error == null;
 
   /// Whether data has been successfully loaded.
   bool get isLoaded => status == VideoFeedStatus.success;

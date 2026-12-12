@@ -303,6 +303,32 @@ void main() {
       },
     );
 
+    testWidgets('keeps its buttons as narrow as the message in a wide window', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        _buildEmptyFeedSubject(
+          const VideoFeedBlocState(
+            status: VideoFeedStatus.success,
+            mode: FeedMode.following,
+            seenVideosHidden: true,
+          ),
+          bloc: videoFeedBloc,
+        ),
+      );
+
+      final widths = tester
+          .widgetList<DivineButton>(find.byType(DivineButton))
+          .map((button) => tester.getSize(find.byWidget(button)).width);
+      expect(widths, hasLength(2));
+      expect(widths, everyElement(320));
+    });
+
     testWidgets(
       'says nothing new for an empty Following feed that left nothing out',
       (tester) async {
