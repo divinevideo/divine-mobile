@@ -35,6 +35,8 @@ void main() {
       'wss://mint-1.example.com',
       'http://mint-1.example.com',
       'https://mint-1.example.com/a%20b',
+      'https://mint-1.example.com/50%',
+      'https://mint-1.example.com/café',
       'https://mint-1.example.com/?',
       '',
       'https://',

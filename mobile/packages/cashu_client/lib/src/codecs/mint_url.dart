@@ -3,7 +3,7 @@
 
 import 'package:cashu_client/src/exceptions/cashu_exception.dart';
 
-final RegExp _percentEncodingPattern = RegExp('%[0-9a-fA-F]{2}');
+final RegExp _nonCanonicalPathCharacter = RegExp(r'[%\x80-\uffff]');
 final RegExp _schemePattern = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.-]*):\/\/(.*)$');
 final RegExp _strictDigitsPattern = RegExp(r'^[0-9]+$');
 final RegExp _asciiHostLabelPattern = RegExp(r'^[a-z0-9-]+$');
@@ -16,7 +16,7 @@ final RegExp _disallowedUrlCharsPattern = RegExp(r'[\x00-\x20\x7f\\]');
 /// 2. Requires `https://` (allows `http://localhost` and `http://127.0.0.1`
 ///    only when [allowInsecureLocalhost] is `true`).
 /// 3. Rejects query strings (including empty `?`), fragments (including `#`),
-///    credentials (`user:pw@`), and percent-encoded characters in the path.
+///    credentials (`user:pw@`), and percent or non-ASCII characters in paths.
 /// 4. Lowercases scheme and host, applies RFC 3492 Punycode to non-ASCII host
 ///    labels, preserves trailing dots on hosts, drops default `:443` / `:80`
 ///    ports, and preserves non-default ports.
@@ -74,9 +74,9 @@ String normalizeMintUrl(
       'Mint URL must not contain credentials',
     );
   }
-  if (_percentEncodingPattern.hasMatch(rawPath)) {
+  if (_nonCanonicalPathCharacter.hasMatch(rawPath)) {
     throw const InvalidMintUrlException(
-      'Mint URL path must not contain percent-encoded characters',
+      'Mint URL path must be ASCII and contain no percent signs',
     );
   }
 
