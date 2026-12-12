@@ -74,16 +74,44 @@ void main() {
         );
 
         final page = await mixer.decorate(_page([1]));
-        expect(page.videos.map((v) => v.id), [
-          _id(521), // 123M (rawTags)
-          _id(524), // 90M (fallback after sentinel originalLoops)
-          _id(525), // 80M (originalLoops)
-          _id(526), // 0 (preserves curated tie order ahead of rejected values)
-          _id(522), // 0 (rejected malformed 999,,000,000)
-          _id(523), // 0 (rejected leading-zero sentinel 04,294,967,295)
-          _id(527), // 0 (rejected int64 overflow 9,223,372,036,854,775,808)
-          _id(1),
-        ]);
+        expect(
+          page.videos.map((v) => v.id),
+          orderedEquals([
+            _id(521), // 123M (rawTags)
+            _id(524), // 90M (fallback after sentinel originalLoops)
+            _id(525), // 80M (originalLoops)
+            _id(
+              526,
+            ), // 0 (preserves curated tie order ahead of rejected values)
+            _id(522), // 0 (rejected malformed 999,,000,000)
+            _id(523), // 0 (rejected leading-zero sentinel 04,294,967,295)
+            _id(527), // 0 (rejected int64 overflow 9,223,372,036,854,775,808)
+            _id(1),
+          ]),
+        );
+      },
+    );
+
+    test(
+      'ranks by originalLoops over a differing rawTags loops value',
+      () async {
+        final staleTag = _video(
+          531,
+          originalLoops: 50_000_000,
+        ).copyWith(rawTags: const {'loops': '200,000,000'});
+        final higher = _video(532, originalLoops: 100_000_000);
+
+        final mixer = StarterClassicsFeedMixer(
+          isEnabled: () => true,
+          loadStarterClassics: () async => [staleTag, higher],
+          isWatched: (_) => false,
+        );
+
+        final page = await mixer.decorate(_page([1]));
+        expect(
+          page.videos.map((v) => v.id),
+          orderedEquals([_id(532), _id(531), _id(1)]),
+        );
       },
     );
 
@@ -118,6 +146,9 @@ void main() {
           ['d', 'vine-513'],
           ['loops', '123,000,000'],
         ]);
+        expect(formatted.originalLoops, equals(123000000));
+        expect(unformatted.originalLoops, equals(80000000));
+        expect(malformed.originalLoops, isNull);
 
         final mixer = StarterClassicsFeedMixer(
           isEnabled: () => true,
@@ -126,12 +157,10 @@ void main() {
         );
 
         final page = await mixer.decorate(_page([1]));
-        expect(page.videos.map((v) => v.id), [
-          _id(513),
-          _id(512),
-          _id(511),
-          _id(1),
-        ]);
+        expect(
+          page.videos.map((v) => v.id),
+          orderedEquals([_id(513), _id(512), _id(511), _id(1)]),
+        );
       },
     );
 
@@ -158,8 +187,14 @@ void main() {
         response.complete([low, highest, middle]);
         final [firstPage, secondPage] = await Future.wait([first, second]);
 
-        expect(firstPage.videos, [highest, middle, low, _video(1)]);
-        expect(secondPage.videos, [highest, middle, low, _video(2)]);
+        expect(
+          firstPage.videos,
+          orderedEquals([highest, middle, low, _video(1)]),
+        );
+        expect(
+          secondPage.videos,
+          orderedEquals([highest, middle, low, _video(2)]),
+        );
         expect(reads, 1);
       },
     );
@@ -211,8 +246,14 @@ void main() {
         final initial = await mixer.decorate(_page([1]));
         final refreshed = await mixer.decorate(_page([2]));
 
-        expect(initial.videos.take(starters.length), expectedOrder);
-        expect(refreshed.videos.take(starters.length), expectedOrder);
+        expect(
+          initial.videos.take(starters.length),
+          orderedEquals(expectedOrder),
+        );
+        expect(
+          refreshed.videos.take(starters.length),
+          orderedEquals(expectedOrder),
+        );
         expect(refreshed.videos.last, _video(2));
         expect(reads, 1);
       },
