@@ -99,9 +99,13 @@ class BuildConfiguration {
       case FeatureFlag.confirmationSignIn:
         return const bool.fromEnvironment('FF_CONFIRMATION_SIGN_IN');
       case FeatureFlag.seriesPlayer:
-        // Off until watching and finding series are ready, so creating series
-        // never ships without them (#11402).
-        return const bool.fromEnvironment('FF_SERIES_PLAYER');
+        // On: the episode strip and Explore's Series tab let people watch and
+        // find series (#11402). Turn it off only together with videoSeries,
+        // so creating series never ships without watching them.
+        return const bool.fromEnvironment(
+          'FF_SERIES_PLAYER',
+          defaultValue: true,
+        );
       case FeatureFlag.dmPushNotify:
         // Default OFF until the relay's DM notify endpoint is live.
         return const bool.fromEnvironment('FF_DM_PUSH_NOTIFY');
@@ -119,8 +123,11 @@ class BuildConfiguration {
         return consentDeliveryVerified &&
             const bool.fromEnvironment('FF_MINOR_CONSENT_IN_APP_RECORDING');
       case FeatureFlag.videoSeries:
-        // Default OFF until posting into a series is ready to ship (#11402).
-        return const bool.fromEnvironment('FF_VIDEO_SERIES');
+        // On: creators can post a video into a series (#11402).
+        return const bool.fromEnvironment(
+          'FF_VIDEO_SERIES',
+          defaultValue: true,
+        );
     }
   }
 

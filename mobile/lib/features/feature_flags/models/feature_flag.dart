@@ -127,7 +127,7 @@ enum FeatureFlag {
     'Play a series with a strip of its episodes under the video: each '
         "episode's number and how much of it you watched, and a tap to jump "
         "to it. Also adds Explore's Series tab, which lists every creator's "
-        'series. Off until watching and finding series are ready (#11402).',
+        'series (#11402).',
     audience: FeatureFlagAudience.internal,
   ),
   dmPushNotify(
@@ -161,8 +161,7 @@ enum FeatureFlag {
   videoSeries(
     'Video Series',
     'Post a video as the next episode of one of your series, or start a new '
-        'series while posting. Off until posting into a series is ready to '
-        'ship (#11402).',
+        'series while posting (#11402).',
     audience: FeatureFlagAudience.internal,
   );
 

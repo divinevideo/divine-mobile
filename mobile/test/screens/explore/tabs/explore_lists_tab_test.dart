@@ -107,6 +107,7 @@ void _answerDiscovery(
       limit: any(named: 'limit'),
       excludeAuthor: any(named: 'excludeAuthor'),
       maxThumbnails: any(named: 'maxThumbnails'),
+      excludeSeries: any(named: 'excludeSeries'),
     ),
   ).thenAnswer((_) => next());
 }
@@ -676,6 +677,7 @@ void main() {
             limit: any(named: 'limit'),
             excludeAuthor: any(named: 'excludeAuthor'),
             maxThumbnails: any(named: 'maxThumbnails'),
+            excludeSeries: any(named: 'excludeSeries'),
           ),
         ).called(2);
       },
@@ -788,6 +790,7 @@ void main() {
           limit: any(named: 'limit'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
+          excludeSeries: any(named: 'excludeSeries'),
         ),
       ).called(1);
       verify(
@@ -803,6 +806,7 @@ void main() {
           limit: any(named: 'limit'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
+          excludeSeries: any(named: 'excludeSeries'),
         ),
       ).called(1);
       verify(
