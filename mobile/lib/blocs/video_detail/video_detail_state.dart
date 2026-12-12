@@ -14,7 +14,8 @@ enum VerifyAgeOutcome {
   /// the notice offers to try again.
   noAnswer,
 
-  /// The answer changed what the screen shows, so the notice does nothing.
+  /// Nothing for the notice to do: the answer changed what the screen shows,
+  /// a check is already running, or the screen is gone.
   answered,
 }
 
