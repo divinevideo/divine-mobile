@@ -10263,9 +10263,10 @@ final class MetalPreviewEffectTests: XCTestCase {
 }
 
 /// The parts of the Instagram story share that need no Instagram: the
-/// channel's method names and argument keys, the URL and the pasteboard item
-/// its story composer is handed, the pasteboard cleanup after a failed launch,
-/// the video read, the error detail Dart logs, and the queried scheme. Instagram's side of the contract is literal here
+/// channel's method names and argument keys, which files it will share, the
+/// URL and the pasteboard item its story composer is handed, the pasteboard
+/// cleanup after a failed launch, the video read, the error detail Dart logs,
+/// and the queried scheme. Instagram's side of the contract is literal here
 /// on purpose, so a changed scheme, query name or pasteboard type fails a
 /// test, not a share on someone's phone.
 final class InstagramStoryShareChannelTests: XCTestCase {
@@ -10313,6 +10314,52 @@ final class InstagramStoryShareChannelTests: XCTestCase {
 
     XCTAssertEqual(answer.code, "INVALID_ARGUMENT")
     XCTAssertEqual(answer.message, "A video path and an app id are required")
+  }
+
+  /// Reaching the path check proves both argument keys were read.
+  func testShareVideoRefusesAFileOutsideTheCaches() throws {
+    let documents = try XCTUnwrap(
+      FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+    )
+    let answer = try XCTUnwrap(
+      try invoke(
+        "shareVideo",
+        ["path": documents.appendingPathComponent("v.mp4").path, "appId": "1234567890"]
+      ) as? FlutterError
+    )
+
+    XCTAssertEqual(answer.code, "INVALID_ARGUMENT")
+    XCTAssertEqual(answer.message, "The video is not in the app's caches")
+  }
+
+  func testOnlyAFileInTheAppsCachesOrTemporaryFolderIsShareable() throws {
+    let caches = try XCTUnwrap(
+      FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+    )
+    let documents = try XCTUnwrap(
+      FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+    )
+
+    XCTAssertTrue(
+      InstagramStoryShareChannel.isShareableVideoPath(
+        caches.appendingPathComponent("watermarked_1.mp4").path
+      )
+    )
+    XCTAssertTrue(
+      InstagramStoryShareChannel.isShareableVideoPath(
+        FileManager.default.temporaryDirectory.appendingPathComponent("v.mp4").path
+      )
+    )
+    XCTAssertFalse(
+      InstagramStoryShareChannel.isShareableVideoPath(
+        documents.appendingPathComponent("v.mp4").path
+      )
+    )
+    XCTAssertFalse(
+      InstagramStoryShareChannel.isShareableVideoPath(caches.path + "/../Documents/v.mp4")
+    )
+    XCTAssertFalse(InstagramStoryShareChannel.isShareableVideoPath(caches.path))
+    XCTAssertFalse(InstagramStoryShareChannel.isShareableVideoPath(""))
   }
 
   func testShareURLOpensTheStoryComposerAndNamesTheSharingApp() {

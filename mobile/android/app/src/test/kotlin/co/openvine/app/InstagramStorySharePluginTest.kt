@@ -159,6 +159,18 @@ class InstagramStorySharePluginTest {
     }
 
     @Test
+    fun `only a file inside the cache directory is handed to Instagram`() {
+        val cacheDir = temp.newFolder("cache")
+        val other = temp.newFolder("cache2")
+
+        assertTrue(isInsideCacheDir(cacheDir, File(cacheDir, "watermarked_1.mp4")))
+        assertTrue(isInsideCacheDir(cacheDir, File(cacheDir, "nested/v.mp4")))
+        assertFalse(isInsideCacheDir(cacheDir, File(other, "v.mp4")))
+        assertFalse(isInsideCacheDir(cacheDir, File(cacheDir, "../cache2/v.mp4")))
+        assertFalse(isInsideCacheDir(cacheDir, cacheDir))
+    }
+
+    @Test
     fun `the error detail names the exception and what it said`() {
         assertEquals(
             "IOException: The video file is empty",

@@ -1130,6 +1130,22 @@ enum InstagramStoryShareChannel {
     pasteboard.items = []
   }
 
+  /// Whether `path` is inside the app's caches or temporary folder, where the
+  /// watermarked copy is rendered. Symlinks and `..` are resolved first, so no
+  /// other file of the app's can reach the system pasteboard through here.
+  static func isShareableVideoPath(_ path: String) -> Bool {
+    guard !path.isEmpty else { return false }
+    let file = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
+    let roots: [URL?] = [
+      FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+      FileManager.default.temporaryDirectory,
+    ]
+    return roots.compactMap { $0 }.contains { root in
+      let rootPath = root.standardizedFileURL.resolvingSymlinksInPath().path
+      return file.hasPrefix(rootPath.hasSuffix("/") ? rootPath : rootPath + "/")
+    }
+  }
+
   /// The bytes of the video at `path`, for the pasteboard.
   ///
   /// Throws when the file is missing, unreadable or empty.
@@ -1157,6 +1173,9 @@ enum InstagramStoryShareChannel {
   private static func shareVideo(path: String?, appId: String?, result: @escaping FlutterResult) {
     guard let path, let appId, !appId.isEmpty, let url = shareURL(appId: appId) else {
       return result(error("INVALID_ARGUMENT", "A video path and an app id are required"))
+    }
+    guard isShareableVideoPath(path) else {
+      return result(error("INVALID_ARGUMENT", "The video is not in the app's caches"))
     }
     guard isAvailable else {
       return result(error("UNAVAILABLE", "Instagram is not installed"))

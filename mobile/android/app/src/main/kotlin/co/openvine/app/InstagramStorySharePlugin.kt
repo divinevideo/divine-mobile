@@ -117,6 +117,20 @@ internal fun copyToInstagramStoryShareDir(cacheDir: File, source: File): File {
 }
 
 /**
+ * Whether [file] lies inside [cacheDir], where the watermarked copy is
+ * rendered. Both are resolved first, so neither `..` nor a symlink can hand
+ * another of the app's files to Instagram.
+ */
+internal fun isInsideCacheDir(cacheDir: File, file: File): Boolean =
+    try {
+        val root = cacheDir.canonicalFile
+        val target = file.canonicalFile
+        target != root && target.toPath().startsWith(root.toPath())
+    } catch (e: IOException) {
+        false
+    }
+
+/**
  * What went wrong, as the message of the error Dart receives. Dart logs it,
  * and that log is what a bug report carries: logcat is not captured.
  */
@@ -230,6 +244,10 @@ class InstagramStorySharePlugin :
         val executor = copyExecutor
         if (path.isNullOrEmpty() || appId.isNullOrEmpty() || context == null || executor == null) {
             result.error("INVALID_ARGUMENT", "A video path and an app id are required", null)
+            return
+        }
+        if (!isInsideCacheDir(context.cacheDir, File(path))) {
+            result.error("INVALID_ARGUMENT", "The video is not in the app's cache", null)
             return
         }
         if (!isAvailable()) {
