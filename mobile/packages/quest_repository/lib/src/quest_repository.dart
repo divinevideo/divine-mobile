@@ -41,6 +41,7 @@ class QuestRepository {
   QuestProgress? _latest;
   DateTime? _liveAt;
   Future<void> _reports = Future<void>.value();
+  Future<void> _featuring = Future<void>.value();
 
   /// The cache key of this account's progress.
   String get progressCacheKey => '$pubkey:thirty_days_quest_progress';
@@ -109,10 +110,18 @@ class QuestRepository {
 
   /// Saves whether this finisher wants the New Diviners spot.
   ///
-  /// The cached progress is dropped, so the next read shows the choice.
+  /// Choices are sent one at a time, in call order, so an opt-in still in
+  /// flight never lands after a later opt-out. The cached progress is
+  /// dropped, so the next read shows the choice.
   /// Throws the client's [QuestAuthorizationException],
   /// [QuestNetworkException] or [QuestApiError].
-  Future<void> setFeaturingOptIn({required bool optIn}) async {
+  Future<void> setFeaturingOptIn({required bool optIn}) {
+    final choice = _featuring.then((_) => _setFeaturing(optIn));
+    _featuring = choice.then<void>((_) {}, onError: (Object _) {});
+    return choice;
+  }
+
+  Future<void> _setFeaturing(bool optIn) async {
     await _client.setFeaturing(
       pubkey: pubkey,
       choice: QuestFeaturingChoice(optIn: optIn),

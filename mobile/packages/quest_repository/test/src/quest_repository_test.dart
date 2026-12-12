@@ -615,6 +615,55 @@ void main() {
         );
       });
 
+      test('sends a later choice only after the earlier one settles', () async {
+        final optIn = Completer<void>();
+        final sent = <bool>[];
+        when(
+          () => client.setFeaturing(
+            pubkey: any(named: 'pubkey'),
+            choice: any(named: 'choice'),
+          ),
+        ).thenAnswer((invocation) {
+          final choice =
+              invocation.namedArguments[#choice] as QuestFeaturingChoice;
+          sent.add(choice.optIn);
+          return choice.optIn ? optIn.future : Future<void>.value();
+        });
+        final repository = build();
+
+        final first = repository.setFeaturingOptIn(optIn: true);
+        final second = repository.setFeaturingOptIn(optIn: false);
+        await pumpEventQueue();
+
+        expect(sent, equals([true]));
+        optIn.complete();
+        await Future.wait([first, second]);
+        expect(sent, equals([true, false]));
+      });
+
+      test('sends a later choice after an earlier one fails', () async {
+        final sent = <bool>[];
+        when(
+          () => client.setFeaturing(
+            pubkey: any(named: 'pubkey'),
+            choice: any(named: 'choice'),
+          ),
+        ).thenAnswer((invocation) async {
+          final choice =
+              invocation.namedArguments[#choice] as QuestFeaturingChoice;
+          sent.add(choice.optIn);
+          if (choice.optIn) throw const QuestNetworkException('offline');
+        });
+        final repository = build();
+
+        final first = repository.setFeaturingOptIn(optIn: true);
+        final second = repository.setFeaturingOptIn(optIn: false);
+
+        await expectLater(first, throwsA(isA<QuestNetworkException>()));
+        await second;
+        expect(sent, equals([true, false]));
+      });
+
       test('saves the choice even when the cache cannot be cleared', () async {
         await CacheSync.init(dao: _FailingCacheDao());
         stubFetch(progressDocument(today: 11));
