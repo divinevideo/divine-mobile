@@ -9,10 +9,10 @@ class BadgeVideoPager {
   /// Creates a pager for a snapshot of [authors].
   ///
   /// [beforePage] is awaited before each page, so [isVisible] and [isSeen]
-  /// read settled state. A video [isSeen] matches is left out like one
-  /// [isVisible] rejects, and sets [seenVideosHidden]. [maxHiddenPerPage]
-  /// bounds how many videos may be left out while filling one page; reaching
-  /// it with nothing to show ends the pager.
+  /// read settled state. [isSeen] is asked only about videos [isVisible]
+  /// accepts; one it matches is left out and sets [seenVideosHidden].
+  /// [maxHiddenPerPage] bounds how many videos may be left out while filling
+  /// one page; reaching it with nothing to show ends the pager.
   BadgeVideoPager({
     required FunnelcakeApiClient client,
     required List<String> authors,
@@ -53,8 +53,8 @@ class BadgeVideoPager {
 
   /// Whether a page has left out a video the viewer has already seen.
   ///
-  /// An empty first page with this set means the viewer has seen everything
-  /// these authors posted, not that they posted nothing.
+  /// An empty first page with this set means every video the pager read was
+  /// seen or hidden, not that these authors posted nothing.
   bool get seenVideosHidden => _seenVideosHidden;
 
   /// Whether a chunk still has buffered or unread videos.

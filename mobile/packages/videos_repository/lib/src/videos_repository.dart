@@ -563,7 +563,7 @@ class VideosRepository {
     List<VideoEvent> shown(List<VideoEvent> videos) =>
         hideSeen ? _withoutSeenVideos(videos) : videos;
 
-    // 2. If no list refs, return following-only result without seen videos
+    // 2. If no list refs, return the following-only result.
     if (videoRefs.isEmpty) {
       final visible = shown(following.videos);
       final result = HomeFeedResult(
@@ -633,6 +633,7 @@ class VideosRepository {
       authors: authors,
       limit: limit,
       before: before,
+      hideSeen: hideSeen,
     );
   }
 
@@ -715,6 +716,7 @@ class VideosRepository {
   Future<_FollowingFetchResult> _fetchVisibleHomeVideosFromRelays({
     required List<String> authors,
     required int limit,
+    required bool hideSeen,
     int? before,
   }) async {
     // Nostr fallback — skip when authors list is empty (fast-path startup
@@ -725,6 +727,8 @@ class VideosRepository {
     final visible = <VideoEvent>[];
     final seenVideoKeys = <String>{};
     var pageCount = 0;
+    var seenOnlyPages = 0;
+    var seenVideosHidden = false;
     int? nextBefore;
     // One row past the page, so a full read usually still fills it after its
     // oldest second is left for the next read.
@@ -758,9 +762,19 @@ class VideosRepository {
       // Order on the clock this walk pages on, as Funnelcake does.
       final videos = _transformAndFilter(events, sortByCreatedAt: false)
         ..sort((a, b) => b.nostrCreatedAt.compareTo(a.nostrCreatedAt));
+      // Leave seen videos out here, as the Funnelcake walk does, so a read
+      // the viewer has entirely seen moves on to older rows instead of
+      // returning an empty page.
+      final unseenVideos = hideSeen ? _withoutSeenVideos(videos) : videos;
+      if (unseenVideos.length < videos.length) seenVideosHidden = true;
+      if (unseenVideos.isNotEmpty) {
+        seenOnlyPages = 0;
+      } else if (videos.isNotEmpty) {
+        seenOnlyPages++;
+      }
       _appendUniqueVideos(
         visible,
-        await _hydrateVideosWithBulkStats(videos),
+        await _hydrateVideosWithBulkStats(unseenVideos),
         seenVideoKeys: seenVideoKeys,
       );
       if (page == null) {
@@ -775,12 +789,19 @@ class VideosRepository {
       if (pageBefore != null && page.before >= pageBefore) break;
       pageBefore = page.before;
       nextBefore = page.before;
+      if (seenOnlyPages >= maxSeenOnlyFeedPages) {
+        // Same budget as the Funnelcake walk: nothing unseen this far back
+        // ends the feed rather than leaving an empty page that claims more.
+        if (visible.isEmpty) nextBefore = null;
+        break;
+      }
     }
 
     return _FollowingFetchResult(
       videos: visible,
       pageCount: pageCount,
       nextBefore: nextBefore,
+      seenVideosHidden: seenVideosHidden,
     );
   }
 

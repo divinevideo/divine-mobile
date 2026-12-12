@@ -558,7 +558,7 @@ void main() {
         expect(result.videos, isEmpty);
         expect(result.hasMore, isFalse);
         expect(result.paginationCursor, isNull);
-        // Empty because everything was seen, not because nothing was posted.
+        // Empty because every video read was seen, not because none was posted.
         expect(result.seenVideosHidden, isTrue);
         verify(
           () => mockFunnelcake.getHomeFeed(
@@ -650,6 +650,88 @@ void main() {
       expect(result.videos.map((v) => v.id).toList(), ['relay-unseen']);
       expect(result.seenVideosHidden, isTrue);
     });
+
+    test(
+      'getHomeFeedVideos reads past a relay page the viewer has all seen',
+      () async {
+        when(() => mockFunnelcake.isAvailable).thenReturn(false);
+        var reads = 0;
+        when(() => mockNostr.queryEventsDetailed(any())).thenAnswer((_) async {
+          reads++;
+          return (
+            events: reads == 1
+                ? [
+                    _event('seen-1', createdAt: 300),
+                    _event('seen-2', createdAt: 299),
+                    _event('seen-3', createdAt: 298),
+                  ]
+                : [
+                    _event('seen-3', createdAt: 298),
+                    _event('older-unseen', createdAt: 297),
+                  ],
+            noRelays: false,
+            timedOut: false,
+          );
+        });
+
+        final repo = VideosRepository(
+          nostrClient: mockNostr,
+          funnelcakeApiClient: mockFunnelcake,
+          seenVideoLookup: SeenVideoLookup(
+            wasSeenRecently: (id, {within = const Duration(hours: 24)}) =>
+                id.startsWith('seen-'),
+          ),
+        );
+
+        final result = await repo.getHomeFeedVideos(
+          authors: ['author'],
+          limit: 2,
+        );
+        expect(result.videos.map((v) => v.id).toList(), ['older-unseen']);
+        expect(result.seenVideosHidden, isTrue);
+        expect(reads, equals(2));
+      },
+    );
+
+    test(
+      'getHomeFeedVideos ends the relay feed after a long run of seen pages',
+      () async {
+        when(() => mockFunnelcake.isAvailable).thenReturn(false);
+        when(() => mockNostr.queryEventsDetailed(any())).thenAnswer((
+          invocation,
+        ) async {
+          final filters = invocation.positionalArguments.first as List<Filter>;
+          final top = filters.first.until ?? 1000;
+          return (
+            events: [
+              for (var i = 0; i < 3; i++)
+                _event('seen-${top - i}', createdAt: top - i),
+            ],
+            noRelays: false,
+            timedOut: false,
+          );
+        });
+
+        final repo = VideosRepository(
+          nostrClient: mockNostr,
+          funnelcakeApiClient: mockFunnelcake,
+          seenVideoLookup: SeenVideoLookup(
+            wasSeenRecently: (id, {within = const Duration(hours: 24)}) => true,
+          ),
+        );
+
+        final result = await repo.getHomeFeedVideos(
+          authors: ['author'],
+          limit: 2,
+        );
+        expect(result.videos, isEmpty);
+        expect(result.hasMore, isFalse);
+        expect(result.seenVideosHidden, isTrue);
+        verify(
+          () => mockNostr.queryEventsDetailed(any()),
+        ).called(maxSeenOnlyFeedPages);
+      },
+    );
 
     // The New feed is chronological by contract: the label promises recency.
     // Watching a video must not remove it or change its chronological position.

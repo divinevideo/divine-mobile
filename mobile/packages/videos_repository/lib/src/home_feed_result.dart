@@ -70,8 +70,8 @@ class HomeFeedResult extends Equatable {
 
   /// Whether videos the viewer has already seen were left out of [videos].
   ///
-  /// An empty first page with this set means the viewer has seen everything
-  /// the feed has, not that the feed has nothing.
+  /// An empty first page with this set means every video the read reached
+  /// had been seen, not that the feed has nothing.
   final bool seenVideosHidden;
 
   /// Replaces the visible videos while retaining upstream pagination metadata.

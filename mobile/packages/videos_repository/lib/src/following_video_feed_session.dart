@@ -46,8 +46,9 @@ class FollowingVideoFeedSession {
   ///
   /// [ownsRequest] prevents an obsolete first page from replacing the pager.
   /// [isActive] prevents continuation after the consuming feed has closed.
-  /// [includeSeen] keeps videos the viewer has already seen; a continuation
-  /// keeps the value its first page was read with.
+  /// [includeSeen] keeps videos the viewer has already seen. A badge
+  /// continuation keeps the value its pager was created with; a direct one
+  /// uses the value passed, so pass the first page's.
   Future<HomeFeedResult> loadPage({
     required bool Function() ownsRequest,
     required bool Function() isActive,
