@@ -1757,7 +1757,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(117));
+      expect(custom, hasLength(118));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1988,8 +1988,8 @@ void main() {
     });
 
     test('lists the pinch after the fisheye, and the swirl, ripple, fluted '
-        'glass, the tunnels, heat haze and shattered glass under distort, '
-        'after the tilt-shift', () {
+        'glass, frosted glass, the tunnels, heat haze and shattered glass '
+        'under distort, after the tilt-shift', () {
       expect(EditorEffectCategory.distort.types, [
         const EditorEffectType.builtIn(VideoEffectType.mirror),
         const EditorEffectType.builtIn(VideoEffectType.kaleidoscope),
@@ -2002,6 +2002,7 @@ void main() {
         EditorEffectType.swirl,
         EditorEffectType.ripple,
         EditorEffectType.flutedGlass,
+        EditorEffectType.frostedGlass,
         EditorEffectType.tunnel,
         EditorEffectType.spiralTunnel,
         EditorEffectType.heatHaze,

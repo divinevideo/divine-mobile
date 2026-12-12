@@ -10224,6 +10224,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Kaca Rusuk';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Kaca Buram';
+
+  @override
   String get videoEditorEffectTunnel => 'Terowongan';
 
   @override

@@ -10545,6 +10545,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Szkło ryflowane';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Szkło matowe';
+
+  @override
   String get videoEditorEffectTunnel => 'Tunel';
 
   @override

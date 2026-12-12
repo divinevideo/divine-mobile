@@ -10366,6 +10366,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Ribbelglas';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Matglas';
+
+  @override
   String get videoEditorEffectTunnel => 'Tunnel';
 
   @override

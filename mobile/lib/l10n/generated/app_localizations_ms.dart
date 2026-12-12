@@ -10319,6 +10319,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Kaca Beralur';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Kaca Kabur';
+
+  @override
   String get videoEditorEffectTunnel => 'Terowong';
 
   @override

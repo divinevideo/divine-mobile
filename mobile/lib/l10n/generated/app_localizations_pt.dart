@@ -10419,6 +10419,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Vidro canelado';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Vidro fosco';
+
+  @override
   String get videoEditorEffectTunnel => 'Túnel';
 
   @override

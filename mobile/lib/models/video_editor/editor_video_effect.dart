@@ -157,6 +157,10 @@ const rippleVideoEffectId = 'divine.ripple';
 /// the native `FlutedGlassVideoEffect` on Android, iOS and macOS.
 const flutedGlassVideoEffectId = 'divine.flutedGlass';
 
+/// The id Divine's frosted glass is registered under with pro_video_editor,
+/// by the native `FrostedGlassVideoEffect` on Android, iOS and macOS.
+const frostedGlassVideoEffectId = 'divine.frostedGlass';
+
 /// The ids Divine's tunnels are registered under with pro_video_editor, the
 /// plain one and the spiral one, both drawn by the native `TunnelVideoEffect`
 /// on Android, iOS and macOS.
@@ -798,6 +802,13 @@ class EditorEffectType {
   /// a squeezed slice of it.
   static const flutedGlass = EditorEffectType.custom(flutedGlassVideoEffectId);
 
+  /// Frosted glass: the picture is seen through sandblasted glass, its
+  /// detail scattered into a soft, grainy, milky haze. The pane holds still
+  /// while the picture moves behind it.
+  static const frostedGlass = EditorEffectType.custom(
+    frostedGlassVideoEffectId,
+  );
+
   /// Tunnel: the picture holds a smaller copy of itself in its middle, which
   /// holds another, and so on, and the picture zooms into them without end.
   static const tunnel = EditorEffectType.custom(tunnelVideoEffectId);
@@ -1124,6 +1135,7 @@ class EditorEffectType {
     swirl,
     ripple,
     flutedGlass,
+    frostedGlass,
     tunnel,
     spiralTunnel,
     heatHaze,
@@ -1288,6 +1300,7 @@ class EditorEffectType {
       swirlVideoEffectId ||
       rippleVideoEffectId ||
       flutedGlassVideoEffectId ||
+      frostedGlassVideoEffectId ||
       tunnelVideoEffectId ||
       spiralTunnelVideoEffectId ||
       heatHazeVideoEffectId ||

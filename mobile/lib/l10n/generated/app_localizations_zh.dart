@@ -9735,6 +9735,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => '长虹玻璃';
 
   @override
+  String get videoEditorEffectFrostedGlass => '磨砂玻璃';
+
+  @override
   String get videoEditorEffectTunnel => '隧道';
 
   @override
