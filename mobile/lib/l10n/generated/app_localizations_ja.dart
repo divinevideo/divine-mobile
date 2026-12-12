@@ -4055,9 +4055,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'ウォーターマーク付きで保存';
 
   @override
-  String get dmAttachVideo => '動画を添付';
-
-  @override
   String get dmVideoUnavailable => '動画を開けませんでした';
 
   @override
@@ -4076,6 +4073,41 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'ギャラリーの動画';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'ライブラリの下書き';
+
+  @override
+  String get dmDraftPickerTitle => '下書きを送信';
+
+  @override
+  String get dmComposerShowEmoji => '絵文字を表示';
+
+  @override
+  String get dmComposerShowKeyboard => 'キーボードを表示';
+
+  @override
+  String get dmAttachRecordVideo => '動画を撮影';
+
+  @override
+  String get dmComposerAttachmentVideo => '動画';
+
+  @override
+  String get dmComposerAttachmentDraft => '下書き';
+
+  @override
+  String get dmAttachSticker => 'ステッカーを追加';
+
+  @override
+  String get dmSticker => 'ステッカー';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'ステッカー：$name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => '送ったものは相手が使えます';
 
   @override
   String get dmClipBadge => 'クリップ';
@@ -4131,8 +4163,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => '動画を送信できませんでした';
 
   @override
-  String get dmClipSendNotVerified =>
-      'このクリップがDivineのカメラで撮影されたことを確認できなかったため、クリップとして送信できません';
+  String get dmClipNotVerifiedWarning =>
+      'このクリップがDivineのカメラで撮影されたことを確認できなかったため、相手は自分のクリップに追加できません';
+
+  @override
+  String get dmClipSendAnyway => 'このまま送信';
+
+  @override
+  String get dmClipNotVerifiedOutcome => 'クリップを確認できませんでした。チャットを開いて、このまま送信できます';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'クリップはまだ送信されていません';
 
   @override
   String get dmAttachReuseNotice =>

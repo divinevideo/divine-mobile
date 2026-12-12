@@ -185,19 +185,17 @@ class ConversationState extends Equatable {
   /// a request time, so among equal times the later request sits lower: the
   /// batch reads top to bottom in the order it was picked.
   ///
-  /// A sent entry is dropped once its row is in [messages]: from then on the
-  /// row is the bubble. Until the row arrives the entry keeps the slot, so
-  /// the handoff never leaves the video off screen. The row can land while the
-  /// entry is still publishing, since its commit comes before the send
-  /// returns; both then show until the outbox marks the entry sent.
+  /// An entry is dropped once its row is in [messages]: from then on the row
+  /// is the bubble. Until the row arrives the entry keeps the slot, so the
+  /// handoff never leaves the video off screen. The row can land a moment
+  /// before the outbox marks the entry sent; it takes the entry's place then
+  /// too, so the video never shows twice.
   List<OutgoingVideoDm> get displayedVideoSends {
     if (pendingVideoSends.isEmpty) return const [];
     final messageIds = {for (final message in messages) message.id};
     final displayed = [
       for (final entry in pendingVideoSends.reversed)
-        if (entry.phase != OutgoingVideoDmPhase.sent ||
-            !messageIds.contains(entry.rumorEventId))
-          entry,
+        if (!messageIds.contains(entry.rumorEventId)) entry,
     ];
     // Stable, so equal request times keep the reversed request order.
     mergeSort(
@@ -205,6 +203,52 @@ class ConversationState extends Equatable {
       compare: (a, b) => b.requestedAt.compareTo(a.requestedAt),
     );
     return List.unmodifiable(displayed);
+  }
+
+  /// [displayedVideoSends] with their places in the thread, from its newest
+  /// end.
+  ///
+  /// A send on its way sits below every message, where its row lands once it
+  /// is published. One that waits on the sender, failed or held for a clip
+  /// that failed its check, stays where it stopped: messages that come after
+  /// it go below it.
+  List<PendingVideoSlot> get displayedVideoSlots {
+    final sends = displayedVideoSends;
+    if (sends.isEmpty) return const [];
+    final messages = displayedMessages;
+    int newerThan(DateTime stalledAt) {
+      final seconds = stalledAt.millisecondsSinceEpoch ~/ 1000;
+      var count = 0;
+      for (final message in messages) {
+        if (message.createdAt <= seconds) break;
+        count++;
+      }
+      return count;
+    }
+
+    final slots = [
+      for (final entry in sends)
+        PendingVideoSlot(
+          entry,
+          newerMessageCount: switch (entry.stalledAt) {
+            final stalledAt? => newerThan(stalledAt),
+            null => 0,
+          },
+        ),
+    ];
+    // Stable: a send on its way goes below one that waits, and equal places
+    // keep the order of [displayedVideoSends].
+    mergeSort(
+      slots,
+      compare: (a, b) {
+        final byPlace = a.newerMessageCount.compareTo(b.newerMessageCount);
+        if (byPlace != 0) return byPlace;
+        return (a.entry.stalledAt == null ? 0 : 1).compareTo(
+          b.entry.stalledAt == null ? 0 : 1,
+        );
+      },
+    );
+    return List.unmodifiable(slots);
   }
 
   /// Lookup by either the durable queue handle or the wire rumor id.
@@ -446,11 +490,12 @@ class ConversationState extends Equatable {
       ..sort((a, b) {
         final byTime = b.createdAt.compareTo(a.createdAt);
         if (byTime != 0) return byTime;
-        // Stable tiebreak when two rows share `createdAt` (second
-        // resolution collides on rapid sends): lex-sort by id so the
-        // pending row and the persisted row land deterministically next
-        // to each other.
-        return a.id.compareTo(b.id);
+        // Two rows can share a `createdAt` second on rapid sends. Break the
+        // tie by id descending, as `DirectMessagesDao` orders the stored
+        // thread: a sticker and the text sent with it then keep their places
+        // when their pending rows give way to the stored ones, instead of
+        // swapping as the last pending row lands.
+        return b.id.compareTo(a.id);
       });
     return List.unmodifiable(merged);
   }
@@ -526,6 +571,7 @@ class ConversationState extends Equatable {
 }
 
 DmMessage _outgoingToBubble(OutgoingDm row) {
+  final tags = _rumorTags(row.rumorEventJson);
   return DmMessage(
     // Message actions (reaction, reply, delete) must address the wire rumor,
     // never the per-recipient durable queue handle used by group sends.
@@ -541,26 +587,43 @@ DmMessage _outgoingToBubble(OutgoingDm row) {
     replyToId: row.replyToId,
     // Keep the projected group bubble's own batch key well-formed.
     sendBatchId: row.sendBatchId,
+    // A sticker is told apart by its `emoji` tag, so the bubble shows it as a
+    // sticker from the moment it is sent.
+    tags: tags,
     // A rename is a message with no text that carries the group's new name,
     // so the pending row names it too, or it would render as an empty bubble.
-    subject: _subjectOfRumorJson(row.rumorEventJson),
+    subject: dmSubjectOfTags(tags),
   );
 }
 
-/// The group name the queued rumor [rumorJson] carries, or null. Legacy rows
-/// store no rumor JSON, and carry no name.
-String? _subjectOfRumorJson(String rumorJson) {
-  final Object? rumor;
+/// The tags of the rumor a queue row will send, or none when its JSON cannot
+/// be read. Legacy rows store no rumor JSON, and carry no tags.
+List<List<String>> _rumorTags(String rumorEventJson) {
+  final Object? decoded;
   try {
-    rumor = jsonDecode(rumorJson);
+    decoded = jsonDecode(rumorEventJson);
   } on FormatException {
-    return null;
+    return const [];
   }
-  if (rumor is! Map<String, dynamic>) return null;
-  final tags = rumor['tags'];
-  if (tags is! List) return null;
-  return dmSubjectOfTags([
+  if (decoded is! Map<String, dynamic>) return const [];
+  final tags = decoded['tags'];
+  if (tags is! List) return const [];
+  return [
     for (final tag in tags)
-      if (tag is List) [for (final value in tag) '$value'],
-  ]);
+      if (tag is List) tag.whereType<String>().toList(),
+  ];
+}
+
+/// A pending video bubble and its place in the thread: above the
+/// [newerMessageCount] newest messages.
+class PendingVideoSlot extends Equatable {
+  const PendingVideoSlot(this.entry, {required this.newerMessageCount});
+
+  final OutgoingVideoDm entry;
+
+  /// How many of [ConversationState.displayedMessages] sit below it.
+  final int newerMessageCount;
+
+  @override
+  List<Object?> get props => [entry, newerMessageCount];
 }

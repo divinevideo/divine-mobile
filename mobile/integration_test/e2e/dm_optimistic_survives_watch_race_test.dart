@@ -151,7 +151,8 @@ void main() {
           final input = find.byType(TextField);
           expect(input, findsOneWidget);
           await tester.enterText(input, 'race window check');
-          await tester.pump(const Duration(milliseconds: 100));
+          // The send button grows in over 200 ms once there is text.
+          await tester.pump(const Duration(milliseconds: 300));
           await tapSemantic(tester, 'dm_message_send_button');
 
           // ── Phase 5: Pin the optimistic during the sending window ──

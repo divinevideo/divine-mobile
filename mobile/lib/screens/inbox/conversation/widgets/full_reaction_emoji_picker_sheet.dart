@@ -51,7 +51,7 @@ class FullReactionEmojiPickerSheet {
   ///
   /// [I18nEmojiEditor] defaults to hardcoded English; this wires each label
   /// to its [AppLocalizations] value so the picker follows the app locale.
-  @visibleForTesting
+  /// The composer's emoji panel uses the same labels for its category titles.
   static I18nEmojiEditor buildI18n(AppLocalizations l10n) => I18nEmojiEditor(
     search: l10n.emojiPickerSearchHint,
     categoryRecent: l10n.emojiCategoryRecent,

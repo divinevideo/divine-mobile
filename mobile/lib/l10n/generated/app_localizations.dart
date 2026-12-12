@@ -7199,12 +7199,6 @@ abstract class AppLocalizations {
   /// **'Save with Watermark'**
   String get shareSheetSaveWithWatermark;
 
-  /// Screen-reader label for the DM composer button that attaches a video to the conversation. While the video is being encrypted and sent, `libraryPreparingVideo` replaces it.
-  ///
-  /// In en, this message translates to:
-  /// **'Attach video'**
-  String get dmAttachVideo;
-
   /// Error state on the full-screen play page for a received encrypted video DM when it cannot be decrypted or played. Distinct from `notificationsVideoUnavailable`, which means the video itself is missing.
   ///
   /// In en, this message translates to:
@@ -7229,19 +7223,85 @@ abstract class AppLocalizations {
   /// **'That video\'s too big to send. Pick one under {maxMegabytes} MB'**
   String dmVideoTooLarge(String maxMegabytes);
 
-  /// Option in the DM composer's attach menu that opens the user's clip library to send a raw clip they recorded with the Divine camera. The recipient can add a sent clip to their own clip library.
+  /// Screen-reader label for the button in the DM composer's row of actions that opens the user's clip library. Picked clips wait in the field until the person taps send. The recipient can add a sent clip to their own clip library.
   ///
   /// In en, this message translates to:
   /// **'Clip from your library'**
   String get dmAttachClipFromLibrary;
 
-  /// Option in the DM composer's attach menu that opens the device photo gallery to send any video. Unlike a library clip it is not labelled as a clip, though the recipient can still try to add it to their clips, which only works if its C2PA credential proves a Divine camera recording.
+  /// Screen-reader label for the button in the DM composer's row of actions that opens the device photo gallery. The picked video waits in the field until the person taps send. Unlike a library clip it is not labelled as a clip, though the recipient can still try to add it to their clips, which only works if its C2PA credential proves a Divine camera recording.
   ///
   /// In en, this message translates to:
   /// **'Video from your gallery'**
   String get dmAttachVideoFromGallery;
 
-  /// Short label on an encrypted video message in a DM thread marking it as a raw clip the sender shared from their clip library, as opposed to a finished video.
+  /// Screen-reader label for the button in the DM composer's row of actions that lists the user's drafts. The picked draft waits in the field until the person taps send, and goes to the other person as an editable project, with its original clips and edit history.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft from your library'**
+  String get dmAttachDraftFromLibrary;
+
+  /// Title of the sheet in a DM conversation that lists the user's drafts. Picking one puts it in the message field, and it is sent to the other person as an editable draft when they tap send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a draft'**
+  String get dmDraftPickerTitle;
+
+  /// Screen-reader label for the smiley button in the DM composer's row of actions. It replaces the keyboard with an emoji panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show emoji'**
+  String get dmComposerShowEmoji;
+
+  /// Screen-reader label for the keyboard button that replaces the smiley in the DM composer's row of actions while the emoji panel is open. It brings the keyboard back.
+  ///
+  /// In en, this message translates to:
+  /// **'Show keyboard'**
+  String get dmComposerShowKeyboard;
+
+  /// Screen-reader label for the camera button in the DM composer's row of actions. It opens the camera to record clips, which wait in the field until the person taps send.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a video'**
+  String get dmAttachRecordVideo;
+
+  /// Screen-reader label for the thumbnail of a video from the gallery that waits in the DM composer, above the text, until the person taps send.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get dmComposerAttachmentVideo;
+
+  /// Screen-reader label for the thumbnail of an editable draft that waits in the DM composer, above the text, until the person taps send. The draft goes out as a project the other person can open and edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get dmComposerAttachmentDraft;
+
+  /// Label of the DM composer button that opens the sheet of Divine stickers, and that sheet's title. A picked sticker waits in the message field and is sent as a message of its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a sticker'**
+  String get dmAttachSticker;
+
+  /// Screen-reader label of a sticker sent in a direct message conversation, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker'**
+  String get dmSticker;
+
+  /// Screen-reader label for a sticker that waits in the DM composer, above the text, until the person taps send.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker: {name}'**
+  String dmStickerLabel(String name);
+
+  /// Title of a sheet shown once, when the person first sends clips or a draft in a direct message. Below it, the sheet explains that the recipient can add the clips to their own and post them with credit, or open and edit the draft. The sheet's button sends.
+  ///
+  /// In en, this message translates to:
+  /// **'They can use what you send'**
+  String get dmShareNoticeTitle;
+
+  /// Short label on an encrypted video message in a DM thread marking it as a raw clip the sender shared from their clip library, as opposed to a finished video. Also the screen-reader label of a clip's thumbnail while it waits in the DM composer's field.
   ///
   /// In en, this message translates to:
   /// **'Clip'**
@@ -7319,7 +7379,7 @@ abstract class AppLocalizations {
   /// **'Sending…'**
   String get dmPendingVideoSending;
 
-  /// Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it.
+  /// Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it.
   ///
   /// In en, this message translates to:
   /// **'Remove'**
@@ -7337,11 +7397,29 @@ abstract class AppLocalizations {
   /// **'Video failed to send'**
   String get dmPendingVideoFailedSemantics;
 
-  /// SnackBar shown anywhere in the app, and the status line under the failed clip in the conversation, when a clip picked from the sender's own library has no valid Divine camera credential, so it is not sent: the recipient could never add it to their clips.
+  /// Status line under a clip in the conversation that failed its Divine camera check. The clip has not gone out yet; the sender can still send it as a plain video (Send anyway) or remove it. Says why the recipient will not be able to add it to their clips.
   ///
   /// In en, this message translates to:
-  /// **'We couldn\'t confirm this clip was shot with the Divine camera, so it can\'t be sent as a clip.'**
-  String get dmClipSendNotVerified;
+  /// **'We couldn\'t confirm this clip was shot with the Divine camera, so they won\'t be able to add it to their clips.'**
+  String get dmClipNotVerifiedWarning;
+
+  /// Button under a clip that failed its Divine camera check: sends it as a plain video that the recipient can watch but not add to their clips.
+  ///
+  /// In en, this message translates to:
+  /// **'Send anyway'**
+  String get dmClipSendAnyway;
+
+  /// SnackBar shown anywhere in the app after a clip failed its Divine camera check, so the clips wait unsent until the sender opens the chat and sends it anyway or removes it. Appears after the chat name, as '{chat}: {outcome}'.
+  ///
+  /// In en, this message translates to:
+  /// **'A clip couldn\'t be verified. Open the chat to send it anyway.'**
+  String get dmClipNotVerifiedOutcome;
+
+  /// Screen reader label for a clip that failed its Divine camera check and waits for the sender to send it anyway or remove it.
+  ///
+  /// In en, this message translates to:
+  /// **'Clip not sent yet'**
+  String get dmPendingClipNotVerifiedSemantics;
 
   /// Short note at the top of the DM composer's attach menu. Tells the sender, before they pick what to send, that the recipient can add a sent video to their own clip library and post it, and that the sender is then credited publicly in that post.
   ///

@@ -4044,9 +4044,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shareSheetSaveWithWatermark => '保存（带水印）';
 
   @override
-  String get dmAttachVideo => '附加视频';
-
-  @override
   String get dmVideoUnavailable => '无法打开此视频';
 
   @override
@@ -4065,6 +4062,41 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => '相册中的视频';
+
+  @override
+  String get dmAttachDraftFromLibrary => '作品库中的草稿';
+
+  @override
+  String get dmDraftPickerTitle => '发送草稿';
+
+  @override
+  String get dmComposerShowEmoji => '显示表情';
+
+  @override
+  String get dmComposerShowKeyboard => '显示键盘';
+
+  @override
+  String get dmAttachRecordVideo => '录制视频';
+
+  @override
+  String get dmComposerAttachmentVideo => '视频';
+
+  @override
+  String get dmComposerAttachmentDraft => '草稿';
+
+  @override
+  String get dmAttachSticker => '添加贴纸';
+
+  @override
+  String get dmSticker => '贴纸';
+
+  @override
+  String dmStickerLabel(String name) {
+    return '贴纸：$name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => '对方可以使用你发送的内容';
 
   @override
   String get dmClipBadge => '片段';
@@ -4119,7 +4151,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => '视频发送失败';
 
   @override
-  String get dmClipSendNotVerified => '无法确认这个片段是用 Divine 相机拍摄的，所以不能作为片段发送。';
+  String get dmClipNotVerifiedWarning =>
+      '无法确认这个片段是用 Divine 相机拍摄的，所以对方无法把它加入自己的片段库。';
+
+  @override
+  String get dmClipSendAnyway => '仍然发送';
+
+  @override
+  String get dmClipNotVerifiedOutcome => '有一个片段无法验证。打开聊天即可仍然发送。';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => '片段尚未发送';
 
   @override
   String get dmAttachReuseNotice => '对方可以把你发送的内容加入他们的片段库并发布，同时会注明你。';

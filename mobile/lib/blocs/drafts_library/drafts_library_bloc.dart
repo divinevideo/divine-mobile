@@ -23,6 +23,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
   DraftsLibraryBloc({
     required DraftStorageService draftStorageService,
     this.includeAutosaveDraft = true,
+    this.onlyShareable = false,
     Stream<void>? changes,
   }) : _draftStorageService = draftStorageService,
        super(const DraftsLibraryInitial()) {
@@ -60,16 +61,24 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
   /// session as something to reopen.
   final bool includeAutosaveDraft;
 
+  /// Whether only drafts that can be sent in a message may appear in the list.
+  ///
+  /// A draft with no clips has nothing to send, so the message composer's
+  /// draft picker leaves it out rather than offering a dead choice.
+  final bool onlyShareable;
+
   /// Whether [draft] belongs in the library list.
   ///
   /// Drops published, publishing and scheduled drafts (the last belong to
   /// the Scheduled tab), plus the autosave when it holds nothing yet or
-  /// [includeAutosaveDraft] is off.
+  /// [includeAutosaveDraft] is off, and drafts that cannot be sent when
+  /// [onlyShareable] is on.
   bool _isListable(DraftSummary draft) {
     if (draft.id == VideoEditorConstants.autoSaveId &&
         (!includeAutosaveDraft || draft.clipCount == 0)) {
       return false;
     }
+    if (onlyShareable && !draft.canPost) return false;
     return draft.publishStatus != PublishStatus.published &&
         draft.publishStatus != PublishStatus.publishing &&
         draft.publishStatus != PublishStatus.scheduled;

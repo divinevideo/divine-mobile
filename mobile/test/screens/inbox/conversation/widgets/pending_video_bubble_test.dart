@@ -7,9 +7,15 @@ import 'dart:ui' as ui;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:models/models.dart' as models show AspectRatio;
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/outgoing_video_dm.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/pending_video_bubble.dart';
+import 'package:openvine/widgets/blurhash_display.dart';
+import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
+import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 
 OutgoingVideoDm _entry({
   OutgoingVideoDmPhase phase = OutgoingVideoDmPhase.queued,
@@ -17,7 +23,11 @@ OutgoingVideoDm _entry({
   OutgoingVideoDmFailure? failure,
   bool isDraft = false,
   String? draftTitle,
+  String? draftBlurhash,
+  DivineVideoClip? clip,
   Uint8List? frame,
+  DateTime? stalledAt,
+  String? sentFramePath,
 }) => OutgoingVideoDm(
   id: 'entry',
   conversationId: 'conversation',
@@ -30,17 +40,27 @@ OutgoingVideoDm _entry({
   frame: frame,
   isDraft: isDraft,
   draftTitle: draftTitle,
+  draftBlurhash: draftBlurhash,
+  clip: clip,
+  stalledAt: stalledAt,
+  sentFramePath: sentFramePath,
 );
 
 Widget _host(
   OutgoingVideoDm entry, {
   VoidCallback? onRetry,
   VoidCallback? onRemove,
+  VoidCallback? onSendAnyway,
   Locale? locale,
+  bool reduceMotion = false,
 }) => MaterialApp(
   locale: locale,
   localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+    child: child!,
+  ),
   // A thread scrolls, so a tall bubble is not clipped by the test surface.
   home: Scaffold(
     body: SingleChildScrollView(
@@ -48,6 +68,7 @@ Widget _host(
         entry: entry,
         onRetry: onRetry ?? () {},
         onRemove: onRemove ?? () {},
+        onSendAnyway: onSendAnyway ?? () {},
       ),
     ),
   ),
@@ -75,12 +96,14 @@ void main() {
 
   group(PendingVideoBubble, () {
     group('in flight', () {
-      testWidgets('queued shows an indeterminate ring and Waiting', (
+      // The ring shows the send on its way, so the phase is only read out.
+      testWidgets('queued shows an indeterminate ring and reads Waiting', (
         tester,
       ) async {
         await tester.pumpWidget(_host(_entry()));
 
-        expect(find.text(l10n.dmPendingVideoWaiting), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.dmPendingVideoWaiting), findsOne);
+        expect(find.text(l10n.dmPendingVideoWaiting), findsNothing);
         expect(_ring(tester).value, isNull);
       });
 
@@ -88,15 +111,19 @@ void main() {
         OutgoingVideoDmPhase.checking,
         OutgoingVideoDmPhase.encrypting,
       ]) {
-        testWidgets('$phase shows Preparing', (tester) async {
+        testWidgets('$phase reads Preparing', (tester) async {
           await tester.pumpWidget(_host(_entry(phase: phase)));
 
-          expect(find.text(l10n.dmPendingVideoPreparing), findsOneWidget);
+          expect(
+            find.bySemanticsLabel(l10n.dmPendingVideoPreparing),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.dmPendingVideoPreparing), findsNothing);
           expect(_ring(tester).value, isNull);
         });
       }
 
-      testWidgets('uploading shows a determinate ring and the percent', (
+      testWidgets('uploading shows the progress on the ring alone', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -108,8 +135,12 @@ void main() {
           ),
         );
 
-        expect(find.text(l10n.dmPendingVideoUploading('42%')), findsOneWidget);
         expect(_ring(tester).value, equals(0.42));
+        expect(find.text(l10n.dmPendingVideoUploading('42%')), findsNothing);
+        expect(
+          find.bySemanticsLabel(l10n.dmPendingVideoSemantics('42%')),
+          findsOneWidget,
+        );
       });
 
       testWidgets('uploading without progress yet reads 0 percent', (
@@ -119,7 +150,10 @@ void main() {
           _host(_entry(phase: OutgoingVideoDmPhase.uploading)),
         );
 
-        expect(find.text(l10n.dmPendingVideoUploading('0%')), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.dmPendingVideoSemantics('0%')),
+          findsOneWidget,
+        );
       });
 
       testWidgets('uploading formats the percent for the locale', (
@@ -137,7 +171,7 @@ void main() {
 
         // French puts a (narrow) no-break space before the percent sign.
         expect(
-          find.textContaining(RegExp('42[\u00A0\u202F ]%')),
+          find.bySemanticsLabel(RegExp('42[\u00A0\u202F ]%')),
           findsOneWidget,
         );
       });
@@ -151,7 +185,10 @@ void main() {
           ),
         );
 
-        expect(find.text(l10n.dmPendingVideoUploading('100%')), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.dmPendingVideoSemantics('100%')),
+          findsOneWidget,
+        );
       });
 
       for (final locale in AppLocalizations.supportedLocales) {
@@ -171,12 +208,39 @@ void main() {
         });
       }
 
-      testWidgets('publishing shows Sending', (tester) async {
+      testWidgets('publishing reads Sending', (tester) async {
         await tester.pumpWidget(
           _host(_entry(phase: OutgoingVideoDmPhase.publishing)),
         );
 
-        expect(find.text(l10n.dmPendingVideoSending), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.dmPendingVideoSending), findsOne);
+        expect(find.text(l10n.dmPendingVideoSending), findsNothing);
+      });
+
+      testWidgets('says under the card that a held send waits', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _host(_entry(stalledAt: DateTime.utc(2026, 11, 13))),
+        );
+
+        expect(find.text(l10n.dmPendingVideoWaiting), findsOneWidget);
+      });
+
+      testWidgets('says under a draft without a cover how far it is', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _host(
+            _entry(
+              phase: OutgoingVideoDmPhase.uploading,
+              uploadProgress: 0.42,
+              isDraft: true,
+            ),
+          ),
+        );
+
+        expect(find.text(l10n.dmPendingVideoUploading('42%')), findsOneWidget);
       });
     });
 
@@ -194,6 +258,55 @@ void main() {
 
         expect(find.byType(Image), findsNothing);
         expect(find.byType(DivineIcon), findsOneWidget);
+      });
+
+      testWidgets("shows a clip's thumbnail, as the field did", (tester) async {
+        await tester.pumpWidget(
+          _host(
+            _entry(
+              clip: DivineVideoClip(
+                id: 'clip',
+                video: EditorVideo.file('/clip.mp4'),
+                duration: const Duration(seconds: 2),
+                recordedAt: DateTime.utc(2026, 11, 13),
+                targetAspectRatio: models.AspectRatio.square,
+                originalAspectRatio: 9 / 16,
+                thumbnailPath: '/clip.jpg',
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          tester.widget<ClipThumbnailImage>(find.byType(ClipThumbnailImage)),
+          isA<ClipThumbnailImage>().having((t) => t.path, 'path', '/clip.jpg'),
+        );
+      });
+
+      testWidgets("shows a draft's cover, as its chat card will", (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _host(
+            _entry(
+              isDraft: true,
+              draftBlurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+            ),
+          ),
+        );
+
+        expect(
+          tester.widget<BlurhashDisplay>(find.byType(BlurhashDisplay)).blurhash,
+          equals('LEHV6nWB2yk8pyo0adR*.7kCMdnj'),
+        );
+        expect(find.byType(DivineCircularProgressIndicator), findsOneWidget);
+      });
+
+      testWidgets('shows no card for a draft without a cover', (tester) async {
+        await tester.pumpWidget(_host(_entry(isDraft: true)));
+
+        expect(find.byType(BlurhashDisplay), findsNothing);
+        expect(find.byType(DivineCircularProgressIndicator), findsNothing);
       });
     });
 
@@ -245,7 +358,8 @@ void main() {
         ),
       );
 
-      testWidgets('an unverified clip with Remove only does not overflow', (
+      testWidgets('an unverified clip with Send anyway and Remove does not '
+          'overflow', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -314,6 +428,7 @@ void main() {
         expect(removed, equals(0));
 
         await tester.tap(find.text(l10n.dmPendingVideoRemove));
+        await tester.pumpAndSettle();
         expect(removed, equals(1));
       });
 
@@ -364,19 +479,215 @@ void main() {
         expect(find.text(l10n.dmPendingVideoRemove), findsOneWidget);
       });
 
-      testWidgets('an unverified clip offers Remove only', (tester) async {
+      testWidgets('an unverified clip warns and offers Send anyway and '
+          'Remove', (tester) async {
+        var sentAnyway = 0;
+        var removed = 0;
         await tester.pumpWidget(
           _host(
             _entry(
               phase: OutgoingVideoDmPhase.failed,
               failure: OutgoingVideoDmFailure.clipNotVerified,
             ),
+            onSendAnyway: () => sentAnyway++,
+            onRemove: () => removed++,
           ),
         );
 
-        expect(find.text(l10n.dmClipSendNotVerified), findsOneWidget);
+        expect(find.text(l10n.dmClipNotVerifiedWarning), findsOneWidget);
         expect(find.text(l10n.commonRetry), findsNothing);
-        expect(find.text(l10n.dmPendingVideoRemove), findsOneWidget);
+
+        await tester.tap(find.text(l10n.dmClipSendAnyway));
+        expect(sentAnyway, equals(1));
+        expect(removed, equals(0));
+
+        await tester.tap(find.text(l10n.dmPendingVideoRemove));
+        await tester.pumpAndSettle();
+        expect(removed, equals(1));
+      });
+
+      testWidgets('a retryable failure does not offer Send anyway', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _host(
+            _entry(
+              phase: OutgoingVideoDmPhase.failed,
+              failure: OutgoingVideoDmFailure.failed,
+            ),
+          ),
+        );
+
+        expect(find.text(l10n.dmClipSendAnyway), findsNothing);
+      });
+    });
+
+    group('stopping', () {
+      final unverified = _entry(
+        phase: OutgoingVideoDmPhase.failed,
+        failure: OutgoingVideoDmFailure.clipNotVerified,
+        stalledAt: DateTime.utc(2026, 11, 13),
+      );
+
+      double heightOf(WidgetTester tester, Finder finder) =>
+          tester.getSize(finder).height;
+
+      testWidgets('opens the reason and the choices in when a send stops', (
+        tester,
+      ) async {
+        await tester.pumpWidget(_host(_entry()));
+        final onItsWay = heightOf(tester, find.byType(PendingVideoBubble));
+
+        await tester.pumpWidget(_host(unverified));
+        await tester.pump(const Duration(milliseconds: 100));
+        final opening = heightOf(tester, find.byType(PendingVideoBubble));
+
+        await tester.pumpAndSettle();
+        final open = heightOf(tester, find.byType(PendingVideoBubble));
+        expect(opening, greaterThan(onItsWay));
+        expect(opening, lessThan(open));
+        expect(find.text(l10n.dmClipSendAnyway), findsOneWidget);
+        expect(find.text(l10n.dmClipNotVerifiedWarning), findsOneWidget);
+      });
+
+      testWidgets('folds them away when the send goes on', (tester) async {
+        var sentAnyway = 0;
+        await tester.pumpWidget(_host(unverified));
+        final open = heightOf(tester, find.byType(PendingVideoBubble));
+
+        // Uploading, so the ring stands still and the thread can settle.
+        await tester.pumpWidget(
+          _host(
+            _entry(
+              phase: OutgoingVideoDmPhase.uploading,
+              uploadProgress: 0.5,
+            ),
+            onSendAnyway: () => sentAnyway++,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(
+          heightOf(tester, find.byType(PendingVideoBubble)),
+          inExclusiveRange(0, open),
+        );
+        // On their way out, the choices take no taps.
+        await tester.tap(find.text(l10n.dmClipSendAnyway), warnIfMissed: false);
+        expect(sentAnyway, equals(0));
+
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.dmClipSendAnyway), findsNothing);
+      });
+
+      testWidgets('stacks the choices, each as wide as the card', (
+        tester,
+      ) async {
+        await tester.pumpWidget(_host(unverified));
+
+        Rect buttonOf(String label) => tester.getRect(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(DivineButton),
+          ),
+        );
+        final sendAnyway = buttonOf(l10n.dmClipSendAnyway);
+        final remove = buttonOf(l10n.dmPendingVideoRemove);
+        final card = tester.getRect(
+          find
+              .byWidgetPredicate(
+                (widget) =>
+                    widget is SizedBox &&
+                    widget.width == encryptedVideoCardWidth,
+              )
+              .first,
+        );
+
+        expect(sendAnyway.bottom, lessThan(remove.top));
+        for (final button in [sendAnyway, remove]) {
+          expect(button.left, moreOrLessEquals(card.left));
+          expect(button.right, moreOrLessEquals(card.right));
+        }
+      });
+
+      testWidgets('shows them at once when motion is reduced', (tester) async {
+        await tester.pumpWidget(_host(_entry(), reduceMotion: true));
+
+        await tester.pumpWidget(_host(unverified, reduceMotion: true));
+        await tester.pump();
+        final shown = heightOf(tester, find.byType(PendingVideoBubble));
+        await tester.pumpAndSettle();
+
+        expect(heightOf(tester, find.byType(PendingVideoBubble)), shown);
+        expect(find.text(l10n.dmClipSendAnyway), findsOneWidget);
+      });
+    });
+
+    group('removing', () {
+      final failed = _entry(
+        phase: OutgoingVideoDmPhase.failed,
+        failure: OutgoingVideoDmFailure.failed,
+      );
+
+      testWidgets('shrinks away before it is removed', (tester) async {
+        var removed = 0;
+        await tester.pumpWidget(_host(failed, onRemove: () => removed++));
+        final before = tester.getSize(find.byType(PendingVideoBubble));
+
+        await tester.tap(find.text(l10n.dmPendingVideoRemove));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 130));
+
+        expect(removed, equals(0));
+        expect(
+          tester.getSize(find.byType(PendingVideoBubble)).height,
+          lessThan(before.height),
+        );
+
+        await tester.pumpAndSettle();
+        expect(removed, equals(1));
+      });
+
+      testWidgets('ignores taps while it shrinks away', (tester) async {
+        var retried = 0;
+        var removed = 0;
+        await tester.pumpWidget(
+          _host(failed, onRetry: () => retried++, onRemove: () => removed++),
+        );
+
+        await tester.tap(find.text(l10n.dmPendingVideoRemove));
+        await tester.pump();
+        await tester.tap(
+          find.text(l10n.commonRetry),
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+
+        expect(retried, equals(0));
+        expect(removed, equals(1));
+      });
+
+      testWidgets('is removed at once under reduced motion', (tester) async {
+        var removed = 0;
+        await tester.pumpWidget(
+          _host(failed, onRemove: () => removed++, reduceMotion: true),
+        );
+
+        await tester.tap(find.text(l10n.dmPendingVideoRemove));
+
+        expect(removed, equals(1));
+      });
+
+      testWidgets('is still removed when taken away as it shrinks', (
+        tester,
+      ) async {
+        var removed = 0;
+        await tester.pumpWidget(_host(failed, onRemove: () => removed++));
+
+        await tester.tap(find.text(l10n.dmPendingVideoRemove));
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        expect(removed, equals(1));
       });
     });
 
@@ -444,6 +755,29 @@ void main() {
         handle.dispose();
       });
 
+      testWidgets('a draft with a cover reads its progress, with no line '
+          'under the ring', (tester) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          _host(
+            _entry(
+              phase: OutgoingVideoDmPhase.uploading,
+              uploadProgress: 0.42,
+              isDraft: true,
+              draftBlurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+            ),
+          ),
+        );
+
+        expect(find.text(l10n.dmPendingVideoUploading('42%')), findsNothing);
+        expect(bySemanticsLabelContaining(l10n.dmSharedDraft), findsOneWidget);
+        expect(
+          bySemanticsLabelContaining(l10n.dmPendingVideoUploading('42%')),
+          findsOneWidget,
+        );
+        handle.dispose();
+      });
+
       testWidgets("a draft upload shows the draft's title", (tester) async {
         await tester.pumpWidget(
           _host(
@@ -466,10 +800,6 @@ void main() {
           OutgoingVideoDmFailure.tooLarge,
           l10n.dmVideoTooLarge('$videoDmMaxMegabytes'),
         ),
-        (
-          OutgoingVideoDmFailure.clipNotVerified,
-          l10n.dmClipSendNotVerified,
-        ),
       ]) {
         testWidgets('a ${failure.name} video is labelled as failed, with why', (
           tester,
@@ -489,6 +819,59 @@ void main() {
           handle.dispose();
         });
       }
+
+      testWidgets('an unverified clip is labelled as not sent yet, with why', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          _host(
+            _entry(
+              phase: OutgoingVideoDmPhase.failed,
+              failure: OutgoingVideoDmFailure.clipNotVerified,
+            ),
+          ),
+        );
+
+        expect(
+          bySemanticsLabelContaining(l10n.dmPendingClipNotVerifiedSemantics),
+          findsOneWidget,
+        );
+        expect(
+          bySemanticsLabelContaining(l10n.dmClipNotVerifiedWarning),
+          findsOneWidget,
+        );
+        expect(
+          bySemanticsLabelContaining(l10n.dmPendingVideoFailedSemantics),
+          findsNothing,
+        );
+        handle.dispose();
+      });
+    });
+    group('once its message is built', () {
+      tearDown(
+        () => PaintingBinding.instance.imageCache
+          ..clear()
+          ..clearLiveImages(),
+      );
+
+      testWidgets("decodes the frame of its message's card ahead of it", (
+        tester,
+      ) async {
+        const path = '/kept/message.preview.jpg';
+        await tester.pumpWidget(_host(_entry(sentFramePath: path)));
+
+        final context = tester.element(find.byType(PendingVideoBubble));
+        final key = await encryptedVideoFrameImage(
+          context,
+          path,
+        ).obtainKey(createLocalImageConfiguration(context));
+
+        expect(
+          PaintingBinding.instance.imageCache.statusForKey(key).untracked,
+          isFalse,
+        );
+      });
     });
   });
 }

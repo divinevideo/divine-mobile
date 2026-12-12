@@ -1011,6 +1011,48 @@ void main() {
       }
     });
 
+    group('keepSentPreview', () {
+      test('gives a sent video its frame from the start, without fetching '
+          'the video', () async {
+        final store = createStore();
+        final message = _videoMessage();
+
+        final kept = await store.keepSentPreview(message.id, _frame);
+
+        expect(store.knownPreviewPathFor(message), equals(kept));
+        expect(File(kept).readAsBytesSync(), equals(_frame));
+        expect((await store.previewFor(message))?.path, equals(kept));
+        expect(fetches, 0);
+        expect(frameReads, 0);
+      });
+
+      test('makes a card that asks while the frame is written wait for '
+          'it', () async {
+        final store = createStore();
+        final message = _videoMessage();
+
+        final keeping = store.keepSentPreview(message.id, _frame);
+        final preview = await store.previewFor(message);
+        await keeping;
+
+        expect(preview?.readAsBytesSync(), equals(_frame));
+        expect(fetches, 0);
+      });
+
+      test('leaves a frame already kept', () async {
+        final message = _videoMessage();
+        final earlier = Uint8List.fromList(const [1, 2, 3]);
+        keptFile('${message.id}.preview.jpg', earlier, keptAt: now);
+        final store = createStore();
+
+        await store.keepSentPreview(message.id, _frame);
+
+        final known = store.knownPreviewPathFor(message);
+        expect(known, isNotNull);
+        expect(File(known!).readAsBytesSync(), equals(earlier));
+      });
+    });
+
     group('previewFor', () {
       test(
         'hands out no frame that a prune deleted while its record was written',

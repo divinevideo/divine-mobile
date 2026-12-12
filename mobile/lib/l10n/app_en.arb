@@ -3243,10 +3243,6 @@
   },
   "shareSheetSaveToGallery": "Save to Gallery",
   "shareSheetSaveWithWatermark": "Save with Watermark",
-  "dmAttachVideo": "Attach video",
-  "@dmAttachVideo": {
-    "description": "Screen-reader label for the DM composer button that attaches a video to the conversation. While the video is being encrypted and sent, `libraryPreparingVideo` replaces it."
-  },
   "dmVideoUnavailable": "Couldn't open this video",
   "@dmVideoUnavailable": {
     "description": "Error state on the full-screen play page for a received encrypted video DM when it cannot be decrypted or played. Distinct from `notificationsVideoUnavailable`, which means the video itself is missing."
@@ -3271,15 +3267,66 @@
   },
   "dmAttachClipFromLibrary": "Clip from your library",
   "@dmAttachClipFromLibrary": {
-    "description": "Option in the DM composer's attach menu that opens the user's clip library to send a raw clip they recorded with the Divine camera. The recipient can add a sent clip to their own clip library."
+    "description": "Screen-reader label for the button in the DM composer's row of actions that opens the user's clip library. Picked clips wait in the field until the person taps send. The recipient can add a sent clip to their own clip library."
   },
   "dmAttachVideoFromGallery": "Video from your gallery",
   "@dmAttachVideoFromGallery": {
-    "description": "Option in the DM composer's attach menu that opens the device photo gallery to send any video. Unlike a library clip it is not labelled as a clip, though the recipient can still try to add it to their clips, which only works if its C2PA credential proves a Divine camera recording."
+    "description": "Screen-reader label for the button in the DM composer's row of actions that opens the device photo gallery. The picked video waits in the field until the person taps send. Unlike a library clip it is not labelled as a clip, though the recipient can still try to add it to their clips, which only works if its C2PA credential proves a Divine camera recording."
+  },
+  "dmAttachDraftFromLibrary": "Draft from your library",
+  "@dmAttachDraftFromLibrary": {
+    "description": "Screen-reader label for the button in the DM composer's row of actions that lists the user's drafts. The picked draft waits in the field until the person taps send, and goes to the other person as an editable project, with its original clips and edit history."
+  },
+  "dmDraftPickerTitle": "Send a draft",
+  "@dmDraftPickerTitle": {
+    "description": "Title of the sheet in a DM conversation that lists the user's drafts. Picking one puts it in the message field, and it is sent to the other person as an editable draft when they tap send."
+  },
+  "dmComposerShowEmoji": "Show emoji",
+  "@dmComposerShowEmoji": {
+    "description": "Screen-reader label for the smiley button in the DM composer's row of actions. It replaces the keyboard with an emoji panel."
+  },
+  "dmComposerShowKeyboard": "Show keyboard",
+  "@dmComposerShowKeyboard": {
+    "description": "Screen-reader label for the keyboard button that replaces the smiley in the DM composer's row of actions while the emoji panel is open. It brings the keyboard back."
+  },
+  "dmAttachRecordVideo": "Record a video",
+  "@dmAttachRecordVideo": {
+    "description": "Screen-reader label for the camera button in the DM composer's row of actions. It opens the camera to record clips, which wait in the field until the person taps send."
+  },
+  "dmComposerAttachmentVideo": "Video",
+  "@dmComposerAttachmentVideo": {
+    "description": "Screen-reader label for the thumbnail of a video from the gallery that waits in the DM composer, above the text, until the person taps send."
+  },
+  "dmComposerAttachmentDraft": "Draft",
+  "@dmComposerAttachmentDraft": {
+    "description": "Screen-reader label for the thumbnail of an editable draft that waits in the DM composer, above the text, until the person taps send. The draft goes out as a project the other person can open and edit."
+  },
+  "dmAttachSticker": "Add a sticker",
+  "@dmAttachSticker": {
+    "description": "Label of the DM composer button that opens the sheet of Divine stickers, and that sheet's title. A picked sticker waits in the message field and is sent as a message of its own."
+  },
+  "dmSticker": "Sticker",
+  "@dmSticker": {
+    "description": "Screen-reader label of a sticker sent in a direct message conversation, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own."
+  },
+  "dmStickerLabel": "Sticker: {name}",
+  "@dmStickerLabel": {
+    "description": "Screen-reader label for a sticker that waits in the DM composer, above the text, until the person taps send.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Balloon dog",
+        "description": "The sticker's name, already translated, as the video editor's sticker picker reads it."
+      }
+    }
+  },
+  "dmShareNoticeTitle": "They can use what you send",
+  "@dmShareNoticeTitle": {
+    "description": "Title of a sheet shown once, when the person first sends clips or a draft in a direct message. Below it, the sheet explains that the recipient can add the clips to their own and post them with credit, or open and edit the draft. The sheet's button sends."
   },
   "dmClipBadge": "Clip",
   "@dmClipBadge": {
-    "description": "Short label on an encrypted video message in a DM thread marking it as a raw clip the sender shared from their clip library, as opposed to a finished video."
+    "description": "Short label on an encrypted video message in a DM thread marking it as a raw clip the sender shared from their clip library, as opposed to a finished video. Also the screen-reader label of a clip's thumbnail while it waits in the DM composer's field."
   },
   "dmVideoCardTapToLoad": "Tap to load",
   "@dmVideoCardTapToLoad": {
@@ -3337,7 +3384,7 @@
   },
   "dmPendingVideoRemove": "Remove",
   "@dmPendingVideoRemove": {
-    "description": "Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it."
+    "description": "Button on an outgoing video in a DM conversation that failed to send. Removes it from the conversation without sending it. Also the screen-reader label of the X on a video, clip or draft that waits in the DM composer's field, which takes it out without sending it."
   },
   "dmPendingVideoSemantics": "Sending video, {percent}",
   "@dmPendingVideoSemantics": {
@@ -3353,9 +3400,21 @@
   "@dmPendingVideoFailedSemantics": {
     "description": "Screen reader label for an outgoing video in a DM conversation that failed to send."
   },
-  "dmClipSendNotVerified": "We couldn't confirm this clip was shot with the Divine camera, so it can't be sent as a clip.",
-  "@dmClipSendNotVerified": {
-    "description": "SnackBar shown anywhere in the app, and the status line under the failed clip in the conversation, when a clip picked from the sender's own library has no valid Divine camera credential, so it is not sent: the recipient could never add it to their clips."
+  "dmClipNotVerifiedWarning": "We couldn't confirm this clip was shot with the Divine camera, so they won't be able to add it to their clips.",
+  "@dmClipNotVerifiedWarning": {
+    "description": "Status line under a clip in the conversation that failed its Divine camera check. The clip has not gone out yet; the sender can still send it as a plain video (Send anyway) or remove it. Says why the recipient will not be able to add it to their clips."
+  },
+  "dmClipSendAnyway": "Send anyway",
+  "@dmClipSendAnyway": {
+    "description": "Button under a clip that failed its Divine camera check: sends it as a plain video that the recipient can watch but not add to their clips."
+  },
+  "dmClipNotVerifiedOutcome": "A clip couldn't be verified. Open the chat to send it anyway.",
+  "@dmClipNotVerifiedOutcome": {
+    "description": "SnackBar shown anywhere in the app after a clip failed its Divine camera check, so the clips wait unsent until the sender opens the chat and sends it anyway or removes it. Appears after the chat name, as '{chat}: {outcome}'."
+  },
+  "dmPendingClipNotVerifiedSemantics": "Clip not sent yet",
+  "@dmPendingClipNotVerifiedSemantics": {
+    "description": "Screen reader label for a clip that failed its Divine camera check and waits for the sender to send it anyway or remove it."
   },
   "dmAttachReuseNotice": "They can add what you send to their clips and post it. You'll get credit.",
   "@dmAttachReuseNotice": {

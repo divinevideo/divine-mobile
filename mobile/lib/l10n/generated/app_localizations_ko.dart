@@ -4073,9 +4073,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shareSheetSaveWithWatermark => '워터마크와 함께 저장';
 
   @override
-  String get dmAttachVideo => '동영상 첨부';
-
-  @override
   String get dmVideoUnavailable => '영상을 열지 못했어요';
 
   @override
@@ -4094,6 +4091,41 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => '갤러리의 동영상';
+
+  @override
+  String get dmAttachDraftFromLibrary => '보관함의 초안';
+
+  @override
+  String get dmDraftPickerTitle => '초안 보내기';
+
+  @override
+  String get dmComposerShowEmoji => '이모지 보기';
+
+  @override
+  String get dmComposerShowKeyboard => '키보드 보기';
+
+  @override
+  String get dmAttachRecordVideo => '동영상 촬영';
+
+  @override
+  String get dmComposerAttachmentVideo => '동영상';
+
+  @override
+  String get dmComposerAttachmentDraft => '초안';
+
+  @override
+  String get dmAttachSticker => '스티커 추가';
+
+  @override
+  String get dmSticker => '스티커';
+
+  @override
+  String dmStickerLabel(String name) {
+    return '스티커: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => '보낸 건 상대방이 쓸 수 있어요';
 
   @override
   String get dmClipBadge => '클립';
@@ -4148,8 +4180,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => '동영상을 보내지 못했어요';
 
   @override
-  String get dmClipSendNotVerified =>
-      '이 클립이 Divine 카메라로 촬영된 것을 확인할 수 없어서 클립으로 보낼 수 없어요.';
+  String get dmClipNotVerifiedWarning =>
+      '이 클립이 Divine 카메라로 촬영된 것을 확인할 수 없어서 상대방이 자기 클립에 추가할 수 없어요.';
+
+  @override
+  String get dmClipSendAnyway => '그래도 보내기';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      '클립 하나를 확인하지 못했어요. 채팅을 열어 그래도 보낼 수 있어요.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => '클립을 아직 보내지 않았어요';
 
   @override
   String get dmAttachReuseNotice =>

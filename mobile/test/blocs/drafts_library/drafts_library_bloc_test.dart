@@ -199,6 +199,43 @@ void main() {
       );
 
       blocTest<DraftsLibraryBloc, DraftsLibraryState>(
+        'keeps only drafts with clips when onlyShareable is on',
+        setUp: () {
+          when(() => mockDraftStorageService.getDraftSummaries()).thenAnswer(
+            (_) async => [
+              createDraft(id: 'empty'),
+              createDraft(
+                id: 'with-clip',
+                clips: [
+                  DivineVideoClip(
+                    id: 'clip1',
+                    video: EditorVideo.file('/path/to/video.mp4'),
+                    duration: const Duration(seconds: 5),
+                    recordedAt: DateTime(2026),
+                    targetAspectRatio: AspectRatio.vertical,
+                    originalAspectRatio: 9 / 16,
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+        build: () => DraftsLibraryBloc(
+          draftStorageService: mockDraftStorageService,
+          onlyShareable: true,
+        ),
+        act: (bloc) => bloc.add(const DraftsLibraryLoadRequested()),
+        expect: () => [
+          const DraftsLibraryLoading(),
+          isA<DraftsLibraryLoaded>().having(
+            (s) => s.drafts.map((d) => d.id),
+            'draft ids',
+            ['with-clip'],
+          ),
+        ],
+      );
+
+      blocTest<DraftsLibraryBloc, DraftsLibraryState>(
         'filters out published drafts',
         setUp: () {
           when(() => mockDraftStorageService.getDraftSummaries()).thenAnswer(

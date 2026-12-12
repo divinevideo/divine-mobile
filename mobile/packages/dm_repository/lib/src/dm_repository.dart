@@ -7937,6 +7937,11 @@ class DmRepository {
   ///
   /// A [recoverFullSend] for the same rumor issued before this call returns
   /// joins this attempt rather than publishing again.
+  ///
+  /// [createdAt] dates the message, in Unix seconds; it is now when null. A
+  /// caller sending several messages at once dates them apart, so every
+  /// device orders them as they were sent rather than settling a shared
+  /// second by event id.
   @useResult
   Future<NIP17SendResult> sendMessage({
     required String recipientPubkey,
@@ -7945,12 +7950,14 @@ class DmRepository {
     List<List<String>> additionalTags = const [],
     bool skipNip04Fallback = false,
     bool backgroundDelivery = false,
+    int? createdAt,
   }) async {
     final generation = _resetGeneration;
     final prep = await _prepareAndEnqueueSend(
       recipientPubkey: recipientPubkey,
       content: content,
       replyToId: replyToId,
+      createdAt: createdAt,
       additionalTags: additionalTags,
       skipNip04Fallback: skipNip04Fallback,
     );

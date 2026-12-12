@@ -4243,9 +4243,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Simpan dengan Watermark';
 
   @override
-  String get dmAttachVideo => 'Lampirkan video';
-
-  @override
   String get dmVideoUnavailable => 'Tidak dapat membuka video ini';
 
   @override
@@ -4264,6 +4261,41 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video dari galerimu';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Draf dari perpustakaanmu';
+
+  @override
+  String get dmDraftPickerTitle => 'Kirim draf';
+
+  @override
+  String get dmComposerShowEmoji => 'Tampilkan emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Tampilkan keyboard';
+
+  @override
+  String get dmAttachRecordVideo => 'Rekam video';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Draf';
+
+  @override
+  String get dmAttachSticker => 'Tambahkan stiker';
+
+  @override
+  String get dmSticker => 'Stiker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Stiker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Mereka bisa memakai yang kamu kirim';
 
   @override
   String get dmClipBadge => 'Klip';
@@ -4320,8 +4352,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Video gagal dikirim';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Kami tidak dapat memastikan klip ini direkam dengan kamera Divine, jadi tidak bisa dikirim sebagai klip.';
+  String get dmClipNotVerifiedWarning =>
+      'Kami tidak dapat memastikan klip ini direkam dengan kamera Divine, jadi mereka tidak bisa menambahkannya ke klip mereka.';
+
+  @override
+  String get dmClipSendAnyway => 'Tetap kirim';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Satu klip tidak dapat diverifikasi. Buka chat untuk tetap mengirimnya.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Klip belum dikirim';
 
   @override
   String get dmAttachReuseNotice =>

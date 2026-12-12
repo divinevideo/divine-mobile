@@ -4370,9 +4370,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Guardar con marca de agua';
 
   @override
-  String get dmAttachVideo => 'Adjuntar video';
-
-  @override
   String get dmVideoUnavailable => 'No se pudo abrir este video';
 
   @override
@@ -4391,6 +4388,41 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video de tu galería';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Borrador de tu biblioteca';
+
+  @override
+  String get dmDraftPickerTitle => 'Enviar un borrador';
+
+  @override
+  String get dmComposerShowEmoji => 'Mostrar emojis';
+
+  @override
+  String get dmComposerShowKeyboard => 'Mostrar teclado';
+
+  @override
+  String get dmAttachRecordVideo => 'Grabar un video';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Borrador';
+
+  @override
+  String get dmAttachSticker => 'Añadir un sticker';
+
+  @override
+  String get dmSticker => 'Sticker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Sticker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Pueden usar lo que mandás';
 
   @override
   String get dmClipBadge => 'Clip';
@@ -4447,8 +4479,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'No se pudo enviar el video';
 
   @override
-  String get dmClipSendNotVerified =>
-      'No pudimos confirmar que este clip se grabó con la cámara de Divine, así que no se puede enviar como clip.';
+  String get dmClipNotVerifiedWarning =>
+      'No pudimos confirmar que este clip se grabó con la cámara de Divine, así que no lo van a poder agregar a sus clips.';
+
+  @override
+  String get dmClipSendAnyway => 'Enviar igual';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'No pudimos verificar un clip. Abrí el chat para enviarlo igual.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'El clip todavía no se envió';
 
   @override
   String get dmAttachReuseNotice =>

@@ -23,7 +23,8 @@ import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card
     show
         encryptedVideoCardHeight,
         encryptedVideoCardRadius,
-        encryptedVideoCardWidth;
+        encryptedVideoCardWidth,
+        encryptedVideoFrameImage;
 import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 
@@ -38,13 +39,22 @@ class EditableDraftCard extends ConsumerWidget {
   final DmMessage message;
   final bool canOpen;
 
-  /// Whether the card shows the sender's cover blurhash and title. Off for a
-  /// blocked or muted sender, whose video cards hold their preview back too.
+  /// Whether the card shows the sender's cover and title. Off for a blocked
+  /// or muted sender, whose video cards hold their preview back too.
   final bool showPreview;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final blurhash = showPreview ? message.fileMetadata?.blurhash : null;
+    final metadataBlurhash = showPreview
+        ? message.fileMetadata?.blurhash
+        : null;
+    final blurhash = metadataBlurhash == null || metadataBlurhash.isEmpty
+        ? null
+        : metadataBlurhash;
+    // The cover itself, on the device that sent the draft.
+    final coverPath = showPreview
+        ? ref.watch(dmVideoStoreProvider)?.knownPreviewPathFor(message)
+        : null;
     final title = showPreview ? message.draftTitle : null;
     return BlocProvider(
       key: ValueKey(message.id),
@@ -55,8 +65,8 @@ class EditableDraftCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,
           children: [
-            if (blurhash != null && blurhash.isNotEmpty)
-              _DraftCover(blurhash: blurhash),
+            if (blurhash != null || coverPath != null)
+              _DraftCover(blurhash: blurhash, coverPath: coverPath),
             if (title != null) ...[
               Text(
                 context.l10n.dmSharedDraft,
@@ -171,25 +181,44 @@ class EditableDraftCard extends ConsumerWidget {
 }
 
 /// The sender's cover blurhash, decoded on the device at the size of the
-/// encrypted video card so media cards line up. A sharper image would need an
-/// encrypted thumbnail, which would reuse the project's GCM nonce.
+/// encrypted video card so media cards line up, with the cover itself over it
+/// on the device that sent the draft. A sharper image for the recipient would
+/// need an encrypted thumbnail, which would reuse the project's GCM nonce.
 class _DraftCover extends StatelessWidget {
-  const _DraftCover({required this.blurhash});
+  const _DraftCover({required this.blurhash, required this.coverPath});
 
-  final String blurhash;
+  final String? blurhash;
+  final String? coverPath;
 
   @override
   Widget build(BuildContext context) {
+    final blurhash = this.blurhash;
+    final coverPath = this.coverPath;
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(encryptedVideoCardRadius),
         child: SizedBox(
           width: encryptedVideoCardWidth,
           height: encryptedVideoCardHeight,
-          child: BlurhashDisplay(
-            blurhash: blurhash,
-            width: encryptedVideoCardWidth,
-            height: encryptedVideoCardHeight,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (blurhash != null)
+                BlurhashDisplay(
+                  blurhash: blurhash,
+                  width: encryptedVideoCardWidth,
+                  height: encryptedVideoCardHeight,
+                )
+              else
+                ColoredBox(color: context.vineColors.card),
+              if (coverPath != null)
+                Image(
+                  image: encryptedVideoFrameImage(context, coverPath),
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+            ],
           ),
         ),
       ),

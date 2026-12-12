@@ -26,6 +26,90 @@ part 'conversation_state.dart';
 /// every reactive slice through a single [emit.forEach] so the
 /// `restartable()` transformer keeps lifecycle handling identical to the
 /// previous single-stream shape.
+/// Holds back a tick that drops a message on its way out before the stored
+/// copy of it is in.
+///
+/// A sent message is stored and its queue row dropped in one transaction, but
+/// the two tables reach the bloc on separate streams. When the queue answers
+/// first, a tick would show the thread with neither, and the message would
+/// vanish for a frame or two. The held tick goes out once the messages stream
+/// moves, or after [grace] for a row that was dropped without being stored.
+class _StoredSendSettler
+    extends StreamTransformerBase<_ConversationTick, _ConversationTick> {
+  const _StoredSendSettler(this.grace);
+
+  final Duration grace;
+
+  @override
+  Stream<_ConversationTick> bind(Stream<_ConversationTick> ticks) {
+    StreamSubscription<_ConversationTick>? subscription;
+    Timer? graceTimer;
+    _ConversationTick? shown;
+    _ConversationTick? held;
+    late final StreamController<_ConversationTick> controller;
+
+    void show(_ConversationTick tick) {
+      graceTimer?.cancel();
+      graceTimer = null;
+      held = null;
+      shown = tick;
+      controller.add(tick);
+    }
+
+    void showHeld() {
+      if (held case final tick?) show(tick);
+    }
+
+    controller = StreamController<_ConversationTick>(
+      onListen: () {
+        subscription = ticks.listen(
+          (tick) {
+            final before = shown;
+            if (before != null &&
+                identical(tick.messages, before.messages) &&
+                _dropsUnstoredSend(before, tick)) {
+              held = tick;
+              graceTimer ??= Timer(grace, showHeld);
+              return;
+            }
+            show(tick);
+          },
+          onError: controller.addError,
+          onDone: () {
+            showHeld();
+            unawaited(controller.close());
+          },
+        );
+      },
+      onPause: () => subscription?.pause(),
+      onResume: () => subscription?.resume(),
+      onCancel: () {
+        graceTimer?.cancel();
+        return subscription?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  /// Whether [after] drops a row of [before] that was on its way out while
+  /// its message is not stored yet. A row the sender stopped, or that failed
+  /// or was refused, goes at once.
+  static bool _dropsUnstoredSend(
+    _ConversationTick before,
+    _ConversationTick after,
+  ) {
+    final kept = {for (final row in after.pendingOutgoing) row.id};
+    final stored = {for (final message in after.messages) message.id};
+    return before.pendingOutgoing.any(
+      (row) =>
+          !kept.contains(row.id) &&
+          !stored.contains(row.rumorId) &&
+          (row.recipientWrapStatus == OutgoingWrapStatus.pending ||
+              row.recipientWrapStatus == OutgoingWrapStatus.sent),
+    );
+  }
+}
+
 class _ConversationTick extends Equatable {
   const _ConversationTick(
     this.messages,
@@ -42,6 +126,10 @@ class _ConversationTick extends Equatable {
 }
 
 class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
+  /// How long the thread keeps a sent message on screen after its queue row
+  /// goes, waiting for the stored message to replace it.
+  static const Duration storedSendGrace = Duration(milliseconds: 400);
+
   ConversationBloc({
     required DmRepository dmRepository,
     required String conversationId,
@@ -108,11 +196,19 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       _onVideoSendRemoved,
       transformer: sequential(),
     );
+    on<ConversationClipSentAnyway>(
+      _onClipSentAnyway,
+      transformer: sequential(),
+    );
   }
 
   final DmRepository _dmRepository;
   final String _conversationId;
   final VideoDmOutbox _videoOutbox;
+
+  /// The thread this bloc shows, so what else is sent into it from the
+  /// screen lands in the same thread.
+  String get conversationId => _conversationId;
 
   Future<void> _onStarted(
     ConversationStarted event,
@@ -157,16 +253,17 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     // account's outbox rather than the database until their row is written.
     final ticks =
         Rx.combineLatest3<
-          List<DmMessage>,
-          List<OutgoingDm>,
-          List<OutgoingVideoDm>,
-          _ConversationTick
-        >(
-          _dmRepository.watchMessages(_conversationId),
-          _dmRepository.watchOutgoing(_conversationId),
-          _videoOutbox.watchConversation(_conversationId),
-          _ConversationTick.new,
-        );
+              List<DmMessage>,
+              List<OutgoingDm>,
+              List<OutgoingVideoDm>,
+              _ConversationTick
+            >(
+              _dmRepository.watchMessages(_conversationId),
+              _dmRepository.watchOutgoing(_conversationId),
+              _videoOutbox.watchConversation(_conversationId),
+              _ConversationTick.new,
+            )
+            .transform(const _StoredSendSettler(storedSendGrace));
 
     await emit.forEach(
       ticks,
@@ -252,6 +349,11 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     ConversationVideoSendRemoved event,
     Emitter<ConversationState> emit,
   ) => _videoOutbox.remove(event.id);
+
+  void _onClipSentAnyway(
+    ConversationClipSentAnyway event,
+    Emitter<ConversationState> emit,
+  ) => _videoOutbox.sendAnyway(event.id);
 
   /// Whether two persisted-message lists carry the same messages in the same
   /// order. `DmMessage` is `Equatable`, so element comparison is by value.
@@ -459,6 +561,8 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
           backgroundDelivery: true,
           recipientPubkey: event.recipientPubkeys.first,
           content: event.content,
+          additionalTags: event.additionalTags,
+          createdAt: event.createdAt,
         );
         if (!result.success) {
           if (result.blocked) {
@@ -490,6 +594,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
           backgroundDelivery: true,
           recipientPubkeys: event.recipientPubkeys,
           content: event.content,
+          additionalTags: event.additionalTags,
         );
         if (!results.any((r) => r.success)) {
           if (results.isNotEmpty && results.every((r) => r.blocked)) {

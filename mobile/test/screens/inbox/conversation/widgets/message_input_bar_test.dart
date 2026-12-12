@@ -1,61 +1,276 @@
 // ABOUTME: Widget tests for MessageInputBar.
-// ABOUTME: Tests rendering of text field, send button visibility,
-// ABOUTME: send/clear interactions, and the markdown formatting items
-// ABOUTME: in the text-selection context menu.
+// ABOUTME: Tests the field, the row of actions and the send button at its
+// ABOUTME: end, send/clear interactions, the markdown formatting items
+// ABOUTME: in the text-selection context menu, and the emoji panel that
+// ABOUTME: takes the keyboard's place.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/composer_emoji_panel.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/message_input_bar.dart';
+import 'package:pro_image_editor/emoji_picker.dart' show EmojiPickerUtils;
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   Finder findSendButton(AppLocalizations l10n) =>
       find.bySemanticsLabel(l10n.dmMessageSendLabel);
 
   group(MessageInputBar, () {
+    Future<void> pumpBar(
+      WidgetTester tester,
+      MessageInputBar bar, {
+      bool disableAnimations = false,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(disableAnimations: disableAnimations),
+            child: Scaffold(
+              body: Column(
+                children: [
+                  const Expanded(child: SizedBox.expand()),
+                  bar,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Finder sendButton() => find.bySemanticsIdentifier('dm_message_send_button');
+
+    bool sendEnabled(WidgetTester tester) =>
+        tester
+            .widget<DivineIconButton>(find.byType(DivineIconButton))
+            .onPressed !=
+        null;
+
     group('renders', () {
       testWidgets('renders $TextField with hint text', (tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: MessageInputBar(onSend: (_) {})),
-          ),
-        );
+        await pumpBar(tester, MessageInputBar(onSend: (_) {}));
 
         final l10n = lookupAppLocalizations(const Locale('en'));
         expect(find.byType(TextField), findsOneWidget);
         expect(find.text(l10n.dmMessageInputHint), findsOneWidget);
       });
 
-      testWidgets('does not render send button when text is empty', (
-        tester,
-      ) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: MessageInputBar(onSend: (_) {})),
-          ),
-        );
+      testWidgets('shows only the field while it is idle', (tester) async {
+        await pumpBar(tester, MessageInputBar(onSend: (_) {}));
 
-        expect(find.byType(DivineIcon), findsNothing);
+        expect(sendButton(), findsNothing);
       });
 
-      testWidgets('renders send button after text is entered', (tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: MessageInputBar(onSend: (_) {})),
+      testWidgets('shows the row of actions and send once the field has '
+          'focus', (tester) async {
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            onSend: (_) {},
+            actions: [
+              MessageInputButtonAction(
+                icon: DivineIconName.image,
+                semanticLabel: 'Gallery',
+                semanticIdentifier: 'gallery',
+                onPressed: () {},
+              ),
+            ],
           ),
         );
 
-        await tester.enterText(find.byType(TextField), 'Hello');
+        await tester.showKeyboard(find.byType(TextField));
+        await tester.pumpAndSettle();
+
+        expect(sendButton(), findsOneWidget);
+        expect(find.bySemanticsIdentifier('gallery'), findsOneWidget);
+      });
+
+      testWidgets('opens the row with the keyboard, its buttons one after '
+          'another', (tester) async {
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            onSend: (_) {},
+            actions: [
+              for (var i = 0; i < 3; i++)
+                MessageInputButtonAction(
+                  icon: DivineIconName.image,
+                  semanticLabel: 'Action $i',
+                  semanticIdentifier: 'action_$i',
+                  onPressed: () {},
+                ),
+            ],
+          ),
+        );
+        final idleHeight = tester.getSize(find.byType(MessageInputBar)).height;
+
+        await tester.showKeyboard(find.byType(TextField));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+        final openingHeight = tester
+            .getSize(find.byType(MessageInputBar))
+            .height;
+        double opacityOf(String id) => tester
+            .widget<FadeTransition>(
+              find
+                  .ancestor(
+                    of: find.bySemanticsIdentifier(id),
+                    matching: find.byType(FadeTransition),
+                  )
+                  .first,
+            )
+            .opacity
+            .value;
+        expect(opacityOf('action_0'), greaterThan(opacityOf('action_2')));
+
+        await tester.pumpAndSettle();
+        final openHeight = tester.getSize(find.byType(MessageInputBar)).height;
+        expect(openingHeight, greaterThan(idleHeight));
+        expect(openingHeight, lessThan(openHeight));
+        expect(opacityOf('action_2'), equals(1));
+      });
+
+      testWidgets('folds the row away when the empty field is left', (
+        tester,
+      ) async {
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            onSend: (_) {},
+            actions: [
+              MessageInputButtonAction(
+                icon: DivineIconName.image,
+                semanticLabel: 'Gallery',
+                semanticIdentifier: 'gallery',
+                onPressed: () {},
+              ),
+            ],
+          ),
+        );
+        await tester.showKeyboard(find.byType(TextField));
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsIdentifier('gallery'), findsOneWidget);
+
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+
+        expect(find.bySemanticsIdentifier('gallery'), findsNothing);
+        expect(sendButton(), findsNothing);
+      });
+
+      testWidgets('shows the row at once when motion is reduced', (
+        tester,
+      ) async {
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (_) {}),
+          disableAnimations: true,
+        );
+
+        await tester.showKeyboard(find.byType(TextField));
         await tester.pump();
 
-        expect(find.byType(DivineIcon), findsOneWidget);
+        expect(sendButton(), findsOneWidget);
+      });
+
+      testWidgets('shows the attachments above the text', (tester) async {
+        const attachment = SizedBox(height: 40, child: Text('attached'));
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            onSend: (_) {},
+            attachments: attachment,
+            canSendWithoutText: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getBottomLeft(find.text('attached')).dy,
+          lessThanOrEqualTo(tester.getTopLeft(find.byType(TextField)).dy),
+        );
+        // Something waits to be sent, so the row stays out without focus.
+        expect(sendButton(), findsOneWidget);
+      });
+    });
+
+    group('send button', () {
+      testWidgets('stays in place, disabled, until there is something to '
+          'send', (tester) async {
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        var sends = 0;
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (_) => sends++, controller: controller),
+        );
+        await tester.showKeyboard(find.byType(TextField));
+        await tester.pumpAndSettle();
+        final empty = tester.getCenter(sendButton());
+        expect(sendEnabled(tester), isFalse);
+
+        await tester.tap(sendButton());
+        await tester.pump();
+        expect(sends, isZero);
+
+        controller.text = 'Hi';
+        await tester.pumpAndSettle();
+
+        expect(sendEnabled(tester), isTrue);
+        expect(tester.getCenter(sendButton()), equals(empty));
+      });
+
+      testWidgets('sends with an empty field when attachments wait', (
+        tester,
+      ) async {
+        String? sent;
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            onSend: (text) => sent = text,
+            canSendWithoutText: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(sendButton());
+        await tester.pump();
+
+        expect(sent, isEmpty);
+      });
+
+      testWidgets('is held by a spinner while a send goes out', (
+        tester,
+      ) async {
+        var actionTaps = 0;
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            onSend: (_) {},
+            canSendWithoutText: true,
+            sending: true,
+            actions: [
+              MessageInputButtonAction(
+                icon: DivineIconName.image,
+                semanticLabel: 'Gallery',
+                semanticIdentifier: 'gallery',
+                onPressed: () => actionTaps++,
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        expect(sendButton(), findsNothing);
+        expect(find.byType(DivineCircularProgressIndicator), findsOneWidget);
+        await tester.tap(find.bySemanticsIdentifier('gallery'));
+        expect(actionTaps, isZero);
       });
     });
 
@@ -64,19 +279,13 @@ void main() {
         tester,
       ) async {
         String? sentText;
-
-        await tester.pumpWidget(
-          MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: MessageInputBar(onSend: (text) => sentText = text),
-            ),
-          ),
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (text) => sentText = text),
         );
 
         await tester.enterText(find.byType(TextField), '  Hello  ');
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         final l10n = lookupAppLocalizations(const Locale('en'));
         await tester.tap(findSendButton(l10n));
@@ -86,91 +295,555 @@ void main() {
       });
 
       testWidgets('clears text field after sending', (tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: MessageInputBar(onSend: (_) {})),
-          ),
-        );
+        await pumpBar(tester, MessageInputBar(onSend: (_) {}));
 
         await tester.enterText(find.byType(TextField), 'Hello');
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         final l10n = lookupAppLocalizations(const Locale('en'));
         await tester.tap(findSendButton(l10n));
         await tester.pump();
 
         final textField = tester.widget<TextField>(find.byType(TextField));
-
         expect(textField.controller!.text, equals(''));
+      });
+
+      testWidgets('keeps the text when the caller clears it itself', (
+        tester,
+      ) async {
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (_) {}, clearOnSend: false),
+        );
+
+        await tester.enterText(find.byType(TextField), 'Hello');
+        await tester.pumpAndSettle();
+        await tester.tap(sendButton());
+        await tester.pump();
+
+        final textField = tester.widget<TextField>(find.byType(TextField));
+        expect(textField.controller!.text, equals('Hello'));
       });
 
       testWidgets('does not call onSend when text is whitespace only', (
         tester,
       ) async {
         var sendCalled = false;
-
-        await tester.pumpWidget(
-          MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: MessageInputBar(onSend: (_) => sendCalled = true),
-            ),
-          ),
+        await pumpBar(
+          tester,
+          MessageInputBar(onSend: (_) => sendCalled = true),
         );
 
         await tester.enterText(find.byType(TextField), '   ');
+        await tester.pumpAndSettle();
+        await tester.tap(sendButton());
         await tester.pump();
 
-        // Send button should not appear for whitespace-only input.
-        expect(find.byType(DivineIcon), findsNothing);
+        expect(sendEnabled(tester), isFalse);
         expect(sendCalled, isFalse);
+      });
+
+      testWidgets('runs an action when its button is tapped', (tester) async {
+        var taps = 0;
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            onSend: (_) {},
+            actions: [
+              MessageInputButtonAction(
+                icon: DivineIconName.image,
+                semanticLabel: 'Gallery',
+                semanticIdentifier: 'gallery',
+                onPressed: () => taps++,
+              ),
+            ],
+          ),
+        );
+        await tester.showKeyboard(find.byType(TextField));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.bySemanticsLabel('Gallery'));
+        await tester.pump();
+
+        expect(taps, equals(1));
+        // A tap in the row leaves the field focused, so the row stays.
+        expect(sendButton(), findsOneWidget);
+      });
+
+      testWidgets('scrolls the actions on a narrow phone and keeps send in '
+          'place', (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        var lastTapped = 0;
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            onSend: (_) {},
+            actions: [
+              const MessageInputEmojiAction(),
+              for (var i = 0; i < 5; i++)
+                MessageInputButtonAction(
+                  icon: DivineIconName.image,
+                  semanticLabel: 'Action $i',
+                  semanticIdentifier: 'action_$i',
+                  onPressed: i == 4 ? () => lastTapped++ : () {},
+                ),
+            ],
+          ),
+        );
+        await tester.showKeyboard(find.byType(TextField));
+        await tester.pumpAndSettle();
+
+        final last = find.bySemanticsIdentifier('action_4');
+        final sendLeft = tester.getTopLeft(sendButton()).dx;
+        expect(tester.getSize(last).width, equals(48));
+        // The last action sits partly under send until the row scrolls.
+        expect(tester.getTopRight(last).dx, greaterThan(sendLeft));
+
+        await tester.drag(
+          find.bySemanticsIdentifier('action_0'),
+          const Offset(-200, 0),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.getTopLeft(sendButton()).dx, equals(sendLeft));
+        expect(
+          tester.getTopRight(last).dx,
+          lessThanOrEqualTo(sendLeft),
+        );
+        await tester.tap(last);
+        expect(lastTapped, equals(1));
+        expect(tester.takeException(), isNull);
       });
     });
 
-    group('attach video', () {
-      testWidgets('tapping the attach affordance invokes onAttachVideo', (
-        tester,
-      ) async {
-        var attachCalls = 0;
+    group('emoji panel', () {
+      const keyboardHeight = 300.0;
+      final l10n = lookupAppLocalizations(const Locale('en'));
 
-        await tester.pumpWidget(
-          MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: MessageInputBar(
-                onSend: (_) {},
-                onAttachVideo: () => attachCalls++,
-              ),
-            ),
-          ),
-        );
-
-        await tester.tap(
-          find.bySemanticsIdentifier('dm_attach_video_button'),
-        );
-        await tester.pump();
-
-        expect(attachCalls, equals(1));
+      setUp(() {
+        // The panel reads its recently used emoji from preferences.
+        SharedPreferences.setMockInitialValues({});
       });
 
-      testWidgets('hides the attach affordance when no callback is provided', (
-        tester,
-      ) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: MessageInputBar(onSend: (_) {})),
+      /// Pumps the bar with the field focused, so its row of actions shows.
+      Future<TextEditingController> pumpEmojiBar(
+        WidgetTester tester, {
+        bool showEmojiPicker = true,
+      }) async {
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        await pumpBar(
+          tester,
+          MessageInputBar(
+            controller: controller,
+            actions: [if (showEmojiPicker) const MessageInputEmojiAction()],
+            onSend: (_) {},
           ),
         );
+        await tester.showKeyboard(find.byType(TextField));
+        await tester.pumpAndSettle();
+        return controller;
+      }
 
+      /// Raises or lowers the software keyboard to [height].
+      Future<void> setKeyboard(WidgetTester tester, double height) async {
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: height * tester.view.devicePixelRatio,
+        );
+        await tester.pump();
+      }
+
+      Finder toggle() => find.bySemanticsIdentifier('dm_emoji_toggle_button');
+
+      bool fieldReadOnly(WidgetTester tester) =>
+          tester.widget<TextField>(find.byType(TextField)).readOnly;
+
+      double barTop(WidgetTester tester) =>
+          tester.getTopLeft(find.byType(TextField)).dy;
+
+      testWidgets('shows no emoji button unless the caller asks for one', (
+        tester,
+      ) async {
+        await pumpEmojiBar(tester, showEmojiPicker: false);
+
+        expect(toggle(), findsNothing);
+      });
+
+      testWidgets(
+        'opens the panel in place of the keyboard and keeps the cursor',
+        (tester) async {
+          await pumpEmojiBar(tester);
+          await tester.showKeyboard(find.byType(TextField));
+          expect(tester.testTextInput.isVisible, isTrue);
+
+          await tester.tap(find.bySemanticsLabel(l10n.dmComposerShowEmoji));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ComposerEmojiPanel), findsOneWidget);
+          expect(fieldReadOnly(tester), isTrue);
+          expect(tester.testTextInput.isVisible, isFalse);
+          final field = tester.widget<TextField>(find.byType(TextField));
+          expect(field.focusNode!.hasFocus, isTrue);
+          expect(
+            find.bySemanticsLabel(l10n.dmComposerShowKeyboard),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets('picking an emoji types it at the cursor', (tester) async {
+        final controller = await pumpEmojiBar(tester);
+        controller.value = const TextEditingValue(
+          text: 'Hi there',
+          selection: TextSelection.collapsed(offset: 2),
+        );
+
+        await tester.tap(toggle());
+        await tester.pumpAndSettle();
+        // Nothing was used recently, so the list starts with the smileys.
+        await tester.tap(find.text('😀'));
+        await tester.pump();
+
+        expect(controller.text, equals('Hi😀 there'));
+        expect(controller.selection.baseOffset, equals('Hi😀'.length));
+      });
+
+      group('recent emoji', () {
+        Finder inPanel(String emoji) => find.descendant(
+          of: find.byType(ComposerEmojiPanel),
+          matching: find.text(emoji),
+        );
+
+        Future<List<String>> storedRecent() async => [
+          for (final entry in await EmojiPickerUtils().getRecentEmojis())
+            entry.emoji.emoji,
+        ];
+
+        testWidgets('stay as they were while writing', (tester) async {
+          await pumpEmojiBar(tester);
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('😀'));
+          await tester.pumpAndSettle();
+
+          expect(await storedRecent(), isEmpty);
+          // Only the smileys show it; there is no recent row yet.
+          expect(inPanel('😀'), findsOneWidget);
+        });
+
+        testWidgets('take the emoji sent, not one deleted again before', (
+          tester,
+        ) async {
+          final controller = await pumpEmojiBar(tester);
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+          await tester.tap(find.text('😃'));
+          await tester.pump();
+          await tester.tap(find.bySemanticsLabel(l10n.commonDelete));
+          await tester.pump();
+          expect(controller.text, equals('😀'));
+
+          await tester.tap(sendButton());
+          await tester.pumpAndSettle();
+
+          expect(await storedRecent(), equals(['😀']));
+          // The open panel shows it at once, in the recent row too.
+          expect(inPanel('😀'), findsNWidgets(2));
+          expect(inPanel('😃'), findsOneWidget);
+        });
+      });
+
+      testWidgets('a category tab scrolls the list to its category', (
+        tester,
+      ) async {
+        await pumpEmojiBar(tester);
+        await tester.tap(toggle());
+        await tester.pumpAndSettle();
+        expect(find.text('🏁'), findsNothing);
+
+        await tester.tap(find.byType(Tab).last);
+        // The list ignores its own scroll for 200 ms after a tab jump.
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pumpAndSettle();
+
+        expect(find.text('🏁'), findsOneWidget);
+        expect(find.text('😀'), findsNothing);
+      });
+
+      testWidgets('the delete key removes the character before the cursor', (
+        tester,
+      ) async {
+        final controller = await pumpEmojiBar(tester);
+        controller.value = const TextEditingValue(
+          text: 'Hey!',
+          selection: TextSelection.collapsed(offset: 4),
+        );
+
+        await tester.tap(toggle());
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel(l10n.commonDelete));
+        await tester.pump();
+
+        expect(controller.text, equals('Hey'));
+      });
+
+      group("editing by the field's rules", () {
+        Finder deleteKey() => find.bySemanticsLabel(l10n.commonDelete);
+
+        /// Opens the panel, then gives the field [value]: focusing the field
+        /// first would move a selection set before it.
+        Future<TextEditingController> openWith(
+          WidgetTester tester,
+          TextEditingValue value,
+        ) async {
+          final controller = await pumpEmojiBar(tester);
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+          controller.value = value;
+          await tester.pump();
+          return controller;
+        }
+
+        testWidgets('the delete key removes only the selected text', (
+          tester,
+        ) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'abc',
+              selection: TextSelection(baseOffset: 1, extentOffset: 2),
+            ),
+          );
+
+          await tester.tap(deleteKey());
+          await tester.pump();
+
+          expect(controller.text, equals('ac'));
+          expect(
+            controller.selection,
+            const TextSelection.collapsed(offset: 1),
+          );
+        });
+
+        testWidgets('the delete key removes a whole emoji before the cursor', (
+          tester,
+        ) async {
+          const family = '👨‍👩‍👧';
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'Hi$family!',
+              selection: TextSelection.collapsed(offset: 'Hi$family'.length),
+            ),
+          );
+
+          await tester.tap(deleteKey());
+          await tester.pump();
+
+          expect(controller.text, equals('Hi!'));
+          expect(
+            controller.selection,
+            const TextSelection.collapsed(offset: 2),
+          );
+        });
+
+        // A line break or a tab ends a word as a space does, so a held
+        // delete never reaches into the line above.
+        for (final (separator, text, kept) in const [
+          ('a space', 'see you soon', 'see you'),
+          ('a line break', 'first\nsecond', 'first'),
+          ('a line break after spaces', 'first line\nsecond', 'first line'),
+          ('a tab', 'one\ttwo', 'one'),
+        ]) {
+          testWidgets('holding the delete key removes the word before the '
+              'cursor up to $separator', (tester) async {
+            final controller = await openWith(
+              tester,
+              TextEditingValue(
+                text: text,
+                selection: TextSelection.collapsed(offset: text.length),
+              ),
+            );
+
+            await tester.longPress(deleteKey());
+            await tester.pump();
+
+            expect(controller.text, equals(kept));
+          });
+        }
+
+        testWidgets('a pick replaces the selected text', (tester) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'Hi there',
+              selection: TextSelection(baseOffset: 3, extentOffset: 8),
+            ),
+          );
+
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+
+          expect(controller.text, equals('Hi 😀'));
+          expect(
+            controller.selection,
+            const TextSelection.collapsed(offset: 'Hi 😀'.length),
+          );
+        });
+
+        testWidgets('a pick is refused once the message is at the limit', (
+          tester,
+        ) async {
+          final full = 'a' * dmComposerMaxCharacters;
+          final controller = await openWith(
+            tester,
+            TextEditingValue(
+              text: full,
+              selection: TextSelection.collapsed(offset: full.length),
+            ),
+          );
+
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+
+          expect(controller.text, equals(full));
+        });
+
+        testWidgets('a pick at the limit still replaces a selection', (
+          tester,
+        ) async {
+          final full = 'a' * dmComposerMaxCharacters;
+          final controller = await openWith(
+            tester,
+            TextEditingValue(
+              text: full,
+              selection: TextSelection(
+                baseOffset: full.length - 1,
+                extentOffset: full.length,
+              ),
+            ),
+          );
+
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+
+          expect(controller.text, equals('${'a' * (full.length - 1)}😀'));
+          expect(
+            controller.text.characters.length,
+            equals(dmComposerMaxCharacters),
+          );
+        });
+      });
+
+      testWidgets('the keyboard button brings the keyboard back', (
+        tester,
+      ) async {
+        await pumpEmojiBar(tester);
+        await tester.tap(toggle());
+        await tester.pumpAndSettle();
+        expect(tester.testTextInput.isVisible, isFalse);
+
+        await tester.tap(find.bySemanticsLabel(l10n.dmComposerShowKeyboard));
+        await tester.pump();
+
+        expect(fieldReadOnly(tester), isFalse);
+        expect(tester.testTextInput.isVisible, isTrue);
+        // No keyboard rises in a test, so the panel gives its room back.
+        await tester.pumpAndSettle(const Duration(milliseconds: 500));
+        expect(find.byType(ComposerEmojiPanel), findsNothing);
+      });
+
+      testWidgets('tapping the field while the panel is open brings the '
+          'keyboard back', (tester) async {
+        await pumpEmojiBar(tester);
+        await tester.tap(toggle());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(TextField));
+        await tester.pump();
+
+        expect(fieldReadOnly(tester), isFalse);
+        expect(tester.testTextInput.isVisible, isTrue);
+      });
+
+      testWidgets('closes the panel when the field loses focus', (
+        tester,
+      ) async {
+        await pumpEmojiBar(tester);
+        await tester.tap(toggle());
+        await tester.pumpAndSettle();
+
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ComposerEmojiPanel), findsNothing);
+        expect(fieldReadOnly(tester), isFalse);
+      });
+
+      testWidgets('back closes the panel and stays on the page', (
+        tester,
+      ) async {
+        await pumpEmojiBar(tester);
+        await tester.tap(toggle());
+        await tester.pumpAndSettle();
+
+        final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+        final handled = await navigator.maybePop();
+        await tester.pumpAndSettle();
+
+        expect(handled, isTrue);
+        expect(find.byType(ComposerEmojiPanel), findsNothing);
+        expect(find.byType(MessageInputBar), findsOneWidget);
+      });
+
+      testWidgets('the bar stays put while the keyboard slides away under '
+          'the panel and back over it', (tester) async {
+        addTearDown(tester.view.resetViewInsets);
+        await pumpEmojiBar(tester);
+        await tester.showKeyboard(find.byType(TextField));
+        await setKeyboard(tester, keyboardHeight);
+        final withKeyboard = barTop(tester);
+
+        await tester.tap(toggle());
+        await tester.pump();
+        for (final inset in [220.0, 120.0, 40.0, 0.0]) {
+          await setKeyboard(tester, inset);
+          expect(barTop(tester), equals(withKeyboard), reason: 'at $inset');
+        }
+        await tester.pumpAndSettle();
+        expect(barTop(tester), equals(withKeyboard));
+
+        await tester.tap(toggle());
+        await tester.pump();
+        for (final inset in [60.0, 180.0, keyboardHeight]) {
+          await setKeyboard(tester, inset);
+          expect(barTop(tester), equals(withKeyboard), reason: 'at $inset');
+        }
+        await tester.pumpAndSettle();
+        expect(barTop(tester), equals(withKeyboard));
+        expect(find.byType(ComposerEmojiPanel), findsNothing);
+      });
+
+      testWidgets('without a keyboard the panel slides in under the bar', (
+        tester,
+      ) async {
+        await pumpEmojiBar(tester);
+        final resting = barTop(tester);
+
+        await tester.tap(toggle());
+        await tester.pumpAndSettle();
+
+        expect(barTop(tester), lessThan(resting));
         expect(
-          find.bySemanticsIdentifier('dm_attach_video_button'),
-          findsNothing,
+          tester.getTopLeft(find.byType(ComposerEmojiPanel)).dy,
+          greaterThan(barTop(tester)),
         );
       });
     });
@@ -225,7 +898,7 @@ void main() {
         );
 
         await tester.enterText(find.byType(TextField), 'line one\nline two');
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         final l10n = lookupAppLocalizations(const Locale('en'));
         await tester.tap(findSendButton(l10n));
@@ -244,7 +917,7 @@ void main() {
         );
 
         await tester.enterText(find.byType(TextField), 'Hello');
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         final l10n = lookupAppLocalizations(const Locale('en'));
         expect(find.bySemanticsLabel(l10n.dmMessageSendLabel), findsOneWidget);
@@ -543,10 +1216,7 @@ void main() {
         await tester.enterText(find.byType(TextField), 'a' * typed);
         await tester.pump();
 
-        expect(
-          find.text('${dmComposerMaxCharacters - typed}'),
-          findsOneWidget,
-        );
+        expect(find.text('${dmComposerMaxCharacters - typed}'), findsOneWidget);
       });
 
       testWidgets('sends the truncated text, never the full paste', (
@@ -567,7 +1237,7 @@ void main() {
           find.byType(TextField),
           'b' * (dmComposerMaxCharacters * 2),
         );
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         final l10n = lookupAppLocalizations(const Locale('en'));
         await tester.tap(findSendButton(l10n));

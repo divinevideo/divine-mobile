@@ -4336,9 +4336,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Opslaan met watermerk';
 
   @override
-  String get dmAttachVideo => 'Video toevoegen';
-
-  @override
   String get dmVideoUnavailable => 'Video kon niet worden geopend';
 
   @override
@@ -4357,6 +4354,41 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video uit je galerij';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Concept uit je bibliotheek';
+
+  @override
+  String get dmDraftPickerTitle => 'Concept versturen';
+
+  @override
+  String get dmComposerShowEmoji => 'Emoji tonen';
+
+  @override
+  String get dmComposerShowKeyboard => 'Toetsenbord tonen';
+
+  @override
+  String get dmAttachRecordVideo => 'Video opnemen';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Concept';
+
+  @override
+  String get dmAttachSticker => 'Sticker toevoegen';
+
+  @override
+  String get dmSticker => 'Sticker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Sticker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'De ander kan gebruiken wat je stuurt';
 
   @override
   String get dmClipBadge => 'Clip';
@@ -4413,8 +4445,18 @@ class AppLocalizationsNl extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Video kon niet worden verstuurd';
 
   @override
-  String get dmClipSendNotVerified =>
-      'We konden niet bevestigen dat deze clip met de Divine-camera is gefilmd, dus hij kan niet als clip worden verstuurd.';
+  String get dmClipNotVerifiedWarning =>
+      'We konden niet bevestigen dat deze clip met de Divine-camera is gefilmd, dus de ander kan hem niet aan de eigen clips toevoegen.';
+
+  @override
+  String get dmClipSendAnyway => 'Toch versturen';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Een clip kon niet worden bevestigd. Open de chat om hem toch te versturen.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Clip nog niet verstuurd';
 
   @override
   String get dmAttachReuseNotice =>

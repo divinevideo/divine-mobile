@@ -118,11 +118,16 @@ abstract class LocalizedTimeFormatter {
   /// preferred 12h/24h style via `DateFormat.jm`. Pass
   /// `MediaQuery.of(context).alwaysUse24HourFormat` from the callsite
   /// so the OS-level clock override is honoured.
+  ///
+  /// A message from the last minute reads "Now", unless [nowForLastMinute]
+  /// is false: then it shows its time of day too, so the label does not
+  /// change a minute later.
   static String formatMessageTime(
     AppLocalizations l10n,
     int unixSeconds, {
     String? locale,
     bool use24Hour = false,
+    bool nowForLastMinute = true,
   }) {
     final now = clock.now();
     final date = DateTime.fromMillisecondsSinceEpoch(
@@ -131,7 +136,7 @@ abstract class LocalizedTimeFormatter {
     ).toLocal();
     final diff = now.difference(date);
 
-    if (diff.inSeconds < 60) return l10n.timeVerboseNow;
+    if (nowForLastMinute && diff.inSeconds < 60) return l10n.timeVerboseNow;
 
     final dayDiff = _calendarDayDiff(now, date);
     if (dayDiff == 0) {

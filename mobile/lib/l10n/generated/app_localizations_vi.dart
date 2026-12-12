@@ -4282,9 +4282,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Lưu kèm watermark';
 
   @override
-  String get dmAttachVideo => 'Đính kèm video';
-
-  @override
   String get dmVideoUnavailable => 'Không mở được video này';
 
   @override
@@ -4303,6 +4300,41 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video từ thư viện ảnh của bạn';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Bản nháp từ thư viện của bạn';
+
+  @override
+  String get dmDraftPickerTitle => 'Gửi bản nháp';
+
+  @override
+  String get dmComposerShowEmoji => 'Hiện biểu tượng cảm xúc';
+
+  @override
+  String get dmComposerShowKeyboard => 'Hiện bàn phím';
+
+  @override
+  String get dmAttachRecordVideo => 'Quay video';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Bản nháp';
+
+  @override
+  String get dmAttachSticker => 'Thêm nhãn dán';
+
+  @override
+  String get dmSticker => 'Nhãn dán';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Nhãn dán: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Người nhận có thể dùng nội dung bạn gửi';
 
   @override
   String get dmClipBadge => 'Clip';
@@ -4360,8 +4392,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Không gửi được video';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Chúng tôi không thể xác nhận clip này được quay bằng camera Divine, nên không thể gửi dưới dạng clip.';
+  String get dmClipNotVerifiedWarning =>
+      'Chúng tôi không thể xác nhận clip này được quay bằng camera Divine, nên người nhận sẽ không thể thêm nó vào clip của họ.';
+
+  @override
+  String get dmClipSendAnyway => 'Vẫn gửi';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Không thể xác minh một clip. Mở cuộc trò chuyện để vẫn gửi clip đó.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Clip chưa được gửi';
 
   @override
   String get dmAttachReuseNotice =>

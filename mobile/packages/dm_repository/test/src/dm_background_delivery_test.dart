@@ -341,6 +341,22 @@ void main() {
       },
     );
 
+    test('dates a message with the time it is given', () async {
+      final queued = await repository.sendMessage(
+        recipientPubkey: peerB,
+        content: 'sent after a sticker',
+        backgroundDelivery: true,
+        createdAt: 1700000123,
+      );
+      final row = (await outgoingDao.getById(queued.queuedRumorId!))!;
+      expect(row.createdAt, equals(1700000123));
+      final finished = repository.recoverFullSend(rumorId: row.id);
+      discovery.complete();
+      expect((await finished).success, isTrue);
+      final messages = await repository.getMessages(row.conversationId);
+      expect(messages.single.createdAt, equals(1700000123));
+    });
+
     test(
       'a synced self-copy stays queued until the recipient route accepts',
       () async {

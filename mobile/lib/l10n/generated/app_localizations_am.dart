@@ -4223,9 +4223,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'በውሃ ምልክት አስቀምጥ';
 
   @override
-  String get dmAttachVideo => 'ቪዲዮ አይዝ';
-
-  @override
   String get dmVideoUnavailable => 'ይህን ቪዲዮ መክፈት አልተቻለም';
 
   @override
@@ -4244,6 +4241,41 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'ቪዲዮ ከጋለሪዎ';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'ረቂቅ ከቤተ-መጽሐፍትዎ';
+
+  @override
+  String get dmDraftPickerTitle => 'ረቂቅ ላክ';
+
+  @override
+  String get dmComposerShowEmoji => 'ኢሞጂ አሳይ';
+
+  @override
+  String get dmComposerShowKeyboard => 'የቁልፍ ሰሌዳ አሳይ';
+
+  @override
+  String get dmAttachRecordVideo => 'ቪዲዮ ቅረጽ';
+
+  @override
+  String get dmComposerAttachmentVideo => 'ቪዲዮ';
+
+  @override
+  String get dmComposerAttachmentDraft => 'ረቂቅ';
+
+  @override
+  String get dmAttachSticker => 'ተለጣፊ ያክሉ';
+
+  @override
+  String get dmSticker => 'ተለጣፊ';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'ተለጣፊ: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'የሚልኩትን መጠቀም ይችላሉ';
 
   @override
   String get dmClipBadge => 'ክሊፕ';
@@ -4300,8 +4332,18 @@ class AppLocalizationsAm extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'ቪዲዮው አልተላከም';
 
   @override
-  String get dmClipSendNotVerified =>
-      'ይህ ክሊፕ በDivine ካሜራ መቀረጹን ማረጋገጥ አልቻልንም፣ ስለዚህ እንደ ክሊፕ መላክ አይቻልም።';
+  String get dmClipNotVerifiedWarning =>
+      'ይህ ክሊፕ በDivine ካሜራ መቀረጹን ማረጋገጥ አልቻልንም፣ ስለዚህ ወደ ክሊፖቻቸው መጨመር አይችሉም።';
+
+  @override
+  String get dmClipSendAnyway => 'ቢሆንም ላክ';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'አንድ ክሊፕ ማረጋገጥ አልተቻለም። ቢሆንም ለመላክ ውይይቱን ይክፈቱ።';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'ክሊፑ ገና አልተላከም';
 
   @override
   String get dmAttachReuseNotice =>

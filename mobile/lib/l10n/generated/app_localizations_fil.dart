@@ -4340,9 +4340,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'I-save na may Watermark';
 
   @override
-  String get dmAttachVideo => 'Maglakip ng video';
-
-  @override
   String get dmVideoUnavailable => 'Hindi mabuksan ang video';
 
   @override
@@ -4361,6 +4358,41 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video mula sa gallery mo';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Draft mula sa library mo';
+
+  @override
+  String get dmDraftPickerTitle => 'Magpadala ng draft';
+
+  @override
+  String get dmComposerShowEmoji => 'Ipakita ang emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Ipakita ang keyboard';
+
+  @override
+  String get dmAttachRecordVideo => 'Mag-record ng video';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Draft';
+
+  @override
+  String get dmAttachSticker => 'Magdagdag ng sticker';
+
+  @override
+  String get dmSticker => 'Sticker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Sticker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Puwede nilang gamitin ang ipinadala mo';
 
   @override
   String get dmClipBadge => 'Clip';
@@ -4418,8 +4450,19 @@ class AppLocalizationsFil extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Hindi naipadala ang video';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Hindi namin makumpirma na kinunan ang clip na ito gamit ang Divine camera, kaya hindi ito maipapadala bilang clip.';
+  String get dmClipNotVerifiedWarning =>
+      'Hindi namin makumpirma na kinunan ang clip na ito gamit ang Divine camera, kaya hindi nila ito maidadagdag sa clips nila.';
+
+  @override
+  String get dmClipSendAnyway => 'Ipadala pa rin';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Hindi ma-verify ang isang clip. Buksan ang chat para ipadala pa rin ito.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics =>
+      'Hindi pa naipapadala ang clip';
 
   @override
   String get dmAttachReuseNotice =>

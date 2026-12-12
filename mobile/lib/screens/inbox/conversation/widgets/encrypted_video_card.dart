@@ -250,6 +250,16 @@ class _Blurhash extends StatelessWidget {
   }
 }
 
+/// The image of a kept frame at [path] as a card decodes it, so a frame
+/// decoded ahead of its card shows from the card's first frame.
+ImageProvider encryptedVideoFrameImage(BuildContext context, String path) =>
+    ResizeImage.resizeIfNeeded(
+      (encryptedVideoCardWidth * MediaQuery.devicePixelRatioOf(context))
+          .round(),
+      null,
+      FileImage(File(path)),
+    );
+
 /// The frame this device kept, decoded at the card's size. Draws nothing
 /// until it decodes, or when the file is gone (the system can clear the cache
 /// it lives in), so the layer under it shows.
@@ -260,12 +270,9 @@ class _KeptFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image.file(
-      File(path),
+    return Image(
+      image: encryptedVideoFrameImage(context, path),
       fit: BoxFit.cover,
-      cacheWidth:
-          (encryptedVideoCardWidth * MediaQuery.devicePixelRatioOf(context))
-              .round(),
       excludeFromSemantics: true,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
     );

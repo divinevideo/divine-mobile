@@ -26,6 +26,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
+import 'package:openvine/blocs/dm/composer/dm_composer_cubit.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
 import 'package:openvine/blocs/dm/conversation/dm_group_renames.dart';
 import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubit.dart';
@@ -45,23 +46,35 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
 import 'package:openvine/models/collaborator_invite.dart';
 import 'package:openvine/models/dm_clip_tag.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/models/outgoing_video_dm.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/draft_transfer_provider.dart';
 import 'package:openvine/providers/follow_relationship_provider.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/short_link_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/inbox/conversation/dm_clip_picker.dart';
+import 'package:openvine/screens/inbox/conversation/dm_clip_recorder.dart';
+import 'package:openvine/screens/inbox/conversation/dm_draft_picker.dart';
+import 'package:openvine/screens/inbox/conversation/dm_share_notice.dart';
+import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_target.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/conversation_focus_list.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_composer_attachments.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_leaving_messages.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/editable_draft_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/sound_request_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
+import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/inbox/inbox_page.dart';
 import 'package:openvine/screens/inbox/widgets/dm_group_rename_notice.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
@@ -69,6 +82,8 @@ import 'package:openvine/screens/inbox/widgets/dm_peer_name_builder.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/collaborator_invite_parser.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
+import 'package:openvine/services/dm_video_preview.dart';
+import 'package:openvine/services/draft_dm_sender.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/utils/clipboard_utils.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -80,6 +95,7 @@ import 'package:openvine/widgets/profile/more_sheet/more_sheet_result.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/save_original_progress_sheet.dart';
 import 'package:openvine/widgets/watermark_download_progress_sheet.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:sound_service/sound_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -114,9 +130,6 @@ class ConversationView extends ConsumerStatefulWidget {
 /// The choice made on the recovery bottom sheet opened by
 /// [_ConversationViewState._onFailedMessageTap].
 enum _FailedMessageAction { resend, delete }
-
-/// Where the composer's attach menu picks a video from.
-enum _AttachSource { clipLibrary, gallery }
 
 class _ConversationViewState extends ConsumerState<ConversationView> {
   bool _isOpeningOptions = false;
@@ -777,154 +790,171 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                 ),
               ),
             ],
-            child: Column(
-              children: [
-                // Wrap the AppBar + messages region in a Listener so any
-                // tap above the input bar — back button, title, options,
-                // dead space in the messages area, a MessageBubble —
-                // dismisses the keyboard before any navigation or sheet
-                // animation begins. The `_SendBar` is intentionally
-                // OUTSIDE this Listener: wrapping the input would
-                // `unfocus` on pointer-down and race with the TextField's
-                // own focus request, producing a re-focus flicker on
-                // every input tap.
-                //
-                // `Listener` catches pointer-downs without entering the
-                // gesture arena, so descendant tap/long-press recognizers
-                // (MessageBubble.onLongPress, ConversationAppBar's buttons)
-                // still resolve normally afterwards. Matches the pattern
-                // shipped in `comments_list.dart`.
-                Expanded(
-                  child: Listener(
-                    behavior: HitTestBehavior.translucent,
-                    onPointerDown: (_) =>
-                        FocusManager.instance.primaryFocus?.unfocus(),
-                    child: Column(
-                      children: [
-                        ConversationAppBar(
-                          displayName: conversationDisplayName,
-                          isResolving: isIdentityResolving,
-                          loadingDisplayName: visualDisplayName,
-                          handle: handle,
-                          onBack: () => context.pop(),
-                          onTitleTap: isGroup
-                              ? _openGroupMembers
-                              : otherPubkey.isNotEmpty
-                              ? () => OtherProfileRouteData(
-                                  npub: NostrKeyUtils.encodePubKey(otherPubkey),
-                                ).push<void>(context)
-                              : null,
-                          onOptions: otherPubkey.isNotEmpty
-                              ? () => _onOptions(
-                                  otherPubkey,
-                                  // A rename is a message to every member,
-                                  // so only a thread open to replies has it.
-                                  canRenameGroup:
-                                      threadWritability ==
-                                      DmThreadWritability.writable,
-                                )
-                              : null,
-                        ),
-                        Expanded(
-                          // Force the messages card to fill the available width
-                          // regardless of its content. Without this, the empty /
-                          // loading state's SingleChildScrollView shrink-wraps the
-                          // ClipRRect down to the EmptyConversation column's
-                          // intrinsic width and the surface card renders as a
-                          // narrow strip; the ListView (with messages) is fine on
-                          // its own.
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(32),
-                              child: ColoredBox(
-                                color: context.vineColors.surfaceContainerHigh,
-                                child: _ConversationContent(
-                                  messageId: widget.messageId,
-                                  currentPubkey: currentPubkey,
-                                  otherPubkey: otherPubkey,
-                                  participantPubkeys: widget.participantPubkeys,
-                                  blockedPubkeys: blockedReactors,
-                                  mutedPubkeys: mutedSenders,
-                                  displayName: conversationDisplayName,
-                                  moderation: moderation,
-                                  isResolving: isIdentityResolving,
-                                  isUnresolved: isUnresolved,
-                                  isGroup: isGroup,
-                                  reactionsEnabled:
-                                      threadWritability ==
-                                      DmThreadWritability.writable,
-                                  retractionsEnabled:
-                                      !isRetiredModerationThread &&
-                                      !isUnresolved,
-                                  sendRecoveryEnabled:
-                                      threadWritability ==
-                                      DmThreadWritability.writable,
-                                  everyMemberBlocked:
-                                      threadWritability ==
-                                      DmThreadWritability.blockedByUs,
-                                  isBlockedByUs: blocklistRepository.isBlocked,
-                                  onBlockSender: _onSenderBlockAction,
-                                  imageUrl: isDeleted ? null : profile?.picture,
-                                  nip05: claimedNip05,
-                                  onViewProfile: otherPubkey.isNotEmpty
-                                      ? () {
-                                          final npub =
-                                              NostrKeyUtils.encodePubKey(
-                                                otherPubkey,
+            child: DmSendFlightScope(
+              child: Column(
+                children: [
+                  // Wrap the AppBar + messages region in a Listener so any
+                  // tap above the input bar — back button, title, options,
+                  // dead space in the messages area, a MessageBubble —
+                  // dismisses the keyboard before any navigation or sheet
+                  // animation begins. The `_SendBar` is intentionally
+                  // OUTSIDE this Listener: wrapping the input would
+                  // `unfocus` on pointer-down and race with the TextField's
+                  // own focus request, producing a re-focus flicker on
+                  // every input tap.
+                  //
+                  // `Listener` catches pointer-downs without entering the
+                  // gesture arena, so descendant tap/long-press recognizers
+                  // (MessageBubble.onLongPress, ConversationAppBar's buttons)
+                  // still resolve normally afterwards. Matches the pattern
+                  // shipped in `comments_list.dart`.
+                  Expanded(
+                    child: Listener(
+                      behavior: HitTestBehavior.translucent,
+                      onPointerDown: (_) =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
+                      child: Column(
+                        children: [
+                          ConversationAppBar(
+                            displayName: conversationDisplayName,
+                            isResolving: isIdentityResolving,
+                            loadingDisplayName: visualDisplayName,
+                            handle: handle,
+                            onBack: () => context.pop(),
+                            onTitleTap: isGroup
+                                ? _openGroupMembers
+                                : otherPubkey.isNotEmpty
+                                ? () => OtherProfileRouteData(
+                                    npub: NostrKeyUtils.encodePubKey(
+                                      otherPubkey,
+                                    ),
+                                  ).push<void>(context)
+                                : null,
+                            onOptions: otherPubkey.isNotEmpty
+                                ? () => _onOptions(
+                                    otherPubkey,
+                                    // A rename is a message to every member,
+                                    // so only a thread open to replies has it.
+                                    canRenameGroup:
+                                        threadWritability ==
+                                        DmThreadWritability.writable,
+                                  )
+                                : null,
+                          ),
+                          Expanded(
+                            // Force the messages card to fill the available width
+                            // regardless of its content. Without this, the empty /
+                            // loading state's SingleChildScrollView shrink-wraps the
+                            // ClipRRect down to the EmptyConversation column's
+                            // intrinsic width and the surface card renders as a
+                            // narrow strip; the ListView (with messages) is fine on
+                            // its own.
+                            //
+                            // A sent attachment flies up within the card, behind
+                            // the app bar as the bubbles are.
+                            child: DmSendFlightBounds(
+                              radius: 32,
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(32),
+                                  child: ColoredBox(
+                                    color:
+                                        context.vineColors.surfaceContainerHigh,
+                                    child: _ConversationContent(
+                                      messageId: widget.messageId,
+                                      currentPubkey: currentPubkey,
+                                      otherPubkey: otherPubkey,
+                                      participantPubkeys:
+                                          widget.participantPubkeys,
+                                      blockedPubkeys: blockedReactors,
+                                      mutedPubkeys: mutedSenders,
+                                      displayName: conversationDisplayName,
+                                      moderation: moderation,
+                                      isResolving: isIdentityResolving,
+                                      isUnresolved: isUnresolved,
+                                      isGroup: isGroup,
+                                      reactionsEnabled:
+                                          threadWritability ==
+                                          DmThreadWritability.writable,
+                                      retractionsEnabled:
+                                          !isRetiredModerationThread &&
+                                          !isUnresolved,
+                                      sendRecoveryEnabled:
+                                          threadWritability ==
+                                          DmThreadWritability.writable,
+                                      everyMemberBlocked:
+                                          threadWritability ==
+                                          DmThreadWritability.blockedByUs,
+                                      isBlockedByUs:
+                                          blocklistRepository.isBlocked,
+                                      onBlockSender: _onSenderBlockAction,
+                                      imageUrl: isDeleted
+                                          ? null
+                                          : profile?.picture,
+                                      nip05: claimedNip05,
+                                      onViewProfile: otherPubkey.isNotEmpty
+                                          ? () {
+                                              final npub =
+                                                  NostrKeyUtils.encodePubKey(
+                                                    otherPubkey,
+                                                  );
+                                              runDetached(
+                                                OtherProfileRouteData(
+                                                  npub: npub,
+                                                ).push<void>(context),
+                                                'open conversation profile',
+                                                logName: 'ConversationView',
+                                                category: LogCategory.ui,
                                               );
-                                          runDetached(
-                                            OtherProfileRouteData(
-                                              npub: npub,
-                                            ).push<void>(context),
-                                            'open conversation profile',
-                                            logName: 'ConversationView',
-                                            category: LogCategory.ui,
-                                          );
-                                        }
-                                      : null,
+                                            }
+                                          : null,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  switch (threadWritability) {
+                    DmThreadWritability.closedRetired => _ClosedThreadNotice(
+                      currentPubkey: currentPubkey,
+                      isGroup: isGroup,
+                    ),
+                    DmThreadWritability.blockedByUs =>
+                      blockedMembers.isEmpty
+                          ? const _BlockedThreadNotice()
+                          : _BlockedGroupNotice(blockedPubkeys: blockedMembers),
+                    DmThreadWritability.unresolved =>
+                      const _UnresolvedThreadNotice(),
+                    // One Column whether or not the banner shows, so the
+                    // composer keeps its draft when a member is unblocked.
+                    DmThreadWritability.writable => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (blockedMembers.isNotEmpty)
+                          _BlockedMembersBanner(
+                            blockedPubkeys: blockedMembers,
+                            onStartChatWithout: currentPubkey.isEmpty
+                                ? null
+                                : () => _openChatWithoutBlocked(currentPubkey),
+                          ),
+                        DmTypingIndicatorSlot(
+                          conversationId: widget.conversationId,
+                          participantPubkeys: widget.participantPubkeys,
+                        ),
+                        _SendBar(
+                          participantPubkeys: widget.participantPubkeys,
                         ),
                       ],
                     ),
-                  ),
-                ),
-                switch (threadWritability) {
-                  DmThreadWritability.closedRetired => _ClosedThreadNotice(
-                    currentPubkey: currentPubkey,
-                    isGroup: isGroup,
-                  ),
-                  DmThreadWritability.blockedByUs =>
-                    blockedMembers.isEmpty
-                        ? const _BlockedThreadNotice()
-                        : _BlockedGroupNotice(blockedPubkeys: blockedMembers),
-                  DmThreadWritability.unresolved =>
-                    const _UnresolvedThreadNotice(),
-                  // One Column whether or not the banner shows, so the
-                  // composer keeps its draft when a member is unblocked.
-                  DmThreadWritability.writable => Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (blockedMembers.isNotEmpty)
-                        _BlockedMembersBanner(
-                          blockedPubkeys: blockedMembers,
-                          onStartChatWithout: currentPubkey.isEmpty
-                              ? null
-                              : () => _openChatWithoutBlocked(currentPubkey),
-                        ),
-                      DmTypingIndicatorSlot(
-                        conversationId: widget.conversationId,
-                        participantPubkeys: widget.participantPubkeys,
-                      ),
-                      _SendBar(participantPubkeys: widget.participantPubkeys),
-                    ],
-                  ),
-                },
-              ],
+                  },
+                ],
+              ),
             ),
           ),
         ),
@@ -1151,22 +1181,23 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
       category: LogCategory.ui,
     );
   }
+}
 
-  void _showErrorToastAndAnnounce(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(DivineSnackbarContainer.snackBar(message, error: true));
-    runDetached(
-      SemanticsService.sendAnnouncement(
-        View.of(context),
-        message,
-        Directionality.of(context),
-      ),
-      'announce DM send error',
-      logName: 'ConversationView',
-      category: LogCategory.ui,
-    );
-  }
+/// Shows [message] as an error snackbar and reads it out.
+void _showErrorToastAndAnnounce(BuildContext context, String message) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(DivineSnackbarContainer.snackBar(message, error: true));
+  runDetached(
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      message,
+      Directionality.of(context),
+    ),
+    'announce DM send error',
+    logName: 'ConversationView',
+    category: LogCategory.ui,
+  );
 }
 
 /// Renders [MessageInputBar]. Deliberately NOT gated on
@@ -1175,17 +1206,147 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
 /// OK-confirmed publish can legitimately run for tens of seconds on a slow
 /// relay or remote signer — freezing the composer for that window swallowed
 /// every follow-up message the user tried to type.
-class _SendBar extends ConsumerStatefulWidget {
+///
+/// A one-to-one thread can also send videos, clips, drafts and stickers: they
+/// wait in the field, held by a [DmComposerCubit], and go out with the text.
+class _SendBar extends ConsumerWidget {
   const _SendBar({required this.participantPubkeys});
 
   final List<String> participantPubkeys;
 
   @override
-  ConsumerState<_SendBar> createState() => _SendBarState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Video and draft DMs address a single recipient; a group has none, so it
+    // gets the text and emoji only.
+    final recipient = participantPubkeys.length == 1
+        ? participantPubkeys.single
+        : '';
+    if (recipient.isEmpty) {
+      return _SendBarComposer(participantPubkeys: participantPubkeys);
+    }
+
+    final owner = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
+    final conversation = context.read<ConversationBloc>();
+    return BlocProvider<DmComposerCubit>(
+      // A new account gets a new composer, so a draft picked under one
+      // account is never sent from another.
+      key: ValueKey((owner, recipient, conversation)),
+      create: (_) {
+        late final DmComposerCubit composer;
+        bool ownsSession() =>
+            owner != null &&
+            !composer.isClosed &&
+            ref.read(nostrSessionProvider).signedInPubkey == owner;
+
+        // Built per send, from what the account has at that moment.
+        Future<DraftDmSendOutcome> sendDraft(String draftId) {
+          if (!ownsSession()) {
+            return Future.value(DraftDmSendOutcome.accountChanged);
+          }
+          final storage = ref.read(draftStorageServiceProvider);
+          final transfer = ref.read(draftTransferServiceProvider);
+          final blocklist = ref.read(contentBlocklistRepositoryProvider);
+          return DraftDmSender(
+            senderPubkey: owner!,
+            recipientPubkey: recipient,
+            conversationId: conversation.conversationId,
+            loadDraft: (id) async {
+              final draft = await storage.getDraftById(id);
+              return draft != null && draft.canPost ? draft : null;
+            },
+            signDraft: (draft) =>
+                transfer.signForTransfer(draft, senderPubkey: owner),
+            exportDraft: (draft) async => transfer.exportDraft(
+              draft,
+              temporaryDirectory: await getTemporaryDirectory(),
+            ),
+            readCoverBlurhash: transfer.readCoverBlurhash,
+            ownsSession: ownsSession,
+            sendPolicy: ref.read(dmSendPolicyProvider),
+            isBlocked: (pubkey) => blocklist.isBlocked(pubkey.toLowerCase()),
+            outbox: ref.read(videoDmOutboxProvider),
+          ).send(draftId);
+        }
+
+        return composer = DmComposerCubit(
+          sendClips: (clips) => conversation.add(
+            ConversationClipsSendRequested(
+              recipientPubkey: recipient,
+              clips: clips,
+            ),
+          ),
+          sendVideo: (video) => conversation.add(
+            ConversationVideoSendRequested(
+              recipientPubkey: recipient,
+              file: video,
+            ),
+          ),
+          sendDraft: sendDraft,
+          sendSticker: (sticker) {
+            final name = DmSticker.fromAssetPath(sticker.assetPath);
+            if (name == null) return;
+            conversation.add(
+              ConversationMessageSent(
+                recipientPubkeys: participantPubkeys,
+                content: DmSticker.contentFor(name),
+                additionalTags: [DmSticker.emojiTagFor(name)],
+                // Dated here, so the text sent with it can be dated after.
+                createdAt: _unixNow(),
+              ),
+            );
+          },
+          readFrame: readDmVideoCardFrame,
+        );
+      },
+      child: BlocListener<DmComposerCubit, DmComposerState>(
+        listenWhen: (previous, current) => previous.status != current.status,
+        listener: (context, state) {
+          final l10n = context.l10n;
+          final message = switch (state.status) {
+            DmComposerStatus.draftFailed => l10n.libraryDraftShareFailed,
+            DmComposerStatus.draftTooLarge => l10n.libraryDraftShareTooLarge,
+            DmComposerStatus.blocked => l10n.dmSendBlockedMessage,
+            DmComposerStatus.recipientBlockedByUs => l10n.dmBlockedThreadTitle,
+            DmComposerStatus.retiredRecipient =>
+              l10n.dmSendBlockedRetiredMessage,
+            DmComposerStatus.idle || DmComposerStatus.sending => null,
+          };
+          if (message != null) _showErrorToastAndAnnounce(context, message);
+        },
+        child: _SendBarComposer(
+          participantPubkeys: participantPubkeys,
+          recipientPubkey: recipient,
+        ),
+      ),
+    );
+  }
 }
 
-class _SendBarState extends ConsumerState<_SendBar> {
+/// The message field, and for a one-to-one thread the buttons that put
+/// videos, clips and drafts in it.
+class _SendBarComposer extends ConsumerStatefulWidget {
+  const _SendBarComposer({
+    required this.participantPubkeys,
+    this.recipientPubkey,
+  });
+
+  final List<String> participantPubkeys;
+
+  /// The single counterparty, when attachments can be sent; a
+  /// [DmComposerCubit] is then above.
+  final String? recipientPubkey;
+
+  @override
+  ConsumerState<_SendBarComposer> createState() => _SendBarComposerState();
+}
+
+class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
   final _controller = TextEditingController();
+
+  /// The text last sent, put back if the send is refused as too long.
+  String? _lastSubmitted;
 
   @override
   void dispose() {
@@ -1193,77 +1354,22 @@ class _SendBarState extends ConsumerState<_SendBar> {
     super.dispose();
   }
 
-  /// Offers a clip from the library or a video from the gallery, where this
-  /// platform can check a clip's C2PA credential. Elsewhere it goes straight
-  /// to the gallery, since a clip could not be checked on either end.
-  Future<void> _onAttach() async {
-    if (!ClipProvenanceVerifier.isSupportedPlatform) {
-      await _onAttachVideo();
-      return;
-    }
-
-    final l10n = context.l10n;
-    _AttachSource? source;
-    await VineBottomSheetActionMenu.show(
-      context: context,
-      // Any received video can be added to the recipient's clips and end up
-      // in a post that credits the sender, so say so before they pick.
-      title: Text(
-        l10n.dmAttachReuseNotice,
-        style: VineTheme.bodyMediumFont(
-          color: context.vineColors.secondaryText,
-        ),
-      ),
-      options: [
-        VineBottomSheetActionData(
-          iconPath: DivineIconName.filmSlate.assetPath,
-          label: l10n.dmAttachClipFromLibrary,
-          onTap: () => source = _AttachSource.clipLibrary,
-        ),
-        VineBottomSheetActionData(
-          iconPath: DivineIconName.images.assetPath,
-          label: l10n.dmAttachVideoFromGallery,
-          onTap: () => source = _AttachSource.gallery,
-        ),
-      ],
-    );
-    if (!mounted) return;
-
-    switch (source) {
-      case _AttachSource.clipLibrary:
-        await _onAttachClip();
-      case _AttachSource.gallery:
-        await _onAttachVideo();
-      case null:
-        return;
-    }
+  /// Records clips with the camera and puts them in the field.
+  Future<void> _onRecord() async {
+    final clips = await ref.read(dmClipRecorderProvider)(context, ref);
+    if (clips == null || clips.isEmpty || !mounted) return;
+    context.read<DmComposerCubit>().addClips(clips);
   }
 
-  /// Picks clips from the library and sends each to the thread's single
-  /// counterparty, marked as clips so they can add them to their own
-  /// library.
-  Future<void> _onAttachClip() async {
-    final participantPubkeys = widget.participantPubkeys;
-    if (participantPubkeys.length != 1) return;
-    final recipient = participantPubkeys.first;
-    if (recipient.isEmpty) return;
-
+  /// Picks clips from the library and puts them in the field.
+  Future<void> _onPickClips() async {
     final clips = await ref.read(dmClipPickerProvider)(context);
     if (clips == null || clips.isEmpty || !mounted) return;
-
-    context.read<ConversationBloc>().add(
-      ConversationClipsSendRequested(recipientPubkey: recipient, clips: clips),
-    );
+    context.read<DmComposerCubit>().addClips(clips);
   }
 
-  /// Picks a video from the gallery and sends it to the thread's single
-  /// counterparty. Groups never show the affordance.
-  Future<void> _onAttachVideo() async {
-    final participantPubkeys = widget.participantPubkeys;
-    if (participantPubkeys.length != 1) return;
-    final recipient = participantPubkeys.first;
-    if (recipient.isEmpty) return;
-
+  /// Picks a video from the gallery and puts it in the field.
+  Future<void> _onPickVideo() async {
     final XFile? picked;
     try {
       picked = await ref
@@ -1280,17 +1386,79 @@ class _SendBarState extends ConsumerState<_SendBar> {
       return;
     }
     if (picked == null || !mounted) return;
+    await context.read<DmComposerCubit>().addGalleryVideo(File(picked.path));
+  }
 
+  /// Picks one of the person's drafts and puts it in the field.
+  Future<void> _onPickDraft() async {
+    final draft = await ref.read(dmDraftPickerProvider)(context, ref);
+    if (draft == null || !mounted) return;
+    context.read<DmComposerCubit>().addDraft(draft);
+  }
+
+  /// Picks a Divine sticker and puts it in the field.
+  Future<void> _onPickSticker() async {
+    final sticker = await ref.read(dmStickerPickerProvider)(context);
+    if (sticker == null || !mounted) return;
+    // Only the bundled Divine set has a public copy other clients can show.
+    if (DmSticker.fromAssetPath(sticker.assetPath) == null) return;
+    context.read<DmComposerCubit>().addSticker(sticker);
+  }
+
+  /// Sends what waits in the field, then the text. The text stays when an
+  /// attachment cannot go, so nothing is sent out of order.
+  ///
+  /// The first clips or draft sent are held for a notice saying what the
+  /// recipient can do with them, and stay in the field if it is dismissed.
+  Future<void> _send(String text) async {
+    final composer = widget.recipientPubkey == null
+        ? null
+        : context.read<DmComposerCubit>();
+    var sentSticker = false;
+    if (composer != null) {
+      final waiting = composer.state;
+      sentSticker = waiting.hasStickers;
+      final confirmed = await confirmDmShareNotices(
+        context,
+        ref.read(sharedPreferencesProvider),
+        sendsClips: waiting.hasClips,
+        sendsDrafts: waiting.hasDrafts,
+      );
+      if (!confirmed || !mounted) return;
+      if (!await composer.send()) return;
+    }
+    if (!mounted || text.isEmpty) return;
+    _lastSubmitted = text;
+    _controller.clear();
+    DmSendFlightScope.maybeOf(
+      context,
+    )?.launch(key: DmSendFlightKeys.message(text));
     context.read<ConversationBloc>().add(
-      ConversationVideoSendRequested(
-        recipientPubkey: recipient,
-        file: File(picked.path),
+      ConversationMessageSent(
+        recipientPubkeys: widget.participantPubkeys,
+        content: text,
+        // A second after the sticker sent with it, so both phones show the
+        // text below it, as the field did, rather than settle a shared
+        // second by event id.
+        createdAt: sentSticker ? _unixNow() + 1 : null,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final oneToOne = widget.recipientPubkey != null;
+    final offersClips = ClipProvenanceVerifier.isSupportedPlatform;
+    final (hasAttachments, sending) = oneToOne
+        ? context.select(
+            (DmComposerCubit composer) => (
+              composer.state.attachments.isNotEmpty,
+              composer.state.isSending,
+            ),
+          )
+        : (false, false);
+
     // An oversized rumor is refused before the enqueue, so it leaves no queue
     // row and no bubble to carry the failure (#7331). The bar has already
     // cleared itself by then, so put the text back: it is the only copy the
@@ -1309,23 +1477,60 @@ class _SendBarState extends ConsumerState<_SendBar> {
       },
       child: MessageInputBar(
         controller: _controller,
-        // Video DMs address a single recipient; a group has none, so the
-        // affordance is hidden rather than a dead tap.
-        onAttachVideo: widget.participantPubkeys.length == 1 ? _onAttach : null,
-        onSend: (text) {
-          _lastSubmitted = text;
-          context.read<ConversationBloc>().add(
-            ConversationMessageSent(
-              recipientPubkeys: widget.participantPubkeys,
-              content: text,
+        // Cleared once the attachments ahead of the text are queued.
+        clearOnSend: false,
+        attachments: oneToOne ? const DmComposerAttachments() : null,
+        canSendWithoutText: hasAttachments,
+        sending: sending,
+        onSend: (text) => runDetached(
+          _send(text),
+          'send DM composer',
+          logName: 'ConversationView',
+          category: LogCategory.ui,
+        ),
+        actions: [
+          if (oneToOne && offersClips)
+            MessageInputButtonAction(
+              icon: DivineIconName.videoCamera,
+              semanticLabel: l10n.dmAttachRecordVideo,
+              semanticIdentifier: 'dm_composer_record_button',
+              onPressed: _onRecord,
             ),
-          );
-        },
+          if (oneToOne && offersClips)
+            MessageInputButtonAction(
+              icon: DivineIconName.play,
+              semanticLabel: l10n.dmAttachClipFromLibrary,
+              semanticIdentifier: 'dm_composer_clips_button',
+              onPressed: _onPickClips,
+            ),
+          if (oneToOne)
+            MessageInputButtonAction(
+              icon: DivineIconName.image,
+              semanticLabel: l10n.dmAttachVideoFromGallery,
+              semanticIdentifier: 'dm_composer_gallery_button',
+              onPressed: _onPickVideo,
+            ),
+          if (oneToOne)
+            MessageInputButtonAction(
+              icon: DivineIconName.sticker,
+              semanticLabel: l10n.dmAttachSticker,
+              semanticIdentifier: 'dm_composer_sticker_button',
+              onPressed: _onPickSticker,
+            ),
+          if (oneToOne && !kIsWeb)
+            MessageInputButtonAction(
+              icon: DivineIconName.videoDraft,
+              semanticLabel: l10n.dmAttachDraftFromLibrary,
+              semanticIdentifier: 'dm_composer_drafts_button',
+              onPressed: _onPickDraft,
+            ),
+          // Last, beside send: the field's own action rather than a source
+          // of something to attach.
+          const MessageInputEmojiAction(),
+        ],
       ),
     );
   }
-
-  String? _lastSubmitted;
 }
 
 /// Takes the composer's place in a thread keyed on a retired moderation
@@ -1739,7 +1944,7 @@ class _ConversationContent extends StatelessWidget {
       selector: (state) => (
         status: state.status,
         messages: state.displayedMessages,
-        videoSends: _PendingVideoSends(state.displayedVideoSends),
+        videoSends: _PendingVideoSends(state.displayedVideoSlots),
       ),
       builder: (context, selected) {
         return switch (selected.status) {
@@ -1759,7 +1964,7 @@ class _ConversationContent extends StatelessWidget {
           ConversationStatus.loaded =>
             messageId == null &&
                     selected.messages.isEmpty &&
-                    selected.videoSends.entries.isEmpty
+                    selected.videoSends.slots.isEmpty
                 ? (isUnresolved
                       ? const SizedBox.shrink()
                       : EmptyConversation(
@@ -1779,21 +1984,25 @@ class _ConversationContent extends StatelessWidget {
                                 (cubit) => cubit.state.mayBeIncomplete,
                               ),
                         ))
-                : _MessageList(
-                    messageId: messageId,
+                : DmLeavingMessages(
                     messages: selected.messages,
-                    pendingVideoSends: selected.videoSends.entries,
-                    currentPubkey: currentPubkey,
-                    participantPubkeys: participantPubkeys,
-                    blockedPubkeys: blockedPubkeys,
-                    mutedPubkeys: mutedPubkeys,
-                    senderDisplayName: displayName,
-                    reactionsEnabled: reactionsEnabled,
-                    retractionsEnabled: retractionsEnabled,
-                    sendRecoveryEnabled: sendRecoveryEnabled,
-                    everyMemberBlocked: everyMemberBlocked,
-                    isBlockedByUs: isBlockedByUs,
-                    onBlockSender: onBlockSender,
+                    builder: (_, messages, leaving) => _MessageList(
+                      messageId: messageId,
+                      messages: messages,
+                      leaving: leaving,
+                      pendingVideoSlots: selected.videoSends.slots,
+                      currentPubkey: currentPubkey,
+                      participantPubkeys: participantPubkeys,
+                      blockedPubkeys: blockedPubkeys,
+                      mutedPubkeys: mutedPubkeys,
+                      senderDisplayName: displayName,
+                      reactionsEnabled: reactionsEnabled,
+                      retractionsEnabled: retractionsEnabled,
+                      sendRecoveryEnabled: sendRecoveryEnabled,
+                      everyMemberBlocked: everyMemberBlocked,
+                      isBlockedByUs: isBlockedByUs,
+                      onBlockSender: onBlockSender,
+                    ),
                   ),
         };
       },
@@ -1803,15 +2012,15 @@ class _ConversationContent extends StatelessWidget {
 
 /// The pending video bubbles a thread shows, compared by contents.
 ///
-/// [ConversationState.displayedVideoSends] builds a fresh list on every read,
+/// [ConversationState.displayedVideoSlots] builds a fresh list on every read,
 /// so selecting it bare would rebuild the thread on every emit.
 class _PendingVideoSends extends Equatable {
-  const _PendingVideoSends(this.entries);
+  const _PendingVideoSends(this.slots);
 
-  final List<OutgoingVideoDm> entries;
+  final List<PendingVideoSlot> slots;
 
   @override
-  List<Object?> get props => [entries];
+  List<Object?> get props => [slots];
 }
 
 /// The video reference to render as a compact quoted preview above a reply's
@@ -1838,6 +2047,25 @@ DmSharedVideoRef? resolveQuotedVideoRef(
 DmSharedVideoRef? resolveOwnShareVideoRef(DmMessage message) =>
     message.replyToId == null ? message.sharedVideoRef : null;
 
+/// Whether [message] shows on its own rather than as a bubble in a run: a
+/// sticker, or a video or draft card, as [MessageBubble] draws it.
+bool _standsAlone(DmMessage message) {
+  final file = message.fileMetadata;
+  if (file?.isVideo == true || file?.isEditableDraft == true) return true;
+  if (DmSticker.of(message) != null) return true;
+  // Read as the bubble reads it, from the part it shows first.
+  final shown = sliceDmDisplayText(message.content, dmInitialDisplayCodeUnits);
+  return resolveDmVideoTarget(
+        content: shown.text,
+        sharedVideoRef: resolveOwnShareVideoRef(message),
+        contentIsTruncated: shown.hasMore,
+      ) !=
+      null;
+}
+
+/// Now, in Unix seconds, as messages are dated.
+int _unixNow() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
 /// The list key of [entry]'s pending bubble; prefixed so it can never match
 /// a message id.
 String _pendingVideoKey(OutgoingVideoDm entry) => 'pending-video-${entry.id}';
@@ -1853,7 +2081,8 @@ class _MessageList extends StatelessWidget {
   const _MessageList({
     required this.messageId,
     required this.messages,
-    required this.pendingVideoSends,
+    required this.leaving,
+    required this.pendingVideoSlots,
     required this.currentPubkey,
     required this.participantPubkeys,
     required this.blockedPubkeys,
@@ -1869,9 +2098,13 @@ class _MessageList extends StatelessWidget {
 
   final List<DmMessage> messages;
 
-  /// Outgoing videos that have not landed as a message row yet, newest
-  /// first. They sit below [messages], at the newest end of the thread.
-  final List<OutgoingVideoDm> pendingVideoSends;
+  /// The [messages] on their way out of the thread, by id, with how far each
+  /// is still there.
+  final Map<String, Animation<double>> leaving;
+
+  /// Outgoing videos that have not landed as a message row yet, from the
+  /// newest end, each above the messages that came after it stopped.
+  final List<PendingVideoSlot> pendingVideoSlots;
   final String currentPubkey;
   final List<String> participantPubkeys;
 
@@ -2006,6 +2239,7 @@ class _MessageList extends StatelessWidget {
       isVideoShare: videoTarget != null,
       isEncryptedVideo: message.fileMetadata?.isVideo == true,
       isEditableDraft: message.fileMetadata?.isEditableDraft == true,
+      isSticker: DmSticker.of(message) != null,
       canAddToClips: canAddToClips,
       senderBlock: senderBlock,
       showPicker: showPicker,
@@ -2035,7 +2269,8 @@ class _MessageList extends StatelessWidget {
         // user-visible; the action sheet withholds the tile, and this guard
         // keeps it off the clipboard if the action is ever returned.
         if (message.fileMetadata?.isVideo == true ||
-            message.fileMetadata?.isEditableDraft == true) {
+            message.fileMetadata?.isEditableDraft == true ||
+            DmSticker.of(message) != null) {
           return;
         }
         await ClipboardUtils.copy(context, message.content);
@@ -2233,23 +2468,40 @@ class _MessageList extends StatelessWidget {
     // Index built once per render pass so a reply bubble can resolve its
     // parent shared-reel message (and thus the quoted video) in O(1).
     final messagesById = {for (final m in messages) m.id: m};
-    // Rows are keyed by message id and located through
+    // The rows from the newest end, which the reversed list draws at the
+    // bottom: each pending video above the messages that came after it
+    // stopped, and every message by its index in [messages].
+    final rows = <({OutgoingVideoDm? pending, int message})>[];
+    var slot = 0;
+    // A message on its way out no longer counts towards a video's place.
+    var staying = 0;
+    for (var index = 0; index <= messages.length; index++) {
+      while (slot < pendingVideoSlots.length &&
+          pendingVideoSlots[slot].newerMessageCount <= staying) {
+        rows.add((pending: pendingVideoSlots[slot].entry, message: -1));
+        slot++;
+      }
+      if (index < messages.length) {
+        rows.add((pending: null, message: index));
+        if (!leaving.containsKey(messages[index].id)) staying++;
+      }
+    }
+    // Rows are keyed by message id or pending video and located through
     // findChildIndexCallback so a bubble's State (its Show more expansion)
     // survives the index shift every newer message causes in this reversed
     // list. Without the callback the keyed rows are index-matched, every
     // shifted row is inflated afresh, and an expanded bubble collapses.
-    final messageIndexById = {
-      for (var index = 0; index < messages.length; index++)
-        messages[index].id: index,
-    };
-    // Pending video bubbles take the first indices, so the reversed list
-    // draws them at the bottom, and every message index is offset by them.
-    final pendingCount = pendingVideoSends.length;
-    final pendingIndexByKey = {
-      for (var index = 0; index < pendingCount; index++)
-        _pendingVideoKey(pendingVideoSends[index]): index,
+    final rowIndexByKey = {
+      for (final (rowIndex, row) in rows.indexed)
+        switch (row.pending) {
+          final entry? => _pendingVideoKey(entry),
+          null => messages[row.message].id,
+        }: rowIndex,
     };
     final isGroup = _isGroup;
+    final standsAloneById = <String, bool>{};
+    bool standsAlone(DmMessage message) =>
+        standsAloneById.putIfAbsent(message.id, () => _standsAlone(message));
     // Each message that renames the group, and the name it gives (NIP-17).
     final renames = isGroup
         ? dmGroupRenames(messages)
@@ -2294,6 +2546,412 @@ class _MessageList extends StatelessWidget {
       for (final pubkey in mutedPubkeys) pubkey.toLowerCase(),
     };
 
+    // A pending video's bubble, or a message.
+    Widget buildRow(BuildContext context, int itemIndex) {
+      final row = rows[itemIndex];
+      if (row.pending case final entry?) {
+        // Read now: a bubble that shrinks away as the thread closes still
+        // removes its send, after this context is gone.
+        final bloc = context.read<ConversationBloc>();
+        return PendingVideoBubble(
+          key: ValueKey(_pendingVideoKey(entry)),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          entry: entry,
+          onRetry: () => bloc.add(ConversationVideoSendRetried(entry.id)),
+          onRemove: () => bloc.add(ConversationVideoSendRemoved(entry.id)),
+          onSendAnyway: () => bloc.add(ConversationClipSentAnyway(entry.id)),
+        );
+      }
+      final index = row.message;
+      final message = messages[index];
+      final isSent = pubkeysEqual(message.senderPubkey, currentPubkey);
+      final soundRequest = parseSoundRequestMessage(
+        message,
+        ownerPubkey: currentPubkey,
+        isGroup: isGroup,
+      );
+      if (soundRequest != null && context.read<SoundRequestsCubit?>() != null) {
+        if (soundRequest.kind == SoundRequestMessageKind.ready &&
+            messages.take(index).any((newer) {
+              final parsed = parseSoundRequestMessage(
+                newer,
+                ownerPubkey: currentPubkey,
+                isGroup: isGroup,
+              );
+              return parsed?.kind == SoundRequestMessageKind.ready &&
+                  parsed?.requestId == soundRequest.requestId &&
+                  parsed?.senderPubkey == soundRequest.senderPubkey;
+            })) {
+          return const SizedBox.shrink();
+        }
+        return SoundRequestCard(
+          message: soundRequest,
+          isSent: isSent,
+        );
+      }
+
+      // A hidden member's row collapses behind Show. Its message stays in
+      // [messagesById], so a reply quoting it still resolves its video.
+      final isCollapsed = dmMessageHiddenByDefault(
+        isGroup: isGroup,
+        everyMemberBlocked: everyMemberBlocked,
+        senderPubkey: message.senderPubkey,
+        currentUserPubkey: currentPubkey,
+        isHidden: blockedPubkeys.contains,
+      );
+      Widget keyedRow(WidgetBuilder builder) =>
+          isCollapsed ? _HiddenMessageGate(builder: builder) : builder(context);
+
+      // A rename is a line across the thread. One with no text is only the
+      // line; one with text keeps its bubble, under the line.
+      final renamedTo = renames[message.id];
+      if (renamedTo != null && message.content.trim().isEmpty) {
+        if (!isSent) {
+          return keyedRow(
+            (_) => DmGroupRenameNotice(
+              name: renamedTo,
+              senderPubkey: message.senderPubkey,
+              isMine: false,
+            ),
+          );
+        }
+        return BlocSelector<
+          ConversationBloc,
+          ConversationState,
+          DmDeliveryStatus
+        >(
+          selector: (state) => state.statusFor(message.id),
+          builder: (context, status) => DmGroupRenameNotice(
+            name: renamedTo,
+            senderPubkey: message.senderPubkey,
+            isMine: true,
+            deliveryStatus: status,
+            onTap: sendRecoveryEnabled && status == DmDeliveryStatus.failed
+                ? () => _onFailedMessageTap(context, message)
+                : null,
+          ),
+        );
+      }
+      Widget underRenameLine(Widget bubble) => renamedTo == null
+          ? bubble
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DmGroupRenameNotice(
+                  name: renamedTo,
+                  senderPubkey: message.senderPubkey,
+                  isMine: isSent,
+                ),
+                bubble,
+              ],
+            );
+
+      // A collaborative room's invite shows as a card; the rest of its
+      // traffic (answers, snapshots, parts) is room bookkeeping and stays
+      // out of the chat.
+      final roomMessage = isGroup
+          ? null
+          : parseCollabRoomMessage(message, ownerPubkey: currentPubkey);
+      if (roomMessage != null) {
+        if (roomMessage.type != CollabRoomMessageType.invite) {
+          return const SizedBox.shrink();
+        }
+        return keyedRow(
+          (_) => CollabRoomInviteCard(
+            roomId: roomMessage.roomId,
+            isSent: isSent,
+          ),
+        );
+      }
+
+      final invite = CollaboratorInviteParser.parse(message);
+      if (invite != null) {
+        return keyedRow(
+          (_) => withAuthor(
+            message,
+            isSent: isSent,
+            builder: (author) => CollaboratorInviteCard(
+              invite: invite,
+              isSent: isSent,
+              collaboratorPubkey: CollaboratorInvite.collaboratorPubkeyFor(
+                isSent: isSent,
+                currentPubkey: currentPubkey,
+                counterpartyPubkeys: participantPubkeys,
+              ),
+              senderDisplayName: isSent
+                  ? null
+                  : author?.name ?? senderDisplayName,
+            ),
+          ),
+        );
+      }
+
+      // Suppress legacy NIP-04 invite plaintext duplicates (#3559).
+      // Phase 1 stopped new sends from emitting this fallback, but
+      // older app builds and cross-client senders can still produce
+      // bubbles that read "Open Divine to review and accept" (or its
+      // pre-#7915 "diVine" spelling) — useless copy inside Divine, and
+      // the structured fields needed to render an actionable card are
+      // not recoverable from plaintext alone.
+      if (CollaboratorInviteService.hasInvitePlaintextSuffix(
+        message.content,
+      )) {
+        return const SizedBox.shrink();
+      }
+
+      // Grouping: in a reversed list, index 0 is newest (bottom of screen).
+      // "Above" = index + 1 (older), "below" = index - 1 (newer). A sticker
+      // or card stands alone, so the bubbles either side of it start and end
+      // their runs there, and keep their time and tail when it arrives.
+      bool joins(DmMessage neighbour) =>
+          neighbour.senderPubkey == message.senderPubkey &&
+          !standsAlone(neighbour);
+      final isFirstInGroup =
+          index == messages.length - 1 || !joins(messages[index + 1]);
+      final isLastInGroup = index == 0 || !joins(messages[index - 1]);
+
+      // Context for the in-player reply/reaction bar when this bubble's
+      // shared reel is opened. Carries the reel's structured video ref so a
+      // text reply can self-carry the NIP-18 `q` citation (cross-device /
+      // other-client durability).
+      final dmReplyContext = DmReplyContext(
+        conversationId: message.conversationId,
+        participantPubkeys: participantPubkeys,
+        isGroup: isGroup,
+        sharedReelMessageId: message.id,
+        messageAuthorPubkey: message.senderPubkey,
+        hintName: senderDisplayName,
+        isOwnMessage: isSent,
+        sharedVideoRef: message.sharedVideoRef,
+      );
+
+      // A non-reply share renders the full card; a reply that references a
+      // video renders a compact quote above its text (mutually exclusive).
+      final ownShareVideoRef = resolveOwnShareVideoRef(message);
+      final quotedVideoRef = resolveQuotedVideoRef(message, messagesById);
+
+      Widget buildBubbleWithReactions(
+        DmDeliveryStatus status, {
+        DmPeerNameResolution? author,
+      }) {
+        final isDraft = message.fileMetadata?.isEditableDraft == true;
+        final isVoiceMessage = message.fileMetadata?.isAudio == true;
+        Widget bubbleWith({
+          String? encryptedVideoFramePath,
+          DmVideoHold? encryptedVideoHold,
+          String? encryptedVideoFrameBlurhash,
+          DmVoicePlaybackState? voicePlayback,
+        }) => MessageBubble(
+          message: isDraft ? context.l10n.dmSharedDraft : message.content,
+          sticker: DmSticker.of(message),
+          timestamp: LocalizedTimeFormatter.formatMessageTime(
+            context.l10n,
+            message.createdAt,
+            locale: Localizations.localeOf(context).toLanguageTag(),
+            use24Hour: MediaQuery.of(context).alwaysUse24HourFormat,
+            nowForLastMinute: false,
+          ),
+          isSent: isSent,
+          isFirstInGroup: isFirstInGroup,
+          isLastInGroup: isLastInGroup,
+          onLongPress: () => _onMessageLongPress(
+            context,
+            message,
+            isSent,
+            status,
+            message.retractionStatus,
+            context.read<ConversationBloc>().state.messages.any(
+              (persisted) => persisted.id == message.id,
+            ),
+            author,
+          ),
+          // A single tap on a failed own bubble opens the resend/stop-trying
+          // recovery bottom sheet; every other bubble keeps its default tap.
+          // Withheld in a blocked thread, where resending would publish to
+          // the blocked account (see [sendRecoveryEnabled]).
+          //
+          // The retraction arm is gated on [retractionsEnabled] for the same
+          // reason `showDelete` is: on a retired moderation thread the send
+          // policy refuses every kind 5, so offering Try again would loop
+          // straight back to failed.
+          onTap:
+              retractionsEnabled &&
+                  message.retractionStatus != DmRetractionStatus.none
+              ? () => _onUnconfirmedRetractionTap(context, message)
+              : sendRecoveryEnabled &&
+                    isSent &&
+                    status == DmDeliveryStatus.failed
+              ? () => _onFailedMessageTap(context, message)
+              : null,
+          // Double-tap-to-like, hidden on failed own sends to mirror the
+          // long-press picker guard (reacting to a message the recipient
+          // never received is meaningless).
+          onDoubleTap:
+              !reactionsEnabled ||
+                  message.retractionStatus != DmRetractionStatus.none ||
+                  (isSent &&
+                      (status == DmDeliveryStatus.failed ||
+                          status == DmDeliveryStatus.blocked ||
+                          status == DmDeliveryStatus.notSent))
+              ? null
+              : () => _likeOnDoubleTap(context, message),
+          deliveryStatus: status,
+          retractionStatus: message.retractionStatus,
+          dmReplyContext: dmReplyContext,
+          sharedVideoRef: ownShareVideoRef,
+          quotedVideoRef: quotedVideoRef,
+          fileMetadata: message.fileMetadata,
+          draftAttachment: isDraft
+              ? EditableDraftCard(
+                  message: message,
+                  showPreview:
+                      !blockedSenders.contains(
+                        message.senderPubkey.toLowerCase(),
+                      ) &&
+                      !mutedSenders.contains(
+                        message.senderPubkey.toLowerCase(),
+                      ),
+                  canOpen:
+                      !kIsWeb &&
+                      (!isSent || isNoteToSelf) &&
+                      !isGroup &&
+                      isOneToOneWith(message.senderPubkey) &&
+                      !blockedSenders.contains(
+                        message.senderPubkey.toLowerCase(),
+                      ) &&
+                      message.retractionStatus == DmRetractionStatus.none,
+                )
+              : null,
+          isClip: message.isDivineClip,
+          senderName: author?.visualName,
+          isSenderNameResolving: author?.isResolving ?? false,
+          // A received (or own) encrypted video DM opens a decrypt-and-play
+          // page on tap. A failed own send ignores this and keeps the outer
+          // resend affordance.
+          onOpenEncryptedVideo: message.fileMetadata?.isVideo == true
+              ? () => DmVideoPlayPage.open(
+                  context,
+                  message,
+                  canAddToClips:
+                      !isSent && ClipProvenanceVerifier.isSupportedPlatform,
+                )
+              : null,
+          encryptedVideoFramePath: encryptedVideoFramePath,
+          encryptedVideoHold: encryptedVideoHold,
+          encryptedVideoFrameBlurhash: encryptedVideoFrameBlurhash,
+          // Nothing of a voice message is downloaded until it is played. A
+          // failed own send ignores the tap and keeps the outer resend
+          // affordance.
+          voicePlayback: voicePlayback,
+          onToggleVoiceMessage: isVoiceMessage
+              ? () => runDetached(
+                  context.read<DmVoicePlaybackCubit>().toggle(message),
+                  'play or pause a voice message',
+                  logName: 'ConversationView',
+                  category: LogCategory.ui,
+                )
+              : null,
+          onSeekVoiceMessage: isVoiceMessage
+              ? (position) => runDetached(
+                  context.read<DmVoicePlaybackCubit>().seek(
+                    message.id,
+                    position,
+                  ),
+                  'seek in a voice message',
+                  logName: 'ConversationView',
+                  category: LogCategory.ui,
+                )
+              : null,
+        );
+        final sender = message.senderPubkey.toLowerCase();
+        final isOwn = pubkeysEqual(sender, currentPubkey);
+        final bubble = message.fileMetadata?.isVideo == true
+            ? DmVideoPreviewScope(
+                message: message,
+                isOwn: isOwn,
+                accepted: isOwn || (hasOwnMessage && isOneToOneWith(sender)),
+                blocked:
+                    blockedSenders.contains(sender) &&
+                    !mutedSenders.contains(sender),
+                muted: mutedSenders.contains(sender),
+                builder: (_, framePath, hold, frameBlurhash) => bubbleWith(
+                  encryptedVideoFramePath: framePath,
+                  encryptedVideoHold: hold,
+                  encryptedVideoFrameBlurhash: frameBlurhash,
+                ),
+              )
+            : isVoiceMessage
+            // Only the bubble of the message that plays follows playback.
+            ? BlocSelector<
+                DmVoicePlaybackCubit,
+                DmVoicePlaybackState,
+                DmVoicePlaybackState
+              >(
+                selector: (state) => state.forMessage(message.id),
+                builder: (_, playback) => bubbleWith(voicePlayback: playback),
+              )
+            : bubbleWith();
+        return Column(
+          crossAxisAlignment: isSent
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
+          children: [
+            if (message.answeredQuestion != null)
+              DmQuestionAnswerHeader(
+                message: message,
+                isSent: isSent,
+                viewerPubkey: currentPubkey,
+              ),
+            bubble,
+            // One combined reaction pill (distinct emoji glyphs + reactor
+            // avatars) for both 1:1 and group; tapping it opens the
+            // "who reacted" sheet.
+            ReactionsRow(
+              conversationId: message.conversationId,
+              messageId: message.id,
+              messageAuthorPubkey: message.senderPubkey,
+              ownerPubkey: currentPubkey,
+              isSentByMe: isSent,
+              blockedPubkeys: blockedPubkeys,
+              removalEnabled: retractionsEnabled,
+            ),
+          ],
+        );
+      }
+
+      // Per-row BlocSelector scopes rebuilds to just the indicator's
+      // status — the bubble body stays cached across watchOutgoing
+      // ticks affecting other rows. Received bubbles never read the
+      // outgoing queue, so they bypass the selector and short-circuit
+      // to `delivered`.
+      if (!isSent) {
+        return keyedRow(
+          (_) => underRenameLine(
+            withAuthor(
+              message,
+              isSent: isSent,
+              builder: (author) => buildBubbleWithReactions(
+                DmDeliveryStatus.delivered,
+                author: author,
+              ),
+            ),
+          ),
+        );
+      }
+      // Opens up from the bottom when it was just sent from the field.
+      return DmSendFlightTarget(
+        flightKey: DmSendFlightKeys.message(message.content),
+        canShowFirst: false,
+        child: underRenameLine(
+          BlocSelector<ConversationBloc, ConversationState, DmDeliveryStatus>(
+            selector: (state) => state.statusFor(message.id),
+            builder: (_, status) => buildBubbleWithReactions(status),
+          ),
+        ),
+      );
+    }
+
     return ConversationFocusList(
       owner: currentPubkey,
       conversation: messages.firstOrNull?.conversationId,
@@ -2302,424 +2960,17 @@ class _MessageList extends StatelessWidget {
       onUnavailable: () => ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.dmNotificationMessageUnavailable)),
       ),
-      itemCount: pendingCount + messages.length,
-      findChildIndexCallback: (key) {
-        if (key is! ValueKey<String>) return null;
-        final pendingIndex = pendingIndexByKey[key.value];
-        if (pendingIndex != null) return pendingIndex;
-        final messageIndex = messageIndexById[key.value];
-        return messageIndex == null ? null : pendingCount + messageIndex;
-      },
+      itemCount: rows.length,
+      findChildIndexCallback: (key) =>
+          key is ValueKey<String> ? rowIndexByKey[key.value] : null,
       itemBuilder: (context, itemIndex) {
-        if (itemIndex < pendingCount) {
-          final entry = pendingVideoSends[itemIndex];
-          return Padding(
-            key: ValueKey(_pendingVideoKey(entry)),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: PendingVideoBubble(
-              entry: entry,
-              onRetry: () => context.read<ConversationBloc>().add(
-                ConversationVideoSendRetried(entry.id),
-              ),
-              onRemove: () => context.read<ConversationBloc>().add(
-                ConversationVideoSendRemoved(entry.id),
-              ),
-            ),
-          );
-        }
-        final index = itemIndex - pendingCount;
-        final message = messages[index];
-        final messageKey = ValueKey(message.id);
-        final isSent = pubkeysEqual(message.senderPubkey, currentPubkey);
-        final soundRequest = parseSoundRequestMessage(
-          message,
-          ownerPubkey: currentPubkey,
-          isGroup: isGroup,
-        );
-        if (soundRequest != null &&
-            context.read<SoundRequestsCubit?>() != null) {
-          if (soundRequest.kind == SoundRequestMessageKind.ready &&
-              messages.take(index).any((newer) {
-                final parsed = parseSoundRequestMessage(
-                  newer,
-                  ownerPubkey: currentPubkey,
-                  isGroup: isGroup,
-                );
-                return parsed?.kind == SoundRequestMessageKind.ready &&
-                    parsed?.requestId == soundRequest.requestId &&
-                    parsed?.senderPubkey == soundRequest.senderPubkey;
-              })) {
-            return SizedBox.shrink(key: messageKey);
-          }
-          return SoundRequestCard(
-            key: messageKey,
-            message: soundRequest,
-            isSent: isSent,
-          );
-        }
-
-        // A hidden member's row collapses behind Show. Its message stays in
-        // [messagesById], so a reply quoting it still resolves its video.
-        final isCollapsed = dmMessageHiddenByDefault(
-          isGroup: isGroup,
-          everyMemberBlocked: everyMemberBlocked,
-          senderPubkey: message.senderPubkey,
-          currentUserPubkey: currentPubkey,
-          isHidden: blockedPubkeys.contains,
-        );
-        Widget keyedRow(WidgetBuilder builder) => isCollapsed
-            ? _HiddenMessageGate(key: messageKey, builder: builder)
-            : KeyedSubtree(key: messageKey, child: builder(context));
-
-        // A rename is a line across the thread. One with no text is only the
-        // line; one with text keeps its bubble, under the line.
-        final renamedTo = renames[message.id];
-        if (renamedTo != null && message.content.trim().isEmpty) {
-          if (!isSent) {
-            return keyedRow(
-              (_) => DmGroupRenameNotice(
-                name: renamedTo,
-                senderPubkey: message.senderPubkey,
-                isMine: false,
-              ),
-            );
-          }
-          return KeyedSubtree(
-            key: messageKey,
-            child:
-                BlocSelector<
-                  ConversationBloc,
-                  ConversationState,
-                  DmDeliveryStatus
-                >(
-                  selector: (state) => state.statusFor(message.id),
-                  builder: (context, status) => DmGroupRenameNotice(
-                    name: renamedTo,
-                    senderPubkey: message.senderPubkey,
-                    isMine: true,
-                    deliveryStatus: status,
-                    onTap:
-                        sendRecoveryEnabled && status == DmDeliveryStatus.failed
-                        ? () => _onFailedMessageTap(context, message)
-                        : null,
-                  ),
-                ),
-          );
-        }
-        Widget underRenameLine(Widget bubble) => renamedTo == null
-            ? bubble
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  DmGroupRenameNotice(
-                    name: renamedTo,
-                    senderPubkey: message.senderPubkey,
-                    isMine: isSent,
-                  ),
-                  bubble,
-                ],
-              );
-
-        // A collaborative room's invite shows as a card; the rest of its
-        // traffic (answers, snapshots, parts) is room bookkeeping and stays
-        // out of the chat.
-        final roomMessage = isGroup
-            ? null
-            : parseCollabRoomMessage(message, ownerPubkey: currentPubkey);
-        if (roomMessage != null) {
-          if (roomMessage.type != CollabRoomMessageType.invite) {
-            return SizedBox.shrink(key: messageKey);
-          }
-          return keyedRow(
-            (_) => CollabRoomInviteCard(
-              roomId: roomMessage.roomId,
-              isSent: isSent,
-            ),
-          );
-        }
-
-        final invite = CollaboratorInviteParser.parse(message);
-        if (invite != null) {
-          return keyedRow(
-            (_) => withAuthor(
-              message,
-              isSent: isSent,
-              builder: (author) => CollaboratorInviteCard(
-                invite: invite,
-                isSent: isSent,
-                collaboratorPubkey: CollaboratorInvite.collaboratorPubkeyFor(
-                  isSent: isSent,
-                  currentPubkey: currentPubkey,
-                  counterpartyPubkeys: participantPubkeys,
-                ),
-                senderDisplayName: isSent
-                    ? null
-                    : author?.name ?? senderDisplayName,
-              ),
-            ),
-          );
-        }
-
-        // Suppress legacy NIP-04 invite plaintext duplicates (#3559).
-        // Phase 1 stopped new sends from emitting this fallback, but
-        // older app builds and cross-client senders can still produce
-        // bubbles that read "Open Divine to review and accept" (or its
-        // pre-#7915 "diVine" spelling) — useless copy inside Divine, and
-        // the structured fields needed to render an actionable card are
-        // not recoverable from plaintext alone.
-        if (CollaboratorInviteService.hasInvitePlaintextSuffix(
-          message.content,
-        )) {
-          return KeyedSubtree(
-            key: messageKey,
-            child: const SizedBox.shrink(),
-          );
-        }
-
-        // Grouping: in a reversed list, index 0 is newest (bottom of screen).
-        // "Above" = index + 1 (older), "below" = index - 1 (newer).
-        final isFirstInGroup =
-            index == messages.length - 1 ||
-            messages[index + 1].senderPubkey != message.senderPubkey;
-        final isLastInGroup =
-            index == 0 ||
-            messages[index - 1].senderPubkey != message.senderPubkey;
-
-        // Context for the in-player reply/reaction bar when this bubble's
-        // shared reel is opened. Carries the reel's structured video ref so a
-        // text reply can self-carry the NIP-18 `q` citation (cross-device /
-        // other-client durability).
-        final dmReplyContext = DmReplyContext(
-          conversationId: message.conversationId,
-          participantPubkeys: participantPubkeys,
-          isGroup: isGroup,
-          sharedReelMessageId: message.id,
-          messageAuthorPubkey: message.senderPubkey,
-          hintName: senderDisplayName,
-          isOwnMessage: isSent,
-          sharedVideoRef: message.sharedVideoRef,
-        );
-
-        // A non-reply share renders the full card; a reply that references a
-        // video renders a compact quote above its text (mutually exclusive).
-        final ownShareVideoRef = resolveOwnShareVideoRef(message);
-        final quotedVideoRef = resolveQuotedVideoRef(message, messagesById);
-
-        Widget buildBubbleWithReactions(
-          DmDeliveryStatus status, {
-          DmPeerNameResolution? author,
-        }) {
-          final isDraft = message.fileMetadata?.isEditableDraft == true;
-          final isVoiceMessage = message.fileMetadata?.isAudio == true;
-          Widget bubbleWith({
-            String? encryptedVideoFramePath,
-            DmVideoHold? encryptedVideoHold,
-            String? encryptedVideoFrameBlurhash,
-            DmVoicePlaybackState? voicePlayback,
-          }) => MessageBubble(
-            message: isDraft ? context.l10n.dmSharedDraft : message.content,
-            timestamp: LocalizedTimeFormatter.formatMessageTime(
-              context.l10n,
-              message.createdAt,
-              locale: Localizations.localeOf(context).toLanguageTag(),
-              use24Hour: MediaQuery.of(context).alwaysUse24HourFormat,
-            ),
-            isSent: isSent,
-            isFirstInGroup: isFirstInGroup,
-            isLastInGroup: isLastInGroup,
-            onLongPress: () => _onMessageLongPress(
-              context,
-              message,
-              isSent,
-              status,
-              message.retractionStatus,
-              context.read<ConversationBloc>().state.messages.any(
-                (persisted) => persisted.id == message.id,
-              ),
-              author,
-            ),
-            // A single tap on a failed own bubble opens the resend/stop-trying
-            // recovery bottom sheet; every other bubble keeps its default tap.
-            // Withheld in a blocked thread, where resending would publish to
-            // the blocked account (see [sendRecoveryEnabled]).
-            //
-            // The retraction arm is gated on [retractionsEnabled] for the same
-            // reason `showDelete` is: on a retired moderation thread the send
-            // policy refuses every kind 5, so offering Try again would loop
-            // straight back to failed.
-            onTap:
-                retractionsEnabled &&
-                    message.retractionStatus != DmRetractionStatus.none
-                ? () => _onUnconfirmedRetractionTap(context, message)
-                : sendRecoveryEnabled &&
-                      isSent &&
-                      status == DmDeliveryStatus.failed
-                ? () => _onFailedMessageTap(context, message)
-                : null,
-            // Double-tap-to-like, hidden on failed own sends to mirror the
-            // long-press picker guard (reacting to a message the recipient
-            // never received is meaningless).
-            onDoubleTap:
-                !reactionsEnabled ||
-                    message.retractionStatus != DmRetractionStatus.none ||
-                    (isSent &&
-                        (status == DmDeliveryStatus.failed ||
-                            status == DmDeliveryStatus.blocked ||
-                            status == DmDeliveryStatus.notSent))
-                ? null
-                : () => _likeOnDoubleTap(context, message),
-            deliveryStatus: status,
-            retractionStatus: message.retractionStatus,
-            dmReplyContext: dmReplyContext,
-            sharedVideoRef: ownShareVideoRef,
-            quotedVideoRef: quotedVideoRef,
-            fileMetadata: message.fileMetadata,
-            draftAttachment: isDraft
-                ? EditableDraftCard(
-                    message: message,
-                    showPreview:
-                        !blockedSenders.contains(
-                          message.senderPubkey.toLowerCase(),
-                        ) &&
-                        !mutedSenders.contains(
-                          message.senderPubkey.toLowerCase(),
-                        ),
-                    canOpen:
-                        !kIsWeb &&
-                        (!isSent || isNoteToSelf) &&
-                        !isGroup &&
-                        isOneToOneWith(message.senderPubkey) &&
-                        !blockedSenders.contains(
-                          message.senderPubkey.toLowerCase(),
-                        ) &&
-                        message.retractionStatus == DmRetractionStatus.none,
-                  )
-                : null,
-            isClip: message.isDivineClip,
-            senderName: author?.visualName,
-            isSenderNameResolving: author?.isResolving ?? false,
-            // A received (or own) encrypted video DM opens a decrypt-and-play
-            // page on tap. A failed own send ignores this and keeps the outer
-            // resend affordance.
-            onOpenEncryptedVideo: message.fileMetadata?.isVideo == true
-                ? () => DmVideoPlayPage.open(
-                    context,
-                    message,
-                    canAddToClips:
-                        !isSent && ClipProvenanceVerifier.isSupportedPlatform,
-                  )
-                : null,
-            encryptedVideoFramePath: encryptedVideoFramePath,
-            encryptedVideoHold: encryptedVideoHold,
-            encryptedVideoFrameBlurhash: encryptedVideoFrameBlurhash,
-            // Nothing of a voice message is downloaded until it is played. A
-            // failed own send ignores the tap and keeps the outer resend
-            // affordance.
-            voicePlayback: voicePlayback,
-            onToggleVoiceMessage: isVoiceMessage
-                ? () => runDetached(
-                    context.read<DmVoicePlaybackCubit>().toggle(message),
-                    'play or pause a voice message',
-                    logName: 'ConversationView',
-                    category: LogCategory.ui,
-                  )
-                : null,
-            onSeekVoiceMessage: isVoiceMessage
-                ? (position) => runDetached(
-                    context.read<DmVoicePlaybackCubit>().seek(
-                      message.id,
-                      position,
-                    ),
-                    'seek in a voice message',
-                    logName: 'ConversationView',
-                    category: LogCategory.ui,
-                  )
-                : null,
-          );
-          final sender = message.senderPubkey.toLowerCase();
-          final isOwn = pubkeysEqual(sender, currentPubkey);
-          final bubble = message.fileMetadata?.isVideo == true
-              ? DmVideoPreviewScope(
-                  message: message,
-                  isOwn: isOwn,
-                  accepted: isOwn || (hasOwnMessage && isOneToOneWith(sender)),
-                  blocked:
-                      blockedSenders.contains(sender) &&
-                      !mutedSenders.contains(sender),
-                  muted: mutedSenders.contains(sender),
-                  builder: (_, framePath, hold, frameBlurhash) => bubbleWith(
-                    encryptedVideoFramePath: framePath,
-                    encryptedVideoHold: hold,
-                    encryptedVideoFrameBlurhash: frameBlurhash,
-                  ),
-                )
-              : isVoiceMessage
-              // Only the bubble of the message that plays follows playback.
-              ? BlocSelector<
-                  DmVoicePlaybackCubit,
-                  DmVoicePlaybackState,
-                  DmVoicePlaybackState
-                >(
-                  selector: (state) => state.forMessage(message.id),
-                  builder: (_, playback) => bubbleWith(voicePlayback: playback),
-                )
-              : bubbleWith();
-          return Column(
-            crossAxisAlignment: isSent
-                ? CrossAxisAlignment.end
-                : CrossAxisAlignment.start,
-            children: [
-              if (message.answeredQuestion != null)
-                DmQuestionAnswerHeader(
-                  message: message,
-                  isSent: isSent,
-                  viewerPubkey: currentPubkey,
-                ),
-              bubble,
-              // One combined reaction pill (distinct emoji glyphs + reactor
-              // avatars) for both 1:1 and group; tapping it opens the
-              // "who reacted" sheet.
-              ReactionsRow(
-                conversationId: message.conversationId,
-                messageId: message.id,
-                messageAuthorPubkey: message.senderPubkey,
-                ownerPubkey: currentPubkey,
-                isSentByMe: isSent,
-                blockedPubkeys: blockedPubkeys,
-                removalEnabled: retractionsEnabled,
-              ),
-            ],
-          );
-        }
-
-        // Per-row BlocSelector scopes rebuilds to just the indicator's
-        // status — the bubble body stays cached across watchOutgoing
-        // ticks affecting other rows. Received bubbles never read the
-        // outgoing queue, so they bypass the selector and short-circuit
-        // to `delivered`.
-        if (!isSent) {
-          return keyedRow(
-            (_) => underRenameLine(
-              withAuthor(
-                message,
-                isSent: isSent,
-                builder: (author) => buildBubbleWithReactions(
-                  DmDeliveryStatus.delivered,
-                  author: author,
-                ),
-              ),
-            ),
-          );
-        }
-        return KeyedSubtree(
-          key: messageKey,
-          child: underRenameLine(
-            BlocSelector<ConversationBloc, ConversationState, DmDeliveryStatus>(
-              selector: (state) => state.statusFor(message.id),
-              builder: (_, status) => buildBubbleWithReactions(status),
-            ),
-          ),
+        final row = rows[itemIndex];
+        if (row.pending != null) return buildRow(context, itemIndex);
+        final id = messages[row.message].id;
+        return DmLeavingRow(
+          key: ValueKey(id),
+          leaving: leaving[id],
+          child: buildRow(context, itemIndex),
         );
       },
     );
@@ -2730,10 +2981,11 @@ class _MessageList extends StatelessWidget {
 /// until the viewer taps Show (#10150).
 ///
 /// The collapsed row has no tap, long-press or double-tap handler, so reply,
-/// react and delete stay out of reach until it is revealed. The row's key
-/// keeps the revealed State across the index shifts newer messages cause.
+/// react and delete stay out of reach until it is revealed. The key of the
+/// row around it keeps the revealed State across the index shifts newer
+/// messages cause.
 class _HiddenMessageGate extends StatefulWidget {
-  const _HiddenMessageGate({required this.builder, super.key});
+  const _HiddenMessageGate({required this.builder});
 
   /// Builds the row this gate stands in for, once revealed.
   final WidgetBuilder builder;

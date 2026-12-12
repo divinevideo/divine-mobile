@@ -187,7 +187,13 @@ void main() {
         }
 
         group('time label', () {
-          testWidgets('is readable on a sent text bubble', (tester) async {
+          // Figma draws the time on a sent bubble in `fg/on-surface-muted`,
+          // which measures 2.41:1 there, below the bar the rest of this file
+          // holds. Taken as designed (2026-12-10), so it is pinned to the
+          // design instead of measured.
+          testWidgets("takes Figma's muted ink on a sent text bubble", (
+            tester,
+          ) async {
             await pumpBubble(
               tester,
               const MessageBubble(
@@ -197,7 +203,10 @@ void main() {
               ),
             );
 
-            _expectTextReadable(tester, 'time', _time);
+            expect(
+              tester.widget<Text>(find.text(_time)).style!.color,
+              equals(const Color(0x8CFFFFFF)),
+            );
           });
 
           testWidgets('is readable on a received text bubble', (tester) async {

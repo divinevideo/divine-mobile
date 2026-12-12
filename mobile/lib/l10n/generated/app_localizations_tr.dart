@@ -4257,9 +4257,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Filigranlı Kaydet';
 
   @override
-  String get dmAttachVideo => 'Video ekle';
-
-  @override
   String get dmVideoUnavailable => 'Video açılamadı';
 
   @override
@@ -4278,6 +4275,41 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Galerinden video';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Kütüphanenden taslak';
+
+  @override
+  String get dmDraftPickerTitle => 'Taslak gönder';
+
+  @override
+  String get dmComposerShowEmoji => 'Emojileri göster';
+
+  @override
+  String get dmComposerShowKeyboard => 'Klavyeyi göster';
+
+  @override
+  String get dmAttachRecordVideo => 'Video kaydet';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Taslak';
+
+  @override
+  String get dmAttachSticker => 'Çıkartma ekle';
+
+  @override
+  String get dmSticker => 'Çıkartma';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Çıkartma: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Gönderdiklerini kullanabilirler';
 
   @override
   String get dmClipBadge => 'Klip';
@@ -4335,8 +4367,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Video gönderilemedi';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Bu klibin Divine kamerasıyla çekildiğini doğrulayamadık, bu yüzden klip olarak gönderilemez.';
+  String get dmClipNotVerifiedWarning =>
+      'Bu klibin Divine kamerasıyla çekildiğini doğrulayamadık, bu yüzden kendi kliplerine ekleyemezler.';
+
+  @override
+  String get dmClipSendAnyway => 'Yine de gönder';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Bir klip doğrulanamadı. Yine de göndermek için sohbeti aç.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Klip henüz gönderilmedi';
 
   @override
   String get dmAttachReuseNotice =>

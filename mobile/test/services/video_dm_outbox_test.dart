@@ -151,18 +151,22 @@ void main() {
     bool Function()? isAccountCurrent,
     CrashReporter? reporter,
     Future<void> Function(DmVideoSendCancellation)? waitUntilReady,
+    DateTime Function()? now,
+    Future<String?> Function(String messageId, Uint8List frame)?
+    keepSentPreview,
   }) {
     final created = VideoDmOutbox(
       sendService: () => service,
       readFrame: (file) => readFrame(file),
       newId: () => 'entry-${idCounter++}',
-      now: () => DateTime.utc(2026, 11, 13),
+      now: now ?? () => DateTime.utc(2026, 11, 13),
       clipVerifier: clipVerifier,
       signOwnRecordings: signOwnRecordings,
       isArchivedVine: isArchivedVine,
       isAccountCurrent: isAccountCurrent,
       reporter: reporter,
       waitUntilReady: waitUntilReady,
+      keepSentPreview: keepSentPreview,
     );
     addTearDown(created.dispose);
     return created;
@@ -1279,8 +1283,8 @@ void main() {
       });
 
       test(
-        'a rejected clip fails only itself as clipNotVerified; '
-        'the rest fail as failed',
+        'a rejected clip holds the batch: it waits for a decision and the '
+        'rest wait in order',
         () async {
           when(
             () => verifier.verify(_clipPath('clip-a')),
@@ -1301,17 +1305,18 @@ void main() {
           expect(
             phasesOf(events.last),
             equals([
-              (OutgoingVideoDmPhase.failed, OutgoingVideoDmFailure.failed),
+              (OutgoingVideoDmPhase.queued, null),
               (
                 OutgoingVideoDmPhase.failed,
                 OutgoingVideoDmFailure.clipNotVerified,
               ),
-              (OutgoingVideoDmPhase.failed, OutgoingVideoDmFailure.failed),
+              (OutgoingVideoDmPhase.queued, null),
             ]),
           );
           expect(sentPaths, isEmpty);
-          // The check stops at the first rejected clip.
-          verifyNever(() => verifier.verify(_clipPath('clip-c')));
+          // Every clip is checked, so the sender decides about all of them
+          // at once.
+          verify(() => verifier.verify(_clipPath('clip-c'))).called(1);
           expect(
             outcomes,
             equals([
@@ -1645,6 +1650,240 @@ void main() {
         expect(sentPaths, isEmpty);
         expect(outcomes, isEmpty);
       });
+
+      group('sendAnyway', () {
+        test(
+          'records when a held batch stopped, and clears it once released',
+          () async {
+            when(
+              () => verifier.verify(_clipPath('clip-a')),
+            ).thenAnswer((_) async => _verified);
+            when(
+              () => verifier.verify(_clipPath('clip-b')),
+            ).thenAnswer((_) async => _noCredentials);
+            when(
+              () => verifier.verify(_clipPath('clip-c')),
+            ).thenAnswer((_) async => _noCredentials);
+            final heldAt = DateTime.utc(2026, 11, 13, 10);
+            var clock = heldAt;
+            outbox = createOutbox(
+              clipVerifier: () => verifier,
+              now: () => clock,
+            );
+            final events = recordConversation('c1');
+            sendClips([_clip('clip-a'), _clip('clip-b'), _clip('clip-c')]);
+            await pumpEventQueue();
+            final [_, b, c] = events.last;
+            expect(
+              events.last.map((entry) => entry.stalledAt),
+              equals([heldAt, heldAt, heldAt]),
+            );
+
+            clock = heldAt.add(const Duration(minutes: 5));
+            outbox.sendAnyway(b.id);
+            await pumpEventQueue();
+            // clip-c still waits for a decision, and the batch with it.
+            expect(
+              events.last.map((entry) => entry.stalledAt),
+              equals([heldAt, heldAt, heldAt]),
+            );
+
+            outbox.sendAnyway(c.id);
+            await pumpEventQueue();
+            expect(
+              events.last.map((entry) => entry.stalledAt),
+              equals([null, null, null]),
+            );
+          },
+        );
+
+        test(
+          'sends a rejected clip as a plain video, without the clip tag or '
+          'a second check',
+          () async {
+            when(
+              () => verifier.verify(any()),
+            ).thenAnswer((_) async => _noCredentials);
+            outbox = createOutbox(clipVerifier: () => verifier);
+            final events = recordConversation('c1');
+            final outcomes = recordOutcomes();
+            sendClips([_clip('clip-a')]);
+            await pumpEventQueue();
+            final held = events.last.single;
+            expect(held.canSendAnyway, isTrue);
+
+            outbox.sendAnyway(held.id);
+            await pumpEventQueue();
+
+            expect(sentPaths, equals([_clipPath('clip-a')]));
+            expect(sentTags, equals([<List<String>>[]]));
+            verify(() => verifier.verify(any())).called(1);
+            expect(
+              events.last.single.phase,
+              equals(OutgoingVideoDmPhase.sent),
+            );
+            expect(
+              outcomes.last,
+              equals(
+                const VideoDmSendOutcome(
+                  conversationId: 'c1',
+                  recipientPubkey: _recipientPubkey,
+                  status: VideoDmOutcomeStatus.sent,
+                  sentCount: 1,
+                  total: 1,
+                ),
+              ),
+            );
+          },
+        );
+
+        test(
+          'sends the held batch in order once every rejected clip is decided',
+          () async {
+            when(
+              () => verifier.verify(_clipPath('clip-a')),
+            ).thenAnswer((_) async => _verified);
+            when(
+              () => verifier.verify(_clipPath('clip-b')),
+            ).thenAnswer((_) async => _noCredentials);
+            when(
+              () => verifier.verify(_clipPath('clip-c')),
+            ).thenAnswer((_) async => _noCredentials);
+            outbox = createOutbox(clipVerifier: () => verifier);
+            final events = recordConversation('c1');
+            final outcomes = recordOutcomes();
+            sendClips([_clip('clip-a'), _clip('clip-b'), _clip('clip-c')]);
+            await pumpEventQueue();
+            final [a, b, c] = events.last;
+
+            outbox.sendAnyway(b.id);
+            await pumpEventQueue();
+
+            // clip-c still waits for a decision, so nothing goes out yet.
+            expect(sentPaths, isEmpty);
+            expect(
+              phasesOf(events.last),
+              equals([
+                (OutgoingVideoDmPhase.queued, null),
+                (OutgoingVideoDmPhase.queued, null),
+                (
+                  OutgoingVideoDmPhase.failed,
+                  OutgoingVideoDmFailure.clipNotVerified,
+                ),
+              ]),
+            );
+
+            outbox.remove(c.id);
+            await pumpEventQueue();
+
+            expect(
+              sentPaths,
+              equals([_clipPath('clip-a'), _clipPath('clip-b')]),
+            );
+            expect(
+              sentTags,
+              equals([
+                [
+                  ['divine-clip', 'square'],
+                ],
+                <List<String>>[],
+              ]),
+            );
+            verify(() => verifier.verify(_clipPath('clip-b'))).called(1);
+            expect(
+              events.last.map((entry) => entry.id),
+              equals([a.id, b.id]),
+            );
+            expect(
+              outcomes.last,
+              equals(
+                const VideoDmSendOutcome(
+                  conversationId: 'c1',
+                  recipientPubkey: _recipientPubkey,
+                  status: VideoDmOutcomeStatus.sent,
+                  sentCount: 2,
+                  total: 2,
+                ),
+              ),
+            );
+          },
+        );
+
+        test('removing the rejected clip sends the rest as clips', () async {
+          when(
+            () => verifier.verify(_clipPath('clip-a')),
+          ).thenAnswer((_) async => _verified);
+          when(
+            () => verifier.verify(_clipPath('clip-b')),
+          ).thenAnswer((_) async => _noCredentials);
+          outbox = createOutbox(clipVerifier: () => verifier);
+          final events = recordConversation('c1');
+          sendClips([_clip('clip-a'), _clip('clip-b')]);
+          await pumpEventQueue();
+          expect(sentPaths, isEmpty);
+
+          outbox.remove(events.last.last.id);
+          await pumpEventQueue();
+
+          expect(sentPaths, equals([_clipPath('clip-a')]));
+          expect(
+            sentTags,
+            equals([
+              [
+                ['divine-clip', 'square'],
+              ],
+            ]),
+          );
+        });
+
+        test(
+          'a clip sent anyway that fails retries as a plain video, '
+          'still unchecked',
+          () async {
+            when(
+              () => verifier.verify(any()),
+            ).thenAnswer((_) async => _noCredentials);
+            whenUploadVideo().thenThrow(const DmVideoUploadFailed('refused'));
+            outbox = createOutbox(clipVerifier: () => verifier);
+            final events = recordConversation('c1');
+            sendClips([_clip('clip-a')]);
+            await pumpEventQueue();
+            outbox.sendAnyway(events.last.single.id);
+            await pumpEventQueue();
+            final failed = events.last.single;
+            expect(failed.canRetry, isTrue);
+            stubAutoUpload();
+
+            outbox.retry(failed.id);
+            await pumpEventQueue();
+
+            expect(sentPaths, equals([_clipPath('clip-a')]));
+            expect(sentTags, equals([<List<String>>[]]));
+            verify(() => verifier.verify(any())).called(1);
+          },
+        );
+
+        test('is ignored unless the clip failed its check', () async {
+          stubAutoSend(
+            (_) => const NIP17SendResult.failure('relay rejected'),
+          );
+          outbox = createOutbox(clipVerifier: () => verifier);
+          final events = recordConversation('c1');
+          sendVideo();
+          await pumpEventQueue();
+          final failed = events.last.single;
+          expect(failed.canRetry, isTrue);
+          final eventCount = events.length;
+
+          outbox
+            ..sendAnyway(failed.id)
+            ..sendAnyway('unknown');
+          await pumpEventQueue();
+
+          expect(events, hasLength(eventCount));
+          expect(sentPaths, hasLength(1));
+        });
+      });
     });
 
     group('crash reporting', () {
@@ -1784,6 +2023,27 @@ void main() {
 
       setUp(() {
         verifier = _MockClipProvenanceVerifier();
+      });
+
+      test('records when a send stopped, and a retry clears it', () async {
+        var attempts = 0;
+        stubAutoSend(
+          (_) => ++attempts == 1
+              ? const NIP17SendResult.failure('no OK', retryablePending: true)
+              : _success('rumor-retried'),
+        );
+        var clock = DateTime.utc(2026, 11, 13, 10);
+        outbox = createOutbox(now: () => clock);
+        final events = recordConversation('c1');
+        sendVideo();
+        await pumpEventQueue();
+        expect(events.last.single.stalledAt, equals(clock));
+
+        clock = clock.add(const Duration(minutes: 5));
+        outbox.retry(events.last.single.id);
+        await pumpEventQueue();
+
+        expect(events.last.single.stalledAt, isNull);
       });
 
       test(
@@ -2569,6 +2829,129 @@ void main() {
       });
     });
 
+    group('the card frame of a sent video', () {
+      final frame = Uint8List.fromList(const [0xFF, 0xD8, 0xFF]);
+      final rumor = Event(
+        'a' * 64,
+        15,
+        const [],
+        'uploaded-file',
+        createdAt: 1700000000,
+      );
+      late List<(String, Uint8List)> kept;
+      late Completer<void> published;
+
+      setUp(() {
+        kept = [];
+        published = Completer<void>()..complete();
+        stubAutoUpload();
+        whenPublishVideo().thenAnswer((invocation) async {
+          (invocation.namedArguments[#onRumorCreated] as void Function(Event)?)
+              ?.call(rumor);
+          await published.future;
+          return _success(rumor.id);
+        });
+      });
+
+      VideoDmOutbox createKeepingOutbox() => createOutbox(
+        keepSentPreview: (messageId, frame) async {
+          kept.add((messageId, frame));
+          return '/kept/$messageId.preview.jpg';
+        },
+      );
+
+      test('is kept under its message id once the message is built, and '
+          'the entry says where', () async {
+        readFrame = (_) async => frame;
+        published = Completer<void>();
+        outbox = createKeepingOutbox();
+        final events = recordConversation('c1');
+
+        sendVideo();
+        await pumpEventQueue();
+
+        expect(kept, equals([(rumor.id, frame)]));
+        expect(
+          events.last.single.sentFramePath,
+          equals('/kept/${rumor.id}.preview.jpg'),
+        );
+        published.complete();
+      });
+
+      test("takes a draft's cover as its frame and keeps it under its "
+          'message id', () async {
+        final directory = await Directory.systemTemp.createTemp('dm-cover-');
+        addTearDown(() => directory.delete(recursive: true));
+        final cover = File('${directory.path}/cover.jpg')
+          ..writeAsBytesSync(frame);
+        final file = _MockFile();
+        when(() => file.path).thenReturn('/v/project.divinedraft');
+        when(file.delete).thenAnswer((_) async => file);
+        published = Completer<void>();
+        outbox = createKeepingOutbox();
+        final events = recordConversation('c1');
+
+        outbox.sendDraft(
+          conversationId: 'c1',
+          recipientPubkey: _recipientPubkey,
+          file: file,
+          coverPath: cover.path,
+        );
+        await expectLater(
+          outbox.watchConversation('c1'),
+          emitsThrough(
+            contains(
+              isA<OutgoingVideoDm>().having(
+                (entry) => entry.sentFramePath,
+                'sentFramePath',
+                isNotNull,
+              ),
+            ),
+          ),
+        );
+
+        expect(events.last.single.frame, equals(frame));
+        expect(kept.single.$1, equals(rumor.id));
+        expect(kept.single.$2, equals(frame));
+        published.complete();
+      });
+
+      test('names its message on the entry before the message is '
+          'stored', () async {
+        published = Completer<void>();
+        outbox = createKeepingOutbox();
+        final events = recordConversation('c1');
+
+        sendVideo();
+        await pumpEventQueue();
+
+        expect(
+          events.last.single.phase,
+          isNot(OutgoingVideoDmPhase.sent),
+        );
+        expect(events.last.single.rumorEventId, equals(rumor.id));
+        published.complete();
+      });
+
+      test('is kept when it is read after the message was built', () async {
+        final read = Completer<Uint8List?>();
+        readFrame = (_) => read.future;
+        published = Completer<void>();
+        outbox = createKeepingOutbox();
+        recordConversation('c1');
+        sendVideo();
+        await pumpEventQueue();
+        expect(kept, isEmpty);
+
+        read.complete(frame);
+        await pumpEventQueue();
+        published.complete();
+        await pumpEventQueue();
+
+        expect(kept, equals([(rumor.id, frame)]));
+      });
+    });
+
     group('acknowledge', () {
       test('acknowledge drops a sent entry and ignores others', () async {
         stubControlledSend();
@@ -2809,6 +3192,24 @@ void main() {
         isFalse,
       );
       expect(entry(phase: OutgoingVideoDmPhase.sent).canRetry, isFalse);
+    });
+
+    test('canSendAnyway only for a failed clip that failed its check', () {
+      expect(
+        entry(failure: OutgoingVideoDmFailure.clipNotVerified).canSendAnyway,
+        isTrue,
+      );
+      expect(
+        entry(failure: OutgoingVideoDmFailure.failed).canSendAnyway,
+        isFalse,
+      );
+      expect(
+        entry(
+          phase: OutgoingVideoDmPhase.queued,
+          failure: OutgoingVideoDmFailure.clipNotVerified,
+        ).canSendAnyway,
+        isFalse,
+      );
     });
 
     test('copyWith can clear uploadProgress', () {
