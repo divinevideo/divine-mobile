@@ -24,6 +24,17 @@ class _MockGallerySaveService extends Mock implements GallerySaveService {}
 
 class _MockC2paSigningService extends Mock implements C2paSigningService {}
 
+class _HeldTemporaryPath extends MockPathProviderPlatform {
+  final requested = Completer<void>();
+  final path = Completer<String>();
+
+  @override
+  Future<String?> getTemporaryPath() {
+    requested.complete();
+    return path.future;
+  }
+}
+
 /// Fake native editor: reports fixed metadata and "renders" by writing the
 /// output file, so [WatermarkDownloadService.downloadWithWatermark] can run
 /// end-to-end without a native platform.
@@ -631,6 +642,33 @@ void main() {
     });
 
     group('cancelWatermarkedCopy', () {
+      test('does not start a render after cancellation while locating '
+          'the output directory', () async {
+        final fixture = _arrangeWatermarkRender(
+          tempPrefix: 'watermark-copy-output-path-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        );
+        final temporaryPath = _HeldTemporaryPath();
+        PathProviderPlatform.instance = temporaryPath;
+        final video = _createTestVideo();
+        var cancelled = false;
+
+        final copy = service.renderWatermarkedCopy(
+          video: video,
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+          isCancelled: () => cancelled,
+        );
+        await temporaryPath.requested.future;
+        cancelled = true;
+        await service.cancelWatermarkedCopy(video);
+        temporaryPath.path.complete(fixture.videoFile.parent.path);
+
+        expect(await copy, isA<WatermarkDownloadFailure>());
+        expect(fixture.editor.lastRenderTask, isNull);
+      });
+
       test('stops the copy that is rendering and leaves a Save Video of the '
           'same video rendering', () async {
         final editor = _HeldProVideoEditor();
