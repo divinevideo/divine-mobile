@@ -73,7 +73,8 @@ class C2paTrustAnchorService {
   /// trust, in case the keys rotated, and a gallery save or import checks
   /// clips one after another. Within this gap the last request's answer is
   /// reused, a bundle and a failure alike, so a slow or missing network costs
-  /// one [requestTimeout] rather than one per clip (#10064).
+  /// one [requestTimeout] rather than one per clip (#10064). Only
+  /// [forgetFailedRequest] cuts a failure's gap short.
   static const Duration refetchInterval = Duration(minutes: 1);
 
   /// Largest bundle accepted. The live one is under 2 KB.
@@ -119,7 +120,8 @@ class C2paTrustAnchorService {
   /// cached bundle younger than [maxStaleAge] when the fetch fails. A request
   /// made less than [refetchInterval] ago is not repeated: its bundle is
   /// returned as fresh, and after its failure the cache is used straight
-  /// away. Never throws.
+  /// away, unless [forgetFailedRequest] has dropped that failure. Never
+  /// throws.
   Future<C2paTrustAnchors?> load({bool forceRefresh = false}) async {
     final url = _anchorsUrl;
     final cacheKey = '$_cacheKeyPrefix${url.host}';
