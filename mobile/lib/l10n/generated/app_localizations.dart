@@ -31571,7 +31571,7 @@ abstract class AppLocalizations {
   /// **' Divine has no tolerance for objectionable content or abusive users.'**
   String get authTermsZeroToleranceNotice;
 
-  /// Semantic label and tooltip for the help button in the camera and video editor that opens contextual 6-second tips.
+  /// Accessibility label for the question-mark button in the camera and video editor toolbars that opens contextual 6-second tips.
   ///
   /// In en, this message translates to:
   /// **'6-second tips'**

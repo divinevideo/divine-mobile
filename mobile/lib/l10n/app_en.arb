@@ -16870,7 +16870,7 @@
   },
   "cameraTipsOpenLabel": "6-second tips",
   "@cameraTipsOpenLabel": {
-    "description": "Semantic label and tooltip for the help button in the camera and video editor that opens contextual 6-second tips."
+    "description": "Accessibility label for the question-mark button in the camera and video editor toolbars that opens contextual 6-second tips."
   },
   "cameraTipsSheetTitle": "6-Second Tips",
   "@cameraTipsSheetTitle": {

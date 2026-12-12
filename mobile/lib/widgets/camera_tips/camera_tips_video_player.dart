@@ -1,5 +1,5 @@
-// ABOUTME: Inline looping video player used inside the CameraTipsSheet to
-// ABOUTME: preview @howtodivine 6-second tutorials without leaving the camera.
+// ABOUTME: Inline looping player for @howtodivine tutorials in the tips sheet
+// ABOUTME: that showCameraTipsSheet opens from the camera or the editor.
 
 import 'dart:async';
 

@@ -1,5 +1,5 @@
 // ABOUTME: First-time non-blocking shutter hint pill for the camera recorder.
-// ABOUTME: Auto-dismisses permanently in SharedPreferences on first capture.
+// ABOUTME: Dismissed for good in SharedPreferences once a take starts.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,17 +15,18 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// SharedPreferences key recording that the user has filmed at least once and
-/// no longer needs the first-time shutter hint.
+/// SharedPreferences key recording that the first-time shutter hint has been
+/// dismissed for good.
 const kCameraShutterHintDismissedKey = 'camera_shutter_hint_dismissed_v1';
 
 /// Subtle first-time hint above the shutter (e.g. "Tap or hold to film").
 ///
-/// Renders only when the user has never filmed before (persisted under
+/// Renders only in Capture, Stop Motion or Classic, outside the editor's
+/// camera, when the hint has not been dismissed before (persisted under
 /// [kCameraShutterHintDismissedKey]), the session has no clips or stop-motion
 /// frames, the camera is ready, and neither recording nor zooming is active.
-/// Automatically dismisses permanently once capture begins, without blocking
-/// any gesture.
+/// Dismisses itself for good once a take starts or the session holds clips or
+/// frames, without blocking any gesture.
 class VideoRecorderShutterHint extends ConsumerStatefulWidget {
   const VideoRecorderShutterHint({this.fromEditor = false, super.key});
 

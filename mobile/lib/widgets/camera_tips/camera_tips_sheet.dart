@@ -37,8 +37,9 @@ typedef CameraTipsPlayerBuilder = Widget Function(
 /// is paused and any live camera preview is paused while the sheet is open so
 /// tutorial video playback does not contend with the camera session.
 ///
-/// When opened from the editor ([editorMainBloc] provided), the editor's
-/// preview playback is paused and resumed only if it was playing when opened.
+/// When opened from the editor ([editorMainBloc] provided), the preview is
+/// paused while the sheet is open and resumed on close only if this call
+/// paused it: it was playing and no other external pause was held.
 Future<void> showCameraTipsSheet(
   BuildContext context, {
   required VideosRepository videosRepository,
