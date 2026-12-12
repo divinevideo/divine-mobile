@@ -14668,6 +14668,11 @@ class DmRepository {
   /// start-up, a reconnect) clears it; the timer does not.
   bool _readTimerRetryPaused = false;
 
+  /// An explicit flush arrived while an attempt was in flight. That attempt's
+  /// snapshot may predate the reads that asked for it, and it may end by
+  /// pausing retries, so one more explicit flush runs after it.
+  bool _readExplicitFlushQueued = false;
+
   /// Whether this account has durable read actions awaiting relay delivery.
   bool get hasPendingReadState {
     final owner = _ownerPubkey;
@@ -14704,13 +14709,21 @@ class DmRepository {
     _readMarkerDebounce?.cancel();
     _readMarkerDebounce = null;
     final running = _readFlush;
-    if (running != null) return running;
+    if (running != null) {
+      if (explicit) _readExplicitFlushQueued = true;
+      return running;
+    }
     final operation = _applyAccountDismissals().then(
       (_) => _publishReadMarker(),
     );
     _readFlush = operation;
     return operation.whenComplete(() {
       if (identical(_readFlush, operation)) _readFlush = null;
+      if (_readExplicitFlushQueued) {
+        _readExplicitFlushQueued = false;
+        if (!_disposed) unawaited(_flushReadStateWithPolicy(explicit: true));
+        return;
+      }
       if (hasPendingReadState) {
         _schedulePendingReadRetry();
       } else {
@@ -14725,7 +14738,9 @@ class DmRepository {
   /// self-addressed, NIP-44-sealed kind-30078 marker (#4977 v1).
   ///
   /// The revision is acknowledged only once a relay accepts the marker;
-  /// otherwise it stays owed and is retried (#11979). Published through the
+  /// otherwise it stays owed (#11979): retried by timer, or, when every relay
+  /// refused it for good or the signer needs the user, on the next explicit
+  /// flush (a read, start-up, a reconnect). Published through the
   /// normal pool so the marker keeps the pool's write redundancy; other
   /// devices and a reinstall recover it from the same pool that receives
   /// Divine's DM traffic.
@@ -14774,21 +14789,19 @@ class DmRepository {
           _ownerPubkey != owner) {
         return;
       }
-      if (published == SelfApplicationMarkerResult.signerUnavailable ||
-          published == SelfApplicationMarkerResult.refused) {
-        _readTimerRetryPaused = true;
-        _readRetryTimer?.cancel();
-        _readRetryTimer = null;
-      }
-      if (published == SelfApplicationMarkerResult.published &&
-          !_disposed &&
-          _resetGeneration == gen &&
-          _ownerPubkey == owner) {
-        if (lease.isCurrent) {
+      switch (published) {
+        case SelfApplicationMarkerResult.published:
           await lease.write(
             () async => _syncState?.acknowledgeReadRevision(owner, revision),
           );
-        }
+        case SelfApplicationMarkerResult.refused ||
+            SelfApplicationMarkerResult.signerUnavailable:
+          _readTimerRetryPaused = true;
+          _readRetryTimer?.cancel();
+          _readRetryTimer = null;
+        case SelfApplicationMarkerResult.retryableFailure:
+          // Left owed; the flush that ran this schedules the timer retry.
+          break;
       }
     } on Object catch (e, stackTrace) {
       Log.error(

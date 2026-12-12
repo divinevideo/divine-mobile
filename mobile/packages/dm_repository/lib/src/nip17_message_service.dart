@@ -114,8 +114,8 @@ enum SelfApplicationMarkerResult {
   /// answered, the publish reached none, or one refused it for now.
   retryableFailure,
 
-  /// A relay refused the wrap for a reason a retry will not get past, and
-  /// none accepted it.
+  /// Every relay that answered refused the wrap for a reason a retry will not
+  /// get past, and none is left that did not answer or could not be reached.
   refused,
 
   /// Building/signing needs another deliberate trigger, never a timer prompt.
@@ -848,10 +848,11 @@ class NIP17MessageService {
     'auth-required',
   };
 
-  /// How long the own copy waits for a relay's `OK`, reconnect included.
-  /// Bounded so a stalled socket cannot hang the send's tail past the
-  /// caller's outer cap and misclassify a recipient-confirmed send as
-  /// retryable-pending.
+  /// How long the own copy and the read marker wait for a relay's `OK`,
+  /// reconnect included. Bounded so a stalled socket cannot hang the send's
+  /// tail past the caller's outer cap and misclassify a recipient-confirmed
+  /// send as retryable-pending; the read marker has no outer cap and shares
+  /// the bound so a silent relay cannot hold its flush either.
   static const Duration _selfWrapPublishTimeout = DmSendBudget.selfWrapPublish;
 
   /// Wrap and publish a pre-built [rumorEvent] to the recipient and to
@@ -1866,6 +1867,11 @@ class NIP17MessageService {
     if (selfWrapEvent == null) {
       return SelfApplicationMarkerResult.signerUnavailable;
     }
+    // The build can outlast the session it was asked for; sending then would
+    // only open a socket and log a relay failure for a publish nobody wants.
+    if (canPublish?.call() == false) {
+      return SelfApplicationMarkerResult.retryableFailure;
+    }
     try {
       // Only a relay's `OK true` makes the marker count: a socket that took
       // the frame may belong to a connection that already closed, or to a
@@ -1876,16 +1882,25 @@ class NIP17MessageService {
         canPublish: canPublish,
       );
       if (outcome.acceptedByAny) return SelfApplicationMarkerResult.published;
+      // Refused only when no relay can take it on a retry: one that did not
+      // answer, could not be reached or refused for now still might.
+      final refusedForGood =
+          outcome.noResponseFrom.isEmpty &&
+          outcome.unreachableTargets.isEmpty &&
+          outcome.rejectedBy.isNotEmpty &&
+          outcome.rejectedBy.values.every(
+            (reason) => !_retryableRefusalCategories.contains(
+              relayRefusalCategoryForDiagnostics(reason),
+            ),
+          );
+      final next = refusedForGood
+          ? 'waiting for the next read, start-up or reconnect'
+          : 'retrying';
       Log.warning(
-        'DM read marker not accepted by any relay — other devices and a '
-        'reinstall will not see these reads until one is accepted '
-        '(event=${selfWrapEvent.id}, ${outcome.summary})',
+        'DM read marker not accepted by any relay; $next '
+        '(event=${selfWrapEvent.id}, ${outcome.summary}, '
+        'refusals=${outcome.rejectionCategories})',
         category: LogCategory.system,
-      );
-      final refusedForGood = outcome.rejectedBy.values.any(
-        (reason) => !_retryableRefusalCategories.contains(
-          relayRefusalCategoryForDiagnostics(reason),
-        ),
       );
       return refusedForGood
           ? SelfApplicationMarkerResult.refused

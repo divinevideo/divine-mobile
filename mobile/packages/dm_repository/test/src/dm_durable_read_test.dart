@@ -553,8 +553,65 @@ void main() {
         expect(repository.hasPendingReadState, isFalse);
       });
 
-      test('stops the marker publish once the session it was built in '
-          'ends', () async {
+      test('keeps the pause when the next explicit flush is refused '
+          'again', () async {
+        var calls = 0;
+        when(
+          () => service.publishSelfApplicationMarkerDetailed(
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((_) async {
+          calls++;
+          return SelfApplicationMarkerResult.refused;
+        });
+        final repository = await createRepository();
+
+        await repository.markConversationAsRead('thread');
+        await repository.flushPendingReadState();
+        await pumpEventQueue();
+        await repository.flushPendingReadState();
+        await pumpEventQueue();
+
+        expect(calls, 2, reason: 'one per explicit flush, none by timer');
+        expect(repository.hasPendingReadState, isTrue);
+      });
+
+      test('runs an explicit flush that arrived while a refused attempt was '
+          'in flight', () async {
+        var calls = 0;
+        final gate = Completer<void>();
+        when(
+          () => service.publishSelfApplicationMarkerDetailed(
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((_) async {
+          calls++;
+          if (calls > 1) return SelfApplicationMarkerResult.published;
+          await gate.future;
+          return SelfApplicationMarkerResult.refused;
+        });
+        final repository = await createRepository();
+
+        await repository.markConversationAsRead('thread');
+        final first = repository.flushPendingReadState();
+        await pumpEventQueue();
+        expect(calls, 1);
+        final second = repository.flushPendingReadState();
+        gate.complete();
+        await first;
+        await second;
+        await pumpEventQueue();
+
+        expect(calls, 2);
+        expect(repository.hasPendingReadState, isFalse);
+      });
+
+      test('hands the marker publish a check that turns false once the '
+          'session ends', () async {
         bool Function()? canPublish;
         when(
           () => service.publishSelfApplicationMarkerDetailed(

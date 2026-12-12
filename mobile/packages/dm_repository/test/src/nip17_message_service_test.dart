@@ -1845,7 +1845,12 @@ void main() {
       });
 
       group('relay answer (#11979)', () {
-        setUp(() {
+        const otherRelay = 'wss://other.example.com';
+
+        setUp(() async {
+          // The capture buffer is process-global and the merged test run
+          // shares one isolate, so the lines must not outlive a test.
+          await LogCaptureService().clearAllLogs();
           // Every frame reaches a socket here, so a socket write alone can
           // never be what makes the marker count as published.
           when(() => mockNostrClient.publishEvent(any())).thenAnswer(
@@ -1854,10 +1859,19 @@ void main() {
           );
         });
 
+        tearDown(() => LogCaptureService().clearAllLogs());
+
+        List<String> markerWarnings() => LogCaptureService()
+            .getRecentLogs(minLevel: LogLevel.warning)
+            .map((entry) => entry.message)
+            .where((message) => message.startsWith('DM read marker'))
+            .toList();
+
         void relayAnswers({
           List<String> acceptedBy = const [],
           Map<String, String> rejectedBy = const {},
           List<String> noResponseFrom = const [],
+          List<String> unreachableTargets = const [],
         }) {
           when(
             () => mockNostrClient.publishEventAwaitOk(
@@ -1872,6 +1886,7 @@ void main() {
               acceptedBy: acceptedBy,
               rejectedBy: rejectedBy,
               noResponseFrom: noResponseFrom,
+              unreachableTargets: unreachableTargets,
             ),
           );
         }
@@ -1916,6 +1931,134 @@ void main() {
 
           expect(await publish(), SelfApplicationMarkerResult.refused);
         });
+
+        test(
+          'reports a marker every relay refused for good as refused',
+          () async {
+            relayAnswers(
+              rejectedBy: const {
+                relay: 'blocked: injected',
+                otherRelay: 'invalid: injected',
+              },
+            );
+
+            expect(await publish(), SelfApplicationMarkerResult.refused);
+          },
+        );
+
+        test(
+          'counts the marker as published when one relay accepts it and '
+          'another refuses it for good',
+          () async {
+            relayAnswers(
+              acceptedBy: const [relay],
+              rejectedBy: const {otherRelay: 'blocked: injected'},
+            );
+
+            expect(await publish(), SelfApplicationMarkerResult.published);
+          },
+        );
+
+        test(
+          'keeps a marker retryable while a relay that did not answer may '
+          'still take it',
+          () async {
+            relayAnswers(
+              rejectedBy: const {relay: 'blocked: injected'},
+              noResponseFrom: const [otherRelay],
+            );
+
+            expect(
+              await publish(),
+              SelfApplicationMarkerResult.retryableFailure,
+            );
+          },
+        );
+
+        test(
+          'keeps a marker retryable while a relay it could not reach may '
+          'still take it',
+          () async {
+            relayAnswers(
+              rejectedBy: const {relay: 'blocked: injected'},
+              unreachableTargets: const [otherRelay],
+            );
+
+            expect(
+              await publish(),
+              SelfApplicationMarkerResult.retryableFailure,
+            );
+          },
+        );
+
+        test(
+          'keeps a marker retryable while another relay refused it only for '
+          'now',
+          () async {
+            relayAnswers(
+              rejectedBy: const {
+                relay: 'blocked: injected',
+                otherRelay: 'rate-limited: injected',
+              },
+            );
+
+            expect(
+              await publish(),
+              SelfApplicationMarkerResult.retryableFailure,
+            );
+          },
+        );
+
+        test(
+          'logs that a marker refused everywhere waits for the next read, '
+          'start-up or reconnect, naming each refusal',
+          () async {
+            relayAnswers(
+              rejectedBy: const {
+                relay: 'blocked: injected',
+                otherRelay: 'invalid: injected',
+              },
+            );
+
+            await publish();
+
+            final warnings = markerWarnings();
+            expect(warnings, hasLength(1));
+            expect(
+              warnings.single,
+              allOf(
+                contains('waiting for the next read, start-up or reconnect'),
+                contains('$relay: blocked'),
+                contains('$otherRelay: invalid'),
+              ),
+            );
+          },
+        );
+
+        test('logs that a marker no relay answered is retried', () async {
+          relayAnswers(noResponseFrom: const [relay]);
+
+          await publish();
+
+          final warnings = markerWarnings();
+          expect(warnings, hasLength(1));
+          expect(warnings.single, contains('retrying'));
+        });
+
+        test(
+          'does not publish once the caller check fails after the wrap is '
+          'built',
+          () async {
+            relayAnswers(acceptedBy: const [relay]);
+
+            expect(
+              await publish(canPublish: () => false),
+              SelfApplicationMarkerResult.retryableFailure,
+            );
+            verifyNothingPublished();
+            expect(markerWarnings(), isEmpty);
+          },
+        );
 
         test('keeps a marker whose publish threw retryable', () async {
           when(
