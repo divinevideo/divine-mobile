@@ -18382,6 +18382,82 @@ void main() {
       );
 
       test(
+        'fetches popular again instead of serving the cached first page when '
+        'a later recommendations page fails',
+        () async {
+          final cachedPopular = _createVideoStats(
+            id: 'popular-cached-at-session-start',
+            pubkey: 'popular-pubkey-1',
+            dTag: 'popular-dtag-1',
+            videoUrl: 'https://example.com/popular-cached.mp4',
+            createdAt: 1700000500,
+          );
+          final freshPopular = _createVideoStats(
+            id: 'popular-fresh-after-paginated-failure',
+            pubkey: 'popular-pubkey-2',
+            dTag: 'popular-dtag-2',
+            videoUrl: 'https://example.com/popular-fresh.mp4',
+            createdAt: 1700000600,
+          );
+          when(
+            () => mockFunnelcakeClient.getRecommendations(
+              seed: any(named: 'seed'),
+              seedVideoId: any(named: 'seedVideoId'),
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+              fallback: any(named: 'fallback'),
+              category: any(named: 'category'),
+              preferredLanguages: any(named: 'preferredLanguages'),
+              viewerCountry: any(named: 'viewerCountry'),
+            ),
+          ).thenThrow(
+            const FunnelcakeTimeoutException(
+              'https://api.divine.video/api/users/user-pubkey/recommendations',
+            ),
+          );
+          var watchingCalls = 0;
+          when(
+            () => mockFunnelcakeClient.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((_) async {
+            watchingCalls++;
+            return watchingCalls == 1 ? [cachedPopular] : [freshPopular];
+          });
+
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+          );
+
+          // A failed first page falls back to popular and caches that page.
+          final firstPage = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+          expect(
+            firstPage.videos.single.id,
+            equals('popular-cached-at-session-start'),
+          );
+
+          final fallbackPage = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+            cursor: 'server-cursor-deep',
+          );
+
+          expect(
+            fallbackPage.videos.single.id,
+            equals('popular-fresh-after-paginated-failure'),
+          );
+          expect(watchingCalls, equals(2));
+        },
+      );
+
+      test(
         'rethrows a paginated recommendations failure when popular fallback '
         'also returns no videos',
         () async {
