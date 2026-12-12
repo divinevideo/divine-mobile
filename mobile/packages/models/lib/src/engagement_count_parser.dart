@@ -30,19 +30,32 @@ int? tryParseEngagementCount(dynamic value) {
   return parsed;
 }
 
+// Matches JavaScript Number.MAX_SAFE_INTEGER (2^53 - 1) so archival loop counts
+// stay exact and never mask 64-bit sentinels on Flutter Web.
+const _maxSafeArchivalLoopCount = 9007199254740991;
 final _validArchivalLoopString = RegExp(r'^(?:\d+|\d{1,3}(?:,\d{3})+)$');
+final _leadingZeros = RegExp(r'^0+(?=\d)');
 
-/// Parses an archival loop count while rejecting malformed comma separators
-/// and known max-int missing-count sentinels.
+/// Parses an archival loop count while rejecting malformed comma separators,
+/// unsafe values above 2^53 - 1, and known max-int missing-count sentinels.
 int? tryParseArchivalLoopCount(dynamic value) {
   if (value is String) {
     final trimmed = value.trim();
     if (!_validArchivalLoopString.hasMatch(trimmed)) return null;
-    final parsed = int.tryParse(trimmed.replaceAll(',', ''));
-    if (parsed == null) return null;
-    return tryParseEngagementCount(parsed);
+    final canonical = trimmed
+        .replaceAll(',', '')
+        .replaceFirst(_leadingZeros, '');
+    if (canonical.length > 16 ||
+        _invalidEngagementCountStrings.contains(canonical)) {
+      return null;
+    }
+    final parsed = int.tryParse(canonical);
+    if (parsed == null || parsed > _maxSafeArchivalLoopCount) return null;
+    return parsed;
   }
-  return tryParseEngagementCount(value);
+  final parsed = tryParseEngagementCount(value);
+  if (parsed == null || parsed > _maxSafeArchivalLoopCount) return null;
+  return parsed;
 }
 
 int? _parseCount(dynamic value) {

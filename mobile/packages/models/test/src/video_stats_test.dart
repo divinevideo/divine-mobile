@@ -808,6 +808,7 @@ void main() {
             'original_loops': '9,223,372,036,854,775,808',
             'tags': [
               ['loops', '4,294,967,295'],
+              ['loops', '9,007,199,254,740,992'],
               ['loops', '9,223,372,036,854,775,807'],
               ['loops', '75,000,000'],
             ],
@@ -817,6 +818,11 @@ void main() {
             'engagement_score': 0,
           });
           expect(sentinelFallback.loops, equals(75000000));
+          expect(tryParseArchivalLoopCount(9007199254740992), isNull);
+          expect(
+            tryParseArchivalLoopCount('9,007,199,254,740,991'),
+            9007199254740991,
+          );
         },
       );
 
