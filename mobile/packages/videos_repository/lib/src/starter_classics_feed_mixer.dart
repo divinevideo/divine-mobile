@@ -31,17 +31,11 @@ class StarterClassicsFeedMixer {
 
   static List<VideoEvent> _identity(List<VideoEvent> videos) => videos;
 
-  static final _validLoopString = RegExp(r'^(?:\d+|\d{1,3}(?:,\d{3})+)$');
-
   static int _archivedLoops(VideoEvent video) {
-    final loops = video.originalLoops;
+    final loops = tryParseArchivalLoopCount(video.originalLoops);
     if (loops != null && loops > 0) return loops;
-    final tagLoops = video.rawTags['loops']?.trim();
-    if (tagLoops != null && _validLoopString.hasMatch(tagLoops)) {
-      final parsed = int.tryParse(tagLoops.replaceAll(',', ''));
-      if (parsed != null && parsed > 0) return parsed;
-    }
-    return 0;
+    final tagLoops = tryParseArchivalLoopCount(video.rawTags['loops']);
+    return tagLoops != null && tagLoops > 0 ? tagLoops : 0;
   }
 
   static List<VideoEvent> _orderByLoopsDescending(List<VideoEvent> videos) {

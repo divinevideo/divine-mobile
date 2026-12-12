@@ -26,6 +26,7 @@ export 'src/dm_file_preview.dart';
 export 'src/dm_message.dart';
 export 'src/dm_reaction.dart';
 export 'src/dm_shared_video_ref.dart';
+export 'src/engagement_count_parser.dart' show tryParseArchivalLoopCount;
 export 'src/enqueue_send_result.dart';
 export 'src/equalizer_settings.dart';
 export 'src/feed_type.dart';

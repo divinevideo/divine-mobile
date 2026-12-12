@@ -33,22 +33,36 @@ HomeFeedResult _page(
 void main() {
   group('StarterClassicsFeedMixer', () {
     test(
-      'falls back to rawTags loops when originalLoops is absent and rejects '
-      'malformed separators',
+      'falls back to rawTags loops when originalLoops is absent or a sentinel, '
+      'and rejects malformed separators and sentinels',
       () async {
         final rawTagFormatted = _video(521).copyWith(
           rawTags: const {'loops': '123,000,000'},
         );
+        // Would outrank 123M if commas were stripped without grouping checks.
         final rawTagMalformed = _video(522).copyWith(
-          rawTags: const {'loops': '1,,0,000'},
+          rawTags: const {'loops': '999,,000,000'},
         );
-        final withOriginalLoops = _video(523, originalLoops: 80_000_000);
+        // Max-uint32 missing-count sentinel must not outrank real counts.
+        final rawTagSentinel = _video(523).copyWith(
+          rawTags: const {'loops': '4,294,967,295'},
+        );
+        // Sentinel originalLoops falls back to the valid rawTags count.
+        final sentinelOriginalWithValidTag = _video(
+          524,
+          originalLoops: 4294967295,
+        ).copyWith(rawTags: const {'loops': '90,000,000'});
+        final withOriginalLoops = _video(525, originalLoops: 80_000_000);
+        final zeroCount = _video(526, originalLoops: 0);
 
         final mixer = StarterClassicsFeedMixer(
           isEnabled: () => true,
           loadStarterClassics: () async => [
+            zeroCount,
             rawTagMalformed,
+            rawTagSentinel,
             withOriginalLoops,
+            sentinelOriginalWithValidTag,
             rawTagFormatted,
           ],
           isWatched: (_) => false,
@@ -56,9 +70,12 @@ void main() {
 
         final page = await mixer.decorate(_page([1]));
         expect(page.videos.map((v) => v.id), [
-          _id(521),
-          _id(523),
-          _id(522),
+          _id(521), // 123M (rawTags)
+          _id(524), // 90M (fallback after sentinel originalLoops)
+          _id(525), // 80M (originalLoops)
+          _id(526), // 0 (preserves curated tie order ahead of rejected values)
+          _id(522), // 0 (rejected malformed 999,,000,000)
+          _id(523), // 0 (rejected sentinel 4,294,967,295)
           _id(1),
         ]);
       },

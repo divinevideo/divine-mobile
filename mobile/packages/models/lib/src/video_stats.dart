@@ -130,7 +130,7 @@ class VideoStats {
       json['embedded_loops'],
       json['original_loops'],
     ]) {
-      final parsed = _parseArchivalLoops(candidate);
+      final parsed = tryParseArchivalLoopCount(candidate);
       if (parsed != null && parsed > 0) {
         loops = parsed;
         break;
@@ -143,7 +143,7 @@ class VideoStats {
       final tags = eventData['tags'] as List<dynamic>;
       for (final tag in tags) {
         if (tag is List && tag.length >= 2 && tag[0] == 'loops') {
-          final parsed = _parseArchivalLoops(tag[1]?.toString());
+          final parsed = tryParseArchivalLoopCount(tag[1]?.toString());
           if (parsed != null && parsed > 0) {
             loops = parsed;
             break;
@@ -904,21 +904,6 @@ int? _parseOptionalUnixSeconds(dynamic value) {
   };
   if (parsed == null || parsed <= 0) return null;
   return parsed;
-}
-
-final _validArchivalLoopString = RegExp(r'^(?:\d+|\d{1,3}(?:,\d{3})+)$');
-
-int? _parseArchivalLoops(dynamic value) {
-  if (value is int) return value >= 0 ? value : null;
-  if (value is double) {
-    return value.isFinite && value >= 0 ? value.toInt() : null;
-  }
-  if (value is String) {
-    final trimmed = value.trim();
-    if (!_validArchivalLoopString.hasMatch(trimmed)) return null;
-    return int.tryParse(trimmed.replaceAll(',', ''));
-  }
-  return null;
 }
 
 final _hexPattern = RegExp(r'^[0-9a-fA-F]+$');

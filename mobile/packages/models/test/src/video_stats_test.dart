@@ -760,7 +760,7 @@ void main() {
 
       test(
         'parses comma-formatted archival loops tags and rejects malformed '
-        'separators',
+        'separators and missing-count sentinels',
         () {
           final formatted = VideoStats.fromJson(const {
             'id': 'test-id-1',
@@ -796,6 +796,26 @@ void main() {
             'engagement_score': 0,
           });
           expect(malformed.loops, isNull);
+
+          final sentinelFallback = VideoStats.fromJson(const {
+            'id': 'test-id-3',
+            'pubkey': 'test-pubkey',
+            'created_at': 1457922740,
+            'kind': 34236,
+            'd_tag': 'vine-3',
+            'video_url': 'https://example.com/video-3.mp4',
+            'embedded_loops': '4,294,967,295',
+            'original_loops': '9,223,372,036,854,775,807',
+            'tags': [
+              ['loops', '4,294,967,295'],
+              ['loops', '75,000,000'],
+            ],
+            'reactions': 0,
+            'comments': 0,
+            'reposts': 0,
+            'engagement_score': 0,
+          });
+          expect(sentinelFallback.loops, equals(75000000));
         },
       );
 

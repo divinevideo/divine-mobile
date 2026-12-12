@@ -30,6 +30,19 @@ int? tryParseEngagementCount(dynamic value) {
   return parsed;
 }
 
+final _validArchivalLoopString = RegExp(r'^(?:\d+|\d{1,3}(?:,\d{3})+)$');
+
+/// Parses an archival loop count while rejecting malformed comma separators
+/// and known max-int missing-count sentinels.
+int? tryParseArchivalLoopCount(dynamic value) {
+  if (value is String) {
+    final trimmed = value.trim();
+    if (!_validArchivalLoopString.hasMatch(trimmed)) return null;
+    return tryParseEngagementCount(trimmed);
+  }
+  return tryParseEngagementCount(value);
+}
+
 int? _parseCount(dynamic value) {
   if (value is int) {
     return _invalidEngagementCountStrings.contains(value.toString())
