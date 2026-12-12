@@ -263,6 +263,31 @@ void main() {
       await close(tester, viewer);
     });
 
+    testWidgets('does not announce a tick of its own', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final viewer = await openSettings(tester, synced: const {});
+      answer().complete(notProtectedMinorResponse());
+      await viewer.settle();
+      final before = tester
+          .getSemantics(find.byType(DivineCheckboxTile))
+          .getSemanticsData();
+      expect(before.flagsCollection.isLiveRegion, isTrue);
+
+      await tester.tap(find.byType(DivineCheckboxTile));
+      await viewer.settle();
+
+      // The row stays a live region so the account's answer is announced, and
+      // both platforms announce a live region only when its label changes. A
+      // tick changes only the checked state, so it is not announced twice.
+      final after = tester
+          .getSemantics(find.byType(DivineCheckboxTile))
+          .getSemanticsData();
+      expect(checkbox(tester).value, isTrue);
+      expect(after.label, before.label);
+      await close(tester, viewer);
+      semantics.dispose();
+    });
+
     testWidgets('can be ticked by an adult who has not confirmed yet', (
       tester,
     ) async {
