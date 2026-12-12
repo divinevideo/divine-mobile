@@ -23,17 +23,19 @@ bq query --project_id=openvine-co --use_legacy_sql=false --max_rows=10000 < docs
    to `main` cannot move aggregate metrics until public store builds replace the
    incumbent version.
 2. **`2_weekly_retention`**: Weekly install cohorts (`D1`, `D3`, `D7`, `D14`)
-   and Day-0 authenticated share (`user_id` populated), censoring cohorts that
+   and Day-0 authenticated share (`user_id` populated, which includes anonymous
+   accounts), censoring cohorts that
    are not yet old enough to reach each return day.
-3. **`3_onboarding_by_version`**: Shows the share of installs that reached each Day-0 milestone (welcome, account creation, email verification, a recorded feed route screen, visible feed content, or publishing) and D1/D7 retention by install version. Each milestone has the full install cohort as its denominator. The report includes versions with at least 20 installs in the 28-day window.
+3. **`3_onboarding_by_version`**: Shows the share of installs that reached each Day-0 milestone (opening the welcome, create-account or verify-email screen, a recorded feed route screen, visible feed content, or publishing) and D1/D7 retention by install version. Each milestone has the full install cohort as its denominator. The report includes versions with at least 20 installs in the 28-day window.
 4. **`4_auth_methods_14d`**: Starts and reported outcomes by auth method and flow. Email registration and social sign-in can report a verification pause and a later session result within the same attempt.
-5. **`5_feed_latency_10d`**: Daily `feed_load_complete` p50/p95 (`total_load_time_ms`) by platform, app version, and feed. Home and Explore feed labels stay separate, including `classic` and `classics`, and `forYou` and `for_you`. Each row needs at least 50 loads.
+5. **`5_feed_latency_10d`**: Daily `feed_load_complete` p50/p95 (`total_load_time_ms`) by platform, app version, feed, and load reason (`appStart`, `sourceSwitch`, `refresh` or `pagination`), so a version that pages more does not look faster or slower. Home and Explore feed labels stay separate, including `classic` and `classics`, and `forYou` and `for_you`. Each row needs at least 50 loads.
 6. **`6_supporter_funnel_14d`**: `supporter_subscribe_tapped` vs `succeeded`,
-   `cancelled`, and `failed` by platform and app version.
+   `cancelled`, and `failed`, plus restore taps, completions and failures, by
+   platform and app version.
 
 ## Reading it carefully
 
-The report uses complete daily export tables and ends four UTC dates before today to allow for late arrivals. Day 0 and return days follow the calendar dates of the GA4 export.
+The report uses complete daily export tables and ends five UTC dates before today. GA4 can still add late events to a day's table for three days after that day ends, and the property's calendar runs behind UTC. Day 0 and return days follow the calendar dates of the GA4 export.
 
 - **Wait for store rollout + cohort maturity**: Compare versions once the new
   store release accounts for >50% of new installs and has at least 7 full days

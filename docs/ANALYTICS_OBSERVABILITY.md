@@ -288,6 +288,14 @@ bounded enum tokens. The tracker checks the app-level analytics preference befor
 
 Email registration and social sign-in can report a verification pause followed by a session activation result. Email verification for an existing account is outside this funnel.
 
+What the funnel does not show:
+
+- `nostr_nip07` is sent only on the web, where Firebase Analytics is off, so it never reaches the GA4 export.
+- `nostr_bunker` covers a pasted `bunker://` URL, from the Nostr Connect paste sheet or key import. The Connect Signer App QR flow (`nostrconnect://`) and the welcome screen's "Continue as" sign-in record nothing.
+- Only `google` and `apple` report `cancelled`. A request declined in Amber or a NIP-07 extension is a `failure` with `failure_reason` `nostr_sign_in_failed`.
+- An email sign-up that fails while its verification is pending, for example on an expired link, ends at `verification_required`.
+- `failure_reason` holds either an analytics reason in snake_case (`session_activation_failed`) or the name of the app's own failure value (`emailAlreadyRegistered`). Renaming one of those values in code changes what is reported.
+
 ## Supporter Checkout
 
 Recorded by `SupporterCubit` (`mobile/lib/blocs/supporter/supporter_cubit.dart`):
@@ -346,8 +354,10 @@ does not make them queryable as dimensions retroactively.
    parameters without them.
 4. Create event-scoped custom dimensions `method`, `flow`, `outcome`,
    `newly_registered`, and `failure_reason` for `auth_method_started` /
-   `auth_method_completed` if breakdowns are needed in the GA4 UI. BigQuery
-   reads raw event parameters without them.
+   `auth_method_completed` if breakdowns are needed in the GA4 UI. Skip
+   `outcome` if step 3 already created it: GA4 keeps one dimension per
+   parameter name, and that one covers both events. BigQuery reads raw event
+   parameters without them.
 
 The GA4 reporting identity setting does not gate the BigQuery `user_id` field;
 use BigQuery as the campaign source of truth.

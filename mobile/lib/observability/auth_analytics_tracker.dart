@@ -60,10 +60,11 @@ enum AuthAnalyticsFailureReason {
   final String wireValue;
 }
 
-/// Logs `auth_method_started` and `auth_method_completed` through the existing
-/// [AnalyticsEventSink] (which obeys the Firebase consent gate).
+/// Logs `auth_method_started` and `auth_method_completed` to an
+/// [AnalyticsEventSink], skipping each event the consent check refuses.
 class AuthAnalyticsTracker {
-  /// Creates a tracker forwarding events to [analytics].
+  /// Creates a tracker that sends to [analytics] while [collectionAllowed]
+  /// returns true.
   const AuthAnalyticsTracker({
     required AnalyticsEventSink analytics,
     required bool Function() collectionAllowed,
@@ -152,9 +153,11 @@ class AuthAnalyticsTracker {
     try {
       if (_collectionAllowed?.call() != true) return;
       await sink.logEvent(name: name, parameters: parameters);
-    } on Object {
+    } on Object catch (error) {
+      // The type only: an error's text can carry details we must not log.
       Log.warning(
-        'Auth analytics delivery failed (event=$name)',
+        'Auth analytics delivery failed (event=$name, '
+        'error=${error.runtimeType})',
         name: 'AuthAnalyticsTracker',
         category: LogCategory.auth,
       );

@@ -418,12 +418,12 @@ class _NostrConnectScreenState extends ConsumerState<NostrConnectScreen> {
       _authFailureReason = null;
     });
 
-    // Authenticate with bunker URL
     final analyticsTracker = ref.read(authAnalyticsTrackerProvider);
     analyticsTracker.recordStarted(
       method: AuthAnalyticsMethod.nostrBunker,
       flow: AuthAnalyticsFlow.signIn,
     );
+    // Authenticate with bunker URL
     try {
       final authService = ref.read(authServiceProvider);
       final authResult = await authService.connectWithBunker(result);

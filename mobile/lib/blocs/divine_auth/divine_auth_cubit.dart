@@ -32,11 +32,11 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
     required AuthService authService,
     required PendingVerificationService pendingVerificationService,
     required AuthValidationMessages validationMessages,
+    required AuthAnalyticsTracker analyticsTracker,
     EmailConfirmationRepository? emailConfirmationRepository,
     SharedPreferences? sharedPreferences,
     bool requirePasswordConfirmation = false,
     String? appVersion,
-    AuthAnalyticsTracker analyticsTracker = const AuthAnalyticsTracker.noop(),
   }) : _oauthClient = oauthClient,
        _emailConfirmationRepository = emailConfirmationRepository,
        _sharedPreferences = sharedPreferences,
@@ -484,9 +484,9 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         failureReason: AuthAnalyticsFailureReason.sessionActivationFailed,
       );
 
-      // Same close-mid-flight race as skipWithAnonymousAccount: the sign-in
-      // above flips AuthService to `authenticated` before returning, which
-      // can reroute off the auth screen and close this cubit.
+      // Same close-mid-flight race as skipWithAnonymousAccount: a successful
+      // activation flips AuthService to `authenticated` before returning,
+      // which can reroute off the auth screen and close this cubit.
       emitIfOpen(const DivineAuthSuccess());
     } on UserDataCleanupException catch (error, stackTrace) {
       addError(error, stackTrace);
