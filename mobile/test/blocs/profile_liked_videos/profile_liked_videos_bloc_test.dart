@@ -1123,12 +1123,13 @@ void main() {
               cacheResults: true,
             ),
           ).called(1);
+          // The second batch doubles, which takes every remaining ID.
           verify(
             () => mockVideosRepository.getVideosByIds(
               any(
                 that: equals(
                   List.generate(
-                    ProfileTabPagination.pageSize,
+                    ProfileTabPagination.pageSize + 4,
                     (index) =>
                         'event${index + ProfileTabPagination.pageSize + 1}',
                   ),
@@ -1138,6 +1139,70 @@ void main() {
           ).called(1);
         },
       );
+
+      group('with likes that resolve to no video', () {
+        const page = ProfileTabPagination.pageSize;
+        const remainder = 10;
+        final likedIds = List.generate(
+          page * 23 + remainder,
+          (index) => 'event${index + 1}',
+        );
+        late List<int> batchSizes;
+
+        setUp(() {
+          batchSizes = [];
+          when(() => mockLikesRepository.syncUserReactions()).thenAnswer(
+            (_) async => LikesSyncResult(
+              orderedEventIds: likedIds,
+              eventIdToReactionId: const {},
+            ),
+          );
+          when(
+            () => mockVideosRepository.getVideosByIds(
+              any(),
+              cacheResults: any(named: 'cacheResults'),
+            ),
+          ).thenAnswer((invocation) async {
+            final ids = invocation.positionalArguments[0] as List<String>;
+            batchSizes.add(ids.length);
+            return <VideoEvent>[];
+          });
+        });
+
+        blocTest<ProfileLikedVideosBloc, ProfileLikedVideosState>(
+          'looks them up in doubling batches capped at eight pages',
+          build: createBloc,
+          act: (bloc) => bloc.add(const ProfileLikedVideosSyncRequested()),
+          wait: const Duration(milliseconds: 50),
+          expect: () => [
+            isA<ProfileLikedVideosState>()
+                .having(
+                  (s) => s.status,
+                  'status',
+                  ProfileLikedVideosStatus.success,
+                )
+                .having((s) => s.videos, 'videos', isEmpty)
+                .having(
+                  (s) => s.nextPageOffset,
+                  'nextPageOffset',
+                  likedIds.length,
+                )
+                .having((s) => s.hasMoreContent, 'hasMoreContent', false),
+          ],
+          verify: (_) {
+            // Doubling from one page reaches the eight-page cap on the fourth
+            // batch; the fifth stays at the cap and the sixth takes the rest.
+            expect(batchSizes, [
+              page,
+              page * 2,
+              page * 4,
+              page * 8,
+              page * 8,
+              remainder,
+            ]);
+          },
+        );
+      });
     });
 
     group('ProfileLikedVideosSubscriptionRequested', () {
