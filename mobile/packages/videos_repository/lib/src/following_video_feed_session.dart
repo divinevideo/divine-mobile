@@ -46,15 +46,20 @@ class FollowingVideoFeedSession {
   ///
   /// [ownsRequest] prevents an obsolete first page from replacing the pager.
   /// [isActive] prevents continuation after the consuming feed has closed.
+  /// [includeSeen] keeps videos the viewer has already seen. A badge
+  /// continuation keeps the value its pager was created with; a direct one
+  /// uses the value passed, so pass the first page's.
   Future<HomeFeedResult> loadPage({
     required bool Function() ownsRequest,
     required bool Function() isActive,
     String? cursor,
+    bool includeSeen = false,
   }) async {
     Future<HomeFeedResult> loadDirect() => _videosRepository.getHomeFeedVideos(
       authors: List<String>.of(_directAuthors()),
       userPubkey: _userPubkey,
       cursor: cursor,
+      hideSeen: !includeSeen,
     );
     if (cursor == 'badge-following') {
       final pager = _pager;
@@ -69,6 +74,7 @@ class FollowingVideoFeedSession {
         videos: videos,
         hasMore: pager.hasMore,
         paginationCursor: pager.hasMore ? 'badge-following' : null,
+        seenVideosHidden: pager.seenVideosHidden,
       );
     }
     if (cursor != null || _badgeAuthors == null) return loadDirect();
@@ -113,7 +119,7 @@ class FollowingVideoFeedSession {
         final pager = _videosRepository.createBadgeVideoPager([
           ..._directAuthors(),
           ...badgeAuthors,
-        ], hideSeen: true);
+        ], hideSeen: !includeSeen);
         final videos = await pager.loadMore();
         if (!ownsRequest()) throw const FollowingReadSuperseded();
         _pager = pager;
@@ -121,6 +127,7 @@ class FollowingVideoFeedSession {
           videos: videos,
           hasMore: pager.hasMore,
           paginationCursor: pager.hasMore ? 'badge-following' : null,
+          seenVideosHidden: pager.seenVideosHidden,
         );
       }
     } catch (error, stackTrace) {

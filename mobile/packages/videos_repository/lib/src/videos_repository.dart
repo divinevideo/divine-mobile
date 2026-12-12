@@ -47,10 +47,14 @@ class _FollowingFetchResult {
     required this.videos,
     this.pageCount = 0,
     this.nextBefore,
+    this.seenVideosHidden = false,
   });
 
   final List<VideoEvent> videos;
   final int pageCount;
+
+  /// Whether the walk left out videos the viewer has already seen.
+  final bool seenVideosHidden;
 
   /// Exclusive revision-time bound the next page starts before, or `null`
   /// when the source is exhausted.
@@ -481,8 +485,8 @@ class VideosRepository {
       // Eight of the pager's 100-video reads, like Following's direct path.
       maxHiddenPerPage: hideSeen ? maxSeenOnlyFeedPages * 100 : null,
       transform: (stats) => _transformVideoStats(stats, sortByCreatedAt: false),
-      isVisible: (video) =>
-          !_isBlockedOrDeleted(video) && !(hideSeen && _wasSeen(video)),
+      isVisible: (video) => !_isBlockedOrDeleted(video),
+      isSeen: hideSeen ? _wasSeen : null,
     );
   }
 
@@ -511,6 +515,9 @@ class VideosRepository {
   ///   kept, because the returned cursor already resumes after them.
   /// - [cursor]: A previous result's [HomeFeedResult.paginationCursor], or
   ///   `null` for the newest page.
+  /// - [hideSeen]: Leaves out videos the viewer has already seen (default).
+  ///   Pass `false` when the viewer asked to see them again; pages of one
+  ///   feed must all use the same value.
   ///
   /// Both sources order this feed by revision time — the event's own
   /// `created_at` — and the cursor is a point on that clock. Never derive one
@@ -519,9 +526,10 @@ class VideosRepository {
   /// sits weeks below rows the next page has not reached yet.
   ///
   /// Returns a [HomeFeedResult] in revision order (newest first, videos the
-  /// viewer has seen left out) with the next
+  /// viewer has seen left out unless [hideSeen] is `false`) with the next
   /// [HomeFeedResult.paginationCursor] and [HomeFeedResult.hasMore], plus
   /// attribution metadata mapping videos to their source curated lists.
+  /// [HomeFeedResult.seenVideosHidden] says whether seen videos were left out.
   /// Returns empty result if both [authors] is empty and [userPubkey] is
   /// null. When [userPubkey] is provided, the Funnelcake API is attempted even
   /// with an empty [authors] list (fast-path startup).
@@ -534,6 +542,7 @@ class VideosRepository {
     String? userPubkey,
     int limit = _defaultLimit,
     String? cursor,
+    bool hideSeen = true,
   }) async {
     if (authors.isEmpty && userPubkey == null) {
       return const HomeFeedResult(videos: [], hasMore: false);
@@ -547,17 +556,24 @@ class VideosRepository {
       userPubkey: userPubkey,
       limit: limit,
       before: cursor == null ? null : int.parse(cursor),
+      hideSeen: hideSeen,
     );
     final nextBefore = following.nextBefore;
     final paginationCursor = nextBefore?.toString();
+    List<VideoEvent> shown(List<VideoEvent> videos) =>
+        hideSeen ? _withoutSeenVideos(videos) : videos;
 
-    // 2. If no list refs, return following-only result without seen videos
+    // 2. If no list refs, return the following-only result.
     if (videoRefs.isEmpty) {
+      final visible = shown(following.videos);
       final result = HomeFeedResult(
-        videos: _withoutSeenVideos(following.videos),
+        videos: visible,
         paginationCursor: paginationCursor,
         hasMore: nextBefore != null,
         followingPageCount: following.pageCount,
+        seenVideosHidden:
+            following.seenVideosHidden ||
+            visible.length < following.videos.length,
       );
       return result;
     }
@@ -567,13 +583,16 @@ class VideosRepository {
       followingVideos: following.videos,
       videoRefs: videoRefs,
     );
+    final visible = shown(merged.videos);
     final result = HomeFeedResult(
-      videos: _withoutSeenVideos(merged.videos),
+      videos: visible,
       videoListSources: merged.videoListSources,
       listOnlyVideoIds: merged.listOnlyVideoIds,
       paginationCursor: paginationCursor,
       hasMore: nextBefore != null,
       followingPageCount: following.pageCount,
+      seenVideosHidden:
+          following.seenVideosHidden || visible.length < merged.videos.length,
     );
     return result;
   }
@@ -585,6 +604,7 @@ class VideosRepository {
   /// when Funnelcake fails mid-scroll.
   Future<_FollowingFetchResult> _fetchFollowingVideos({
     required List<String> authors,
+    required bool hideSeen,
     String? userPubkey,
     int limit = _defaultLimit,
     int? before,
@@ -602,6 +622,7 @@ class VideosRepository {
           userPubkey: effectiveUserPubkey,
           limit: limit,
           before: before,
+          hideSeen: hideSeen,
         );
       } on FunnelcakeException {
         // Fall through to Nostr
@@ -612,12 +633,14 @@ class VideosRepository {
       authors: authors,
       limit: limit,
       before: before,
+      hideSeen: hideSeen,
     );
   }
 
   Future<_FollowingFetchResult> _fetchVisibleHomeVideosFromStatsApi({
     required String userPubkey,
     required int limit,
+    required bool hideSeen,
     int? before,
   }) async {
     var cursor = before;
@@ -625,6 +648,7 @@ class VideosRepository {
     final seenVideoKeys = <String>{};
     var pageCount = 0;
     var seenOnlyPages = 0;
+    var seenVideosHidden = false;
     int? nextBefore;
 
     // Intentionally walk until we have enough visible videos or the upstream
@@ -647,7 +671,8 @@ class VideosRepository {
         response.videos,
         sortByCreatedAt: false,
       );
-      final unseenVideos = _withoutSeenVideos(videos);
+      final unseenVideos = hideSeen ? _withoutSeenVideos(videos) : videos;
+      if (unseenVideos.length < videos.length) seenVideosHidden = true;
       if (unseenVideos.isNotEmpty) {
         seenOnlyPages = 0;
       } else if (videos.isNotEmpty) {
@@ -684,12 +709,14 @@ class VideosRepository {
       videos: hydratedVisible,
       pageCount: pageCount,
       nextBefore: nextBefore,
+      seenVideosHidden: seenVideosHidden,
     );
   }
 
   Future<_FollowingFetchResult> _fetchVisibleHomeVideosFromRelays({
     required List<String> authors,
     required int limit,
+    required bool hideSeen,
     int? before,
   }) async {
     // Nostr fallback — skip when authors list is empty (fast-path startup
@@ -700,6 +727,8 @@ class VideosRepository {
     final visible = <VideoEvent>[];
     final seenVideoKeys = <String>{};
     var pageCount = 0;
+    var seenOnlyPages = 0;
+    var seenVideosHidden = false;
     int? nextBefore;
     // One row past the page, so a full read usually still fills it after its
     // oldest second is left for the next read.
@@ -733,9 +762,19 @@ class VideosRepository {
       // Order on the clock this walk pages on, as Funnelcake does.
       final videos = _transformAndFilter(events, sortByCreatedAt: false)
         ..sort((a, b) => b.nostrCreatedAt.compareTo(a.nostrCreatedAt));
+      // Leave seen videos out here, as the Funnelcake walk does, so a read
+      // the viewer has entirely seen moves on to older rows instead of
+      // returning an empty page.
+      final unseenVideos = hideSeen ? _withoutSeenVideos(videos) : videos;
+      if (unseenVideos.length < videos.length) seenVideosHidden = true;
+      if (unseenVideos.isNotEmpty) {
+        seenOnlyPages = 0;
+      } else if (videos.isNotEmpty) {
+        seenOnlyPages++;
+      }
       _appendUniqueVideos(
         visible,
-        await _hydrateVideosWithBulkStats(videos),
+        await _hydrateVideosWithBulkStats(unseenVideos),
         seenVideoKeys: seenVideoKeys,
       );
       if (page == null) {
@@ -750,12 +789,19 @@ class VideosRepository {
       if (pageBefore != null && page.before >= pageBefore) break;
       pageBefore = page.before;
       nextBefore = page.before;
+      if (seenOnlyPages >= maxSeenOnlyFeedPages) {
+        // Same budget as the Funnelcake walk: nothing unseen this far back
+        // ends the feed rather than leaving an empty page that claims more.
+        if (visible.isEmpty) nextBefore = null;
+        break;
+      }
     }
 
     return _FollowingFetchResult(
       videos: visible,
       pageCount: pageCount,
       nextBefore: nextBefore,
+      seenVideosHidden: seenVideosHidden,
     );
   }
 

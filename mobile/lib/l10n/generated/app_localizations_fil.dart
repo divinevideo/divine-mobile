@@ -5303,6 +5303,13 @@ class AppLocalizationsFil extends AppLocalizations {
       'Walang bago mula sa mga taong fino-follow mo.\nHumanap ng iba pang creators na gusto mo at i-follow sila.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Updated ka na.\nNapanood mo na ang lahat ng video mula sa mga taong fino-follow mo.';
+
+  @override
+  String get feedFollowingShowSeen => 'Panoorin ulit';
+
+  @override
   String get feedLatestEmpty => 'Wala pang bagong video.\nBumalik mamaya.';
 
   @override

@@ -8765,6 +8765,18 @@ abstract class AppLocalizations {
   /// **'Nothing new from people you follow.\nFind more creators you like and follow them.'**
   String get feedFollowingNothingNew;
 
+  /// Following feed empty state when the viewer has already seen every video from the people they follow.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re all caught up.\nYou\'ve seen every video from people you follow.'**
+  String get feedFollowingAllSeen;
+
+  /// Button in the Following caught-up state that shows the videos the viewer has already seen again.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch them again'**
+  String get feedFollowingShowSeen;
+
   /// No description provided for @feedLatestEmpty.
   ///
   /// In en, this message translates to:

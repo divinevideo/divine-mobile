@@ -5279,6 +5279,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا جديد من المتابَعين.\nيمكن اكتشاف المزيد من صناع المحتوى المفضّلين ومتابعتهم.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'لا جديد لمشاهدته.\nتمت مشاهدة كل الفيديوهات من المتابَعين.';
+
+  @override
+  String get feedFollowingShowSeen => 'إعادة المشاهدة';
+
+  @override
   String get feedLatestEmpty => 'لا توجد مقاطع جديدة بعد.\nعد لاحقًا.';
 
   @override

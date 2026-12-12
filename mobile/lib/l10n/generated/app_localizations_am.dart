@@ -5149,6 +5149,13 @@ class AppLocalizationsAm extends AppLocalizations {
       'ከሚከተሏቸው ሰዎች አዲስ ነገር የለም።\nተጨማሪ የሚወዷቸውን ፈጣሪዎች ያግኙ እና ይከተሉዋቸው።';
 
   @override
+  String get feedFollowingAllSeen =>
+      'ሁሉንም አይተዋል።\nከሚከተሏቸው ሰዎች ያሉትን ሁሉንም ቪዲዮዎች አይተዋል።';
+
+  @override
+  String get feedFollowingShowSeen => 'እንደገና ይመልከቱ';
+
+  @override
   String get feedLatestEmpty => 'እስካሁን ምንም አዲስ ቪዲዮዎች የሉም።\nበቅርቡ ተመልሰው ይመልከቱ።';
 
   @override

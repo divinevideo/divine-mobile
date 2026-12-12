@@ -5421,6 +5421,13 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nic nowego od osób, które obserwujesz.\nZnajdź więcej twórców, których lubisz, i zacznij ich obserwować.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Jesteś na bieżąco.\nWszystkie filmy od osób, które obserwujesz, są już obejrzane.';
+
+  @override
+  String get feedFollowingShowSeen => 'Obejrzyj ponownie';
+
+  @override
   String get feedLatestEmpty => 'Brak nowych filmów.\nWróć tu wkrótce.';
 
   @override
