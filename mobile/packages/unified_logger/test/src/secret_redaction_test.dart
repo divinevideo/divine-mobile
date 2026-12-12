@@ -198,5 +198,69 @@ void main() {
       expect(redacted, isNot(contains('nsec1')));
       expect(redacted, isNot(contains(ticket)));
     });
+
+    group('with a database error', () {
+      // The layout package:sqlite3's SqliteException.toString writes: the
+      // header, the causing statement, then every bound value (#12017).
+      const header =
+          'SqliteException(13): while executing, database or disk is full, '
+          'database or disk is full (code 13)';
+      const statement =
+          '\n  Causing statement: INSERT INTO "direct_messages" '
+          '("sender_pubkey", "content") VALUES (?, ?)';
+      const redactedValues = ', parameters: [REDACTED]';
+      final sender = 'ab' * 32;
+
+      test('keeps the header and statement and removes the values', () {
+        final redacted = redactLogSecrets(
+          '$header$statement, parameters: $sender, see you at noon',
+        );
+
+        expect(redacted, '$header$statement$redactedValues');
+      });
+
+      test('removes a value that runs over several lines', () {
+        final redacted = redactLogSecrets(
+          '$header$statement, parameters: $sender, first line\nsecond line\n'
+          'For context: third line',
+        );
+
+        expect(redacted, '$header$statement$redactedValues');
+      });
+
+      test('keeps the text logged before the error', () {
+        final redacted = redactLogSecrets(
+          'Failed to persist sent message locally: '
+          '$header$statement, parameters: $sender, see you at noon',
+        );
+
+        expect(
+          redacted,
+          'Failed to persist sent message locally: '
+          '$header$statement$redactedValues',
+        );
+      });
+
+      test('leaves redacted text as it is', () {
+        final once = redactLogSecrets('$header$statement, parameters: x');
+
+        expect(redactLogSecrets(once), once);
+      });
+
+      test('leaves a statement without bound values whole', () {
+        // DatabaseCorruptionEvent already drops the values (#9163).
+        const corruption =
+            'SqliteException(26): file is not a database\n'
+            '  Causing statement: PRAGMA user_version;';
+
+        expect(redactLogSecrets(corruption), corruption);
+      });
+
+      test('leaves a statement named in prose whole', () {
+        const prose = 'Causing statement: none recorded, parameters: none';
+
+        expect(redactLogSecrets(prose), prose);
+      });
+    });
   });
 }

@@ -1,6 +1,7 @@
 // ABOUTME: Tests for how CrashReportingService treats reports around initialize()
 // ABOUTME: Possible at all because #4743 gave the service a public constructor
 
+import 'package:drift/drift.dart' show CouldNotRollBackException;
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,7 +9,10 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/memory_telemetry_service.dart';
+import 'package:sqlite3/common.dart' show SqliteException;
 import 'package:unified_logger/unified_logger.dart';
+
+import '../helpers/test_pubkeys.dart';
 
 class _MockFirebaseCrashlytics extends Mock implements FirebaseCrashlytics {}
 
@@ -208,6 +212,69 @@ void main() {
           expect(logged.where((line) => line.contains(ticket)), isEmpty);
         },
       );
+
+      test(
+        'preserves the database cause and stack while redacting its values',
+        () async {
+          // SQLite rolls a transaction back on SQLITE_FULL by itself, so
+          // drift's own ROLLBACK fails and the real cause is nested (#12017).
+          const privateText = 'private words 12017';
+          final sender = testPubkeyFromSeed(1);
+          final cause = SqliteException(
+            extendedResultCode: 13,
+            message: 'database or disk is full',
+            explanation: 'database or disk is full (code 13)',
+            operation: 'selecting from statement',
+            causingStatement:
+                'INSERT OR IGNORE INTO "direct_messages" '
+                '("id", "sender_pubkey", "content") VALUES (?, ?, ?)',
+            parametersToStatement: ['rumor-id', sender, privateText],
+          );
+          final rollback = SqliteException(
+            extendedResultCode: 1,
+            message: 'cannot rollback - no transaction is active',
+            operation: 'executing',
+            causingStatement: 'ROLLBACK TRANSACTION',
+            parametersToStatement: const [],
+          );
+          final causeStack = StackTrace.fromString(
+            '#0      persistMessage (package:dm_repository/src/send.dart:42:7)',
+          );
+          await service.initialize();
+
+          await service.recordError(
+            CouldNotRollBackException(cause, causeStack, rollback),
+            null,
+            reason: 'DmRepository.sendMessageOuterTransaction',
+          );
+
+          final sent = verify(
+            () => crashlytics.recordError(
+              captureAny(),
+              null,
+              reason: any(named: 'reason'),
+            ),
+          ).captured.single.toString();
+          expect(sent, contains('SqliteException(13)'));
+          expect(sent, contains('INSERT OR IGNORE INTO "direct_messages"'));
+          expect(sent, contains(causeStack.toString()));
+          expect(sent, isNot(contains(privateText)));
+          expect(sent, isNot(contains(sender)));
+        },
+      );
+
+      test('forwards a rollback error without secrets unchanged', () async {
+        final error = CouldNotRollBackException(
+          StateError('transaction failed'),
+          StackTrace.current,
+          StateError('rollback failed'),
+        );
+        await service.initialize();
+
+        await service.recordError(error, null);
+
+        verify(() => crashlytics.recordError(error, null)).called(1);
+      });
 
       test('forwards an error without a secret unchanged', () async {
         final error = StateError('plain failure');
