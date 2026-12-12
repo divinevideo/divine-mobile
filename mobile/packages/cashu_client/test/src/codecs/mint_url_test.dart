@@ -86,4 +86,14 @@ void main() {
       },
     );
   });
+  group('Paths that Dart would rewrite', () {
+    for (final path in ['/tenant/../other', '/tenant/.', '/tenant{a}']) {
+      test('rejects $path', () {
+        expect(
+          () => normalizeMintUrl('https://mint-1.example.com$path'),
+          throwsA(isA<InvalidMintUrlException>()),
+        );
+      });
+    }
+  });
 }

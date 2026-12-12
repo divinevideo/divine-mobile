@@ -21,6 +21,7 @@ final RegExp _disallowedUrlCharsPattern = RegExp(r'[\x00-\x20\x7f\\]');
 ///    labels, preserves trailing dots on hosts, drops default `:443` / `:80`
 ///    ports, and preserves non-default ports.
 /// 5. Preserves path case and inner slashes while stripping trailing `/`.
+///    Rejects paths that Dart URI parsing would rewrite.
 ///
 /// Throws [InvalidMintUrlException] for any rejected URL.
 String normalizeMintUrl(
@@ -106,7 +107,11 @@ String normalizeMintUrl(
     path = path.substring(0, path.length - 1);
   }
 
-  return '$scheme://$normalizedHost$portSegment$path';
+  final normalized = '$scheme://$normalizedHost$portSegment$path';
+  if (Uri.tryParse(normalized)?.path != path) {
+    throw const InvalidMintUrlException('Mint URL path must be canonical');
+  }
+  return normalized;
 }
 
 (String, int?) _splitHostAndPort(String authority) {
