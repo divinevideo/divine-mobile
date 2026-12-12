@@ -1038,6 +1038,7 @@ void main() {
           content: any(named: 'content'),
           tags: any(named: 'tags'),
           eventKind: any(named: 'eventKind'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer((_) async => SelfApplicationMarkerResult.published);
 
@@ -15906,6 +15907,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
         });
@@ -15940,6 +15942,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
         });
@@ -15974,6 +15977,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           ).called(1);
         });
@@ -16000,6 +16004,7 @@ void main() {
               content: captureAny(named: 'content'),
               tags: captureAny(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           ).captured;
           expect(captured, isNotEmpty);
@@ -16044,6 +16049,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
         },
@@ -16069,6 +16075,7 @@ void main() {
             content: any(named: 'content'),
             tags: any(named: 'tags'),
             eventKind: any(named: 'eventKind'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).called(1);
       });
@@ -16197,6 +16204,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           ).called(1);
         },
@@ -16220,6 +16228,7 @@ void main() {
             content: any(named: 'content'),
             tags: any(named: 'tags'),
             eventKind: any(named: 'eventKind'),
+            canPublish: any(named: 'canPublish'),
           ),
         );
       });
@@ -16262,6 +16271,7 @@ void main() {
               content: any(named: 'content'),
               tags: any(named: 'tags'),
               eventKind: any(named: 'eventKind'),
+              canPublish: any(named: 'canPublish'),
             ),
           );
         },
@@ -16286,6 +16296,7 @@ void main() {
             content: any(named: 'content'),
             tags: any(named: 'tags'),
             eventKind: any(named: 'eventKind'),
+            canPublish: any(named: 'canPublish'),
           ),
         );
       });

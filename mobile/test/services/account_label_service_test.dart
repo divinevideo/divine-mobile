@@ -5,11 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:openvine/constants/nostr_event_kinds.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/services/account_label_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -20,7 +22,10 @@ class _FakeEvent extends Fake implements Event {}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(() => registerFallbackValue(_FakeEvent()));
+  setUpAll(() {
+    registerFallbackValue(_FakeEvent());
+    registerFallbackValue(Duration.zero);
+  });
 
   group(AccountLabelService, () {
     late _MockAuthService authService;
@@ -74,8 +79,20 @@ void main() {
         ),
       ).thenAnswer((_) async => event);
       when(
-        () => nostrClient.publishEvent(any()),
-      ).thenAnswer((_) async => PublishSuccess(event: event));
+        () => nostrClient.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+          timeout: any(named: 'timeout'),
+          canPublish: any(named: 'canPublish'),
+        ),
+      ).thenAnswer(
+        (_) async => PublishOutcome(
+          eventId: event.id,
+          acceptedBy: const ['wss://relay.example.com'],
+          rejectedBy: const {},
+          noResponseFrom: const [],
+        ),
+      );
 
       await service.setAccountLabels({
         ContentLabel.nudity,
@@ -107,7 +124,14 @@ void main() {
           ['p', pubkey, 'wss://relay.divine.video'],
         ]),
       );
-      verify(() => nostrClient.publishEvent(event)).called(1);
+      verify(
+        () => nostrClient.publishEventAwaitOk(
+          event,
+          targetRelays: any(named: 'targetRelays'),
+          timeout: any(named: 'timeout'),
+          canPublish: any(named: 'canPublish'),
+        ),
+      ).called(1);
     });
 
     test('clearing labels removes persistence without publishing', () async {
@@ -130,6 +154,146 @@ void main() {
           tags: any(named: 'tags'),
         ),
       );
+    });
+
+    group('publish confirmation (#11979)', () {
+      const pubkey =
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+      const relay = 'wss://relay.example.com';
+      final event = Event(pubkey, NostrEventKinds.label, const [], '');
+
+      setUp(() async {
+        // The capture buffer is process-global and the merged test run
+        // shares one isolate, so the lines must not outlive this test.
+        await LogCaptureService().clearAllLogs();
+        when(() => authService.currentPublicKeyHex).thenReturn(pubkey);
+        when(
+          () => authService.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenAnswer((_) async => event);
+        // A socket always takes the frame here, so that alone must not be
+        // reported as published.
+        when(
+          () => nostrClient.publishEvent(any()),
+        ).thenAnswer((_) async => PublishSuccess(event: event));
+      });
+
+      tearDown(() => LogCaptureService().clearAllLogs());
+
+      void relayAnswers({
+        List<String> acceptedBy = const [],
+        Map<String, String> rejectedBy = const {},
+      }) {
+        when(
+          () => nostrClient.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer(
+          (_) async => PublishOutcome(
+            eventId: event.id,
+            acceptedBy: acceptedBy,
+            rejectedBy: rejectedBy,
+            noResponseFrom: const [],
+          ),
+        );
+      }
+
+      List<LogEntry> serviceLogs() => LogCaptureService()
+          .getRecentLogs()
+          .where((entry) => entry.name == 'AccountLabelService')
+          .toList();
+
+      test('only allows a delayed send in the originating session', () async {
+        relayAnswers(acceptedBy: [relay]);
+        await service.setAccountLabels({ContentLabel.nudity});
+
+        final captured = verify(
+          () => nostrClient.publishEventAwaitOk(
+            event,
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            canPublish: captureAny(named: 'canPublish'),
+          ),
+        ).captured.single;
+        expect(captured, isA<bool Function()>());
+        final canPublish = captured as bool Function();
+        expect(canPublish(), isTrue);
+
+        when(() => authService.currentPublicKeyHex).thenReturn('b' * 64);
+        expect(canPublish(), isFalse);
+
+        when(() => authService.currentPublicKeyHex).thenReturn(pubkey);
+        service.dispose();
+        expect(canPublish(), isFalse);
+      });
+
+      test('does not report labels no relay accepted as published', () async {
+        const privateRelay = '$relay/route?tenant=fixture-route';
+        relayAnswers(rejectedBy: const {privateRelay: 'blocked: injected'});
+
+        await service.setAccountLabels({ContentLabel.nudity});
+
+        final logs = serviceLogs();
+        expect(
+          logs.where((entry) => entry.message.contains('Published')),
+          isEmpty,
+        );
+        final warnings = logs
+            .where((entry) => entry.level == LogLevel.warning)
+            .toList();
+        expect(warnings, hasLength(1));
+        expect(
+          warnings.single.message,
+          allOf(
+            contains('blocked'),
+            contains(event.id),
+            isNot(contains('fixture-route')),
+          ),
+        );
+      });
+
+      test('logs a publish that threw with its error kept out of the '
+          'message', () async {
+        when(
+          () => nostrClient.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenThrow(StateError('socket gone'));
+
+        await service.setAccountLabels({ContentLabel.nudity});
+
+        final errors = serviceLogs()
+            .where((entry) => entry.level == LogLevel.error)
+            .toList();
+        expect(errors, hasLength(1));
+        expect(errors.single.message, isNot(contains('socket gone')));
+        expect(errors.single.error, contains('socket gone'));
+        expect(errors.single.stackTrace, isNotNull);
+      });
+
+      test('reports labels published once a relay accepts them', () async {
+        relayAnswers(acceptedBy: const [relay]);
+
+        await service.setAccountLabels({ContentLabel.nudity});
+
+        expect(
+          serviceLogs().where(
+            (entry) => entry.message.contains(
+              'Published account labels: nudity',
+            ),
+          ),
+          hasLength(1),
+        );
+      });
     });
   });
 }

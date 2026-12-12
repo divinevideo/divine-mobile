@@ -1760,44 +1760,12 @@ void main() {
       });
     });
 
-    group('publishSelfApplicationMarker (#4977)', () {
-      for (final throws in [false, true]) {
-        test(
-          'detailed outcome blocks signer/build ${throws ? 'errors' : 'refusals'}',
-          () async {
-            final unavailable = NIP17MessageService(
-              signer: LocalNostrSigner(_testPrivateKey),
-              senderPublicKey: getPublicKey(_testPrivateKey),
-              nostrService: mockNostrClient,
-              giftWrapBuilder: (_, _, _) async {
-                if (throws) throw StateError('signer unavailable');
-                return null;
-              },
-            );
-            expect(
-              await unavailable.publishSelfApplicationMarkerDetailed(
-                content: 'read state',
-                tags: const [],
-              ),
-              SelfApplicationMarkerResult.signerUnavailable,
-            );
-            verifyNever(() => mockNostrClient.publishEvent(any()));
-          },
-        );
-      }
-
-      test('detailed outcome keeps relay failures retryable', () async {
-        when(
-          () => mockNostrClient.publishEvent(any()),
-        ).thenAnswer((_) async => const PublishNoRelays());
-        expect(
-          await service.publishSelfApplicationMarkerDetailed(
-            content: 'read state',
-            tags: const [],
-          ),
-          SelfApplicationMarkerResult.retryableFailure,
-        );
-      });
+    group('publishSelfApplicationMarkerDetailed (#4977)', () {
+      const relay = 'wss://relay.example.com';
+      const readContent = '{"v":1,"read":{}}';
+      const readTags = [
+        ['d', 'divine/dm-read/v1'],
+      ];
 
       setUp(() {
         // The self marker is NIP-44-sealed to the sender's own key, so the
@@ -1810,108 +1778,498 @@ void main() {
         );
       });
 
-      test('publishes through the default pool', () async {
-        var bareCalls = 0;
-        when(() => mockNostrClient.publishEvent(any())).thenAnswer((inv) async {
-          bareCalls++;
-          return PublishSuccess(event: inv.positionalArguments[0] as Event);
-        });
-
-        final ok = await service.publishSelfApplicationMarker(
-          content: '{"v":1,"read":{}}',
-          tags: const [
-            ['d', 'divine/dm-read/v1'],
-          ],
-        );
-
-        expect(ok, isTrue);
-        expect(bareCalls, 1);
-      });
-
-      test('returns false when the publish does not succeed', () async {
-        when(
-          () => mockNostrClient.publishEvent(any()),
-        ).thenAnswer((_) async => const PublishNoRelays());
-
-        final ok = await service.publishSelfApplicationMarker(
-          content: '{"v":1,"read":{}}',
-          tags: const [
-            ['d', 'divine/dm-read/v1'],
-          ],
-        );
-
-        expect(ok, isFalse);
-      });
-
-      test('returns false when the gift wrap builder yields null', () async {
-        final nullBuilderService = NIP17MessageService(
-          signer: LocalNostrSigner(_testPrivateKey),
-          senderPublicKey: _testPublicKey,
-          nostrService: mockNostrClient,
-          giftWrapBuilder: (_, _, _) async => null,
-        );
-
-        final ok = await nullBuilderService.publishSelfApplicationMarker(
-          content: '{"v":1,"read":{}}',
-          tags: const [
-            ['d', 'divine/dm-read/v1'],
-          ],
-        );
-
-        expect(ok, isFalse);
-        verifyNever(() => mockNostrClient.publishEvent(any()));
-      });
-
-      test(
-        'returns false (non-fatal) when the gift wrap builder throws',
-        () async {
-          final throwingService = NIP17MessageService(
-            signer: LocalNostrSigner(_testPrivateKey),
-            senderPublicKey: _testPublicKey,
-            nostrService: mockNostrClient,
-            giftWrapBuilder: (_, _, _) async => throw StateError('boom'),
-          );
-
-          final ok = await throwingService.publishSelfApplicationMarker(
-            content: '{"v":1,"read":{}}',
-            tags: const [
-              ['d', 'divine/dm-read/v1'],
-            ],
-          );
-
-          expect(ok, isFalse);
-        },
+      void verifyNothingPublished() => verifyNever(
+        () => mockNostrClient.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+          timeout: any(named: 'timeout'),
+          canPublish: any(named: 'canPublish'),
+        ),
       );
 
-      test('returns false when the gift wrap build times out', () {
-        bool? ok;
-        fakeAsync((async) {
-          final hangingService = NIP17MessageService(
-            signer: LocalNostrSigner(_testPrivateKey),
-            senderPublicKey: _testPublicKey,
-            nostrService: mockNostrClient,
-            giftWrapBuilder: (_, _, _) => Completer<Event?>().future,
+      group('signer and build', () {
+        for (final throws in [false, true]) {
+          test(
+            'reports a build the signer ${throws ? 'threw on' : 'refused'} '
+            'as signerUnavailable',
+            () async {
+              final unavailable = NIP17MessageService(
+                signer: LocalNostrSigner(_testPrivateKey),
+                senderPublicKey: getPublicKey(_testPrivateKey),
+                nostrService: mockNostrClient,
+                giftWrapBuilder: (_, _, _) async {
+                  if (throws) throw StateError('signer unavailable');
+                  return null;
+                },
+              );
+              expect(
+                await unavailable.publishSelfApplicationMarkerDetailed(
+                  content: readContent,
+                  tags: readTags,
+                ),
+                SelfApplicationMarkerResult.signerUnavailable,
+              );
+              verifyNothingPublished();
+            },
           );
+        }
 
-          unawaited(
-            hangingService
-                .publishSelfApplicationMarker(
-                  content: '{"v":1,"read":{}}',
-                  tags: const [
-                    ['d', 'divine/dm-read/v1'],
-                  ],
-                )
-                .then((value) => ok = value),
+        test('reports a build that timed out as signerUnavailable', () {
+          SelfApplicationMarkerResult? result;
+          fakeAsync((async) {
+            final hangingService = NIP17MessageService(
+              signer: LocalNostrSigner(_testPrivateKey),
+              senderPublicKey: getPublicKey(_testPrivateKey),
+              nostrService: mockNostrClient,
+              giftWrapBuilder: (_, _, _) => Completer<Event?>().future,
+            );
+
+            unawaited(
+              hangingService
+                  .publishSelfApplicationMarkerDetailed(
+                    content: readContent,
+                    tags: readTags,
+                  )
+                  .then((value) => result = value),
+            );
+
+            async
+              ..flushMicrotasks()
+              ..elapse(DmSendBudget.selfWrapUncappedBuild * 2)
+              ..flushMicrotasks();
+          });
+
+          expect(result, SelfApplicationMarkerResult.signerUnavailable);
+          verifyNothingPublished();
+        });
+      });
+
+      group('relay answer (#11979)', () {
+        const otherRelay = 'wss://other.example.com';
+
+        setUp(() async {
+          // The capture buffer is process-global and the merged test run
+          // shares one isolate, so the lines must not outlive a test.
+          await LogCaptureService().clearAllLogs();
+          // Every frame reaches a socket here, so a socket write alone can
+          // never be what makes the marker count as published.
+          when(() => mockNostrClient.publishEvent(any())).thenAnswer(
+            (inv) async =>
+                PublishSuccess(event: inv.positionalArguments[0] as Event),
           );
-
-          async
-            ..flushMicrotasks()
-            ..elapse(DmSendBudget.selfWrapUncappedBuild * 2)
-            ..flushMicrotasks();
         });
 
-        expect(ok, isFalse);
-        verifyNever(() => mockNostrClient.publishEvent(any()));
+        tearDown(() => LogCaptureService().clearAllLogs());
+
+        List<String> markerWarnings() => LogCaptureService()
+            .getRecentLogs(minLevel: LogLevel.warning)
+            .map((entry) => entry.message)
+            .where((message) => message.startsWith('DM read marker'))
+            .toList();
+
+        void relayAnswers({
+          List<String> acceptedBy = const [],
+          Map<String, String> rejectedBy = const {},
+          List<String> noResponseFrom = const [],
+          List<String> unreachableTargets = const [],
+        }) {
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).thenAnswer(
+            (inv) async => PublishOutcome(
+              eventId: (inv.positionalArguments[0] as Event).id,
+              acceptedBy: acceptedBy,
+              rejectedBy: rejectedBy,
+              noResponseFrom: noResponseFrom,
+              unreachableTargets: unreachableTargets,
+            ),
+          );
+        }
+
+        Future<SelfApplicationMarkerResult> publish({
+          bool Function()? canPublish,
+        }) => service.publishSelfApplicationMarkerDetailed(
+          content: readContent,
+          tags: readTags,
+          canPublish: canPublish,
+        );
+
+        test(
+          'counts the marker as published once a relay accepts it',
+          () async {
+            relayAnswers(acceptedBy: const [relay]);
+
+            expect(await publish(), SelfApplicationMarkerResult.published);
+          },
+        );
+
+        test('keeps a marker no relay answered retryable', () async {
+          relayAnswers(noResponseFrom: const [relay]);
+
+          expect(await publish(), SelfApplicationMarkerResult.retryableFailure);
+        });
+
+        test('keeps a marker that reached no relay retryable', () async {
+          relayAnswers();
+
+          expect(await publish(), SelfApplicationMarkerResult.retryableFailure);
+        });
+
+        test('keeps a marker a relay refused for now retryable', () async {
+          relayAnswers(rejectedBy: const {relay: 'rate-limited: slow down'});
+
+          expect(await publish(), SelfApplicationMarkerResult.retryableFailure);
+        });
+
+        test('reports a marker a relay refused for good as refused', () async {
+          relayAnswers(rejectedBy: const {relay: 'blocked: injected'});
+
+          expect(await publish(), SelfApplicationMarkerResult.refused);
+        });
+
+        test(
+          'reports a marker every relay refused for good as refused',
+          () async {
+            relayAnswers(
+              rejectedBy: const {
+                relay: 'blocked: injected',
+                otherRelay: 'invalid: injected',
+              },
+            );
+
+            expect(await publish(), SelfApplicationMarkerResult.refused);
+          },
+        );
+
+        test(
+          'counts the marker as published when one relay accepts it and '
+          'another refuses it for good',
+          () async {
+            relayAnswers(
+              acceptedBy: const [relay],
+              rejectedBy: const {otherRelay: 'blocked: injected'},
+            );
+
+            expect(await publish(), SelfApplicationMarkerResult.published);
+          },
+        );
+
+        test(
+          'keeps a marker retryable while a relay that did not answer may '
+          'still take it',
+          () async {
+            relayAnswers(
+              rejectedBy: const {relay: 'blocked: injected'},
+              noResponseFrom: const [otherRelay],
+            );
+
+            expect(
+              await publish(),
+              SelfApplicationMarkerResult.retryableFailure,
+            );
+          },
+        );
+
+        test(
+          'keeps a marker retryable while a relay it could not reach may '
+          'still take it',
+          () async {
+            relayAnswers(
+              rejectedBy: const {relay: 'blocked: injected'},
+              unreachableTargets: const [otherRelay],
+            );
+
+            expect(
+              await publish(),
+              SelfApplicationMarkerResult.retryableFailure,
+            );
+          },
+        );
+
+        test(
+          'keeps a marker retryable while another relay refused it only for '
+          'now',
+          () async {
+            relayAnswers(
+              rejectedBy: const {
+                relay: 'blocked: injected',
+                otherRelay: 'rate-limited: injected',
+              },
+            );
+
+            expect(
+              await publish(),
+              SelfApplicationMarkerResult.retryableFailure,
+            );
+          },
+        );
+
+        test(
+          'logs that a marker refused everywhere waits for the next read, '
+          'start-up or reconnect, naming the refusal categories only',
+          () async {
+            const privateRelay = '$otherRelay/route?tenant=fixture-route';
+            relayAnswers(
+              rejectedBy: const {
+                relay: 'blocked: injected',
+                privateRelay: 'invalid: injected',
+              },
+            );
+
+            await publish();
+
+            final warnings = markerWarnings();
+            expect(warnings, hasLength(1));
+            expect(
+              warnings.single,
+              allOf(
+                contains('waiting for the next read, start-up or reconnect'),
+                contains('blocked'),
+                contains('invalid'),
+                isNot(contains('fixture-route')),
+              ),
+            );
+          },
+        );
+
+        test('logs that a marker no relay answered is retried', () async {
+          relayAnswers(noResponseFrom: const [relay]);
+
+          await publish();
+
+          final warnings = markerWarnings();
+          expect(warnings, hasLength(1));
+          expect(warnings.single, contains('retrying'));
+        });
+
+        test('does not log a retry when the caller cancels the send', () async {
+          var current = true;
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).thenAnswer((inv) async {
+            current = false;
+            return PublishOutcome(
+              eventId: (inv.positionalArguments[0] as Event).id,
+              acceptedBy: const [],
+              rejectedBy: const {},
+              noResponseFrom: const [],
+              unreachableTargets: const [relay],
+            );
+          });
+
+          expect(
+            await publish(canPublish: () => current),
+            SelfApplicationMarkerResult.retryableFailure,
+          );
+          expect(current, isFalse);
+          expect(markerWarnings(), isEmpty);
+        });
+
+        test(
+          'does not publish once the caller check fails after the wrap is '
+          'built',
+          () async {
+            relayAnswers(acceptedBy: const [relay]);
+
+            expect(
+              await publish(canPublish: () => false),
+              SelfApplicationMarkerResult.retryableFailure,
+            );
+            verifyNothingPublished();
+            expect(markerWarnings(), isEmpty);
+          },
+        );
+
+        /// Answers each publish with the next of [answers] and returns the
+        /// wraps the relays were sent, in order.
+        List<Event> relayAnswersInTurn(
+          List<PublishOutcome Function(String eventId)> answers,
+        ) {
+          final sent = <Event>[];
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).thenAnswer((inv) async {
+            final event = inv.positionalArguments[0] as Event;
+            sent.add(event);
+            return answers[sent.length - 1](event.id);
+          });
+          return sent;
+        }
+
+        PublishOutcome unanswered(String id) => PublishOutcome(
+          eventId: id,
+          acceptedBy: const [],
+          rejectedBy: const {},
+          noResponseFrom: const [relay],
+        );
+        PublishOutcome refusedForNow(String id) => PublishOutcome(
+          eventId: id,
+          acceptedBy: const [],
+          rejectedBy: const {relay: 'rate-limited: injected'},
+          noResponseFrom: const [],
+        );
+        PublishOutcome refusedForGood(String id) => PublishOutcome(
+          eventId: id,
+          acceptedBy: const [],
+          rejectedBy: const {relay: 'invalid: injected'},
+          noResponseFrom: const [],
+        );
+        PublishOutcome accepted(String id) => PublishOutcome(
+          eventId: id,
+          acceptedBy: const [relay],
+          rejectedBy: const {},
+          noResponseFrom: const [],
+        );
+
+        test(
+          'sends the same signed wrap again after a marker no relay answered',
+          () async {
+            final sent = relayAnswersInTurn([unanswered, accepted]);
+
+            expect(
+              await publish(),
+              SelfApplicationMarkerResult.retryableFailure,
+            );
+            expect(await publish(), SelfApplicationMarkerResult.published);
+
+            expect(sent, hasLength(2));
+            expect(sent[1].id, sent[0].id);
+          },
+        );
+
+        test(
+          'sends the same signed wrap again after a refusal for now',
+          () async {
+            final sent = relayAnswersInTurn([refusedForNow, accepted]);
+
+            await publish();
+            await publish();
+
+            expect(sent, hasLength(2));
+            expect(sent[1].id, sent[0].id);
+          },
+        );
+
+        test(
+          'builds a fresh wrap after a relay refused one for good',
+          () async {
+            final sent = relayAnswersInTurn([refusedForGood, accepted]);
+
+            expect(await publish(), SelfApplicationMarkerResult.refused);
+            await publish();
+
+            expect(sent, hasLength(2));
+            expect(sent[1].id, isNot(sent[0].id));
+          },
+        );
+
+        test('builds a fresh wrap once the read map changes', () async {
+          final sent = relayAnswersInTurn([unanswered, accepted]);
+
+          await publish();
+          await service.publishSelfApplicationMarkerDetailed(
+            content: '{"v":1,"read":{"a,b":1}}',
+            tags: readTags,
+          );
+
+          expect(sent, hasLength(2));
+          expect(sent[1].id, isNot(sent[0].id));
+        });
+
+        test('builds a fresh wrap after the kept one was accepted', () async {
+          final sent = relayAnswersInTurn([unanswered, accepted, accepted]);
+
+          await publish();
+          await publish();
+          await publish();
+
+          expect(sent, hasLength(3));
+          expect(sent[1].id, sent[0].id, reason: 'the kept wrap went again');
+          expect(sent[2].id, isNot(sent[1].id));
+        });
+
+        test(
+          'sends the same signed wrap again after a publish threw',
+          () async {
+            final sent = relayAnswersInTurn([
+              (_) => throw StateError('socket gone'),
+              accepted,
+            ]);
+
+            expect(
+              await publish(),
+              SelfApplicationMarkerResult.retryableFailure,
+            );
+            expect(await publish(), SelfApplicationMarkerResult.published);
+
+            expect(sent, hasLength(2));
+            expect(sent[1].id, sent[0].id);
+          },
+        );
+
+        test('keeps a marker whose publish threw retryable', () async {
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).thenThrow(StateError('socket gone'));
+
+          expect(await publish(), SelfApplicationMarkerResult.retryableFailure);
+        });
+
+        test(
+          'sends the marker to the default pool within the own copy budget, '
+          'behind the caller check',
+          () async {
+            Invocation? call;
+            when(
+              () => mockNostrClient.publishEventAwaitOk(
+                any(),
+                targetRelays: any(named: 'targetRelays'),
+                timeout: any(named: 'timeout'),
+                canPublish: any(named: 'canPublish'),
+              ),
+            ).thenAnswer((inv) async {
+              call = inv;
+              return PublishOutcome(
+                eventId: (inv.positionalArguments[0] as Event).id,
+                acceptedBy: const [relay],
+                rejectedBy: const {},
+                noResponseFrom: const [],
+              );
+            });
+            bool stillOwner() => true;
+            final canPublish = stillOwner;
+
+            await publish(canPublish: canPublish);
+
+            expect(call, isNotNull);
+            expect(call!.namedArguments[#targetRelays], isNull);
+            expect(
+              call!.namedArguments[#timeout],
+              DmSendBudget.selfWrapPublish,
+            );
+            expect(call!.namedArguments[#canPublish], same(canPublish));
+          },
+        );
       });
     });
 

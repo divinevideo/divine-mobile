@@ -120,6 +120,7 @@ void main() {
             () => service.publishSelfApplicationMarkerDetailed(
               content: any(named: 'content'),
               tags: any(named: 'tags'),
+              canPublish: any(named: 'canPublish'),
             ),
           ).thenAnswer((call) async {
             sent.add(
@@ -189,6 +190,7 @@ void main() {
           () => service.publishSelfApplicationMarkerDetailed(
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer((_) async {
           published = true;
@@ -240,6 +242,7 @@ void main() {
           () => service.publishSelfApplicationMarkerDetailed(
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer((_) async => SelfApplicationMarkerResult.published);
         final repository = DmRepository(
@@ -287,6 +290,7 @@ void main() {
         () => service.publishSelfApplicationMarkerDetailed(
           content: any(named: 'content'),
           tags: any(named: 'tags'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer((_) {
         entered.complete();
@@ -337,6 +341,7 @@ void main() {
           () => service.publishSelfApplicationMarkerDetailed(
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer((_) async {
           calls++;
@@ -391,6 +396,7 @@ void main() {
           () => service.publishSelfApplicationMarkerDetailed(
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer(
           (_) async => accepts
@@ -423,6 +429,7 @@ void main() {
           () => service.publishSelfApplicationMarkerDetailed(
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).called(2);
         expect(await dao.getConversation('thread', ownerPubkey: owner), isNull);
@@ -451,6 +458,7 @@ void main() {
           () => service.publishSelfApplicationMarkerDetailed(
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer((_) async {
           if (online && !retried.isCompleted) retried.complete();
@@ -478,6 +486,200 @@ void main() {
         await repository.stopListening();
       },
     );
+
+    group('relay refusal (#11979)', () {
+      late AppDatabase database;
+      late _Service service;
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        database = AppDatabase.test(NativeDatabase.memory());
+        await database.conversationsDao.upsertConversation(
+          id: 'thread',
+          participantPubkeys: '["owner","peer"]',
+          isGroup: false,
+          createdAt: 100,
+          lastMessageTimestamp: 100,
+          ownerPubkey: 'owner',
+          isRead: false,
+        );
+        service = _Service();
+      });
+
+      tearDown(() => database.close());
+
+      Future<DmRepository> createRepository() async {
+        final repository = DmRepository(
+          nostrClient: _Client(),
+          directMessagesDao: database.directMessagesDao,
+          conversationsDao: database.conversationsDao,
+          userPubkey: 'owner',
+          signer: LocalNostrSigner('1' * 64),
+          messageService: service,
+          syncState: DmSyncState(await SharedPreferences.getInstance()),
+          readStateRetryDelay: Duration.zero,
+        );
+        addTearDown(repository.stopListening);
+        return repository;
+      }
+
+      test('keeps a marker a relay refused for good owed without a timer '
+          'retry, and sends it again on the next flush', () async {
+        var calls = 0;
+        var refuses = true;
+        when(
+          () => service.publishSelfApplicationMarkerDetailed(
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((_) async {
+          calls++;
+          return refuses
+              ? SelfApplicationMarkerResult.refused
+              : SelfApplicationMarkerResult.published;
+        });
+        final repository = await createRepository();
+
+        await repository.markConversationAsRead('thread');
+        await repository.flushPendingReadState();
+        await pumpEventQueue();
+
+        expect(repository.hasPendingReadState, isTrue);
+        expect(calls, 1, reason: 'a refusal for good is not retried by timer');
+        refuses = false;
+        await repository.flushPendingReadState();
+        expect(calls, 2);
+        expect(repository.hasPendingReadState, isFalse);
+      });
+
+      test('keeps the pause when the next explicit flush is refused '
+          'again', () async {
+        var calls = 0;
+        when(
+          () => service.publishSelfApplicationMarkerDetailed(
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((_) async {
+          calls++;
+          return SelfApplicationMarkerResult.refused;
+        });
+        final repository = await createRepository();
+
+        await repository.markConversationAsRead('thread');
+        await repository.flushPendingReadState();
+        await pumpEventQueue();
+        await repository.flushPendingReadState();
+        await pumpEventQueue();
+
+        expect(calls, 2, reason: 'one per explicit flush, none by timer');
+        expect(repository.hasPendingReadState, isTrue);
+      });
+
+      test('runs an explicit flush that arrived while a refused attempt was '
+          'in flight', () async {
+        var calls = 0;
+        final gate = Completer<void>();
+        when(
+          () => service.publishSelfApplicationMarkerDetailed(
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((_) async {
+          calls++;
+          if (calls > 1) return SelfApplicationMarkerResult.published;
+          await gate.future;
+          return SelfApplicationMarkerResult.refused;
+        });
+        final repository = await createRepository();
+
+        await repository.markConversationAsRead('thread');
+        final first = repository.flushPendingReadState();
+        await pumpEventQueue();
+        expect(calls, 1);
+        final second = repository.flushPendingReadState();
+        gate.complete();
+        await first;
+        await second;
+        await pumpEventQueue();
+
+        expect(calls, 2);
+        expect(repository.hasPendingReadState, isFalse);
+      });
+
+      test('does not carry a queued flush across an account switch', () async {
+        final sync = DmSyncState(await SharedPreferences.getInstance());
+        await sync.rememberReadCursors('other', {'other,peer': 200});
+        final entered = Completer<void>();
+        final release = Completer<SelfApplicationMarkerResult>();
+        when(
+          () => service.publishSelfApplicationMarkerDetailed(
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((_) {
+          entered.complete();
+          return release.future;
+        });
+        final nextService = _Service();
+        when(
+          () => nextService.publishSelfApplicationMarkerDetailed(
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((_) async => SelfApplicationMarkerResult.published);
+        final repository = await createRepository();
+        await repository.markConversationAsRead('thread');
+        final first = repository.flushPendingReadState();
+        await entered.future;
+        final queued = repository.flushPendingReadState();
+
+        repository.setCredentials(
+          userPubkey: 'other',
+          signer: LocalNostrSigner('2' * 64),
+          messageService: nextService,
+        );
+        expect(repository.hasPendingReadState, isTrue);
+        release.complete(SelfApplicationMarkerResult.refused);
+        await first;
+        await queued;
+        await pumpEventQueue();
+
+        verifyZeroInteractions(nextService);
+        expect(repository.hasPendingReadState, isTrue);
+        await repository.flushPendingReadState();
+        expect(repository.hasPendingReadState, isFalse);
+      });
+
+      test('hands the marker publish a check that turns false once the '
+          'session ends', () async {
+        bool Function()? canPublish;
+        when(
+          () => service.publishSelfApplicationMarkerDetailed(
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          canPublish = call.namedArguments[#canPublish] as bool Function()?;
+          return SelfApplicationMarkerResult.published;
+        });
+        final repository = await createRepository();
+
+        await repository.markConversationAsRead('thread');
+        await repository.flushPendingReadState();
+
+        expect(canPublish, isNotNull);
+        expect(canPublish!(), isTrue);
+        await repository.stopListening();
+        expect(canPublish!(), isFalse);
+      });
+    });
   });
   group('markConversationAsRead', () {
     test(

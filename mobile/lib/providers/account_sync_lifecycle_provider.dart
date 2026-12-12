@@ -20,11 +20,14 @@ final accountSyncLifecycleProvider = Provider<AccountSyncLifecycle?>((ref) {
       badges.synchronizeAccountState,
       if (settings != null) settings.synchronize,
       if (dismissals != null) dismissals.synchronize,
-      messages.flushPendingReadState,
       if (notifications != null) notifications.flushPendingReadState,
     ],
-    connectivity: client.relayStatusStream.map(
-      (statuses) => statuses.values.any((status) => status.isConnected),
+    flushDmReadState: messages.flushPendingReadState,
+    connectedRelays: client.relayStatusStream.map(
+      (statuses) => {
+        for (final entry in statuses.entries)
+          if (entry.value.isConnected) entry.key,
+      },
     ),
   );
   ref.onDispose(lifecycle.close);

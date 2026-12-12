@@ -4,6 +4,7 @@
 // ABOUTME: Works with any NostrSigner (local keys, Keycast RPC, Amber, etc.)
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dm_repository/src/compute.dart';
 import 'package:dm_repository/src/dm_batch_send_budget.dart';
@@ -105,13 +106,19 @@ typedef _OwnCopyAttempt = ({
   Event? unconfirmed,
 });
 
-/// Separates transport retry from signer work that may prompt for approval.
+/// Separates a marker the timer may retry from one that waits for an
+/// explicit trigger: a signer prompt, or a refusal no retry gets past.
 enum SelfApplicationMarkerResult {
   /// At least one relay accepted the signed wrap.
   published,
 
-  /// The signed wrap could not reach transport successfully.
+  /// No relay accepted the wrap, and sending again may succeed: no relay
+  /// answered, the publish reached none, or one refused it for now.
   retryableFailure,
+
+  /// Every relay that answered refused the wrap for a reason a retry will not
+  /// get past, and none is left that did not answer or could not be reached.
+  refused,
 
   /// Building/signing needs another deliberate trigger, never a timer prompt.
   signerUnavailable,
@@ -843,11 +850,18 @@ class NIP17MessageService {
     'auth-required',
   };
 
-  /// How long the own copy waits for a relay's `OK`, reconnect included.
-  /// Bounded so a stalled socket cannot hang the send's tail past the
-  /// caller's outer cap and misclassify a recipient-confirmed send as
-  /// retryable-pending.
+  /// How long the own copy and the read marker wait for a relay's `OK`,
+  /// reconnect included. Bounded so a stalled socket cannot hang the send's
+  /// tail past the caller's outer cap and misclassify a recipient-confirmed
+  /// send as retryable-pending; the read marker has no outer cap and shares
+  /// the bound so a silent relay cannot hold its flush either.
   static const Duration _selfWrapPublishTimeout = DmSendBudget.selfWrapPublish;
+
+  /// The last read-marker wrap no relay accepted, keyed by what it carries.
+  /// A retry of the same marker sends this signed event again, so a relay
+  /// that stored it but lost its `OK` gets a duplicate id, not a second wrap,
+  /// and the signer is not asked again (#11979).
+  ({String key, Event wrap})? _unconfirmedMarker;
 
   /// Wrap and publish a pre-built [rumorEvent] to the recipient and to
   /// ourselves (self-addressed gift wrap for cross-device recovery), unless
@@ -1821,59 +1835,113 @@ class NIP17MessageService {
 
   /// Build a kind-[eventKind] rumor with [content] + [tags] and publish it as
   /// a **self-addressed** NIP-59 gift wrap (never to a counterparty) to the
-  /// default pool. Returns `true` when the wrap reached at least one relay.
+  /// default pool.
   ///
   /// Used for the DM read-state cursor marker (#4977): a kind-30078
   /// application-data rumor whose `content` is the read map. The gift-wrap seal
   /// (kind 13) NIP-44-encrypts it to the user's own key, so the read map is
-  /// never world-readable on the (unauthenticated) relay. Self-wrap failure is
-  /// non-fatal — a missed marker just means read state is restored on the next
-  /// publish.
-  Future<bool> publishSelfApplicationMarker({
-    required String content,
-    required List<List<String>> tags,
-    int eventKind = EventKind.appSpecificData,
-  }) async =>
-      await publishSelfApplicationMarkerDetailed(
-        content: content,
-        tags: tags,
-        eventKind: eventKind,
-      ) ==
-      SelfApplicationMarkerResult.published;
-
-  /// Signer/build failures wait for an explicit trigger; a built wrap failing
-  /// transport remains eligible for automatic delivery retry.
+  /// never world-readable on the (unauthenticated) relay.
+  ///
+  /// Only a relay's `OK true` counts as
+  /// [SelfApplicationMarkerResult.published]. Signer/build failures and a
+  /// refusal for good wait for an explicit trigger; any other wrap no relay
+  /// accepted stays eligible for automatic retry. A retry of the same marker
+  /// sends the same signed wrap again unless a relay refused it for good.
+  ///
+  /// [canPublish] is checked at the socket, including when the same wrap is
+  /// sent again after a reconnect; returning false stops the send.
   Future<SelfApplicationMarkerResult> publishSelfApplicationMarkerDetailed({
     required String content,
     required List<List<String>> tags,
     int eventKind = EventKind.appSpecificData,
+    bool Function()? canPublish,
   }) async {
+    final key = jsonEncode([eventKind, tags, content]);
+    final kept = _unconfirmedMarker;
     final Event? selfWrapEvent;
-    try {
-      final nostr = Nostr(_signer, [], _dummyRelayGenerator);
-      await nostr.refreshPublicKey();
-      final rumor = Event(_senderPublicKey, eventKind, tags, content);
-      selfWrapEvent = await _buildWrap(
-        nostr: nostr,
-        rumorEvent: rumor,
-        receiverPublicKey: _senderPublicKey,
-      ).timeout(DmSendBudget.selfWrapUncappedBuild, onTimeout: () => null);
-    } on Object catch (error) {
-      Log.warning(
-        'DM read-marker signing deferred (${error.runtimeType})',
-        category: LogCategory.system,
-      );
-      return SelfApplicationMarkerResult.signerUnavailable;
+    if (kept != null && kept.key == key) {
+      selfWrapEvent = kept.wrap;
+    } else {
+      try {
+        final nostr = Nostr(_signer, [], _dummyRelayGenerator);
+        await nostr.refreshPublicKey();
+        final rumor = Event(_senderPublicKey, eventKind, tags, content);
+        selfWrapEvent = await _buildWrap(
+          nostr: nostr,
+          rumorEvent: rumor,
+          receiverPublicKey: _senderPublicKey,
+        ).timeout(DmSendBudget.selfWrapUncappedBuild, onTimeout: () => null);
+      } on Object catch (error) {
+        Log.warning(
+          'DM read-marker signing deferred (${error.runtimeType})',
+          category: LogCategory.system,
+        );
+        return SelfApplicationMarkerResult.signerUnavailable;
+      }
     }
     if (selfWrapEvent == null) {
       return SelfApplicationMarkerResult.signerUnavailable;
     }
+    // The build can outlast the session it was asked for; sending then would
+    // only open a socket and log a relay failure for a publish nobody wants.
+    if (canPublish?.call() == false) {
+      return SelfApplicationMarkerResult.retryableFailure;
+    }
     try {
-      final published = await _nostrService.publishEvent(selfWrapEvent);
-      return published is PublishSuccess
-          ? SelfApplicationMarkerResult.published
+      // Only a relay's `OK true` makes the marker count: a socket that took
+      // the frame may belong to a connection that already closed, or to a
+      // relay that refuses it (#11979).
+      final outcome = await _nostrService.publishEventAwaitOk(
+        selfWrapEvent,
+        timeout: _selfWrapPublishTimeout,
+        canPublish: canPublish,
+      );
+      if (outcome.acceptedByAny) {
+        _unconfirmedMarker = null;
+        return SelfApplicationMarkerResult.published;
+      }
+      // A relay that refused this wrap for good refuses it again; a fresh one
+      // gets a new random `created_at`, which is what a timestamp refusal
+      // needs. Otherwise send this one again.
+      final anyRefusedForGood = outcome.rejectedBy.values.any(
+        (reason) => !_retryableRefusalCategories.contains(
+          relayRefusalCategoryForDiagnostics(reason),
+        ),
+      );
+      _unconfirmedMarker = anyRefusedForGood
+          ? null
+          : (key: key, wrap: selfWrapEvent);
+      if (canPublish?.call() == false) {
+        return SelfApplicationMarkerResult.retryableFailure;
+      }
+      // Refused only when no relay can take it on a retry: one that did not
+      // answer, could not be reached or refused for now still might.
+      final refusedForGood =
+          outcome.noResponseFrom.isEmpty &&
+          outcome.unreachableTargets.isEmpty &&
+          outcome.rejectedBy.isNotEmpty &&
+          outcome.rejectedBy.values.every(
+            (reason) => !_retryableRefusalCategories.contains(
+              relayRefusalCategoryForDiagnostics(reason),
+            ),
+          );
+      final next = refusedForGood
+          ? 'waiting for the next read, start-up or reconnect'
+          : 'retrying';
+      Log.warning(
+        'DM read marker not accepted by any relay; $next '
+        '(event=${selfWrapEvent.id}, '
+        'unanswered=${outcome.noResponseFrom.length}, '
+        'unreachable=${outcome.unreachableTargets.length}, '
+        'refusals=${outcome.rejectionCategories.values.toList()})',
+        category: LogCategory.system,
+      );
+      return refusedForGood
+          ? SelfApplicationMarkerResult.refused
           : SelfApplicationMarkerResult.retryableFailure;
     } on Object catch (e, stackTrace) {
+      // The frame may have gone out before the throw: send the same wrap.
+      _unconfirmedMarker = (key: key, wrap: selfWrapEvent);
       Log.error(
         'DM read-marker self-wrap failed (non-fatal): $e',
         category: LogCategory.system,
