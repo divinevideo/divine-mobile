@@ -14,6 +14,7 @@ import 'package:openvine/repositories/protected_minor_repository.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/protected_minor_override_service.dart';
 import 'package:openvine/services/protected_minor_sticky_store.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Developer-only override service (debug builds).
 final protectedMinorOverrideServiceProvider =
@@ -509,7 +510,18 @@ class ProtectedMinorStatusRetry {
     }
     await _ref
         .read(protectedMinorStatusProvider.future)
-        .timeout(_askNowLimit, onTimeout: ProtectedMinorStatus.unknown);
+        .timeout(
+          _askNowLimit,
+          onTimeout: () {
+            Log.warning(
+              'Account status check still running after '
+              '${_askNowLimit.inSeconds}s; it carries on in the background',
+              name: 'ProtectedMinorProviders',
+              category: LogCategory.auth,
+            );
+            return ProtectedMinorStatus.unknown();
+          },
+        );
   }
 }
 

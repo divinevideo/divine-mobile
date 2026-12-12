@@ -13,6 +13,7 @@ sealed class ViewerAuthResult {
     ViewerAuthAuthorized(:final headers) => headers,
     ViewerAuthSignerUnreachable() => null,
     ViewerAuthBlockedByPreference() => null,
+    ViewerAuthAccountStatusUnknown() => null,
     ViewerAuthUnavailable() => null,
   };
 }
@@ -36,6 +37,13 @@ class ViewerAuthSignerUnreachable extends ViewerAuthResult {
 /// re-verifying age — so this surfaces its own user-facing message.
 class ViewerAuthBlockedByPreference extends ViewerAuthResult {
   const ViewerAuthBlockedByPreference();
+}
+
+/// It is still not known whether the account is a protected minor, even after
+/// asking, so the viewer could neither be let in nor asked to confirm 18+. The
+/// remedy is trying again once the status is known, not declining.
+class ViewerAuthAccountStatusUnknown extends ViewerAuthResult {
+  const ViewerAuthAccountStatusUnknown();
 }
 
 /// No viewer-auth headers could be created for any other reason: the user is not

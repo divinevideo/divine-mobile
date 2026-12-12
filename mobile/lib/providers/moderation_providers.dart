@@ -172,11 +172,15 @@ Future<void> _clearAdultMediaAccessCaches(Ref ref) async {
 @Riverpod(keepAlive: true)
 AgeVerificationService ageVerificationService(Ref ref) {
   final authService = ref.read(authServiceProvider);
+  // An 18+ confirmation waits on the account's status, which this asks for
+  // again while it is unknown, and on demand.
+  final statusRetry = ref.watch(protectedMinorStatusRetryProvider);
   final service = AgeVerificationService(
     preferences: ref.watch(sharedPreferencesProvider),
     accountPreferences: ref.watch(accountPreferenceStoreProvider),
     isProtectedMinor: () => ref.read(isProtectedMinorProvider),
     hasProtectedMinorClearance: () => ref.read(protectedMinorClearanceProvider),
+    askForAccountStatus: statusRetry.askNow,
     currentPubkeyHex: () => authService.currentPublicKeyHex,
     onAdultMediaAccessRevoked: () => _clearAdultMediaAccessCaches(ref),
     onAdultContentVerificationChanged: () {
@@ -191,8 +195,6 @@ AgeVerificationService ageVerificationService(Ref ref) {
     logName: 'AgeVerificationService',
   );
   _listenForAccountStatus(ref, service.refreshEffectiveVerification);
-  // An 18+ confirmation waits on this answer, so keep asking for it.
-  ref.watch(protectedMinorStatusRetryProvider);
   ref.onDispose(service.dispose);
   return service;
 }

@@ -49,6 +49,9 @@ void main() {
       mediaViewerAuthService: mockMediaViewerAuthService,
     );
     when(() => mockAgeVerificationService.initialized).thenAnswer((_) async {});
+    when(
+      () => mockAgeVerificationService.isAwaitingAccountStatus,
+    ).thenReturn(false);
     when(() => mockContentFilterService.initialized).thenAnswer((_) async {});
   });
 

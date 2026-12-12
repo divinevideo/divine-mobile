@@ -16,6 +16,7 @@ class AgeVerificationService {
     AccountPreferenceStore? accountPreferences,
     bool Function()? isProtectedMinor,
     bool Function()? hasProtectedMinorClearance,
+    Future<void> Function()? askForAccountStatus,
     String? Function()? currentPubkeyHex,
     Future<void> Function()? onAdultMediaAccessRevoked,
     VoidCallback? onAdultContentVerificationChanged,
@@ -23,6 +24,7 @@ class AgeVerificationService {
        _accountPreferences = accountPreferences,
        _isProtectedMinor = isProtectedMinor ?? _notProtected,
        _hasProtectedMinorClearance = hasProtectedMinorClearance ?? _cleared,
+       _askForAccountStatus = askForAccountStatus ?? _noAsk,
        _currentPubkeyHex = currentPubkeyHex ?? _noPubkey,
        _onAdultMediaAccessRevoked = onAdultMediaAccessRevoked,
        _onAdultContentVerificationChanged = onAdultContentVerificationChanged {
@@ -35,6 +37,7 @@ class AgeVerificationService {
 
   static bool _notProtected() => false;
   static bool _cleared() => true;
+  static Future<void> _noAsk() async {}
   static String? _noPubkey() => null;
 
   final SharedPreferences _preferences;
@@ -51,6 +54,8 @@ class AgeVerificationService {
   /// status can never be looked up. Until it is, an 18+ confirmation is neither
   /// honored nor accepted. An unknown status is not [isProtectedMinor].
   final bool Function() _hasProtectedMinorClearance;
+
+  final Future<void> Function() _askForAccountStatus;
 
   /// The active account's pubkey hex, or null when unauthenticated.
   /// Verification is scoped per account (#7816); a null pubkey resolves to
@@ -97,6 +102,10 @@ class AgeVerificationService {
       (_currentPubkeyHex()?.isNotEmpty ?? false) &&
       !_isProtectedMinor() &&
       !_hasProtectedMinorClearance();
+
+  /// Asks for the account's status now instead of at the next scheduled check,
+  /// and completes once it is known or the ask stops waiting for it.
+  Future<void> askForAccountStatus() => _askForAccountStatus();
 
   DateTime? get verificationDate => _readDate(_verificationDateKey);
 
