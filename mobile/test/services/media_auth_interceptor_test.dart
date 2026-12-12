@@ -55,6 +55,9 @@ void main() {
     when(
       () => mockAgeVerificationService.isAwaitingAccountStatus,
     ).thenReturn(false);
+    when(
+      () => mockAgeVerificationService.isProtectedMinor,
+    ).thenReturn(false);
     when(() => mockContentFilterService.initialized).thenAnswer((_) async {});
   });
 
@@ -92,6 +95,30 @@ void main() {
         );
       },
     );
+
+    test('never asks a protected minor for an 18+ confirmation', () async {
+      when(() => mockContext.mounted).thenReturn(true);
+      when(
+        () => mockAgeVerificationService.isProtectedMinor,
+      ).thenReturn(true);
+      when(
+        () => mockAgeVerificationService.isAdultContentVerified,
+      ).thenReturn(false);
+      when(
+        () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+      ).thenAnswer((_) async => false);
+
+      final result = await interceptor.handleUnauthorizedMedia(
+        context: mockContext,
+        sha256Hash: 'abc123',
+        category: 'nudity',
+      );
+
+      expect(result, isA<ViewerAuthUnavailable>());
+      verifyNever(
+        () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+      );
+    });
 
     test('never asks for an 18+ confirmation on Apple platforms', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;

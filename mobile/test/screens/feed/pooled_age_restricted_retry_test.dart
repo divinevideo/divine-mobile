@@ -99,6 +99,7 @@ AgeVerificationService _ageService({required bool verified}) {
   final service = _MockAgeVerificationService();
   when(() => service.isAdultContentVerified).thenReturn(verified);
   when(() => service.isAwaitingAccountStatus).thenReturn(false);
+  when(() => service.isProtectedMinor).thenReturn(false);
   return service;
 }
 
