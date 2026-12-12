@@ -3662,7 +3662,16 @@ class FunnelcakeApiClient {
     ).replace(queryParameters: queryParams);
 
     try {
-      final response = await _get(uri);
+      final response = await _retryRead(
+        uri,
+        () => _sendGet(uri),
+        // Funnelcake's recommendations handler spends up to ~11s of internal
+        // budget before returning 500 when its fallback pool times out.
+        // Retrying 500 inside a 15s total budget leaves too little time for a
+        // second attempt to finish, turning an 8-11s 500 into a 15s timeout
+        // and doubling backend load instead of letting the caller fall back.
+        terminalStatusCodes: const {500},
+      );
 
       if (response.statusCode == 200) {
         final raw = jsonDecode(response.body) as Map<String, dynamic>;
