@@ -4,7 +4,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:meta/meta.dart';
 
-/// A blinded output message sent to a Cashu mint in `/v1/mint` or `/v1/swap`.
+/// A blinded output message sent to a Cashu mint for mint, swap, or melt.
 @immutable
 class BlindedMessage extends Equatable {
   /// Creates a [BlindedMessage].
@@ -19,15 +19,15 @@ class BlindedMessage extends Equatable {
     final amount = json['amount'];
     final id = json['id'];
     final b_ = json['B_'];
-    if (amount is! int || amount <= 0 || id is! String || b_ is! String) {
+    if (amount is! int || amount < 0 || id is! String || b_ is! String) {
       throw const FormatException(
-        'BlindedMessage requires positive int amount, string id, string B_',
+        'BlindedMessage requires non-negative int amount, string id, string B_',
       );
     }
     return BlindedMessage(amount: amount, id: id, b_: b_);
   }
 
-  /// Requested denomination.
+  /// Requested denomination, or zero for a blank melt change output.
   final int amount;
 
   /// Full keyset ID (`00` or `01` version byte).

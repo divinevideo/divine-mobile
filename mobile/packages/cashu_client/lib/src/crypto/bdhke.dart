@@ -51,6 +51,7 @@ String computeProofYHex(String secret) => encodePointCompressedHex(
 /// Blinds [secret] for denomination [amount] on [keysetId], retaining the
 /// blinding scalar `r` inside the returned [BlindedOutput].
 ///
+/// Use amount zero for a NUT-08 blank melt change output.
 /// Validates [keysetId] is a supported `00`/`01` keyset (Decision D12).
 BlindedOutput blindMessage({
   required String secret,
@@ -59,8 +60,8 @@ BlindedOutput blindMessage({
   String? blindingFactorHex,
 }) {
   final validatedKeysetId = assertSupportedKeysetId(keysetId);
-  if (amount <= 0) {
-    throw ArgumentError.value(amount, 'amount', 'Must be positive');
+  if (amount < 0) {
+    throw ArgumentError.value(amount, 'amount', 'Must be non-negative');
   }
   final r = blindingFactorHex != null
       ? parseSecp256k1Scalar(blindingFactorHex)
@@ -85,6 +86,10 @@ BlindedOutput blindMessage({
 /// `secret`) and the mint's public key [mintPublicKeyHex] (`A`) for that
 /// denomination: `C = C_ - r * A`.
 ///
+/// For a NUT-08 blank output (amount zero), the mint sets the amount in
+/// the returned signature. Match change signatures to the leading blank
+/// outputs in the order they were sent.
+///
 /// When the mint returned a NUT-12 DLEQ proof, attaches `r` to it and verifies
 /// it offline. When [requireDleq] is `true`, throws [CashuDleqException] if
 /// the mint omitted DLEQ or if verification fails.
@@ -95,8 +100,10 @@ CashuProof unblindSignature({
   bool requireDleq = false,
 }) {
   final validatedKeysetId = assertSupportedKeysetId(signature.id);
+  final requestedAmount = output.message.amount;
   if (validatedKeysetId != output.message.id ||
-      signature.amount != output.message.amount) {
+      signature.amount <= 0 ||
+      (requestedAmount != 0 && signature.amount != requestedAmount)) {
     throw const CashuException(
       'BlindSignature keyset ID or amount does not match BlindedOutput',
     );

@@ -200,9 +200,7 @@ class CashuMintClient {
     required String quoteId,
     required List<BlindedMessage> outputs,
   }) async {
-    for (final output in outputs) {
-      assertSupportedKeysetId(output.id);
-    }
+    _validateOutputs(outputs, blank: false);
     final json = await _postJson(
       '/v1/mint/bolt11',
       <String, dynamic>{
@@ -241,6 +239,7 @@ class CashuMintClient {
   /// Validates every input and output keyset ID against Decision D12
   /// (`00`/`01` only) and serializes inputs via [CashuProof.toMintJson]
   /// (stripping `dleq` and encoding `witness` as a JSON string per NUT-11).
+  /// Each change output must have amount zero.
   Future<MeltQuote> meltTokens({
     required String quoteId,
     required List<CashuProof> inputs,
@@ -249,9 +248,7 @@ class CashuMintClient {
     for (final input in inputs) {
       assertSupportedKeysetId(input.id);
     }
-    for (final output in outputs) {
-      assertSupportedKeysetId(output.id);
-    }
+    _validateOutputs(outputs, blank: true);
     final body = <String, dynamic>{
       'quote': quoteId,
       'inputs': inputs.map((p) => p.toMintJson()).toList(),
@@ -275,9 +272,7 @@ class CashuMintClient {
     for (final input in inputs) {
       assertSupportedKeysetId(input.id);
     }
-    for (final output in outputs) {
-      assertSupportedKeysetId(output.id);
-    }
+    _validateOutputs(outputs, blank: false);
     final json = await _postJson(
       '/v1/swap',
       <String, dynamic>{
@@ -286,6 +281,19 @@ class CashuMintClient {
       },
     );
     return _parseSignatures(json, '/v1/swap');
+  }
+
+  void _validateOutputs(List<BlindedMessage> outputs, {required bool blank}) {
+    for (final output in outputs) {
+      assertSupportedKeysetId(output.id);
+      if (blank ? output.amount != 0 : output.amount <= 0) {
+        throw ArgumentError.value(
+          output.amount,
+          'output.amount',
+          blank ? 'Melt change outputs must be blank' : 'Must be positive',
+        );
+      }
+    }
   }
 
   /// Checks proof spendability states (`POST /v1/checkstate`, NUT-07) using

@@ -52,6 +52,19 @@ void main() {
       expect(out.props, hasLength(3));
     });
 
+    test('BlindedMessage roundtrips a blank melt output', () {
+      const output = BlindedMessage(
+        amount: 0,
+        id: InteropVectors.vector6KeysetId,
+        b_: InteropVectors.vector6BPrime,
+      );
+      expect(BlindedMessage.fromJson(output.toJson()), output);
+      expect(
+        () => BlindedMessage.fromJson({...output.toJson(), 'amount': -1}),
+        throwsFormatException,
+      );
+    });
+
     test('BlindSignature serializes and rejects malformed input', () {
       const sig = BlindSignature(
         amount: 8,
@@ -208,6 +221,27 @@ void main() {
       );
     });
 
+    test(
+      'MeltQuote rejects invalid change to preserve signature positions',
+      () {
+        for (final change in [
+          'invalid',
+          [null],
+        ]) {
+          expect(
+            () => MeltQuote.fromJson({
+              'quote': 'm1',
+              'amount': 8,
+              'fee_reserve': 1,
+              'state': 'PAID',
+              'change': change,
+            }),
+            throwsFormatException,
+          );
+        }
+      },
+    );
+
     test('MintInfo, CashuKeysetInfo, and CashuKeysetKeys edge cases', () {
       final info = MintInfo.fromJson(const <String, dynamic>{
         'name': 'M',
@@ -275,7 +309,7 @@ void main() {
       expect(
         () => blindMessage(
           secret: 's',
-          amount: 0,
+          amount: -1,
           keysetId: InteropVectors.vector6KeysetId,
         ),
         throwsArgumentError,

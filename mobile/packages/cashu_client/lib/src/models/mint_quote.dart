@@ -192,11 +192,17 @@ class MeltQuote extends Equatable {
 
     final rawChange = json['change'];
     final change = <BlindSignature>[];
-    if (rawChange is List) {
+    if (rawChange != null) {
+      if (rawChange is! List) {
+        throw const FormatException('MeltQuote change must be an array');
+      }
       for (final item in rawChange) {
-        if (item is Map<String, dynamic>) {
-          change.add(BlindSignature.fromJson(item));
+        if (item is! Map<String, dynamic>) {
+          throw const FormatException(
+            'MeltQuote change entries must be objects',
+          );
         }
+        change.add(BlindSignature.fromJson(item));
       }
     }
 

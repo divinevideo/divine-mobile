@@ -422,7 +422,6 @@ void main() {
         final melted = await client.meltTokens(
           quoteId: 'q-melt-1',
           inputs: <CashuProof>[signed],
-          outputs: <BlindedMessage>[output.message],
         );
         expect(melted.state, equals(MeltQuoteState.paid));
         expect(melted.paymentPreimage, equals('deadbeef'));
@@ -435,6 +434,111 @@ void main() {
             outputs: <BlindedMessage>[output.message],
           ),
           throwsA(isA<UnsupportedKeysetVersionException>()),
+        );
+      },
+    );
+
+    test('melts with blank outputs and unblinds returned change', () async {
+      final blank = blindMessage(
+        secret: InteropVectors.vector4CaseBSecret,
+        amount: 0,
+        keysetId: InteropVectors.vector6KeysetId,
+        blindingFactorHex: InteropVectors.vector6BlindingFactorR,
+      );
+      final client = CashuMintClient(
+        InteropVectors.vector5Mint,
+        httpClient: MockClient((request) async {
+          expect(request.url.path, '/v1/melt/bolt11');
+          expect(
+            jsonDecode(request.body),
+            containsPair('outputs', [
+              {
+                'amount': 0,
+                'id': InteropVectors.vector6KeysetId,
+                'B_': InteropVectors.vector6BPrime,
+              },
+            ]),
+          );
+          return http.Response(
+            jsonEncode(const {
+              'quote': 'q-melt-change',
+              'amount': 8,
+              'fee_reserve': 8,
+              'state': 'PAID',
+              'change': [
+                {
+                  'amount': 8,
+                  'id': InteropVectors.vector6KeysetId,
+                  'C_': InteropVectors.vector6CPrime,
+                  'dleq': {
+                    'e': InteropVectors.vector6DleqE,
+                    's': InteropVectors.vector6DleqS,
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      final melted = await client.meltTokens(
+        quoteId: 'q-melt-change',
+        inputs: const [
+          CashuProof(
+            id: InteropVectors.vector5KeysetId,
+            amount: 16,
+            secret: InteropVectors.vector5Proof2Secret,
+            c: InteropVectors.vector5Proof2C,
+          ),
+        ],
+        outputs: [blank.message],
+      );
+
+      final change = unblindSignature(
+        signature: melted.change.single,
+        output: blank,
+        mintPublicKeyHex: InteropVectors.vector6MintPubkey8,
+        requireDleq: true,
+      );
+      expect(change.amount, 8);
+      expect(change.c, InteropVectors.vector6C);
+    });
+
+    test(
+      'rejects blank mint and swap outputs and nonblank melt outputs',
+      () async {
+        const blank = BlindedMessage(
+          amount: 0,
+          id: InteropVectors.vector6KeysetId,
+          b_: InteropVectors.vector6BPrime,
+        );
+        const nonblank = BlindedMessage(
+          amount: 8,
+          id: InteropVectors.vector6KeysetId,
+          b_: InteropVectors.vector6BPrime,
+        );
+        final client = CashuMintClient(
+          InteropVectors.vector5Mint,
+          httpClient: MockClient(
+            (_) async => throw StateError('Unexpected request'),
+          ),
+        );
+
+        await expectLater(
+          client.mintTokens(quoteId: 'q1', outputs: const [blank]),
+          throwsArgumentError,
+        );
+        await expectLater(
+          client.swap(inputs: const [], outputs: const [blank]),
+          throwsArgumentError,
+        );
+        await expectLater(
+          client.meltTokens(
+            quoteId: 'q1',
+            inputs: const [],
+            outputs: const [nonblank],
+          ),
+          throwsArgumentError,
         );
       },
     );

@@ -95,14 +95,6 @@ void main() {
           throwsA(isA<FormatException>()),
         );
         expect(
-          () => BlindedMessage.fromJson(<String, dynamic>{
-            'id': validKeysetId,
-            'amount': badAmount,
-            'B_': validCompressedC,
-          }),
-          throwsA(isA<FormatException>()),
-        );
-        expect(
           () => MeltQuote.fromJson(<String, dynamic>{
             'quote': 'q1',
             'amount': badAmount,
