@@ -5,6 +5,7 @@ The contract between the app and the 30 Days of Divine quest service (epic #1162
 - **Host:** the `divinevideo/divine-badges` Worker at `https://badges.divine.video`. It is Divine's existing NIP-58 issuer, so quest awards come from the same issuer key as the Diviner awards.
 - **Base path:** `/v1/quests/thirty-days`.
 - **Wire models:** the Dart models in `mobile/packages/quest_api_client`.
+- **App side:** `quest_api_client` also holds the NIP-98 HTTP client; `mobile/packages/quest_repository` caches progress per account and decides which app-confirmed quests to report. The app reaches the service only while the internal `thirtyDaysOfDivine` feature flag is on.
 - **Canonical examples:** the fixtures listed [below](#fixtures). The service's tests should check that its responses match them.
 
 ## Authentication

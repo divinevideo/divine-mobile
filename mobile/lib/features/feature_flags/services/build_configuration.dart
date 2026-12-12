@@ -139,6 +139,9 @@ class BuildConfiguration {
           'FF_VIDEO_SERIES',
           defaultValue: true,
         );
+      case FeatureFlag.thirtyDaysOfDivine:
+        // Default OFF until the quest service is deployed (#11627).
+        return const bool.fromEnvironment('FF_THIRTY_DAYS_OF_DIVINE');
     }
   }
 
@@ -213,6 +216,8 @@ class BuildConfiguration {
         return 'FF_MANAGE_SERIES_EPISODES';
       case FeatureFlag.seriesTabSelector:
         return 'FF_SERIES_TAB_SELECTOR';
+      case FeatureFlag.thirtyDaysOfDivine:
+        return 'FF_THIRTY_DAYS_OF_DIVINE';
     }
   }
 }
