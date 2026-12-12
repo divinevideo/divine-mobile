@@ -1,6 +1,8 @@
 // ABOUTME: Tests for InstagramStoryShareService: when the share is offered,
 // ABOUTME: what reaches the native channel, and how its failures are classified.
 
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -265,6 +267,40 @@ void main() {
             appId: appId,
           ).shareVideo('/tmp/v.mp4'),
           throwsShareFailure(InstagramStoryShareFailure.unavailable),
+        );
+      });
+    });
+
+    // No CI job runs the app-level Android JUnit tests, so these entries are
+    // pinned here as well: dropping either hides or breaks the share on
+    // Android with every Dart test green.
+    group('Android manifest', () {
+      String readManifest() =>
+          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+
+      test('lets the app see whether Instagram is installed', () {
+        expect(
+          readManifest(),
+          contains('<package android:name="com.instagram.android" />'),
+        );
+      });
+
+      test('serves the share folder through an unexported provider', () {
+        final provider = RegExp(
+          r'<provider[^>]*InstagramStoryShareFileProvider[\s\S]*?</provider>',
+        ).firstMatch(readManifest())?.group(0);
+
+        expect(provider, isNotNull);
+        expect(
+          provider,
+          allOf(
+            contains(
+              r'android:authorities="${applicationId}.instagram_story_share"',
+            ),
+            contains('android:exported="false"'),
+            contains('android:grantUriPermissions="true"'),
+            contains('@xml/instagram_story_share_paths'),
+          ),
         );
       });
     });
