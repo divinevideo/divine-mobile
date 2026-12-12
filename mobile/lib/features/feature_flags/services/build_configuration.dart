@@ -76,11 +76,11 @@ class BuildConfiguration {
         // else starts as a room.
         return const bool.fromEnvironment('FF_GROUP_MESSAGES');
       case FeatureFlag.bunnyPlayback:
-        // The server controls which lookups return Bunny sources.
-        return const bool.fromEnvironment(
-          'FF_BUNNY_PLAYBACK',
-          defaultValue: true,
-        );
+        // Default OFF. With it on, eligible videos wait on a lookup and skip
+        // disk prefetch even at a 0% server rollout, and during the lookup
+        // pause, network playback goes ahead without the lookup's policy
+        // check. See the feature flag README before turning it on for a build.
+        return const bool.fromEnvironment('FF_BUNNY_PLAYBACK');
       case FeatureFlag.b2PlaybackCanary:
       case FeatureFlag.bunnyPlaybackCanary:
         // A device-local developer opt-in, never enabled for an entire build.
