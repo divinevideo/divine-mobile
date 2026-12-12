@@ -31570,6 +31570,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **' Divine has no tolerance for objectionable content or abusive users.'**
   String get authTermsZeroToleranceNotice;
+
+  /// Semantic label and tooltip for the help button in the camera and video editor that opens contextual 6-second tips.
+  ///
+  /// In en, this message translates to:
+  /// **'6-second tips'**
+  String get cameraTipsOpenLabel;
+
+  /// Header title of the contextual camera and video editor tips bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'6-Second Tips'**
+  String get cameraTipsSheetTitle;
+
+  /// Footer attribution crediting the @howtodivine tutorial account.
+  ///
+  /// In en, this message translates to:
+  /// **'Tutorials by @howtodivine'**
+  String get cameraTipsAttribution;
+
+  /// Section heading for tutorials matching the currently open camera mode or editor tool.
+  ///
+  /// In en, this message translates to:
+  /// **'For this tool'**
+  String get cameraTipsRecommendedSection;
+
+  /// Section heading for additional tutorials beyond the context-matched ones.
+  ///
+  /// In en, this message translates to:
+  /// **'More 6-second tips'**
+  String get cameraTipsMoreSection;
+
+  /// Section heading when all @howtodivine tutorials are displayed in a single list.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch 6-second tutorials'**
+  String get cameraTipsAllSection;
+
+  /// Error message shown inside the tips sheet when fetching @howtodivine videos fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load video tutorials'**
+  String get cameraTipsLoadErrorTitle;
+
+  /// Button label to retry loading @howtodivine tutorials.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get cameraTipsLoadErrorRetry;
+
+  /// Empty-state message shown if no tutorial videos are returned.
+  ///
+  /// In en, this message translates to:
+  /// **'Check back soon for new 6-second tutorials from @howtodivine.'**
+  String get cameraTipsEmptyMessage;
+
+  /// Short pill label shown on the tutorial card currently playing inline.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing'**
+  String get cameraTipsPlayingBadge;
+
+  /// Semantic label for the play button on the inline tutorial video player.
+  ///
+  /// In en, this message translates to:
+  /// **'Play tutorial'**
+  String get cameraTipsPlayVideoLabel;
+
+  /// Semantic label for the pause button on the inline tutorial video player.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause tutorial'**
+  String get cameraTipsPauseVideoLabel;
+
+  /// Semantic label for the mute button on the inline tutorial video player.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute tutorial'**
+  String get cameraTipsMuteVideoLabel;
+
+  /// Semantic label for the unmute button on the inline tutorial video player.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute tutorial'**
+  String get cameraTipsUnmuteVideoLabel;
+
+  /// Semantic label for the close button on the inline tutorial video player.
+  ///
+  /// In en, this message translates to:
+  /// **'Close tutorial player'**
+  String get cameraTipsClosePlayerLabel;
+
+  /// Fallback message shown if an inline tutorial video fails to play.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview unavailable right now'**
+  String get cameraTipsVideoUnavailable;
+
+  /// Compact duration badge for a tutorial video in seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s'**
+  String cameraTipsDurationSeconds(int seconds);
+
+  /// Offline-ready quick tip shown at the top of the tips sheet in Capture mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap or hold the shutter to shoot clips up to 6 seconds, then refine in the editor.'**
+  String get cameraTipsQuickTipCapture;
+
+  /// Offline-ready quick tip shown at the top of the tips sheet in Stop Motion mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the shutter to snap one frame at a time and build a looping animation.'**
+  String get cameraTipsQuickTipStopMotion;
+
+  /// Offline-ready quick tip shown at the top of the tips sheet in Together mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite friends to film a split-screen 6-second loop together.'**
+  String get cameraTipsQuickTipTogether;
+
+  /// Offline-ready quick tip shown at the top of the tips sheet in Classic mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap and hold anywhere on the square preview to capture instant 6-second loops.'**
+  String get cameraTipsQuickTipClassic;
+
+  /// Offline-ready quick tip shown at the top of the tips sheet in Upload mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Every Divine video is captured in-app to keep the feed human-made.'**
+  String get cameraTipsQuickTipUpload;
+
+  /// Offline-ready quick tip shown at the top of the tips sheet in the main video editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim clips, add sounds, draw, or layer stickers — your draft stays safe while you explore.'**
+  String get cameraTipsQuickTipEditorMain;
+
+  /// Offline-ready quick tip shown when opening tips from the text editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Style text overlays and drag them anywhere on your frame.'**
+  String get cameraTipsQuickTipEditorText;
+
+  /// Offline-ready quick tip shown when opening tips from the drawing editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Sketch directly over your video, highlight moments, or cover areas you want hidden.'**
+  String get cameraTipsQuickTipEditorDraw;
+
+  /// Offline-ready quick tip shown when opening tips from the stickers editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add mentions, prompts, or reply stickers so others can jump into your loop.'**
+  String get cameraTipsQuickTipEditorStickers;
+
+  /// Offline-ready quick tip shown when opening tips from the audio or voice-over editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Layer music, custom sounds, or voice-over and time them to your clips.'**
+  String get cameraTipsQuickTipEditorAudio;
+
+  /// Offline-ready quick tip shown when opening tips from the layout editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrange clips into split-screen layouts or detach clips as floating overlays.'**
+  String get cameraTipsQuickTipEditorLayout;
+
+  /// Offline-ready quick tip shown when opening tips from effects, filters, or tune tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Stack visual effects, filters, or color tweaks to give your loop its own look.'**
+  String get cameraTipsQuickTipEditorEffects;
+
+  /// Brief 1-line description shown above the camera mode wheel when switching to Capture mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-clip filming with sounds & effects'**
+  String get videoRecorderModeHintCapture;
+
+  /// Brief 1-line description shown above the camera mode wheel when switching to Stop Motion mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Snap frame-by-frame animation'**
+  String get videoRecorderModeHintStopMotion;
+
+  /// Brief 1-line description shown above the camera mode wheel when switching to Together mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Film a split-screen loop with friends'**
+  String get videoRecorderModeHintTogether;
+
+  /// Brief 1-line description shown above the camera mode wheel when switching to Classic mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold anywhere to shoot square 6s loops'**
+  String get videoRecorderModeHintClassic;
+
+  /// Brief 1-line description shown above the camera mode wheel when switching to Upload mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Why Divine videos are filmed in-app'**
+  String get videoRecorderModeHintUpload;
+
+  /// First-time non-blocking hint pill shown above the Capture record button.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap or hold to film'**
+  String get videoRecorderShutterHintCapture;
+
+  /// First-time non-blocking hint pill shown above the Stop Motion shutter button.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to capture a frame'**
+  String get videoRecorderShutterHintStopMotion;
+
+  /// First-time non-blocking hint pill shown on the Classic square viewfinder.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap & hold anywhere to film'**
+  String get videoRecorderShutterHintClassic;
 }
 
 class _AppLocalizationsDelegate

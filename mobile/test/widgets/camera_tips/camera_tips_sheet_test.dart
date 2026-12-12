@@ -1,0 +1,345 @@
+// ABOUTME: Widget tests for CameraTipsSheetBody and showCameraTipsSheet
+// ABOUTME: lifecycle coordination with recorder and editor blocs.
+
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart' show VideoEvent;
+import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
+import 'package:openvine/blocs/camera_tips/camera_tips_cubit.dart';
+import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
+import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
+import 'package:openvine/constants/app_constants.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/widgets/camera_tips/camera_tips_sheet.dart';
+import 'package:videos_repository/videos_repository.dart';
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _MockVideoRecorderBloc
+    extends MockBloc<VideoRecorderEvent, VideoRecorderBlocState>
+    implements VideoRecorderBloc {}
+
+class _MockVideoEditorMainBloc
+    extends MockBloc<VideoEditorMainEvent, VideoEditorMainState>
+    implements VideoEditorMainBloc {}
+
+VideoEvent _tutorial({
+  required String id,
+  required String title,
+  String content = '',
+  List<String> hashtags = const ['howto'],
+}) {
+  return VideoEvent(
+    id: id,
+    pubkey: AppConstants.howToDivinePubkey,
+    createdAt: 1770000000,
+    content: content,
+    timestamp: DateTime.fromMillisecondsSinceEpoch(1770000000 * 1000),
+    title: title,
+    hashtags: hashtags,
+    videoUrl: 'https://media.divine.video/$id.mp4',
+    duration: 6,
+  );
+}
+
+void main() {
+  final l10n = lookupAppLocalizations(const Locale('en'));
+
+  group(CameraTipsSheetBody, () {
+    late _MockVideosRepository mockVideosRepository;
+
+    setUp(() {
+      mockVideosRepository = _MockVideosRepository();
+    });
+
+    Widget buildSheetBody(CameraTipsCubit cubit) {
+      return MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: BlocProvider<CameraTipsCubit>.value(
+            value: cubit,
+            child: CameraTipsSheetBody(
+              scrollController: ScrollController(),
+              playerBuilder:
+                  (
+                    context, {
+                    required video,
+                    required isMuted,
+                    required onToggleMute,
+                    required onClose,
+                  }) => Column(
+                    key: ValueKey('fake-player-${video.id}'),
+                    children: [
+                      Text(isMuted ? 'MUTED' : 'UNMUTED'),
+                      TextButton(
+                        onPressed: onToggleMute,
+                        child: const Text('Toggle Mute'),
+                      ),
+                      TextButton(
+                        onPressed: onClose,
+                        child: const Text('Close Player'),
+                      ),
+                    ],
+                  ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('shows contextual split sections and plays tutorial inline', (
+      tester,
+    ) async {
+      final drawTip = _tutorial(
+        id: 'draw1',
+        title: 'Need help combining your drawings?',
+        content: 'Tap merge layers to combine strokes #drawing #howto',
+        hashtags: const ['drawing', 'howto'],
+      );
+      final audioTip = _tutorial(
+        id: 'audio1',
+        title: 'Want to add custom audio?',
+        hashtags: const ['audio', 'howto'],
+      );
+
+      when(
+        () => mockVideosRepository.getAuthorFeed(
+          authorPubkey: AppConstants.howToDivinePubkey,
+        ),
+      ).thenAnswer(
+        (_) async => AuthorFeedResult(
+          authorPubkey: AppConstants.howToDivinePubkey,
+          videos: [audioTip, drawTip],
+        ),
+      );
+
+      final cubit = CameraTipsCubit(
+        videosRepository: mockVideosRepository,
+        tipsContext: CameraTipsContext.editorDraw,
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      await tester.pumpWidget(buildSheetBody(cubit));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.cameraTipsQuickTipEditorDraw), findsOneWidget);
+      expect(find.text(l10n.cameraTipsRecommendedSection), findsOneWidget);
+      expect(find.text(l10n.cameraTipsMoreSection), findsOneWidget);
+      expect(
+        find.text('Need help combining your drawings?'),
+        findsOneWidget,
+      );
+
+      // Tap a tutorial to open the inline player stage.
+      await tester.tap(find.text('Need help combining your drawings?'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('fake-player-draw1')), findsOneWidget);
+      expect(find.text(l10n.cameraTipsPlayingBadge), findsOneWidget);
+      expect(find.text('UNMUTED'), findsOneWidget);
+
+      await tester.tap(find.text('Toggle Mute'));
+      await tester.pumpAndSettle();
+      expect(find.text('MUTED'), findsOneWidget);
+
+      await tester.tap(find.text('Close Player'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fake-player-draw1')), findsNothing);
+    });
+
+    testWidgets('shows offline quick tip and retry button on load failure', (
+      tester,
+    ) async {
+      var attempts = 0;
+      when(
+        () => mockVideosRepository.getAuthorFeed(
+          authorPubkey: AppConstants.howToDivinePubkey,
+          skipCache: any(named: 'skipCache'),
+        ),
+      ).thenAnswer((_) async {
+        attempts++;
+        if (attempts == 1) throw Exception('offline');
+        return AuthorFeedResult(
+          authorPubkey: AppConstants.howToDivinePubkey,
+          videos: [
+            _tutorial(id: 'v1', title: 'Request a tutorial!'),
+          ],
+        );
+      });
+
+      final cubit = CameraTipsCubit(
+        videosRepository: mockVideosRepository,
+        tipsContext: CameraTipsContext.recorderCapture,
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      await tester.pumpWidget(buildSheetBody(cubit));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.cameraTipsQuickTipCapture), findsOneWidget);
+      expect(find.text(l10n.cameraTipsLoadErrorTitle), findsOneWidget);
+
+      await tester.tap(find.text(l10n.cameraTipsLoadErrorRetry));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Request a tutorial!'), findsOneWidget);
+      expect(find.text(l10n.cameraTipsAllSection), findsOneWidget);
+    });
+  });
+
+  group('showCameraTipsSheet lifecycle coordination', () {
+    late _MockVideosRepository mockVideosRepository;
+
+    setUp(() {
+      mockVideosRepository = _MockVideosRepository();
+      when(
+        () => mockVideosRepository.getAuthorFeed(
+          authorPubkey: AppConstants.howToDivinePubkey,
+        ),
+      ).thenAnswer(
+        (_) async => const AuthorFeedResult(
+          authorPubkey: AppConstants.howToDivinePubkey,
+        ),
+      );
+    });
+
+    testWidgets(
+      'pauses and resumes camera + remote record when opened from recorder',
+      (
+        tester,
+      ) async {
+        final recorderBloc = _MockVideoRecorderBloc();
+        when(() => recorderBloc.state).thenReturn(
+          const VideoRecorderBlocState(
+            isCameraInitialized: true,
+          ),
+        );
+        when(() => recorderBloc.isClosed).thenReturn(false);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => ElevatedButton(
+                    onPressed: () => unawaited(
+                      showCameraTipsSheet(
+                        context,
+                        ref,
+                        tipsContext: CameraTipsContext.recorderCapture,
+                        recorderBloc: recorderBloc,
+                      ),
+                    ),
+                    child: const Text('Open Tips'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Tips'));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderAppLifecycleChanged(
+              AppLifecycleState.paused,
+              isTabTransition: true,
+            ),
+          ),
+        ).called(1);
+        verify(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordPaused()),
+        ).called(1);
+
+        expect(find.text(l10n.cameraTipsSheetTitle), findsOneWidget);
+
+        // Dismiss the sheet.
+        Navigator.of(tester.element(find.text(l10n.cameraTipsSheetTitle)))
+            .pop();
+        await tester.pumpAndSettle();
+
+        verify(
+          () => recorderBloc.add(const VideoRecorderRemoteRecordResumed()),
+        ).called(1);
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderAppLifecycleChanged(
+              AppLifecycleState.resumed,
+              isTabTransition: true,
+            ),
+          ),
+        ).called(1);
+      },
+    );
+
+    testWidgets('externally pauses and resumes editor playback', (
+      tester,
+    ) async {
+      final editorBloc = _MockVideoEditorMainBloc();
+      when(() => editorBloc.state).thenReturn(const VideoEditorMainState());
+      when(() => editorBloc.isClosed).thenReturn(false);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) => ElevatedButton(
+                  onPressed: () => unawaited(
+                    showCameraTipsSheet(
+                      context,
+                      ref,
+                      tipsContext: CameraTipsContext.editorMain,
+                      editorMainBloc: editorBloc,
+                    ),
+                  ),
+                  child: const Text('Open Editor Tips'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Editor Tips'));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => editorBloc.add(
+          const VideoEditorExternalPauseRequested(isPaused: true),
+        ),
+      ).called(1);
+
+      Navigator.of(tester.element(find.text(l10n.cameraTipsSheetTitle))).pop();
+      await tester.pumpAndSettle();
+
+      verify(
+        () => editorBloc.add(
+          const VideoEditorExternalPauseRequested(isPaused: false),
+        ),
+      ).called(1);
+    });
+  });
+}

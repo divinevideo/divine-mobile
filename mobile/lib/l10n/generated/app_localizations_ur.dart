@@ -18848,4 +18848,136 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine قابل اعتراض مواد یا بدسلوکی کرنے والے صارفین کے لیے کوئی رواداری نہیں رکھتا۔';
+
+  @override
+  String get cameraTipsOpenLabel => '6 سیکنڈ کے مشورے';
+
+  @override
+  String get cameraTipsSheetTitle => '6 سیکنڈ کے مشورے';
+
+  @override
+  String get cameraTipsAttribution => '@howtodivine کے ٹیوٹوریلز';
+
+  @override
+  String get cameraTipsRecommendedSection => 'اس ٹول کے لیے';
+
+  @override
+  String get cameraTipsMoreSection => 'مزید 6 سیکنڈ کے مشورے';
+
+  @override
+  String get cameraTipsAllSection => '6 سیکنڈ کے ٹیوٹوریلز دیکھیں';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'ویڈیو ٹیوٹوریلز لوڈ نہیں ہو سکے';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'دوبارہ کوشش کریں';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      '@howtodivine کے نئے 6 سیکنڈ ٹیوٹوریلز کے لیے جلد دوبارہ دیکھیں۔';
+
+  @override
+  String get cameraTipsPlayingBadge => 'چل رہا ہے';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'ٹیوٹوریل چلائیں';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'ٹیوٹوریل روکیں';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'ٹیوٹوریل کی آواز بند کریں';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'ٹیوٹوریل کی آواز کھولیں';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'ٹیوٹوریل پلیئر بند کریں';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'پیش نظارہ فی الحال دستیاب نہیں';
+
+  @override
+  String cameraTipsDurationSeconds(int seconds) {
+    return '$secondsس';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      '6 سیکنڈ تک کے کلپس ریکارڈ کرنے کے لیے شٹر کو ٹیپ کریں یا دبا کر رکھیں، پھر ایڈیٹر میں بہتر بنائیں۔';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'ایک وقت میں ایک فریم لینے اور لوپنگ اینیمیشن بنانے کے لیے شٹر کو ٹیپ کریں۔';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'دوستوں کو ساتھ مل کر اسپلٹ اسکرین 6 سیکنڈ لوپ فلمانے کی دعوت دیں۔';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'فوری 6 سیکنڈ لوپس کے لیے مربع پیش نظارے پر کہیں بھی ٹیپ کر کے دبا کر رکھیں۔';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'فیڈ کو انسانی تخلیق رکھنے کے لیے ہر Divine ویڈیو ایپ کے اندر ہی فلمائی جاتی ہے۔';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'کلپس کاٹیں، آوازیں شامل کریں، ڈرائنگ کریں یا اسٹیکرز لگائیں — آپ کا ڈرافٹ محفوظ رہتا ہے۔';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'ٹیکسٹ اوورلیز کو اسٹائل کریں اور اپنے فریم پر کہیں بھی گھسیٹیں۔';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'اپنی ویڈیو پر براہِ راست ڈرا کریں، لمحات نمایاں کریں، یا چھپانے والے حصے ڈھانپ دیں۔';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'مینشن، پرامپٹ یا جواب کے اسٹیکرز شامل کریں تاکہ دوسرے آپ کے لوپ میں شامل ہو سکیں۔';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'موسیقی، کسٹم آوازیں یا وائس اوور شامل کریں اور اپنے کلپس کے ساتھ ہم آہنگ کریں۔';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'کلپس کو اسپلٹ اسکرین لے آؤٹ میں ترتیب دیں یا فلوٹنگ اوورلے کے طور پر الگ کریں۔';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'اپنے لوپ کو منفرد انداز دینے کے لیے بصری ایفیکٹس، فلٹرز یا رنگ کی ترتیبات یکجا کریں۔';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'آوازوں اور ایفیکٹس کے ساتھ ملٹی کلپ فلم بندی';
+
+  @override
+  String get videoRecorderModeHintStopMotion => 'فریم بہ فریم اینیمیشن بنائیں';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'دوستوں کے ساتھ اسپلٹ اسکرین لوپ فلمائیں';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'مربع 6 سیکنڈ لوپس کے لیے کہیں بھی دبا کر رکھیں';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Divine ویڈیوز ایپ میں کیوں فلمائی جاتی ہیں';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'فلمانے کے لیے ٹیپ کریں یا دبا کر رکھیں';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => 'فریم لینے کے لیے ٹیپ کریں';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'فلمانے کے لیے کہیں بھی ٹیپ کر کے دبا کر رکھیں';
 }

@@ -18751,4 +18751,136 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine, sakıncalı içeriğe veya kötüye kullanan kullanıcılara kesinlikle tolerans göstermez.';
+
+  @override
+  String get cameraTipsOpenLabel => '6 saniyelik ipuçları';
+
+  @override
+  String get cameraTipsSheetTitle => '6 Saniyelik İpuçları';
+
+  @override
+  String get cameraTipsAttribution => '@howtodivine eğitimleri';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Bu araç için';
+
+  @override
+  String get cameraTipsMoreSection => 'Daha fazla 6 saniyelik ipucu';
+
+  @override
+  String get cameraTipsAllSection => '6 saniyelik eğitimleri izle';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Video eğitimler yüklenemedi';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Tekrar dene';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      '@howtodivine hesabından yeni 6 saniyelik eğitimler için yakında tekrar bak.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Oynatılıyor';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Eğitimi oynat';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Eğitimi duraklat';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Eğitimin sesini kapat';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Eğitimin sesini aç';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Eğitim oynatıcısını kapat';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Önizleme şu anda kullanılamıyor';
+
+  @override
+  String cameraTipsDurationSeconds(int seconds) {
+    return '$seconds sn';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      '6 saniyeye kadar klip çekmek için deklanşöre dokun veya basılı tut, ardından düzenleyicide son dokunuşu yap.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Kare kare çekim yapıp döngüsel animasyon oluşturmak için deklanşöre dokun.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Arkadaşlarını bölünmüş ekranda birlikte 6 saniyelik döngü çekmeye davet et.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Anında 6 saniyelik döngüler çekmek için kare önizlemenin herhangi bir yerine dokunup basılı tut.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Akışın insan yapımı kalması için her Divine videosu uygulama içinde çekilir.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Klipleri kırp, ses ekle, çizim yap veya çıkartma yerleştir — keşfederken taslağın güvende kalır.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Metin katmanlarını biçimlendir ve kadrajda istediğin yere sürükle.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Doğrudan videonun üzerine çiz, anları vurgula veya gizlemek istediğin alanları kapat.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Başkalarının döngüne katılabilmesi için bahsetme, istem veya yanıt çıkartmaları ekle.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Müzik, özel sesler veya seslendirme ekle ve kliplerine göre zamanla.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Klipleri bölünmüş ekran düzenine yerleştir veya yüzen katman olarak ayır.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Döngüne özgün bir görünüm kazandırmak için görsel efektleri, filtreleri veya renk ayarlarını birleştir.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Ses ve efektlerle çoklu klip çekimi';
+
+  @override
+  String get videoRecorderModeHintStopMotion => 'Kare kare animasyon yakala';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Arkadaşlarla bölünmüş ekran döngüsü çek';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Kare 6 sn döngüler için herhangi bir yere basılı tut';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Divine videoları neden uygulama içinde çekilir';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Çekmek için dokun veya basılı tut';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => 'Kare yakalamak için dokun';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Çekmek için herhangi bir yere dokun ve basılı tut';
 }

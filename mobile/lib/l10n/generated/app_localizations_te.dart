@@ -19236,4 +19236,139 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' అభ్యంతరకరమైన కంటెంట్ లేదా దుర్వినియోగ వినియోగదారుల పట్ల Divine కు ఎటువంటి సహనం లేదు.';
+
+  @override
+  String get cameraTipsOpenLabel => '6 సెకన్ల చిట్కాలు';
+
+  @override
+  String get cameraTipsSheetTitle => '6 సెకన్ల చిట్కాలు';
+
+  @override
+  String get cameraTipsAttribution => '@howtodivine ట్యుటోరియల్స్';
+
+  @override
+  String get cameraTipsRecommendedSection => 'ఈ టూల్ కోసం';
+
+  @override
+  String get cameraTipsMoreSection => 'మరిన్ని 6 సెకన్ల చిట్కాలు';
+
+  @override
+  String get cameraTipsAllSection => '6 సెకన్ల ట్యుటోరియల్స్ చూడండి';
+
+  @override
+  String get cameraTipsLoadErrorTitle =>
+      'వీడియో ట్యుటోరియల్స్ లోడ్ చేయలేకపోయాము';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'మళ్ళీ ప్రయత్నించండి';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      '@howtodivine నుండి కొత్త 6 సెకన్ల ట్యుటోరియల్స్ కోసం త్వరలో మళ్ళీ చూడండి.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'ప్లే అవుతోంది';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'ట్యుటోరియల్ ప్లే చేయండి';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'ట్యుటోరియల్ పాజ్ చేయండి';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'ట్యుటోరియల్ మ్యూట్ చేయండి';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'ట్యుటోరియల్ అన్‌మ్యూట్ చేయండి';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'ట్యుటోరియల్ ప్లేయర్ మూసివేయండి';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'ప్రివ్యూ ప్రస్తుతం అందుబాటులో లేదు';
+
+  @override
+  String cameraTipsDurationSeconds(int seconds) {
+    return '$secondsసె';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      '6 సెకన్ల వరకు క్లిప్‌లు తీయడానికి షట్టర్‌ను ట్యాప్ చేయండి లేదా నొక్కి పట్టుకోండి, తర్వాత ఎడిటర్‌లో మెరుగుపరచండి.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'ఒక్కో ఫ్రేమ్‌ను తీసి లూపింగ్ యానిమేషన్ రూపొందించడానికి షట్టర్‌ను ట్యాప్ చేయండి.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'స్ప్లిట్-స్క్రీన్ 6 సెకన్ల లూప్‌ను కలిసి చిత్రీకరించడానికి స్నేహితులను ఆహ్వానించండి.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'తక్షణ 6 సెకన్ల లూప్‌ల కోసం చతురస్ర ప్రివ్యూపై ఎక్కడైనా ట్యాప్ చేసి పట్టుకోండి.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'ఫీడ్ మానవ-నిర్మితంగా ఉండటానికి ప్రతి Divine వీడియో యాప్‌లోనే చిత్రీకరించబడుతుంది.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'క్లిప్‌లను ట్రిమ్ చేయండి, శబ్దాలు జోడించండి, గీయండి లేదా స్టిక్కర్లు వేయండి — మీ డ్రాఫ్ట్ సురక్షితంగా ఉంటుంది.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'టెక్స్ట్ ఓవర్‌లేలను స్టైల్ చేసి మీ ఫ్రేమ్‌లో ఎక్కడికైనా లాగండి.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'వీడియోపై నేరుగా గీయండి, క్షణాలను హైలైట్ చేయండి లేదా దాచాలనుకున్న భాగాలను కప్పివేయండి.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'ఇతరులు మీ లూప్‌లో చేరడానికి మెన్షన్లు, ప్రాంప్ట్‌లు లేదా రిప్లై స్టిక్కర్లను జోడించండి.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'సంగీతం, కస్టమ్ శబ్దాలు లేదా వాయిస్-ఓవర్ జోడించి మీ క్లిప్‌లకు సరిపోయేలా టైమ్ చేయండి.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'క్లిప్‌లను స్ప్లిట్-స్క్రీన్ లేఅవుట్‌లో అమర్చండి లేదా ఫ్లోటింగ్ ఓవర్‌లేలుగా వేరు చేయండి.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'మీ లూప్‌కు ప్రత్యేక రూపం ఇవ్వడానికి విజువల్ ఎఫెక్ట్స్, ఫిల్టర్లు లేదా రంగు మార్పులను జత చేయండి.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'శబ్దాలు & ఎఫెక్ట్‌లతో మల్టీ-క్లిప్ చిత్రీకరణ';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'ఫ్రేమ్-బై-ఫ్రేమ్ యానిమేషన్ తీయండి';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'స్నేహితులతో స్ప్లిట్-స్క్రీన్ లూప్ తీయండి';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'చతురస్ర 6సె లూప్‌ల కోసం ఎక్కడైనా పట్టుకోండి';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Divine వీడియోలు యాప్‌లోనే ఎందుకు తీస్తారు';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'చిత్రీకరించడానికి ట్యాప్ చేయండి లేదా పట్టుకోండి';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'ఫ్రేమ్ తీయడానికి ట్యాప్ చేయండి';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'చిత్రీకరించడానికి ఎక్కడైనా ట్యాప్ చేసి పట్టుకోండి';
 }

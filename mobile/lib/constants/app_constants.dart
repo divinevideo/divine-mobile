@@ -13,6 +13,15 @@ class AppConstants {
   static const String classicVinesPubkey =
       '033877f4080835f162880482590762c0a7508851e88fe164dd89028743914da5';
 
+  /// Official @howtodivine 6-second tutorials account pubkey (hex format).
+  /// npub: npub1ckwrsyhy2ztx4l5xph5phhlnep86s57ganxzrmxwcxwxx9j007xqsvgp7k
+  static const String howToDivinePubkey =
+      'c59c3812e450966afe860de81bdff3c84fa853c8eccc21eccec19c63164f7f8c';
+
+  /// Official @howtodivine account npub.
+  static const String howToDivineNpub =
+      'npub1ckwrsyhy2ztx4l5xph5phhlnep86s57ganxzrmxwcxwxx9j007xqsvgp7k';
+
   /// Divine Team member 1 pubkey (hex format)
   /// npub: npub199wma3u7u7z5jmms8jty3ujxvew5dquur404stqrg269s0d9ej6qzewzu3
   static const String divineTeamPubkey1 =

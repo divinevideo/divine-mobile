@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/widgets/camera_tips/camera_tips_sheet.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
 
 class VideoRecorderClassicTopBar extends ConsumerWidget {
@@ -41,16 +45,39 @@ class VideoRecorderClassicTopBar extends ConsumerWidget {
                       ? null
                       : () => closeVideoRecorder(context, ref),
                 ),
-                DivineIconButton(
-                  icon: .caretRight,
-                  semanticLabel:
-                      context.l10n.videoRecorderContinueToEditorLabel,
-                  semanticIdentifier: SemanticIds.cameraNextButton,
-                  size: .small,
-                  type: .ghostSecondary,
-                  onPressed: isRecording || !hasClips
-                      ? null
-                      : () => openVideoEditorFromRecorder(context, ref),
+                Row(
+                  mainAxisSize: .min,
+                  spacing: 8,
+                  children: [
+                    DivineIconButton(
+                      icon: .question,
+                      semanticLabel: context.l10n.cameraTipsOpenLabel,
+                      semanticIdentifier: SemanticIds.cameraTipsButton,
+                      size: .small,
+                      type: .ghostSecondary,
+                      onPressed: isRecording
+                          ? null
+                          : () => unawaited(
+                              showCameraTipsSheet(
+                                context,
+                                ref,
+                                tipsContext: CameraTipsContext.recorderClassic,
+                                recorderBloc: context.read<VideoRecorderBloc>(),
+                              ),
+                            ),
+                    ),
+                    DivineIconButton(
+                      icon: .caretRight,
+                      semanticLabel:
+                          context.l10n.videoRecorderContinueToEditorLabel,
+                      semanticIdentifier: SemanticIds.cameraNextButton,
+                      size: .small,
+                      type: .ghostSecondary,
+                      onPressed: isRecording || !hasClips
+                          ? null
+                          : () => openVideoEditorFromRecorder(context, ref),
+                    ),
+                  ],
                 ),
               ],
             ),

@@ -18721,4 +18721,138 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine tidak menoleransi konten yang tidak pantas atau pengguna yang menyalahgunakan layanan.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Tips 6 detik';
+
+  @override
+  String get cameraTipsSheetTitle => 'Tips 6 Detik';
+
+  @override
+  String get cameraTipsAttribution => 'Tutorial oleh @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Untuk alat ini';
+
+  @override
+  String get cameraTipsMoreSection => 'Tips 6 detik lainnya';
+
+  @override
+  String get cameraTipsAllSection => 'Tonton tutorial 6 detik';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Tidak bisa memuat video tutorial';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Coba lagi';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Cek lagi nanti untuk tutorial 6 detik terbaru dari @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Diputar';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Putar tutorial';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Jeda tutorial';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Bisukan tutorial';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Bunyikan tutorial';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Tutup pemutar tutorial';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Pratinjau tidak tersedia saat ini';
+
+  @override
+  String cameraTipsDurationSeconds(int seconds) {
+    return '$seconds dtk';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Ketuk atau tahan tombol rekam untuk mengambil klip hingga 6 detik, lalu poles di editor.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Ketuk tombol rekam untuk memotret satu frame per ketukan dan membuat animasi berulang.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Ajak teman untuk merekam loop 6 detik layar terbagi bersama.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Ketuk dan tahan di mana saja pada pratinjau persegi untuk merekam loop 6 detik instan.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Setiap video Divine direkam di dalam aplikasi agar feed tetap buatan manusia.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Potong klip, tambah suara, gambar, atau tempel stiker — drafmu tetap aman saat bereksplorasi.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Atur gaya teks overlay lalu seret ke mana saja di bingkaimu.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Gambar langsung di atas video, sorot momen, atau tutupi bagian yang ingin disembunyikan.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Tambahkan sebutan, ajakan, atau stiker balasan agar orang lain bisa ikut ke loop-mu.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Lapisi musik, suara kustom, atau sulih suara lalu sesuaikan waktunya dengan klipmu.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Susun klip dalam tata letak layar terbagi atau lepaskan klip sebagai overlay melayang.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Gabungkan efek visual, filter, atau penyesuaian warna untuk tampilan loop yang unik.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Rekam multi-klip dengan suara & efek';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Ambil animasi frame demi frame';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Rekam loop layar terbagi bersama teman';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Tahan di mana saja untuk loop persegi 6 dtk';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Alasan video Divine direkam di dalam aplikasi';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Ketuk atau tahan untuk merekam';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Ketuk untuk mengambil frame';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Ketuk & tahan di mana saja untuk merekam';
 }

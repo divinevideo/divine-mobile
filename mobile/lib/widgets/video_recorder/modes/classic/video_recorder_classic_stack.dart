@@ -11,6 +11,7 @@ import 'package:openvine/widgets/video_recorder/modes/classic/video_recorder_cla
 import 'package:openvine/widgets/video_recorder/modes/classic/video_recorder_classic_top_bar.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_preview.dart';
 import 'package:openvine/widgets/video_recorder/shutter_gesture_detector.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_shutter_hint.dart';
 
 class VideoRecorderClassicStack extends ConsumerWidget {
   const VideoRecorderClassicStack({super.key});
@@ -63,39 +64,57 @@ class VideoRecorderClassicStack extends ConsumerWidget {
                 Flexible(
                   child: AspectRatio(
                     aspectRatio: 1,
-                    child: Semantics(
-                      identifier: SemanticIds.cameraClassicShutter,
-                      button: true,
-                      // Same value the gesture detector below is gated on, so
-                      // the node stops announcing a tappable button once the
-                      // shutter is dead — no camera, or the session's 6.3s
-                      // budget spent. Mirrors the capture stack's record
-                      // button, which has always reported it.
-                      enabled: isEnabled,
-                      liveRegion: true,
-                      label: state.isRecording
-                          ? context.l10n.videoRecorderRecordingTapToStopLabel
-                          : context.l10n.videoRecorderTapToStartLabel,
-                      child: ShutterGestureDetector(
-                        isEnabled: isEnabled,
-                        isRecording: state.isRecording,
-                        behavior: .opaque,
-                        startsRecordingOnPressDown: startsRecordingOnPressDown,
-                        onTapToggle: () => context
-                            .read<VideoRecorderBloc>()
-                            .add(const VideoRecorderRecordingToggleRequested()),
-                        onLongPressStartRecording: () => context
-                            .read<VideoRecorderBloc>()
-                            .add(const VideoRecorderRecordingStartRequested()),
-                        onLongPressStopRecording: () => context
-                            .read<VideoRecorderBloc>()
-                            .add(const VideoRecorderRecordingStopRequested()),
-                        child: const IgnorePointer(
-                          child: VideoRecorderCameraPreview(
-                            enableTapToFocus: false,
+                    child: Stack(
+                      fit: .expand,
+                      children: [
+                        Semantics(
+                          identifier: SemanticIds.cameraClassicShutter,
+                          button: true,
+                          // Same value the gesture detector below is gated on, so
+                          // the node stops announcing a tappable button once the
+                          // shutter is dead — no camera, or the session's 6.3s
+                          // budget spent. Mirrors the capture stack's record
+                          // button, which has always reported it.
+                          enabled: isEnabled,
+                          liveRegion: true,
+                          label: state.isRecording
+                              ? context
+                                    .l10n
+                                    .videoRecorderRecordingTapToStopLabel
+                              : context.l10n.videoRecorderTapToStartLabel,
+                          child: ShutterGestureDetector(
+                            isEnabled: isEnabled,
+                            isRecording: state.isRecording,
+                            behavior: .opaque,
+                            startsRecordingOnPressDown:
+                                startsRecordingOnPressDown,
+                            onTapToggle: () =>
+                                context.read<VideoRecorderBloc>().add(
+                                  const VideoRecorderRecordingToggleRequested(),
+                                ),
+                            onLongPressStartRecording: () =>
+                                context.read<VideoRecorderBloc>().add(
+                                  const VideoRecorderRecordingStartRequested(),
+                                ),
+                            onLongPressStopRecording: () =>
+                                context.read<VideoRecorderBloc>().add(
+                                  const VideoRecorderRecordingStopRequested(),
+                                ),
+                            child: const IgnorePointer(
+                              child: VideoRecorderCameraPreview(
+                                enableTapToFocus: false,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        const Align(
+                          alignment: .bottomCenter,
+                          child: Padding(
+                            padding: .only(bottom: 16),
+                            child: VideoRecorderShutterHint(),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

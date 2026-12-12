@@ -9,6 +9,7 @@ import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_mode_hint.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_mode_selector.dart';
 
 /// The modes the wheel offers when the account may not send private
@@ -55,21 +56,30 @@ class VideoRecorderBottomBar extends ConsumerWidget {
           opacity: state.isShutterActive ? 0 : 1,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: Stack(
-              alignment: .center,
+            child: Column(
+              mainAxisSize: .min,
               children: [
-                VideoRecorderModeSelectorWheel(
-                  modes: dmRestricted
-                      ? _modesWithoutTogether
-                      : VideoRecorderMode.values,
+                VideoRecorderModeHint(
                   selectedMode: state.recorderMode,
-                  onModeChanged: (mode) => context
-                      .read<VideoRecorderBloc>()
-                      .add(VideoRecorderRecorderModeSet(mode)),
+                  isHidden: state.isShutterActive,
                 ),
-                const Align(
-                  alignment: .centerLeft,
-                  child: VideoRecorderLibraryButton(),
+                Stack(
+                  alignment: .center,
+                  children: [
+                    VideoRecorderModeSelectorWheel(
+                      modes: dmRestricted
+                          ? _modesWithoutTogether
+                          : VideoRecorderMode.values,
+                      selectedMode: state.recorderMode,
+                      onModeChanged: (mode) => context
+                          .read<VideoRecorderBloc>()
+                          .add(VideoRecorderRecorderModeSet(mode)),
+                    ),
+                    const Align(
+                      alignment: .centerLeft,
+                      child: VideoRecorderLibraryButton(),
+                    ),
+                  ],
                 ),
               ],
             ),

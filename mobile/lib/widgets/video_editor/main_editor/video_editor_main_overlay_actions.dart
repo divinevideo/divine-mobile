@@ -1,16 +1,20 @@
 // ABOUTME: Top overlay actions for the video editor with close and done buttons.
 // ABOUTME: Hides when the music sub-editor is open.
 
+import 'dart:async';
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/collab_room/view/collab_room_call_view.dart';
+import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
@@ -19,6 +23,7 @@ import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/camera_tips/camera_tips_sheet.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_text_wrap_hint.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
@@ -66,8 +71,8 @@ class _TopActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scope = VideoEditorScope.of(context);
-    final isFinishing = context.select(
-      (VideoEditorMainBloc b) => b.state.isFinishing,
+    final (isFinishing, openSubEditor) = context.select(
+      (VideoEditorMainBloc b) => (b.state.isFinishing, b.state.openSubEditor),
     );
     final hasLoopSuggestion = context.select(
       (LoopSuggestionCubit cubit) =>
@@ -146,6 +151,23 @@ class _TopActions extends ConsumerWidget {
               : isRoomPart
               ? const CollabRoomEditorCallButton()
               : null,
+        ),
+        secondaryTrailing: DivineIconButton(
+          icon: .question,
+          semanticLabel: context.l10n.cameraTipsOpenLabel,
+          semanticIdentifier: SemanticIds.editorTipsButton,
+          size: .small,
+          type: .ghostSecondary,
+          onPressed: isFinishing
+              ? null
+              : () => unawaited(
+                  showCameraTipsSheet(
+                    context,
+                    ref,
+                    tipsContext: CameraTipsContext.fromSubEditor(openSubEditor),
+                    editorMainBloc: context.read<VideoEditorMainBloc>(),
+                  ),
+                ),
         ),
         onClose: close,
         onDone: hasLoopSuggestion || isFinishing

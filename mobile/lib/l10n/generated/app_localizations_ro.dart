@@ -19193,4 +19193,140 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine nu tolerează conținutul inacceptabil sau utilizatorii abuzivi.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Sfaturi de 6 secunde';
+
+  @override
+  String get cameraTipsSheetTitle => 'Sfaturi de 6 secunde';
+
+  @override
+  String get cameraTipsAttribution => 'Tutoriale de la @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Pentru acest instrument';
+
+  @override
+  String get cameraTipsMoreSection => 'Mai multe sfaturi de 6 secunde';
+
+  @override
+  String get cameraTipsAllSection => 'Urmărește tutoriale de 6 secunde';
+
+  @override
+  String get cameraTipsLoadErrorTitle =>
+      'Nu s-au putut încărca tutorialele video';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Încearcă din nou';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Revino curând pentru noi tutoriale de 6 secunde de la @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Se redă';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Redă tutorialul';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Pune tutorialul pe pauză';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Oprește sunetul tutorialului';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Pornește sunetul tutorialului';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Închide playerul tutorialului';
+
+  @override
+  String get cameraTipsVideoUnavailable =>
+      'Previzualizarea nu este disponibilă acum';
+
+  @override
+  String cameraTipsDurationSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Atinge sau ține apăsat declanșatorul pentru clipuri de până la 6 secunde, apoi finisează-le în editor.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Atinge declanșatorul ca să surprinzi cadru cu cadru o animație în buclă.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Invită prieteni să filmați împreună o buclă de 6 secunde pe ecran împărțit.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Atinge și ține apăsat oriunde pe previzualizarea pătrată pentru bucle instant de 6 secunde.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Fiecare video Divine este filmat în aplicație ca fluxul să rămână creat de oameni.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Taie clipuri, adaugă sunete, desenează sau pune stickere — schița ta rămâne în siguranță.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Stilizează textele și trage-le oriunde pe cadru.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Desenează direct peste video, scoate în evidență momente sau acoperă zonele pe care vrei să le ascunzi.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Adaugă mențiuni, provocări sau stickere de răspuns ca și alții să intre în bucla ta.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Adaugă muzică, sunete proprii sau voce și sincronizează-le cu clipurile tale.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Aranjează clipurile în ecran împărțit sau detașează-le ca suprapuneri plutitoare.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Combină efecte vizuale, filtre sau ajustări de culoare pentru un stil propriu.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Filmare multi-clip cu sunete și efecte';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Surprinde animație cadru cu cadru';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Filmează o buclă pe ecran împărțit cu prietenii';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Ține apăsat oriunde pentru bucle pătrate de 6s';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'De ce videoclipurile Divine sunt filmate în aplicație';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Atinge sau ține apăsat ca să filmezi';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Atinge pentru a captura un cadru';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Atinge și ține apăsat oriunde ca să filmezi';
 }

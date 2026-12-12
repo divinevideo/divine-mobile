@@ -18005,4 +18005,128 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine은 불쾌감을 주는 콘텐츠나 악의적인 사용자를 일절 용납하지 않습니다.';
+
+  @override
+  String get cameraTipsOpenLabel => '6초 팁';
+
+  @override
+  String get cameraTipsSheetTitle => '6초 팁';
+
+  @override
+  String get cameraTipsAttribution => '@howtodivine 튜토리얼';
+
+  @override
+  String get cameraTipsRecommendedSection => '이 도구에 맞는 팁';
+
+  @override
+  String get cameraTipsMoreSection => '더 많은 6초 팁';
+
+  @override
+  String get cameraTipsAllSection => '6초 튜토리얼 보기';
+
+  @override
+  String get cameraTipsLoadErrorTitle => '동영상 튜토리얼을 불러올 수 없어요';
+
+  @override
+  String get cameraTipsLoadErrorRetry => '다시 시도';
+
+  @override
+  String get cameraTipsEmptyMessage => '@howtodivine의 새 6초 튜토리얼이 곧 올라올 예정이에요.';
+
+  @override
+  String get cameraTipsPlayingBadge => '재생 중';
+
+  @override
+  String get cameraTipsPlayVideoLabel => '튜토리얼 재생';
+
+  @override
+  String get cameraTipsPauseVideoLabel => '튜토리얼 일시정지';
+
+  @override
+  String get cameraTipsMuteVideoLabel => '튜토리얼 음소거';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => '튜토리얼 음소거 해제';
+
+  @override
+  String get cameraTipsClosePlayerLabel => '튜토리얼 플레이어 닫기';
+
+  @override
+  String get cameraTipsVideoUnavailable => '지금은 미리보기를 재생할 수 없어요';
+
+  @override
+  String cameraTipsDurationSeconds(int seconds) {
+    return '$seconds초';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      '셔터를 탭하거나 길게 눌러 최대 6초 클립을 찍고 편집기에서 다듬어 보세요.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      '셔터를 탭해 한 프레임씩 찍으며 반복 애니메이션을 만들어 보세요.';
+
+  @override
+  String get cameraTipsQuickTipTogether => '친구를 초대해 분할 화면 6초 루프를 함께 촬영해 보세요.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      '정사각형 미리보기 아무 곳이나 길게 눌러 즉시 6초 루프를 촬영하세요.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      '모든 Divine 영상은 사람이 직접 만든 피드를 지키기 위해 앱 안에서 촬영돼요.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      '클립 자르기, 사운드 추가, 그리기, 스티커 넣기를 둘러보는 동안 초안은 안전하게 유지돼요.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      '텍스트 오버레이를 꾸미고 화면 원하는 위치로 드래그해 보세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      '영상 위에 직접 그리거나 장면을 강조하고, 가리고 싶은 부분을 덮어 보세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      '멘션, 프롬프트, 답장 스티커를 넣어 다른 사람들이 루프에 참여하게 하세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      '음악, 커스텀 사운드, 보이스오버를 겹쳐 클립에 맞게 타이밍을 조절하세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      '클립을 분할 화면 레이아웃으로 배치하거나 떠 있는 오버레이로 분리해 보세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      '시각 효과, 필터, 색상 보정을 조합해 나만의 루프 스타일을 만들어 보세요.';
+
+  @override
+  String get videoRecorderModeHintCapture => '사운드와 효과를 더한 멀티 클립 촬영';
+
+  @override
+  String get videoRecorderModeHintStopMotion => '프레임별로 찍는 스톱모션 애니메이션';
+
+  @override
+  String get videoRecorderModeHintTogether => '친구와 분할 화면 루프 함께 촬영';
+
+  @override
+  String get videoRecorderModeHintClassic => '아무 곳이나 길게 눌러 정사각형 6초 루프';
+
+  @override
+  String get videoRecorderModeHintUpload => 'Divine 영상이 앱 내에서만 촬영되는 이유';
+
+  @override
+  String get videoRecorderShutterHintCapture => '탭하거나 길게 눌러 촬영';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => '탭하여 프레임 촬영';
+
+  @override
+  String get videoRecorderShutterHintClassic => '아무 곳이나 길게 눌러 촬영';
 }

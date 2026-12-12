@@ -19215,4 +19215,139 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine nie toleruje obraźliwych treści ani nadużywających użytkowników.';
+
+  @override
+  String get cameraTipsOpenLabel => '6-sekundowe wskazówki';
+
+  @override
+  String get cameraTipsSheetTitle => '6-sekundowe wskazówki';
+
+  @override
+  String get cameraTipsAttribution => 'Poradniki od @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Dla tego narzędzia';
+
+  @override
+  String get cameraTipsMoreSection => 'Więcej 6-sekundowych wskazówek';
+
+  @override
+  String get cameraTipsAllSection => 'Obejrzyj 6-sekundowe poradniki';
+
+  @override
+  String get cameraTipsLoadErrorTitle =>
+      'Nie udało się wczytać poradników wideo';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Spróbuj ponownie';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Zajrzyj wkrótce po nowe 6-sekundowe poradniki od @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Odtwarzane';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Odtwórz poradnik';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Wstrzymaj poradnik';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Wycisz poradnik';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Włącz dźwięk poradnika';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Zamknij odtwarzacz poradnika';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Podgląd jest teraz niedostępny';
+
+  @override
+  String cameraTipsDurationSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Stuknij lub przytrzymaj migawkę, aby nagrać klipy do 6 sekund, a potem dopracuj je w edytorze.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Stukaj migawkę, aby robić ujęcia klatka po klatce i stworzyć zapętloną animację.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Zaproś znajomych do wspólnego nagrania 6-sekundowej pętli na podzielonym ekranie.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Stuknij i przytrzymaj w dowolnym miejscu kwadratowego podglądu, by nagrać 6-sekundową pętlę.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Każdy film na Divine jest nagrywany w aplikacji, aby treści pozostały tworzone przez ludzi.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Przycinaj klipy, dodawaj dźwięki, rysuj lub nakładaj naklejki — Twój szkic jest bezpieczny.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Stylizuj napisy i przeciągaj je w dowolne miejsce kadru.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Rysuj bezpośrednio na filmie, wyróżniaj momenty lub zakrywaj wybrane miejsca.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Dodawaj wzmianki, hasła lub naklejki odpowiedzi, aby inni mogli dołączyć do Twojej pętli.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Nakładaj muzykę, własne dźwięki lub lektora i dopasuj ich czas do klipów.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Układaj klipy na podzielonym ekranie albo odłączaj je jako ruchome nakładki.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Łącz efekty wizualne, filtry i korektę kolorów, aby nadać pętli własny styl.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Nagrywanie wielu klipów z dźwiękiem i efektami';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Twórz animację klatka po klatce';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Nagraj pętlę na podzielonym ekranie ze znajomymi';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Przytrzymaj dowolnie dla kwadratowych pętli 6 s';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Dlaczego filmy Divine nagrywa się w aplikacji';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Stuknij lub przytrzymaj, by nagrywać';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Stuknij, aby uchwycić klatkę';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Stuknij i przytrzymaj gdziekolwiek, by nagrywać';
 }
