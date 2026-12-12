@@ -89,8 +89,8 @@ const _sqliteBoundValues = ', parameters: ';
 ///
 /// The values are message text, rumor JSON and pubkeys, and one of them can
 /// span lines, so no later point in the text is safe to resume from. The
-/// statement itself stays: every statement the app runs binds its values as
-/// placeholders, as `DatabaseCorruptionEvent` already relies on (#9163).
+/// SQL statement itself stays. Bind private values as parameters so they can
+/// be removed from reports.
 String _redactSqliteBoundValues(String text) {
   final statement = text.indexOf(_sqliteCausingStatement);
   if (statement < 0) return text;
