@@ -202,7 +202,7 @@ class _AgeVerificationTile extends StatelessWidget {
                 subtitle: isLocked
                     ? context.l10n.safetySettingsAgeLockedForMinor
                     : isAwaitingAccountStatus
-                    ? context.l10n.safetySettingsAgeCheckingAccount
+                    ? context.l10n.safetySettingsAgeAccountNotConfirmed
                     : context.l10n.safetySettingsAgeRequired,
                 value: !isLocked && isAgeVerified,
                 onChanged: isLocked || isAwaitingAccountStatus

@@ -3436,8 +3436,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Đã khóa cho tài khoản của bạn';
 
   @override
-  String get safetySettingsAgeCheckingAccount =>
-      'Đang kiểm tra tài khoản của bạn. Cài đặt này tạm dừng cho đến lúc đó.';
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Tài khoản của bạn chưa được xác nhận, nên cài đặt này đang tạm dừng.';
 
   @override
   String get safetySettingsAgeCheckTryAgain => 'Thử lại';

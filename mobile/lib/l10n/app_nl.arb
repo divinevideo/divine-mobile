@@ -5346,7 +5346,7 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
-  "safetySettingsAgeCheckingAccount": "We controleren je account. Tot die tijd staat deze instelling in de wacht.",
+  "safetySettingsAgeAccountNotConfirmed": "Je account is nog niet bevestigd, dus deze instelling staat in de wacht.",
   "safetySettingsAgeCheckTryAgain": "Opnieuw proberen",
   "safetySettingsAgeCheckInProgress": "Controleren...",
   "safetySettingsAgeCheckFailed": "Je account kan nu niet worden gecheckt. Probeer het zo nog eens.",

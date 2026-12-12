@@ -3467,8 +3467,8 @@ class AppLocalizationsSv extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Låst för ditt konto';
 
   @override
-  String get safetySettingsAgeCheckingAccount =>
-      'Vi kontrollerar ditt konto. Tills dess är den här inställningen pausad.';
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Ditt konto är inte bekräftat än, så den här inställningen är pausad.';
 
   @override
   String get safetySettingsAgeCheckTryAgain => 'Försök igen';

@@ -5346,8 +5346,8 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
-  "safetySettingsAgeCheckingAccount": "جارٍ التحقق من حسابك. هذا الإعداد معلّق حتى ذلك الحين.",
-  "safetySettingsAgeCheckTryAgain": "حاول مجددًا",
+  "safetySettingsAgeAccountNotConfirmed": "لم يُؤكَّد حسابك بعد، لذا هذا الإعداد معلّق.",
+  "safetySettingsAgeCheckTryAgain": "إعادة المحاولة",
   "safetySettingsAgeCheckInProgress": "جارٍ التحقق...",
   "safetySettingsAgeCheckFailed": "تعذّر التحقق من حسابك الآن. يُرجى المحاولة بعد قليل.",
   "shareSheetNameClipTitle": "سمِّ هذا المقطع",

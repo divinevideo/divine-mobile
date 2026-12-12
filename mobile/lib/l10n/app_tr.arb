@@ -5346,7 +5346,7 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
-  "safetySettingsAgeCheckingAccount": "Hesabın kontrol ediliyor. O zamana kadar bu ayar beklemede.",
+  "safetySettingsAgeAccountNotConfirmed": "Hesabın henüz onaylanmadı, bu yüzden bu ayar beklemede.",
   "safetySettingsAgeCheckTryAgain": "Tekrar dene",
   "safetySettingsAgeCheckInProgress": "Kontrol ediliyor...",
   "safetySettingsAgeCheckFailed": "Hesabın şu an kontrol edilemiyor. Biraz sonra tekrar dene.",

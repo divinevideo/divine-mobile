@@ -3398,8 +3398,8 @@ class AppLocalizationsAm extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'ለመለያዎ ተቆልፏል';
 
   @override
-  String get safetySettingsAgeCheckingAccount =>
-      'መለያዎን በመፈተሽ ላይ። እስከዚያ ድረስ ይህ ቅንብር ተይዟል።';
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'መለያዎ ገና አልተረጋገጠም፣ ስለዚህ ይህ ቅንብር ለጊዜው ተይዟል።';
 
   @override
   String get safetySettingsAgeCheckTryAgain => 'እንደገና ይሞክሩ';

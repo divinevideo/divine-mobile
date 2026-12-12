@@ -3505,8 +3505,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Bloqueado para a sua conta';
 
   @override
-  String get safetySettingsAgeCheckingAccount =>
-      'Verificando sua conta. Esta configuração fica em espera até lá.';
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Sua conta ainda não foi confirmada, então esta configuração está em espera.';
 
   @override
   String get safetySettingsAgeCheckTryAgain => 'Tentar novamente';

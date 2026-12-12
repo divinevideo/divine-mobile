@@ -3512,8 +3512,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Für dein Konto gesperrt';
 
   @override
-  String get safetySettingsAgeCheckingAccount =>
-      'Dein Konto wird geprüft. Bis dahin ist diese Einstellung pausiert.';
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Dein Konto ist noch nicht bestätigt, deshalb ist diese Einstellung pausiert.';
 
   @override
   String get safetySettingsAgeCheckTryAgain => 'Erneut versuchen';

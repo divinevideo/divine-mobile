@@ -1917,7 +1917,7 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
-  "safetySettingsAgeCheckingAccount": "మీ ఖాతాను తనిఖీ చేస్తోంది. అప్పటి వరకు ఈ సెట్టింగ్ నిలిపివేయబడింది.",
+  "safetySettingsAgeAccountNotConfirmed": "మీ ఖాతా ఇంకా నిర్ధారించబడలేదు, కాబట్టి ఈ సెట్టింగ్ నిలిపివేయబడింది.",
   "safetySettingsAgeCheckTryAgain": "మళ్లీ ప్రయత్నించండి",
   "safetySettingsAgeCheckInProgress": "తనిఖీ చేస్తోంది...",
   "safetySettingsAgeCheckFailed": "ప్రస్తుతం మీ ఖాతాను తనిఖీ చేయడం సాధ్యపడలేదు. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.",

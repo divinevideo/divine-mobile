@@ -3488,8 +3488,8 @@ class AppLocalizationsNl extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Vergrendeld voor je account';
 
   @override
-  String get safetySettingsAgeCheckingAccount =>
-      'We controleren je account. Tot die tijd staat deze instelling in de wacht.';
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Je account is nog niet bevestigd, dus deze instelling staat in de wacht.';
 
   @override
   String get safetySettingsAgeCheckTryAgain => 'Opnieuw proberen';

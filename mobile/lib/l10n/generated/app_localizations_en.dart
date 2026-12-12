@@ -3513,8 +3513,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Locked for your account';
 
   @override
-  String get safetySettingsAgeCheckingAccount =>
-      'Checking your account. This setting is on hold until then.';
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Your account hasn\'t been confirmed yet, so this setting is on hold.';
 
   @override
   String get safetySettingsAgeCheckTryAgain => 'Try again';

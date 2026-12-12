@@ -3519,8 +3519,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Заключено за твоя акаунт';
 
   @override
-  String get safetySettingsAgeCheckingAccount =>
-      'Проверяваме профила ти. Дотогава тази настройка е на изчакване.';
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Профилът ти още не е потвърден, затова тази настройка е на изчакване.';
 
   @override
   String get safetySettingsAgeCheckTryAgain => 'Опитай пак';

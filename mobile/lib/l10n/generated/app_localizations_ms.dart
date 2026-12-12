@@ -3456,8 +3456,8 @@ class AppLocalizationsMs extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Dikunci untuk akaun anda';
 
   @override
-  String get safetySettingsAgeCheckingAccount =>
-      'Menyemak akaun anda. Tetapan ini ditangguhkan sehingga selesai.';
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Akaun anda belum disahkan, jadi tetapan ini ditangguhkan buat sementara.';
 
   @override
   String get safetySettingsAgeCheckTryAgain => 'Cuba lagi';

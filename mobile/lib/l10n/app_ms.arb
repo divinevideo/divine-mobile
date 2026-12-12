@@ -1610,7 +1610,7 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
-  "safetySettingsAgeCheckingAccount": "Menyemak akaun anda. Tetapan ini ditangguhkan sehingga selesai.",
+  "safetySettingsAgeAccountNotConfirmed": "Akaun anda belum disahkan, jadi tetapan ini ditangguhkan buat sementara.",
   "safetySettingsAgeCheckTryAgain": "Cuba lagi",
   "safetySettingsAgeCheckInProgress": "Menyemak...",
   "safetySettingsAgeCheckFailed": "Akaun anda tidak dapat disemak sekarang. Cuba lagi sebentar nanti.",

@@ -3397,8 +3397,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Terkunci untuk akunmu';
 
   @override
-  String get safetySettingsAgeCheckingAccount =>
-      'Memeriksa akunmu. Pengaturan ini ditunda sampai selesai.';
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Akunmu belum dikonfirmasi, jadi pengaturan ini ditunda dulu.';
 
   @override
   String get safetySettingsAgeCheckTryAgain => 'Coba lagi';

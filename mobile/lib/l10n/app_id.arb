@@ -5346,7 +5346,7 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
-  "safetySettingsAgeCheckingAccount": "Memeriksa akunmu. Pengaturan ini ditunda sampai selesai.",
+  "safetySettingsAgeAccountNotConfirmed": "Akunmu belum dikonfirmasi, jadi pengaturan ini ditunda dulu.",
   "safetySettingsAgeCheckTryAgain": "Coba lagi",
   "safetySettingsAgeCheckInProgress": "Memeriksa...",
   "safetySettingsAgeCheckFailed": "Akunmu tidak bisa dicek sekarang. Coba lagi sebentar lagi.",

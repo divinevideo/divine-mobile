@@ -127,12 +127,15 @@ void main() {
       await close(tester, viewer);
     });
 
-    testWidgets('says the account is being checked, not that 18+ is off', (
+    testWidgets('says the account is not confirmed yet, not that 18+ is off', (
       tester,
     ) async {
       final viewer = await openSettings(tester);
 
-      expect(checkbox(tester).subtitle, l10n.safetySettingsAgeCheckingAccount);
+      expect(
+        checkbox(tester).subtitle,
+        l10n.safetySettingsAgeAccountNotConfirmed,
+      );
       expect(find.text(l10n.safetySettingsAgeRequired), findsNothing);
       expect(tryAgain(), findsOneWidget);
       await close(tester, viewer);
@@ -151,7 +154,7 @@ void main() {
         isSemantics(
           label:
               '${l10n.safetySettingsAgeConfirmation}\n'
-              '${l10n.safetySettingsAgeCheckingAccount}',
+              '${l10n.safetySettingsAgeAccountNotConfirmed}',
           hasCheckedState: true,
           isChecked: false,
           hasEnabledState: true,

@@ -4899,7 +4899,7 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
-  "safetySettingsAgeCheckingAccount": "계정을 확인하고 있어요. 그때까지 이 설정은 보류돼요.",
+  "safetySettingsAgeAccountNotConfirmed": "계정이 아직 확인되지 않아서 이 설정은 보류 중이에요.",
   "safetySettingsAgeCheckTryAgain": "다시 시도",
   "safetySettingsAgeCheckInProgress": "확인 중...",
   "safetySettingsAgeCheckFailed": "지금은 계정을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.",

@@ -4383,7 +4383,7 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
-  "safetySettingsAgeCheckingAccount": "Sinusuri ang account mo. Naka-hold muna ang setting na ito hanggang doon.",
+  "safetySettingsAgeAccountNotConfirmed": "Hindi pa kumpirmado ang account mo, kaya naka-hold muna ang setting na ito.",
   "safetySettingsAgeCheckTryAgain": "Subukan ulit",
   "safetySettingsAgeCheckInProgress": "Sinusuri...",
   "safetySettingsAgeCheckFailed": "Hindi ma-check ang account mo ngayon. Subukan ulit mamaya.",

@@ -5463,7 +5463,7 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
-  "safetySettingsAgeCheckingAccount": "Проверяваме профила ти. Дотогава тази настройка е на изчакване.",
+  "safetySettingsAgeAccountNotConfirmed": "Профилът ти още не е потвърден, затова тази настройка е на изчакване.",
   "safetySettingsAgeCheckTryAgain": "Опитай пак",
   "safetySettingsAgeCheckInProgress": "Проверяваме...",
   "safetySettingsAgeCheckFailed": "Не можем да проверим профила ти в момента. Опитай пак след малко.",

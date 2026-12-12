@@ -1610,7 +1610,7 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
-  "safetySettingsAgeCheckingAccount": "Đang kiểm tra tài khoản của bạn. Cài đặt này tạm dừng cho đến lúc đó.",
+  "safetySettingsAgeAccountNotConfirmed": "Tài khoản của bạn chưa được xác nhận, nên cài đặt này đang tạm dừng.",
   "safetySettingsAgeCheckTryAgain": "Thử lại",
   "safetySettingsAgeCheckInProgress": "Đang kiểm tra...",
   "safetySettingsAgeCheckFailed": "Hiện không kiểm tra được tài khoản của bạn. Thử lại sau một lát nhé.",

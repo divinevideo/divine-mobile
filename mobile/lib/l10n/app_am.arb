@@ -5433,7 +5433,7 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
-  "safetySettingsAgeCheckingAccount": "መለያዎን በመፈተሽ ላይ። እስከዚያ ድረስ ይህ ቅንብር ተይዟል።",
+  "safetySettingsAgeAccountNotConfirmed": "መለያዎ ገና አልተረጋገጠም፣ ስለዚህ ይህ ቅንብር ለጊዜው ተይዟል።",
   "safetySettingsAgeCheckTryAgain": "እንደገና ይሞክሩ",
   "safetySettingsAgeCheckInProgress": "በመፈተሽ ላይ...",
   "safetySettingsAgeCheckFailed": "አሁን መለያዎን ማረጋገጥ አልተቻለም። ትንሽ ቆይተው እንደገና ይሞክሩ።",

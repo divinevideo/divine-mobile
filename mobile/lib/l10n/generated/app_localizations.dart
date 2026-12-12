@@ -5747,11 +5747,11 @@ abstract class AppLocalizations {
   /// **'Locked for your account'**
   String get safetySettingsAgeLockedForMinor;
 
-  /// Subtitle on the disabled 18+ checkbox while it is not yet known whether the account is a protected minor. Must not say the setting was removed or that age verification failed.
+  /// Subtitle on the disabled 18+ checkbox while it is not yet known whether the account is a protected minor. Shown both while a check runs and after the checks have stopped, so it must not say a check is in progress. Must not say the setting was removed or that age verification failed.
   ///
   /// In en, this message translates to:
-  /// **'Checking your account. This setting is on hold until then.'**
-  String get safetySettingsAgeCheckingAccount;
+  /// **'Your account hasn\'t been confirmed yet, so this setting is on hold.'**
+  String get safetySettingsAgeAccountNotConfirmed;
 
   /// Button under the 18+ checkbox that asks again whether the account is a protected minor.
   ///

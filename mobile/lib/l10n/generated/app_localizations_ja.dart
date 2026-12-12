@@ -3251,11 +3251,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'あなたのアカウントではロックされてるよ';
 
   @override
-  String get safetySettingsAgeCheckingAccount =>
-      'アカウントを確認中です。それまでこの設定は保留になります。';
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'アカウントがまだ確認されていないため、この設定は保留中です。';
 
   @override
-  String get safetySettingsAgeCheckTryAgain => 'もう一度試す';
+  String get safetySettingsAgeCheckTryAgain => '再試行';
 
   @override
   String get safetySettingsAgeCheckInProgress => '確認中...';

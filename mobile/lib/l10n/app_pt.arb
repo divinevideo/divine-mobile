@@ -5346,7 +5346,7 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
-  "safetySettingsAgeCheckingAccount": "Verificando sua conta. Esta configuração fica em espera até lá.",
+  "safetySettingsAgeAccountNotConfirmed": "Sua conta ainda não foi confirmada, então esta configuração está em espera.",
   "safetySettingsAgeCheckTryAgain": "Tentar novamente",
   "safetySettingsAgeCheckInProgress": "Verificando...",
   "safetySettingsAgeCheckFailed": "Não dá para verificar sua conta agora. Tente de novo daqui a pouco.",

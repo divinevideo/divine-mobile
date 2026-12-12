@@ -3473,8 +3473,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'آپ کے اکاؤنٹ کے لیے مقفل';
 
   @override
-  String get safetySettingsAgeCheckingAccount =>
-      'آپ کا اکاؤنٹ چیک ہو رہا ہے۔ تب تک یہ سیٹنگ روکی ہوئی ہے۔';
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'آپ کے اکاؤنٹ کی ابھی تصدیق نہیں ہوئی، اس لیے یہ سیٹنگ روکی ہوئی ہے۔';
 
   @override
   String get safetySettingsAgeCheckTryAgain => 'دوبارہ کوشش کریں';
