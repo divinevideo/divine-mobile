@@ -804,10 +804,11 @@ void main() {
             'kind': 34236,
             'd_tag': 'vine-3',
             'video_url': 'https://example.com/video-3.mp4',
-            'embedded_loops': '4,294,967,295',
-            'original_loops': '9,223,372,036,854,775,807',
+            'embedded_loops': '04,294,967,295',
+            'original_loops': '9,223,372,036,854,775,808',
             'tags': [
               ['loops', '4,294,967,295'],
+              ['loops', '9,223,372,036,854,775,807'],
               ['loops', '75,000,000'],
             ],
             'reactions': 0,

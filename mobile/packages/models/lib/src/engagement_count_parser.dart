@@ -38,7 +38,9 @@ int? tryParseArchivalLoopCount(dynamic value) {
   if (value is String) {
     final trimmed = value.trim();
     if (!_validArchivalLoopString.hasMatch(trimmed)) return null;
-    return tryParseEngagementCount(trimmed);
+    final parsed = int.tryParse(trimmed.replaceAll(',', ''));
+    if (parsed == null) return null;
+    return tryParseEngagementCount(parsed);
   }
   return tryParseEngagementCount(value);
 }

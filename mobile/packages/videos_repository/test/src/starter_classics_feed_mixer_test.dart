@@ -43,9 +43,13 @@ void main() {
         final rawTagMalformed = _video(522).copyWith(
           rawTags: const {'loops': '999,,000,000'},
         );
-        // Max-uint32 missing-count sentinel must not outrank real counts.
+        // Max-uint32 sentinel (including leading zero) and int64 overflow must
+        // not outrank real counts.
         final rawTagSentinel = _video(523).copyWith(
-          rawTags: const {'loops': '4,294,967,295'},
+          rawTags: const {'loops': '04,294,967,295'},
+        );
+        final rawTagOverflow = _video(527).copyWith(
+          rawTags: const {'loops': '9,223,372,036,854,775,808'},
         );
         // Sentinel originalLoops falls back to the valid rawTags count.
         final sentinelOriginalWithValidTag = _video(
@@ -61,6 +65,7 @@ void main() {
             zeroCount,
             rawTagMalformed,
             rawTagSentinel,
+            rawTagOverflow,
             withOriginalLoops,
             sentinelOriginalWithValidTag,
             rawTagFormatted,
@@ -75,7 +80,8 @@ void main() {
           _id(525), // 80M (originalLoops)
           _id(526), // 0 (preserves curated tie order ahead of rejected values)
           _id(522), // 0 (rejected malformed 999,,000,000)
-          _id(523), // 0 (rejected sentinel 4,294,967,295)
+          _id(523), // 0 (rejected leading-zero sentinel 04,294,967,295)
+          _id(527), // 0 (rejected int64 overflow 9,223,372,036,854,775,808)
           _id(1),
         ]);
       },
