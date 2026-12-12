@@ -840,10 +840,24 @@ class ProfileLikedVideosBloc
     );
   }
 
+  /// Largest batch [_fetchVideoPage] looks up at once: eight pages.
+  ///
+  /// The relay answers 500 liked IDs in one request in about a second, so
+  /// this keeps a sparse list to a few round trips while bounding the videos
+  /// a page that fills mid-batch fetches and then leaves unused.
+  static const int _maxLookupBatchSize = ProfileTabPagination.pageSize * 8;
+
   /// Fetches videos until a full [ProfileTabPagination.pageSize] page is
   /// filled or the IDs run out, skipping over IDs that don't resolve (sparse
   /// likes) and deduping against [excludeVideoIds]. Returns the consumed-ID
   /// offset so pagination advances past dead IDs.
+  ///
+  /// The first batch is one page. Each batch that leaves the page short
+  /// doubles the next, up to [_maxLookupBatchSize]: likes on comments and
+  /// notes resolve to no video, and an account can hold hundreds of them
+  /// before a page of video likes. One page at a time took 14 sequential
+  /// relay reads for 500 such likes, with the tab on its spinner throughout
+  /// (#12054).
   Future<_LikedVideosPage> _fetchVideoPage(
     List<String> likedEventIds, {
     required int startOffset,
@@ -853,15 +867,13 @@ class ProfileLikedVideosBloc
     final totalCount = likedEventIds.length;
     var offset = startOffset;
     var isFirstBatch = true;
+    var batchSize = ProfileTabPagination.pageSize;
     final pageVideos = <VideoEvent>[];
     final seenIds = {...excludeVideoIds};
 
     while (offset < totalCount &&
         pageVideos.length < ProfileTabPagination.pageSize) {
-      final batchIds = likedEventIds
-          .skip(offset)
-          .take(ProfileTabPagination.pageSize)
-          .toList();
+      final batchIds = likedEventIds.skip(offset).take(batchSize).toList();
       if (batchIds.isEmpty) break;
 
       final videos = await _fetchVideos(
@@ -891,6 +903,7 @@ class ProfileLikedVideosBloc
 
       offset += consumedIds;
       isFirstBatch = false;
+      batchSize = min(batchSize * 2, _maxLookupBatchSize);
     }
 
     return _LikedVideosPage(
