@@ -7,11 +7,14 @@ import json
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
 import release_train_fakes
+from release_train.allocator import reserve_build_number
+from release_train.ledger import key_path, provenance_path, reservation_path
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / 'mobile/scripts/start_ios_release.py'
@@ -552,27 +555,37 @@ class IOSReleaseTest(unittest.TestCase):
 
     def _recovery_ledger(self, *, version='1.0.39', number=979, build_id=BUILD_ID,
                          source=SHA, include_provenance=True, patchable=True):
-        files = {
-            f'allocations/keys/ios/manual--{build_id}/{number}.json': {
-                'schema': 1,
-                'platform': 'ios',
-                'version': version,
-                'build_number': number,
-                'codemagic_build_id': build_id,
-                'source_sha': source,
-                'origin': 'manual',
-                'reservation_key': f'manual/{build_id}',
-            }
-        }
+        ledger = release_train_fakes.MemoryLedgerStore()
+        reserve_build_number(
+            'ios', version, ledger=ledger, source_sha=source,
+            reservation_key=f'manual/{build_id}', codemagic_build_id=build_id,
+            store_latest=number - 1, shorebird_versions=frozenset(),
+            now=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        )
         if include_provenance:
-            files[f'releases/ios/{version}+{number}.json'] = {
+            ledger.files[provenance_path('ios', version, number)] = {
                 'schema_version': 1,
                 'platform': 'ios',
                 'release_version': f'{version}+{number}',
                 'build_source_commit': source,
                 'patchable': patchable,
             }
-        return release_train_fakes.MemoryLedgerStore(files)
+        return ledger
+
+    def test_ios_recovery_rejects_inconsistent_allocation_records(self):
+        reservation_key = f'manual/{BUILD_ID}'
+        cases = (
+            (key_path('ios', reservation_key, 979), {'build_number': 980}, 'key index'),
+            (key_path('ios', reservation_key, 979), {'reservation_key': 'manual/other'}, 'key index'),
+            (reservation_path('ios', 979), {'build_number': 980}, 'does not match'),
+            (reservation_path('ios', 979), {'reservation_key': 'manual/other'}, 'does not match'),
+        )
+        for path, fields, pattern in cases:
+            with self.subTest(path=path, fields=fields):
+                ledger = self._recovery_ledger()
+                ledger.files[path].update(fields)
+                with self.assertRaisesRegex(self.driver.ReleaseError, pattern):
+                    self.driver.resolve_allocated_ios_build(ledger, BUILD_ID, SHA)
 
     def _ios_publishing_yaml(self, *, submit=True, groups=None):
         group_lines = ''

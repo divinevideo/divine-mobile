@@ -151,31 +151,42 @@ def load_ios_publishing_config(gh, commit, workflow_id, cache):
 
 
 def resolve_allocated_ios_build(ledger, selected, source):
-    from release_train.ledger import LedgerError, provenance_path
+    from release_train.ledger import LedgerError, key_path, provenance_path, reservation_path
 
+    reservation_key = f'manual/{selected}'
     try:
         if hasattr(ledger, 'refresh'):
             ledger.refresh()
-        prefix = f'allocations/keys/ios/manual--{selected}/'
+        prefix = key_path('ios', reservation_key, 0).removesuffix('0.json')
         matches = sorted(path for path in ledger.paths() if path.startswith(prefix) and path.endswith('.json'))
         if len(matches) != 1:
             raise ReleaseError(
                 'Could not uniquely identify the allocated iOS build number for this Codemagic build; '
                 'inspect the recorded build URL and App Store Connect.'
             )
-        allocation = ledger.read_json(matches[0])
+        index = ledger.read_json(matches[0])
+        number = index.get('build_number')
+        if (
+            type(number) is not int
+            or number <= 0
+            or index.get('reservation_key') != reservation_key
+            or matches[0] != key_path('ios', reservation_key, number)
+        ):
+            raise ReleaseError('iOS build allocation key index does not match the finished Codemagic build.')
+        # The key index identifies the build number; identity lives in the reservation.
+        allocation = ledger.read_json(reservation_path('ios', number))
     except LedgerError:
         raise ReleaseError('Could not read iOS build allocation from provenance ledger.') from None
     version = allocation.get('version')
-    number = allocation.get('build_number')
     if (
         allocation.get('platform') != 'ios'
+        or allocation.get('reservation_key') != reservation_key
+        or type(allocation.get('build_number')) is not int
+        or allocation.get('build_number') != number
         or allocation.get('codemagic_build_id') != selected
         or allocation.get('source_sha') != source
         or not isinstance(version, str)
         or not version.strip()
-        or type(number) is not int
-        or number <= 0
     ):
         raise ReleaseError('Allocated iOS build record does not match the finished Codemagic build.')
     completed_path = provenance_path('ios', version, number)
