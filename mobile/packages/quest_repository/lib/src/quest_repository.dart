@@ -1,0 +1,191 @@
+import 'dart:async';
+
+import 'package:cache_sync/cache_sync.dart';
+import 'package:quest_api_client/quest_api_client.dart';
+import 'package:quest_repository/src/quest_app_action.dart';
+
+/// Resolves the device's IANA time zone, such as `Europe/London`.
+typedef QuestTimeZoneResolver = Future<String> Function();
+
+/// One account's 30 Days of Divine progress, reports and settings.
+///
+/// A repository belongs to the account [pubkey]: its cache key carries the
+/// pubkey and the client refuses a request another account signed, so a new
+/// account needs a new repository and never sees this account's progress.
+class QuestRepository {
+  /// Creates a repository for the account [pubkey].
+  QuestRepository({
+    required this.pubkey,
+    required QuestApiClient client,
+    required QuestTimeZoneResolver resolveTimeZone,
+    Duration progressTtl = defaultProgressTtl,
+    DateTime Function()? now,
+  }) : _client = client,
+       _resolveTimeZone = resolveTimeZone,
+       _progressTtl = progressTtl,
+       _now = now ?? DateTime.now;
+
+  /// How long read progress is trusted when deciding whether to report.
+  static const Duration defaultProgressTtl = Duration(minutes: 5);
+
+  /// The hex public key of the account this repository serves.
+  final String pubkey;
+
+  final QuestApiClient _client;
+  final QuestTimeZoneResolver _resolveTimeZone;
+  final Duration _progressTtl;
+  final DateTime Function() _now;
+  final StreamController<QuestProgress> _changes =
+      StreamController<QuestProgress>.broadcast();
+
+  QuestProgress? _latest;
+  DateTime? _liveAt;
+  Future<void> _reports = Future<void>.value();
+
+  /// The cache key of this account's progress.
+  String get progressCacheKey => '$pubkey:thirty_days_quest_progress';
+
+  /// The newest progress this repository has seen, or `null`.
+  QuestProgress? get currentProgress => _latest;
+
+  /// Every progress this repository reads, caches or receives from a report.
+  Stream<QuestProgress> get progressChanges => _changes.stream;
+
+  /// Emits the cached progress, if any, then the live progress.
+  ///
+  /// A failed request is forwarded as a stream error after any cached value:
+  /// a [QuestAuthorizationException], [QuestNetworkException],
+  /// [QuestApiError] or [QuestInvalidResponseException].
+  Stream<QuestProgress> watchProgress() {
+    return CacheSync.watchOne<QuestProgressDocument>(
+      key: progressCacheKey,
+      ttl: _progressTtl,
+      fetch: _fetch,
+      fromJson: QuestProgressDocument.parse,
+      toJson: (document) => document.json,
+    ).map((result) {
+      _publish(result.data.progress, live: result.isLive);
+      return result.data.progress;
+    });
+  }
+
+  /// Reads live progress and caches it.
+  ///
+  /// Throws the exceptions [watchProgress] forwards.
+  Future<QuestProgress> refreshProgress() async {
+    final document = await _fetch();
+    await _store(document);
+    return document.progress;
+  }
+
+  /// Reports the quest [action] completes, when the account has one to report.
+  ///
+  /// Reports the earliest open day whose quest [action] completes and which
+  /// the app confirms. Returns that day, or `null` when there is none: the
+  /// account is not active, the day is done, locked or confirmed by the
+  /// server, or the account has a substitute quest. The report carries only
+  /// the quest id and the day. Reports run one at a time, so racing actions
+  /// report a quest once.
+  ///
+  /// Throws the exceptions [watchProgress] forwards, for the progress read or
+  /// the report itself.
+  Future<QuestDay?> reportAppAction(QuestAppAction action) {
+    final report = _reports.then((_) => _report(action));
+    _reports = report.then<void>((_) {}, onError: (Object _) {});
+    return report;
+  }
+
+  /// Records that [inviterPubkeyHex] invited this account.
+  ///
+  /// Throws an [ArgumentError] unless [inviterPubkeyHex] is 64 lowercase hex
+  /// characters, and otherwise the client's [QuestAuthorizationException],
+  /// [QuestNetworkException] or [QuestApiError].
+  Future<void> recordReferral(String inviterPubkeyHex) =>
+      _client.recordReferral(
+        pubkey: pubkey,
+        referral: QuestReferral(inviterPubkeyHex: inviterPubkeyHex),
+      );
+
+  /// Saves whether this finisher wants the New Diviners spot.
+  ///
+  /// The cached progress is dropped, so the next read shows the choice.
+  /// Throws the client's [QuestAuthorizationException],
+  /// [QuestNetworkException] or [QuestApiError].
+  Future<void> setFeaturingOptIn({required bool optIn}) async {
+    await _client.setFeaturing(
+      pubkey: pubkey,
+      choice: QuestFeaturingChoice(optIn: optIn),
+    );
+    _liveAt = null;
+    await CacheSync.invalidate(progressCacheKey);
+  }
+
+  /// Closes [progressChanges].
+  Future<void> dispose() => _changes.close();
+
+  Future<QuestProgressDocument> _fetch() async => _client.fetchProgress(
+    pubkey: pubkey,
+    timeZone: await _resolveTimeZone(),
+  );
+
+  Future<QuestDay?> _report(QuestAppAction action) async {
+    final known = _latest;
+    if (known != null && !_mayBecomeReportable(known, action)) return null;
+    final progress = known != null && _isFresh
+        ? known
+        : await refreshProgress();
+    final day = _reportableDay(progress, action);
+    if (day == null) return null;
+    final document = await _client.reportQuest(
+      pubkey: pubkey,
+      report: QuestReport(questId: day.questId, day: day.day),
+    );
+    await _store(document);
+    return day;
+  }
+
+  bool get _isFresh {
+    final liveAt = _liveAt;
+    return liveAt != null && _now().difference(liveAt) < _progressTtl;
+  }
+
+  Future<void> _store(QuestProgressDocument document) async {
+    await CacheSync.write<QuestProgressDocument>(
+      key: progressCacheKey,
+      value: document,
+      toJson: (document) => document.json,
+      ttl: _progressTtl,
+    );
+    _publish(document.progress, live: true);
+  }
+
+  void _publish(QuestProgress progress, {required bool live}) {
+    _latest = progress;
+    if (live) _liveAt = _now();
+    if (!_changes.isClosed) _changes.add(progress);
+  }
+}
+
+/// Whether [progress], or a later version of it, can hold a day to report.
+///
+/// Only an active account reports, and a done day stays done, so a known
+/// progress without a matching unfinished day needs no request.
+bool _mayBecomeReportable(QuestProgress progress, QuestAppAction action) =>
+    progress.status == QuestStatus.active &&
+    progress.days.any(
+      (day) => _isAppQuestFor(day, action) && day.state != QuestDayState.done,
+    );
+
+QuestDay? _reportableDay(QuestProgress progress, QuestAppAction action) {
+  if (progress.status != QuestStatus.active) return null;
+  for (final day in progress.days) {
+    if (_isAppQuestFor(day, action) && day.state == QuestDayState.open) {
+      return day;
+    }
+  }
+  return null;
+}
+
+bool _isAppQuestFor(QuestDay day, QuestAppAction action) =>
+    day.confirmation == QuestConfirmation.app &&
+    action.questIds.contains(day.questId);

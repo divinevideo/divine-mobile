@@ -1,0 +1,20 @@
+name: quest_repository
+description: Repository for 30 Days of Divine progress, reports and settings
+version: 0.1.0+1
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+resolution: workspace
+
+dependencies:
+  cache_sync:
+    path: ../cache_sync
+  quest_api_client:
+    path: ../quest_api_client
+
+dev_dependencies:
+  mocktail: ^1.0.4
+  test: ^1.26.3
+  very_good_analysis: ^10.0.0

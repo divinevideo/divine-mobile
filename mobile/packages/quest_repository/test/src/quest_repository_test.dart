@@ -1,0 +1,626 @@
+import 'dart:async';
+
+import 'package:cache_sync/cache_sync.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:quest_repository/quest_repository.dart';
+import 'package:test/test.dart';
+
+import '../../../cache_sync/test/fake_cache_dao.dart';
+import '../helpers/progress_json.dart';
+
+class _MockQuestApiClient extends Mock implements QuestApiClient {}
+
+class _FakeQuestReport extends Fake implements QuestReport {}
+
+class _FakeQuestReferral extends Fake implements QuestReferral {}
+
+class _FakeQuestFeaturingChoice extends Fake implements QuestFeaturingChoice {}
+
+const _alice =
+    'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
+const _bob = 'f0e1d2c3b4a5968778695a4b3c2d1e0ff0e1d2c3b4a5968778695a4b3c2d1e0f';
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(_FakeQuestReport());
+    registerFallbackValue(_FakeQuestReferral());
+    registerFallbackValue(_FakeQuestFeaturingChoice());
+  });
+
+  group(QuestRepository, () {
+    late _MockQuestApiClient client;
+    late FakeCacheDao cacheDao;
+    late DateTime now;
+    late List<QuestRepository> repositories;
+
+    QuestRepository build({String pubkey = _alice}) {
+      final repository = QuestRepository(
+        pubkey: pubkey,
+        client: client,
+        resolveTimeZone: () async => 'Europe/London',
+        now: () => now,
+      );
+      repositories.add(repository);
+      return repository;
+    }
+
+    void stubFetch(QuestProgressDocument document, {String pubkey = _alice}) {
+      when(
+        () => client.fetchProgress(
+          pubkey: pubkey,
+          timeZone: any(named: 'timeZone'),
+        ),
+      ).thenAnswer((_) async => document);
+    }
+
+    void stubReport(QuestProgressDocument document) {
+      when(
+        () => client.reportQuest(
+          pubkey: any(named: 'pubkey'),
+          report: any(named: 'report'),
+        ),
+      ).thenAnswer((_) async => document);
+    }
+
+    QuestReport capturedReport() =>
+        verify(
+              () => client.reportQuest(
+                pubkey: _alice,
+                report: captureAny(named: 'report'),
+              ),
+            ).captured.single
+            as QuestReport;
+
+    setUp(() async {
+      client = _MockQuestApiClient();
+      cacheDao = FakeCacheDao();
+      await CacheSync.init(dao: cacheDao);
+      now = DateTime.utc(2026, 11, 25, 12);
+      repositories = [];
+    });
+
+    tearDown(() async {
+      for (final repository in repositories) {
+        await repository.dispose();
+      }
+    });
+
+    group('watchProgress', () {
+      test(
+        'fetches in the resolved time zone and caches per account',
+        () async {
+          stubFetch(progressDocument(today: 3));
+          final repository = build();
+
+          final emitted = await repository.watchProgress().toList();
+
+          expect(emitted.single.today, equals(3));
+          verify(
+            () =>
+                client.fetchProgress(pubkey: _alice, timeZone: 'Europe/London'),
+          ).called(1);
+          final cached = await cacheDao.readEntry(
+            '$_alice:thirty_days_quest_progress',
+          );
+          expect(cached, isNotNull);
+          expect(repository.currentProgress?.today, equals(3));
+        },
+      );
+
+      test('emits the cached progress before the live progress', () async {
+        stubFetch(progressDocument(today: 3));
+        await build().watchProgress().drain<void>();
+        stubFetch(progressDocument(today: 4));
+
+        final emitted = await build().watchProgress().toList();
+
+        expect(emitted.map((p) => p.today), equals([3, 4]));
+      });
+
+      test("never shows another account's cached progress", () async {
+        stubFetch(progressDocument(today: 3));
+        await build().watchProgress().drain<void>();
+        when(
+          () => client.fetchProgress(
+            pubkey: _bob,
+            timeZone: any(named: 'timeZone'),
+          ),
+        ).thenThrow(const QuestNetworkException('offline'));
+        final bobs = build(pubkey: _bob);
+        final emitted = <QuestProgress>[];
+
+        await expectLater(
+          bobs.watchProgress().forEach(emitted.add),
+          throwsA(isA<QuestNetworkException>()),
+        );
+        expect(emitted, isEmpty);
+        expect(bobs.currentProgress, isNull);
+      });
+
+      test('keeps an unknown quest id from the server', () async {
+        stubFetch(
+          progressDocument(
+            days: {
+              4: (
+                questId: 'future_quest',
+                confirmation: 'carrier_pigeon',
+                state: 'paused',
+              ),
+            },
+          ),
+        );
+        final repository = build();
+
+        final progress = await repository.watchProgress().last;
+
+        final day4 = progress.days[3];
+        expect(day4.questId, equals('future_quest'));
+        expect(day4.confirmation, equals(QuestConfirmation.unknown));
+        expect(day4.state, equals(QuestDayState.locked));
+      });
+
+      test('skips a corrupt cache entry and shows the live progress', () async {
+        await cacheDao.write(
+          key: '$_alice:thirty_days_quest_progress',
+          payload: '{"version": "nope"}',
+        );
+        stubFetch(progressDocument(today: 5));
+
+        final emitted = await build().watchProgress().toList();
+
+        expect(emitted.map((p) => p.today), equals([5]));
+      });
+
+      test('forwards a failed request after the cached progress', () async {
+        stubFetch(progressDocument(today: 3));
+        await build().watchProgress().drain<void>();
+        when(
+          () => client.fetchProgress(
+            pubkey: _alice,
+            timeZone: any(named: 'timeZone'),
+          ),
+        ).thenThrow(
+          const QuestApiError(statusCode: 500, code: QuestApiErrorCode.unknown),
+        );
+        final emitted = <QuestProgress>[];
+
+        await expectLater(
+          build().watchProgress().forEach(emitted.add),
+          throwsA(isA<QuestApiError>()),
+        );
+        expect(emitted.map((p) => p.today), equals([3]));
+      });
+
+      test('publishes each value to progressChanges', () async {
+        stubFetch(progressDocument(today: 6));
+        final repository = build();
+        final changes = <QuestProgress>[];
+        final subscription = repository.progressChanges.listen(changes.add);
+
+        await repository.watchProgress().drain<void>();
+        await pumpEventQueue();
+
+        expect(changes.map((p) => p.today), equals([6]));
+        await subscription.cancel();
+      });
+    });
+
+    group('refreshProgress', () {
+      test('fetches, caches and returns the progress', () async {
+        stubFetch(progressDocument(today: 7));
+        final repository = build();
+
+        final progress = await repository.refreshProgress();
+
+        expect(progress.today, equals(7));
+        expect(repository.currentProgress, equals(progress));
+        final emitted = await build().watchProgress().first;
+        expect(emitted.today, equals(7));
+      });
+    });
+
+    group('reportAppAction', () {
+      test(
+        'reports the open app-confirmed day with only its id and day',
+        () async {
+          stubFetch(progressDocument(today: 11));
+          stubReport(
+            progressDocument(today: 11, days: {11: withState('done')}),
+          );
+          final repository = build();
+          await repository.refreshProgress();
+
+          final reported = await repository.reportAppAction(
+            QuestAppAction.messageSent,
+          );
+
+          expect(reported?.day, equals(11));
+          final report = capturedReport();
+          expect(
+            report.toJson(),
+            equals({'questId': 'send_message', 'day': 11}),
+          );
+          expect(
+            repository.currentProgress?.days[10].state,
+            QuestDayState.done,
+          );
+        },
+      );
+
+      test('caches the progress the report returns', () async {
+        stubFetch(progressDocument(today: 11));
+        stubReport(progressDocument(today: 11, days: {11: withState('done')}));
+        final repository = build();
+        await repository.refreshProgress();
+
+        await repository.reportAppAction(QuestAppAction.messageSent);
+
+        when(
+          () => client.fetchProgress(
+            pubkey: _alice,
+            timeZone: any(named: 'timeZone'),
+          ),
+        ).thenThrow(const QuestNetworkException('offline'));
+        final emitted = <QuestProgress>[];
+        await expectLater(
+          build().watchProgress().forEach(emitted.add),
+          throwsA(isA<QuestNetworkException>()),
+        );
+        expect(emitted.single.days[10].state, equals(QuestDayState.done));
+      });
+
+      test('reads progress first when none is known yet', () async {
+        stubFetch(progressDocument(today: 16));
+        stubReport(progressDocument(today: 16, days: {16: withState('done')}));
+
+        final reported = await build().reportAppAction(
+          QuestAppAction.groupChatCreated,
+        );
+
+        expect(reported?.questId, equals('start_group_chat'));
+        verify(
+          () => client.fetchProgress(pubkey: _alice, timeZone: 'Europe/London'),
+        ).called(1);
+      });
+
+      test('reuses progress read within the freshness window', () async {
+        stubFetch(progressDocument(today: 26));
+        stubReport(progressDocument(today: 26, days: {26: withState('done')}));
+        final repository = build();
+        await repository.refreshProgress();
+        now = now.add(
+          QuestRepository.defaultProgressTtl - const Duration(seconds: 1),
+        );
+
+        await repository.reportAppAction(QuestAppAction.listShared);
+
+        verify(
+          () => client.fetchProgress(
+            pubkey: _alice,
+            timeZone: any(named: 'timeZone'),
+          ),
+        ).called(1);
+        expect(capturedReport().questId, equals('share_list'));
+      });
+
+      test('rereads stale progress before deciding', () async {
+        stubFetch(progressDocument(today: 10));
+        final repository = build();
+        await repository.refreshProgress();
+        now = now.add(QuestRepository.defaultProgressTtl);
+        stubFetch(progressDocument(today: 11));
+        stubReport(progressDocument(today: 11, days: {11: withState('done')}));
+
+        final reported = await repository.reportAppAction(
+          QuestAppAction.messageSent,
+        );
+
+        expect(reported?.day, equals(11));
+      });
+
+      test('reports nothing for a day that has not unlocked', () async {
+        stubFetch(progressDocument(today: 10));
+
+        final reported = await build().reportAppAction(
+          QuestAppAction.messageSent,
+        );
+
+        expect(reported, isNull);
+        verifyNever(
+          () => client.reportQuest(
+            pubkey: any(named: 'pubkey'),
+            report: any(named: 'report'),
+          ),
+        );
+      });
+
+      test('sends no request once the matching day is done', () async {
+        stubFetch(progressDocument(days: {11: withState('done')}));
+        final repository = build();
+        await repository.refreshProgress();
+        now = now.add(const Duration(days: 1));
+
+        final reported = await repository.reportAppAction(
+          QuestAppAction.messageSent,
+        );
+
+        expect(reported, isNull);
+        verify(
+          () => client.fetchProgress(
+            pubkey: _alice,
+            timeZone: any(named: 'timeZone'),
+          ),
+        ).called(1);
+        verifyNever(
+          () => client.reportQuest(
+            pubkey: any(named: 'pubkey'),
+            report: any(named: 'report'),
+          ),
+        );
+      });
+
+      for (final status in [
+        'completed',
+        'expired',
+        'holdout',
+        'not_eligible',
+      ]) {
+        test('sends no request for a $status account', () async {
+          stubFetch(
+            status == 'completed' || status == 'expired'
+                ? progressDocument(status: status)
+                : QuestProgressDocument.parse(
+                    '{"version":1,"status":"$status","days":[]}',
+                  ),
+          );
+          final repository = build();
+          await repository.refreshProgress();
+          now = now.add(const Duration(days: 1));
+
+          final reported = await repository.reportAppAction(
+            QuestAppAction.messageSent,
+          );
+
+          expect(reported, isNull);
+          verify(
+            () => client.fetchProgress(
+              pubkey: _alice,
+              timeZone: any(named: 'timeZone'),
+            ),
+          ).called(1);
+          verifyNever(
+            () => client.reportQuest(
+              pubkey: any(named: 'pubkey'),
+              report: any(named: 'report'),
+            ),
+          );
+        });
+      }
+
+      test('reports nothing for a day the server confirms itself', () async {
+        stubFetch(
+          progressDocument(
+            days: {11: (questId: null, confirmation: 'public', state: null)},
+          ),
+        );
+
+        final reported = await build().reportAppAction(
+          QuestAppAction.messageSent,
+        );
+
+        expect(reported, isNull);
+      });
+
+      test(
+        'reports nothing when a protected account has a substitute',
+        () async {
+          stubFetch(
+            progressDocument(
+              days: {
+                11: (
+                  questId: 'follow_more_creators',
+                  confirmation: 'public',
+                  state: null,
+                ),
+              },
+            ),
+          );
+
+          final reported = await build().reportAppAction(
+            QuestAppAction.messageSent,
+          );
+
+          expect(reported, isNull);
+        },
+      );
+
+      test(
+        'reports the earliest open invite quest for an invite share',
+        () async {
+          stubFetch(progressDocument(days: {7: withState('done')}));
+          stubReport(
+            progressDocument(
+              days: {7: withState('done'), 15: withState('done')},
+            ),
+          );
+
+          final reported = await build().reportAppAction(
+            QuestAppAction.inviteLinkShared,
+          );
+
+          expect(reported?.day, equals(15));
+          expect(capturedReport().questId, equals('share_invite_link'));
+        },
+      );
+
+      test('maps each action to its quest', () async {
+        final expected = {
+          QuestAppAction.messageSent: (11, 'send_message'),
+          QuestAppAction.inviteLinkShared: (7, 'invite_friend'),
+          QuestAppAction.groupChatCreated: (16, 'start_group_chat'),
+          QuestAppAction.videoSharedOutside: (20, 'share_outside'),
+          QuestAppAction.videoSharedToGroup: (21, 'share_to_group'),
+          QuestAppAction.listShared: (26, 'share_list'),
+        };
+        for (final MapEntry(key: action, value: (day, questId))
+            in expected.entries) {
+          stubFetch(progressDocument());
+          stubReport(progressDocument(days: {day: withState('done')}));
+
+          final reported = await build().reportAppAction(action);
+
+          expect(reported?.day, equals(day), reason: action.name);
+          expect(capturedReport().questId, equals(questId));
+        }
+      });
+
+      test('reports a quest once when two actions race', () async {
+        stubFetch(progressDocument(today: 11));
+        final reply = Completer<QuestProgressDocument>();
+        when(
+          () => client.reportQuest(
+            pubkey: any(named: 'pubkey'),
+            report: any(named: 'report'),
+          ),
+        ).thenAnswer((_) => reply.future);
+        final repository = build();
+
+        final first = repository.reportAppAction(QuestAppAction.messageSent);
+        final second = repository.reportAppAction(QuestAppAction.messageSent);
+        await pumpEventQueue();
+        reply.complete(
+          progressDocument(today: 11, days: {11: withState('done')}),
+        );
+
+        expect(await first, isNotNull);
+        expect(await second, isNull);
+        verify(
+          () => client.reportQuest(
+            pubkey: any(named: 'pubkey'),
+            report: any(named: 'report'),
+          ),
+        ).called(1);
+      });
+
+      test('rethrows a rejected report and keeps serving later ones', () async {
+        stubFetch(progressDocument(today: 11));
+        when(
+          () => client.reportQuest(
+            pubkey: any(named: 'pubkey'),
+            report: any(named: 'report'),
+          ),
+        ).thenThrow(
+          const QuestApiError(
+            statusCode: 410,
+            code: QuestApiErrorCode.deadlinePassed,
+          ),
+        );
+        final repository = build();
+
+        await expectLater(
+          repository.reportAppAction(QuestAppAction.messageSent),
+          throwsA(isA<QuestApiError>()),
+        );
+        stubReport(progressDocument(today: 11, days: {26: withState('done')}));
+        stubFetch(progressDocument(today: 26));
+        now = now.add(QuestRepository.defaultProgressTtl);
+
+        final reported = await repository.reportAppAction(
+          QuestAppAction.listShared,
+        );
+        expect(reported?.day, equals(26));
+      });
+    });
+
+    group('recordReferral', () {
+      test('records the inviter for this account', () async {
+        when(
+          () => client.recordReferral(
+            pubkey: any(named: 'pubkey'),
+            referral: any(named: 'referral'),
+          ),
+        ).thenAnswer((_) async {});
+
+        await build().recordReferral(_bob);
+
+        final referral =
+            verify(
+                  () => client.recordReferral(
+                    pubkey: _alice,
+                    referral: captureAny(named: 'referral'),
+                  ),
+                ).captured.single
+                as QuestReferral;
+        expect(referral.inviterPubkeyHex, equals(_bob));
+      });
+    });
+
+    group('setFeaturingOptIn', () {
+      test('saves the choice and drops the cached progress', () async {
+        stubFetch(progressDocument(today: 11));
+        when(
+          () => client.setFeaturing(
+            pubkey: any(named: 'pubkey'),
+            choice: any(named: 'choice'),
+          ),
+        ).thenAnswer((_) async {});
+        final repository = build();
+        await repository.refreshProgress();
+
+        await repository.setFeaturingOptIn(optIn: true);
+
+        final choice =
+            verify(
+                  () => client.setFeaturing(
+                    pubkey: _alice,
+                    choice: captureAny(named: 'choice'),
+                  ),
+                ).captured.single
+                as QuestFeaturingChoice;
+        expect(choice.optIn, isTrue);
+        expect(
+          await cacheDao.readEntry('$_alice:thirty_days_quest_progress'),
+          isNull,
+        );
+      });
+
+      test('makes the next report reread progress', () async {
+        stubFetch(progressDocument(today: 11));
+        stubReport(progressDocument(today: 11, days: {11: withState('done')}));
+        when(
+          () => client.setFeaturing(
+            pubkey: any(named: 'pubkey'),
+            choice: any(named: 'choice'),
+          ),
+        ).thenAnswer((_) async {});
+        final repository = build();
+        await repository.refreshProgress();
+
+        await repository.setFeaturingOptIn(optIn: false);
+        await repository.reportAppAction(QuestAppAction.messageSent);
+
+        verify(
+          () => client.fetchProgress(
+            pubkey: _alice,
+            timeZone: any(named: 'timeZone'),
+          ),
+        ).called(2);
+      });
+    });
+
+    group('dispose', () {
+      test('closes progressChanges', () async {
+        final repository = QuestRepository(
+          pubkey: _alice,
+          client: client,
+          resolveTimeZone: () async => 'UTC',
+        );
+        final done = repository.progressChanges.toList();
+
+        await repository.dispose();
+
+        expect(await done, isEmpty);
+      });
+    });
+  });
+}
