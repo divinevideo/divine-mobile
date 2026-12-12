@@ -129,8 +129,8 @@ class MediaAuthInterceptor {
   /// timed out, [ViewerAuthBlockedByPreference] when a verified viewer's
   /// Content Filters keep adult content hidden,
   /// [ViewerAuthAccountStatusUnknown] when the account's status is still
-  /// unknown after asking, or [ViewerAuthUnavailable] when the viewer declined
-  /// / no headers could be created.
+  /// unknown after asking, or [ViewerAuthUnavailable] when the viewer is a
+  /// protected minor, declined, or no headers could be created.
   Future<ViewerAuthResult> handleUnauthorizedMedia({
     required BuildContext context,
     String? sha256Hash,
@@ -157,6 +157,15 @@ class MediaAuthInterceptor {
           );
           return const ViewerAuthAccountStatusUnknown();
         }
+      }
+
+      if (_ageVerificationService.isProtectedMinor) {
+        Log.info(
+          'Protected minor account; not asking for age verification',
+          name: 'MediaAuthInterceptor',
+          category: LogCategory.system,
+        );
+        return const ViewerAuthUnavailable();
       }
 
       final playbackPreference = _contentFilterService.adultPlaybackPreference;
