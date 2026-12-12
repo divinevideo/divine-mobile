@@ -1,6 +1,15 @@
 // ABOUTME: Bounds sender-controlled direct-message text before UI processing.
 // ABOUTME: Keeps conversation bubbles and inbox previews within fixed work budgets.
 
+/// Every hard break Flutter's text layout honours, in runs.
+///
+/// Text that has to stay on one line, such as a group name, replaces each run
+/// with a space.
+final dmLineBreakRuns = RegExp(
+  r'(?:\r\n|[\n\r\u{B}\u{C}\u{85}\u{2028}\u{2029}])+',
+  unicode: true,
+);
+
 /// Code units shown when a long direct message is first rendered.
 const int dmInitialDisplayCodeUnits = 4096;
 

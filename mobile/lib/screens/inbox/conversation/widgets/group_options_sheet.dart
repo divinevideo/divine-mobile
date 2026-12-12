@@ -31,18 +31,25 @@ enum GroupOptionsResult {
 /// to act on, so they live on each member's row in the member list.
 class GroupOptionsSheet extends StatefulWidget {
   @visibleForTesting
-  const GroupOptionsSheet({super.key});
+  const GroupOptionsSheet({required this.canRename, super.key});
 
   /// Shows the sheet; returns `null` when it is dismissed.
-  static Future<GroupOptionsResult?> show(BuildContext context) =>
-      VineBottomSheet.show<GroupOptionsResult>(
-        context: context,
-        expanded: false,
-        scrollable: false,
-        isScrollControlled: true,
-        body: const GroupOptionsSheet(),
-        children: const [],
-      );
+  static Future<GroupOptionsResult?> show(
+    BuildContext context, {
+    required bool canRename,
+  }) => VineBottomSheet.show<GroupOptionsResult>(
+    context: context,
+    expanded: false,
+    scrollable: false,
+    isScrollControlled: true,
+    body: GroupOptionsSheet(canRename: canRename),
+    children: const [],
+  );
+
+  /// Whether Rename group is offered. A rename is a message to every member,
+  /// so a group the viewer cannot write to, such as one with every member
+  /// blocked, offers none.
+  final bool canRename;
 
   @override
   State<GroupOptionsSheet> createState() => _GroupOptionsSheetState();
@@ -68,11 +75,12 @@ class _GroupOptionsSheetState extends State<GroupOptionsSheet> {
             label: context.l10n.inboxGroupMembers,
             result: GroupOptionsResult.members,
           ),
-          ConversationActionTile<GroupOptionsResult>(
-            icon: DivineIconName.pencilSimple,
-            label: context.l10n.inboxRenameGroup,
-            result: GroupOptionsResult.rename,
-          ),
+          if (widget.canRename)
+            ConversationActionTile<GroupOptionsResult>(
+              icon: DivineIconName.pencilSimple,
+              label: context.l10n.inboxRenameGroup,
+              result: GroupOptionsResult.rename,
+            ),
           // Does not close the sheet: the confirmation replaces the menu in
           // place, as Block does on a profile's sheet.
           ConversationActionTile<GroupOptionsResult>(

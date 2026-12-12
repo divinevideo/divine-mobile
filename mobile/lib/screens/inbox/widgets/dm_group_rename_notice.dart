@@ -6,27 +6,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_name_builder.dart';
 import 'package:openvine/utils/string_utils.dart';
+import 'package:text_sanitizer/text_sanitizer.dart';
 
 /// The sentence that says the group was renamed to [name].
 ///
 /// Names the viewer as "You" when [isMine], else [senderName]; without a
-/// sender name yet it says only that the group was renamed.
+/// sender name, or with one that is empty once cleaned, it says only that the
+/// group was renamed. [name] and [senderName] are shown as bounded plain text
+/// on one line: any member's client sets the name, and a display name is
+/// whatever its owner chose.
 String dmGroupRenameText(
   AppLocalizations l10n, {
   required String name,
   required bool isMine,
   String? senderName,
 }) {
-  // A name comes straight from another client, so it can carry unpaired
-  // surrogates that crash the paragraph builder during layout.
-  final safeName = StringUtils.sanitizeUtf16(name);
+  final safeName = _plainOneLine(name);
   if (isMine) return l10n.inboxGroupRenamedByYou(safeName);
-  if (senderName == null || senderName.isEmpty) {
-    return l10n.inboxGroupRenamed(safeName);
-  }
-  return l10n.inboxGroupRenamedBy(senderName, safeName);
+  final safeSender = _plainOneLine(senderName ?? '').trim();
+  if (safeSender.isEmpty) return l10n.inboxGroupRenamed(safeName);
+  return l10n.inboxGroupRenamedBy(safeSender, safeName);
+}
+
+/// Explicit bidi controls. One left open in a name reorders the sentence's
+/// own words after it.
+final _bidiControls = RegExp(
+  r'[\u{61C}\u{200E}\u{200F}\u{202A}-\u{202E}\u{2066}-\u{2069}]',
+  unicode: true,
+);
+
+/// [text] as one line that cannot pass for, or rearrange, the text around it.
+String _plainOneLine(String text) {
+  final bounded = sliceDmDisplayText(text, dmPreviewDisplayCodeUnits).text;
+  // Unpaired surrogates crash the paragraph builder during layout.
+  final wellFormed = StringUtils.sanitizeUtf16(bounded);
+  // Controls go before the combining-mark cap: each one would let two more
+  // marks through.
+  final oneLine = wellFormed
+      .replaceAll(_bidiControls, '')
+      .replaceAll(dmLineBreakRuns, ' ');
+  return sanitizeForDisplay(oneLine);
 }
 
 /// A centered line in a group thread where a member renamed the group.
@@ -113,6 +135,8 @@ class DmGroupRenameNotice extends ConsumerWidget {
     if (onTap == null) return content;
     return Semantics(
       button: true,
+      // The tap opens the resend-or-delete sheet a failed bubble opens.
+      onTapHint: context.l10n.dmMessageBubbleFailedTapHint,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

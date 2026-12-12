@@ -11,13 +11,14 @@ import 'package:models/models.dart';
 
 part 'conversations_dao.g.dart';
 
-/// Citation tags and the local conversation snapshot they describe.
-typedef ConversationPreviewTags = ({
+/// The subject and citation tags of a local conversation preview.
+typedef ConversationPreviewMetadata = ({
   String? messageId,
   String content,
   int timestamp,
   String sender,
-  String tags,
+  String? citationTagsJson,
+  String? subject,
 });
 
 @DriftAccessor(tables: [Conversations])
@@ -414,6 +415,18 @@ END
           (t) => t.id.equals(id) & _visibleToOwner(t, ownerPubkey),
         ))
         .getSingleOrNull();
+  }
+
+  /// Refreshes the stored group name without changing the inbox preview.
+  Future<void> updateSubject({
+    required String id,
+    required String ownerPubkey,
+    required String subject,
+  }) async {
+    await (update(conversations)..where(
+          (t) => t.id.equals(id) & t.ownerPubkey.equals(ownerPubkey),
+        ))
+        .write(ConversationsCompanion(subject: Value(subject)));
   }
 
   /// Watch a single conversation by ID.
@@ -892,6 +905,7 @@ $table.conversation_id = ?1
       '''
 SELECT newest.content AS content,
        newest.tags_json AS tags_json,
+       newest.subject AS subject,
        newest.created_at AS created_at,
        newest.sender_pubkey AS sender_pubkey,
        EXISTS (
@@ -907,6 +921,7 @@ SELECT newest.content AS content,
 FROM (SELECT 1) AS anchor
 LEFT JOIN (
   SELECT ${_previewContent('dm')} AS content,
+         dm.subject,
          CASE WHEN dm.reply_to_id IS NULL AND dm.message_kind = 14 THEN dm.tags_json END AS tags_json,
          dm.created_at AS created_at,
          dm.sender_pubkey AS sender_pubkey
@@ -927,20 +942,22 @@ LEFT JOIN (
     return (
       content: row.readNullable<String>('content'),
       tagsJson: row.readNullable<String>('tags_json'),
+      subject: row.readNullable<String>('subject'),
       createdAt: row.readNullable<int>('created_at'),
       senderPubkey: row.readNullable<String>('sender_pubkey'),
       hasUnread: row.read<bool>('has_unread'),
     );
   }
 
-  /// Reads the citation tags for the exact row behind each local inbox
-  /// snapshot. Old snapshots may outlive message history after sign-out.
-  /// Only a matching, visible non-reply text message can supply tags.
-  Future<Map<String, ConversationPreviewTags>> latestPreviewTags(
+  /// Reads metadata from the visible message behind each inbox snapshot.
+  /// Old snapshots may outlive message history after sign-out. Only non-reply
+  /// text messages supply citation tags. Any matched message can supply its
+  /// own subject.
+  Future<Map<String, ConversationPreviewMetadata>> latestPreviewMetadata(
     Iterable<String> ids, {
     required String ownerPubkey,
   }) async {
-    final results = <String, ConversationPreviewTags>{};
+    final results = <String, ConversationPreviewMetadata>{};
     final keys = ids.toList();
     const shown = DirectMessagesDao.retractionsShownToSender;
     final visible =
@@ -957,7 +974,8 @@ AND (m.is_deleted = 0 OR (m.sender_pubkey = ?1 AND
         '''
 SELECT c.id, c.last_message_id, c.last_message_content AS content,
        c.last_message_timestamp AS created_at,
-       c.last_message_sender_pubkey AS sender_pubkey, dm.tags_json
+       c.last_message_sender_pubkey AS sender_pubkey, dm.subject,
+       CASE WHEN dm.reply_to_id IS NULL AND dm.message_kind = 14 THEN dm.tags_json END AS citation_tags
 FROM conversations c JOIN direct_messages dm ON dm.rowid = CASE
   WHEN c.last_message_id IS NOT NULL THEN (
     SELECT m.rowid FROM direct_messages m WHERE m.id = c.last_message_id
@@ -979,7 +997,7 @@ WHERE c.id IN (${List.filled(batch.length, '?').join(', ')})
   AND (c.owner_pubkey = ?1 OR (COALESCE(c.owner_pubkey, '') = ''
     AND NOT EXISTS (SELECT 1 FROM conversations owned
                     WHERE owned.id = c.id AND owned.owner_pubkey = ?1)))
-  AND dm.tags_json IS NOT NULL AND dm.reply_to_id IS NULL AND dm.message_kind = 14
+  AND (dm.subject IS NOT NULL OR (dm.tags_json IS NOT NULL AND dm.reply_to_id IS NULL AND dm.message_kind = 14))
   AND dm.content = c.last_message_content
   AND dm.sender_pubkey = c.last_message_sender_pubkey
 ''',
@@ -994,7 +1012,8 @@ WHERE c.id IN (${List.filled(batch.length, '?').join(', ')})
           content: row.read<String>('content'),
           timestamp: row.read<int>('created_at'),
           sender: row.read<String>('sender_pubkey'),
-          tags: row.read<String>('tags_json'),
+          citationTagsJson: row.readNullable<String>('citation_tags'),
+          subject: row.readNullable<String>('subject'),
         );
       }
     }
@@ -1269,6 +1288,7 @@ LIMIT 1
 /// is stored.
 typedef ConversationVisibleActivity = ({
   String? tagsJson,
+  String? subject,
   String? content,
   int? createdAt,
   String? senderPubkey,

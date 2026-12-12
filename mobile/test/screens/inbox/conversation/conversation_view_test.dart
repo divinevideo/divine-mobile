@@ -672,6 +672,13 @@ void main() {
       const secondPeer =
           'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
       const groupPeers = [otherPubkey, secondPeer];
+      final maya = UserProfile(
+        pubkey: otherPubkey,
+        displayName: 'Maya',
+        rawData: const {},
+        createdAt: now,
+        eventId: 'c' * 64,
+      );
 
       setUp(stubNobodyHiddenFromDms);
 
@@ -770,6 +777,79 @@ void main() {
         expect(find.byType(MessageBubble), findsNWidgets(2));
       });
 
+      testWidgets('names the member who renamed it, not the viewer', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            otherProfile: maya,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: otherPubkey,
+                  createdAt: 1700000060,
+                  subject: 'Pier crew',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedBy('Maya', 'Pier crew')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsNothing,
+        );
+        expect(find.byType(MessageBubble), findsNothing);
+      });
+
+      testWidgets("marks a member's message with text that changes the name, "
+          'above its bubble', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            otherProfile: maya,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                message(
+                  id: 'a',
+                  sender: otherPubkey,
+                  createdAt: 1700000060,
+                  content: 'new name, same crew',
+                  subject: 'Pier crew',
+                ),
+                message(
+                  id: 'b',
+                  sender: otherPubkey,
+                  createdAt: 1700000000,
+                  content: 'hello',
+                  subject: 'Old name',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedBy('Maya', 'Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text('new name, same crew'), findsOneWidget);
+      });
+
+      // With no text the message is a rename anywhere else, so only the
+      // one-to-one keeps the line away.
       testWidgets('is not drawn in a 1:1 thread', (tester) async {
         await tester.pumpWidget(
           buildSubject(
@@ -780,7 +860,6 @@ void main() {
                   id: 'a',
                   sender: otherPubkey,
                   createdAt: 1700000000,
-                  content: 'hi',
                   subject: 'Topic',
                 ),
               ],
@@ -790,6 +869,7 @@ void main() {
         await tester.pump();
 
         expect(find.byType(DmGroupRenameNotice), findsNothing);
+        expect(find.byType(MessageBubble), findsOneWidget);
       });
 
       testWidgets(
@@ -841,6 +921,157 @@ void main() {
           expect(find.text(l10n.dmMessageActionCancelSend), findsOneWidget);
         },
       );
+
+      // The tap opens the same resend-or-delete sheet as a failed bubble, so
+      // it is named the same way.
+      testWidgets('tells a screen reader what tapping a failed own rename '
+          'does', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: groupPeers,
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                pendingOutgoing: [
+                  OutgoingDm(
+                    id: 'q-failed-rename',
+                    conversationId: _conversationId,
+                    recipientPubkey: otherPubkey,
+                    content: '',
+                    createdAt: 1700000060,
+                    rumorEventJson:
+                        '{"id":"${'f' * 64}",'
+                        '"tags":[["subject","Pier crew"]]}',
+                    recipientWrapStatus: OutgoingWrapStatus.failed,
+                    selfWrapStatus: OutgoingWrapStatus.failed,
+                    queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                      1700000060 * 1000,
+                    ),
+                    ownerPubkey: currentPubkey,
+                    sendBatchId: 'batch-rename-fail',
+                  ),
+                ],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(
+            tester.getSemantics(find.byType(DmGroupRenameNotice)),
+            isSemantics(
+              isButton: true,
+              onTapHint: l10n.dmMessageBubbleFailedTapHint,
+            ),
+          );
+        } finally {
+          semantics.dispose();
+        }
+      });
+
+      // A refusal is final: the line says why and offers nothing to retry.
+      testWidgets('marks a refused own rename and opens nothing on tap', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            subject: 'Old name',
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              pendingOutgoing: [
+                OutgoingDm(
+                  id: 'q-blocked-rename',
+                  conversationId: _conversationId,
+                  recipientPubkey: otherPubkey,
+                  content: '',
+                  createdAt: 1700000060,
+                  rumorEventJson:
+                      '{"id":"${'f' * 64}","tags":[["subject","Pier crew"]]}',
+                  recipientWrapStatus: OutgoingWrapStatus.blocked,
+                  selfWrapStatus: OutgoingWrapStatus.blocked,
+                  queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                    1700000060 * 1000,
+                  ),
+                  ownerPubkey: currentPubkey,
+                  sendBatchId: 'batch-rename-blocked',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.dmSendBlockedRetiredMessage), findsOneWidget);
+
+        await tester.tap(find.byType(DmGroupRenameNotice));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.dmSendFailedMessage), findsNothing);
+        expect(find.text(l10n.dmMessageActionRetrySend), findsNothing);
+      });
+
+      // A group whose every member is blocked is read-only, and a resend
+      // would reach the members the viewer blocked (#10150).
+      testWidgets('offers no retry for a failed own rename when every member '
+          'is blocked', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        when(() => mockBlocklist.isBlocked(otherPubkey)).thenReturn(true);
+        when(() => mockBlocklist.isBlocked(secondPeer)).thenReturn(true);
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: groupPeers,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              pendingOutgoing: [
+                OutgoingDm(
+                  id: 'q-failed-rename',
+                  conversationId: _conversationId,
+                  recipientPubkey: otherPubkey,
+                  content: '',
+                  createdAt: 1700000060,
+                  rumorEventJson:
+                      '{"id":"${'f' * 64}","tags":[["subject","Pier crew"]]}',
+                  recipientWrapStatus: OutgoingWrapStatus.failed,
+                  selfWrapStatus: OutgoingWrapStatus.failed,
+                  queuedAt: DateTime.fromMillisecondsSinceEpoch(
+                    1700000060 * 1000,
+                  ),
+                  ownerPubkey: currentPubkey,
+                  sendBatchId: 'batch-rename-fail',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.inboxGroupRenamedByYou('Pier crew')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.dmStatusFailed), findsOneWidget);
+
+        await tester.tap(find.byType(DmGroupRenameNotice));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.dmMessageActionRetrySend),
+          findsNothing,
+          reason: 'a retry would send the rename to the blocked members',
+        );
+        verifyNever(
+          () => mockBloc.add(
+            any(that: isA<ConversationFullSendRecoveryRequested>()),
+          ),
+        );
+      });
 
       testWidgets('marks a rename that did not reach every member', (
         tester,
@@ -2802,6 +3033,37 @@ void main() {
             find.text(l10n.dmStartChatWithoutBlockedAction(2)),
             findsNothing,
           );
+        });
+
+        // A rename is a message to every member, so it would undo the block
+        // just as a reply would.
+        testWidgets('offers no Rename group when every member is blocked', (
+          tester,
+        ) async {
+          when(() => mockBlocklist.isBlocked(otherPubkey)).thenReturn(true);
+          when(() => mockBlocklist.isBlocked(bob)).thenReturn(true);
+          when(() => mockBlocklist.shouldFilterFromDms(any())).thenReturn(true);
+
+          await tester.pumpWidget(
+            buildSubject(
+              counterparties: const [otherPubkey, bob],
+              state: const ConversationState(
+                status: ConversationStatus.loaded,
+              ),
+              extraOverrides: memberOverrides(bob, name: 'Bob'),
+            ),
+          );
+          await tester.pump();
+          expect(find.byType(MessageInputBar), findsNothing);
+
+          await tester.tap(
+            find.bySemanticsLabel(l10n.inboxConversationOptionsLabel),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(GroupOptionsSheet), findsOneWidget);
+          expect(find.text(l10n.inboxGroupMembers), findsOneWidget);
+          expect(find.text(l10n.inboxRenameGroup), findsNothing);
         });
 
         // A group with every member blocked reads like a blocked one-to-one:

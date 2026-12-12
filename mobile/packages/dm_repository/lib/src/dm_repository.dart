@@ -549,14 +549,16 @@ typedef DmInboxLookup = ({List<String>? relays, DmInboxResolution state});
 /// What a group's inbox row shows once the senders a viewer hides are set
 /// aside (#10150), as [DmRepository.visibleActivityExcluding] reads it.
 ///
-/// The three `lastMessage` fields describe the newest message someone outside
-/// the excluded set wrote, the viewer included, and are all null when no such
-/// message is stored. `hasUnread` is whether someone outside that set other
-/// than the viewer wrote after both the conversation's read cursor and the
-/// viewer's own newest message.
+/// The `lastMessage` fields describe the newest message someone outside the
+/// excluded set wrote, the viewer included. Its content, timestamp and sender
+/// are null when no such message is stored, and `lastMessageSubject` is the
+/// group name it gave, null when it gave none. `hasUnread` is whether someone
+/// outside that set other than the viewer wrote after both the conversation's
+/// read cursor and the viewer's own newest message.
 typedef DmVisibleActivity = ({
   bool lastMessageIsVideoShare,
   String? lastMessageContent,
+  String? lastMessageSubject,
   int? lastMessageTimestamp,
   String? lastMessageSenderPubkey,
   bool hasUnread,
@@ -11389,7 +11391,10 @@ class DmRepository {
   /// name. It goes through [sendGroupMessage], with the same queue, retry and
   /// results: [recipientPubkeys] are the other members.
   ///
-  /// Throws [ArgumentError] if [subject] is blank once trimmed, or longer than
+  /// Throws [StateError] if the repository has not been initialized.
+  /// Throws [ArgumentError] if [recipientPubkeys] holds fewer than two
+  /// members, repeats a member or includes the sender, if [subject] is blank
+  /// once trimmed or longer than
   /// [maxDmGroupSubjectLength], and for every input [sendGroupMessage] refuses.
   @useResult
   Future<List<NIP17SendResult>> renameGroup({
@@ -11397,6 +11402,17 @@ class DmRepository {
     required String subject,
     bool backgroundDelivery = false,
   }) {
+    final recipients = {
+      for (final pubkey in recipientPubkeys) pubkey.toLowerCase(),
+    };
+    if (recipients.length < 2 ||
+        recipients.length != recipientPubkeys.length ||
+        recipients.any(_isSelf)) {
+      throw ArgumentError(
+        'must hold at least two distinct members other than the sender',
+        'recipientPubkeys',
+      );
+    }
     final name = subject.trim();
     if (name.isEmpty) {
       throw ArgumentError.value(subject, 'subject', 'must not be blank');
@@ -11409,7 +11425,7 @@ class DmRepository {
       );
     }
     return sendGroupMessage(
-      recipientPubkeys: recipientPubkeys,
+      recipientPubkeys: recipients.toList(),
       content: '',
       additionalTags: [
         ['subject', name],
@@ -11666,15 +11682,17 @@ class DmRepository {
             ),
           );
         } on Object catch (e, stackTrace) {
+          // A database error can embed the bound values, including the rumor.
+          // Keep the error type and stack for diagnostics without those values.
+          final message =
+              'could not queue send for recipient: ${e.runtimeType}';
           _errorReporter?.call(
-            e,
+            StateError(message),
             stackTrace,
             site: DmRepositoryReportableSites.sendGroupMessageEnqueueSibling,
           );
 
-          final failure = NIP17SendResult.failure(
-            'could not queue send for recipient: $e',
-          );
+          final failure = NIP17SendResult.failure(message);
           final unwindResults = List<NIP17SendResult>.filled(
             recipientPubkeys.length,
             failure,
@@ -12367,26 +12385,63 @@ class DmRepository {
   /// [rumorId] is settled as sent or blocked, unless the preview shows a
   /// newer message.
   ///
-  /// A retraction can only move a preview that showed its message. After an
-  /// account switch the newer message may not be downloaded again yet, and a
-  /// refresh that finds no newer row would clear the conversation's kept stamp
-  /// (#9772, #10276).
+  /// After an account switch the newer preview message may not be downloaded
+  /// again yet (#9772, #10276). Keep that preview while refreshing the name
+  /// if the retraction removed a message that carried a subject.
   Future<void> _refreshPreviewAfterRetractionSettles({
     required String rumorId,
     required String conversationId,
   }) async {
+    final owner = _ownerPubkey;
     final conversation = await _conversationsDao.getConversation(
       conversationId,
-      ownerPubkey: _ownerPubkey,
+      ownerPubkey: owner,
     );
     final retracted = await _directMessagesDao.getMessageById(
       rumorId,
-      ownerPubkey: _ownerPubkey,
+      ownerPubkey: owner,
     );
     final previewTimestamp = conversation?.lastMessageTimestamp;
-    if (retracted != null &&
+    if (conversation != null &&
+        retracted != null &&
         previewTimestamp != null &&
         previewTimestamp > retracted.createdAt) {
+      final removedSubject = normalizedDmSubject(retracted.subject);
+      if (!conversation.isGroup ||
+          !retracted.isDeleted ||
+          removedSubject == null) {
+        return;
+      }
+      final conversationOwner = conversation.ownerPubkey;
+      await _conversationsDao.runInTransaction(() async {
+        final current = await _conversationsDao.getConversation(
+          conversationId,
+          ownerPubkey: conversationOwner,
+        );
+        if (normalizedDmSubject(current?.subject) != removedSubject) return;
+        // A newer rename with identical text may still be absent after
+        // switching accounts. Keep the saved title until the preview's own
+        // message has been restored.
+        final previewId = current?.lastMessageId;
+        if (previewId != null &&
+            await _directMessagesDao.getMessageById(
+                  previewId,
+                  ownerPubkey: conversationOwner,
+                ) ==
+                null) {
+          return;
+        }
+        final subject = await _directMessagesDao.newestSubject(
+          conversationId: conversationId,
+          ownerPubkey: conversationOwner,
+        );
+        if (subject == null) return;
+        await _conversationsDao.updateSubject(
+          id: conversationId,
+          ownerPubkey: conversationOwner,
+          subject: subject,
+        );
+      });
       return;
     }
     await _refreshConversationPreview(conversationId);
@@ -13090,83 +13145,70 @@ class DmRepository {
     }
   }
 
-  /// Refreshes the denormalized preview columns of [conversationId] from its
-  /// actual messages (called after a deletion and after a duplicate merge).
+  /// Refreshes the denormalized preview columns of [conversationId], and its
+  /// name, from its actual messages (called after a deletion and after a
+  /// duplicate merge).
   ///
   /// The preview becomes the newest message still shown in the thread. The
   /// sender's own retraction stays there until it is confirmed, so a delete
   /// for everyone moves the preview only when this runs after confirmation.
   ///
-  /// This is a preview-only operation: it forwards the conversation's current
-  /// `isRead` back through the upsert so read state is never changed here.
+  /// This refresh forwards the conversation's current `isRead` through the
+  /// upsert to preserve its read state.
   /// Because `forceUpdateLastMessage` bypasses the timestamp guard, omitting
   /// `isRead` would let the gate's default (`true`) overwrite an unread
   /// conversation whenever the refreshed preview is strictly newer than the
   /// stored timestamp — e.g. a stale-preview canonical row right after a
   /// duplicate merge. Passing the current value makes preservation explicit
   /// and immune to timestamp ordering.
-  Future<void> _refreshConversationPreview(String conversationId) async {
-    final remaining = await _directMessagesDao.getMessagesForConversation(
-      conversationId,
-      limit: 1,
-      ownerPubkey: _ownerPubkey,
-    );
-
-    final conversation = await _conversationsDao.getConversation(
-      conversationId,
-      ownerPubkey: _ownerPubkey,
-    );
-    if (conversation == null) return;
-
-    if (remaining.isEmpty) {
-      // All messages deleted — clear the preview. Force the update so the
-      // conditional timestamp check in upsertConversation does not block
-      // a null timestamp from overwriting the existing value.
-      await _conversationsDao.upsertConversation(
-        id: conversationId,
-        participantPubkeys: conversation.participantPubkeys,
-        isGroup: conversation.isGroup,
-        createdAt: conversation.createdAt,
-        // Explicit nulls clear the previous preview after deletion.
-        // ignore: avoid_redundant_argument_values, clears preview
-        lastMessageContent: null,
-        // ignore: avoid_redundant_argument_values, clears preview
-        lastMessageTimestamp: null,
-        // ignore: avoid_redundant_argument_values, clears preview
-        lastMessageSenderPubkey: null,
-        // Preview-only refresh — preserve the current read state explicitly.
-        isRead: conversation.isRead,
-        currentUserHasSent: conversation.currentUserHasSent,
-        ownerPubkey: conversation.ownerPubkey,
-        dmProtocol: conversation.dmProtocol,
-        forceUpdateLastMessage: true,
+  Future<void> _refreshConversationPreview(String conversationId) {
+    final owner = _ownerPubkey;
+    // Keep reads and the title write together so a newly received rename
+    // cannot be overwritten by a refresh computed from an older snapshot.
+    return _conversationsDao.runInTransaction(() async {
+      final remaining = await _directMessagesDao.getMessagesForConversation(
+        conversationId,
+        limit: 1,
+        ownerPubkey: owner,
       );
-    } else {
-      final latest = remaining.first;
-      final previewContent = latest.messageKind == EventKind.fileMessage
-          ? _filePreviewToken(latest.fileType)
-          : latest.content;
 
-      // Force the update: after a deletion the replacement message is the
-      // newest *remaining* one, but its timestamp may be older than the
-      // deleted message that was previously shown.
+      final conversation = await _conversationsDao.getConversation(
+        conversationId,
+        ownerPubkey: owner,
+      );
+      if (conversation == null) return;
+      // The deleted message may have been the rename that named the room. With
+      // no name left this is null, and the upsert keeps the stored one.
+      final subject = conversation.isGroup
+          ? await _directMessagesDao.newestSubject(
+              conversationId: conversationId,
+              ownerPubkey: conversation.ownerPubkey,
+            )
+          : null;
+
+      final latest = remaining.firstOrNull;
+      final previewContent = latest?.messageKind == EventKind.fileMessage
+          ? _filePreviewToken(latest?.fileType)
+          : latest?.content;
+      // Force the preview update because the newest remaining message can
+      // be older than the deleted one, and the preview may now be empty.
       await _conversationsDao.upsertConversation(
         id: conversationId,
         participantPubkeys: conversation.participantPubkeys,
         isGroup: conversation.isGroup,
         createdAt: conversation.createdAt,
-        lastMessageId: latest.id,
+        lastMessageId: latest?.id,
         lastMessageContent: previewContent,
-        lastMessageTimestamp: latest.createdAt,
-        lastMessageSenderPubkey: latest.senderPubkey,
-        // Preview-only refresh — preserve the current read state explicitly.
+        lastMessageTimestamp: latest?.createdAt,
+        lastMessageSenderPubkey: latest?.senderPubkey,
+        subject: subject,
         isRead: conversation.isRead,
         currentUserHasSent: conversation.currentUserHasSent,
         ownerPubkey: conversation.ownerPubkey,
         dmProtocol: conversation.dmProtocol,
         forceUpdateLastMessage: true,
       );
-    }
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -14025,7 +14067,7 @@ class DmRepository {
     );
     return row == null
         ? null
-        : (await _withPreviewCitations([row], owner)).single;
+        : (await _withPreviewMetadata([row], owner)).single;
   }
 
   /// Get all conversations.
@@ -14036,7 +14078,7 @@ class DmRepository {
     final rows = await _conversationsDao.getAllConversations(
       ownerPubkey: owner,
     );
-    return _withPreviewCitations(rows, owner);
+    return _withPreviewMetadata(rows, owner);
   }
 
   /// For each conversation in [excludedSendersByConversation], what its inbox
@@ -14064,6 +14106,7 @@ class DmRepository {
         id: (
           lastMessageContent: row.content,
           lastMessageIsVideoShare: _hasVideoCitation(row.tagsJson),
+          lastMessageSubject: normalizedDmSubject(row.subject),
           lastMessageTimestamp: row.createdAt,
           lastMessageSenderPubkey: row.senderPubkey,
           hasUnread: row.hasUnread,
@@ -16637,7 +16680,7 @@ class DmRepository {
     Map<String, OutgoingDm> unsent,
     String owner,
   ) async {
-    final conversations = await _withPreviewCitations(rows, owner);
+    final conversations = await _withPreviewMetadata(rows, owner);
     if (unsent.isEmpty) return conversations;
     final raised = <String>{};
     for (var i = 0; i < rows.length; i++) {
@@ -16651,11 +16694,16 @@ class DmRepository {
       );
       final shownSince = await _storedPreviewSentAt(row, owner);
       if (shownSince != null && send.createdAt < shownSince) continue;
+      final tags = _rumorTagsOf(send);
+      // The queued message's own name, or none: the stored preview's name
+      // belongs to the message this one replaces.
+      final sentSubject = dmSubjectOfTags(tags);
       conversations[i] = conversations[i].copyWith(
         lastMessageContent: send.content,
         lastMessageIsVideoShare:
-            send.replyToId == null &&
-            DmSharedVideoCitation.parse(_rumorTagsOf(send)) != null,
+            send.replyToId == null && DmSharedVideoCitation.parse(tags) != null,
+        lastMessageSubject: sentSubject,
+        clearLastMessageSubject: sentSubject == null,
         lastMessageTimestamp: max(
           send.createdAt,
           row.lastMessageTimestamp ?? send.createdAt,
@@ -16786,7 +16834,9 @@ class DmRepository {
       tagsJson != null &&
       DmSharedVideoCitation.parse(_parseTagsJson(tagsJson)) != null;
 
-  Future<List<DmConversation>> _withPreviewCitations(
+  /// Each row as a conversation with the preview message's subject and
+  /// whether that message shares a video.
+  Future<List<DmConversation>> _withPreviewMetadata(
     List<ConversationRow> rows,
     String owner,
   ) async {
@@ -16797,20 +16847,25 @@ class DmRepository {
           r.lastMessageSenderPubkey != null,
     );
     if (withPreview.isEmpty) return rows.map(_conversationFromRow).toList();
-    final tags = await _conversationsDao.latestPreviewTags(
+    final metadata = await _conversationsDao.latestPreviewMetadata(
       withPreview.map((r) => r.id),
       ownerPubkey: owner,
     );
     return rows.map((row) {
-      final snapshot = tags[row.id];
-      final isShare =
+      final snapshot = metadata[row.id];
+      final preview =
           snapshot != null &&
-          snapshot.messageId == row.lastMessageId &&
-          snapshot.timestamp == row.lastMessageTimestamp &&
-          snapshot.content == row.lastMessageContent &&
-          snapshot.sender == row.lastMessageSenderPubkey &&
-          _hasVideoCitation(snapshot.tags);
-      return _conversationFromRow(row, lastMessageIsVideoShare: isShare);
+              snapshot.messageId == row.lastMessageId &&
+              snapshot.timestamp == row.lastMessageTimestamp &&
+              snapshot.content == row.lastMessageContent &&
+              snapshot.sender == row.lastMessageSenderPubkey
+          ? snapshot
+          : null;
+      return _conversationFromRow(
+        row,
+        lastMessageIsVideoShare: _hasVideoCitation(preview?.citationTagsJson),
+        lastMessageSubject: normalizedDmSubject(preview?.subject),
+      );
     }).toList();
   }
 
@@ -17745,6 +17800,7 @@ class DmRepository {
   DmConversation _conversationFromRow(
     ConversationRow row, {
     bool lastMessageIsVideoShare = false,
+    String? lastMessageSubject,
   }) {
     final pubkeys = (jsonDecode(row.participantPubkeys) as List<dynamic>)
         .cast<String>();
@@ -17755,6 +17811,7 @@ class DmRepository {
       createdAt: row.createdAt,
       lastMessageContent: row.lastMessageContent,
       lastMessageIsVideoShare: lastMessageIsVideoShare,
+      lastMessageSubject: lastMessageSubject,
       lastMessageTimestamp: row.lastMessageTimestamp,
       lastMessageSenderPubkey: row.lastMessageSenderPubkey,
       subject: row.subject,

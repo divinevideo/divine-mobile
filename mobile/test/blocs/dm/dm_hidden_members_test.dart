@@ -257,6 +257,7 @@ void main() {
           lastMessageTimestamp: 1700000100,
           lastMessageSenderPubkey: visibleMember,
           lastMessageIsVideoShare: false,
+          lastMessageSubject: null,
           hasUnread: false,
         ));
 
@@ -284,6 +285,7 @@ void main() {
           lastMessageTimestamp: null,
           lastMessageSenderPubkey: null,
           lastMessageIsVideoShare: false,
+          lastMessageSubject: null,
           hasUnread: false,
         ));
 
@@ -308,6 +310,7 @@ void main() {
         lastMessageTimestamp: 1700000100,
         lastMessageSenderPubkey: visibleMember,
         lastMessageIsVideoShare: false,
+        lastMessageSubject: null,
         hasUnread: true,
       ));
 
@@ -322,6 +325,7 @@ void main() {
         lastMessageTimestamp: 1700000100,
         lastMessageSenderPubkey: visibleMember,
         lastMessageIsVideoShare: false,
+        lastMessageSubject: null,
         hasUnread: true,
       ));
 
@@ -337,6 +341,7 @@ void main() {
         lastMessageTimestamp: null,
         lastMessageSenderPubkey: null,
         lastMessageIsVideoShare: false,
+        lastMessageSubject: null,
         hasUnread: false,
       ));
 
@@ -356,6 +361,7 @@ void main() {
         lastMessageTimestamp: 1700000100,
         lastMessageSenderPubkey: visibleMember,
         lastMessageIsVideoShare: false,
+        lastMessageSubject: null,
         hasUnread: false,
       ));
 
@@ -372,6 +378,7 @@ void main() {
           lastMessageTimestamp: null,
           lastMessageSenderPubkey: null,
           lastMessageIsVideoShare: false,
+          lastMessageSubject: null,
           hasUnread: false,
         ));
         final stored = room().copyWith(currentUserHasSent: true);
@@ -470,6 +477,7 @@ void main() {
         lastMessageTimestamp: 1700000100,
         lastMessageSenderPubkey: visibleMember,
         lastMessageIsVideoShare: false,
+        lastMessageSubject: null,
         hasUnread: false,
       ));
       // Long enough that an unstable sort reorders equal rows.
@@ -484,6 +492,47 @@ void main() {
         seen.map((c) => c.id),
         equals([...tied.map((c) => c.id), roomId]),
       );
+    });
+
+    // A rename has no text: the row says what the message it shows named the
+    // group, so a hidden member's rename must not lend that message its name.
+    group('after a hidden member renamed the group', () {
+      DmConversation renamedByHiddenMember() => room().copyWith(
+        lastMessageContent: '',
+        lastMessageSubject: 'Night owls',
+      );
+
+      test('names what the visible member named it', () async {
+        answer((
+          lastMessageContent: '',
+          lastMessageTimestamp: 1700000100,
+          lastMessageSenderPubkey: visibleMember,
+          lastMessageIsVideoShare: false,
+          lastMessageSubject: 'Pier crew',
+          hasUnread: false,
+        ));
+
+        final seen = await asSeen([renamedByHiddenMember()]);
+
+        expect(seen.single.lastMessageSenderPubkey, equals(visibleMember));
+        expect(seen.single.lastMessageSubject, equals('Pier crew'));
+      });
+
+      test('names nothing when the visible message named nothing', () async {
+        answer((
+          lastMessageContent: '',
+          lastMessageTimestamp: 1700000100,
+          lastMessageSenderPubkey: visibleMember,
+          lastMessageIsVideoShare: false,
+          lastMessageSubject: null,
+          hasUnread: false,
+        ));
+
+        final seen = await asSeen([renamedByHiddenMember()]);
+
+        expect(seen.single.lastMessageSenderPubkey, equals(visibleMember));
+        expect(seen.single.lastMessageSubject, isNull);
+      });
     });
   });
 

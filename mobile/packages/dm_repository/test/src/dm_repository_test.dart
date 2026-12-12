@@ -374,6 +374,16 @@ void _stubBuildDeletionRumor(_MockNIP17MessageService service) {
   );
 }
 
+/// No stored message names the room, so a preview refresh keeps its name.
+void _stubNoNewestSubject(_MockDirectMessagesDao dao) {
+  when(
+    () => dao.newestSubject(
+      conversationId: any(named: 'conversationId'),
+      ownerPubkey: any(named: 'ownerPubkey'),
+    ),
+  ).thenAnswer((_) async => null);
+}
+
 class _MockDirectMessagesDao extends Mock implements DirectMessagesDao {}
 
 class _MockConversationsDao extends Mock implements ConversationsDao {}
@@ -15432,7 +15442,7 @@ void main() {
 
     void stubPlainPreview() {
       when(
-        () => mockConversationsDao.latestPreviewTags(
+        () => mockConversationsDao.latestPreviewMetadata(
           any(),
           ownerPubkey: any(named: 'ownerPubkey'),
         ),
@@ -20988,7 +20998,10 @@ void main() {
     // -----------------------------------------------------------------
 
     group('deleteMessageForEveryone', () {
-      setUp(() => _stubBuildDeletionRumor(mockMessageService));
+      setUp(() {
+        _stubBuildDeletionRumor(mockMessageService);
+        _stubNoNewestSubject(mockDirectMessagesDao);
+      });
 
       final conversationId = DmRepository.computeConversationId(
         [_validPubkeyA, _validPubkeyB],
@@ -21830,7 +21843,10 @@ void main() {
     });
 
     group('retryMessageDeletion', () {
-      setUp(() => _stubBuildDeletionRumor(mockMessageService));
+      setUp(() {
+        _stubBuildDeletionRumor(mockMessageService);
+        _stubNoNewestSubject(mockDirectMessagesDao);
+      });
 
       final conversationId = DmRepository.computeConversationId(
         [_validPubkeyA, _validPubkeyB],
@@ -26671,7 +26687,10 @@ void main() {
     });
 
     group('_refreshConversationPreview', () {
-      setUp(() => _stubBuildDeletionRumor(mockMessageService));
+      setUp(() {
+        _stubBuildDeletionRumor(mockMessageService);
+        _stubNoNewestSubject(mockDirectMessagesDao);
+      });
 
       final participants = [_validPubkeyA, _validPubkeyB]..sort();
       final convId = DmRepository.computeConversationId(participants);
@@ -30726,6 +30745,53 @@ void main() {
               dmProtocol: any(named: 'dmProtocol'),
             ),
           ).called(1);
+        },
+      );
+
+      // A drift or SQLite error prints its statement with every bound value:
+      // the rumor's text and the members' pubkeys. A result's error reaches
+      // the app's log, which a bug report exports.
+      test(
+        'a sibling enqueue write failure keeps SQL values out of results '
+        'and crash reports',
+        () async {
+          const content = 'only the members should read this';
+          when(() => mockOutgoingDmsDao.enqueue(any())).thenAnswer((
+            invocation,
+          ) async {
+            final row = invocation.positionalArguments.first as OutgoingDm;
+            if (row.recipientPubkey == _validPubkeyC) {
+              throw StateError(
+                'database is locked, INSERT INTO outgoing_dms with '
+                '${row.rumorEventJson}',
+              );
+            }
+          });
+
+          final repository = createRepository(
+            outgoingDmsDao: mockOutgoingDmsDao,
+          );
+
+          final results = await repository.sendGroupMessage(
+            recipientPubkeys: [_validPubkeyB, _validPubkeyC],
+            content: content,
+          );
+
+          expect(results, hasLength(2));
+          for (final result in results) {
+            expect(result.success, isFalse);
+            expect(result.error, contains('$StateError'));
+            expect(result.error, isNot(contains(content)));
+            expect(result.error, isNot(contains(_validPubkeyC)));
+          }
+          final report = reporterCalls.single;
+          expect(
+            report.site,
+            DmRepositoryReportableSites.sendGroupMessageEnqueueSibling,
+          );
+          expect(report.error.toString(), contains('$StateError'));
+          expect(report.error.toString(), isNot(contains(content)));
+          expect(report.error.toString(), isNot(contains(_validPubkeyC)));
         },
       );
 

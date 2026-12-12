@@ -2728,6 +2728,27 @@ void main() {
         );
       });
 
+      // Rows stored before subjects were trimmed hold the tag's raw value.
+      test('skips a subject that is only whitespace', () async {
+        await store('named', createdAt: 1700000000, subject: 'Pier crew');
+        const blanks = ['\n', '\t', ' \r\n ', ' ', '　'];
+        for (final (index, blank) in blanks.indexed) {
+          await store(
+            'blank_$index',
+            createdAt: 1700000030 + index,
+            subject: blank,
+          );
+        }
+
+        expect(
+          await dao.newestSubject(
+            conversationId: conversationId1,
+            ownerPubkey: owner,
+          ),
+          equals('Pier crew'),
+        );
+      });
+
       test('breaks a tie on created_at by the larger id', () async {
         await store('aaa', createdAt: 1700000000, subject: 'From aaa');
         await store('bbb', createdAt: 1700000000, subject: 'From bbb');
