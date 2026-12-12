@@ -119,6 +119,17 @@ void main() {
         );
       });
 
+      test('is false when the native side answers nothing', () async {
+        stubChannel((_) async => null);
+
+        final available = await const InstagramStoryShareService(
+          appId: appId,
+        ).isAvailable();
+
+        expect(available, isFalse);
+        expect(calls, hasLength(1));
+      });
+
       test('is false when no native side is registered', () async {
         final available = await const InstagramStoryShareService(
           appId: appId,
