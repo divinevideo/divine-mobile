@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -11,13 +9,14 @@ import 'package:videos_repository/videos_repository.dart';
 class _VideosRepository extends Mock implements VideosRepository {}
 
 String _id(int value) => value.toRadixString(16).padLeft(64, '0');
-VideoEvent _video(int value) => VideoEvent(
+VideoEvent _video(int value, {int? originalLoops}) => VideoEvent(
   id: _id(value),
   pubkey: _id(2000),
   createdAt: 1,
   content: '',
   timestamp: DateTime.fromMillisecondsSinceEpoch(1000),
   videoUrl: 'https://example.com/$value.mp4',
+  originalLoops: originalLoops,
 );
 HomeFeedResult _classics() => HomeFeedResult(
   videos: List.generate(5, (index) => _video(index + 1)),
@@ -123,7 +122,9 @@ void main() {
     });
 
     test(
-      'plays shuffled Divine HQ starter classics before general classics and tutorials, excluding watched and unavailable items',
+      'plays Divine HQ starter classics in archived loop-descending order '
+      'before general classics and tutorials, excluding watched and '
+      'unavailable items',
       () async {
         final viewer = _id(1000);
         await ClassicsWarmup.enroll(preferences, viewer);
@@ -131,11 +132,14 @@ void main() {
         addTearDown(history.close);
 
         final watchedStarter = _video(501).copyWith(addressableDTag: 'seen');
-        final watchedRevision = watchedStarter.copyWith(id: _id(502));
-        final brokenStarter = _video(503);
-        final starterA = _video(504);
-        final starterB = _video(505);
-        final starterC = _video(506);
+        final watchedRevision = watchedStarter.copyWith(
+          id: _id(502),
+          originalLoops: 200_000_000,
+        );
+        final brokenStarter = _video(503, originalLoops: 150_000_000);
+        final starterA = _video(504, originalLoops: 30_000_000);
+        final starterB = _video(505, originalLoops: 123_000_000);
+        final starterC = _video(506, originalLoops: 80_000_000);
         final tutorial = _video(901).copyWith(pubkey: onboardingTutorialAuthor);
 
         await history.recordView(watchedStarter.feedDedupKey);
@@ -165,22 +169,11 @@ void main() {
           ),
         );
 
-        final expectedOrder =
-            ([watchedRevision, brokenStarter, starterA, starterB, starterC]
-                  ..shuffle(Random(11)))
-                .where(
-                  (video) =>
-                      video.id != brokenStarter.id &&
-                      video.feedDedupKey != watchedStarter.feedDedupKey,
-                )
-                .toList();
-
         final starterFeed = createOnboardingStarterFeed(
           videosRepository: () => repository,
           preferences: preferences,
           viewerPubkey: viewer,
           isUnavailable: (id) => id == brokenStarter.id,
-          random: Random(11),
         );
 
         final page = await starterFeed.decorate(
@@ -195,7 +188,9 @@ void main() {
         );
 
         expect(page.videos, [
-          ...expectedOrder,
+          starterB,
+          starterC,
+          starterA,
           _video(1),
           _video(2),
           _video(3),

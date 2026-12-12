@@ -1,8 +1,7 @@
-// ABOUTME: Prepends a shuffled curated starter Classics list to a new viewer's
-// ABOUTME: Home Classics feed before general Classics and onboarding tutorials.
+// ABOUTME: Prepends a curated starter Classics list (ordered by archived loops
+// ABOUTME: descending) to a new viewer's Home Classics feed before tutorials.
 
 import 'dart:async';
-import 'dart:math';
 
 import 'package:models/models.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -14,8 +13,8 @@ import 'package:videos_repository/src/tutorial_feed_mixer.dart';
 ///
 /// A successful list read is reused for the mixer's lifetime. A failed or slow
 /// read falls back to general Classics and can be retried at a fresh opening.
-/// The starter list is shuffled per viewer/session without altering upstream
-/// pagination metadata.
+/// Starter classics are ordered by archived loop count descending (preserving
+/// curated list order on ties) without altering upstream pagination metadata.
 class StarterClassicsFeedMixer {
   /// Creates a Home-scoped starter Classics composer.
   StarterClassicsFeedMixer({
@@ -24,15 +23,33 @@ class StarterClassicsFeedMixer {
     required bool Function(VideoEvent) isWatched,
     List<VideoEvent> Function(List<VideoEvent>)? filterVideos,
     TutorialFeedMixer? tutorialMixer,
-    Random? random,
   }) : _isEnabled = isEnabled,
        _loadStarterClassics = loadStarterClassics,
        _isWatched = isWatched,
        _filterVideos = filterVideos ?? _identity,
-       _tutorialMixer = tutorialMixer,
-       _random = random ?? Random();
+       _tutorialMixer = tutorialMixer;
 
   static List<VideoEvent> _identity(List<VideoEvent> videos) => videos;
+
+  static int _archivedLoops(VideoEvent video) {
+    final loops = video.originalLoops;
+    return loops != null && loops > 0 ? loops : 0;
+  }
+
+  static List<VideoEvent> _orderByLoopsDescending(List<VideoEvent> videos) {
+    final indexed =
+        [
+          for (var index = 0; index < videos.length; index++)
+            (index: index, video: videos[index]),
+        ]..sort((a, b) {
+          final loopCompare = _archivedLoops(
+            b.video,
+          ).compareTo(_archivedLoops(a.video));
+          if (loopCompare != 0) return loopCompare;
+          return a.index.compareTo(b.index);
+        });
+    return [for (final entry in indexed) entry.video];
+  }
 
   // Bound the extra wait for the optional curated list read so a stalled
   // request falls straight back to regular Classics.
@@ -43,10 +60,8 @@ class StarterClassicsFeedMixer {
   final bool Function(VideoEvent) _isWatched;
   final List<VideoEvent> Function(List<VideoEvent>) _filterVideos;
   final TutorialFeedMixer? _tutorialMixer;
-  final Random _random;
 
   List<VideoEvent>? _loadedStarters;
-  List<VideoEvent> _shuffledOrder = const [];
   final Set<String> _starterKeys = {};
   Future<List<VideoEvent>>? _inFlightLoad;
   bool _starterReadFailed = false;
@@ -81,7 +96,7 @@ class StarterClassicsFeedMixer {
     if (_loadedStarters == null && precedingVideos.isNotEmpty) {
       // Populate [_starterKeys] before tutorial spacing inspects a resumed
       // prefix that may already contain starter classics.
-      starters = await _ensureStartersLoaded(reshuffle: false);
+      starters = await _ensureStartersLoaded(retryFailed: false);
       tutorialMix = _tutorialMixer == null
           ? null
           : await _tutorialMixer.prepare(
@@ -91,7 +106,7 @@ class StarterClassicsFeedMixer {
             );
     } else {
       final starterFuture = _ensureStartersLoaded(
-        reshuffle: precedingVideos.isEmpty,
+        retryFailed: precedingVideos.isEmpty,
       );
       final tutorialFuture = _tutorialMixer?.prepare(
         page,
@@ -140,19 +155,14 @@ class StarterClassicsFeedMixer {
     return mix;
   }
 
-  Future<List<VideoEvent>> _ensureStartersLoaded({required bool reshuffle}) {
+  Future<List<VideoEvent>> _ensureStartersLoaded({required bool retryFailed}) {
     final cached = _loadedStarters;
-    if (cached != null) {
-      if (reshuffle && cached.length > 1) {
-        _shuffledOrder = List<VideoEvent>.of(cached)..shuffle(_random);
-      }
-      return Future.value(_shuffledOrder);
-    }
+    if (cached != null) return Future.value(cached);
 
     final inFlight = _inFlightLoad;
     if (inFlight != null) return inFlight;
 
-    if (_starterReadFailed && !reshuffle) return Future.value(const []);
+    if (_starterReadFailed && !retryFailed) return Future.value(const []);
 
     final load = _fetchAndCacheStarters();
     _inFlightLoad = load;
@@ -169,12 +179,15 @@ class StarterClassicsFeedMixer {
         for (final video in loaded)
           if (seenKeys.add(video.feedDedupKey)) video,
       ];
-      _loadedStarters = List.unmodifiable(deduped);
+      final ordered = List<VideoEvent>.unmodifiable(
+        _orderByLoopsDescending(deduped),
+      );
+      _loadedStarters = ordered;
       _starterReadFailed = false;
       _starterKeys
         ..clear()
         ..addAll(seenKeys);
-      return _shuffledOrder = List<VideoEvent>.of(deduped)..shuffle(_random);
+      return ordered;
     } on Object catch (error, stackTrace) {
       _starterReadFailed = true;
       Log.warning(

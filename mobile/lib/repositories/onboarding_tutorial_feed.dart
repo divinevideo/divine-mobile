@@ -1,8 +1,6 @@
 // ABOUTME: Wires official starter Classics and tutorials into new-account Home
 // ABOUTME: feeds during ClassicsWarmup.
 
-import 'dart:math';
-
 import 'package:models/models.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/services/classics_warmup.dart';
@@ -85,14 +83,14 @@ TutorialFeedMixer createOnboardingTutorialFeed({
 );
 
 /// Creates an account-scoped starter Classics composer that plays Divine HQ's
-/// curated Classics list first (shuffled) and then mixes tutorials into the
-/// general Classics that follow during [ClassicsWarmup].
+/// curated Classics list first (ordered by archived loops descending) and then
+/// mixes tutorials into the general Classics that follow during
+/// [ClassicsWarmup].
 StarterClassicsFeedMixer createOnboardingStarterFeed({
   required VideosRepository Function() videosRepository,
   required SharedPreferences preferences,
   required String? viewerPubkey,
   bool Function(String videoId)? isUnavailable,
-  Random? random,
 }) {
   late final StarterClassicsFeedMixer starter;
   final tutorials = createOnboardingTutorialFeed(
@@ -121,6 +119,5 @@ StarterClassicsFeedMixer createOnboardingStarterFeed({
       return repository.applyHomeFeedPreferences(videos);
     },
     tutorialMixer: tutorials,
-    random: random,
   );
 }

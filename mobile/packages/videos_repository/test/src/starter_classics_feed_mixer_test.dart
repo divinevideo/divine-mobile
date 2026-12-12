@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,14 +7,16 @@ import 'package:videos_repository/videos_repository.dart';
 
 String _id(int value) => value.toRadixString(16).padLeft(64, '0');
 
-VideoEvent _video(int value, {int author = 1000}) => VideoEvent(
-  id: _id(value),
-  pubkey: _id(author),
-  createdAt: 1,
-  content: '',
-  timestamp: DateTime.fromMillisecondsSinceEpoch(1000),
-  videoUrl: 'https://example.com/$value.mp4',
-);
+VideoEvent _video(int value, {int author = 1000, int? originalLoops}) =>
+    VideoEvent(
+      id: _id(value),
+      pubkey: _id(author),
+      createdAt: 1,
+      content: '',
+      timestamp: DateTime.fromMillisecondsSinceEpoch(1000),
+      videoUrl: 'https://example.com/$value.mp4',
+      originalLoops: originalLoops,
+    );
 
 HomeFeedResult _page(
   List<int> ids, {
@@ -32,9 +33,12 @@ HomeFeedResult _page(
 void main() {
   group('StarterClassicsFeedMixer', () {
     test(
-      'shares a pending starter read and order across concurrent preparations',
+      'shares a pending starter read and loop-descending order across '
+      'concurrent preparations',
       () async {
-        final starters = [_video(501), _video(502), _video(503)];
+        final low = _video(501, originalLoops: 30_000_000);
+        final highest = _video(502, originalLoops: 123_000_000);
+        final middle = _video(503, originalLoops: 80_000_000);
         final response = Completer<List<VideoEvent>>();
         var reads = 0;
         final mixer = StarterClassicsFeedMixer(
@@ -44,26 +48,52 @@ void main() {
             return response.future;
           },
           isWatched: (_) => false,
-          random: Random(11),
         );
 
         final first = mixer.decorate(_page([1]));
         final second = mixer.decorate(_page([2]));
-        response.complete(starters);
+        response.complete([low, highest, middle]);
         final [firstPage, secondPage] = await Future.wait([first, second]);
 
-        final shuffled = List<VideoEvent>.of(starters)..shuffle(Random(11));
-        expect(firstPage.videos, [...shuffled, _video(1)]);
-        expect(secondPage.videos, [...shuffled, _video(2)]);
+        expect(firstPage.videos, [highest, middle, low, _video(1)]);
+        expect(secondPage.videos, [highest, middle, low, _video(2)]);
         expect(reads, 1);
       },
     );
 
     test(
-      'reshuffles the cached starter list for a fresh Classics opening',
+      'reuses cached starter list in stable loop-descending order across '
+      'fresh Classics openings',
       () async {
+        final low = _video(501, originalLoops: 30_000_000);
+        final tiedFirst = _video(502, originalLoops: 80_000_000);
+        final highest = _video(503, originalLoops: 123_000_000);
+        final tiedSecond = _video(504, originalLoops: 80_000_000);
+        final missingLoops = _video(505);
+        final negativeLoops = _video(506, originalLoops: -5);
+        // Include >32 tied entries so Dart's dual-pivot quicksort threshold
+        // would break stability if ties were not broken by original index.
+        final extraTied = [
+          for (var index = 0; index < 35; index++)
+            _video(600 + index, originalLoops: 50_000_000),
+        ];
         final starters = [
-          for (var index = 1; index <= 6; index++) _video(500 + index),
+          low,
+          tiedFirst,
+          highest,
+          tiedSecond,
+          ...extraTied,
+          missingLoops,
+          negativeLoops,
+        ];
+        final expectedOrder = [
+          highest,
+          tiedFirst,
+          tiedSecond,
+          ...extraTied,
+          low,
+          missingLoops,
+          negativeLoops,
         ];
         var reads = 0;
         final mixer = StarterClassicsFeedMixer(
@@ -73,32 +103,38 @@ void main() {
             return starters;
           },
           isWatched: (_) => false,
-          random: Random(42),
         );
 
         final initial = await mixer.decorate(_page([1]));
         final refreshed = await mixer.decorate(_page([2]));
 
-        expect(initial.videos.take(starters.length), unorderedEquals(starters));
-        expect(
-          refreshed.videos.take(starters.length),
-          unorderedEquals(starters),
-        );
-        expect(
-          refreshed.videos.take(starters.length),
-          isNot(orderedEquals(initial.videos.take(starters.length))),
-        );
+        expect(initial.videos.take(starters.length), expectedOrder);
+        expect(refreshed.videos.take(starters.length), expectedOrder);
         expect(refreshed.videos.last, _video(2));
         expect(reads, 1);
       },
     );
 
     test(
-      'shuffles starter classics first and mixes tutorials only after them',
+      'orders starter classics by archived loops descending and mixes '
+      'tutorials only after them',
       () async {
-        final starters = [for (var i = 1; i <= 6; i++) _video(500 + i)];
-        final expectedShuffled = List<VideoEvent>.of(starters)
-          ..shuffle(Random(42));
+        final starters = [
+          _video(501, originalLoops: 30_000_000),
+          _video(502, originalLoops: 120_000_000),
+          _video(503, originalLoops: 45_000_000),
+          _video(504, originalLoops: 90_000_000),
+          _video(505, originalLoops: 10_000_000),
+          _video(506, originalLoops: 123_000_000),
+        ];
+        final expectedOrdered = [
+          _id(506),
+          _id(502),
+          _id(504),
+          _id(503),
+          _id(501),
+          _id(505),
+        ];
         final tutorials = [
           _video(901, author: 2000),
           _video(902, author: 2000),
@@ -116,7 +152,6 @@ void main() {
           loadStarterClassics: () async => starters,
           isWatched: (_) => false,
           tutorialMixer: tutorialMixer,
-          random: Random(42),
         );
 
         final page = await mixer.decorate(
@@ -126,7 +161,7 @@ void main() {
         expect(
           page.videos.map((v) => v.id),
           [
-            ...expectedShuffled.map((v) => v.id),
+            ...expectedOrdered,
             _id(1),
             _id(2),
             _id(3),
@@ -174,7 +209,6 @@ void main() {
           },
           isWatched: (_) => false,
           tutorialMixer: tutorialMixer,
-          random: Random(7),
         );
 
         // First page has only 3 general classics (< 5), so no tutorial yet.
@@ -206,7 +240,6 @@ void main() {
           isEnabled: () => true,
           loadStarterClassics: () async => [shared, otherStarter],
           isWatched: (_) => false,
-          random: Random(1),
         );
 
         final page = await mixer.decorate(
@@ -253,7 +286,6 @@ void main() {
           isWatched: (video) => watchedKeys.contains(video.feedDedupKey),
           filterVideos: (videos) =>
               videos.where((video) => video.id != blocked.id).toList(),
-          random: Random(3),
         );
 
         final page = await mixer.decorate(
@@ -316,7 +348,6 @@ void main() {
           },
           isWatched: (_) => false,
           tutorialMixer: tutorialMixer,
-          random: Random(1),
         );
 
         final first = await mixer.decorate(_page([1, 2, 3, 4, 5]));
@@ -401,7 +432,6 @@ void main() {
           loadStarterClassics: () async => starters,
           isWatched: (_) => false,
           tutorialMixer: tutorialMixer,
-          random: Random(2),
         );
 
         // Resumed prefix has 4 starter classics + 3 general classics (7 total;
