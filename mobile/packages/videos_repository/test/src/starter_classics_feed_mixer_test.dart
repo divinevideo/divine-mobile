@@ -33,6 +33,54 @@ HomeFeedResult _page(
 void main() {
   group('StarterClassicsFeedMixer', () {
     test(
+      'ranks hydrated curated list items with comma-formatted archival loops '
+      'consistently with web',
+      () async {
+        VideoEvent hydratedItem(int value, List<List<String>> tags) =>
+            VideoStats.fromJson({
+              'id': _id(value),
+              'pubkey': _id(1000),
+              'created_at': 1457922740,
+              'kind': 34236,
+              'd_tag': 'vine-$value',
+              'video_url': 'https://example.com/$value.mp4',
+              'tags': tags,
+              'reactions': 0,
+              'comments': 0,
+              'reposts': 0,
+              'engagement_score': 0,
+            }).toVideoEvent();
+
+        final malformed = hydratedItem(511, [
+          ['d', 'vine-511'],
+          ['loops', '1,,0,000'],
+        ]);
+        final unformatted = hydratedItem(512, [
+          ['d', 'vine-512'],
+          ['loops', '80000000'],
+        ]);
+        final formatted = hydratedItem(513, [
+          ['d', 'vine-513'],
+          ['loops', '123,000,000'],
+        ]);
+
+        final mixer = StarterClassicsFeedMixer(
+          isEnabled: () => true,
+          loadStarterClassics: () async => [malformed, unformatted, formatted],
+          isWatched: (_) => false,
+        );
+
+        final page = await mixer.decorate(_page([1]));
+        expect(page.videos.map((v) => v.id), [
+          _id(513),
+          _id(512),
+          _id(511),
+          _id(1),
+        ]);
+      },
+    );
+
+    test(
       'shares a pending starter read and loop-descending order across '
       'concurrent preparations',
       () async {

@@ -125,25 +125,30 @@ class VideoStats {
     // `total_loops` and `computed_loops` are live Divine counts on most
     // endpoints, and reading them here double-counts against `views` (#9554).
     int? loops;
-    final directLoops =
-        statsData['embedded_loops'] ??
-        json['embedded_loops'] ??
-        json['original_loops'];
-    if (directLoops is int) {
-      loops = directLoops;
-    } else if (directLoops is double) {
-      loops = directLoops.toInt();
-    } else if (directLoops is String) {
-      loops = int.tryParse(directLoops);
+    for (final candidate in [
+      statsData['embedded_loops'],
+      json['embedded_loops'],
+      json['original_loops'],
+    ]) {
+      final parsed = _parseArchivalLoops(candidate);
+      if (parsed != null && parsed > 0) {
+        loops = parsed;
+        break;
+      }
+      loops ??= parsed;
     }
 
-    // Also check event tags for loops if not found directly
-    if (loops == null && eventData['tags'] is List) {
+    // Also check event tags for loops if not found directly (or placeholder 0)
+    if ((loops == null || loops == 0) && eventData['tags'] is List) {
       final tags = eventData['tags'] as List<dynamic>;
       for (final tag in tags) {
         if (tag is List && tag.length >= 2 && tag[0] == 'loops') {
-          loops = int.tryParse(tag[1].toString());
-          break;
+          final parsed = _parseArchivalLoops(tag[1]?.toString());
+          if (parsed != null && parsed > 0) {
+            loops = parsed;
+            break;
+          }
+          loops ??= parsed;
         }
       }
     }
@@ -899,6 +904,21 @@ int? _parseOptionalUnixSeconds(dynamic value) {
   };
   if (parsed == null || parsed <= 0) return null;
   return parsed;
+}
+
+final _validArchivalLoopString = RegExp(r'^(?:\d+|\d{1,3}(?:,\d{3})+)$');
+
+int? _parseArchivalLoops(dynamic value) {
+  if (value is int) return value >= 0 ? value : null;
+  if (value is double) {
+    return value.isFinite && value >= 0 ? value.toInt() : null;
+  }
+  if (value is String) {
+    final trimmed = value.trim();
+    if (!_validArchivalLoopString.hasMatch(trimmed)) return null;
+    return int.tryParse(trimmed.replaceAll(',', ''));
+  }
+  return null;
 }
 
 final _hexPattern = RegExp(r'^[0-9a-fA-F]+$');

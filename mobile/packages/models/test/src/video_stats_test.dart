@@ -758,6 +758,47 @@ void main() {
         },
       );
 
+      test(
+        'parses comma-formatted archival loops tags and rejects malformed '
+        'separators',
+        () {
+          final formatted = VideoStats.fromJson(const {
+            'id': 'test-id-1',
+            'pubkey': 'test-pubkey',
+            'created_at': 1457922740,
+            'kind': 34236,
+            'd_tag': 'vine-1',
+            'video_url': 'https://example.com/video-1.mp4',
+            'embedded_loops': 0,
+            'tags': [
+              ['loops', '123,000,000'],
+            ],
+            'reactions': 0,
+            'comments': 0,
+            'reposts': 0,
+            'engagement_score': 0,
+          });
+          expect(formatted.loops, equals(123000000));
+
+          final malformed = VideoStats.fromJson(const {
+            'id': 'test-id-2',
+            'pubkey': 'test-pubkey',
+            'created_at': 1457922740,
+            'kind': 34236,
+            'd_tag': 'vine-2',
+            'video_url': 'https://example.com/video-2.mp4',
+            'tags': [
+              ['loops', '1,,0,000'],
+            ],
+            'reactions': 0,
+            'comments': 0,
+            'reposts': 0,
+            'engagement_score': 0,
+          });
+          expect(malformed.loops, isNull);
+        },
+      );
+
       test("does not read a native row's live loops as archival loops", () {
         // Funnelcake list rows carry live watch-time loops in `loops`.
         final stats = VideoStats.fromJson(const {
