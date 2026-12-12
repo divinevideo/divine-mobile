@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 
+import 'package:cashu_client/src/codecs/cashu_json.dart';
 import 'package:cashu_client/src/codecs/mint_url.dart';
 import 'package:cashu_client/src/crypto/keyset_id.dart';
 import 'package:cashu_client/src/crypto/secp256k1_utils.dart';
@@ -354,7 +355,7 @@ class CashuMintClient {
     Map<String, dynamic>? decoded;
     if (response.bodyBytes.isNotEmpty) {
       try {
-        final raw = jsonDecode(response.body);
+        final raw = decodeCashuJson(response.body);
         if (raw is Map<String, dynamic>) {
           decoded = raw;
         }

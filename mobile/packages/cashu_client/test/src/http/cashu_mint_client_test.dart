@@ -25,6 +25,28 @@ void main() {
       );
     });
 
+    test('getInfo rejects over-nested capability metadata', () async {
+      Object nested = 'capability';
+      for (var level = 0; level < 33; level++) {
+        nested = <Object>[nested];
+      }
+      final client = CashuMintClient(
+        'https://mint-1.example.com',
+        httpClient: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'nuts': {'4': nested},
+            }),
+            200,
+          ),
+        ),
+      );
+      await expectLater(
+        client.getInfo(),
+        throwsA(isA<CashuMintHttpException>()),
+      );
+    });
+
     test('getInfo parses NUT-06 capabilities', () async {
       final mockClient = MockClient((request) async {
         expect(request.method, equals('GET'));
