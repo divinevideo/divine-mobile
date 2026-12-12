@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -209,6 +210,39 @@ void main() {
         respond = (request) async =>
             throw http.ClientException('offline', request.url);
         final client = buildClient();
+
+        expect(
+          client.fetchProgress(pubkey: _pubkey, timeZone: 'UTC'),
+          throwsA(isA<QuestNetworkException>()),
+        );
+      });
+
+      test('throws $QuestNetworkException when the TLS handshake fails', () {
+        // IOClient wraps only SocketException and HttpException.
+        respond = (_) async => throw const HandshakeException('bad cert');
+        final client = buildClient();
+
+        expect(
+          client.fetchProgress(pubkey: _pubkey, timeZone: 'UTC'),
+          throwsA(isA<QuestNetworkException>()),
+        );
+      });
+
+      test('throws $QuestNetworkException when the connection drops while '
+          'the response is read', () {
+        final client = QuestApiClient(
+          httpClient: MockClient.streaming(
+            (request, _) async => http.StreamedResponse(
+              Stream<List<int>>.error(const SocketException('reset')),
+              200,
+            ),
+          ),
+          authorize: ({required url, required method, body}) async =>
+              const QuestAuthorization(
+                authorizationHeader: 'Nostr signed',
+                signerPubkey: _pubkey,
+              ),
+        );
 
         expect(
           client.fetchProgress(pubkey: _pubkey, timeZone: 'UTC'),

@@ -204,6 +204,10 @@ class QuestApiClient {
       throw QuestNetworkException(e.message);
     } on TimeoutException {
       throw const QuestNetworkException('timed out');
+    } on Exception catch (e) {
+      // IOClient wraps only SocketException and HttpException, so a failed
+      // TLS handshake or a connection lost mid-body arrives unwrapped.
+      throw QuestNetworkException('$e');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw QuestApiError.fromResponse(
