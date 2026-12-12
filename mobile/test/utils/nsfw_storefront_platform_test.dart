@@ -93,17 +93,21 @@ void main() {
         await tester.pumpWidget(
           testMaterialApp(home: const SizedBox.shrink(key: Key('home'))),
         );
+        // Reset before the end-of-test check, which runs before tear-downs,
+        // so a failure here cannot leave the override to later tests.
         debugDefaultTargetPlatformOverride = platform;
+        try {
+          unawaited(
+            service.verifyAdultContentAccess(
+              tester.element(find.byKey(const Key('home'))),
+            ),
+          );
+          await tester.pumpAndSettle();
 
-        unawaited(
-          service.verifyAdultContentAccess(
-            tester.element(find.byKey(const Key('home'))),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byType(AgeVerificationDialog), dialog);
-        debugDefaultTargetPlatformOverride = null;
+          expect(find.byType(AgeVerificationDialog), dialog);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
       });
     }
   });
