@@ -1061,6 +1061,18 @@ enum InstagramStoryShareChannel {
   /// while `LSApplicationQueriesSchemes` lists it.
   static let scheme = "instagram-stories"
 
+  /// The methods `InstagramStoryShareService` calls.
+  enum Method {
+    static let isAvailable = "isAvailable"
+    static let shareVideo = "shareVideo"
+  }
+
+  /// The arguments of `shareVideo`.
+  enum Argument {
+    static let path = "path"
+    static let appId = "appId"
+  }
+
   /// The video file exists but holds no bytes.
   struct EmptyVideoError: LocalizedError {
     var errorDescription: String? { "The video file is empty" }
@@ -1070,13 +1082,13 @@ enum InstagramStoryShareChannel {
     FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
       .setMethodCallHandler { call, result in
         switch call.method {
-        case "isAvailable":
+        case Method.isAvailable:
           result(isAvailable)
-        case "shareVideo":
+        case Method.shareVideo:
           let args = call.arguments as? [String: Any]
           shareVideo(
-            path: args?["path"] as? String,
-            appId: args?["appId"] as? String,
+            path: args?[Argument.path] as? String,
+            appId: args?[Argument.appId] as? String,
             result: result
           )
         default:
@@ -1100,6 +1112,8 @@ enum InstagramStoryShareChannel {
     [[backgroundVideoType: video]]
   }
 
+  /// Local only, so Universal Clipboard never carries the video to the
+  /// person's other devices.
   static func writeVideo(_ video: Data, to pasteboard: UIPasteboard) -> Int {
     pasteboard.setItems(
       pasteboardItems(video: video),
@@ -1114,6 +1128,22 @@ enum InstagramStoryShareChannel {
   static func clearVideo(from pasteboard: UIPasteboard, ifUnchangedSince changeCount: Int) {
     guard pasteboard.changeCount == changeCount else { return }
     pasteboard.items = []
+  }
+
+  /// Whether `path` is inside the app's caches or temporary folder, where the
+  /// watermarked copy is rendered. Symlinks and `..` are resolved first, so no
+  /// other file of the app's can reach the system pasteboard through here.
+  static func isShareableVideoPath(_ path: String) -> Bool {
+    guard !path.isEmpty else { return false }
+    let file = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
+    let roots: [URL?] = [
+      FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+      FileManager.default.temporaryDirectory,
+    ]
+    return roots.compactMap { $0 }.contains { root in
+      let rootPath = root.standardizedFileURL.resolvingSymlinksInPath().path
+      return file.hasPrefix(rootPath.hasSuffix("/") ? rootPath : rootPath + "/")
+    }
   }
 
   /// The bytes of the video at `path`, for the pasteboard.
@@ -1143,6 +1173,9 @@ enum InstagramStoryShareChannel {
   private static func shareVideo(path: String?, appId: String?, result: @escaping FlutterResult) {
     guard let path, let appId, !appId.isEmpty, let url = shareURL(appId: appId) else {
       return result(error("INVALID_ARGUMENT", "A video path and an app id are required"))
+    }
+    guard isShareableVideoPath(path) else {
+      return result(error("INVALID_ARGUMENT", "The video is not in the app's caches"))
     }
     guard isAvailable else {
       return result(error("UNAVAILABLE", "Instagram is not installed"))

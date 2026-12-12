@@ -1,11 +1,14 @@
 // ABOUTME: Tests for InstagramStoryShareService: when the share is offered,
 // ABOUTME: what reaches the native channel, and how its failures are classified.
 
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/config/app_config.dart';
 import 'package:openvine/services/instagram_story_share_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -101,8 +104,25 @@ void main() {
         expect(calls.single.method, equals('isAvailable'));
       });
 
-      test('is false when the lookup fails', () async {
+      test('is false, and logs why, when the lookup fails', () async {
+        await LogCaptureService().clearAllLogs();
+        addTearDown(LogCaptureService().clearAllLogs);
         stubChannel((_) async => throw PlatformException(code: 'BOOM'));
+
+        final available = await const InstagramStoryShareService(
+          appId: appId,
+        ).isAvailable();
+
+        expect(available, isFalse);
+        expect(calls, hasLength(1));
+        expect(
+          LogCaptureService().getRecentLogs().map((entry) => entry.message),
+          contains(contains('Could not ask whether Instagram')),
+        );
+      });
+
+      test('is false when the native side answers nothing', () async {
+        stubChannel((_) async => null);
 
         final available = await const InstagramStoryShareService(
           appId: appId,
@@ -247,6 +267,40 @@ void main() {
             appId: appId,
           ).shareVideo('/tmp/v.mp4'),
           throwsShareFailure(InstagramStoryShareFailure.unavailable),
+        );
+      });
+    });
+
+    // No CI job runs the app-level Android JUnit tests, so these entries are
+    // pinned here as well: dropping either hides or breaks the share on
+    // Android with every Dart test green.
+    group('Android manifest', () {
+      String readManifest() =>
+          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+
+      test('lets the app see whether Instagram is installed', () {
+        expect(
+          readManifest(),
+          contains('<package android:name="com.instagram.android" />'),
+        );
+      });
+
+      test('serves the share folder through an unexported provider', () {
+        final provider = RegExp(
+          r'<provider[^>]*InstagramStoryShareFileProvider[\s\S]*?</provider>',
+        ).firstMatch(readManifest())?.group(0);
+
+        expect(provider, isNotNull);
+        expect(
+          provider,
+          allOf(
+            contains(
+              r'android:authorities="${applicationId}.instagram_story_share"',
+            ),
+            contains('android:exported="false"'),
+            contains('android:grantUriPermissions="true"'),
+            contains('@xml/instagram_story_share_paths'),
+          ),
         );
       });
     });

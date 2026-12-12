@@ -35,7 +35,7 @@ class _FakeVideoEvent extends Fake implements VideoEvent {}
 /// Pumps a root page with [page] pushed over it.
 ///
 /// The sheet under test then sits two routes up, so a pop that takes the
-/// wrong route removes [page] and shows.
+/// wrong route removes [page], which the test can see.
 Future<void> _pumpPageAboveRoot(
   WidgetTester tester, {
   required Widget page,
@@ -363,8 +363,12 @@ void main() {
           video: any(named: 'video'),
           watermarkText: any(named: 'watermarkText'),
           onProgress: any(named: 'onProgress'),
+          isCancelled: any(named: 'isCancelled'),
         ),
       ).thenAnswer((_) => render.future);
+      when(
+        () => watermarkDownloadService.cancelWatermarkedCopy(any()),
+      ).thenAnswer((_) async {});
       when(
         () => instagramStoryShareService.shareVideo(any()),
       ).thenAnswer((_) async {});
@@ -430,6 +434,9 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       verifyNever(() => instagramStoryShareService.shareVideo(any()));
+      verify(
+        () => watermarkDownloadService.cancelWatermarkedCopy(any()),
+      ).called(1);
       expect(find.byType(InstagramStoryShareView), findsNothing);
       expect(find.text('share'), findsOneWidget);
     });

@@ -14,6 +14,7 @@ import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/services/watermark_download_service.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import '../mocks/mock_path_provider_platform.dart';
 
@@ -22,6 +23,17 @@ class _MockMediaCacheManager extends Mock implements MediaCacheManager {}
 class _MockGallerySaveService extends Mock implements GallerySaveService {}
 
 class _MockC2paSigningService extends Mock implements C2paSigningService {}
+
+class _HeldTemporaryPath extends MockPathProviderPlatform {
+  final requested = Completer<void>();
+  final path = Completer<String>();
+
+  @override
+  Future<String?> getTemporaryPath() {
+    requested.complete();
+    return path.future;
+  }
+}
 
 /// Fake native editor: reports fixed metadata and "renders" by writing the
 /// output file, so [WatermarkDownloadService.downloadWithWatermark] can run
@@ -73,6 +85,11 @@ class _HeldProVideoEditor extends _FakeProVideoEditor {
 
   /// The task id of each render, as it reaches the native side.
   late final StreamIterator<String> starts = StreamIterator(_starts.stream);
+
+  Future<void> close() async {
+    await starts.cancel();
+    await _starts.close();
+  }
 
   void releaseAll() {
     for (final render in _held.values) {
@@ -386,6 +403,72 @@ void main() {
         },
       );
 
+      test('asks for Photos access when the gallery refuses it', () async {
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-permission-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        );
+        when(
+          () => mockGallerySave.saveVideoToGallery(any()),
+        ).thenAnswer((_) async => const GallerySavePermissionDenied());
+
+        final stages = <WatermarkDownloadStage>[];
+        final result = await service.downloadWithWatermark(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: stages.add,
+        );
+
+        expect(result, isA<WatermarkDownloadPermissionDenied>());
+        expect(stages.last, equals(WatermarkDownloadStage.saving));
+      });
+
+      test('fails with the reason the gallery gives', () async {
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-gallery-failure-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        );
+        when(
+          () => mockGallerySave.saveVideoToGallery(any()),
+        ).thenAnswer((_) async => const GallerySaveFailure('disk full'));
+
+        final result = await service.downloadWithWatermark(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+
+        expect(
+          result,
+          isA<WatermarkDownloadFailure>().having(
+            (failure) => failure.reason,
+            'reason',
+            contains('disk full'),
+          ),
+        );
+      });
+
+      test('fails instead of throwing when a step throws', () async {
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-save-throw-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        );
+        when(
+          () => mockGallerySave.saveVideoToGallery(any()),
+        ).thenThrow(StateError('gallery gone'));
+
+        final result = await service.downloadWithWatermark(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+
+        expect(result, isA<WatermarkDownloadFailure>());
+      });
+
       test('caps the rendered frame rate so the camera roll does not treat '
           'the download as slow motion', () async {
         final editor = _arrangeWatermarkRender(
@@ -465,6 +548,7 @@ void main() {
       test('leaves a Save Video that is still rendering the same video '
           'alone', () async {
         final editor = _HeldProVideoEditor();
+        addTearDown(editor.close);
         _arrangeWatermarkRender(
           tempPrefix: 'watermark-concurrent-test',
           mockCache: mockCache,
@@ -492,6 +576,129 @@ void main() {
 
         expect(await save, isA<WatermarkDownloadSuccess>());
         expect(await copy, isA<WatermarkDownloadSuccess>());
+        verify(() => mockGallerySave.saveVideoToGallery(any())).called(1);
+      });
+
+      test('fails, and logs which operation failed, when a step '
+          'throws', () async {
+        await LogCaptureService().clearAllLogs();
+        addTearDown(LogCaptureService().clearAllLogs);
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-copy-throw-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        );
+        when(
+          () => mockC2pa.resignDerived(
+            outputPath: any(named: 'outputPath'),
+            sourcePath: any(named: 'sourcePath'),
+            action: any(named: 'action'),
+          ),
+        ).thenThrow(StateError('signer gone'));
+
+        final result = await service.renderWatermarkedCopy(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+
+        expect(result, isA<WatermarkDownloadFailure>());
+        expect(
+          LogCaptureService().getRecentLogs().map((entry) => entry.message),
+          contains(contains('renderWatermarkedCopy failed')),
+        );
+      });
+
+      test('does not render a copy cancelled while the video was '
+          'downloading', () async {
+        final editor = _arrangeWatermarkRender(
+          tempPrefix: 'watermark-copy-cancelled-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        ).editor;
+
+        final stages = <WatermarkDownloadStage>[];
+        final result = await service.renderWatermarkedCopy(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: stages.add,
+          isCancelled: () => true,
+        );
+
+        expect(result, isA<WatermarkDownloadFailure>());
+        expect(stages, [
+          WatermarkDownloadStage.downloading,
+          WatermarkDownloadStage.watermarking,
+        ]);
+        expect(editor.lastRenderTask, isNull);
+        verifyNever(
+          () => mockC2pa.resignDerived(
+            outputPath: any(named: 'outputPath'),
+            sourcePath: any(named: 'sourcePath'),
+            action: any(named: 'action'),
+          ),
+        );
+      });
+    });
+
+    group('cancelWatermarkedCopy', () {
+      test('does not start a render after cancellation while locating '
+          'the output directory', () async {
+        final fixture = _arrangeWatermarkRender(
+          tempPrefix: 'watermark-copy-output-path-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        );
+        final temporaryPath = _HeldTemporaryPath();
+        PathProviderPlatform.instance = temporaryPath;
+        final video = _createTestVideo();
+        var cancelled = false;
+
+        final copy = service.renderWatermarkedCopy(
+          video: video,
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+          isCancelled: () => cancelled,
+        );
+        await temporaryPath.requested.future;
+        cancelled = true;
+        await service.cancelWatermarkedCopy(video);
+        temporaryPath.path.complete(fixture.videoFile.parent.path);
+
+        expect(await copy, isA<WatermarkDownloadFailure>());
+        expect(fixture.editor.lastRenderTask, isNull);
+      });
+
+      test('stops the copy that is rendering and leaves a Save Video of the '
+          'same video rendering', () async {
+        final editor = _HeldProVideoEditor();
+        addTearDown(editor.close);
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-copy-cancel-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+          fakeEditor: editor,
+        );
+        final video = _createTestVideo();
+
+        final save = service.downloadWithWatermark(
+          video: video,
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+        await editor.starts.moveNext();
+        final copy = service.renderWatermarkedCopy(
+          video: video,
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+        await editor.starts.moveNext();
+
+        await service.cancelWatermarkedCopy(video);
+        editor.releaseAll();
+
+        expect(await copy, isA<WatermarkDownloadFailure>());
+        expect(await save, isA<WatermarkDownloadSuccess>());
         verify(() => mockGallerySave.saveVideoToGallery(any())).called(1);
       });
     });

@@ -1,11 +1,13 @@
 package co.openvine.app
 
+import android.content.Intent
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -52,14 +54,19 @@ class InstagramStorySharePluginTest {
                 targetPackage = "com.instagram.android",
                 mimeType = "video/mp4",
                 extras = mapOf("source_application" to "1234567890"),
+                // Without it Instagram cannot read the content URI.
+                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION,
             ),
-            instagramStoryIntentSpec("1234567890"),
+            instagramStoryIntentSpec("1234567890", sharesVideo = true),
         )
     }
 
     @Test
-    fun `the lookup for whether Instagram is installed carries no app id`() {
-        assertEquals(emptyMap<String, String>(), instagramStoryIntentSpec(null).extras)
+    fun `the lookup for whether Instagram is installed carries no app id or grant`() {
+        val lookup = instagramStoryIntentSpec(null, sharesVideo = false)
+
+        assertEquals(emptyMap<String, String>(), lookup.extras)
+        assertEquals(0, lookup.flags)
     }
 
     @Test
@@ -99,6 +106,28 @@ class InstagramStorySharePluginTest {
     }
 
     @Test
+    fun `the expiry sweep removes only expired share copies`() {
+        val dir = temp.newFolder("instagram_story_share")
+        val longAgo = System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(10)
+        fun file(name: String, modified: Long = System.currentTimeMillis()) =
+            File(dir, name).apply {
+                writeBytes(byteArrayOf(1))
+                assertTrue(setLastModified(modified))
+            }
+        val expired = file("story-1.mp4", longAgo)
+        val fresh = file("story-2.mp4")
+        val otherName = file("notes.mp4", longAgo)
+        val otherKind = file("story-3.mov", longAgo)
+
+        deleteExpiredInstagramStoryShareCopies(dir)
+
+        assertFalse(expired.exists())
+        assertTrue(fresh.exists())
+        assertTrue(otherName.exists())
+        assertTrue(otherKind.exists())
+    }
+
+    @Test
     fun `fails when the video does not exist`() {
         val cacheDir = temp.newFolder("cache")
 
@@ -127,6 +156,18 @@ class InstagramStorySharePluginTest {
         assertThrows(IOException::class.java) {
             copyToInstagramStoryShareDir(notADirectory, video("v.mp4", byteArrayOf(1)))
         }
+    }
+
+    @Test
+    fun `only a file inside the cache directory is handed to Instagram`() {
+        val cacheDir = temp.newFolder("cache")
+        val other = temp.newFolder("cache2")
+
+        assertTrue(isInsideCacheDir(cacheDir, File(cacheDir, "watermarked_1.mp4")))
+        assertTrue(isInsideCacheDir(cacheDir, File(cacheDir, "nested/v.mp4")))
+        assertFalse(isInsideCacheDir(cacheDir, File(other, "v.mp4")))
+        assertFalse(isInsideCacheDir(cacheDir, File(cacheDir, "../cache2/v.mp4")))
+        assertFalse(isInsideCacheDir(cacheDir, cacheDir))
     }
 
     @Test
@@ -173,7 +214,7 @@ class InstagramStorySharePluginTest {
 
         assertTrue(
             "queries: $visiblePackages",
-            instagramStoryIntentSpec(null).targetPackage in visiblePackages,
+            instagramStoryIntentSpec(null, sharesVideo = false).targetPackage in visiblePackages,
         )
     }
 }

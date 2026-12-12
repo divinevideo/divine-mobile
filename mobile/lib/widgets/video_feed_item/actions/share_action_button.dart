@@ -26,8 +26,10 @@ import 'package:openvine/features/crossposting/crossposting_navigation.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/instagram_story_share_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -517,17 +519,36 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
 
   Future<String> _resolveWatermarkText() async {
     final profileRepo = ref.read(profileReadRepositoryProvider);
+    // Read before the lookup: the sheet can unmount while it runs.
+    final crashReporting = ref.read(crashReportingServiceProvider);
     UserProfile? profile;
     try {
       profile = await profileRepo?.getCachedProfile(
         pubkey: widget.video.pubkey,
       );
-    } catch (error) {
+    } catch (error, stackTrace) {
+      // The watermark falls back to the author's name rather than abandoning
+      // the save or share; a programming error is still reported.
       Log.warning(
-        'Could not read the cached profile for the watermark (${error.runtimeType})',
+        'Could not read the cached profile for the watermark',
         name: 'ShareActionButton',
         category: LogCategory.ui,
+        error: error,
+        stackTrace: stackTrace,
       );
+      final reportable = asReportableError(
+        error,
+        context: 'ShareActionButton._resolveWatermarkText',
+      );
+      if (reportable != null) {
+        unawaited(
+          crashReporting.recordError(
+            reportable,
+            stackTrace,
+            reason: 'ShareActionButton._resolveWatermarkText',
+          ),
+        );
+      }
     }
     return resolveWatermarkText(
       profile: profile,
@@ -599,7 +620,8 @@ class _UnifiedShareSheetView extends StatelessWidget {
   final Future<void> Function()? onSaveOriginal;
   final Future<void> Function() onSaveWithWatermark;
 
-  /// Null when Instagram is not installed or this build cannot share to it.
+  /// Null until the lookup confirms this build can share to an installed
+  /// Instagram.
   final Future<void> Function()? onShareToInstagramStories;
   final Future<void> Function()? onCrosspost;
   final VoidCallback onCrosspostShown;

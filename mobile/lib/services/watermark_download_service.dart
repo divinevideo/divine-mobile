@@ -1,5 +1,5 @@
-// ABOUTME: Orchestrates downloading a video, applying a watermark overlay, and saving to gallery
-// ABOUTME: Emits progress updates for UI feedback during the multi-step process
+// ABOUTME: Downloads a video and renders a watermark onto it, then saves it to
+// ABOUTME: the gallery or leaves a temporary copy for another app, with progress
 
 import 'dart:io';
 
@@ -44,7 +44,7 @@ sealed class WatermarkDownloadResult {
 }
 
 /// The watermarked video is ready: saved to the gallery, or rendered to a
-/// temporary copy by `renderWatermarkedCopy`.
+/// temporary copy by [WatermarkDownloadService.renderWatermarkedCopy].
 class WatermarkDownloadSuccess extends WatermarkDownloadResult {
   /// Creates a [WatermarkDownloadSuccess] with the output [filePath].
   const WatermarkDownloadSuccess(this.filePath);
@@ -88,8 +88,8 @@ const _maxWatermarkFrameRate = 60;
 String _redownloadCacheKey(String videoId) =>
     '$videoId-redownload-${DateTime.now().microsecondsSinceEpoch}';
 
-/// Service that downloads a video, applies a Divine watermark, and saves
-/// the result to the device gallery.
+/// Service that downloads a video and applies a Divine watermark, saving the
+/// result to the device gallery or rendering a temporary copy to hand on.
 class WatermarkDownloadService {
   /// Creates a [WatermarkDownloadService] with required dependencies.
   ///
@@ -122,7 +122,7 @@ class WatermarkDownloadService {
     required ValueChanged<WatermarkDownloadStage> onProgress,
   }) {
     const operation = 'downloadWithWatermark';
-    return _reportingFailures(() async {
+    return _reportingFailures(operation, () async {
       final rendered = await _renderWatermarked(
         operation: operation,
         renderTaskId: '${video.id}_watermark',
@@ -175,37 +175,60 @@ class WatermarkDownloadService {
   /// never returns [WatermarkDownloadPermissionDenied], and [onProgress]
   /// never reports [WatermarkDownloadStage.saving]. The copy is swept from
   /// the temporary directory by a later render, like every watermark render.
+  ///
+  /// When [isCancelled] answers true once the video is downloaded, the copy is
+  /// not rendered and a [WatermarkDownloadFailure] is returned. A copy already
+  /// rendering is stopped by [cancelWatermarkedCopy].
   Future<WatermarkDownloadResult> renderWatermarkedCopy({
     required VideoEvent video,
     required String watermarkText,
     required ValueChanged<WatermarkDownloadStage> onProgress,
+    bool Function()? isCancelled,
   }) => _reportingFailures(
+    'renderWatermarkedCopy',
     () => _renderWatermarked(
       operation: 'renderWatermarkedCopy',
-      renderTaskId: '${video.id}_watermarked_copy',
+      renderTaskId: _watermarkedCopyTaskId(video),
       video: video,
       watermarkText: watermarkText,
       onProgress: onProgress,
+      isCancelled: isCancelled,
     ),
   );
 
+  /// Stops a [renderWatermarkedCopy] of [video] that is rendering; it then
+  /// returns a [WatermarkDownloadFailure].
+  ///
+  /// A [downloadWithWatermark] of the same video renders under another task
+  /// id and keeps running.
+  Future<void> cancelWatermarkedCopy(VideoEvent video) =>
+      VideoEditorRenderService.cancelTask(_watermarkedCopyTaskId(video));
+
+  static String _watermarkedCopyTaskId(VideoEvent video) =>
+      '${video.id}_watermarked_copy';
+
   Future<WatermarkDownloadResult> _reportingFailures(
-    Future<WatermarkDownloadResult> Function() operation,
+    String operation,
+    Future<WatermarkDownloadResult> Function() run,
   ) async {
     try {
-      return await operation();
-    } on WatermarkGenerationException catch (e) {
+      return await run();
+    } on WatermarkGenerationException catch (e, stackTrace) {
       Log.warning(
-        'Watermark generation failed: ${e.message}',
+        '$operation: watermark generation failed: ${e.message}',
         name: _logName,
         category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
       );
       return WatermarkDownloadFailure('Watermark error: ${e.message}');
-    } catch (e) {
+    } catch (e, stackTrace) {
       Log.warning(
-        'Watermark download failed: $e',
+        '$operation failed: $e',
         name: _logName,
         category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
       );
       return WatermarkDownloadFailure('Unexpected error: $e');
     }
@@ -225,6 +248,7 @@ class WatermarkDownloadService {
     required VideoEvent video,
     required String watermarkText,
     required ValueChanged<WatermarkDownloadStage> onProgress,
+    bool Function()? isCancelled,
   }) async {
     Log.info(
       '$operation started: videoId=${video.id}',
@@ -275,7 +299,20 @@ class WatermarkDownloadService {
       watermarkText: watermarkText,
     );
 
+    final tempDir = await getTemporaryDirectory();
+    // Check after the last await before registering the render. Cancelling
+    // before registration has no native task to stop.
+    if (isCancelled?.call() ?? false) {
+      Log.info(
+        '$operation cancelled before rendering: videoId=${video.id}',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return const WatermarkDownloadFailure('Cancelled before rendering');
+    }
+
     final outputPath = await _renderWithWatermark(
+      tempDir: tempDir,
       videoFile: videoFile,
       watermarkBytes: watermarkBytes,
       taskId: renderTaskId,
@@ -458,12 +495,12 @@ class WatermarkDownloadService {
 
   /// Renders the video with the watermark overlay.
   Future<String?> _renderWithWatermark({
+    required Directory tempDir,
     required File videoFile,
     required Uint8List watermarkBytes,
     required String taskId,
   }) async {
     try {
-      final tempDir = await getTemporaryDirectory();
       deleteStaleWatermarkRenders(tempDir);
       final outputPath =
           '${tempDir.path}/watermarked_${DateTime.now().microsecondsSinceEpoch}.mp4';
@@ -498,9 +535,10 @@ class WatermarkDownloadService {
   }
 
   /// Deletes leftover `watermarked_*.mp4` renders in [tempDir] from previous
-  /// saves that are older than [TempRenderJanitor.staleRenderAge]. Called before each new
-  /// render so the temp directory stays bounded to roughly the last hour of
-  /// renders instead of leaking one full-size video per save.
+  /// saves and shares that are older than [TempRenderJanitor.staleRenderAge].
+  /// Called before each new render so the temp directory stays bounded to
+  /// roughly the last hour of renders instead of leaking one full-size video
+  /// per save or share.
   /// Best-effort: never throws.
   @visibleForTesting
   void deleteStaleWatermarkRenders(Directory tempDir) =>

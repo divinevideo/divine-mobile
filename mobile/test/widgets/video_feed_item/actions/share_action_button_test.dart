@@ -35,8 +35,10 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/features/oauth/app_oauth_support.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/instagram_story_share_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
@@ -49,6 +51,7 @@ import 'package:openvine/router/router.dart';
 import 'package:openvine/router/share_delivery_host.dart';
 import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 import 'package:openvine/services/content_deletion_service.dart';
+import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/instagram_story_share_service.dart';
@@ -120,6 +123,9 @@ class _FakeCuratedListsState extends CuratedListsState {
 }
 
 class _FakeVideoEvent extends Fake implements VideoEvent {}
+
+class _MockCrashReportingService extends Mock
+    implements CrashReportingService {}
 
 class _MockInstagramStoryShareService extends Mock
     implements InstagramStoryShareService {}
@@ -661,6 +667,7 @@ void main() {
         Future<void> pumpSheet(
           WidgetTester tester, {
           required bool instagramAvailable,
+          CrashReportingService? crashReporting,
         }) async {
           when(
             instagramStoryShareService.isAvailable,
@@ -682,6 +689,10 @@ void main() {
                 watermarkDownloadServiceProvider.overrideWithValue(
                   watermarkDownloadService,
                 ),
+                if (crashReporting != null)
+                  crashReportingServiceProvider.overrideWithValue(
+                    crashReporting,
+                  ),
               ],
               mockAuthService: createMockAuthService(),
               mockProfileRepository: mockProfileRepository,
@@ -713,6 +724,26 @@ void main() {
           expect(find.text(l10n.shareSheetInstagramStories), findsNothing);
         });
 
+        testWidgets('asks again each time the share sheet opens', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await pumpSheet(tester, instagramAvailable: false);
+          expect(find.text(l10n.shareSheetInstagramStories), findsNothing);
+
+          Navigator.of(tester.element(find.text(l10n.shareSheetShareVia)))
+              .pop();
+          await tester.pumpAndSettle();
+          // Instagram installed while the share sheet was closed.
+          when(
+            instagramStoryShareService.isAvailable,
+          ).thenAnswer((_) async => true);
+          await tester.tap(find.byType(GestureDetector));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.shareSheetInstagramStories), findsOneWidget);
+        });
+
         testWidgets('tapping it closes the share sheet and prepares the '
             'video for Instagram', (tester) async {
           final l10n = lookupAppLocalizations(const Locale('en'));
@@ -722,6 +753,7 @@ void main() {
               video: any(named: 'video'),
               watermarkText: any(named: 'watermarkText'),
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).thenAnswer((_) => render.future);
 
@@ -741,6 +773,7 @@ void main() {
               video: testVideo,
               watermarkText: any(named: 'watermarkText'),
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).called(1);
           verifyNever(() => instagramStoryShareService.shareVideo(any()));
@@ -759,6 +792,7 @@ void main() {
               video: any(named: 'video'),
               watermarkText: any(named: 'watermarkText'),
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).thenAnswer((_) => render.future);
           when(
@@ -786,6 +820,51 @@ void main() {
           expect(find.byType(ShareActionButton), findsOneWidget);
         });
 
+        testWidgets('starts no share when the share sheet is closed during '
+            'the profile lookup', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final lookup = Completer<UserProfile?>();
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer((_) => lookup.future);
+          final action = find.text(l10n.shareSheetInstagramStories);
+          await tester.tap(action);
+          Navigator.of(tester.element(action)).pop();
+          // Still mounted while it slides away, so `mounted` alone would let
+          // the share through.
+          await tester.pump();
+          expect(action, findsOneWidget);
+
+          lookup.complete(null);
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byType(InstagramStoryShareView, skipOffstage: false),
+            findsNothing,
+          );
+          verifyNever(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          );
+          expect(find.byType(ShareActionButton), findsOneWidget);
+        });
+
         testWidgets('two taps during profile lookup start one share', (
           tester,
         ) async {
@@ -797,6 +876,7 @@ void main() {
               video: any(named: 'video'),
               watermarkText: any(named: 'watermarkText'),
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).thenAnswer((_) => render.future);
 
@@ -825,10 +905,53 @@ void main() {
               video: testVideo,
               watermarkText: any(named: 'watermarkText'),
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).called(1);
           render.complete(const WatermarkDownloadFailure('stopped'));
           await tester.pumpAndSettle();
+        });
+
+        testWidgets("watermarks the creator's NIP-05 from the cached "
+            'profile', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          testVideo = testVideo.copyWith(authorName: 'Fixture Creator');
+          when(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: any(named: 'video'),
+              watermarkText: any(named: 'watermarkText'),
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+
+          await pumpSheet(tester, instagramAvailable: true);
+          when(
+            () => mockProfileRepository.getCachedProfile(
+              pubkey: testVideo.pubkey,
+            ),
+          ).thenAnswer(
+            (_) async => UserProfile(
+              pubkey: testVideo.pubkey,
+              createdAt: DateTime.utc(2026),
+              eventId: 'e' * 64,
+              rawData: const {},
+              name: 'Carol',
+              nip05: '_@carol.divine.video',
+            ),
+          );
+
+          await tester.tap(find.text(l10n.shareSheetInstagramStories));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => watermarkDownloadService.renderWatermarkedCopy(
+              video: testVideo,
+              watermarkText: '@carol.divine.video',
+              onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).called(1);
         });
 
         testWidgets('uses the video author when the profile cache read fails', (
@@ -841,10 +964,23 @@ void main() {
               video: any(named: 'video'),
               watermarkText: any(named: 'watermarkText'),
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+          final crashReporting = _MockCrashReportingService();
+          when(
+            () => crashReporting.recordError(
+              any<Object>(),
+              any(),
+              reason: any(named: 'reason'),
+            ),
+          ).thenAnswer((_) async {});
 
-          await pumpSheet(tester, instagramAvailable: true);
+          await pumpSheet(
+            tester,
+            instagramAvailable: true,
+            crashReporting: crashReporting,
+          );
           when(
             () => mockProfileRepository.getCachedProfile(
               pubkey: testVideo.pubkey,
@@ -859,8 +995,25 @@ void main() {
               video: testVideo,
               watermarkText: '@Fixture Creator',
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).called(1);
+          // A closed cache is a programming error, so it is still reported.
+          final reported = verify(
+            () => crashReporting.recordError(
+              captureAny<Object>(),
+              any(),
+              reason: any(named: 'reason'),
+            ),
+          ).captured.single;
+          expect(
+            reported,
+            isA<Reportable<Object>>().having(
+              (r) => r.unwrap(),
+              'unwrap',
+              isA<StateError>(),
+            ),
+          );
         });
       });
 
