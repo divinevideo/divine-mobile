@@ -82,6 +82,10 @@ abstract final class EffectSettingKeys {
   /// How dark or wide an effect's outlines are, as a share of the default.
   static const outline = 'outline';
 
+  /// How deep the emboss presses the picture into its plate, as a share of
+  /// the default: 0 leaves the plate flat.
+  static const depth = 'depth';
+
   /// How many shades or bands an effect uses.
   static const levels = 'levels';
 
@@ -240,6 +244,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       nightVisionVideoEffectId => _nightVisionSettings,
       xRayVideoEffectId => _xRaySettings,
       hologramVideoEffectId => _hologramSettings,
+      embossVideoEffectId => _embossSettings,
       popArtVideoEffectId => _popArtSettings,
       paperCutVideoEffectId => _paperCutSettings,
       crossStitchVideoEffectId => _crossStitchSettings,
@@ -1569,6 +1574,18 @@ const _hologramSettings = <EffectSetting>[
     key: VideoEffectParams.flicker,
     label: EffectSettingLabel.flicker,
     group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
+  ),
+];
+
+/// How deep the emboss presses the picture into its plate, from flat to
+/// twice the default; see the native `EmbossVideoEffect`.
+const _embossSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.depth,
+    label: EffectSettingLabel.depth,
+    group: EffectSettingGroup.look,
     defaultValue: 1,
     max: 2,
   ),

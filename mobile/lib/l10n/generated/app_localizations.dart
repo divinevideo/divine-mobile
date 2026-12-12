@@ -17466,6 +17466,12 @@ abstract class AppLocalizations {
   /// **'Hologram'**
   String get videoEditorEffectHologram;
 
+  /// Name of a video effect: the picture looks pressed into a grey metal plate, its shapes standing out in relief, lit from the top left like a stamped coin or medal.
+  ///
+  /// In en, this message translates to:
+  /// **'Emboss'**
+  String get videoEditorEffectEmboss;
+
   /// Name of a colour-graded look in the video effects picker: the blockbuster film grade, with teal (blue-green) shadows and greens, and warm orange skin and highlights. Keep the colour names short; "& " may become your language's "and".
   ///
   /// In en, this message translates to:
@@ -18287,6 +18293,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Outline'**
   String get videoEditorEffectSettingOutline;
+
+  /// Slider label in the Emboss video effect's settings: how deep the picture is pressed into the metal plate, from flat to a strong relief.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth'**
+  String get videoEditorEffectSettingDepth;
 
   /// Slider label in a video effect's settings: how many shades or colour steps the effect uses.
   ///

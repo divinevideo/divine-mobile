@@ -68,6 +68,7 @@
 		2E7E5732CD1D880ED2BB9D0B /* NightVisionVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9152806A23B00F3DB0544F70 /* NightVisionVideoEffect.swift */; };
 		70A324E7C17D281C8AEF7E5A /* XRayVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = F178E4A4F3909941224112FA /* XRayVideoEffect.swift */; };
 		681A0A0F1CD343C2B4B24C98 /* HologramVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = F097E7FDFCC071742CD8B210 /* HologramVideoEffect.swift */; };
+		A2BD54406DFB80A768E515E4 /* EmbossVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28D47C18885A8087A2678F2C /* EmbossVideoEffect.swift */; };
 		96AFA3B7D9B30593590348EB /* PopArtVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFEA0D540785066AD46222CB /* PopArtVideoEffect.swift */; };
 		CAEF529431493EA93E061C8C /* PaperCutVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07DE48D73BAFAD61F46BF90A /* PaperCutVideoEffect.swift */; };
 		0C8EF03191AD61665D3D472D /* CrossStitchVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = A93B7C36659CA56AFAF76C8D /* CrossStitchVideoEffect.swift */; };
@@ -266,6 +267,7 @@
 		9152806A23B00F3DB0544F70 /* NightVisionVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NightVisionVideoEffect.swift; sourceTree = "<group>"; };
 		F178E4A4F3909941224112FA /* XRayVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = XRayVideoEffect.swift; sourceTree = "<group>"; };
 		F097E7FDFCC071742CD8B210 /* HologramVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HologramVideoEffect.swift; sourceTree = "<group>"; };
+		28D47C18885A8087A2678F2C /* EmbossVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EmbossVideoEffect.swift; sourceTree = "<group>"; };
 		CFEA0D540785066AD46222CB /* PopArtVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PopArtVideoEffect.swift; sourceTree = "<group>"; };
 		07DE48D73BAFAD61F46BF90A /* PaperCutVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PaperCutVideoEffect.swift; sourceTree = "<group>"; };
 		A93B7C36659CA56AFAF76C8D /* CrossStitchVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CrossStitchVideoEffect.swift; sourceTree = "<group>"; };
@@ -602,6 +604,7 @@
 				9152806A23B00F3DB0544F70 /* NightVisionVideoEffect.swift */,
 				F178E4A4F3909941224112FA /* XRayVideoEffect.swift */,
 				F097E7FDFCC071742CD8B210 /* HologramVideoEffect.swift */,
+				28D47C18885A8087A2678F2C /* EmbossVideoEffect.swift */,
 				CFEA0D540785066AD46222CB /* PopArtVideoEffect.swift */,
 				07DE48D73BAFAD61F46BF90A /* PaperCutVideoEffect.swift */,
 				A93B7C36659CA56AFAF76C8D /* CrossStitchVideoEffect.swift */,
@@ -1184,6 +1187,7 @@
 				2E7E5732CD1D880ED2BB9D0B /* NightVisionVideoEffect.swift in Sources */,
 				70A324E7C17D281C8AEF7E5A /* XRayVideoEffect.swift in Sources */,
 				681A0A0F1CD343C2B4B24C98 /* HologramVideoEffect.swift in Sources */,
+				A2BD54406DFB80A768E515E4 /* EmbossVideoEffect.swift in Sources */,
 				96AFA3B7D9B30593590348EB /* PopArtVideoEffect.swift in Sources */,
 				CAEF529431493EA93E061C8C /* PaperCutVideoEffect.swift in Sources */,
 				0C8EF03191AD61665D3D472D /* CrossStitchVideoEffect.swift in Sources */,

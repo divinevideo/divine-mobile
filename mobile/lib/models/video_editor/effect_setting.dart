@@ -52,6 +52,7 @@ enum EffectSettingLabel {
   wind,
   dotSize,
   outline,
+  depth,
   levels,
   pixelSize,
   offset,

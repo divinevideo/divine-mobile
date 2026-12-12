@@ -313,6 +313,10 @@ const xRayVideoEffectId = 'divine.xray';
 /// native `HologramVideoEffect` on Android, iOS and macOS.
 const hologramVideoEffectId = 'divine.hologram';
 
+/// The id Divine's emboss is registered under with pro_video_editor, by the
+/// native `EmbossVideoEffect` on Android, iOS and macOS.
+const embossVideoEffectId = 'divine.emboss';
+
 /// The id Divine's pop art grid is registered under with pro_video_editor, by
 /// the native `PopArtVideoEffect` on Android, iOS and macOS.
 const popArtVideoEffectId = 'divine.popArt';
@@ -415,7 +419,8 @@ enum EditorEffectCategory {
 
   /// The picture is redrawn in another medium (paint, pencil, print, paper,
   /// thread, bricks, glass, neon or characters), seen through another
-  /// camera (thermal, night vision, X-ray) or projected as a hologram.
+  /// camera (thermal, night vision, X-ray), projected as a hologram or
+  /// pressed into a metal plate.
   art,
 
   /// The picture breaks up digitally.
@@ -908,6 +913,11 @@ class EditorEffectType {
   /// ends where it began; see [loopingEffectWindowUs].
   static const hologram = EditorEffectType.custom(hologramVideoEffectId);
 
+  /// Emboss: the picture pressed into a grey metal plate, its shapes raised
+  /// where it is bright and sunk where it is dark, lit from the top left.
+  /// It holds still.
+  static const emboss = EditorEffectType.custom(embossVideoEffectId);
+
   /// Pop art: four copies in a grid, each screen-printed in three flat tones
   /// of its own bold colours.
   static const popArt = EditorEffectType.custom(popArtVideoEffectId);
@@ -1161,6 +1171,7 @@ class EditorEffectType {
     nightVision,
     xRay,
     hologram,
+    emboss,
     tealOrange,
     warmFilm,
     slideFilm,
@@ -1280,7 +1291,8 @@ class EditorEffectType {
       thermalVideoEffectId ||
       nightVisionVideoEffectId ||
       xRayVideoEffectId ||
-      hologramVideoEffectId => EditorEffectCategory.art,
+      hologramVideoEffectId ||
+      embossVideoEffectId => EditorEffectCategory.art,
       fisheyeVideoEffectId ||
       pinchVideoEffectId ||
       dropsVideoEffectId ||
