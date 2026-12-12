@@ -143,7 +143,7 @@ class VideoStats {
       final tags = eventData['tags'] as List<dynamic>;
       for (final tag in tags) {
         if (tag is List && tag.length >= 2 && tag[0] == 'loops') {
-          final parsed = tryParseArchivalLoopCount(tag[1]?.toString());
+          final parsed = tryParseArchivalLoopCount(tag[1]);
           if (parsed != null && parsed > 0) {
             loops = parsed;
             break;

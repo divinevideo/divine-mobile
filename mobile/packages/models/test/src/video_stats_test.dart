@@ -821,8 +821,31 @@ void main() {
           expect(tryParseArchivalLoopCount(9007199254740992), isNull);
           expect(
             tryParseArchivalLoopCount('9,007,199,254,740,991'),
-            9007199254740991,
+            equals(9007199254740991),
           );
+          expect(tryParseArchivalLoopCount(-0.5), isNull);
+          expect(tryParseArchivalLoopCount(12.9), isNull);
+          expect(tryParseArchivalLoopCount(42.0), equals(42));
+
+          final fractionalFallback = VideoStats.fromJson(const {
+            'id': 'test-id-4',
+            'pubkey': 'test-pubkey',
+            'created_at': 1457922740,
+            'kind': 34236,
+            'd_tag': 'vine-4',
+            'video_url': 'https://example.com/video-4.mp4',
+            'embedded_loops': -0.5,
+            'original_loops': 12.9,
+            'tags': [
+              ['loops', 42.5],
+              ['loops', 42.0],
+            ],
+            'reactions': 0,
+            'comments': 0,
+            'reposts': 0,
+            'engagement_score': 0,
+          });
+          expect(fractionalFallback.loops, equals(42));
         },
       );
 

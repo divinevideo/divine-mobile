@@ -37,8 +37,27 @@ final _validArchivalLoopString = RegExp(r'^(?:\d+|\d{1,3}(?:,\d{3})+)$');
 final _leadingZeros = RegExp(r'^0+(?=\d)');
 
 /// Parses an archival loop count while rejecting malformed comma separators,
-/// unsafe values above 2^53 - 1, and known max-int missing-count sentinels.
+/// fractional or negative numbers, unsafe values above 2^53 - 1, and known
+/// max-int missing-count sentinels.
 int? tryParseArchivalLoopCount(dynamic value) {
+  if (value is int) {
+    if (value < 0 || value > _maxSafeArchivalLoopCount) return null;
+    return _invalidEngagementCountStrings.contains(value.toString())
+        ? null
+        : value;
+  }
+  if (value is double) {
+    if (!value.isFinite ||
+        value < 0 ||
+        value > _maxSafeArchivalLoopCount ||
+        value.truncateToDouble() != value) {
+      return null;
+    }
+    final asInt = value.toInt();
+    return _invalidEngagementCountStrings.contains(asInt.toString())
+        ? null
+        : asInt;
+  }
   if (value is String) {
     final trimmed = value.trim();
     if (!_validArchivalLoopString.hasMatch(trimmed)) return null;
@@ -53,9 +72,7 @@ int? tryParseArchivalLoopCount(dynamic value) {
     if (parsed == null || parsed > _maxSafeArchivalLoopCount) return null;
     return parsed;
   }
-  final parsed = tryParseEngagementCount(value);
-  if (parsed == null || parsed > _maxSafeArchivalLoopCount) return null;
-  return parsed;
+  return null;
 }
 
 int? _parseCount(dynamic value) {
