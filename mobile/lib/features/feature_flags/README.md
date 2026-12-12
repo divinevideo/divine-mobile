@@ -200,13 +200,7 @@ sources without waiting for DNS.
 `bunnyPlayback` is an internal flag, off by default. Enable it per device in
 Developer Mode, or use `--dart-define=FF_BUNNY_PLAYBACK=true` in a build.
 
-It stays off until the selection path and the normal playback path enforce the
-same policy, as Daniel Cadenas recommended in the review of #11974. Two costs
-apply to every Android and iOS user while it is on, whatever the server
-rollout. Eligible videos wait on a lookup and skip disk prefetch even at `0`
-rollout (see below). And for 30 seconds after three failed lookups in a row,
-the app stops asking, so a video that is not cached plays from the normal media
-host without the lookup's policy check.
+It stays off until the selection path and the normal playback path enforce the same policy, as Daniel Cadenas recommended in the review of #11974. When server selection is active on Android or iOS, eligible videos wait on a lookup and skip disk prefetch even at `0` rollout. Three lookup exceptions, such as timeouts or 5xx responses, without a valid answer in between start a 30-second pause on new lookups for uncached videos. Further exceptions restart the active pause. During the pause, those videos can play from the normal media host without the lookup's policy check.
 
 Server-side `bunny_playback_rollout_percent` (`0`–`100`) controls which new lookups can return Bunny sources. At `0`, new server responses contain no Bunny paths. The lookup cache can reuse a prior result for 30 seconds, and existing players can continue using their current source.
 
@@ -218,10 +212,9 @@ and 480p paths through `BUNNY_PLAYBACK_PATHS` for isolated fixtures. B2 canary
 selection takes precedence. Authenticated retries remain canonical.
 
 Selection requests have a one-second deadline, at most eight concurrent parents,
-256 cached parents, 30-second expiry, and a 30-second pause after three
-consecutive transport/5xx failures. Neither the pause nor the concurrency bound
-skips the lookup for a video that would play from disk cache, so a denial still
-blocks cached bytes. Transport/configuration failures keep
+256 cached parents, and 30-second expiry. Neither the pause nor the concurrency
+bound skips the lookup for a video that would play from disk cache, so a denial
+still blocks cached bytes. Transport/configuration failures keep
 canonical playback. A policy denial remains terminal, including when event-key
 video bytes are cached. Bunny network/timeout/503 failures can use the matching
 canonical source; 401/403/404 and unknown failures stop. HLS children carry no viewer credentials. Android bypasses its app-owned
