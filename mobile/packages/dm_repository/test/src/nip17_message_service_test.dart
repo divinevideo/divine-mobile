@@ -2090,6 +2090,138 @@ void main() {
           },
         );
 
+        /// Answers each publish with the next of [answers] and returns the
+        /// wraps the relays were sent, in order.
+        List<Event> relayAnswersInTurn(
+          List<PublishOutcome Function(String eventId)> answers,
+        ) {
+          final sent = <Event>[];
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).thenAnswer((inv) async {
+            final event = inv.positionalArguments[0] as Event;
+            sent.add(event);
+            return answers[sent.length - 1](event.id);
+          });
+          return sent;
+        }
+
+        PublishOutcome unanswered(String id) => PublishOutcome(
+          eventId: id,
+          acceptedBy: const [],
+          rejectedBy: const {},
+          noResponseFrom: const [relay],
+        );
+        PublishOutcome refusedForNow(String id) => PublishOutcome(
+          eventId: id,
+          acceptedBy: const [],
+          rejectedBy: const {relay: 'rate-limited: injected'},
+          noResponseFrom: const [],
+        );
+        PublishOutcome refusedForGood(String id) => PublishOutcome(
+          eventId: id,
+          acceptedBy: const [],
+          rejectedBy: const {relay: 'invalid: injected'},
+          noResponseFrom: const [],
+        );
+        PublishOutcome accepted(String id) => PublishOutcome(
+          eventId: id,
+          acceptedBy: const [relay],
+          rejectedBy: const {},
+          noResponseFrom: const [],
+        );
+
+        test(
+          'sends the same signed wrap again after a marker no relay answered',
+          () async {
+            final sent = relayAnswersInTurn([unanswered, accepted]);
+
+            expect(
+              await publish(),
+              SelfApplicationMarkerResult.retryableFailure,
+            );
+            expect(await publish(), SelfApplicationMarkerResult.published);
+
+            expect(sent, hasLength(2));
+            expect(sent[1].id, sent[0].id);
+          },
+        );
+
+        test(
+          'sends the same signed wrap again after a refusal for now',
+          () async {
+            final sent = relayAnswersInTurn([refusedForNow, accepted]);
+
+            await publish();
+            await publish();
+
+            expect(sent, hasLength(2));
+            expect(sent[1].id, sent[0].id);
+          },
+        );
+
+        test(
+          'builds a fresh wrap after a relay refused one for good',
+          () async {
+            final sent = relayAnswersInTurn([refusedForGood, accepted]);
+
+            expect(await publish(), SelfApplicationMarkerResult.refused);
+            await publish();
+
+            expect(sent, hasLength(2));
+            expect(sent[1].id, isNot(sent[0].id));
+          },
+        );
+
+        test('builds a fresh wrap once the read map changes', () async {
+          final sent = relayAnswersInTurn([unanswered, accepted]);
+
+          await publish();
+          await service.publishSelfApplicationMarkerDetailed(
+            content: '{"v":1,"read":{"a,b":1}}',
+            tags: readTags,
+          );
+
+          expect(sent, hasLength(2));
+          expect(sent[1].id, isNot(sent[0].id));
+        });
+
+        test('builds a fresh wrap after the kept one was accepted', () async {
+          final sent = relayAnswersInTurn([unanswered, accepted, accepted]);
+
+          await publish();
+          await publish();
+          await publish();
+
+          expect(sent, hasLength(3));
+          expect(sent[1].id, sent[0].id, reason: 'the kept wrap went again');
+          expect(sent[2].id, isNot(sent[1].id));
+        });
+
+        test(
+          'sends the same signed wrap again after a publish threw',
+          () async {
+            final sent = relayAnswersInTurn([
+              (_) => throw StateError('socket gone'),
+              accepted,
+            ]);
+
+            expect(
+              await publish(),
+              SelfApplicationMarkerResult.retryableFailure,
+            );
+            expect(await publish(), SelfApplicationMarkerResult.published);
+
+            expect(sent, hasLength(2));
+            expect(sent[1].id, sent[0].id);
+          },
+        );
+
         test('keeps a marker whose publish threw retryable', () async {
           when(
             () => mockNostrClient.publishEventAwaitOk(
