@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:openvine/config/app_config.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Why [InstagramStoryShareService.shareVideo] could not hand a video over.
 enum InstagramStoryShareFailure {
@@ -62,17 +63,30 @@ class InstagramStoryShareService {
   /// has a Meta app id, the platform is iOS or Android, and Instagram is
   /// installed.
   ///
-  /// Never throws; a failed lookup counts as unavailable.
+  /// Never throws; a failed lookup is logged and counts as unavailable.
   Future<bool> isAvailable() async {
     if (!_isSupportedHere) return false;
     try {
       return await _channel.invokeMethod<bool>('isAvailable') ?? false;
-    } on PlatformException {
+    } on PlatformException catch (e, stackTrace) {
+      _logFailedLookup(e, stackTrace);
       return false;
-    } on MissingPluginException {
+    } on MissingPluginException catch (e, stackTrace) {
+      _logFailedLookup(e, stackTrace);
       return false;
     }
   }
+
+  // A build with an app id on iOS or Android should always get an answer, so
+  // a failure here means the native side is broken, not that Instagram is
+  // missing: without this line the action would just disappear.
+  void _logFailedLookup(Object error, StackTrace stackTrace) => Log.warning(
+    'Could not ask whether Instagram can take a story',
+    name: 'InstagramStoryShareService',
+    category: LogCategory.video,
+    error: error,
+    stackTrace: stackTrace,
+  );
 
   /// Opens Instagram's story composer on the video at [filePath].
   ///

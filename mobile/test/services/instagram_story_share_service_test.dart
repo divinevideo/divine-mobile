@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/config/app_config.dart';
 import 'package:openvine/services/instagram_story_share_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -101,7 +102,9 @@ void main() {
         expect(calls.single.method, equals('isAvailable'));
       });
 
-      test('is false when the lookup fails', () async {
+      test('is false, and logs why, when the lookup fails', () async {
+        await LogCaptureService().clearAllLogs();
+        addTearDown(LogCaptureService().clearAllLogs);
         stubChannel((_) async => throw PlatformException(code: 'BOOM'));
 
         final available = await const InstagramStoryShareService(
@@ -110,6 +113,10 @@ void main() {
 
         expect(available, isFalse);
         expect(calls, hasLength(1));
+        expect(
+          LogCaptureService().getRecentLogs().map((entry) => entry.message),
+          contains(contains('Could not ask whether Instagram')),
+        );
       });
 
       test('is false when no native side is registered', () async {
