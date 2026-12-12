@@ -35,8 +35,10 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/features/oauth/app_oauth_support.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/instagram_story_share_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
@@ -49,6 +51,7 @@ import 'package:openvine/router/router.dart';
 import 'package:openvine/router/share_delivery_host.dart';
 import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 import 'package:openvine/services/content_deletion_service.dart';
+import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/instagram_story_share_service.dart';
@@ -120,6 +123,9 @@ class _FakeCuratedListsState extends CuratedListsState {
 }
 
 class _FakeVideoEvent extends Fake implements VideoEvent {}
+
+class _MockCrashReportingService extends Mock
+    implements CrashReportingService {}
 
 class _MockInstagramStoryShareService extends Mock
     implements InstagramStoryShareService {}
@@ -661,6 +667,7 @@ void main() {
         Future<void> pumpSheet(
           WidgetTester tester, {
           required bool instagramAvailable,
+          CrashReportingService? crashReporting,
         }) async {
           when(
             instagramStoryShareService.isAvailable,
@@ -682,6 +689,10 @@ void main() {
                 watermarkDownloadServiceProvider.overrideWithValue(
                   watermarkDownloadService,
                 ),
+                if (crashReporting != null)
+                  crashReportingServiceProvider.overrideWithValue(
+                    crashReporting,
+                  ),
               ],
               mockAuthService: createMockAuthService(),
               mockProfileRepository: mockProfileRepository,
@@ -849,8 +860,20 @@ void main() {
               isCancelled: any(named: 'isCancelled'),
             ),
           ).thenAnswer((_) async => const WatermarkDownloadFailure('stopped'));
+          final crashReporting = _MockCrashReportingService();
+          when(
+            () => crashReporting.recordError(
+              any<Object>(),
+              any(),
+              reason: any(named: 'reason'),
+            ),
+          ).thenAnswer((_) async {});
 
-          await pumpSheet(tester, instagramAvailable: true);
+          await pumpSheet(
+            tester,
+            instagramAvailable: true,
+            crashReporting: crashReporting,
+          );
           when(
             () => mockProfileRepository.getCachedProfile(
               pubkey: testVideo.pubkey,
@@ -868,6 +891,22 @@ void main() {
               isCancelled: any(named: 'isCancelled'),
             ),
           ).called(1);
+          // A closed cache is a programming error, so it is still reported.
+          final reported = verify(
+            () => crashReporting.recordError(
+              captureAny<Object>(),
+              any(),
+              reason: any(named: 'reason'),
+            ),
+          ).captured.single;
+          expect(
+            reported,
+            isA<Reportable<Object>>().having(
+              (r) => r.unwrap(),
+              'unwrap',
+              isA<StateError>(),
+            ),
+          );
         });
       });
 
