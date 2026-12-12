@@ -160,6 +160,54 @@ void main() {
           () => curatedListRepository.fetchPublicSeriesBy(_creator),
         ).called(2);
       });
+
+      // The profile's videos grid drops a creator the viewer blocks or mutes
+      // as soon as they do, so the shelf above it must too.
+      testWidgets('reads the series again when the viewer blocks or mutes', (
+        tester,
+      ) async {
+        final reloads = ValueNotifier<int>(0);
+        addTearDown(reloads.dispose);
+        answerSeries([_series('story', 3)]);
+        await pumpShelf(tester, reloads: reloads);
+        expect(find.byType(SeriesShelfCard), findsOneWidget);
+
+        // The repository leaves out series by a blocked creator.
+        answerSeries(const []);
+        ProviderScope.containerOf(
+          tester.element(find.byType(ProfileSeriesShelf)),
+        ).read(blocklistVersionProvider.notifier).increment();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SeriesShelfCard), findsNothing);
+        verify(
+          () => curatedListRepository.fetchPublicSeriesBy(_creator),
+        ).called(2);
+      });
+
+      testWidgets('reads the episodes again when the viewer changes which '
+          'videos they see', (tester) async {
+        final reloads = ValueNotifier<int>(0);
+        addTearDown(reloads.dispose);
+        answerSeries([_series('story', 3)]);
+        await pumpShelf(tester, reloads: reloads);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ProfileSeriesShelf)),
+        );
+
+        container.read(contentFilterVersionProvider.notifier).increment();
+        await tester.pump();
+        await tester.pump();
+        container.read(divineHostFilterVersionProvider.notifier).increment();
+        await tester.pump();
+        await tester.pump();
+
+        verify(
+          () =>
+              videosRepository.getVideosForList(any(), includeFeedShape: false),
+        ).called(3);
+      });
     });
 
     group('renders', () {
