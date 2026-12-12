@@ -46,6 +46,7 @@ void main() {
     final ageVerification = _MockAgeVerificationService();
     when(() => ageVerification.isProtectedMinor).thenReturn(false);
     when(() => ageVerification.isAdultContentVerified).thenReturn(true);
+    when(() => ageVerification.isMatureContentVerified).thenReturn(true);
     when(
       () => mockContentFilterService.ageVerificationService,
     ).thenReturn(ageVerification);

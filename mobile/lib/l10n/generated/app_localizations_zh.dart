@@ -469,6 +469,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contentFiltersAgeGateMessage => '在“安全与隐私”设置中完成年龄验证，即可解锁成人内容过滤';
 
   @override
+  String get contentFiltersAgeGateWebNsfwMessage =>
+      'Confirm you\'re 18 or older in Safety & Privacy settings to unlock these filters. NSFW settings live on divine.video.';
+
+  @override
   String get contentFiltersShow => '显示';
 
   @override
@@ -3253,6 +3257,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get safetySettingsAgeRequired => '查看成人内容前必须完成验证';
+
+  @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW settings live on divine.video.';
 
   @override
   String get safetySettingsAgeLockedForMinor => '你的账号已锁定此项';

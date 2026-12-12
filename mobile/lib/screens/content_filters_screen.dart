@@ -102,8 +102,7 @@ class ContentFiltersView extends StatelessWidget {
                   bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
                 ),
                 children: [
-                  if (!state.isAgeVerified && !usesWebOnlyNsfwControls)
-                    const _AgeGateBanner(),
+                  if (!state.isAgeVerified) const _AgeGateBanner(),
                   if (usesWebOnlyNsfwControls)
                     const _WebManagedNsfwNotice()
                   else
@@ -197,7 +196,9 @@ class _AgeGateBanner extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              context.l10n.contentFiltersAgeGateMessage,
+              usesWebOnlyNsfwControls
+                  ? context.l10n.contentFiltersAgeGateWebNsfwMessage
+                  : context.l10n.contentFiltersAgeGateMessage,
               style: VineTheme.bodySmallFont(
                 color: context.vineColors.secondaryText,
               ),

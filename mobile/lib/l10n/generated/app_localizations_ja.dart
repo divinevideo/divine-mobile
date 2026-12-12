@@ -443,6 +443,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'アダルトコンテンツのフィルターを使うには、[安全とプライバシー] 設定で年齢を確認してね';
 
   @override
+  String get contentFiltersAgeGateWebNsfwMessage =>
+      'Confirm you\'re 18 or older in Safety & Privacy settings to unlock these filters. NSFW settings live on divine.video.';
+
+  @override
   String get contentFiltersShow => '表示';
 
   @override
@@ -3246,6 +3250,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get safetySettingsAgeRequired => 'アダルトコンテンツの閲覧に必要だよ';
+
+  @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW settings live on divine.video.';
 
   @override
   String get safetySettingsAgeLockedForMinor => 'あなたのアカウントではロックされてるよ';

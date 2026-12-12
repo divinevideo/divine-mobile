@@ -69,14 +69,20 @@ class AgeVerificationService {
   static const String _adultContentVerifiedKey = 'adult_content_verified';
   static const String _adultContentVerificationDateKey =
       'adult_content_verification_date';
+  static const String _matureContentVerifiedKey = 'mature_content_verified';
+  static const String _matureContentVerificationDateKey =
+      'mature_content_verification_date';
 
-  /// Legacy device-global keys, pre-#7816. Their account ownership cannot be
+  /// Base names of the per-account keys. Their unscoped forms are legacy
+  /// device-global keys, pre-#7816, whose account ownership cannot be
   /// recovered safely, so they are deleted during initialization.
   static const List<String> _globalBaseKeys = [
     _ageVerifiedKey,
     _verificationDateKey,
     _adultContentVerifiedKey,
     _adultContentVerificationDateKey,
+    _matureContentVerifiedKey,
+    _matureContentVerificationDateKey,
   ];
 
   /// Every per-account preference key for [pubkeyHex].
@@ -124,6 +130,18 @@ class AgeVerificationService {
     }
     if (usesWebOnlyNsfwControls) return false;
     return _readBool(_adultContentVerifiedKey);
+  }
+
+  /// Whether the viewer may change the non-NSFW 18+ categories: alcohol,
+  /// tobacco, drugs, profanity and gambling.
+  ///
+  /// Everywhere but Apple storefronts this is [isAdultContentVerified]. There,
+  /// NSFW access is confirmed on divine.video only (Guideline 1.2), so the app
+  /// keeps its own 18+ confirmation that never unlocks NSFW categories (#12046).
+  bool get isMatureContentVerified {
+    if (isAdultContentVerified) return true;
+    if (!usesWebOnlyNsfwControls || !_mayConfirmAdult) return false;
+    return _readBool(_matureContentVerifiedKey);
   }
 
   /// Announces a change in [isAdultContentVerified] that happened outside this
@@ -277,6 +295,25 @@ class AgeVerificationService {
       );
       rethrow;
     }
+  }
+
+  /// Saves the viewer's 18+ confirmation for the non-NSFW age-restricted
+  /// categories, and returns whether it was saved.
+  ///
+  /// Everywhere but Apple storefronts this is [setAdultContentVerified]. There
+  /// it saves a confirmation that unlocks only [isMatureContentVerified], and
+  /// returns false without saving for a protected minor, while the account's
+  /// status is unknown, or with no account signed in.
+  Future<bool> setMatureContentVerified(bool verified) async {
+    if (!usesWebOnlyNsfwControls) return setAdultContentVerified(verified);
+    if (verified && !_mayConfirmAdult) return false;
+    final written = await _writeVerification(
+      verified: verified,
+      valueBase: _matureContentVerifiedKey,
+      dateBase: _matureContentVerificationDateKey,
+    );
+    if (written) _onAdultContentVerificationChanged?.call();
+    return written;
   }
 
   Future<bool> checkAdultContentVerification() async {

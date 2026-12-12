@@ -59,7 +59,7 @@ ContentFilterHideReason _hideReasonFor(
   if (ContentFilterService.ageRestrictedCategories.contains(label)) {
     final age = contentFilterService.ageVerificationService;
     if (age.isProtectedMinor) return ContentFilterHideReason.protectedMinor;
-    if (!age.isAdultContentVerified) {
+    if (!ContentFilterService.ageGateCleared(label, age)) {
       return ContentFilterHideReason.ageVerificationRequired;
     }
   }

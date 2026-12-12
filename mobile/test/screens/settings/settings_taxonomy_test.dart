@@ -133,6 +133,8 @@ void main() {
     when(() => accountLabelService.initialized).thenAnswer((_) async {});
     when(() => ageVerificationService.initialize()).thenAnswer((_) async {});
     when(() => ageVerificationService.isAdultContentVerified).thenReturn(false);
+    when(() => ageVerificationService.isMatureContentVerified)
+        .thenReturn(false);
     when(() => contentFilterService.initialize()).thenAnswer((_) async {});
     for (final label in ContentLabel.values) {
       when(() => contentFilterService.getPreference(label))

@@ -533,6 +533,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'అడల్ట్ కంటెంట్ ఫిల్టర్‌లను అన్‌లాక్ చేయడానికి భద్రత & గోప్యతా సెట్టింగ్‌లలో మీ వయస్సును ధృవీకరించండి';
 
   @override
+  String get contentFiltersAgeGateWebNsfwMessage =>
+      'Confirm you\'re 18 or older in Safety & Privacy settings to unlock these filters. NSFW settings live on divine.video.';
+
+  @override
   String get contentFiltersShow => 'చూపించు';
 
   @override
@@ -3575,6 +3579,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get safetySettingsAgeRequired =>
       'పెద్దల కంటెంట్‌ని వీక్షించడానికి అవసరం';
+
+  @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW settings live on divine.video.';
 
   @override
   String get safetySettingsAgeLockedForMinor => 'మీ ఖాతా కోసం లాక్ చేయబడింది';

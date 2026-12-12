@@ -515,6 +515,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Verifiera din ålder under Säkerhet och integritet för att låsa upp filter för vuxeninnehåll';
 
   @override
+  String get contentFiltersAgeGateWebNsfwMessage =>
+      'Confirm you\'re 18 or older in Safety & Privacy settings to unlock these filters. NSFW settings live on divine.video.';
+
+  @override
   String get contentFiltersShow => 'Visa';
 
   @override
@@ -3462,6 +3466,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get safetySettingsAgeRequired => 'Krävs för att se vuxeninnehåll';
+
+  @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW settings live on divine.video.';
 
   @override
   String get safetySettingsAgeLockedForMinor => 'Låst för ditt konto';
