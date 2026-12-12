@@ -53,19 +53,40 @@ internal data class InstagramStoryIntentSpec(
     val targetPackage: String,
     val mimeType: String,
     val extras: Map<String, String>,
+    val flags: Int,
 )
 
 /**
  * What Instagram's story composer is asked to open. [appId] names the sharing
  * app to Instagram; the lookup for whether Instagram is installed has none.
+ * Only an intent that [sharesVideo] grants Instagram read access to it.
  */
-internal fun instagramStoryIntentSpec(appId: String?): InstagramStoryIntentSpec =
+internal fun instagramStoryIntentSpec(
+    appId: String?,
+    sharesVideo: Boolean,
+): InstagramStoryIntentSpec =
     InstagramStoryIntentSpec(
         action = "com.instagram.share.ADD_TO_STORY",
         targetPackage = "com.instagram.android",
         mimeType = "video/mp4",
         extras = if (appId == null) emptyMap() else mapOf("source_application" to appId),
+        flags = if (sharesVideo) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0,
     )
+
+/**
+ * Removes the share copies in [dir] that have expired, leaving any other file
+ * there alone.
+ */
+internal fun deleteExpiredInstagramStoryShareCopies(dir: File) {
+    val staleBefore = System.currentTimeMillis() - SHARE_FILE_MAX_AGE_MS
+    dir.listFiles()?.forEach { file ->
+        if (file.name.startsWith(SHARE_FILE_PREFIX) && file.extension == "mp4" &&
+            file.lastModified() < staleBefore
+        ) {
+            file.delete()
+        }
+    }
+}
 
 /**
  * Copies [source] to the file Instagram reads a shared story from, under
@@ -81,14 +102,7 @@ internal fun copyToInstagramStoryShareDir(cacheDir: File, source: File): File {
     if (!dir.isDirectory && !dir.mkdirs()) {
         throw IOException("Could not create ${dir.path}")
     }
-    val staleBefore = System.currentTimeMillis() - SHARE_FILE_MAX_AGE_MS
-    dir.listFiles()?.forEach { file ->
-        if (file.name.startsWith(SHARE_FILE_PREFIX) && file.extension == "mp4" &&
-            file.lastModified() < staleBefore
-        ) {
-            file.delete()
-        }
-    }
+    deleteExpiredInstagramStoryShareCopies(dir)
     val target = File.createTempFile(SHARE_FILE_PREFIX, ".mp4", dir)
     try {
         source.inputStream().use { input ->
@@ -127,16 +141,16 @@ class InstagramStorySharePlugin :
         private const val TAG = "InstagramStoryShare"
 
         /** The intent that opens Instagram's story composer on [video]. */
-        fun storyIntent(video: Uri?, appId: String?): Intent {
-            val spec = instagramStoryIntentSpec(appId)
+        internal fun storyIntent(video: Uri?, appId: String?): Intent {
+            val spec = instagramStoryIntentSpec(appId, sharesVideo = video != null)
             return Intent(spec.action).apply {
                 setPackage(spec.targetPackage)
                 if (video == null) {
                     type = spec.mimeType
                 } else {
                     setDataAndType(video, spec.mimeType)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
+                addFlags(spec.flags)
                 spec.extras.forEach { (name, value) -> putExtra(name, value) }
             }
         }
@@ -149,8 +163,20 @@ class InstagramStorySharePlugin :
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-        context = binding.applicationContext
-        copyExecutor = Executors.newSingleThreadExecutor()
+        val context = binding.applicationContext
+        this.context = context
+        copyExecutor = Executors.newSingleThreadExecutor().also { executor ->
+            // The last share's copy otherwise stays until a later share.
+            executor.execute {
+                try {
+                    deleteExpiredInstagramStoryShareCopies(
+                        File(context.cacheDir, INSTAGRAM_STORY_SHARE_DIR),
+                    )
+                } catch (e: RuntimeException) {
+                    Log.w(TAG, "Could not remove expired story share copies", e)
+                }
+            }
+        }
         channel = MethodChannel(binding.binaryMessenger, CHANNEL).also {
             it.setMethodCallHandler(this)
         }
@@ -247,7 +273,7 @@ class InstagramStorySharePlugin :
         try {
             val uri = FileProvider.getUriForFile(
                 context,
-                context.packageName + INSTAGRAM_STORY_SHARE_AUTHORITY_SUFFIX,
+                "${context.packageName}$INSTAGRAM_STORY_SHARE_AUTHORITY_SUFFIX",
                 video,
             )
             // The intent grants access to its background URI for the receiving activity.
