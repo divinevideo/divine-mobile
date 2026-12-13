@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:drift/drift.dart' show CouldNotRollBackException;
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:openvine/observability/crash_reporter.dart';
@@ -352,7 +353,7 @@ class CrashReportingService implements DeduplicatingCrashReporter {
     for (final entry in customKeys.entries) {
       unawaited(setCustomKey(entry.key, entry.value));
     }
-    final safeException = _withoutSecrets(exception);
+    final safeException = exception == null ? null : _withoutSecrets(exception);
     final safeReason = reason == null ? null : redactLogSecrets(reason);
     return _dispatch(
       (crashlytics) =>
@@ -444,14 +445,35 @@ class CrashReportingService implements DeduplicatingCrashReporter {
   }
 }
 
-/// [error], or a stand-in with the same text minus every secret the log sink
-/// removes (Nostr private keys, DM push tickets) when its text quotes one.
+/// [error], or a stand-in with the same diagnostics and the log sink's
+/// redactions applied.
 ///
 /// Crashlytics reports an error by its `toString`, and a database error quotes
-/// its statement's parameters, so a failed DM write would otherwise send the
-/// push ticket in the rumor's tags to a third party.
-Object? _withoutSecrets(Object? error) {
-  if (error == null) return null;
+/// every value its statement bound, so a failed DM write would otherwise send
+/// the message text and its pubkeys to a third party (#12017).
+Object _withoutSecrets(Object error) {
+  // Redact each part separately so a rollback statement's parameters do not
+  // truncate the cause or the stack where the original failure occurred.
+  if (error case CouldNotRollBackException(
+    :final cause,
+    :final originalStackTrace,
+    :final exception,
+  )) {
+    final safeCause = _withoutSecrets(cause);
+    final safeException = _withoutSecrets(exception);
+    final stackText = originalStackTrace.toString();
+    final safeStackText = redactLogSecrets(stackText);
+    if (identical(safeCause, cause) &&
+        identical(safeException, exception) &&
+        safeStackText == stackText) {
+      return error;
+    }
+    return CouldNotRollBackException(
+      safeCause,
+      StackTrace.fromString(safeStackText),
+      safeException,
+    );
+  }
   final text = error.toString();
   final redacted = redactLogSecrets(text);
   return redacted == text ? error : _RedactedReportError(redacted);
