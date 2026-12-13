@@ -387,6 +387,72 @@ void main() {
         },
       );
 
+      test('asks for Photos access when the gallery refuses it', () async {
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-permission-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        );
+        when(
+          () => mockGallerySave.saveVideoToGallery(any()),
+        ).thenAnswer((_) async => const GallerySavePermissionDenied());
+
+        final stages = <WatermarkDownloadStage>[];
+        final result = await service.downloadWithWatermark(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: stages.add,
+        );
+
+        expect(result, isA<WatermarkDownloadPermissionDenied>());
+        expect(stages.last, equals(WatermarkDownloadStage.saving));
+      });
+
+      test('fails with the reason the gallery gives', () async {
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-gallery-failure-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        );
+        when(
+          () => mockGallerySave.saveVideoToGallery(any()),
+        ).thenAnswer((_) async => const GallerySaveFailure('disk full'));
+
+        final result = await service.downloadWithWatermark(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+
+        expect(
+          result,
+          isA<WatermarkDownloadFailure>().having(
+            (failure) => failure.reason,
+            'reason',
+            contains('disk full'),
+          ),
+        );
+      });
+
+      test('fails instead of throwing when a step throws', () async {
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-save-throw-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        );
+        when(
+          () => mockGallerySave.saveVideoToGallery(any()),
+        ).thenThrow(StateError('gallery gone'));
+
+        final result = await service.downloadWithWatermark(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+
+        expect(result, isA<WatermarkDownloadFailure>());
+      });
+
       test('caps the rendered frame rate so the camera roll does not treat '
           'the download as slow motion', () async {
         final editor = _arrangeWatermarkRender(
