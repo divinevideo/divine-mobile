@@ -22,6 +22,7 @@ import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/series/series_shelf_card.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
+import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/go_router.dart';
@@ -365,6 +366,39 @@ void main() {
 
         expect(find.byType(VideoThumbnailWidget), findsOneWidget);
       });
+
+      for (final firstEpisodeVisible in [false, true]) {
+        testWidgets('shows series art only after resolving a visible first '
+            'episode ($firstEpisodeVisible)', (tester) async {
+          debugImageCacheOverride = createMockMediaCacheManager();
+          addTearDown(() => debugImageCacheOverride = null);
+          const coverUrl = 'https://example.com/series-cover.jpg';
+          answerSeries([_series('story', 2).copyWith(imageUrl: coverUrl)]);
+          final episodes = Completer<List<VideoEvent>>();
+          when(
+            () => videosRepository.getVideosForList(
+              any(),
+              includeFeedShape: false,
+            ),
+          ).thenAnswer((_) => episodes.future);
+
+          await pumpShelf(tester);
+          final cover = find.byWidgetPredicate(
+            (widget) =>
+                widget is VineCachedImage && widget.imageUrl == coverUrl,
+          );
+          expect(find.byType(SeriesShelfCard), findsOneWidget);
+          expect(cover, findsNothing);
+
+          episodes.complete([
+            if (firstEpisodeVisible) _episode('story-1'),
+            _episode('story-2'),
+          ]);
+          await tester.pump();
+          expect(find.byType(SeriesShelfCard), findsOneWidget);
+          expect(cover, firstEpisodeVisible ? findsOneWidget : findsNothing);
+        });
+      }
 
       testWidgets(
         'withholds a cover whose creator warning has a reason Divine has no '

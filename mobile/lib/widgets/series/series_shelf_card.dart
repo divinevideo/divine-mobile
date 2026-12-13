@@ -51,10 +51,9 @@ class SeriesShelfCard extends StatelessWidget {
   /// [imageUrl]; with neither, the cover is a plain placeholder.
   final VideoEvent? firstEpisode;
 
-  /// Whether the cover art must be withheld because [firstEpisode] is behind
-  /// a content warning or the viewer's filters: the series' own [imageUrl]
-  /// as well as the episode's thumbnail, since a creator's cover can show
-  /// what the warning hides.
+  /// Whether the viewer's policy withholds both [imageUrl] and the fallback
+  /// thumbnail. A caller can also withhold both while [firstEpisode] is
+  /// unavailable, since a creator's cover can show what the warning hides.
   final bool withholdCover;
 
   /// How far along the series the viewer is, from 0 to 1, or null to leave

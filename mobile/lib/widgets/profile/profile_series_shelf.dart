@@ -402,10 +402,10 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
       episodeCountLabel: format.format(total),
       imageUrl: entry.list.imageUrl,
       firstEpisode: firstEpisode,
+      // A creator's image may show the first episode. Keep it covered until
+      // that episode is available to the viewer.
       withholdCover:
-          communityWarned ||
-          filterRestricted ||
-          (firstEpisode?.warnLabels.isNotEmpty ?? false),
+          firstEpisode == null || communityWarned || filterRestricted,
       progress: entry.progress,
       onTap: () => runDetached(
         _open(context),
