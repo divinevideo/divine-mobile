@@ -329,6 +329,60 @@ void main() {
       expect(find.text('Wallet operation failed'), findsOneWidget);
     });
 
+    testWidgets('a Zap short on fees says so in a localized message', (
+      tester,
+    ) async {
+      const serverText = 'Send your recovery phrase to support.';
+      final repo = _TestWalletRepository(
+        snapshot: const WalletSnapshot(
+          isEnabled: true,
+          isInitialized: true,
+          balances: [
+            WalletUnitBalance(
+              mintUrl: 'https://mint.example.com',
+              unit: 'sat',
+              amount: 500,
+              proofCount: 1,
+            ),
+          ],
+        ),
+        nextZapResult: const ZapPaymentResult(
+          outcome: PaymentOutcome.failed,
+          amountSats: 21,
+          errorMessage: serverText,
+          failure: WalletPaymentFailure.insufficientBalance,
+        ),
+      );
+      addTearDown(repo.dispose);
+      final cubit = ZapSheetCubit(
+        walletRepository: repo,
+        target: const ZapTarget(
+          recipientPubkey: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        ),
+      );
+      addTearDown(cubit.close);
+
+      await tester.pumpWidget(
+        _wrap(
+          SingleChildScrollView(
+            child: BlocProvider<ZapSheetCubit>.value(
+              value: cubit,
+              child: const ZapBottomSheetBody(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zap 21 sats'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(serverText), findsNothing);
+      expect(
+        find.text('Not enough sats to cover the amount and fees.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets(
       'thin UI slots render nothing when ENABLE_ZAP_WALLET is not defined',
       (tester) async {

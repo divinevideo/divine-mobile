@@ -117,8 +117,12 @@ class _StubWalletRepository implements WalletRepository {
   @override
   Future<ZapPaymentResult?> resumeZap(ZapTarget target) async => null;
 
+  final acknowledged = <String>[];
+
   @override
-  Future<void> acknowledgeZap(ZapTarget target, String confirmationId) async {}
+  Future<void> acknowledgeZap(ZapTarget target, String confirmationId) async {
+    acknowledged.add(confirmationId);
+  }
 
   @override
   Future<ZapPaymentResult> sendZap({
@@ -229,6 +233,34 @@ void main() {
       await cubit.checkInlineDeposit();
       expect(cubit.state.phase, ZapSheetPhase.idle);
       expect(cubit.state.hasSufficientBalance, isTrue);
+    });
+
+    test('acknowledging a paid Zap clears it in the repository', () async {
+      final repo = _StubWalletRepository(balanceSats: 200)
+        ..nextZapResult = const ZapPaymentResult(
+          outcome: PaymentOutcome.paid,
+          amountSats: 21,
+          rail: ZapRail.lightningMelt,
+          confirmationId: 'op-1',
+        );
+      addTearDown(repo.dispose);
+      final cubit = ZapSheetCubit(walletRepository: repo, target: target);
+      addTearDown(cubit.close);
+
+      await cubit.sendZap();
+      expect(await cubit.acknowledgePayment(), isTrue);
+
+      expect(repo.acknowledged, ['op-1']);
+    });
+
+    test('keeps the Zap note out of diagnostics', () {
+      final repo = _StubWalletRepository();
+      addTearDown(repo.dispose);
+      final cubit = ZapSheetCubit(walletRepository: repo, target: target)
+        ..setComment('private note');
+      addTearDown(cubit.close);
+
+      expect(cubit.state.toString(), isNot(contains('private note')));
     });
   });
 }
