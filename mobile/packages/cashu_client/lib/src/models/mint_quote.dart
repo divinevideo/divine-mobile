@@ -43,6 +43,8 @@ class MintQuote extends Equatable {
     this.unit,
     this.expiry,
     this.pubkey,
+    this.amountPaid,
+    this.amountIssued,
   });
 
   /// Parses a [MintQuote] from mint JSON.
@@ -60,6 +62,8 @@ class MintQuote extends Equatable {
     final rawUnit = json['unit'];
     final rawExpiry = json['expiry'];
     final rawPubkey = json['pubkey'];
+    final rawAmountPaid = json['amount_paid'];
+    final rawAmountIssued = json['amount_issued'];
     if (rawState != null && rawState is! String) {
       throw const FormatException('MintQuote state must be a string');
     }
@@ -78,19 +82,45 @@ class MintQuote extends Equatable {
     if (rawPubkey != null && rawPubkey is! String) {
       throw const FormatException('MintQuote pubkey must be a string');
     }
-    final state = rawState != null
-        ? MintQuoteState.parse(rawState as String)
-        : (rawPaid as bool? ?? false)
-        ? MintQuoteState.paid
-        : MintQuoteState.unpaid;
+    if (rawAmountPaid != null && (rawAmountPaid is! int || rawAmountPaid < 0)) {
+      throw const FormatException('MintQuote amount_paid must be nonnegative');
+    }
+    if (rawAmountIssued != null &&
+        (rawAmountIssued is! int || rawAmountIssued < 0)) {
+      throw const FormatException(
+        'MintQuote amount_issued must be nonnegative',
+      );
+    }
+    final amountPaid = rawAmountPaid as int?;
+    final amountIssued = rawAmountIssued as int?;
+    final amount = rawAmount as int?;
+    final MintQuoteState state;
+    if (amountPaid != null && amountIssued != null) {
+      if (amountIssued > amountPaid) {
+        throw const FormatException('MintQuote issued more than was paid');
+      }
+      state = amountPaid == 0 || (amount != null && amountPaid < amount)
+          ? MintQuoteState.unpaid
+          : amountIssued == amountPaid
+          ? MintQuoteState.issued
+          : MintQuoteState.paid;
+    } else {
+      state = rawState != null
+          ? MintQuoteState.parse(rawState as String)
+          : (rawPaid as bool? ?? false)
+          ? MintQuoteState.paid
+          : MintQuoteState.unpaid;
+    }
     return MintQuote(
       quote: quote,
       request: request,
       state: state,
-      amount: rawAmount as int?,
+      amount: amount,
       unit: rawUnit as String?,
       expiry: rawExpiry as int?,
       pubkey: (rawPubkey as String?)?.trim().toLowerCase(),
+      amountPaid: amountPaid,
+      amountIssued: amountIssued,
     );
   }
 
@@ -115,6 +145,19 @@ class MintQuote extends Equatable {
   /// Optional NUT-20 lock pubkey (`02`/`03` compressed hex).
   final String? pubkey;
 
+  /// Amount received by the mint for a NUT-23 quote.
+  final int? amountPaid;
+
+  /// Amount already issued on a NUT-23 quote.
+  final int? amountIssued;
+
+  /// Amount remaining to issue, or the quoted amount on legacy mints.
+  int? get claimableAmount {
+    final paid = amountPaid;
+    final issued = amountIssued;
+    return paid != null && issued != null ? paid - issued : amount;
+  }
+
   @override
   List<Object?> get props => [
     quote,
@@ -124,6 +167,8 @@ class MintQuote extends Equatable {
     unit,
     expiry,
     pubkey,
+    amountPaid,
+    amountIssued,
   ];
 }
 

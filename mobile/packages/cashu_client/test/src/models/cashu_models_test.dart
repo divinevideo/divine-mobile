@@ -241,6 +241,27 @@ void main() {
       },
     );
 
+    test('MintQuote prefers NUT-23 amounts over the legacy state', () {
+      final response = <String, dynamic>{
+        'quote': 'quote-1',
+        'request': 'synthetic-invoice',
+        'amount': 8,
+        'amount_paid': 8,
+        'amount_issued': 3,
+        'state': 'UNPAID',
+      };
+      final partial = MintQuote.fromJson(response);
+      expect(partial.state, MintQuoteState.paid);
+      expect(partial.claimableAmount, 5);
+
+      response
+        ..remove('state')
+        ..['amount_issued'] = 8;
+      final issued = MintQuote.fromJson(response);
+      expect(issued.state, MintQuoteState.issued);
+      expect(issued.claimableAmount, 0);
+    });
+
     test('MintInfo, CashuKeysetInfo, and CashuKeysetKeys edge cases', () {
       final info = MintInfo.fromJson(const <String, dynamic>{
         'name': 'M',

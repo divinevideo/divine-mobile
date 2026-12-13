@@ -863,7 +863,7 @@ class CashuWalletRepository implements WalletRepository {
     }
 
     final amountSats =
-        quote.amount ??
+        quote.claimableAmount ??
         state.activeDepositQuotes
             .where((q) => q.mintUrl == normalizedMint && q.quoteId == quoteId)
             .map((q) => q.amountSats)
@@ -2673,7 +2673,7 @@ class CashuWalletRepository implements WalletRepository {
 
         if (mintQuote.state == MintQuoteState.paid) {
           // Take amount strictly from the mint's own answer.
-          final amountSats = mintQuote.amount;
+          final amountSats = mintQuote.claimableAmount;
           if (amountSats == null || amountSats <= 0) continue;
 
           // Check whether an earlier in-grace WAL attempt already exists.
