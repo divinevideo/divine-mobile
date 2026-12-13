@@ -24,7 +24,10 @@ enum PendingOperationKind {
   nutzapLock,
 
   /// Redeeming an incoming NIP-61 Nutzap (`POST /v1/swap`).
-  nutzapCollect;
+  nutzapCollect,
+
+  /// Paying a Lightning invoice with NUT-08 change.
+  melt;
 
   /// Serializes enum name for JSON storage.
   String get wireValue => name;
@@ -137,6 +140,7 @@ class PendingMintOperation extends Equatable {
     this.videoKind,
     this.comment = '',
     this.amountSats = 0,
+    this.minimumChangeSats = 0,
     this.firstEmptyRestoreAtMs,
     this.lockedProofs = const <CashuProof>[],
     this.signedNutzapEventJson,
@@ -170,6 +174,7 @@ class PendingMintOperation extends Equatable {
         videoKind: json['videoKind'] as int?,
         comment: json['comment'] as String? ?? '',
         amountSats: json['amountSats'] as int? ?? 0,
+        minimumChangeSats: json['minimumChangeSats'] as int? ?? 0,
         firstEmptyRestoreAtMs: json['firstEmptyRestoreAtMs'] as int?,
         lockedProofs: (json['lockedProofs'] as List<dynamic>? ?? const [])
             .map((item) => CashuProof.fromJson(item as Map<String, dynamic>))
@@ -232,6 +237,9 @@ class PendingMintOperation extends Equatable {
   /// Intended nutzap/deposit amount in satoshis.
   final int amountSats;
 
+  /// Minimum amount the mint must return after a successful melt.
+  final int minimumChangeSats;
+
   /// Timestamp (ms) when the mint first answered restore with zero signatures
   /// (3-minute late-arrival grace starts here, not at [createdAtMs]).
   final int? firstEmptyRestoreAtMs;
@@ -266,6 +274,7 @@ class PendingMintOperation extends Equatable {
     videoKind: videoKind,
     comment: comment,
     amountSats: amountSats,
+    minimumChangeSats: minimumChangeSats,
     firstEmptyRestoreAtMs: firstEmptyRestoreAtMs ?? this.firstEmptyRestoreAtMs,
     lockedProofs: lockedProofs ?? this.lockedProofs,
     signedNutzapEventJson: signedNutzapEventJson ?? this.signedNutzapEventJson,
@@ -291,6 +300,7 @@ class PendingMintOperation extends Equatable {
     'videoKind': ?videoKind,
     if (comment.isNotEmpty) 'comment': comment,
     if (amountSats > 0) 'amountSats': amountSats,
+    if (minimumChangeSats > 0) 'minimumChangeSats': minimumChangeSats,
     'firstEmptyRestoreAtMs': ?firstEmptyRestoreAtMs,
     if (lockedProofs.isNotEmpty)
       'lockedProofs': lockedProofs.map((p) => p.toEventJson()).toList(),
@@ -317,6 +327,7 @@ class PendingMintOperation extends Equatable {
     videoKind,
     comment,
     amountSats,
+    minimumChangeSats,
     firstEmptyRestoreAtMs,
     lockedProofs,
     signedNutzapEventJson,

@@ -66,6 +66,10 @@ class _SyntheticMint {
   MeltQuoteState meltOutcome = MeltQuoteState.paid;
   bool failMeltTransport = false;
   bool meltVerifyUnpaid = false;
+  bool losePaidMeltResponse = false;
+  bool paidMeltResponseLost = false;
+  int meltCalls = 0;
+  int _meltAmount = 0;
 
   final Map<int, BigInt> _privScalars = <int, BigInt>{};
   final Map<int, String> _pubKeys = <int, String>{};
@@ -302,10 +306,11 @@ class _SyntheticMint {
     if (request.method == 'POST' && path == '/v1/melt/quote/bolt11') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       final decoded = decodeBolt11Invoice(body['request'] as String);
+      _meltAmount = decoded.amountSats!;
       return http.Response(
         jsonEncode(<String, dynamic>{
           'quote': 'melt-q-1',
-          'amount': decoded.amountSats,
+          'amount': _meltAmount,
           'fee_reserve': 1,
           'state': 'UNPAID',
           'unit': 'sat',
@@ -317,15 +322,18 @@ class _SyntheticMint {
       return http.Response(
         jsonEncode(<String, dynamic>{
           'quote': 'melt-q-1',
-          'amount': 21,
+          'amount': _meltAmount,
           'fee_reserve': 1,
-          'state': meltVerifyUnpaid ? 'UNPAID' : 'PENDING',
+          'state': paidMeltResponseLost
+              ? 'PAID'
+              : (meltVerifyUnpaid ? 'UNPAID' : 'PENDING'),
           'unit': 'sat',
         }),
         200,
       );
     }
     if (request.method == 'POST' && path == '/v1/melt/bolt11') {
+      meltCalls++;
       if (failMeltTransport) {
         throw http.ClientException('melt network timeout');
       }
@@ -333,20 +341,46 @@ class _SyntheticMint {
       final inputs = (body['inputs'] as List<dynamic>)
           .map((p) => CashuProof.fromJson(p as Map<String, dynamic>))
           .toList();
+      final change = <BlindSignature>[];
       if (meltOutcome == MeltQuoteState.paid) {
         for (final input in inputs) {
           spentYs.add(computeProofYHex(input.secret));
+        }
+        final outputs = (body['outputs'] as List<dynamic>? ?? const [])
+            .map((o) => BlindedMessage.fromJson(o as Map<String, dynamic>))
+            .toList();
+        final maxChange =
+            inputs.fold<int>(0, (sum, p) => sum + p.amount) - _meltAmount;
+        final amounts = [
+          for (final amount in _pubKeys.keys)
+            if (maxChange & amount != 0) amount,
+        ];
+        for (var i = 0; i < outputs.length && i < amounts.length; i++) {
+          change.add(
+            _signOutput(
+              BlindedMessage(
+                amount: amounts[i],
+                id: outputs[i].id,
+                b_: outputs[i].b_,
+              ),
+            ),
+          );
+        }
+        if (losePaidMeltResponse) {
+          paidMeltResponseLost = true;
+          throw http.ClientException('connection reset after melt');
         }
       }
       return http.Response(
         jsonEncode(<String, dynamic>{
           'quote': body['quote'],
-          'amount': 21,
+          'amount': _meltAmount,
           'fee_reserve': 1,
           'state': meltOutcome.name.toUpperCase(),
           'payment_preimage': meltOutcome == MeltQuoteState.paid
               ? 'aa' * 32
               : null,
+          'change': change.map((sig) => sig.toJson()).toList(),
         }),
         200,
       );
@@ -747,6 +781,67 @@ void main() {
   });
 
   group('CashuWalletRepository — deposit, NUT-09, token, zap, D14', () {
+    test(
+      'recovers Lightning change after a paid melt response is lost',
+      () async {
+        const mintUrl = 'https://mint-1.example.com';
+        final nostr = _MockNostrClient();
+        final store = InMemoryWalletLocalStore();
+        final mint = _SyntheticMint()..losePaidMeltResponse = true;
+        final signer = LocalNostrSigner(accountPriv);
+        when(
+          () => nostr.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer(
+          (call) async => okPublish(call.positionalArguments.first as Event),
+        );
+
+        final output = blindMessage(
+          secret: randomHex(32),
+          amount: 32,
+          keysetId: mint.keysetId,
+        );
+        final proof = unblindSignature(
+          signature: mint._signOutput(output.message),
+          output: output,
+          mintPublicKeyHex: mint._pubKeys[32]!,
+        );
+        await store.write(
+          WalletLocalState(
+            accountPubkey: accountPub,
+            mints: const [mintUrl],
+            proofsByBucket: {
+              WalletLocalState.bucketKey(mintUrl, 'sat'): [proof],
+            },
+          ),
+        );
+
+        CashuWalletRepository createRepository() => CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+
+        final repo = createRepository();
+        final first = await repo.meltToInvoice(bolt11: _bolt11ForSats(21));
+        expect(first.outcome, PaymentOutcome.unknown);
+        expect(repo.currentSnapshot.unsettledOperationCount, 1);
+        await repo.dispose();
+
+        final reopened = createRepository();
+        addTearDown(reopened.dispose);
+        await reopened.refresh();
+        expect(reopened.currentSnapshot.totalSats, 11);
+        expect(reopened.currentSnapshot.unsettledOperationCount, 0);
+        expect(mint.meltCalls, 1);
+      },
+    );
+
     test('deposit + NUT-09 lost-response recovery + export/redeem + nutzap '
         'send/collect + NIP-57 melt outcomes', () async {
       final nostr = _MockNostrClient();
@@ -810,6 +905,7 @@ void main() {
         return QueryResult(events: matching, endedBy: QueryEnd.complete);
       });
 
+      var now = DateTime.utc(2026, 12, 13);
       final lnurlMock = LnurlZapClient(
         httpClient: MockClient((request) async {
           if (request.url.path == '/.well-known/lnurlp/bob') {
@@ -843,6 +939,7 @@ void main() {
         mintClientFactory: (url) =>
             CashuMintClient(url, httpClient: mint.createHttpClient()),
         lnurlClient: lnurlMock,
+        clock: () => now,
       );
 
       await repo.ensureInitialized();
@@ -930,8 +1027,11 @@ void main() {
       expect(unknownZap.outcome, equals(PaymentOutcome.unknown));
       expect(unknownZap.rail, equals(ZapRail.lightningMelt));
 
-      // When mint confirms UNPAID + UNSPENT, classify as failed.
+      // A lost request can arrive late. Keep the quote until UNPAID and
+      // UNSPENT have both been observed past the grace period.
       mint.meltVerifyUnpaid = true;
+      await repo.refresh();
+      now = now.add(const Duration(minutes: 4));
       final failedZap = await repo.sendZap(
         target: const ZapTarget(
           recipientPubkey: bobPub,

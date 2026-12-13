@@ -180,8 +180,8 @@ class CashuWalletRepository implements WalletRepository {
   }
 
   Future<void> _saveState(WalletLocalState next) async {
-    _state = next;
     await _localStore.write(next);
+    _state = next;
     _emitSnapshot(next);
   }
 
@@ -1114,12 +1114,16 @@ class CashuWalletRepository implements WalletRepository {
       );
     }
     final state = await _loadState();
+    final paymentKey = decoded.paymentHashHex ?? bolt11.trim().toLowerCase();
+    final inFlight = _findPendingMelt(state, paymentKey);
+    if (inFlight != null) return _reconcileMelt(state, inFlight);
     final targetMint = _resolveMintUrl(state, mintUrl);
     return _executeMelt(
       state: state,
       mintUrl: targetMint,
       bolt11: bolt11,
       expectedAmountSats: expectedSats,
+      paymentKey: paymentKey,
     );
   });
 
@@ -1151,6 +1155,9 @@ class CashuWalletRepository implements WalletRepository {
       if (recheck != null) {
         return _settleBlockingNutzap(recheck);
       }
+
+      final inFlight = _findPendingMelt(state, target.targetLockKey);
+      if (inFlight != null) return _reconcileMelt(state, inFlight);
 
       // 1. Try same-mint NIP-61 Nutzap when D8 nutzaps are enabled.
       if (_config.nutzapsEnabled && state.walletPrivkeyHex != null) {
@@ -1610,6 +1617,7 @@ class CashuWalletRepository implements WalletRepository {
       mintUrl: candidateMint,
       bolt11: invoice.bolt11,
       expectedAmountSats: amountSats,
+      paymentKey: target.targetLockKey,
       zapRequestEventId: signed9734?.id,
       comment: comment,
     );
@@ -1620,6 +1628,7 @@ class CashuWalletRepository implements WalletRepository {
     required String mintUrl,
     required String bolt11,
     required int expectedAmountSats,
+    required String paymentKey,
     String? zapRequestEventId,
     String comment = '',
   }) async {
@@ -1663,152 +1672,229 @@ class CashuWalletRepository implements WalletRepository {
       );
     }
 
-    // Prepare NUT-08 blank change outputs for unused fee reserve.
-    final keyset = await _getActiveSatKeyset(mintUrl);
-    final blankCount = meltQuote.feeReserve > 0
-        ? meltQuote.feeReserve.bitLength.clamp(1, 16)
-        : 0;
-    final blankOutputs = <PendingBlindedOutput>[];
-    final blankMessages = <BlindedMessage>[];
-    for (var i = 0; i < blankCount; i++) {
-      final blinded = blindMessage(
-        secret: randomHex(32),
-        amount: 0,
-        keysetId: keyset.id,
+    final maximumChange =
+        selection.inputTotal - meltQuote.amount - selection.fee;
+    // Cashu inputs are indivisible. Change includes any over-selection as
+    // well as the unused fee reserve, even when the fee reserve is zero.
+    final blankCount = maximumChange.bitLength;
+    if (blankCount > 0 && !await _mintSupportsNut09(mintUrl)) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.failed,
+        amountSats: expectedAmountSats,
+        rail: ZapRail.lightningMelt,
+        errorMessage: 'Mint does not support change recovery',
       );
-      blankMessages.add(blinded.message);
-      blankOutputs.add(
-        PendingBlindedOutput(
+    }
+
+    final blankOutputs = <PendingBlindedOutput>[];
+    if (blankCount > 0) {
+      final keyset = await _getActiveSatKeyset(mintUrl);
+      for (var i = 0; i < blankCount; i++) {
+        final blinded = blindMessage(
+          secret: randomHex(32),
           amount: 0,
           keysetId: keyset.id,
-          b_: blinded.message.b_,
-          secret: blinded.secret,
-          blindingFactorHex: blinded.blindingFactorHex,
-        ),
-      );
-    }
-
-    final inputSecrets = selection.selected.map((p) => p.secret).toList();
-
-    // Once POST /v1/melt/bolt11 leaves the device, any error or timeout
-    // defaults to `unknown` unless we prove quote == UNPAID and all inputs
-    // == UNSPENT!
-    final MeltQuote meltResult;
-    try {
-      meltResult = await client.meltTokens(
-        quoteId: meltQuote.quote,
-        inputs: selection.selected,
-        outputs: blankMessages,
-      );
-    } on CashuMintHttpException catch (error) {
-      final provenFailed = await _verifyMeltDidNotSpend(
-        client: client,
-        quoteId: meltQuote.quote,
-        inputs: selection.selected,
-      );
-      return ZapPaymentResult(
-        outcome: provenFailed ? PaymentOutcome.failed : PaymentOutcome.unknown,
-        amountSats: expectedAmountSats,
-        rail: ZapRail.lightningMelt,
-        eventId: zapRequestEventId,
-        errorMessage: error.message,
-      );
-    }
-
-    if (meltResult.state != MeltQuoteState.paid) {
-      final provenFailed =
-          meltResult.state == MeltQuoteState.unpaid &&
-          await _verifyMeltDidNotSpend(
-            client: client,
-            quoteId: meltQuote.quote,
-            inputs: selection.selected,
-          );
-      return ZapPaymentResult(
-        outcome: provenFailed ? PaymentOutcome.failed : PaymentOutcome.unknown,
-        amountSats: expectedAmountSats,
-        rail: ZapRail.lightningMelt,
-        eventId: zapRequestEventId,
-        errorMessage: 'Melt quote ended in ${meltResult.state.name} state',
-      );
-    }
-
-    // Unblind any NUT-08 returned change signatures.
-    final changeProofs = <CashuProof>[];
-    if (meltResult.change.isNotEmpty) {
-      final keysetsById = await _ensureKeysetsLoaded(mintUrl, <String>[
-        keyset.id,
-      ]);
-      for (
-        var i = 0;
-        i < meltResult.change.length && i < blankOutputs.length;
-        i++
-      ) {
-        final sig = meltResult.change[i];
-        final out = blankOutputs[i];
-        final ks = keysetsById[sig.id.toLowerCase()];
-        final mintPubkey = ks?.keys[sig.amount];
-        if (mintPubkey != null) {
-          changeProofs.add(
-            unblindSignature(
-              signature: sig,
-              output: BlindedOutput(
-                message: BlindedMessage(
-                  amount: sig.amount,
-                  id: out.keysetId,
-                  b_: out.b_,
-                ),
-                secret: out.secret,
-                blindingFactorHex: out.blindingFactorHex,
-              ),
-              mintPublicKeyHex: mintPubkey,
-            ),
-          );
-        }
+        );
+        blankOutputs.add(
+          PendingBlindedOutput(
+            amount: 0,
+            keysetId: keyset.id,
+            b_: blinded.message.b_,
+            secret: blinded.secret,
+            blindingFactorHex: blinded.blindingFactorHex,
+          ),
+        );
       }
     }
 
-    final changeTotal = changeProofs.fold<int>(0, (s, p) => s + p.amount);
-    final actualFee = (selection.inputTotal - expectedAmountSats - changeTotal)
-        .clamp(0, selection.inputTotal);
-
-    await _commitProofMutation(
-      state: state,
+    final op = PendingMintOperation(
+      id: randomHex(16),
+      kind: PendingOperationKind.melt,
       mintUrl: mintUrl,
       unit: 'sat',
-      addedProofs: changeProofs,
-      removedSecrets: inputSecrets,
-    );
-    await _publishHistoryEntry(
-      direction: WalletHistoryDirection.outgoing,
-      amount: expectedAmountSats,
-      unit: 'sat',
-      mintUrl: mintUrl,
-      memo: comment,
-    );
-    return ZapPaymentResult(
-      outcome: PaymentOutcome.paid,
+      outputs: blankOutputs,
+      inputSecrets: selection.selected.map((p) => p.secret).toList(),
+      quoteId: meltQuote.quote,
+      targetLockKey: paymentKey,
       amountSats: expectedAmountSats,
-      rail: ZapRail.lightningMelt,
-      feeSats: actualFee,
+      minimumChangeSats: maximumChange - meltQuote.feeReserve,
+      createdAtMs: _clock().millisecondsSinceEpoch,
+      comment: comment,
+    );
+    final pendingState = state.copyWith(
+      pendingOperations: [...state.pendingOperations, op],
+    );
+    await _saveState(pendingState);
+
+    final MeltQuote result;
+    try {
+      result = await client.meltTokens(
+        quoteId: meltQuote.quote,
+        inputs: selection.selected,
+        outputs: blankOutputs
+            .map((output) => output.toBlindedMessage())
+            .toList(),
+      );
+    } on CashuMintHttpException catch (error) {
+      if (error.isMintRefusal && !error.isPendingMintError) {
+        return _reconcileMelt(pendingState, op, explicitRefusal: true);
+      }
+      return _meltOutcome(
+        op,
+        PaymentOutcome.unknown,
+        eventId: zapRequestEventId,
+      );
+    }
+    return _reconcileMelt(
+      pendingState,
+      op,
+      quote: result,
       eventId: zapRequestEventId,
-      paymentPreimage: meltResult.paymentPreimage,
     );
   }
 
-  Future<bool> _verifyMeltDidNotSpend({
-    required CashuMintClient client,
-    required String quoteId,
-    required List<CashuProof> inputs,
+  PendingMintOperation? _findPendingMelt(WalletLocalState state, String key) =>
+      state.pendingOperations
+          .where(
+            (op) =>
+                op.kind == PendingOperationKind.melt && op.targetLockKey == key,
+          )
+          .firstOrNull;
+
+  ZapPaymentResult _meltOutcome(
+    PendingMintOperation op,
+    PaymentOutcome outcome, {
+    String? eventId,
+  }) => ZapPaymentResult(
+    outcome: outcome,
+    amountSats: op.amountSats,
+    rail: ZapRail.lightningMelt,
+    eventId: eventId,
+  );
+
+  Future<ZapPaymentResult> _reconcileMelt(
+    WalletLocalState state,
+    PendingMintOperation op, {
+    MeltQuote? quote,
+    bool explicitRefusal = false,
+    String? eventId,
   }) async {
+    final client = _mintClientFor(op.mintUrl);
     try {
-      final quote = await client.checkMeltQuote(quoteId);
-      if (quote.state != MeltQuoteState.unpaid) return false;
-      final ys = inputs.map((p) => computeProofYHex(p.secret)).toList();
-      final states = await client.checkProofStates(ys);
-      if (states.length != inputs.length) return false;
-      return states.every((s) => s.state == ProofSpendState.unspent);
-    } on Object {
-      return false;
+      final status = quote ?? await client.checkMeltQuote(op.quoteId!);
+      if (status.quote != op.quoteId ||
+          status.amount != op.amountSats ||
+          (status.unit != null && status.unit != op.unit)) {
+        return _meltOutcome(op, PaymentOutcome.unknown, eventId: eventId);
+      }
+      if (status.state == MeltQuoteState.pending) {
+        return _meltOutcome(op, PaymentOutcome.pending, eventId: eventId);
+      }
+      if (status.state == MeltQuoteState.unpaid) {
+        final ys = op.inputSecrets.map(computeProofYHex).toSet();
+        final proofStates = await client.checkProofStates(ys.toList());
+        final unspent = {
+          for (final proof in proofStates)
+            if (proof.state == ProofSpendState.unspent) proof.y.toLowerCase(),
+        };
+        if (ys.length == unspent.length && ys.containsAll(unspent)) {
+          final now = _clock().millisecondsSinceEpoch;
+          final firstUnpaid = op.firstEmptyRestoreAtMs;
+          if (explicitRefusal ||
+              (firstUnpaid != null &&
+                  now - firstUnpaid >=
+                      _config.emptyRestoreGrace.inMilliseconds)) {
+            await _saveState(_removePendingOp(state, op.id));
+            return _meltOutcome(op, PaymentOutcome.failed, eventId: eventId);
+          }
+          if (firstUnpaid == null) {
+            await _saveState(
+              _replacePendingOp(
+                state,
+                op.copyWith(firstEmptyRestoreAtMs: now),
+              ),
+            );
+          }
+        }
+        return _meltOutcome(op, PaymentOutcome.unknown, eventId: eventId);
+      }
+      if (status.state != MeltQuoteState.paid) {
+        return _meltOutcome(op, PaymentOutcome.unknown, eventId: eventId);
+      }
+
+      var signatures = status.change;
+      var outputs = op.outputs.take(signatures.length).toList();
+      if (signatures.isEmpty && op.outputs.isNotEmpty && quote == null) {
+        final restored = await client.restore(
+          op.outputs.map((output) => output.toBlindedMessage()).toList(),
+        );
+        final byBlindedPoint = {
+          for (final output in op.outputs) output.b_.toLowerCase(): output,
+        };
+        outputs = [
+          for (final message in restored.outputs)
+            if (byBlindedPoint[message.b_.toLowerCase()] case final output?)
+              output,
+        ];
+        if (outputs.toSet().length != restored.outputs.length) {
+          return _meltOutcome(op, PaymentOutcome.unknown, eventId: eventId);
+        }
+        signatures = restored.signatures;
+      }
+      final keysets = await _ensureKeysetsLoaded(
+        op.mintUrl,
+        signatures.map((sig) => sig.id).toSet().toList(),
+      );
+      final change = unblindPendingOutputs(
+        pendingOutputs: outputs,
+        signatures: signatures,
+        keysetsById: keysets,
+      );
+      final returnedAmount = change.fold<int>(
+        0,
+        (sum, proof) => sum + proof.amount,
+      );
+      if (returnedAmount < op.minimumChangeSats) {
+        return _meltOutcome(op, PaymentOutcome.unknown, eventId: eventId);
+      }
+      final inputAmount =
+          (state.proofsByBucket[WalletLocalState.bucketKey(
+                    op.mintUrl,
+                    op.unit,
+                  )] ??
+                  const <CashuProof>[])
+              .where((p) => op.inputSecrets.contains(p.secret))
+              .fold<int>(0, (sum, p) => sum + p.amount);
+      await _commitProofMutation(
+        state: state,
+        mintUrl: op.mintUrl,
+        unit: op.unit,
+        addedProofs: change,
+        removedSecrets: op.inputSecrets,
+        completedOperationId: op.id,
+      );
+      await _publishHistoryEntry(
+        direction: WalletHistoryDirection.outgoing,
+        amount: op.amountSats,
+        unit: op.unit,
+        mintUrl: op.mintUrl,
+        memo: op.comment,
+      );
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.paid,
+        amountSats: op.amountSats,
+        rail: ZapRail.lightningMelt,
+        eventId: eventId,
+        paymentPreimage: status.paymentPreimage,
+        feeSats: (inputAmount - op.amountSats - returnedAmount).clamp(
+          0,
+          inputAmount,
+        ),
+      );
+    } on Exception {
+      // The mint may already have spent the inputs. Recovery owns this WAL
+      // entry until it can verify the outcome and put any change back.
+      return _meltOutcome(op, PaymentOutcome.unknown, eventId: eventId);
     }
   }
 
@@ -1835,6 +1921,12 @@ class CashuWalletRepository implements WalletRepository {
     for (final op in ordered) {
       if ((unreachableCounts[op.mintUrl] ?? 0) >=
           _config.maxUnreachableFailuresPerMint) {
+        continue;
+      }
+
+      if (op.kind == PendingOperationKind.melt) {
+        await _reconcileMelt(current, op);
+        current = await _loadState();
         continue;
       }
 
@@ -2839,9 +2931,17 @@ class CashuWalletRepository implements WalletRepository {
     WalletLocalState state,
     String mintUrl,
     String unit,
-  ) =>
-      state.proofsByBucket[WalletLocalState.bucketKey(mintUrl, unit)] ??
-      const <CashuProof>[];
+  ) {
+    final held = {
+      for (final op in state.pendingOperations)
+        if (op.kind == PendingOperationKind.melt && op.mintUrl == mintUrl)
+          ...op.inputSecrets,
+    };
+    final proofs =
+        state.proofsByBucket[WalletLocalState.bucketKey(mintUrl, unit)] ??
+        const <CashuProof>[];
+    return proofs.where((proof) => !held.contains(proof.secret)).toList();
+  }
 
   String? _findMatchingClaimPrivkey(CashuProof proof, List<String> privkeys) {
     for (final priv in privkeys) {
