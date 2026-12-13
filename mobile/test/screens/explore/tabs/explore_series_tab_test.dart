@@ -227,6 +227,7 @@ void main() {
           container.read(_hideAllCoversProvider.notifier).hideAll();
           await tester.pump();
           expect(find.byType(VineCachedImage), findsNothing);
+          expect(find.text('Hidden cover'), findsNothing);
 
           refreshedMetadata.complete([allowed, hidden]);
           await tester.pump();
