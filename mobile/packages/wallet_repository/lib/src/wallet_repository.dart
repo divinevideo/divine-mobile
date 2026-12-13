@@ -1,0 +1,172 @@
+// ABOUTME: Abstract WalletRepository and DisabledWalletRepository stub.
+// ABOUTME: Keeps iOS/macOS and disabled builds zero-cost via compile-time DI.
+
+import 'package:wallet_repository/src/models/wallet_models.dart';
+
+/// Pure-Dart repository contract for Cashu NIP-60/61/57 wallet operations.
+abstract class WalletRepository {
+  /// Whether the wallet is enabled in this build and for this account.
+  bool get isEnabled;
+
+  /// Stream of immutable [WalletSnapshot] updates.
+  Stream<WalletSnapshot> get snapshotStream;
+
+  /// Latest synchronous snapshot.
+  WalletSnapshot get currentSnapshot;
+
+  /// Idempotently initializes or adopts the account's NIP-60 wallet (`17375`)
+  /// and (when D8 nutzaps are enabled) NIP-61 receive info (`10019`).
+  Future<WalletInitResult> ensureInitialized({bool userInitiated = false});
+
+  /// Refreshes wallet state: recovers unsettled pre-send WAL operations via
+  /// NUT-09, reconciles spent proofs via NUT-07, syncs `7375` token events,
+  /// collects incoming `9321` nutzaps, and collects D14 Lightning-address
+  /// quotes.
+  Future<WalletSnapshot> refresh();
+
+  /// Adds a mint URL after verifying NUT-09 restore support and an active
+  /// `00`/`01` `sat` keyset.
+  Future<WalletSnapshot> addMint(String mintUrl);
+
+  /// Creates a Lightning deposit invoice (`POST /v1/mint/quote/bolt11`).
+  Future<DepositQuote> createDepositQuote({
+    required int amountSats,
+    String? mintUrl,
+  });
+
+  /// Checks and mints a paid deposit quote, storing proofs locally and in
+  /// NIP-60 `7375`.
+  ///
+  /// Returns the minted satoshi amount (`0` if still unpaid).
+  Future<int> claimDeposit({
+    required String mintUrl,
+    required String quoteId,
+  });
+
+  /// Redeems a pasted `cashuB` (CBOR v4) or `cashuA` (v3) token string into
+  /// fresh proofs on the token's mint.
+  ///
+  /// Returns the redeemed satoshi amount.
+  Future<int> redeemCashuToken(String encodedToken);
+
+  /// Exports [amountSats] as a `cashuB` (CBOR v4) bearer token string.
+  Future<String> exportCashuToken({
+    required int amountSats,
+    String? mintUrl,
+    String? memo,
+  });
+
+  /// Melts ecash to pay an arbitrary BOLT11 Lightning invoice (withdraw).
+  Future<ZapPaymentResult> meltToInvoice({
+    required String bolt11,
+    String? mintUrl,
+  });
+
+  /// Sends a zap to [target], automatically picking same-mint NIP-61 Nutzap
+  /// (`9321`) when available or falling back to NIP-57 Lightning Zap melt.
+  Future<ZapPaymentResult> sendZap({
+    required ZapTarget target,
+    required int amountSats,
+    String comment = '',
+  });
+
+  /// Fetches recent decrypted NIP-60 `7376` history entries.
+  Future<List<WalletHistoryEntry>> fetchHistory({int limit = 50});
+
+  /// Clears in-memory and local persisted state for logout / account switch.
+  Future<void> clearLocalState();
+
+  /// Disposes stream controllers and owned HTTP clients.
+  Future<void> dispose();
+}
+
+/// Zero-dependency no-op [WalletRepository] wired when `!kZapWalletCompiled`
+/// (iOS, macOS, Google Play AAB) or for protected-minor accounts.
+class DisabledWalletRepository implements WalletRepository {
+  /// Creates a [DisabledWalletRepository].
+  const DisabledWalletRepository();
+
+  @override
+  bool get isEnabled => false;
+
+  @override
+  Stream<WalletSnapshot> get snapshotStream =>
+      const Stream<WalletSnapshot>.empty();
+
+  @override
+  WalletSnapshot get currentSnapshot => WalletSnapshot.disabled;
+
+  @override
+  Future<WalletInitResult> ensureInitialized({
+    bool userInitiated = false,
+  }) async => const WalletInitResult(
+    status: WalletInitStatus.disabled,
+    snapshot: WalletSnapshot.disabled,
+  );
+
+  @override
+  Future<WalletSnapshot> refresh() async => WalletSnapshot.disabled;
+
+  @override
+  Future<WalletSnapshot> addMint(String mintUrl) async =>
+      WalletSnapshot.disabled;
+
+  @override
+  Future<DepositQuote> createDepositQuote({
+    required int amountSats,
+    String? mintUrl,
+  }) => Future<DepositQuote>.error(
+    StateError('Wallet is disabled in this build'),
+  );
+
+  @override
+  Future<int> claimDeposit({
+    required String mintUrl,
+    required String quoteId,
+  }) async => 0;
+
+  @override
+  Future<int> redeemCashuToken(String encodedToken) => Future<int>.error(
+    StateError('Wallet is disabled in this build'),
+  );
+
+  @override
+  Future<String> exportCashuToken({
+    required int amountSats,
+    String? mintUrl,
+    String? memo,
+  }) => Future<String>.error(
+    StateError('Wallet is disabled in this build'),
+  );
+
+  @override
+  Future<ZapPaymentResult> meltToInvoice({
+    required String bolt11,
+    String? mintUrl,
+  }) async => const ZapPaymentResult(
+    outcome: PaymentOutcome.failed,
+    amountSats: 0,
+    errorMessage: 'Wallet is disabled in this build',
+  );
+
+  @override
+  Future<ZapPaymentResult> sendZap({
+    required ZapTarget target,
+    required int amountSats,
+    String comment = '',
+  }) async => const ZapPaymentResult(
+    outcome: PaymentOutcome.failed,
+    amountSats: 0,
+    errorMessage: 'Wallet is disabled in this build',
+  );
+
+  @override
+  Future<List<WalletHistoryEntry>> fetchHistory({int limit = 50}) async =>
+      const <WalletHistoryEntry>[];
+
+  @override
+  Future<void> clearLocalState() async {}
+
+  @override
+  Future<void> dispose() async {}
+}

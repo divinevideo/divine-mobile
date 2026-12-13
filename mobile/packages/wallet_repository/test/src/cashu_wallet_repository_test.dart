@@ -1,0 +1,1464 @@
+// ABOUTME: End-to-end unit tests for CashuWalletRepository and WAL recovery.
+// ABOUTME: Uses synthetic keys, mocked mint HTTP, and mocked NostrClient.
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cashu_client/cashu_client.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:test/test.dart';
+import 'package:wallet_repository/wallet_repository.dart';
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _RefusingSigner implements NostrSigner {
+  @override
+  Future<String?> getPublicKey() async =>
+      '4f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa';
+
+  @override
+  Future<Event?> signEvent(Event event) async =>
+      throw const SignerRequestRefusedException('sign_event');
+
+  @override
+  Future<Map<dynamic, dynamic>?> getRelays() async => <dynamic, dynamic>{};
+
+  @override
+  Future<String?> encrypt(String pubkey, String plaintext) async => null;
+
+  @override
+  Future<String?> decrypt(String pubkey, String ciphertext) async => null;
+
+  @override
+  Future<String?> nip44Encrypt(String pubkey, String plaintext) async =>
+      throw const SignerRequestRefusedException('nip44_encrypt');
+
+  @override
+  Future<String?> nip44Decrypt(String pubkey, String ciphertext) async =>
+      throw const SignerRequestRefusedException('nip44_decrypt');
+
+  @override
+  void close() {}
+}
+
+/// Synthetic local mint simulator that produces real secp256k1 blind
+/// signatures (NUT-00 + NUT-12 DLEQ) and supports NUT-09 restore, NUT-07
+/// checkstate, NUT-04/20 mint quotes, and NUT-05 melt quotes!
+class _SyntheticMint {
+  _SyntheticMint() {
+    // Deterministic private scalars for denominations 1..128.
+    for (var bit = 0; bit < 8; bit++) {
+      final denom = 1 << bit;
+      final scalar = BigInt.from(bit + 2);
+      _privScalars[denom] = scalar;
+      final pub = encodePointCompressedHex((secp256k1G * scalar)!);
+      _pubKeys[denom] = pub;
+    }
+    keysetId = deriveKeysetIdV1(_pubKeys);
+  }
+
+  bool supportsNut09 = true;
+  bool failMintHttpOnce = false;
+  MeltQuoteState meltOutcome = MeltQuoteState.paid;
+  bool failMeltTransport = false;
+  bool meltVerifyUnpaid = false;
+
+  final Map<int, BigInt> _privScalars = <int, BigInt>{};
+  final Map<int, String> _pubKeys = <int, String>{};
+  late final String keysetId;
+
+  final Map<
+    String,
+    ({int amount, MintQuoteState state, String? pubkey, int? expiry})
+  >
+  mintQuotes =
+      <
+        String,
+        ({int amount, MintQuoteState state, String? pubkey, int? expiry})
+      >{};
+  final Map<String, ({BlindedMessage output, BlindSignature sig})> issued =
+      <String, ({BlindedMessage output, BlindSignature sig})>{};
+  final Set<String> spentYs = <String>{};
+  int restoreCalls = 0;
+  int swapCalls = 0;
+
+  MockClient createHttpClient() => MockClient(_handle);
+
+  Future<http.Response> _handle(http.Request request) async {
+    final path = request.url.path;
+    if (request.method == 'GET' && path == '/v1/info') {
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'name': 'Synthetic Test Mint',
+          'nuts': <String, dynamic>{
+            '4': <String, dynamic>{'disabled': false},
+            '5': <String, dynamic>{'disabled': false},
+            '7': <String, dynamic>{'supported': true},
+            '9': <String, dynamic>{'supported': supportsNut09},
+            '11': <String, dynamic>{'supported': true},
+            '12': <String, dynamic>{'supported': true},
+            '20': <String, dynamic>{'supported': true},
+          },
+        }),
+        200,
+      );
+    }
+    if (request.method == 'GET' && path == '/v1/keysets') {
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'keysets': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': keysetId,
+              'unit': 'sat',
+              'active': true,
+              'input_fee_ppk': 0,
+            },
+          ],
+        }),
+        200,
+      );
+    }
+    if (request.method == 'GET' && path.startsWith('/v1/keys')) {
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'keysets': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': keysetId,
+              'unit': 'sat',
+              'keys': <String, String>{
+                for (final e in _pubKeys.entries) e.key.toString(): e.value,
+              },
+            },
+          ],
+        }),
+        200,
+      );
+    }
+    if (request.method == 'POST' && path == '/v1/mint/quote/bolt11') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final amount = body['amount'] as int;
+      final quoteId = 'q-${mintQuotes.length + 1}';
+      mintQuotes[quoteId] = (
+        amount: amount,
+        state: MintQuoteState.unpaid,
+        pubkey: body['pubkey'] as String?,
+        expiry: 1765503600,
+      );
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'quote': quoteId,
+          'request': _bolt11ForSats(amount),
+          'state': 'UNPAID',
+          'amount': amount,
+          'unit': 'sat',
+          'expiry': 1765503600,
+          if (body['pubkey'] != null) 'pubkey': body['pubkey'],
+        }),
+        200,
+      );
+    }
+    if (request.method == 'GET' && path.startsWith('/v1/mint/quote/bolt11/')) {
+      final quoteId = Uri.decodeComponent(
+        path.substring('/v1/mint/quote/bolt11/'.length),
+      );
+      final q = mintQuotes[quoteId];
+      if (q == null) return http.Response('not found', 404);
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'quote': quoteId,
+          'request': _bolt11ForSats(q.amount),
+          'state': q.state.name.toUpperCase(),
+          'amount': q.amount,
+          'unit': 'sat',
+          'expiry': q.expiry,
+          if (q.pubkey != null) 'pubkey': q.pubkey,
+        }),
+        200,
+      );
+    }
+    if (request.method == 'POST' && path == '/v1/mint/bolt11') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final quoteId = body['quote'] as String;
+      final q = mintQuotes[quoteId];
+      if (q == null) return http.Response('not found', 404);
+      final outputs = (body['outputs'] as List<dynamic>)
+          .map((o) => BlindedMessage.fromJson(o as Map<String, dynamic>))
+          .toList();
+      if (q.pubkey != null) {
+        final sig = body['signature'] as String?;
+        if (sig == null ||
+            !verifyNut20MintQuoteSignature(
+              quoteId: quoteId,
+              outputs: outputs,
+              signatureHex: sig,
+              pubkeyHex: q.pubkey!,
+            )) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'detail': 'Signature missing or invalid',
+              'code': 20008,
+            }),
+            400,
+          );
+        }
+      }
+      final sigs = outputs.map(_signOutput).toList();
+      mintQuotes[quoteId] = (
+        amount: q.amount,
+        state: MintQuoteState.issued,
+        pubkey: q.pubkey,
+        expiry: q.expiry,
+      );
+      if (failMintHttpOnce) {
+        failMintHttpOnce = false;
+        // Simulate network drop AFTER mint signed outputs!
+        throw http.ClientException('connection reset after mint');
+      }
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'signatures': sigs.map((s) => s.toJson()).toList(),
+        }),
+        200,
+      );
+    }
+    if (request.method == 'POST' && path == '/v1/swap') {
+      swapCalls++;
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final inputs = (body['inputs'] as List<dynamic>)
+          .map((p) => CashuProof.fromJson(p as Map<String, dynamic>))
+          .toList();
+      final outputs = (body['outputs'] as List<dynamic>)
+          .map((o) => BlindedMessage.fromJson(o as Map<String, dynamic>))
+          .toList();
+      for (final input in inputs) {
+        final y = computeProofYHex(input.secret);
+        if (spentYs.contains(y)) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'detail': 'Token already spent',
+              'code': CashuMintErrorCode.proofsAlreadySpent,
+            }),
+            400,
+          );
+        }
+      }
+      for (final input in inputs) {
+        spentYs.add(computeProofYHex(input.secret));
+      }
+      final sigs = outputs.map(_signOutput).toList();
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'signatures': sigs.map((s) => s.toJson()).toList(),
+        }),
+        200,
+      );
+    }
+    if (request.method == 'POST' && path == '/v1/restore') {
+      restoreCalls++;
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final outputs = (body['outputs'] as List<dynamic>)
+          .map((o) => BlindedMessage.fromJson(o as Map<String, dynamic>))
+          .toList();
+      final matchedOut = <Map<String, dynamic>>[];
+      final matchedSig = <Map<String, dynamic>>[];
+      for (final o in outputs) {
+        final found = issued[o.b_.toLowerCase()];
+        if (found != null) {
+          matchedOut.add(found.output.toJson());
+          matchedSig.add(found.sig.toJson());
+        }
+      }
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'outputs': matchedOut,
+          'signatures': matchedSig,
+        }),
+        200,
+      );
+    }
+    if (request.method == 'POST' && path == '/v1/checkstate') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final ys = (body['Ys'] as List<dynamic>).cast<String>();
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'states': ys
+              .map(
+                (y) => <String, dynamic>{
+                  'Y': y,
+                  'state': spentYs.contains(y.toLowerCase())
+                      ? 'SPENT'
+                      : 'UNSPENT',
+                },
+              )
+              .toList(),
+        }),
+        200,
+      );
+    }
+    if (request.method == 'POST' && path == '/v1/melt/quote/bolt11') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final decoded = decodeBolt11Invoice(body['request'] as String);
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'quote': 'melt-q-1',
+          'amount': decoded.amountSats,
+          'fee_reserve': 1,
+          'state': 'UNPAID',
+          'unit': 'sat',
+        }),
+        200,
+      );
+    }
+    if (request.method == 'GET' && path.startsWith('/v1/melt/quote/bolt11/')) {
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'quote': 'melt-q-1',
+          'amount': 21,
+          'fee_reserve': 1,
+          'state': meltVerifyUnpaid ? 'UNPAID' : 'PENDING',
+          'unit': 'sat',
+        }),
+        200,
+      );
+    }
+    if (request.method == 'POST' && path == '/v1/melt/bolt11') {
+      if (failMeltTransport) {
+        throw http.ClientException('melt network timeout');
+      }
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final inputs = (body['inputs'] as List<dynamic>)
+          .map((p) => CashuProof.fromJson(p as Map<String, dynamic>))
+          .toList();
+      if (meltOutcome == MeltQuoteState.paid) {
+        for (final input in inputs) {
+          spentYs.add(computeProofYHex(input.secret));
+        }
+      }
+      return http.Response(
+        jsonEncode(<String, dynamic>{
+          'quote': body['quote'],
+          'amount': 21,
+          'fee_reserve': 1,
+          'state': meltOutcome.name.toUpperCase(),
+          'payment_preimage': meltOutcome == MeltQuoteState.paid
+              ? 'aa' * 32
+              : null,
+        }),
+        200,
+      );
+    }
+    return http.Response('not found', 404);
+  }
+
+  BlindSignature _signOutput(BlindedMessage output) {
+    final a = _privScalars[output.amount]!;
+    final bPoint = decodeSecp256k1PointHex(output.b_);
+    final cPoint = (bPoint * a)!;
+    final cHex = encodePointCompressedHex(cPoint);
+
+    // Generate valid NUT-12 DLEQ proof:
+    // r_nonce = 7, R1 = 7*G, R2 = 7*B_, e = sha256(R1||R2||A||C_), s = 7 + e*a
+    final k = BigInt.from(7);
+    final r1 = (secp256k1G * k)!;
+    final r2 = (bPoint * k)!;
+    final aPoint = (secp256k1G * a)!;
+    final eInput =
+        encodePointUncompressedHex(r1) +
+        encodePointUncompressedHex(r2) +
+        encodePointUncompressedHex(aPoint) +
+        encodePointUncompressedHex(cPoint);
+    final eBytes = sha256Bytes(Uint8List.fromList(utf8.encode(eInput)));
+    final eScalar = bytesToBigInt(eBytes);
+    final sScalar = (k + (eScalar * a)) % secp256k1N;
+
+    final sig = BlindSignature(
+      amount: output.amount,
+      id: keysetId,
+      c_: cHex,
+      dleq: DleqProof(
+        e: bytesToHex(eBytes),
+        s: bytesToHex(bigIntToBytes32(sScalar)),
+      ),
+    );
+    issued[output.b_.toLowerCase()] = (output: output, sig: sig);
+    return sig;
+  }
+}
+
+const _bech32Charset = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+const _bech32Generators = <int>[
+  0x3b6a57b2,
+  0x26508e6d,
+  0x1ea119fa,
+  0x3d4233dd,
+  0x2a1462b3,
+];
+
+String _bolt11ForSats(int sats) {
+  final hrp = 'lnbc${sats * 10}n';
+  final words = <int>[0, 0, 0, 0, 1, 2, 3, ...List<int>.filled(104, 0)];
+  final values = <int>[
+    for (var i = 0; i < hrp.length; i++) hrp.codeUnitAt(i) >> 5,
+    0,
+    for (var i = 0; i < hrp.length; i++) hrp.codeUnitAt(i) & 31,
+    ...words,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+  ];
+  var chk = 1;
+  for (final value in values) {
+    final top = chk >> 25;
+    chk = ((chk & 0x1ffffff) << 5) ^ value;
+    for (var i = 0; i < 5; i++) {
+      if (((top >> i) & 1) != 0) chk ^= _bech32Generators[i];
+    }
+  }
+  final poly = chk ^ 1;
+  final checksum = List<int>.generate(6, (i) => (poly >> (5 * (5 - i))) & 31);
+  final encoded = [...words, ...checksum].map((w) => _bech32Charset[w]).join();
+  return '${hrp}1$encoded';
+}
+
+void main() {
+  const accountPriv =
+      '1111111111111111111111111111111111111111111111111111111111111111';
+  const accountPub =
+      '4f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa';
+  const recipientPriv =
+      '2222222222222222222222222222222222222222222222222222222222222222';
+  const recipientPub =
+      '466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27';
+
+  setUpAll(() {
+    registerFallbackValue(
+      Event(accountPub, 1, const <List<String>>[], ''),
+    );
+  });
+
+  PublishOutcome okPublish(Event ev) => PublishOutcome(
+    eventId: ev.id,
+    eventKind: ev.kind,
+    acceptedBy: const <String>['wss://relay.divine.video'],
+    rejectedBy: const <String, String>{},
+    noResponseFrom: const <String>[],
+  );
+
+  group('DisabledWalletRepository', () {
+    test('returns safe disabled responses for every method', () async {
+      const repo = DisabledWalletRepository();
+      expect(repo.isEnabled, isFalse);
+      expect(repo.currentSnapshot, equals(WalletSnapshot.disabled));
+      expect(
+        (await repo.ensureInitialized()).status,
+        WalletInitStatus.disabled,
+      );
+      expect(await repo.refresh(), equals(WalletSnapshot.disabled));
+      expect(await repo.addMint('https://m.example'), WalletSnapshot.disabled);
+      expect(
+        await repo.claimDeposit(mintUrl: 'https://m.example', quoteId: 'q1'),
+        equals(0),
+      );
+      expect(
+        (await repo.sendZap(
+          target: const ZapTarget(recipientPubkey: recipientPub),
+          amountSats: 21,
+        )).outcome,
+        equals(PaymentOutcome.failed),
+      );
+      expect(
+        (await repo.meltToInvoice(bolt11: _bolt11ForSats(21))).outcome,
+        equals(PaymentOutcome.failed),
+      );
+      expect(await repo.fetchHistory(), isEmpty);
+      await expectLater(
+        repo.createDepositQuote(amountSats: 21),
+        throwsStateError,
+      );
+      await expectLater(repo.redeemCashuToken('cashuB...'), throwsStateError);
+      await expectLater(
+        repo.exportCashuToken(amountSats: 21),
+        throwsStateError,
+      );
+      await repo.clearLocalState();
+      await repo.dispose();
+    });
+  });
+
+  group('CashuWalletRepository — auto-init and safety invariants', () {
+    test('creates D9 even-Y wallet on CurrentVersionAbsent, saves locally '
+        'before publishing, and survives relay lag without creating a second '
+        'key', () async {
+      final nostr = _MockNostrClient();
+      final store = InMemoryWalletLocalStore();
+      final mint = _SyntheticMint();
+      final published = <Event>[];
+
+      when(
+        () => nostr.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
+      when(
+        () => nostr.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenAnswer((inv) async {
+        final ev = inv.positionalArguments.first as Event;
+        published.add(ev);
+        return okPublish(ev);
+      });
+
+      final repo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: LocalNostrSigner(accountPriv),
+        nostrClient: nostr,
+        localStore: store,
+        config: const CashuWalletConfig(
+          defaultMintUrl: 'https://mint-1.example.com',
+          nutzapsEnabled: true,
+        ),
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+      );
+
+      final init1 = await repo.ensureInitialized();
+      expect(init1.status, equals(WalletInitStatus.created));
+      expect(init1.snapshot.isInitialized, isTrue);
+      expect(
+        init1.snapshot.mints,
+        equals(const <String>['https://mint-1.example.com']),
+      );
+
+      final saved = await store.read(accountPub);
+      expect(saved?.walletPrivkeyHex, isNotNull);
+      expect(saved?.localWalletEventJson, isNotNull);
+      expect(saved?.localNutzapInfoEventJson, isNotNull);
+      // Verify D9 even-Y key.
+      final compressedPub = compressedPubkeyFromPrivateKey(
+        saved!.walletPrivkeyHex!,
+      );
+      expect(compressedPub.startsWith('02'), isTrue);
+
+      // Simulate reload while relay returns CurrentVersionAbsent (~150s lag):
+      // repo MUST adopt its saved local 17375 and keep the exact same key!
+      final repo2 = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: LocalNostrSigner(accountPriv),
+        nostrClient: nostr,
+        localStore: store,
+        config: const CashuWalletConfig(
+          defaultMintUrl: 'https://mint-1.example.com',
+          nutzapsEnabled: true,
+        ),
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+      );
+      final init2 = await repo2.ensureInitialized();
+      expect(init2.status, equals(WalletInitStatus.adopted));
+      expect(
+        init2.snapshot.walletPubkeyXOnly,
+        equals(init1.snapshot.walletPubkeyXOnly),
+      );
+
+      await repo.dispose();
+      await repo2.dispose();
+    });
+
+    test('aborts on CurrentVersionFailed, undecryptable 17375, and signer '
+        'refusal without overwriting', () async {
+      final nostr = _MockNostrClient();
+      final store = InMemoryWalletLocalStore();
+
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.relayList,
+          pubkey: any(named: 'pubkey'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.walletMetadata,
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+
+      final repo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: LocalNostrSigner(accountPriv),
+        nostrClient: nostr,
+        localStore: store,
+        config: const CashuWalletConfig(
+          defaultMintUrl: 'https://mint-1.example.com',
+        ),
+      );
+
+      final failed = await repo.ensureInitialized();
+      expect(failed.status, equals(WalletInitStatus.relayReadFailed));
+      verifyNever(() => nostr.publishEventAwaitOk(any()));
+
+      // Existing undecryptable 17375 must NOT be overwritten.
+      final signer = LocalNostrSigner(accountPriv);
+      final undecryptable = (await signer.signEvent(
+        Event(
+          accountPub,
+          WalletKind.walletMetadata,
+          const <List<String>>[],
+          'not-valid-nip44-ciphertext',
+        ),
+      ))!;
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.walletMetadata,
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => CurrentVersionFound(undecryptable));
+
+      final undec = await repo.ensureInitialized();
+      expect(
+        undec.status,
+        equals(WalletInitStatus.undecryptableExistingWallet),
+      );
+      verifyNever(() => nostr.publishEventAwaitOk(any()));
+
+      // Prompting signer refusal is remembered for future auto-inits.
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.walletMetadata,
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
+
+      final refusingRepo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: _RefusingSigner(),
+        nostrClient: nostr,
+        localStore: store,
+        config: const CashuWalletConfig(
+          defaultMintUrl: 'https://mint-1.example.com',
+        ),
+      );
+      final refused = await refusingRepo.ensureInitialized();
+      expect(refused.status, equals(WalletInitStatus.signerRefused));
+      expect((await store.read(accountPub))?.signerDeclinedAutoInit, isTrue);
+
+      await repo.dispose();
+      await refusingRepo.dispose();
+    });
+
+    test('adopts winning remote 17375 on race and retains displaced key as '
+        'retired claim key', () async {
+      final nostr = _MockNostrClient();
+      final store = InMemoryWalletLocalStore();
+      final signer = LocalNostrSigner(accountPriv);
+
+      const localKey =
+          '0000000000000000000000000000000000000000000000000000000000000001';
+      const remoteKey =
+          '0000000000000000000000000000000000000000000000000000000000000006';
+
+      final localEnc = (await signer.nip44Encrypt(
+        accountPub,
+        encodeWalletMetadataPlaintext(
+          const WalletMetadataPayload(
+            privkeyHex: localKey,
+            mints: <String>['https://mint-1.example.com'],
+          ),
+        ),
+      ))!;
+      final localEv = (await signer.signEvent(
+        Event(
+          accountPub,
+          WalletKind.walletMetadata,
+          const <List<String>>[],
+          localEnc,
+          createdAt: 1765500000,
+        ),
+      ))!;
+      await store.write(
+        WalletLocalState(
+          accountPubkey: accountPub,
+          walletPrivkeyHex: localKey,
+          mints: const <String>['https://mint-1.example.com'],
+          localWalletEventJson: jsonEncode(localEv.toJson()),
+        ),
+      );
+
+      final remoteEnc = (await signer.nip44Encrypt(
+        accountPub,
+        encodeWalletMetadataPlaintext(
+          const WalletMetadataPayload(
+            privkeyHex: remoteKey,
+            mints: <String>['https://mint-1.example.com'],
+          ),
+        ),
+      ))!;
+      final remoteEv = (await signer.signEvent(
+        Event(
+          accountPub,
+          WalletKind.walletMetadata,
+          const <List<String>>[],
+          remoteEnc,
+          createdAt: 1765500010,
+        ),
+      ))!;
+
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.relayList,
+          pubkey: any(named: 'pubkey'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.walletMetadata,
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => CurrentVersionFound(remoteEv));
+
+      final repo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: signer,
+        nostrClient: nostr,
+        localStore: store,
+      );
+      final res = await repo.ensureInitialized();
+      expect(res.status, equals(WalletInitStatus.adopted));
+
+      final updated = await store.read(accountPub);
+      expect(updated?.walletPrivkeyHex, equals(remoteKey));
+      expect(updated?.retiredPrivkeysHex, contains(localKey));
+      await repo.dispose();
+    });
+  });
+
+  group('CashuWalletRepository — deposit, NUT-09, token, zap, D14', () {
+    test('deposit + NUT-09 lost-response recovery + export/redeem + nutzap '
+        'send/collect + NIP-57 melt outcomes', () async {
+      final nostr = _MockNostrClient();
+      final store = InMemoryWalletLocalStore();
+      final mint = _SyntheticMint();
+      final signer = LocalNostrSigner(accountPriv);
+      final recipientSigner = LocalNostrSigner(recipientPriv);
+      final recipientWalletKey = generateEvenYPrivateKey();
+      final recipientWalletXOnly = xOnlyPubkeyFromPrivateKey(
+        recipientWalletKey,
+      );
+
+      final publishedEvents = <Event>[];
+
+      final recipient10019 = (await recipientSigner.signEvent(
+        Event(
+          recipientPub,
+          WalletKind.nutzapInfo,
+          buildNutzapInfoTags(
+            walletPubkeyXOnly: recipientWalletXOnly,
+            mintUrls: const <String>['https://mint-1.example.com'],
+            relayUrls: const <String>['wss://relay.divine.video'],
+          ),
+          '',
+        ),
+      ))!;
+
+      when(
+        () => nostr.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((inv) async {
+        final kind = inv.namedArguments[#kind] as int;
+        final pub = inv.namedArguments[#pubkey] as String;
+        if (kind == WalletKind.nutzapInfo && pub == recipientPub) {
+          return CurrentVersionFound(recipient10019);
+        }
+        return const CurrentVersionAbsent();
+      });
+      when(
+        () => nostr.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenAnswer((inv) async {
+        final ev = inv.positionalArguments.first as Event;
+        publishedEvents.add(ev);
+        return okPublish(ev);
+      });
+      when(
+        () => nostr.readEvents(
+          any(),
+          useCache: any(named: 'useCache'),
+        ),
+      ).thenAnswer((inv) async {
+        final filters = inv.positionalArguments.first as List<Filter>;
+        final kind = filters.first.kinds?.first;
+        final matching = publishedEvents.where((e) => e.kind == kind).toList();
+        return QueryResult(events: matching, endedBy: QueryEnd.complete);
+      });
+
+      final lnurlMock = LnurlZapClient(
+        httpClient: MockClient((request) async {
+          if (request.url.path == '/.well-known/lnurlp/bob') {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'callback': 'https://pay.example.com/cb',
+                'minSendable': 1000,
+                'maxSendable': 1000000,
+                'allowsNostr': true,
+                'nostrPubkey': recipientPub,
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode(<String, dynamic>{'pr': _bolt11ForSats(21)}),
+            200,
+          );
+        }),
+      );
+
+      final repo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: signer,
+        nostrClient: nostr,
+        localStore: store,
+        config: const CashuWalletConfig(
+          defaultMintUrl: 'https://mint-1.example.com',
+          nutzapsEnabled: true,
+        ),
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+        lnurlClient: lnurlMock,
+      );
+
+      await repo.ensureInitialized();
+
+      // 1. Deposit with simulated network drop AFTER mint signs.
+      final deposit = await repo.createDepositQuote(amountSats: 64);
+      mint.mintQuotes[deposit.quoteId] = (
+        amount: 64,
+        state: MintQuoteState.paid,
+        pubkey: null,
+        expiry: 1765503600,
+      );
+      mint.failMintHttpOnce = true;
+
+      await expectLater(
+        repo.claimDeposit(mintUrl: deposit.mintUrl, quoteId: deposit.quoteId),
+        throwsA(isA<CashuMintHttpException>()),
+      );
+      expect(repo.currentSnapshot.totalSats, equals(0));
+      expect(repo.currentSnapshot.unsettledOperationCount, equals(1));
+
+      // Calling claimDeposit again asks quote FIRST (ISSUED), then restores!
+      final recovered = await repo.claimDeposit(
+        mintUrl: deposit.mintUrl,
+        quoteId: deposit.quoteId,
+      );
+      expect(recovered, equals(64));
+      expect(mint.restoreCalls, equals(1));
+      expect(repo.currentSnapshot.totalSats, equals(64));
+      expect(repo.currentSnapshot.unsettledOperationCount, equals(0));
+
+      // 2. Export cashuB token and redeem it back.
+      final exported = await repo.exportCashuToken(
+        amountSats: 10,
+        memo: 'test export',
+      );
+      expect(exported.startsWith('cashuB'), isTrue);
+      expect(repo.currentSnapshot.totalSats, equals(54));
+
+      final redeemed = await repo.redeemCashuToken(exported);
+      expect(redeemed, equals(10));
+      expect(repo.currentSnapshot.totalSats, equals(64));
+
+      // 3. Send NIP-61 Nutzap to recipient (same mint).
+      const videoId =
+          'cccccccccccccccccccccccccccccccc'
+          'cccccccccccccccccccccccccccccccc';
+      const bobPub =
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+      final nutzapRes = await repo.sendZap(
+        target: const ZapTarget(
+          recipientPubkey: recipientPub,
+          videoEventId: videoId,
+          videoAddressableCoord: '34236:$recipientPub:vid-1',
+          videoKind: 34236,
+        ),
+        amountSats: 8,
+        comment: 'Great loop!',
+      );
+      expect(nutzapRes.outcome, equals(PaymentOutcome.paid));
+      expect(nutzapRes.rail, equals(ZapRail.nutzap));
+      expect(repo.currentSnapshot.totalSats, equals(56));
+
+      // Verify the published 9321 passes D11 verification!
+      final sent9321 = publishedEvents.lastWhere(
+        (e) => e.kind == WalletKind.nutzap,
+      );
+      final parsed9321 = parseNutzapEvent(sent9321)!;
+      expect(parsed9321.totalAmount, equals(8));
+      expect(parsed9321.proofs.every((p) => p.dleq != null), isTrue);
+
+      // 4. Send NIP-57 Lightning Zap melt fallback (network drop -> unknown,
+      //    never classified as failed unless proven UNPAID + UNSPENT!).
+      mint
+        ..failMeltTransport = true
+        ..meltVerifyUnpaid = false;
+      final unknownZap = await repo.sendZap(
+        target: const ZapTarget(
+          recipientPubkey: bobPub,
+          recipientLud16: 'bob@example.com',
+        ),
+        amountSats: 21,
+      );
+      expect(unknownZap.outcome, equals(PaymentOutcome.unknown));
+      expect(unknownZap.rail, equals(ZapRail.lightningMelt));
+
+      // When mint confirms UNPAID + UNSPENT, classify as failed.
+      mint.meltVerifyUnpaid = true;
+      final failedZap = await repo.sendZap(
+        target: const ZapTarget(
+          recipientPubkey: bobPub,
+          recipientLud16: 'bob@example.com',
+        ),
+        amountSats: 21,
+      );
+      expect(failedZap.outcome, equals(PaymentOutcome.failed));
+
+      // Normal melt succeeds.
+      mint
+        ..failMeltTransport = false
+        ..meltOutcome = MeltQuoteState.paid;
+      final paidMelt = await repo.sendZap(
+        target: const ZapTarget(
+          recipientPubkey: bobPub,
+          recipientLud16: 'bob@example.com',
+        ),
+        amountSats: 21,
+      );
+      expect(paidMelt.outcome, equals(PaymentOutcome.paid));
+      expect(paidMelt.paymentPreimage, equals('aa' * 32));
+
+      // 5. History fetch decrypts published 7376 records.
+      final history = await repo.fetchHistory();
+      expect(history, isNotEmpty);
+
+      // 6. clearLocalState wipes all local balances and keys.
+      await repo.clearLocalState();
+      expect(repo.currentSnapshot.isInitialized, isFalse);
+      expect(repo.currentSnapshot.totalSats, equals(0));
+      await repo.dispose();
+    });
+
+    test('D14 Lightning-address sync registers, collects paid NUT-20 quote, '
+        'reports dead expired quotes, and recovers stranded quotes without '
+        'server list', () async {
+      final nostr = _MockNostrClient();
+      final store = InMemoryWalletLocalStore();
+      final mint = _SyntheticMint();
+      final signer = LocalNostrSigner(accountPriv);
+      var now = DateTime.fromMillisecondsSinceEpoch(1765510000 * 1000);
+      final reportedQuotes = <String>[];
+
+      when(
+        () => nostr.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
+      when(
+        () => nostr.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenAnswer(
+        (inv) async => okPublish(inv.positionalArguments.first as Event),
+      );
+      when(
+        () => nostr.readEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer(
+        (_) async =>
+            const QueryResult(events: <Event>[], endedBy: QueryEnd.complete),
+      );
+
+      late String walletPubXOnly;
+      var serverListsQuotes = true;
+
+      final lnAddrClient = LightningAddressClient(
+        baseUrl: 'https://names.divine.video',
+        signer: signer,
+        expectedAccountPubkey: accountPub,
+        httpClient: MockClient((request) async {
+          if (request.method == 'GET' &&
+              request.url.path == '/api/lightning/wallet') {
+            return http.Response('', 404);
+          }
+          if (request.method == 'PUT' &&
+              request.url.path == '/api/lightning/wallet') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'ok': true,
+                'wallet': <String, dynamic>{
+                  'mint_url': body['mint_url'],
+                  'wallet_pubkey': body['wallet_pubkey'],
+                },
+                'lightning_address': 'alice@divine.video',
+              }),
+              200,
+            );
+          }
+          if (request.method == 'GET' &&
+              request.url.path == '/api/lightning/quotes') {
+            if (!serverListsQuotes) {
+              return http.Response(
+                jsonEncode(<String, dynamic>{
+                  'ok': true,
+                  'quotes': const <Map<String, dynamic>>[],
+                  'next_cursor': null,
+                }),
+                200,
+              );
+            }
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'ok': true,
+                'quotes': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'mint_url': 'https://mint-1.example.com',
+                    'quote_id': 'ln-paid-1',
+                    'wallet_pubkey': walletPubXOnly,
+                    'expires_at': 1765503600,
+                  },
+                  <String, dynamic>{
+                    'mint_url': 'https://mint-1.example.com',
+                    'quote_id': 'ln-expired-1',
+                    'wallet_pubkey': walletPubXOnly,
+                    'expires_at': 1765500000, // >1h past now (1765510000)
+                  },
+                ],
+                'next_cursor': null,
+              }),
+              200,
+            );
+          }
+          if (request.method == 'POST' &&
+              request.url.path == '/api/lightning/quotes/collected') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            for (final q in body['quotes'] as List<dynamic>) {
+              reportedQuotes.add(
+                (q as Map<String, dynamic>)['quote_id'] as String,
+              );
+            }
+            return http.Response(
+              jsonEncode(<String, dynamic>{'ok': true, 'updated': 2}),
+              200,
+            );
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+
+      final repo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: signer,
+        nostrClient: nostr,
+        localStore: store,
+        config: const CashuWalletConfig(
+          defaultMintUrl: 'https://mint-1.example.com',
+        ),
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+        lightningAddressClient: lnAddrClient,
+        clock: () => now,
+      );
+
+      final init = await repo.ensureInitialized();
+      walletPubXOnly = init.snapshot.walletPubkeyXOnly!;
+
+      // Seed both quotes at the synthetic mint, locked to 02 + walletPubXOnly.
+      mint.mintQuotes['ln-paid-1'] = (
+        amount: 32,
+        state: MintQuoteState.paid,
+        pubkey: '02$walletPubXOnly',
+        expiry: 1765503600,
+      );
+      mint.mintQuotes['ln-expired-1'] = (
+        amount: 16,
+        state: MintQuoteState.unpaid,
+        pubkey: '02$walletPubXOnly',
+        expiry: 1765500000,
+      );
+
+      // Simulate network drop on first mint attempt so ln-paid-1 becomes a
+      // stranded WAL record, then server stops listing it!
+      mint.failMintHttpOnce = true;
+      await repo.refresh();
+      expect(
+        repo.currentSnapshot.lightningAddress,
+        equals('alice@divine.video'),
+      );
+      expect(reportedQuotes, contains('ln-expired-1'));
+      expect(reportedQuotes, isNot(contains('ln-paid-1')));
+      expect(repo.currentSnapshot.totalSats, equals(0));
+      expect(repo.currentSnapshot.unsettledOperationCount, equals(1));
+
+      // Server stops listing ln-paid-1 (as if another device reported it),
+      // yet refresh() MUST recover the 32 sats from the stranded WAL record!
+      serverListsQuotes = false;
+      now = now.add(const Duration(minutes: 5));
+      await repo.refresh();
+      expect(repo.currentSnapshot.totalSats, equals(32));
+      expect(repo.currentSnapshot.unsettledOperationCount, equals(0));
+
+      await repo.dispose();
+    });
+
+    test(
+      'addMint, incoming 9321, remote 7375, NUT-07, target lock, and melt',
+      () async {
+        final nostr = _MockNostrClient();
+        final store = InMemoryWalletLocalStore();
+        final mint1 = _SyntheticMint();
+        final mint2 = _SyntheticMint();
+        final noNut09Mint = _SyntheticMint()..supportsNut09 = false;
+        final signer = LocalNostrSigner(accountPriv);
+        final senderSigner = LocalNostrSigner(recipientPriv);
+
+        final remoteTokenEvents = <Event>[];
+        final incomingNutzapEvents = <Event>[];
+        var relayAcceptsNutzap = false;
+
+        when(
+          () => nostr.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer((_) async => const CurrentVersionAbsent());
+        when(
+          () => nostr.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((inv) async {
+          final ev = inv.positionalArguments.first as Event;
+          if (ev.kind == WalletKind.nutzap && !relayAcceptsNutzap) {
+            return PublishOutcome(
+              eventId: ev.id,
+              eventKind: ev.kind,
+              acceptedBy: const <String>[],
+              rejectedBy: const <String, String>{
+                'wss://relay.divine.video': 'temporary error',
+              },
+              noResponseFrom: const <String>[],
+            );
+          }
+          return okPublish(ev);
+        });
+        when(
+          () => nostr.readEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((inv) async {
+          final filters = inv.positionalArguments.first as List<Filter>;
+          final kind = filters.first.kinds?.first;
+          if (kind == WalletKind.walletToken) {
+            return QueryResult(
+              events: remoteTokenEvents,
+              endedBy: QueryEnd.complete,
+            );
+          }
+          if (kind == WalletKind.nutzap) {
+            return QueryResult(
+              events: incomingNutzapEvents,
+              endedBy: QueryEnd.complete,
+            );
+          }
+          return const QueryResult(
+            events: <Event>[],
+            endedBy: QueryEnd.complete,
+          );
+        });
+
+        final repo = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+          config: const CashuWalletConfig(
+            defaultMintUrl: 'https://mint-1.example.com',
+            nutzapsEnabled: true,
+          ),
+          mintClientFactory: (url) {
+            if (url == 'https://mint-2.example.com') {
+              return CashuMintClient(url, httpClient: mint2.createHttpClient());
+            }
+            if (url == 'https://nonut09.example.com') {
+              return CashuMintClient(
+                url,
+                httpClient: noNut09Mint.createHttpClient(),
+              );
+            }
+            return CashuMintClient(url, httpClient: mint1.createHttpClient());
+          },
+        );
+
+        final init = await repo.ensureInitialized();
+        final originalPubkey = init.snapshot.walletPubkeyXOnly!;
+
+        // Refuse mint without NUT-09.
+        await expectLater(
+          repo.addMint('https://nonut09.example.com'),
+          throwsA(isA<CashuException>()),
+        );
+
+        // Adding a valid second mint preserves original privkey.
+        final afterAdd = await repo.addMint('https://mint-2.example.com');
+        expect(afterAdd.walletPubkeyXOnly, equals(originalPubkey));
+        expect(
+          afterAdd.mints,
+          containsAll(const <String>[
+            'https://mint-1.example.com',
+            'https://mint-2.example.com',
+          ]),
+        );
+
+        // Build a real locked proof on mint1 addressed to our wallet key.
+        final lockedOut = blindMessage(
+          secret: createP2pkSecret('02$originalPubkey'),
+          amount: 16,
+          keysetId: mint1.keysetId,
+        );
+        final lockedSig = mint1._signOutput(lockedOut.message);
+        final lockedProof = unblindSignature(
+          signature: lockedSig,
+          output: lockedOut,
+          mintPublicKeyHex: mint1._pubKeys[16]!,
+        );
+        final nutzapEvent = (await senderSigner.signEvent(
+          Event(
+            recipientPub,
+            WalletKind.nutzap,
+            buildNutzapTags(
+              lockedProofs: <CashuProof>[lockedProof],
+              recipientMintRawUrl: 'https://mint-1.example.com/',
+              recipientPubkey: accountPub,
+              relayHint: 'wss://relay.divine.video',
+            ),
+            'incoming zap',
+          ),
+        ))!;
+        incomingNutzapEvents.add(nutzapEvent);
+
+        // Seed a remote 7375 token event (8 sats) + superseded old event.
+        final remoteOut = blindMessage(
+          secret: randomHex(32),
+          amount: 8,
+          keysetId: mint1.keysetId,
+        );
+        final remoteSig = mint1._signOutput(remoteOut.message);
+        final remoteProof = unblindSignature(
+          signature: remoteSig,
+          output: remoteOut,
+          mintPublicKeyHex: mint1._pubKeys[8]!,
+        );
+        final remoteEnc = (await signer.nip44Encrypt(
+          accountPub,
+          encodeWalletTokenPlaintexts(
+            WalletTokenPayload(
+              mintUrl: 'https://mint-1.example.com',
+              unit: 'sat',
+              proofs: <CashuProof>[remoteProof],
+            ),
+          ).single,
+        ))!;
+        remoteTokenEvents.add(
+          (await signer.signEvent(
+            Event(
+              accountPub,
+              WalletKind.walletToken,
+              const <List<String>>[],
+              remoteEnc,
+            ),
+          ))!,
+        );
+
+        // refresh() syncs remote 7375 (8 sats) + collects 9321 (16 sats).
+        await repo.refresh();
+        expect(repo.currentSnapshot.totalSats, equals(24));
+
+        // Mark 8-sat proof spent at mint -> NUT-07 drops it on refresh().
+        mint1.spentYs.add(computeProofYHex(remoteProof.secret));
+        remoteTokenEvents.clear();
+        await repo.refresh();
+        expect(repo.currentSnapshot.totalSats, equals(16));
+
+        // Seed an unsettled nutzap in state 3 (signed, relay rejects first),
+        // then verify sendZap returns pending until relay accepts on retry.
+        const pendingTarget = ZapTarget(recipientPubkey: recipientPub);
+        final signedPending9321 = (await signer.signEvent(
+          Event(
+            accountPub,
+            WalletKind.nutzap,
+            buildNutzapTags(
+              lockedProofs: <CashuProof>[lockedProof],
+              recipientMintRawUrl: 'https://mint-1.example.com',
+              recipientPubkey: recipientPub,
+              relayHint: 'wss://relay.divine.video',
+            ),
+            'retry me',
+          ),
+        ))!;
+        final savedState = (await store.read(accountPub))!;
+        await store.write(
+          savedState.copyWith(
+            pendingOperations: <PendingMintOperation>[
+              PendingMintOperation(
+                id: 'pending-nz-3',
+                kind: PendingOperationKind.nutzapLock,
+                mintUrl: 'https://mint-1.example.com',
+                unit: 'sat',
+                outputs: const <PendingBlindedOutput>[],
+                createdAtMs: DateTime.now().millisecondsSinceEpoch,
+                targetLockKey: pendingTarget.targetLockKey,
+                recipientPubkey: recipientPub,
+                amountSats: 8,
+                signedNutzapEventJson: jsonEncode(signedPending9321.toJson()),
+              ),
+            ],
+          ),
+        );
+        // Reload repo from store to pick up pending state 3.
+        final repo2 = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+          config: const CashuWalletConfig(
+            defaultMintUrl: 'https://mint-1.example.com',
+            nutzapsEnabled: true,
+          ),
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint1.createHttpClient()),
+        );
+        final blocked = await repo2.sendZap(
+          target: pendingTarget,
+          amountSats: 8,
+        );
+        expect(blocked.outcome, equals(PaymentOutcome.pending));
+
+        relayAcceptsNutzap = true;
+        final settled = await repo2.sendZap(
+          target: pendingTarget,
+          amountSats: 8,
+        );
+        expect(settled.outcome, equals(PaymentOutcome.paid));
+        expect(settled.eventId, equals(signedPending9321.id));
+
+        // Direct meltToInvoice: malformed invoice fails cleanly; valid melts.
+        final badMelt = await repo2.meltToInvoice(bolt11: 'not-a-bolt11');
+        expect(badMelt.outcome, equals(PaymentOutcome.failed));
+
+        final goodMelt = await repo2.meltToInvoice(bolt11: _bolt11ForSats(10));
+        expect(goodMelt.outcome, equals(PaymentOutcome.paid));
+
+        // NUT-09 empty-restore grace window: first restore stamps timestamp,
+        // second restore after grace expires drops a swap op cleanly.
+        var clockNow = DateTime.fromMillisecondsSinceEpoch(1765520000 * 1000);
+        final graceState = (await store.read(accountPub))!;
+        final dummyOut = blindMessage(
+          secret: randomHex(32),
+          amount: 2,
+          keysetId: mint1.keysetId,
+        );
+        await store.write(
+          graceState.copyWith(
+            pendingOperations: <PendingMintOperation>[
+              PendingMintOperation(
+                id: 'empty-swap-op',
+                kind: PendingOperationKind.swap,
+                mintUrl: 'https://mint-1.example.com',
+                unit: 'sat',
+                outputs: <PendingBlindedOutput>[
+                  PendingBlindedOutput(
+                    amount: 2,
+                    keysetId: mint1.keysetId,
+                    b_: dummyOut.message.b_,
+                    secret: dummyOut.secret,
+                    blindingFactorHex: dummyOut.blindingFactorHex,
+                  ),
+                ],
+                createdAtMs: clockNow.millisecondsSinceEpoch,
+              ),
+            ],
+          ),
+        );
+        final repo3 = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+          config: const CashuWalletConfig(
+            defaultMintUrl: 'https://mint-1.example.com',
+          ),
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint1.createHttpClient()),
+          clock: () => clockNow,
+        );
+        // First refresh stamps firstEmptyRestoreAtMs and keeps record.
+        await repo3.refresh();
+        expect(repo3.currentSnapshot.unsettledOperationCount, equals(1));
+        // After 4 minutes (>3m grace), empty restore drops the swap record.
+        clockNow = clockNow.add(const Duration(minutes: 4));
+        await repo3.refresh();
+        expect(repo3.currentSnapshot.unsettledOperationCount, equals(0));
+
+        // Incoming nutzap whose proofs are already spent gets marked
+        // unredeemable and not retried.
+        mint1.spentYs.add(computeProofYHex(lockedProof.secret));
+        final alreadySpentNutzap = (await senderSigner.signEvent(
+          Event(
+            recipientPub,
+            WalletKind.nutzap,
+            buildNutzapTags(
+              lockedProofs: <CashuProof>[lockedProof],
+              recipientMintRawUrl: 'https://mint-1.example.com',
+              recipientPubkey: accountPub,
+              relayHint: 'wss://relay.divine.video',
+            ),
+            'already spent',
+          ),
+        ))!;
+        incomingNutzapEvents
+          ..clear()
+          ..add(alreadySpentNutzap);
+        await repo3.refresh();
+        final afterSpent = await store.read(accountPub);
+        expect(
+          afterSpent?.unredeemableNutzapIds,
+          contains(alreadySpentNutzap.id),
+        );
+
+        await repo.dispose();
+        await repo2.dispose();
+        await repo3.dispose();
+      },
+    );
+  });
+}

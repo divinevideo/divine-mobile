@@ -102,6 +102,7 @@ workspace:
   - packages/video_responses_repository
   - packages/videos_repository
   - packages/voice_effects
+  - packages/wallet_repository
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions

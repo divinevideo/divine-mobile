@@ -1,0 +1,2873 @@
+// ABOUTME: Pure-Dart Cashu NIP-60/61/57/D14 WalletRepository implementation.
+// ABOUTME: Enforces readCurrentVersion, NUT-09 WAL recovery, and D7-D14 rules.
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:bip340/bip340.dart' as bip340;
+import 'package:cashu_client/cashu_client.dart';
+import 'package:http/http.dart' as http;
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:wallet_repository/src/models/wallet_models.dart';
+import 'package:wallet_repository/src/protocols/lightning_address_client.dart';
+import 'package:wallet_repository/src/protocols/lnurl_zap_client.dart';
+import 'package:wallet_repository/src/protocols/nip60_codec.dart';
+import 'package:wallet_repository/src/protocols/proof_selection.dart';
+import 'package:wallet_repository/src/storage/wallet_local_store.dart';
+import 'package:wallet_repository/src/wallet_repository.dart';
+
+/// Factory creating a [CashuMintClient] for a normalized mint URL.
+typedef CashuMintClientFactory = CashuMintClient Function(String mintUrl);
+
+/// Configuration options for [CashuWalletRepository].
+class CashuWalletConfig {
+  /// Creates a [CashuWalletConfig].
+  const CashuWalletConfig({
+    this.defaultMintUrl,
+    this.primaryRelayUrl = 'wss://relay.divine.video',
+    this.lightningAddressApiBaseUrl,
+    this.nutzapsEnabled = false,
+    this.allowInsecureLocalhost = false,
+    this.emptyRestoreGrace = const Duration(minutes: 3),
+    this.unpaidQuoteExpiryGrace = const Duration(hours: 1),
+    this.unsettledTargetBlockWindow = const Duration(hours: 1),
+    this.maxUnreachableFailuresPerMint = 2,
+  });
+
+  /// Optional single preset default mint URL
+  /// (D1: `https://mint.minibits.cash/Bitcoin`).
+  final String? defaultMintUrl;
+
+  /// Primary Divine relay URL.
+  final String primaryRelayUrl;
+
+  /// Optional D14 Lightning-address API base URL (`https://names.divine.video`).
+  final String? lightningAddressApiBaseUrl;
+
+  /// Gates `10019` publish and `9321` sending until D8 relay support is live.
+  final bool nutzapsEnabled;
+
+  /// Allows `http://localhost` / `http://127.0.0.1` in local test builds only.
+  final bool allowInsecureLocalhost;
+
+  /// Grace window after the mint's first empty NUT-09 restore answer before
+  /// dropping or retrying an unsettled request.
+  final Duration emptyRestoreGrace;
+
+  /// Grace window past `max(server.expires_at, mint.expiry)` before reporting
+  /// an `UNPAID` Lightning-address quote as dead.
+  final Duration unpaidQuoteExpiryGrace;
+
+  /// Upper bound for holding a zap target blocked on an unreachable mint.
+  final Duration unsettledTargetBlockWindow;
+
+  /// Per-pass cap on unreachable failures per mint.
+  final int maxUnreachableFailuresPerMint;
+}
+
+/// Pure-Dart implementation of [WalletRepository] backing Cashu ecash,
+/// NIP-60 cloud backup, NIP-61 Nutzaps, NIP-57 Lightning Zap melt fallback,
+/// and D14 NUT-20 Lightning-address collection.
+class CashuWalletRepository implements WalletRepository {
+  /// Creates a [CashuWalletRepository].
+  CashuWalletRepository({
+    required String accountPubkey,
+    required NostrSigner signer,
+    required NostrClient nostrClient,
+    required WalletLocalStore localStore,
+    CashuWalletConfig config = const CashuWalletConfig(),
+    CashuMintClientFactory? mintClientFactory,
+    LnurlZapClient? lnurlClient,
+    LightningAddressClient? lightningAddressClient,
+    http.Client? httpClient,
+    DateTime Function()? clock,
+  }) : _accountPubkey = accountPubkey.toLowerCase(),
+       _signer = signer,
+       _nostrClient = nostrClient,
+       _localStore = localStore,
+       _config = config,
+       _mintClientFactory =
+           mintClientFactory ??
+           ((url) => CashuMintClient(
+             url,
+             httpClient: httpClient,
+             allowInsecureLocalhost: config.allowInsecureLocalhost,
+           )),
+       _lnurlClient =
+           lnurlClient ??
+           LnurlZapClient(
+             httpClient: httpClient,
+             allowInsecureLocalhost: config.allowInsecureLocalhost,
+           ),
+       _ownsLnurlClient = lnurlClient == null,
+       _lightningAddressClient =
+           lightningAddressClient ??
+           (config.lightningAddressApiBaseUrl != null &&
+                   config.lightningAddressApiBaseUrl!.isNotEmpty
+               ? LightningAddressClient(
+                   baseUrl: config.lightningAddressApiBaseUrl!,
+                   signer: signer,
+                   expectedAccountPubkey: accountPubkey,
+                   httpClient: httpClient,
+                   allowInsecureLocalhost: config.allowInsecureLocalhost,
+                 )
+               : null),
+       _ownsLightningAddressClient =
+           lightningAddressClient == null &&
+           config.lightningAddressApiBaseUrl != null &&
+           config.lightningAddressApiBaseUrl!.isNotEmpty,
+       _clock = clock ?? DateTime.now;
+
+  final String _accountPubkey;
+  final NostrSigner _signer;
+  final NostrClient _nostrClient;
+  final WalletLocalStore _localStore;
+  final CashuWalletConfig _config;
+  final CashuMintClientFactory _mintClientFactory;
+  final LnurlZapClient _lnurlClient;
+  final bool _ownsLnurlClient;
+  final LightningAddressClient? _lightningAddressClient;
+  final bool _ownsLightningAddressClient;
+  final DateTime Function() _clock;
+
+  final Map<String, CashuMintClient> _mintClients = <String, CashuMintClient>{};
+  final Map<String, Map<String, CashuKeysetKeys>> _keysetKeysCache =
+      <String, Map<String, CashuKeysetKeys>>{};
+  final Map<String, Map<String, int>> _keysetFeeCache =
+      <String, Map<String, int>>{};
+  final StreamController<WalletSnapshot> _snapshotController =
+      StreamController<WalletSnapshot>.broadcast();
+
+  WalletLocalState? _state;
+  WalletSnapshot _currentSnapshot = const WalletSnapshot(
+    isEnabled: true,
+    isInitialized: false,
+  );
+  Future<void> _queue = Future<void>.value();
+  bool _disposed = false;
+  int _recoveryOffset = 0;
+
+  @override
+  bool get isEnabled => true;
+
+  @override
+  Stream<WalletSnapshot> get snapshotStream => _snapshotController.stream;
+
+  @override
+  WalletSnapshot get currentSnapshot => _currentSnapshot;
+
+  Future<T> _enqueue<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _queue = _queue.then((_) async {
+      try {
+        completer.complete(await action());
+      } on Object catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<WalletLocalState> _loadState() async {
+    if (_state != null) return _state!;
+    final loaded =
+        await _localStore.read(_accountPubkey) ??
+        WalletLocalState.empty(_accountPubkey);
+    _state = loaded;
+    _emitSnapshot(loaded);
+    return loaded;
+  }
+
+  Future<void> _saveState(WalletLocalState next) async {
+    _state = next;
+    await _localStore.write(next);
+    _emitSnapshot(next);
+  }
+
+  void _emitSnapshot(WalletLocalState state) {
+    final balances = <WalletUnitBalance>[];
+    for (final entry in state.proofsByBucket.entries) {
+      final parts = entry.key.split('|');
+      if (parts.length != 2) continue;
+      final deduped = deduplicateProofsBySecret(entry.value);
+      final total = deduped.fold<int>(0, (sum, p) => sum + p.amount);
+      if (total > 0) {
+        balances.add(
+          WalletUnitBalance(
+            mintUrl: parts[0],
+            unit: parts[1],
+            amount: total,
+            proofCount: deduped.length,
+          ),
+        );
+      }
+    }
+    final privkey = state.walletPrivkeyHex;
+    final xOnly = privkey != null && privkey.length == 64
+        ? bip340.getPublicKey(privkey).toLowerCase()
+        : null;
+    final snapshot = WalletSnapshot(
+      isEnabled: true,
+      isInitialized: privkey != null,
+      walletPubkeyXOnly: xOnly,
+      mints: List<String>.unmodifiable(state.mints),
+      balances: List<WalletUnitBalance>.unmodifiable(balances),
+      lightningAddress: state.lightningAddress,
+      unsettledOperationCount: state.pendingOperations.length,
+      nutzapsEnabled: _config.nutzapsEnabled,
+    );
+    _currentSnapshot = snapshot;
+    if (!_disposed && !_snapshotController.isClosed) {
+      _snapshotController.add(snapshot);
+    }
+  }
+
+  CashuMintClient _mintClientFor(String mintUrl) {
+    final normalized = normalizeMintUrl(
+      mintUrl,
+      allowInsecureLocalhost: _config.allowInsecureLocalhost,
+    );
+    return _mintClients.putIfAbsent(
+      normalized,
+      () => _mintClientFactory(normalized),
+    );
+  }
+
+  /// Checks whether the signer supports NIP-44 via an actual round-trip probe
+  /// (Decision D6). Distinguishes refusal ([SignerRequestRefusedException])
+  /// from unavailability (`null` return).
+  Future<({bool available, bool refused})> _probeNip44() async {
+    try {
+      final encrypted = await _signer.nip44Encrypt(_accountPubkey, 'divine');
+      if (encrypted == null || encrypted.isEmpty) {
+        return (available: false, refused: false);
+      }
+      final decrypted = await _signer.nip44Decrypt(_accountPubkey, encrypted);
+      if (decrypted != 'divine') {
+        return (available: false, refused: false);
+      }
+      return (available: true, refused: false);
+    } on SignerRequestRefusedException {
+      return (available: false, refused: true);
+    } on Object {
+      return (available: false, refused: false);
+    }
+  }
+
+  @override
+  Future<WalletInitResult> ensureInitialized({
+    bool userInitiated = false,
+  }) => _enqueue(() async {
+    var state = await _loadState();
+    if (!userInitiated &&
+        state.signerDeclinedAutoInit &&
+        state.walletPrivkeyHex == null) {
+      return WalletInitResult(
+        status: WalletInitStatus.signerRefused,
+        snapshot: _currentSnapshot,
+      );
+    }
+
+    // Read the account's NIP-65 relay list first so Keycast/imported keys
+    // discover any existing wallet hosted on external relays before creating.
+    final extraRelays = await _readAccountNip65Relays();
+
+    // Settled read of kind 17375 via readCurrentVersion (satisfies AST guard).
+    final walletRead = await _nostrClient.readCurrentVersion(
+      kind: WalletKind.walletMetadata,
+      pubkey: _accountPubkey,
+      extraRelays: extraRelays,
+    );
+
+    final localWalletEvent = _tryParseEventJson(state.localWalletEventJson);
+
+    if (walletRead is CurrentVersionFailed && localWalletEvent == null) {
+      return WalletInitResult(
+        status: WalletInitStatus.relayReadFailed,
+        snapshot: _currentSnapshot,
+        errorMessage: 'Could not verify whether a wallet already exists',
+      );
+    }
+
+    final winningEvent = switch (walletRead) {
+      CurrentVersionFound(:final event) =>
+        localWalletEvent == null
+            ? event
+            : pickNewerReplaceableEvent(event, localWalletEvent),
+      CurrentVersionAbsent() => localWalletEvent,
+      CurrentVersionFailed() => localWalletEvent,
+    };
+
+    if (winningEvent != null) {
+      final String? plaintext;
+      try {
+        plaintext = await _signer.nip44Decrypt(
+          _accountPubkey,
+          winningEvent.content,
+        );
+      } on SignerRequestRefusedException {
+        if (!userInitiated) {
+          state = state.copyWith(signerDeclinedAutoInit: true);
+          await _saveState(state);
+        }
+        return WalletInitResult(
+          status: WalletInitStatus.signerRefused,
+          snapshot: _currentSnapshot,
+        );
+      } on Object {
+        // Un-decryptable existing 17375 MUST be treated as existing — never
+        // overwrite it!
+        return WalletInitResult(
+          status: WalletInitStatus.undecryptableExistingWallet,
+          snapshot: _currentSnapshot,
+          errorMessage: 'Existing wallet metadata could not be decrypted',
+        );
+      }
+      if (plaintext == null || plaintext.isEmpty) {
+        return WalletInitResult(
+          status: WalletInitStatus.undecryptableExistingWallet,
+          snapshot: _currentSnapshot,
+          errorMessage: 'Existing wallet metadata could not be decrypted',
+        );
+      }
+
+      final WalletMetadataPayload payload;
+      try {
+        payload = decodeWalletMetadataPlaintext(
+          plaintext,
+          allowInsecureLocalhost: _config.allowInsecureLocalhost,
+        );
+      } on FormatException {
+        return WalletInitResult(
+          status: WalletInitStatus.undecryptableExistingWallet,
+          snapshot: _currentSnapshot,
+          errorMessage: 'Existing wallet metadata is malformed',
+        );
+      }
+
+      // If another device won a race and displaced our previous local key,
+      // retain the losing key as a retired claim key so nutzaps/NUT-20 quotes
+      // locked to it remain claimable.
+      final retired = List<String>.from(state.retiredPrivkeysHex);
+      final priorKey = state.walletPrivkeyHex;
+      if (priorKey != null &&
+          priorKey != payload.privkeyHex &&
+          !retired.contains(priorKey)) {
+        retired.add(priorKey);
+      }
+
+      state = state.copyWith(
+        walletPrivkeyHex: payload.privkeyHex,
+        retiredPrivkeysHex: List<String>.unmodifiable(retired),
+        mints: payload.mints,
+        localWalletEventJson: jsonEncode(winningEvent.toJson()),
+        signerDeclinedAutoInit: false,
+      );
+      await _saveState(state);
+
+      // Re-broadcast our saved local event unchanged if relay had none/older
+      // (survives relay ~150-180s write-to-read lag without re-signing).
+      if (walletRead is CurrentVersionAbsent ||
+          (walletRead is CurrentVersionFound &&
+              walletRead.event.id != winningEvent.id)) {
+        await _nostrClient.publishEventAwaitOk(winningEvent);
+      }
+
+      if (_config.nutzapsEnabled) {
+        await _ensureNutzapInfoSynced(state);
+      }
+      return WalletInitResult(
+        status: WalletInitStatus.adopted,
+        snapshot: _currentSnapshot,
+      );
+    }
+
+    // No wallet exists on any relay or locally — probe NIP-44 first.
+    final probe = await _probeNip44();
+    if (probe.refused) {
+      if (!userInitiated) {
+        state = state.copyWith(signerDeclinedAutoInit: true);
+        await _saveState(state);
+      }
+      return WalletInitResult(
+        status: WalletInitStatus.signerRefused,
+        snapshot: _currentSnapshot,
+      );
+    }
+    if (!probe.available) {
+      return WalletInitResult(
+        status: WalletInitStatus.signerUnavailable,
+        snapshot: _currentSnapshot,
+      );
+    }
+
+    final initialMints = <String>[];
+    if (_config.defaultMintUrl != null &&
+        _config.defaultMintUrl!.trim().isNotEmpty) {
+      initialMints.add(
+        normalizeMintUrl(
+          _config.defaultMintUrl!,
+          allowInsecureLocalhost: _config.allowInsecureLocalhost,
+        ),
+      );
+    }
+    if (initialMints.isEmpty && !userInitiated) {
+      return WalletInitResult(
+        status: WalletInitStatus.noMintConfigured,
+        snapshot: _currentSnapshot,
+      );
+    }
+
+    // D9: generate a fresh wallet private key normalized to even-Y form.
+    final privkey = generateEvenYPrivateKey();
+    final metadataJson = encodeWalletMetadataPlaintext(
+      WalletMetadataPayload(privkeyHex: privkey, mints: initialMints),
+    );
+    final String? encrypted;
+    try {
+      encrypted = await _signer.nip44Encrypt(_accountPubkey, metadataJson);
+    } on SignerRequestRefusedException {
+      if (!userInitiated) {
+        state = state.copyWith(signerDeclinedAutoInit: true);
+        await _saveState(state);
+      }
+      return WalletInitResult(
+        status: WalletInitStatus.signerRefused,
+        snapshot: _currentSnapshot,
+      );
+    }
+    if (encrypted == null) {
+      return WalletInitResult(
+        status: WalletInitStatus.signerUnavailable,
+        snapshot: _currentSnapshot,
+      );
+    }
+
+    final unsigned = Event(
+      _accountPubkey,
+      WalletKind.walletMetadata,
+      const <List<String>>[],
+      encrypted,
+    );
+    final Event? signed;
+    try {
+      signed = await _signer.signEvent(unsigned);
+    } on SignerRequestRefusedException {
+      if (!userInitiated) {
+        state = state.copyWith(signerDeclinedAutoInit: true);
+        await _saveState(state);
+      }
+      return WalletInitResult(
+        status: WalletInitStatus.signerRefused,
+        snapshot: _currentSnapshot,
+      );
+    }
+    if (signed == null) {
+      return WalletInitResult(
+        status: WalletInitStatus.signerUnavailable,
+        snapshot: _currentSnapshot,
+      );
+    }
+
+    // Save locally BEFORE publishing so a reload inside the relay's write-to-
+    // read lag window reuses this exact signed event instead of creating a
+    // second key.
+    state = state.copyWith(
+      walletPrivkeyHex: privkey,
+      mints: initialMints,
+      localWalletEventJson: jsonEncode(signed.toJson()),
+      signerDeclinedAutoInit: false,
+    );
+    await _saveState(state);
+
+    await _nostrClient.publishEventAwaitOk(signed);
+
+    if (_config.nutzapsEnabled) {
+      await _ensureNutzapInfoSynced(state);
+    }
+    return WalletInitResult(
+      status: WalletInitStatus.created,
+      snapshot: _currentSnapshot,
+    );
+  });
+
+  Future<List<String>> _readAccountNip65Relays() async {
+    final read = await _nostrClient.readCurrentVersion(
+      kind: WalletKind.relayList,
+      pubkey: _accountPubkey,
+    );
+    if (read is! CurrentVersionFound) return const <String>[];
+    final parsed = parseNip65Relays(read.event);
+    return <String>{...parsed.readRelays, ...parsed.writeRelays}.toList();
+  }
+
+  /// Verifies kind `10019` matches the active wallet pubkey and includes our
+  /// NUT-09-capable mints without clobbering other devices' valid mints.
+  Future<void> _ensureNutzapInfoSynced(WalletLocalState state) async {
+    final privkey = state.walletPrivkeyHex;
+    if (privkey == null) return;
+    final expectedXOnly = bip340.getPublicKey(privkey).toLowerCase();
+
+    final read = await _nostrClient.readCurrentVersion(
+      kind: WalletKind.nutzapInfo,
+      pubkey: _accountPubkey,
+    );
+    if (read is CurrentVersionFailed) return;
+
+    final local10019 = _tryParseEventJson(state.localNutzapInfoEventJson);
+    final winning10019 = switch (read) {
+      CurrentVersionFound(:final event) =>
+        local10019 == null
+            ? event
+            : pickNewerReplaceableEvent(event, local10019),
+      CurrentVersionAbsent() => local10019,
+      CurrentVersionFailed() => null,
+    };
+
+    // Keep only mints that advertise NUT-09 restore support.
+    final usableLocalMints = <String>[];
+    for (final mint in state.mints) {
+      if (await _mintSupportsNut09(mint)) {
+        usableLocalMints.add(mint);
+      }
+    }
+    if (usableLocalMints.isEmpty) return;
+
+    final existingInfo = winning10019 == null
+        ? null
+        : parseNutzapReceiveInfo(
+            winning10019,
+            allowInsecureLocalhost: _config.allowInsecureLocalhost,
+          );
+    final mergedMints = <String>{
+      if (existingInfo != null)
+        ...existingInfo.mints.map((m) => m.normalizedUrl),
+      ...usableLocalMints,
+    }.toList();
+    final mergedRelays = <String>{
+      _config.primaryRelayUrl,
+      if (existingInfo != null) ...existingInfo.relays,
+    }.toList();
+
+    final needsPublish =
+        existingInfo == null ||
+        existingInfo.pubkeyXOnly != expectedXOnly ||
+        !usableLocalMints.every(
+          (m) => existingInfo.findMint(m) != null,
+        ) ||
+        !existingInfo.relays.contains(_config.primaryRelayUrl);
+
+    if (!needsPublish) {
+      if (read is CurrentVersionAbsent && winning10019 != null) {
+        await _nostrClient.publishEventAwaitOk(winning10019);
+      }
+      return;
+    }
+
+    final tags = buildNutzapInfoTags(
+      walletPubkeyXOnly: expectedXOnly,
+      mintUrls: mergedMints,
+      relayUrls: mergedRelays,
+      allowInsecureLocalhost: _config.allowInsecureLocalhost,
+    );
+    final unsigned = Event(_accountPubkey, WalletKind.nutzapInfo, tags, '');
+    final signed = await _signer.signEvent(unsigned);
+    if (signed == null) return;
+
+    final updated = state.copyWith(
+      localNutzapInfoEventJson: jsonEncode(signed.toJson()),
+    );
+    await _saveState(updated);
+    await _nostrClient.publishEventAwaitOk(signed);
+  }
+
+  @override
+  Future<WalletSnapshot> addMint(String mintUrl) => _enqueue(() async {
+    final normalized = normalizeMintUrl(
+      mintUrl,
+      allowInsecureLocalhost: _config.allowInsecureLocalhost,
+    );
+    final supportsRestore = await _mintSupportsNut09(normalized);
+    if (!supportsRestore) {
+      throw const CashuException(
+        'Mint does not advertise NUT-09 restore support',
+      );
+    }
+    final activeKeysets = await _mintClientFor(
+      normalized,
+    ).getSupportedActiveKeysets();
+    if (activeKeysets.isEmpty) {
+      throw const CashuException(
+        'Mint has no active supported sat keyset (00/01)',
+      );
+    }
+
+    var state = await _loadState();
+    if (state.walletPrivkeyHex == null) {
+      // Create fresh wallet with this mint via settled read.
+      final read = await _nostrClient.readCurrentVersion(
+        kind: WalletKind.walletMetadata,
+        pubkey: _accountPubkey,
+      );
+      if (read is CurrentVersionFailed) {
+        throw const CashuException('Cannot read wallet metadata from relay');
+      }
+      if (read is CurrentVersionFound) {
+        throw const CashuException(
+          'Existing wallet found on relay; initialize before adding mints',
+        );
+      }
+      final privkey = generateEvenYPrivateKey();
+      final mints = <String>[normalized];
+      state = await _publishWalletMetadata(
+        state: state,
+        privkeyHex: privkey,
+        mints: mints,
+      );
+    } else if (!state.mints.contains(normalized)) {
+      // Never rotate privkey when editing mint list.
+      final read = await _nostrClient.readCurrentVersion(
+        kind: WalletKind.walletMetadata,
+        pubkey: _accountPubkey,
+      );
+      if (read is CurrentVersionFailed) {
+        throw const CashuException('Cannot settle wallet metadata before edit');
+      }
+      final nextMints = <String>[...state.mints, normalized];
+      state = await _publishWalletMetadata(
+        state: state,
+        privkeyHex: state.walletPrivkeyHex!,
+        mints: nextMints,
+      );
+    }
+
+    if (_config.nutzapsEnabled) {
+      await _ensureNutzapInfoSynced(state);
+    }
+    return _currentSnapshot;
+  });
+
+  Future<WalletLocalState> _publishWalletMetadata({
+    required WalletLocalState state,
+    required String privkeyHex,
+    required List<String> mints,
+  }) async {
+    final plaintext = encodeWalletMetadataPlaintext(
+      WalletMetadataPayload(privkeyHex: privkeyHex, mints: mints),
+    );
+    final encrypted = await _signer.nip44Encrypt(_accountPubkey, plaintext);
+    if (encrypted == null) {
+      throw const CashuException('Signer failed to encrypt wallet metadata');
+    }
+    final unsigned = Event(
+      _accountPubkey,
+      WalletKind.walletMetadata,
+      const <List<String>>[],
+      encrypted,
+    );
+    final signed = await _signer.signEvent(unsigned);
+    if (signed == null) {
+      throw const CashuException('Signer failed to sign wallet metadata');
+    }
+    final updated = state.copyWith(
+      walletPrivkeyHex: privkeyHex,
+      mints: List<String>.unmodifiable(mints),
+      localWalletEventJson: jsonEncode(signed.toJson()),
+    );
+    await _saveState(updated);
+    await _nostrClient.publishEventAwaitOk(signed);
+    return updated;
+  }
+
+  @override
+  Future<WalletSnapshot> refresh() => _enqueue(() async {
+    var state = await _loadState();
+    // 1. Recover all unsettled WAL operations (including stranded D14 quotes)
+    //    even before touching relays or the Lightning address server.
+    state = await _reconcilePendingOperations(state);
+    // 2. Reconcile spent proofs via NUT-07.
+    state = await _reconcileProofStates(state);
+    // 3. Sync remote NIP-60 kind 7375 token events.
+    if (state.walletPrivkeyHex != null) {
+      state = await _syncRemoteTokenEvents(state);
+      // 4. Collect incoming NIP-61 kind 9321 nutzaps.
+      state = await _collectIncomingNutzaps(state);
+      // 5. Register & collect D14 Lightning-address quotes if configured.
+      if (_lightningAddressClient != null) {
+        state = await _syncLightningAddress(state);
+      }
+    }
+    return _currentSnapshot;
+  });
+
+  @override
+  Future<DepositQuote> createDepositQuote({
+    required int amountSats,
+    String? mintUrl,
+  }) => _enqueue(() async {
+    if (amountSats <= 0) {
+      throw ArgumentError.value(amountSats, 'amountSats', 'Must be positive');
+    }
+    final state = await _loadState();
+    final targetMint = _resolveMintUrl(state, mintUrl);
+    if (!await _mintSupportsNut09(targetMint)) {
+      throw const CashuException(
+        'Mint does not advertise NUT-09 restore support',
+      );
+    }
+    final client = _mintClientFor(targetMint);
+    final quote = await client.requestMintQuote(amount: amountSats);
+    final deposit = DepositQuote(
+      mintUrl: targetMint,
+      quoteId: quote.quote,
+      bolt11: quote.request,
+      amountSats: amountSats,
+      unit: 'sat',
+      expiresAt: quote.expiry,
+    );
+    final quotes = <DepositQuote>[
+      ...state.activeDepositQuotes.where(
+        (q) => !(q.mintUrl == targetMint && q.quoteId == quote.quote),
+      ),
+      deposit,
+    ];
+    await _saveState(state.copyWith(activeDepositQuotes: quotes));
+    return deposit;
+  });
+
+  @override
+  Future<int> claimDeposit({
+    required String mintUrl,
+    required String quoteId,
+  }) => _enqueue(() async {
+    final normalizedMint = normalizeMintUrl(
+      mintUrl,
+      allowInsecureLocalhost: _config.allowInsecureLocalhost,
+    );
+    var state = await _loadState();
+
+    // Ask the mint for the quote state FIRST and settle recorded requests
+    // SECOND so a request landing in between is never missed.
+    final client = _mintClientFor(normalizedMint);
+    final quote = await client.checkMintQuote(quoteId);
+
+    final priorOps = state.pendingOperations
+        .where(
+          (op) =>
+              (op.kind == PendingOperationKind.deposit ||
+                  op.kind == PendingOperationKind.lightningAddressClaim) &&
+              op.mintUrl == normalizedMint &&
+              op.quoteId == quoteId,
+        )
+        .toList();
+
+    if (quote.state == MintQuoteState.issued) {
+      var recoveredAmount = 0;
+      for (final op in priorOps) {
+        final result = await _attemptRestoreOperation(state, op);
+        state = result.state;
+        recoveredAmount += result.recoveredAmount;
+      }
+      state = _removeDepositAndQuoteOps(state, normalizedMint, quoteId);
+      await _saveState(state);
+      return recoveredAmount;
+    }
+
+    if (quote.state != MintQuoteState.paid) return 0;
+
+    // Settle any still-active prior request before creating a new one.
+    final nowMs = _clock().millisecondsSinceEpoch;
+    for (final op in priorOps) {
+      final stillInGrace =
+          op.firstEmptyRestoreAtMs == null ||
+          nowMs - op.firstEmptyRestoreAtMs! <
+              _config.emptyRestoreGrace.inMilliseconds;
+      if (stillInGrace) {
+        final result = await _attemptRestoreOperation(state, op);
+        state = result.state;
+        if (result.recoveredAmount > 0) {
+          state = _removeDepositAndQuoteOps(state, normalizedMint, quoteId);
+          await _saveState(state);
+          return result.recoveredAmount;
+        }
+        // Still waiting inside grace window — skip duplicate request.
+        return 0;
+      }
+    }
+
+    final amountSats =
+        quote.amount ??
+        state.activeDepositQuotes
+            .where((q) => q.mintUrl == normalizedMint && q.quoteId == quoteId)
+            .map((q) => q.amountSats)
+            .firstOrNull;
+    if (amountSats == null || amountSats <= 0) {
+      throw const CashuException('Deposit quote missing satoshi amount');
+    }
+
+    return _mintQuoteWithWal(
+      state: state,
+      mintUrl: normalizedMint,
+      quoteId: quoteId,
+      amountSats: amountSats,
+      kind: PendingOperationKind.deposit,
+    );
+  });
+
+  Future<int> _mintQuoteWithWal({
+    required WalletLocalState state,
+    required String mintUrl,
+    required String quoteId,
+    required int amountSats,
+    required PendingOperationKind kind,
+    String? nut20PrivkeyHex,
+    String? expectedLockPubkey,
+  }) async {
+    final keyset = await _getActiveSatKeyset(mintUrl);
+    final amounts = splitAmountIntoPowersOfTwo(amountSats);
+    final blinded = createBlindedOutputs(amounts: amounts, keysetId: keyset.id);
+
+    final op = PendingMintOperation(
+      id: randomHex(16),
+      kind: kind,
+      mintUrl: mintUrl,
+      unit: 'sat',
+      outputs: blinded.pending,
+      createdAtMs: _clock().millisecondsSinceEpoch,
+      quoteId: quoteId,
+      amountSats: amountSats,
+    );
+    var current = state.copyWith(
+      pendingOperations: <PendingMintOperation>[...state.pendingOperations, op],
+    );
+    await _saveState(current);
+
+    final signature = nut20PrivkeyHex == null
+        ? null
+        : signNut20MintQuote(
+            quoteId: quoteId,
+            outputs: blinded.messages,
+            privateKeyHex: nut20PrivkeyHex,
+            expectedLockPubkey: expectedLockPubkey,
+          );
+
+    try {
+      final sigs = await _mintClientFor(mintUrl).mintTokens(
+        quoteId: quoteId,
+        outputs: blinded.messages,
+        signature: signature,
+      );
+      final keysetsById = await _ensureKeysetsLoaded(mintUrl, <String>[
+        keyset.id,
+      ]);
+      final proofs = unblindPendingOutputs(
+        pendingOutputs: blinded.pending,
+        signatures: sigs,
+        keysetsById: keysetsById,
+      );
+      current = await _commitProofMutation(
+        state: current,
+        mintUrl: mintUrl,
+        unit: 'sat',
+        addedProofs: proofs,
+        removedSecrets: const <String>[],
+        completedOperationId: op.id,
+        clearQuoteId: quoteId,
+      );
+      await _publishHistoryEntry(
+        direction: WalletHistoryDirection.incoming,
+        amount: amountSats,
+        unit: 'sat',
+        mintUrl: mintUrl,
+      );
+      return amountSats;
+    } on CashuMintHttpException {
+      // Keep the WAL record so the next refresh settles via NUT-09 restore
+      // even after a refusal (e.g. quoteAlreadyIssued on retry).
+      rethrow;
+    }
+  }
+
+  @override
+  Future<int> redeemCashuToken(String encodedToken) => _enqueue(() async {
+    final meta = inspectCashuToken(encodedToken);
+    final mintUrl = normalizeMintUrl(
+      meta.mint,
+      allowInsecureLocalhost: _config.allowInsecureLocalhost,
+    );
+    if (!await _mintSupportsNut09(mintUrl)) {
+      throw const CashuException(
+        'Mint does not advertise NUT-09 restore support',
+      );
+    }
+    final client = _mintClientFor(mintUrl);
+    final keysetInfos = await client.getKeysets();
+    final token = decodeCashuToken(
+      encodedToken,
+      knownKeysetIds: keysetInfos.map((k) => k.id).toList(),
+    );
+    if (token.unit != 'sat') {
+      throw CashuException('Unsupported token unit: ${token.unit}');
+    }
+    final feeMap = <String, int>{
+      for (final k in keysetInfos) k.id: k.inputFeePpk,
+    };
+    final inputTotal = token.totalAmount;
+    final fee = computeInputFee(token.proofs, feeMap);
+    final netAmount = inputTotal - fee;
+    if (netAmount <= 0) {
+      throw const CashuException('Token amount does not cover mint input fees');
+    }
+
+    var state = await _loadState();
+    final keyset = await _getActiveSatKeyset(mintUrl);
+    final blinded = createBlindedOutputs(
+      amounts: splitAmountIntoPowersOfTwo(netAmount),
+      keysetId: keyset.id,
+    );
+
+    final op = PendingMintOperation(
+      id: randomHex(16),
+      kind: PendingOperationKind.swap,
+      mintUrl: mintUrl,
+      unit: 'sat',
+      outputs: blinded.pending,
+      createdAtMs: _clock().millisecondsSinceEpoch,
+      amountSats: netAmount,
+    );
+    state = state.copyWith(
+      pendingOperations: <PendingMintOperation>[...state.pendingOperations, op],
+    );
+    await _saveState(state);
+
+    final sigs = await client.swap(
+      inputs: token.proofs,
+      outputs: blinded.messages,
+    );
+    final keysetsById = await _ensureKeysetsLoaded(mintUrl, <String>[
+      keyset.id,
+    ]);
+    final proofs = unblindPendingOutputs(
+      pendingOutputs: blinded.pending,
+      signatures: sigs,
+      keysetsById: keysetsById,
+    );
+    state = await _commitProofMutation(
+      state: state,
+      mintUrl: mintUrl,
+      unit: 'sat',
+      addedProofs: proofs,
+      removedSecrets: const <String>[],
+      completedOperationId: op.id,
+    );
+    await _publishHistoryEntry(
+      direction: WalletHistoryDirection.incoming,
+      amount: netAmount,
+      unit: 'sat',
+      mintUrl: mintUrl,
+      memo: token.memo,
+    );
+    return netAmount;
+  });
+
+  @override
+  Future<String> exportCashuToken({
+    required int amountSats,
+    String? mintUrl,
+    String? memo,
+  }) => _enqueue(() async {
+    if (amountSats <= 0) {
+      throw ArgumentError.value(amountSats, 'amountSats', 'Must be positive');
+    }
+    var state = await _loadState();
+    final targetMint = _resolveMintUrl(state, mintUrl);
+    final bucket = _bucketProofs(state, targetMint, 'sat');
+    final feeMap = await _ensureKeysetFees(targetMint);
+    final selection = selectProofsForAmount(
+      available: bucket,
+      targetAmount: amountSats,
+      inputFeePpkByKeysetId: feeMap,
+    );
+    if (selection == null) {
+      throw const CashuException('Insufficient balance for export');
+    }
+
+    final keyset = await _getActiveSatKeyset(targetMint);
+    final changeAmount = selection.inputTotal - amountSats - selection.fee;
+    final sendBlinded = createBlindedOutputs(
+      amounts: splitAmountIntoPowersOfTwo(amountSats),
+      keysetId: keyset.id,
+    );
+    final changeBlinded = createBlindedOutputs(
+      amounts: splitAmountIntoPowersOfTwo(changeAmount),
+      keysetId: keyset.id,
+    );
+    final allMessages = <BlindedMessage>[
+      ...sendBlinded.messages,
+      ...changeBlinded.messages,
+    ];
+    final allPending = <PendingBlindedOutput>[
+      ...sendBlinded.pending,
+      ...changeBlinded.pending,
+    ];
+    final inputSecrets = selection.selected.map((p) => p.secret).toList();
+    final op = PendingMintOperation(
+      id: randomHex(16),
+      kind: PendingOperationKind.swap,
+      mintUrl: targetMint,
+      unit: 'sat',
+      outputs: allPending,
+      inputSecrets: inputSecrets,
+      createdAtMs: _clock().millisecondsSinceEpoch,
+      amountSats: amountSats,
+    );
+    state = state.copyWith(
+      pendingOperations: <PendingMintOperation>[...state.pendingOperations, op],
+    );
+    await _saveState(state);
+
+    final sigs = await _mintClientFor(targetMint).swap(
+      inputs: selection.selected,
+      outputs: allMessages,
+    );
+    final keysetsById = await _ensureKeysetsLoaded(targetMint, <String>[
+      keyset.id,
+    ]);
+    final allProofs = unblindPendingOutputs(
+      pendingOutputs: allPending,
+      signatures: sigs,
+      keysetsById: keysetsById,
+    );
+    final sendProofs = allProofs.sublist(0, sendBlinded.pending.length);
+    final changeProofs = allProofs.sublist(sendBlinded.pending.length);
+
+    state = await _commitProofMutation(
+      state: state,
+      mintUrl: targetMint,
+      unit: 'sat',
+      addedProofs: changeProofs,
+      removedSecrets: inputSecrets,
+      completedOperationId: op.id,
+    );
+    await _publishHistoryEntry(
+      direction: WalletHistoryDirection.outgoing,
+      amount: amountSats,
+      unit: 'sat',
+      mintUrl: targetMint,
+      memo: memo,
+    );
+    return encodeCashuTokenV4(
+      CashuToken(
+        mint: targetMint,
+        unit: 'sat',
+        proofs: sendProofs,
+        memo: memo,
+      ),
+    );
+  });
+
+  @override
+  Future<ZapPaymentResult> meltToInvoice({
+    required String bolt11,
+    String? mintUrl,
+  }) => _enqueue(() async {
+    final Bolt11Invoice decoded;
+    try {
+      decoded = decodeBolt11Invoice(bolt11);
+    } on CashuException catch (error) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.failed,
+        amountSats: 0,
+        rail: ZapRail.lightningMelt,
+        errorMessage: error.message,
+      );
+    }
+    final expectedSats = decoded.amountSats;
+    if (expectedSats == null || expectedSats <= 0) {
+      return const ZapPaymentResult(
+        outcome: PaymentOutcome.failed,
+        amountSats: 0,
+        rail: ZapRail.lightningMelt,
+        errorMessage: 'Invoice must specify a positive whole-satoshi amount',
+      );
+    }
+    final state = await _loadState();
+    final targetMint = _resolveMintUrl(state, mintUrl);
+    return _executeMelt(
+      state: state,
+      mintUrl: targetMint,
+      bolt11: bolt11,
+      expectedAmountSats: expectedSats,
+    );
+  });
+
+  @override
+  Future<ZapPaymentResult> sendZap({
+    required ZapTarget target,
+    required int amountSats,
+    String comment = '',
+  }) async {
+    if (amountSats <= 0) {
+      return const ZapPaymentResult(
+        outcome: PaymentOutcome.failed,
+        amountSats: 0,
+        errorMessage: 'Zap amount must be positive',
+      );
+    }
+
+    // Fast non-queued check: block if an unsettled nutzap to this target is
+    // already in progress (states 1, 2, or 3), independent of current balance.
+    final quickState = _state ?? await _loadState();
+    final blockingOp = _findBlockingNutzapOp(quickState, target.targetLockKey);
+    if (blockingOp != null) {
+      return _enqueue(() => _settleBlockingNutzap(blockingOp));
+    }
+
+    return _enqueue(() async {
+      final state = await _loadState();
+      final recheck = _findBlockingNutzapOp(state, target.targetLockKey);
+      if (recheck != null) {
+        return _settleBlockingNutzap(recheck);
+      }
+
+      // 1. Try same-mint NIP-61 Nutzap when D8 nutzaps are enabled.
+      if (_config.nutzapsEnabled && state.walletPrivkeyHex != null) {
+        final recipientInfo = await _fetchRecipientNutzapInfo(
+          target.recipientPubkey,
+        );
+        if (recipientInfo != null) {
+          final sharedMint = await _findSharedNut09MintWithBalance(
+            state: state,
+            recipientInfo: recipientInfo,
+            amountSats: amountSats,
+          );
+          if (sharedMint != null) {
+            return _sendNutzap(
+              state: state,
+              target: target,
+              recipientInfo: recipientInfo,
+              mintEntry: sharedMint,
+              amountSats: amountSats,
+              comment: comment,
+            );
+          }
+        }
+      }
+
+      // 2. Fallback to NIP-57 Lightning Zap melt if recipient has lud16/lud06.
+      if ((target.recipientLud16 == null ||
+              target.recipientLud16!.trim().isEmpty) &&
+          (target.recipientLud06 == null ||
+              target.recipientLud06!.trim().isEmpty)) {
+        return ZapPaymentResult(
+          outcome: PaymentOutcome.failed,
+          amountSats: amountSats,
+          errorMessage:
+              'Recipient has no compatible wallet or Lightning address',
+        );
+      }
+
+      return _sendLightningZapMelt(
+        state: state,
+        target: target,
+        amountSats: amountSats,
+        comment: comment,
+      );
+    });
+  }
+
+  PendingMintOperation? _findBlockingNutzapOp(
+    WalletLocalState state,
+    String targetLockKey,
+  ) {
+    final nowMs = _clock().millisecondsSinceEpoch;
+    for (final op in state.pendingOperations) {
+      if (op.kind != PendingOperationKind.nutzapLock) continue;
+      if (op.targetLockKey != targetLockKey) continue;
+      // Do not block forever on an unreachable mint (1 hour cap), though the
+      // WAL record stays for background recovery.
+      if (nowMs - op.createdAtMs <
+          _config.unsettledTargetBlockWindow.inMilliseconds) {
+        return op;
+      }
+    }
+    return null;
+  }
+
+  Future<ZapPaymentResult> _settleBlockingNutzap(
+    PendingMintOperation op,
+  ) async {
+    var state = await _loadState();
+    // State 3: already signed, retry relay publish.
+    if (op.signedNutzapEventJson != null) {
+      final event = _tryParseEventJson(op.signedNutzapEventJson);
+      if (event != null) {
+        final outcome = await _nostrClient.publishEventAwaitOk(
+          event,
+          targetRelays: op.recipientRelays.isEmpty ? null : op.recipientRelays,
+        );
+        if (outcome.acceptedByAny) {
+          state = _removePendingOp(state, op.id);
+          await _saveState(state);
+          return ZapPaymentResult(
+            outcome: PaymentOutcome.paid,
+            amountSats: op.amountSats,
+            rail: ZapRail.nutzap,
+            eventId: event.id,
+          );
+        }
+      }
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.pending,
+        amountSats: op.amountSats,
+        rail: ZapRail.nutzap,
+        errorMessage: 'Previous nutzap is awaiting relay delivery',
+      );
+    }
+
+    // State 2: already locked, sign & publish.
+    if (op.lockedProofs.isNotEmpty) {
+      return _signAndPublishNutzapOp(state, op);
+    }
+
+    // State 1: lock swap in flight — attempt NUT-09 restore.
+    final restored = await _attemptRestoreOperation(state, op);
+    state = restored.state;
+    final updatedOp = state.pendingOperations
+        .where((item) => item.id == op.id)
+        .firstOrNull;
+    if (updatedOp != null && updatedOp.lockedProofs.isNotEmpty) {
+      return _signAndPublishNutzapOp(state, updatedOp);
+    }
+    return ZapPaymentResult(
+      outcome: PaymentOutcome.pending,
+      amountSats: op.amountSats,
+      rail: ZapRail.nutzap,
+      errorMessage: 'Previous nutzap is still settling',
+    );
+  }
+
+  Future<NutzapReceiveInfo?> _fetchRecipientNutzapInfo(
+    String recipientPubkey,
+  ) async {
+    final read = await _nostrClient.readCurrentVersion(
+      kind: WalletKind.nutzapInfo,
+      pubkey: recipientPubkey.toLowerCase(),
+    );
+    if (read is! CurrentVersionFound) return null;
+    return parseNutzapReceiveInfo(
+      read.event,
+      allowInsecureLocalhost: _config.allowInsecureLocalhost,
+    );
+  }
+
+  Future<NutzapMintEntry?> _findSharedNut09MintWithBalance({
+    required WalletLocalState state,
+    required NutzapReceiveInfo recipientInfo,
+    required int amountSats,
+  }) async {
+    for (final entry in recipientInfo.mints) {
+      if (!entry.units.contains('sat')) continue;
+      final bucket = _bucketProofs(state, entry.normalizedUrl, 'sat');
+      if (bucket.isEmpty) continue;
+      final feeMap = await _ensureKeysetFees(entry.normalizedUrl);
+      final selection = selectProofsForAmount(
+        available: bucket,
+        targetAmount: amountSats,
+        inputFeePpkByKeysetId: feeMap,
+      );
+      if (selection == null) continue;
+      if (await _mintSupportsNut09(entry.normalizedUrl)) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  Future<ZapPaymentResult> _sendNutzap({
+    required WalletLocalState state,
+    required ZapTarget target,
+    required NutzapReceiveInfo recipientInfo,
+    required NutzapMintEntry mintEntry,
+    required int amountSats,
+    required String comment,
+  }) async {
+    final mintUrl = mintEntry.normalizedUrl;
+    final bucket = _bucketProofs(state, mintUrl, 'sat');
+    final feeMap = await _ensureKeysetFees(mintUrl);
+    final selection = selectProofsForAmount(
+      available: bucket,
+      targetAmount: amountSats,
+      inputFeePpkByKeysetId: feeMap,
+    );
+    if (selection == null) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.failed,
+        amountSats: amountSats,
+        rail: ZapRail.nutzap,
+        errorMessage: 'Insufficient balance',
+      );
+    }
+
+    final keyset = await _getActiveSatKeyset(mintUrl);
+    final lockedBlinded = createBlindedOutputs(
+      amounts: splitAmountIntoPowersOfTwo(amountSats),
+      keysetId: keyset.id,
+      lockPubkeyHex: recipientInfo.lockPubkey,
+    );
+    final changeAmount = selection.inputTotal - amountSats - selection.fee;
+    final changeBlinded = createBlindedOutputs(
+      amounts: splitAmountIntoPowersOfTwo(changeAmount),
+      keysetId: keyset.id,
+    );
+
+    final allMessages = <BlindedMessage>[
+      ...lockedBlinded.messages,
+      ...changeBlinded.messages,
+    ];
+    final allPending = <PendingBlindedOutput>[
+      ...lockedBlinded.pending,
+      ...changeBlinded.pending,
+    ];
+    final inputSecrets = selection.selected.map((p) => p.secret).toList();
+    final recipientRelays = <String>{
+      _config.primaryRelayUrl,
+      ...recipientInfo.relays,
+    }.toList();
+
+    var op = PendingMintOperation(
+      id: randomHex(16),
+      kind: PendingOperationKind.nutzapLock,
+      mintUrl: mintUrl,
+      unit: 'sat',
+      outputs: allPending,
+      inputSecrets: inputSecrets,
+      createdAtMs: _clock().millisecondsSinceEpoch,
+      targetLockKey: target.targetLockKey,
+      recipientPubkey: target.recipientPubkey.toLowerCase(),
+      recipientMintRawUrl: mintEntry.rawUrl,
+      recipientRelays: recipientRelays,
+      videoEventId: target.videoEventId,
+      videoAddressableCoord: target.videoAddressableCoord,
+      videoKind: target.videoKind,
+      comment: comment,
+      amountSats: amountSats,
+    );
+    var current = state.copyWith(
+      pendingOperations: <PendingMintOperation>[...state.pendingOperations, op],
+    );
+    await _saveState(current);
+
+    final List<BlindSignature> sigs;
+    try {
+      sigs = await _mintClientFor(mintUrl).swap(
+        inputs: selection.selected,
+        outputs: allMessages,
+      );
+    } on CashuMintHttpException catch (error) {
+      if (error.isMintRefusal && !error.isPendingMintError) {
+        // Explicit refusal (and not pending) -> check restore once before
+        // declaring failed, because a prior attempt may have gone through.
+        final restored = await _attemptRestoreOperation(current, op);
+        current = restored.state;
+        final updatedOp = current.pendingOperations
+            .where((item) => item.id == op.id)
+            .firstOrNull;
+        if (updatedOp != null && updatedOp.lockedProofs.isNotEmpty) {
+          return _signAndPublishNutzapOp(current, updatedOp);
+        }
+        if (updatedOp == null) {
+          return ZapPaymentResult(
+            outcome: PaymentOutcome.failed,
+            amountSats: amountSats,
+            rail: ZapRail.nutzap,
+            errorMessage: error.message,
+          );
+        }
+      }
+      // Request may still arrive at the mint -> pending, never failed!
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.pending,
+        amountSats: amountSats,
+        rail: ZapRail.nutzap,
+        errorMessage: error.message,
+      );
+    }
+
+    final keysetsById = await _ensureKeysetsLoaded(mintUrl, <String>[
+      keyset.id,
+    ]);
+    final allProofs = unblindPendingOutputs(
+      pendingOutputs: allPending,
+      signatures: sigs,
+      keysetsById: keysetsById,
+    );
+    final lockedProofs = allProofs.sublist(0, lockedBlinded.pending.length);
+    final changeProofs = allProofs.sublist(lockedBlinded.pending.length);
+
+    // Commit change + remove inputs + advance WAL record to state 2 (locked).
+    op = op.copyWith(lockedProofs: lockedProofs);
+    current = await _commitProofMutation(
+      state: _replacePendingOp(current, op),
+      mintUrl: mintUrl,
+      unit: 'sat',
+      addedProofs: changeProofs,
+      removedSecrets: inputSecrets,
+    );
+    return _signAndPublishNutzapOp(current, op, feeSats: selection.fee);
+  }
+
+  Future<ZapPaymentResult> _signAndPublishNutzapOp(
+    WalletLocalState state,
+    PendingMintOperation op, {
+    int feeSats = 0,
+  }) async {
+    final tags = buildNutzapTags(
+      lockedProofs: op.lockedProofs,
+      recipientMintRawUrl: op.recipientMintRawUrl ?? op.mintUrl,
+      recipientPubkey: op.recipientPubkey!,
+      relayHint: _config.primaryRelayUrl,
+      unit: op.unit,
+      videoEventId: op.videoEventId,
+      videoAddressableCoord: op.videoAddressableCoord,
+      videoKind: op.videoKind,
+    );
+    final unsigned = Event(_accountPubkey, WalletKind.nutzap, tags, op.comment);
+    final Event? signed;
+    try {
+      signed = await _signer.signEvent(unsigned);
+    } on Object {
+      // Keep locked proofs in WAL so next load retries signing.
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.pending,
+        amountSats: op.amountSats,
+        rail: ZapRail.nutzap,
+        feeSats: feeSats,
+        errorMessage: 'Nutzap locked; awaiting signature to deliver',
+      );
+    }
+    if (signed == null) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.pending,
+        amountSats: op.amountSats,
+        rail: ZapRail.nutzap,
+        feeSats: feeSats,
+        errorMessage: 'Nutzap locked; signer unavailable to deliver',
+      );
+    }
+
+    // Advance WAL to state 3 (signed, awaiting relay delivery).
+    final signedOp = op.copyWith(
+      signedNutzapEventJson: jsonEncode(signed.toJson()),
+    );
+    var current = _replacePendingOp(state, signedOp);
+    await _saveState(current);
+
+    final outcome = await _nostrClient.publishEventAwaitOk(
+      signed,
+      targetRelays: op.recipientRelays.isEmpty ? null : op.recipientRelays,
+    );
+    if (!outcome.acceptedByAny) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.pending,
+        amountSats: op.amountSats,
+        rail: ZapRail.nutzap,
+        feeSats: feeSats,
+        eventId: signed.id,
+        errorMessage: 'Nutzap signed; awaiting relay delivery',
+      );
+    }
+
+    current = _removePendingOp(current, op.id);
+    await _saveState(current);
+    await _publishHistoryEntry(
+      direction: WalletHistoryDirection.outgoing,
+      amount: op.amountSats,
+      unit: op.unit,
+      mintUrl: op.mintUrl,
+      memo: op.comment,
+    );
+    return ZapPaymentResult(
+      outcome: PaymentOutcome.paid,
+      amountSats: op.amountSats,
+      rail: ZapRail.nutzap,
+      feeSats: feeSats,
+      eventId: signed.id,
+    );
+  }
+
+  Future<ZapPaymentResult> _sendLightningZapMelt({
+    required WalletLocalState state,
+    required ZapTarget target,
+    required int amountSats,
+    required String comment,
+  }) async {
+    final ({String endpointUrl, LnurlPayMetadata metadata}) resolved;
+    try {
+      resolved = await _lnurlClient.fetchPayMetadata(
+        lud16: target.recipientLud16,
+        lud06: target.recipientLud06,
+      );
+    } on LnurlZapException catch (error) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.failed,
+        amountSats: amountSats,
+        rail: ZapRail.lightningMelt,
+        errorMessage: error.message,
+      );
+    }
+
+    Event? signed9734;
+    if (resolved.metadata.allowsNostr) {
+      final recipientRelays = await _readNip65WriteRelaysFor(
+        target.recipientPubkey,
+      );
+      final relays = <String>{
+        _config.primaryRelayUrl,
+        ...recipientRelays,
+      }.toList();
+      final unsigned = buildUnsignedZapRequest9734(
+        senderPubkey: _accountPubkey,
+        target: target,
+        amountSats: amountSats,
+        relays: relays,
+        comment: comment,
+        lnurl: target.recipientLud06,
+      );
+      try {
+        signed9734 = await _signer.signEvent(unsigned);
+      } on Object {
+        return ZapPaymentResult(
+          outcome: PaymentOutcome.failed,
+          amountSats: amountSats,
+          rail: ZapRail.lightningMelt,
+          errorMessage: 'Signer declined NIP-57 zap request',
+        );
+      }
+      if (signed9734 == null) {
+        return ZapPaymentResult(
+          outcome: PaymentOutcome.failed,
+          amountSats: amountSats,
+          rail: ZapRail.lightningMelt,
+          errorMessage: 'Signer could not sign NIP-57 zap request',
+        );
+      }
+    }
+
+    // Request invoice and verify exact amount BEFORE touching wallet proofs.
+    final ({String bolt11, Bolt11Invoice decoded}) invoice;
+    try {
+      invoice = await _lnurlClient.requestVerifiedInvoice(
+        metadata: resolved.metadata,
+        amountSats: amountSats,
+        signedZapRequest9734: signed9734,
+        comment: comment,
+      );
+    } on LnurlZapException catch (error) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.failed,
+        amountSats: amountSats,
+        rail: ZapRail.lightningMelt,
+        errorMessage: error.message,
+      );
+    }
+
+    // Pick a mint with enough balance for amountSats + fee reserve.
+    final candidateMint = _pickMintWithHighestSatBalance(state);
+    if (candidateMint == null) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.failed,
+        amountSats: amountSats,
+        rail: ZapRail.lightningMelt,
+        errorMessage: 'Insufficient wallet balance',
+      );
+    }
+
+    return _executeMelt(
+      state: state,
+      mintUrl: candidateMint,
+      bolt11: invoice.bolt11,
+      expectedAmountSats: amountSats,
+      zapRequestEventId: signed9734?.id,
+      comment: comment,
+    );
+  }
+
+  Future<ZapPaymentResult> _executeMelt({
+    required WalletLocalState state,
+    required String mintUrl,
+    required String bolt11,
+    required int expectedAmountSats,
+    String? zapRequestEventId,
+    String comment = '',
+  }) async {
+    final client = _mintClientFor(mintUrl);
+    final MeltQuote meltQuote;
+    try {
+      meltQuote = await client.requestMeltQuote(request: bolt11);
+    } on CashuException catch (error) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.failed,
+        amountSats: expectedAmountSats,
+        rail: ZapRail.lightningMelt,
+        errorMessage: error.message,
+      );
+    }
+
+    // Cap the melt strictly at the expected invoice amount.
+    if (meltQuote.amount != expectedAmountSats) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.failed,
+        amountSats: expectedAmountSats,
+        rail: ZapRail.lightningMelt,
+        errorMessage: 'Mint melt quote amount does not match invoice',
+      );
+    }
+
+    final requiredTotal = meltQuote.amount + meltQuote.feeReserve;
+    final bucket = _bucketProofs(state, mintUrl, 'sat');
+    final feeMap = await _ensureKeysetFees(mintUrl);
+    final selection = selectProofsForAmount(
+      available: bucket,
+      targetAmount: requiredTotal,
+      inputFeePpkByKeysetId: feeMap,
+    );
+    if (selection == null) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.failed,
+        amountSats: expectedAmountSats,
+        rail: ZapRail.lightningMelt,
+        errorMessage: 'Insufficient balance to cover amount and fee reserve',
+      );
+    }
+
+    // Prepare NUT-08 blank change outputs for unused fee reserve.
+    final keyset = await _getActiveSatKeyset(mintUrl);
+    final blankCount = meltQuote.feeReserve > 0
+        ? meltQuote.feeReserve.bitLength.clamp(1, 16)
+        : 0;
+    final blankOutputs = <PendingBlindedOutput>[];
+    final blankMessages = <BlindedMessage>[];
+    for (var i = 0; i < blankCount; i++) {
+      final blinded = blindMessage(
+        secret: randomHex(32),
+        amount: 0,
+        keysetId: keyset.id,
+      );
+      blankMessages.add(blinded.message);
+      blankOutputs.add(
+        PendingBlindedOutput(
+          amount: 0,
+          keysetId: keyset.id,
+          b_: blinded.message.b_,
+          secret: blinded.secret,
+          blindingFactorHex: blinded.blindingFactorHex,
+        ),
+      );
+    }
+
+    final inputSecrets = selection.selected.map((p) => p.secret).toList();
+
+    // Once POST /v1/melt/bolt11 leaves the device, any error or timeout
+    // defaults to `unknown` unless we prove quote == UNPAID and all inputs
+    // == UNSPENT!
+    final MeltQuote meltResult;
+    try {
+      meltResult = await client.meltTokens(
+        quoteId: meltQuote.quote,
+        inputs: selection.selected,
+        outputs: blankMessages,
+      );
+    } on CashuMintHttpException catch (error) {
+      final provenFailed = await _verifyMeltDidNotSpend(
+        client: client,
+        quoteId: meltQuote.quote,
+        inputs: selection.selected,
+      );
+      return ZapPaymentResult(
+        outcome: provenFailed ? PaymentOutcome.failed : PaymentOutcome.unknown,
+        amountSats: expectedAmountSats,
+        rail: ZapRail.lightningMelt,
+        eventId: zapRequestEventId,
+        errorMessage: error.message,
+      );
+    }
+
+    if (meltResult.state != MeltQuoteState.paid) {
+      final provenFailed =
+          meltResult.state == MeltQuoteState.unpaid &&
+          await _verifyMeltDidNotSpend(
+            client: client,
+            quoteId: meltQuote.quote,
+            inputs: selection.selected,
+          );
+      return ZapPaymentResult(
+        outcome: provenFailed ? PaymentOutcome.failed : PaymentOutcome.unknown,
+        amountSats: expectedAmountSats,
+        rail: ZapRail.lightningMelt,
+        eventId: zapRequestEventId,
+        errorMessage: 'Melt quote ended in ${meltResult.state.name} state',
+      );
+    }
+
+    // Unblind any NUT-08 returned change signatures.
+    final changeProofs = <CashuProof>[];
+    if (meltResult.change.isNotEmpty) {
+      final keysetsById = await _ensureKeysetsLoaded(mintUrl, <String>[
+        keyset.id,
+      ]);
+      for (
+        var i = 0;
+        i < meltResult.change.length && i < blankOutputs.length;
+        i++
+      ) {
+        final sig = meltResult.change[i];
+        final out = blankOutputs[i];
+        final ks = keysetsById[sig.id.toLowerCase()];
+        final mintPubkey = ks?.keys[sig.amount];
+        if (mintPubkey != null) {
+          changeProofs.add(
+            unblindSignature(
+              signature: sig,
+              output: BlindedOutput(
+                message: BlindedMessage(
+                  amount: sig.amount,
+                  id: out.keysetId,
+                  b_: out.b_,
+                ),
+                secret: out.secret,
+                blindingFactorHex: out.blindingFactorHex,
+              ),
+              mintPublicKeyHex: mintPubkey,
+            ),
+          );
+        }
+      }
+    }
+
+    final changeTotal = changeProofs.fold<int>(0, (s, p) => s + p.amount);
+    final actualFee = (selection.inputTotal - expectedAmountSats - changeTotal)
+        .clamp(0, selection.inputTotal);
+
+    await _commitProofMutation(
+      state: state,
+      mintUrl: mintUrl,
+      unit: 'sat',
+      addedProofs: changeProofs,
+      removedSecrets: inputSecrets,
+    );
+    await _publishHistoryEntry(
+      direction: WalletHistoryDirection.outgoing,
+      amount: expectedAmountSats,
+      unit: 'sat',
+      mintUrl: mintUrl,
+      memo: comment,
+    );
+    return ZapPaymentResult(
+      outcome: PaymentOutcome.paid,
+      amountSats: expectedAmountSats,
+      rail: ZapRail.lightningMelt,
+      feeSats: actualFee,
+      eventId: zapRequestEventId,
+      paymentPreimage: meltResult.paymentPreimage,
+    );
+  }
+
+  Future<bool> _verifyMeltDidNotSpend({
+    required CashuMintClient client,
+    required String quoteId,
+    required List<CashuProof> inputs,
+  }) async {
+    try {
+      final quote = await client.checkMeltQuote(quoteId);
+      if (quote.state != MeltQuoteState.unpaid) return false;
+      final ys = inputs.map((p) => computeProofYHex(p.secret)).toList();
+      final states = await client.checkProofStates(ys);
+      if (states.length != inputs.length) return false;
+      return states.every((s) => s.state == ProofSpendState.unspent);
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Recovers all unsettled WAL operations via NUT-09, including stranded
+  /// Lightning-address quote claims independent of the server list.
+  Future<WalletLocalState> _reconcilePendingOperations(
+    WalletLocalState state,
+  ) async {
+    if (state.pendingOperations.isEmpty) return state;
+    var current = state;
+    final ops = List<PendingMintOperation>.from(current.pendingOperations);
+    final start = _recoveryOffset % ops.length;
+    _recoveryOffset = (_recoveryOffset + 1) % ops.length;
+    final ordered = <PendingMintOperation>[
+      ...ops.sublist(start),
+      ...ops.sublist(0, start),
+    ];
+    final unreachableCounts = <String, int>{};
+
+    // Group stranded Lightning-address claims by (mintUrl, quoteId) so we ask
+    // the mint about the quote FIRST and restore ALL records for it SECOND.
+    final processedStrandedQuotes = <String>{};
+
+    for (final op in ordered) {
+      if ((unreachableCounts[op.mintUrl] ?? 0) >=
+          _config.maxUnreachableFailuresPerMint) {
+        continue;
+      }
+
+      if (op.kind == PendingOperationKind.lightningAddressClaim &&
+          op.quoteId != null) {
+        final key = '${op.mintUrl}|${op.quoteId}';
+        if (!processedStrandedQuotes.add(key)) continue;
+        final res = await _reconcileStrandedQuote(
+          current,
+          op.mintUrl,
+          op.quoteId!,
+          unreachableCounts,
+        );
+        current = res;
+        continue;
+      }
+
+      if (op.kind == PendingOperationKind.nutzapLock &&
+          (op.signedNutzapEventJson != null || op.lockedProofs.isNotEmpty)) {
+        await _settleBlockingNutzap(op);
+        current = await _loadState();
+        continue;
+      }
+
+      try {
+        final result = await _attemptRestoreOperation(current, op);
+        current = result.state;
+      } on CashuMintHttpException catch (error) {
+        if (error.isUnreachable) {
+          unreachableCounts[op.mintUrl] =
+              (unreachableCounts[op.mintUrl] ?? 0) + 1;
+        }
+      }
+    }
+    return current;
+  }
+
+  Future<WalletLocalState> _reconcileStrandedQuote(
+    WalletLocalState state,
+    String mintUrl,
+    String quoteId,
+    Map<String, int> unreachableCounts,
+  ) async {
+    var current = state;
+    final MintQuote quote;
+    try {
+      quote = await _mintClientFor(mintUrl).checkMintQuote(quoteId);
+    } on CashuMintHttpException catch (error) {
+      if (error.isUnreachable) {
+        unreachableCounts[mintUrl] = (unreachableCounts[mintUrl] ?? 0) + 1;
+      }
+      return current;
+    }
+
+    final opsForQuote = current.pendingOperations
+        .where(
+          (op) =>
+              op.kind == PendingOperationKind.lightningAddressClaim &&
+              op.mintUrl == mintUrl &&
+              op.quoteId == quoteId,
+        )
+        .toList();
+    if (opsForQuote.isEmpty) return current;
+
+    final nowMs = _clock().millisecondsSinceEpoch;
+    var anyRecovered = false;
+    var anyUnanswered = false;
+    var anyStillInGrace = false;
+
+    for (final op in opsForQuote) {
+      final pastGrace =
+          op.firstEmptyRestoreAtMs != null &&
+          nowMs - op.firstEmptyRestoreAtMs! >=
+              _config.emptyRestoreGrace.inMilliseconds;
+      if (quote.state == MintQuoteState.paid && pastGrace) {
+        continue;
+      }
+      try {
+        final restored = await _attemptRestoreOperation(
+          current,
+          op,
+          keepAfterGrace: true,
+        );
+        current = restored.state;
+        if (restored.recoveredAmount > 0) {
+          anyRecovered = true;
+          break;
+        }
+        final updated = current.pendingOperations
+            .where((o) => o.id == op.id)
+            .firstOrNull;
+        if (updated != null) {
+          final stillWaiting =
+              updated.firstEmptyRestoreAtMs == null ||
+              nowMs - updated.firstEmptyRestoreAtMs! <
+                  _config.emptyRestoreGrace.inMilliseconds;
+          if (stillWaiting) anyStillInGrace = true;
+        }
+      } on CashuMintHttpException catch (error) {
+        anyUnanswered = true;
+        if (error.isUnreachable) {
+          unreachableCounts[mintUrl] = (unreachableCounts[mintUrl] ?? 0) + 1;
+        }
+      }
+    }
+
+    // Clear all records for this quote once recovered, OR when ISSUED with
+    // every record answered empty and past grace.
+    if (anyRecovered ||
+        (quote.state == MintQuoteState.issued &&
+            !anyUnanswered &&
+            !anyStillInGrace)) {
+      current = _removeDepositAndQuoteOps(current, mintUrl, quoteId);
+      await _saveState(current);
+    }
+    return current;
+  }
+
+  /// Sends ALL outputs of [op] in a SINGLE `POST /v1/restore` call.
+  Future<({WalletLocalState state, int recoveredAmount})>
+  _attemptRestoreOperation(
+    WalletLocalState state,
+    PendingMintOperation op, {
+    bool keepAfterGrace = false,
+  }) async {
+    final messages = op.outputs.map((o) => o.toBlindedMessage()).toList();
+    final restored = await _mintClientFor(op.mintUrl).restore(messages);
+    final nowMs = _clock().millisecondsSinceEpoch;
+
+    if (restored.isEmpty) {
+      if (op.firstEmptyRestoreAtMs == null) {
+        final stamped = op.copyWith(firstEmptyRestoreAtMs: nowMs);
+        final next = _replacePendingOp(state, stamped);
+        await _saveState(next);
+        return (state: next, recoveredAmount: 0);
+      }
+      final elapsed = nowMs - op.firstEmptyRestoreAtMs!;
+      if (!keepAfterGrace &&
+          op.kind != PendingOperationKind.deposit &&
+          op.kind != PendingOperationKind.lightningAddressClaim &&
+          elapsed >= _config.emptyRestoreGrace.inMilliseconds) {
+        final next = _removePendingOp(state, op.id);
+        await _saveState(next);
+        return (state: next, recoveredAmount: 0);
+      }
+      return (state: state, recoveredAmount: 0);
+    }
+
+    // Do not act on a partial restore answer (all outputs of a swap/mint must
+    // be matched).
+    if (restored.signatures.length != op.outputs.length) {
+      return (state: state, recoveredAmount: 0);
+    }
+
+    // Load keys for the exact keysets used in the original outputs (works even
+    // after keyset rotation).
+    final neededKeysetIds = restored.signatures
+        .map((s) => s.id.toLowerCase())
+        .toSet()
+        .toList();
+    final keysetsById = await _ensureKeysetsLoaded(op.mintUrl, neededKeysetIds);
+
+    final byBPrime = <String, PendingBlindedOutput>{
+      for (final out in op.outputs) out.b_.toLowerCase(): out,
+    };
+    final orderedOutputs = <PendingBlindedOutput>[];
+    for (final msg in restored.outputs) {
+      final matched = byBPrime[msg.b_.toLowerCase()];
+      if (matched == null) {
+        return (state: state, recoveredAmount: 0);
+      }
+      orderedOutputs.add(matched);
+    }
+
+    final rebuilt = unblindPendingOutputs(
+      pendingOutputs: orderedOutputs,
+      signatures: restored.signatures,
+      keysetsById: keysetsById,
+    );
+
+    if (op.kind == PendingOperationKind.nutzapLock) {
+      final locked = <CashuProof>[];
+      final change = <CashuProof>[];
+      for (var i = 0; i < rebuilt.length; i++) {
+        if (orderedOutputs[i].isRecipientLocked) {
+          locked.add(rebuilt[i]);
+        } else {
+          change.add(rebuilt[i]);
+        }
+      }
+      // Check locked proofs' state before announcing: if already SPENT, the
+      // recipient already claimed them.
+      final ys = locked.map((p) => computeProofYHex(p.secret)).toList();
+      final states = await _mintClientFor(op.mintUrl).checkProofStates(ys);
+      final allSpent =
+          states.isNotEmpty &&
+          states.every((s) => s.state == ProofSpendState.spent);
+
+      final updatedState = await _commitProofMutation(
+        state: allSpent
+            ? _removePendingOp(state, op.id)
+            : _replacePendingOp(state, op.copyWith(lockedProofs: locked)),
+        mintUrl: op.mintUrl,
+        unit: op.unit,
+        addedProofs: change,
+        removedSecrets: op.inputSecrets,
+      );
+      return (
+        state: updatedState,
+        recoveredAmount: locked.fold<int>(0, (s, p) => s + p.amount),
+      );
+    }
+
+    // Deposit, Lightning-address claim, swap, or nutzap collection: atomically
+    // remove spent inputs and add restored outputs in one write.
+    final total = rebuilt.fold<int>(0, (s, p) => s + p.amount);
+    final nextState = await _commitProofMutation(
+      state: state,
+      mintUrl: op.mintUrl,
+      unit: op.unit,
+      addedProofs: rebuilt,
+      removedSecrets: op.inputSecrets,
+      completedOperationId: op.id,
+      clearQuoteId: op.quoteId,
+    );
+    return (state: nextState, recoveredAmount: total);
+  }
+
+  /// Drops proofs confirmed `SPENT` at each mint via NUT-07 `/v1/checkstate`.
+  Future<WalletLocalState> _reconcileProofStates(WalletLocalState state) async {
+    var current = state;
+    for (final entry in state.proofsByBucket.entries.toList()) {
+      final parts = entry.key.split('|');
+      if (parts.length != 2 || entry.value.isEmpty) continue;
+      final mintUrl = parts[0];
+      final unit = parts[1];
+      final ys = entry.value.map((p) => computeProofYHex(p.secret)).toList();
+      final List<ProofStateCheck> states;
+      try {
+        states = await _mintClientFor(mintUrl).checkProofStates(ys);
+      } on CashuException {
+        continue;
+      }
+      final spentYs = <String>{
+        for (final check in states)
+          if (check.state == ProofSpendState.spent) check.y,
+      };
+      if (spentYs.isEmpty) continue;
+      final spentSecrets = <String>[
+        for (var i = 0; i < entry.value.length; i++)
+          if (spentYs.contains(ys[i])) entry.value[i].secret,
+      ];
+      if (spentSecrets.isNotEmpty) {
+        current = await _commitProofMutation(
+          state: current,
+          mintUrl: mintUrl,
+          unit: unit,
+          addedProofs: const <CashuProof>[],
+          removedSecrets: spentSecrets,
+        );
+      }
+    }
+    return current;
+  }
+
+  /// Fetches and merges remote NIP-60 kind `7375` token events using the
+  /// decrypt-once immutable event-ID cache and `del` superseding logic.
+  Future<WalletLocalState> _syncRemoteTokenEvents(
+    WalletLocalState state,
+  ) async {
+    final result = await _nostrClient.readEvents(
+      <Filter>[
+        Filter(
+          kinds: const <int>[WalletKind.walletToken],
+          authors: <String>[_accountPubkey],
+        ),
+      ],
+      useCache: false,
+    );
+    if (result.events.isEmpty) return state;
+
+    final cache = Map<String, CachedTokenEvent>.from(state.decryptedTokenCache);
+    final deletedIds = <String>{};
+    final validEvents = <CachedTokenEvent>[];
+
+    for (final event in result.events) {
+      if (event.kind != WalletKind.walletToken) continue;
+      if (!event.isValid || !(event.hasVerifiedSignature || event.isSigned)) {
+        continue;
+      }
+      var cached = cache[event.id];
+      if (cached == null) {
+        try {
+          final plaintext = await _signer.nip44Decrypt(
+            _accountPubkey,
+            event.content,
+          );
+          if (plaintext == null) continue;
+          final payload = decodeWalletTokenPlaintext(
+            plaintext,
+            allowInsecureLocalhost: _config.allowInsecureLocalhost,
+          );
+          cached = CachedTokenEvent(
+            eventId: event.id,
+            createdAt: event.createdAt,
+            mintUrl: payload.mintUrl,
+            unit: payload.unit,
+            proofs: payload.proofs,
+            deletedEventIds: payload.deletedEventIds,
+          );
+          cache[event.id] = cached;
+        } on Object {
+          continue;
+        }
+      }
+      deletedIds.addAll(cached.deletedEventIds);
+      validEvents.add(cached);
+    }
+
+    final liveByBucket = <String, List<String>>{};
+    final buckets = Map<String, List<CashuProof>>.from(state.proofsByBucket);
+
+    for (final ev in validEvents) {
+      if (deletedIds.contains(ev.eventId)) continue;
+      final key = WalletLocalState.bucketKey(ev.mintUrl, ev.unit);
+      liveByBucket.putIfAbsent(key, () => <String>[]).add(ev.eventId);
+      final merged = deduplicateProofsBySecret(<CashuProof>[
+        ...(buckets[key] ?? const <CashuProof>[]),
+        ...ev.proofs,
+      ]);
+      buckets[key] = merged;
+    }
+
+    final next = state.copyWith(
+      proofsByBucket: buckets,
+      liveTokenEventIds: liveByBucket,
+      decryptedTokenCache: cache,
+    );
+    await _saveState(next);
+    return next;
+  }
+
+  /// Queries incoming NIP-61 kind `9321` nutzaps by `#p` only, filters by
+  /// normalized mint client-side, verifies P2PK + DLEQ, swaps into fresh
+  /// proofs with WAL recovery, and publishes `7376` redemption history.
+  Future<WalletLocalState> _collectIncomingNutzaps(
+    WalletLocalState state,
+  ) async {
+    final claimKeys = state.allClaimPrivkeys;
+    if (claimKeys.isEmpty) return state;
+
+    var current = state;
+    final configuredMints = current.mints.toSet();
+    final unreachableCounts = <String, int>{};
+
+    int? until;
+    for (var page = 0; page < 5; page++) {
+      final result = await _nostrClient.readEvents(
+        <Filter>[
+          Filter(
+            kinds: const <int>[WalletKind.nutzap],
+            p: <String>[_accountPubkey],
+            until: until,
+            limit: 50,
+          ),
+        ],
+        useCache: false,
+      );
+      if (result.events.isEmpty) break;
+
+      var minCreatedAt = result.events.first.createdAt;
+      var sawNewEvent = false;
+      for (final ev in result.events) {
+        if (ev.createdAt < minCreatedAt) minCreatedAt = ev.createdAt;
+        if (current.processedNutzapIds.contains(ev.id) ||
+            current.unredeemableNutzapIds.contains(ev.id)) {
+          continue;
+        }
+        sawNewEvent = true;
+
+        final parsed = parseNutzapEvent(
+          ev,
+          allowInsecureLocalhost: _config.allowInsecureLocalhost,
+        );
+        if (parsed == null || parsed.unit != 'sat') continue;
+        if (!configuredMints.contains(parsed.normalizedMintUrl)) continue;
+        if ((unreachableCounts[parsed.normalizedMintUrl] ?? 0) >=
+            _config.maxUnreachableFailuresPerMint) {
+          continue;
+        }
+
+        // Enforce NUT-09 restore support before claiming.
+        if (!await _mintSupportsNut09(parsed.normalizedMintUrl)) continue;
+
+        final signedInputs = <CashuProof>[];
+        var allOwnedAndValid = true;
+        for (final proof in parsed.proofs) {
+          final matchingPriv = _findMatchingClaimPrivkey(proof, claimKeys);
+          if (matchingPriv == null) {
+            allOwnedAndValid = false;
+            break;
+          }
+          try {
+            signedInputs.add(signP2pkProof(proof, matchingPriv));
+          } on CashuP2pkException {
+            allOwnedAndValid = false;
+            break;
+          }
+        }
+        if (!allOwnedAndValid || signedInputs.isEmpty) continue;
+
+        final feeMap = await _ensureKeysetFees(parsed.normalizedMintUrl);
+        final fee = computeInputFee(signedInputs, feeMap);
+        final netAmount = parsed.totalAmount - fee;
+        if (netAmount <= 0) continue;
+
+        final keyset = await _getActiveSatKeyset(parsed.normalizedMintUrl);
+        final blinded = createBlindedOutputs(
+          amounts: splitAmountIntoPowersOfTwo(netAmount),
+          keysetId: keyset.id,
+        );
+        final op = PendingMintOperation(
+          id: randomHex(16),
+          kind: PendingOperationKind.nutzapCollect,
+          mintUrl: parsed.normalizedMintUrl,
+          unit: 'sat',
+          outputs: blinded.pending,
+          createdAtMs: _clock().millisecondsSinceEpoch,
+          nutzapEventId: parsed.event.id,
+          amountSats: netAmount,
+        );
+        current = current.copyWith(
+          pendingOperations: <PendingMintOperation>[
+            ...current.pendingOperations,
+            op,
+          ],
+        );
+        await _saveState(current);
+
+        try {
+          final sigs = await _mintClientFor(parsed.normalizedMintUrl).swap(
+            inputs: signedInputs,
+            outputs: blinded.messages,
+          );
+          final keysetsById = await _ensureKeysetsLoaded(
+            parsed.normalizedMintUrl,
+            <String>[keyset.id],
+          );
+          final freshProofs = unblindPendingOutputs(
+            pendingOutputs: blinded.pending,
+            signatures: sigs,
+            keysetsById: keysetsById,
+          );
+          final processed = <String>{
+            ...current.processedNutzapIds,
+            parsed.event.id,
+          };
+          current = await _commitProofMutation(
+            state: current.copyWith(processedNutzapIds: processed),
+            mintUrl: parsed.normalizedMintUrl,
+            unit: 'sat',
+            addedProofs: freshProofs,
+            removedSecrets: const <String>[],
+            completedOperationId: op.id,
+          );
+          final senderReadRelays = await _readNip65ReadRelaysFor(
+            parsed.event.pubkey,
+          );
+          await _publishHistoryEntry(
+            direction: WalletHistoryDirection.incoming,
+            amount: netAmount,
+            unit: 'sat',
+            mintUrl: parsed.normalizedMintUrl,
+            memo: parsed.event.content,
+            unencryptedTags: buildRedeemedHistoryTags(
+              nutzapEventId: parsed.event.id,
+              relayUrl: _config.primaryRelayUrl,
+              senderPubkey: parsed.event.pubkey,
+            ),
+            extraRelays: senderReadRelays,
+          );
+        } on CashuMintHttpException catch (error) {
+          if (error.isUnreachable) {
+            unreachableCounts[parsed.normalizedMintUrl] =
+                (unreachableCounts[parsed.normalizedMintUrl] ?? 0) + 1;
+          } else if (error.isMintRefusal && !error.isPendingMintError) {
+            final restored = await _attemptRestoreOperation(current, op);
+            current = restored.state;
+            if (restored.recoveredAmount == 0) {
+              // Permanently refused (e.g. already spent or unsupported lock) ->
+              // stop retrying forever.
+              current = _removePendingOp(current, op.id).copyWith(
+                unredeemableNutzapIds: <String>{
+                  ...current.unredeemableNutzapIds,
+                  parsed.event.id,
+                },
+              );
+              await _saveState(current);
+            }
+          }
+        }
+      }
+
+      if (result.events.length < 50) break;
+      // Inclusive `until` paging: step to `minCreatedAt - 1` if a whole page
+      // had nothing new to avoid an infinite loop on same-second bursts.
+      until = sawNewEvent ? minCreatedAt : minCreatedAt - 1;
+      if (until <= 0) break;
+    }
+
+    return current;
+  }
+
+  /// Registers `(mintUrl, walletPubkeyXOnly)` and collects paid/expired D14
+  /// Lightning-address quotes from `divine-name-server`.
+  Future<WalletLocalState> _syncLightningAddress(WalletLocalState state) async {
+    final api = _lightningAddressClient;
+    final activePriv = state.walletPrivkeyHex;
+    if (api == null || activePriv == null || state.mints.isEmpty) return state;
+
+    var current = state;
+    final activeXOnly = bip340.getPublicKey(activePriv).toLowerCase();
+
+    // Step 1: Register or repair registration if missing or mismatched.
+    final existing = await api.getWallet();
+    if (existing == null ||
+        existing.walletPubkeyXOnly != activeXOnly ||
+        !current.mints.contains(existing.mintUrl)) {
+      for (final mint in current.mints) {
+        final put = await api.putWallet(
+          mintUrl: mint,
+          walletPubkeyXOnly: activeXOnly,
+        );
+        if (put.status == LightningWalletPutStatus.ok) {
+          current = current.copyWith(
+            lightningAddress: put.registration?.lightningAddress,
+            clearLightningAddress: put.registration?.lightningAddress == null,
+          );
+          await _saveState(current);
+          break;
+        }
+        if (put.status == LightningWalletPutStatus.mintNotAllowed) {
+          continue;
+        }
+        // 409 no_active_username or 503 or other refusal stops registration.
+        break;
+      }
+    } else if (existing.lightningAddress != current.lightningAddress) {
+      current = current.copyWith(
+        lightningAddress: existing.lightningAddress,
+        clearLightningAddress: existing.lightningAddress == null,
+      );
+      await _saveState(current);
+    }
+
+    // Build lookup map of held claim private keys by x-only pubkey.
+    final keyByXOnly = <String, String>{
+      for (final priv in current.allClaimPrivkeys)
+        bip340.getPublicKey(priv).toLowerCase(): priv,
+    };
+    final configuredMints = current.mints.toSet();
+    final unreachableCounts = <String, int>{};
+    final nowSec = _clock().millisecondsSinceEpoch ~/ 1000;
+
+    // Step 2: Paginate up to 5 pages (1,000 quotes), advancing cursor only
+    // after each page (including reports) completes cleanly.
+    String? cursor;
+    for (var pageIndex = 0; pageIndex < kMaxLightningQuotePages; pageIndex++) {
+      final page = await api.getQuotesPage(cursor: cursor);
+      if (page == null || page.quotes.isEmpty) break;
+
+      final toReport = <({String mintUrl, String quoteId})>[];
+      for (final row in page.quotes) {
+        // Treat each server row as untrusted data: never add unknown mints or
+        // sign for keys this wallet does not hold.
+        if (!configuredMints.contains(row.mintUrl)) continue;
+        final claimPriv = keyByXOnly[row.walletPubkeyXOnly];
+        if (claimPriv == null) continue;
+        if ((unreachableCounts[row.mintUrl] ?? 0) >=
+            _config.maxUnreachableFailuresPerMint) {
+          continue;
+        }
+        if (!await _mintSupportsNut09(row.mintUrl)) continue;
+
+        final MintQuote mintQuote;
+        try {
+          mintQuote = await _mintClientFor(row.mintUrl).checkMintQuote(
+            row.quoteId,
+          );
+        } on CashuMintHttpException catch (error) {
+          if (error.isUnreachable) {
+            unreachableCounts[row.mintUrl] =
+                (unreachableCounts[row.mintUrl] ?? 0) + 1;
+          }
+          continue;
+        }
+
+        // Sign ONLY if the mint's own answer says the quote is locked to this
+        // key (`02` + x-only).
+        final expectedLock = '02${row.walletPubkeyXOnly}';
+        if (mintQuote.pubkey == null ||
+            mintQuote.pubkey!.toLowerCase() != expectedLock) {
+          continue;
+        }
+
+        if (mintQuote.state == MintQuoteState.issued) {
+          // Settle any recorded WAL request before reporting.
+          current = await _reconcileStrandedQuote(
+            current,
+            row.mintUrl,
+            row.quoteId,
+            unreachableCounts,
+          );
+          final stillHasPending = current.pendingOperations.any(
+            (op) =>
+                op.kind == PendingOperationKind.lightningAddressClaim &&
+                op.mintUrl == row.mintUrl &&
+                op.quoteId == row.quoteId,
+          );
+          if (!stillHasPending) {
+            toReport.add((mintUrl: row.mintUrl, quoteId: row.quoteId));
+          }
+          continue;
+        }
+
+        if (mintQuote.state == MintQuoteState.unpaid) {
+          // Only report dead unpaid quotes when `expires_at` is readable AND
+          // now is > 1 hour past `max(row.expiresAt, mintQuote.expiry)`.
+          if (row.expiresAt != null) {
+            final latestExpiry =
+                mintQuote.expiry != null && mintQuote.expiry! > row.expiresAt!
+                ? mintQuote.expiry!
+                : row.expiresAt!;
+            if (nowSec >
+                latestExpiry + _config.unpaidQuoteExpiryGrace.inSeconds) {
+              toReport.add((mintUrl: row.mintUrl, quoteId: row.quoteId));
+            }
+          }
+          continue;
+        }
+
+        if (mintQuote.state == MintQuoteState.paid) {
+          // Take amount strictly from the mint's own answer.
+          final amountSats = mintQuote.amount;
+          if (amountSats == null || amountSats <= 0) continue;
+
+          // Check whether an earlier in-grace WAL attempt already exists.
+          final nowMs = _clock().millisecondsSinceEpoch;
+          final blocking = current.pendingOperations.any(
+            (op) =>
+                op.kind == PendingOperationKind.lightningAddressClaim &&
+                op.mintUrl == row.mintUrl &&
+                op.quoteId == row.quoteId &&
+                (op.firstEmptyRestoreAtMs == null ||
+                    nowMs - op.firstEmptyRestoreAtMs! <
+                        _config.emptyRestoreGrace.inMilliseconds),
+          );
+          if (blocking) continue;
+
+          try {
+            await _mintQuoteWithWal(
+              state: current,
+              mintUrl: row.mintUrl,
+              quoteId: row.quoteId,
+              amountSats: amountSats,
+              kind: PendingOperationKind.lightningAddressClaim,
+              nut20PrivkeyHex: claimPriv,
+              expectedLockPubkey: expectedLock,
+            );
+            current = await _loadState();
+            toReport.add((mintUrl: row.mintUrl, quoteId: row.quoteId));
+          } on CashuMintHttpException catch (error) {
+            if (error.isUnreachable) {
+              unreachableCounts[row.mintUrl] =
+                  (unreachableCounts[row.mintUrl] ?? 0) + 1;
+            }
+          }
+        }
+      }
+
+      if (toReport.isNotEmpty) {
+        final reported = await api.markQuotesCollected(toReport);
+        if (!reported) break;
+      }
+      if (page.nextCursor == null) break;
+      cursor = page.nextCursor;
+    }
+
+    return current;
+  }
+
+  @override
+  Future<List<WalletHistoryEntry>> fetchHistory({int limit = 50}) => _enqueue(
+    () async {
+      final result = await _nostrClient.readEvents(
+        <Filter>[
+          Filter(
+            kinds: const <int>[WalletKind.walletHistory],
+            authors: <String>[_accountPubkey],
+            limit: limit,
+          ),
+        ],
+        useCache: false,
+      );
+      final entries = <WalletHistoryEntry>[];
+      for (final event in result.events) {
+        if (event.kind != WalletKind.walletHistory) continue;
+        if (!event.isValid || !(event.hasVerifiedSignature || event.isSigned)) {
+          continue;
+        }
+        try {
+          final plaintext = await _signer.nip44Decrypt(
+            _accountPubkey,
+            event.content,
+          );
+          if (plaintext == null) continue;
+          final entry = decodeWalletHistoryEvent(
+            event: event,
+            decryptedPlaintext: plaintext,
+          );
+          if (entry != null) entries.add(entry);
+        } on Object {
+          continue;
+        }
+      }
+      entries.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return List<WalletHistoryEntry>.unmodifiable(entries);
+    },
+  );
+
+  @override
+  Future<void> clearLocalState() => _enqueue(() async {
+    _state = WalletLocalState.empty(_accountPubkey);
+    _keysetKeysCache.clear();
+    _keysetFeeCache.clear();
+    await _localStore.delete(_accountPubkey);
+    _emitSnapshot(_state!);
+  });
+
+  @override
+  Future<void> dispose() async {
+    _disposed = true;
+    for (final client in _mintClients.values) {
+      client.close();
+    }
+    _mintClients.clear();
+    if (_ownsLnurlClient) _lnurlClient.close();
+    if (_ownsLightningAddressClient) _lightningAddressClient?.close();
+    await _snapshotController.close();
+  }
+
+  /// Atomically applies proof additions/removals + WAL completion locally,
+  /// then rolls over NIP-60 kind `7375` token events (chunked at 64 proofs
+  /// per D10) and publishes NIP-09 kind `5` deletion for superseded events.
+  Future<WalletLocalState> _commitProofMutation({
+    required WalletLocalState state,
+    required String mintUrl,
+    required String unit,
+    required List<CashuProof> addedProofs,
+    required List<String> removedSecrets,
+    String? completedOperationId,
+    String? clearQuoteId,
+  }) async {
+    final key = WalletLocalState.bucketKey(mintUrl, unit);
+    final removedSet = removedSecrets.toSet();
+    final existing = state.proofsByBucket[key] ?? const <CashuProof>[];
+    final nextProofs = deduplicateProofsBySecret(<CashuProof>[
+      for (final proof in existing)
+        if (!removedSet.contains(proof.secret)) proof,
+      ...addedProofs,
+    ]);
+
+    final nextBuckets = Map<String, List<CashuProof>>.from(state.proofsByBucket)
+      ..[key] = nextProofs;
+    var nextOps = state.pendingOperations;
+    if (completedOperationId != null) {
+      nextOps = nextOps.where((o) => o.id != completedOperationId).toList();
+    }
+    if (clearQuoteId != null) {
+      nextOps = nextOps
+          .where(
+            (o) => !(o.mintUrl == mintUrl && o.quoteId == clearQuoteId),
+          )
+          .toList();
+    }
+    var nextQuotes = state.activeDepositQuotes;
+    if (clearQuoteId != null) {
+      nextQuotes = nextQuotes
+          .where((q) => !(q.mintUrl == mintUrl && q.quoteId == clearQuoteId))
+          .toList();
+    }
+
+    var nextState = state.copyWith(
+      proofsByBucket: nextBuckets,
+      pendingOperations: nextOps,
+      activeDepositQuotes: nextQuotes,
+    );
+    await _saveState(nextState);
+
+    // Best-effort NIP-60 7375 rollover + kind 5 deletion (if relay rejects
+    // 7375 prior to D8, local state remains intact).
+    final priorEventIds = state.liveTokenEventIds[key] ?? const <String>[];
+    final newEventIds = <String>[];
+    if (nextProofs.isNotEmpty) {
+      final chunks = encodeWalletTokenPlaintexts(
+        WalletTokenPayload(
+          mintUrl: mintUrl,
+          unit: unit,
+          proofs: nextProofs,
+          deletedEventIds: priorEventIds,
+        ),
+        allowInsecureLocalhost: _config.allowInsecureLocalhost,
+      );
+      for (final chunk in chunks) {
+        final encrypted = await _signer.nip44Encrypt(_accountPubkey, chunk);
+        if (encrypted == null) break;
+        final unsigned = Event(
+          _accountPubkey,
+          WalletKind.walletToken,
+          const <List<String>>[],
+          encrypted,
+        );
+        final signed = await _signer.signEvent(unsigned);
+        if (signed == null) break;
+        final outcome = await _nostrClient.publishEventAwaitOk(signed);
+        if (outcome.acceptedByAny) {
+          newEventIds.add(signed.id);
+        }
+      }
+    }
+
+    if (priorEventIds.isNotEmpty &&
+        (nextProofs.isEmpty || newEventIds.isNotEmpty)) {
+      final deleteTags = <List<String>>[
+        for (final id in priorEventIds) <String>['e', id],
+        const <String>['k', '7375'],
+      ];
+      final delEvent = Event(
+        _accountPubkey,
+        WalletKind.deletion,
+        deleteTags,
+        'token rollover',
+      );
+      final signedDel = await _signer.signEvent(delEvent);
+      if (signedDel != null) {
+        await _nostrClient.publishEventAwaitOk(signedDel);
+      }
+    }
+
+    if (newEventIds.isNotEmpty || nextProofs.isEmpty) {
+      final nextLive = Map<String, List<String>>.from(
+        nextState.liveTokenEventIds,
+      )..[key] = newEventIds;
+      nextState = nextState.copyWith(liveTokenEventIds: nextLive);
+      await _saveState(nextState);
+    }
+    return nextState;
+  }
+
+  Future<void> _publishHistoryEntry({
+    required WalletHistoryDirection direction,
+    required int amount,
+    required String unit,
+    String? mintUrl,
+    String? memo,
+    List<List<String>> unencryptedTags = const <List<String>>[],
+    List<String> extraRelays = const <String>[],
+  }) async {
+    try {
+      final plaintext = encodeWalletHistoryPlaintext(
+        direction: direction,
+        amount: amount,
+        unit: unit,
+        mintUrl: mintUrl,
+        memo: memo,
+      );
+      final encrypted = await _signer.nip44Encrypt(_accountPubkey, plaintext);
+      if (encrypted == null) return;
+      final unsigned = Event(
+        _accountPubkey,
+        WalletKind.walletHistory,
+        unencryptedTags,
+        encrypted,
+      );
+      final signed = await _signer.signEvent(unsigned);
+      if (signed == null) return;
+      final targets = extraRelays.isEmpty
+          ? null
+          : <String>{_config.primaryRelayUrl, ...extraRelays}.toList();
+      await _nostrClient.publishEventAwaitOk(signed, targetRelays: targets);
+    } on Object {
+      // History backup is best-effort; never fail a settled payment on 7376.
+    }
+  }
+
+  Future<bool> _mintSupportsNut09(String mintUrl) async {
+    try {
+      final info = await _mintClientFor(mintUrl).getInfo();
+      return info.supportsNut(9);
+    } on CashuException {
+      return false;
+    }
+  }
+
+  Future<CashuKeysetInfo> _getActiveSatKeyset(String mintUrl) async {
+    final active = await _mintClientFor(mintUrl).getSupportedActiveKeysets();
+    if (active.isEmpty) {
+      throw CashuException(
+        'Mint $mintUrl has no active supported sat keyset (00/01)',
+      );
+    }
+    // Prefer lowest input_fee_ppk active keyset.
+    final sorted = List<CashuKeysetInfo>.from(active)
+      ..sort((a, b) => a.inputFeePpk.compareTo(b.inputFeePpk));
+    return sorted.first;
+  }
+
+  Future<Map<String, int>> _ensureKeysetFees(String mintUrl) async {
+    final cached = _keysetFeeCache[mintUrl];
+    if (cached != null) return cached;
+    final keysets = await _mintClientFor(mintUrl).getKeysets();
+    final map = <String, int>{for (final k in keysets) k.id: k.inputFeePpk};
+    _keysetFeeCache[mintUrl] = map;
+    return map;
+  }
+
+  Future<Map<String, CashuKeysetKeys>> _ensureKeysetsLoaded(
+    String mintUrl,
+    List<String> keysetIds,
+  ) async {
+    final cache = _keysetKeysCache.putIfAbsent(
+      mintUrl,
+      () => <String, CashuKeysetKeys>{},
+    );
+    for (final id in keysetIds) {
+      final normalized = id.toLowerCase();
+      if (cache.containsKey(normalized)) continue;
+      final fetched = await _mintClientFor(
+        mintUrl,
+      ).getKeys(keysetId: normalized);
+      for (final ks in fetched) {
+        cache[ks.id.toLowerCase()] = ks;
+      }
+    }
+    return cache;
+  }
+
+  Future<List<String>> _readNip65WriteRelaysFor(String pubkey) async {
+    final read = await _nostrClient.readCurrentVersion(
+      kind: WalletKind.relayList,
+      pubkey: pubkey.toLowerCase(),
+    );
+    if (read is! CurrentVersionFound) return const <String>[];
+    return parseNip65Relays(read.event).writeRelays;
+  }
+
+  Future<List<String>> _readNip65ReadRelaysFor(String pubkey) async {
+    final read = await _nostrClient.readCurrentVersion(
+      kind: WalletKind.relayList,
+      pubkey: pubkey.toLowerCase(),
+    );
+    if (read is! CurrentVersionFound) return const <String>[];
+    return parseNip65Relays(read.event).readRelays;
+  }
+
+  String _resolveMintUrl(WalletLocalState state, String? requestedMint) {
+    if (requestedMint != null && requestedMint.trim().isNotEmpty) {
+      return normalizeMintUrl(
+        requestedMint,
+        allowInsecureLocalhost: _config.allowInsecureLocalhost,
+      );
+    }
+    if (state.mints.isNotEmpty) return state.mints.first;
+    if (_config.defaultMintUrl != null &&
+        _config.defaultMintUrl!.trim().isNotEmpty) {
+      return normalizeMintUrl(
+        _config.defaultMintUrl!,
+        allowInsecureLocalhost: _config.allowInsecureLocalhost,
+      );
+    }
+    throw const CashuException('No mint configured on wallet');
+  }
+
+  String? _pickMintWithHighestSatBalance(WalletLocalState state) {
+    String? bestMint;
+    var bestBalance = 0;
+    for (final entry in state.proofsByBucket.entries) {
+      final parts = entry.key.split('|');
+      if (parts.length != 2 || parts[1] != 'sat') continue;
+      final total = deduplicateProofsBySecret(
+        entry.value,
+      ).fold<int>(0, (s, p) => s + p.amount);
+      if (total > bestBalance) {
+        bestBalance = total;
+        bestMint = parts[0];
+      }
+    }
+    return bestMint;
+  }
+
+  List<CashuProof> _bucketProofs(
+    WalletLocalState state,
+    String mintUrl,
+    String unit,
+  ) =>
+      state.proofsByBucket[WalletLocalState.bucketKey(mintUrl, unit)] ??
+      const <CashuProof>[];
+
+  String? _findMatchingClaimPrivkey(CashuProof proof, List<String> privkeys) {
+    for (final priv in privkeys) {
+      if (isProofLockedToPrivateKey(proof, priv)) {
+        return priv;
+      }
+    }
+    return null;
+  }
+
+  WalletLocalState _replacePendingOp(
+    WalletLocalState state,
+    PendingMintOperation updated,
+  ) => state.copyWith(
+    pendingOperations: state.pendingOperations
+        .map((op) => op.id == updated.id ? updated : op)
+        .toList(),
+  );
+
+  WalletLocalState _removePendingOp(WalletLocalState state, String opId) =>
+      state.copyWith(
+        pendingOperations: state.pendingOperations
+            .where((op) => op.id != opId)
+            .toList(),
+      );
+
+  WalletLocalState _removeDepositAndQuoteOps(
+    WalletLocalState state,
+    String mintUrl,
+    String quoteId,
+  ) => state.copyWith(
+    pendingOperations: state.pendingOperations
+        .where((op) => !(op.mintUrl == mintUrl && op.quoteId == quoteId))
+        .toList(),
+    activeDepositQuotes: state.activeDepositQuotes
+        .where((q) => !(q.mintUrl == mintUrl && q.quoteId == quoteId))
+        .toList(),
+  );
+
+  Event? _tryParseEventJson(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final map = jsonDecode(raw);
+      if (map is! Map<String, dynamic>) return null;
+      return Event.fromJson(map);
+    } on Object {
+      return null;
+    }
+  }
+}

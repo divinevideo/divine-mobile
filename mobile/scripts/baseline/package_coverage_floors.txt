@@ -81,3 +81,4 @@ video_event_cache 0
 video_responses_repository 100
 videos_repository 100
 voice_effects 100
+wallet_repository 85
