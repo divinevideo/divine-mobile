@@ -1789,4 +1789,109 @@ void main() {
       },
     );
   });
+
+  group('CashuWalletRepository — refused and abandoned operations', () {
+    const mintUrl = 'https://mint-1.example.com';
+    late _MockNostrClient nostr;
+    late InMemoryWalletLocalStore store;
+    late _SyntheticMint mint;
+    late DateTime now;
+    late CashuWalletRepository repo;
+
+    setUp(() async {
+      nostr = _MockNostrClient();
+      store = InMemoryWalletLocalStore();
+      mint = _SyntheticMint();
+      now = DateTime.utc(2027);
+      when(
+        () => nostr.readEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer(
+        (_) async => const QueryResult(events: [], endedBy: QueryEnd.complete),
+      );
+      when(
+        () => nostr.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenAnswer(
+        (call) async => okPublish(call.positionalArguments.first as Event),
+      );
+      await store.write(
+        const WalletLocalState(
+          accountPubkey: accountPub,
+          walletPrivkeyHex: accountPriv,
+          mints: [mintUrl],
+        ),
+      );
+      repo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: LocalNostrSigner(accountPriv),
+        nostrClient: nostr,
+        localStore: store,
+        clock: () => now,
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+      );
+      addTearDown(repo.dispose);
+    });
+
+    Future<void> fund(int sats) async {
+      final deposit = await repo.createDepositQuote(amountSats: sats);
+      mint.mintQuotes[deposit.quoteId] = (
+        amount: sats,
+        state: MintQuoteState.paid,
+        pubkey: null,
+        expiry: 1765503600,
+      );
+      expect(
+        await repo.claimDeposit(mintUrl: mintUrl, quoteId: deposit.quoteId),
+        sats,
+      );
+    }
+
+    Future<void> refreshPastGrace() async {
+      for (var i = 0; i < 3; i++) {
+        now = now.add(const Duration(minutes: 4));
+        await repo.refresh();
+      }
+    }
+
+    test(
+      'redeeming an already-spent token leaves no unsettled operation',
+      () async {
+        await fund(16);
+        final token = await repo.exportCashuToken(amountSats: 8);
+        await repo.dismissExportedToken();
+        expect(await repo.redeemCashuToken(token), 8);
+
+        await expectLater(
+          repo.redeemCashuToken(token),
+          throwsA(isA<CashuMintHttpException>()),
+        );
+        await refreshPastGrace();
+
+        expect(repo.currentSnapshot.unsettledOperationCount, 0);
+        expect(repo.currentSnapshot.totalSats, 16);
+      },
+    );
+
+    test('exporting proofs another device already spent leaves no unsettled '
+        'operation', () async {
+      await fund(16);
+      final held = (await store.read(
+        accountPub,
+      ))!.proofsByBucket[WalletLocalState.bucketKey(mintUrl, 'sat')]!;
+      mint.spentYs.addAll(held.map((p) => computeProofYHex(p.secret)));
+
+      await expectLater(
+        repo.exportCashuToken(amountSats: 8),
+        throwsA(isA<CashuMintHttpException>()),
+      );
+      await refreshPastGrace();
+
+      expect(repo.currentSnapshot.unsettledOperationCount, 0);
+      expect(repo.currentSnapshot.totalSats, 0);
+      expect((await store.read(accountPub))?.pendingExportedToken, isNull);
+    });
+  });
 }

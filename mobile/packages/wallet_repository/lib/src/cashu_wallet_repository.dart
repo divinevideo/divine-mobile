@@ -1010,10 +1010,16 @@ class CashuWalletRepository implements WalletRepository {
     await _saveState(state);
 
     _requireActiveSession();
-    final sigs = await client.swap(
-      inputs: token.proofs,
-      outputs: blinded.messages,
-    );
+    final List<BlindSignature> sigs;
+    try {
+      sigs = await client.swap(
+        inputs: token.proofs,
+        outputs: blinded.messages,
+      );
+    } on CashuMintHttpException catch (error) {
+      await _settleRefusedSwap(state, op, error);
+      rethrow;
+    }
     final keysetsById = await _ensureKeysetsLoaded(mintUrl, <String>[
       keyset.id,
     ]);
@@ -1102,10 +1108,16 @@ class CashuWalletRepository implements WalletRepository {
     await _saveState(state);
 
     _requireActiveSession();
-    final sigs = await _mintClientFor(targetMint).swap(
-      inputs: selection.selected,
-      outputs: allMessages,
-    );
+    final List<BlindSignature> sigs;
+    try {
+      sigs = await _mintClientFor(targetMint).swap(
+        inputs: selection.selected,
+        outputs: allMessages,
+      );
+    } on CashuMintHttpException catch (error) {
+      await _settleRefusedSwap(state, op, error);
+      rethrow;
+    }
     final keysetsById = await _ensureKeysetsLoaded(targetMint, <String>[
       keyset.id,
     ]);
@@ -1261,6 +1273,30 @@ class CashuWalletRepository implements WalletRepository {
         comment: comment,
       );
     });
+  }
+
+  /// Settles the WAL record of a swap the mint explicitly refused.
+  ///
+  /// A refusal can follow an earlier copy of the request that went through,
+  /// so restore once first. When nothing restores and the mint says another
+  /// transaction already spent the inputs, these outputs can never be signed:
+  /// drop the record so it does not stay unsettled forever. Incoming Nutzap
+  /// collection applies the same rule.
+  Future<void> _settleRefusedSwap(
+    WalletLocalState state,
+    PendingMintOperation op,
+    CashuMintHttpException error,
+  ) async {
+    if (!error.isMintRefusal || error.isPendingMintError) return;
+    try {
+      final restored = await _attemptRestoreOperation(state, op);
+      if (restored.recoveredAmount == 0 &&
+          error.mintErrorCode == CashuMintErrorCode.proofsAlreadySpent) {
+        await _saveState(_removePendingOp(restored.state, op.id));
+      }
+    } on CashuException {
+      // Refresh retries the restore while the record remains.
+    }
   }
 
   PendingMintOperation? _findBlockingNutzapOp(
