@@ -73,8 +73,8 @@ class C2paTrustAnchorService {
   /// trust, in case the keys rotated, and a gallery save or import checks
   /// clips one after another. Within this gap the last request's answer is
   /// reused, a bundle and a failure alike, so a slow or missing network costs
-  /// one [requestTimeout] rather than one per clip (#10064). Only
-  /// [forgetFailedRequest] cuts a failure's gap short.
+  /// one [requestTimeout] rather than one per clip (#10064). A user's retry
+  /// can end a failure's gap early with [forgetFailedRequest].
   static const Duration refetchInterval = Duration(minutes: 1);
 
   /// Largest bundle accepted. The live one is under 2 KB.
@@ -97,6 +97,7 @@ class C2paTrustAnchorService {
   final DateTime Function() _now;
 
   /// The last request's answer, null when it failed, and when it was made.
+  /// [forgetFailedRequest] drops a failed one.
   ({String? pem, DateTime at})? _lastRequest;
 
   /// The request still running, which a second load waits for.
@@ -118,9 +119,9 @@ class C2paTrustAnchorService {
   /// Uses a cached bundle younger than [refreshInterval] without a request,
   /// unless [forceRefresh] is set. Otherwise fetches, and falls back to a
   /// cached bundle younger than [maxStaleAge] when the fetch fails. A request
-  /// made less than [refetchInterval] ago is not repeated: its bundle is
-  /// returned as fresh, and after its failure the cache is used straight
-  /// away, unless [forgetFailedRequest] has dropped that failure. Never
+  /// made less than [refetchInterval] ago is not repeated, unless it failed
+  /// and [forgetFailedRequest] has dropped it: its bundle is returned as
+  /// fresh, and after its failure the cache is used straight away. Never
   /// throws.
   Future<C2paTrustAnchors?> load({bool forceRefresh = false}) async {
     final url = _anchorsUrl;
@@ -148,12 +149,11 @@ class C2paTrustAnchorService {
     return null;
   }
 
-  /// Forgets a failed request, so the next [load] asks the server again
-  /// instead of waiting out [refetchInterval]. A recent bundle is kept.
+  /// Drops the last request if it failed, so [load] can fetch again before
+  /// [refetchInterval] has passed. Does nothing after a successful request.
   ///
-  /// For a retry the user asked for: after a cold or hanging server the
-  /// second request usually answers, and the failure memo would otherwise
-  /// make an immediate retry fail the same way.
+  /// Only for a retry the user asked for: batch checks rely on the gap to pay
+  /// one timeout rather than one per clip.
   void forgetFailedRequest() {
     if (_lastRequest case (pem: null, at: _)) _lastRequest = null;
   }
