@@ -102,6 +102,7 @@ class _SyntheticMint {
             '4': <String, dynamic>{'disabled': false},
             '5': <String, dynamic>{'disabled': false},
             '7': <String, dynamic>{'supported': true},
+            '8': <String, dynamic>{'supported': true},
             '9': <String, dynamic>{'supported': supportsNut09},
             '11': <String, dynamic>{'supported': true},
             '12': <String, dynamic>{'supported': true},

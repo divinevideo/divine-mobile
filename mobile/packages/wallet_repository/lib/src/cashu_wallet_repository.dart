@@ -530,10 +530,10 @@ class CashuWalletRepository implements WalletRepository {
       CurrentVersionFailed() => null,
     };
 
-    // Keep only mints that advertise NUT-09 restore support.
+    // Advertise only mints that can enforce locks and verify and restore proofs.
     final usableLocalMints = <String>[];
     for (final mint in state.mints) {
-      if (await _mintSupportsNut09(mint)) {
+      if (await _mintSupports(mint, const [9, 11, 12])) {
         usableLocalMints.add(mint);
       }
     }
@@ -1362,7 +1362,7 @@ class CashuWalletRepository implements WalletRepository {
         inputFeePpkByKeysetId: feeMap,
       );
       if (selection == null) continue;
-      if (await _mintSupportsNut09(entry.normalizedUrl)) {
+      if (await _mintSupports(entry.normalizedUrl, const [9, 11, 12])) {
         return entry;
       }
     }
@@ -1507,6 +1507,14 @@ class CashuWalletRepository implements WalletRepository {
     PendingMintOperation op, {
     int feeSats = 0,
   }) async {
+    if (op.lockedProofs.any((proof) => proof.dleq == null)) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.pending,
+        amountSats: op.amountSats,
+        rail: ZapRail.nutzap,
+        errorMessage: 'Mint did not return the required proof verification',
+      );
+    }
     final tags = buildNutzapTags(
       lockedProofs: op.lockedProofs,
       recipientMintRawUrl: op.recipientMintRawUrl ?? op.mintUrl,
@@ -1733,7 +1741,7 @@ class CashuWalletRepository implements WalletRepository {
     // Cashu inputs are indivisible. Change includes any over-selection as
     // well as the unused fee reserve, even when the fee reserve is zero.
     final blankCount = maximumChange.bitLength;
-    if (blankCount > 0 && !await _mintSupportsNut09(mintUrl)) {
+    if (blankCount > 0 && !await _mintSupports(mintUrl, const [8, 9])) {
       return ZapPaymentResult(
         outcome: PaymentOutcome.failed,
         amountSats: expectedAmountSats,
@@ -2937,10 +2945,13 @@ class CashuWalletRepository implements WalletRepository {
     }
   }
 
-  Future<bool> _mintSupportsNut09(String mintUrl) async {
+  Future<bool> _mintSupportsNut09(String mintUrl) =>
+      _mintSupports(mintUrl, const [9]);
+
+  Future<bool> _mintSupports(String mintUrl, List<int> nuts) async {
     try {
       final info = await _mintClientFor(mintUrl).getInfo();
-      return info.supportsNut(9);
+      return nuts.every(info.supportsNut);
     } on CashuException {
       return false;
     }
