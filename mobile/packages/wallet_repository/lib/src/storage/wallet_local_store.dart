@@ -411,6 +411,7 @@ class WalletLocalState extends Equatable {
     this.mints = const <String>[],
     this.proofsByBucket = const <String, List<CashuProof>>{},
     this.liveTokenEventIds = const <String, List<String>>{},
+    this.pendingProofBackups = const <String>{},
     this.localWalletEventJson,
     this.localNutzapInfoEventJson,
     this.decryptedTokenCache = const <String, CachedTokenEvent>{},
@@ -476,6 +477,10 @@ class WalletLocalState extends Equatable {
       mints: (json['mints'] as List<dynamic>? ?? const []).cast<String>(),
       proofsByBucket: proofsByBucket,
       liveTokenEventIds: liveTokenEventIds,
+      pendingProofBackups:
+          (json['pendingProofBackups'] as List<dynamic>? ?? const [])
+              .cast<String>()
+              .toSet(),
       localWalletEventJson: json['localWalletEventJson'] as String?,
       localNutzapInfoEventJson: json['localNutzapInfoEventJson'] as String?,
       decryptedTokenCache: decryptedTokenCache,
@@ -523,6 +528,9 @@ class WalletLocalState extends Equatable {
   /// Active relay `7375` event IDs keyed by `bucketKey(mintUrl, unit)`.
   final Map<String, List<String>> liveTokenEventIds;
 
+  /// Mint and unit buckets whose latest proofs still need relay backup.
+  final Set<String> pendingProofBackups;
+
   /// Local signed `17375` event JSON saved before publishing (survives relay
   /// write-to-read visibility lag).
   final String? localWalletEventJson;
@@ -564,6 +572,7 @@ class WalletLocalState extends Equatable {
     List<String>? mints,
     Map<String, List<CashuProof>>? proofsByBucket,
     Map<String, List<String>>? liveTokenEventIds,
+    Set<String>? pendingProofBackups,
     String? localWalletEventJson,
     String? localNutzapInfoEventJson,
     Map<String, CachedTokenEvent>? decryptedTokenCache,
@@ -581,6 +590,7 @@ class WalletLocalState extends Equatable {
     mints: mints ?? this.mints,
     proofsByBucket: proofsByBucket ?? this.proofsByBucket,
     liveTokenEventIds: liveTokenEventIds ?? this.liveTokenEventIds,
+    pendingProofBackups: pendingProofBackups ?? this.pendingProofBackups,
     localWalletEventJson: localWalletEventJson ?? this.localWalletEventJson,
     localNutzapInfoEventJson:
         localNutzapInfoEventJson ?? this.localNutzapInfoEventJson,
@@ -608,6 +618,8 @@ class WalletLocalState extends Equatable {
           entry.key: entry.value.map((p) => p.toEventJson()).toList(),
       },
     if (liveTokenEventIds.isNotEmpty) 'liveTokenEventIds': liveTokenEventIds,
+    if (pendingProofBackups.isNotEmpty)
+      'pendingProofBackups': pendingProofBackups.toList(),
     'localWalletEventJson': ?localWalletEventJson,
     'localNutzapInfoEventJson': ?localNutzapInfoEventJson,
     if (decryptedTokenCache.isNotEmpty)
@@ -649,6 +661,7 @@ class WalletLocalState extends Equatable {
     mints,
     proofsByBucket,
     liveTokenEventIds,
+    pendingProofBackups,
     localWalletEventJson,
     localNutzapInfoEventJson,
     decryptedTokenCache,

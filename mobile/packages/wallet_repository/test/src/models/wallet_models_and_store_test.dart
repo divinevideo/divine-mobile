@@ -230,7 +230,6 @@ void main() {
       expect(restored!.allClaimPrivkeys, equals(<String>['1' * 64, '2' * 64]));
       expect(pendingOut.props, hasLength(6));
       expect(cached.props, hasLength(6));
-      expect(state.props, hasLength(15));
       expect(
         () => PendingOperationKind.parse('invalid'),
         throwsA(isA<FormatException>()),

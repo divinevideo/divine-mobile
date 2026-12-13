@@ -782,6 +782,116 @@ void main() {
 
   group('CashuWalletRepository — deposit, NUT-09, token, zap, D14', () {
     test(
+      'keeps the prior relay backup until all replacement chunks land',
+      () async {
+        const mintUrl = 'https://mint-1.example.com';
+        final key = WalletLocalState.bucketKey(mintUrl, 'sat');
+        final previousEventId = 'e' * 64;
+        final nostr = _MockNostrClient();
+        final store = InMemoryWalletLocalStore();
+        final mint = _SyntheticMint();
+        final signer = LocalNostrSigner(accountPriv);
+        final published = <Event>[];
+        var acceptReplacement = false;
+        when(
+          () => nostr.readEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer(
+          (_) async =>
+              const QueryResult(events: [], endedBy: QueryEnd.complete),
+        );
+        when(
+          () => nostr.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((call) async {
+          final event = call.positionalArguments.first as Event;
+          if (event.kind == WalletKind.walletToken) {
+            final plaintext = (await signer.nip44Decrypt(
+              accountPub,
+              event.content,
+            ))!;
+            final payload = decodeWalletTokenPlaintext(plaintext);
+            if (payload.deletedEventIds.isNotEmpty && !acceptReplacement) {
+              return PublishOutcome(
+                eventId: event.id,
+                eventKind: event.kind,
+                acceptedBy: const [],
+                rejectedBy: const {},
+                noResponseFrom: const ['wss://relay.divine.video'],
+              );
+            }
+          }
+          published.add(event);
+          return okPublish(event);
+        });
+        await store.write(
+          WalletLocalState(
+            accountPubkey: accountPub,
+            walletPrivkeyHex: accountPriv,
+            mints: const [mintUrl],
+            liveTokenEventIds: {
+              key: [previousEventId],
+            },
+            proofsByBucket: {
+              key: [
+                for (var i = 0; i < 64; i++)
+                  CashuProof(
+                    id: mint.keysetId,
+                    amount: 1,
+                    secret: 'local-note-$i',
+                    c: mint._pubKeys[1]!,
+                  ),
+              ],
+            },
+          ),
+        );
+
+        CashuWalletRepository createRepository() => CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+        final repo = createRepository();
+        final deposit = await repo.createDepositQuote(amountSats: 2);
+        mint.mintQuotes[deposit.quoteId] = (
+          amount: 2,
+          state: MintQuoteState.paid,
+          pubkey: null,
+          expiry: 1765503600,
+        );
+        expect(
+          await repo.claimDeposit(mintUrl: mintUrl, quoteId: deposit.quoteId),
+          2,
+        );
+        expect(
+          published.where((event) => event.kind == WalletKind.deletion),
+          isEmpty,
+        );
+        expect((await store.read(accountPub))?.liveTokenEventIds[key], [
+          previousEventId,
+        ]);
+        await repo.dispose();
+
+        acceptReplacement = true;
+        published.clear();
+        final reopened = createRepository();
+        addTearDown(reopened.dispose);
+        await reopened.refresh();
+        final backups = published
+            .where((event) => event.kind == WalletKind.walletToken)
+            .toList();
+        expect(backups, hasLength(2));
+        expect(published.last.kind, WalletKind.deletion);
+        expect(published.last.tags, contains(equals(['e', previousEventId])));
+        expect((await store.read(accountPub))?.pendingProofBackups, isEmpty);
+      },
+    );
+
+    test(
       'recovers Lightning change after a paid melt response is lost',
       () async {
         const mintUrl = 'https://mint-1.example.com';

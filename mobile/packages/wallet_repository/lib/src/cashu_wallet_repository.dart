@@ -696,14 +696,22 @@ class CashuWalletRepository implements WalletRepository {
       }
     }
     state = await _loadState();
-    // 2. Reconcile spent proofs via NUT-07.
-    state = await _reconcileProofStates(state);
-    // 3. Sync remote NIP-60 kind 7375 token events.
+    // Import relay backups before checking their proofs at the mint. A relay
+    // may still serve events this device has already spent.
     if (state.walletPrivkeyHex != null) {
       state = await _syncRemoteTokenEvents(state);
-      // 4. Collect incoming NIP-61 kind 9321 nutzaps.
+    }
+    final pendingBackups = state.pendingProofBackups;
+    state = await _reconcileProofStates(state);
+    for (final bucket in pendingBackups.intersection(
+      state.pendingProofBackups,
+    )) {
+      state = await _syncProofBackup(state, bucket);
+    }
+    if (state.walletPrivkeyHex != null) {
+      // Collect incoming NIP-61 kind 9321 nutzaps.
       state = await _collectIncomingNutzaps(state);
-      // 5. Register & collect D14 Lightning-address quotes if configured.
+      // Register and collect D14 Lightning-address quotes if configured.
       if (_lightningAddressClient != null) {
         state = await _syncLightningAddress(state);
       }
@@ -2213,7 +2221,9 @@ class CashuWalletRepository implements WalletRepository {
     final validEvents = <CachedTokenEvent>[];
 
     for (final event in result.events) {
-      if (event.kind != WalletKind.walletToken) continue;
+      if (event.kind != WalletKind.walletToken ||
+          event.pubkey != _accountPubkey)
+        continue;
       if (!event.isValid || !(event.hasVerifiedSignature || event.isSigned)) {
         continue;
       }
@@ -2246,13 +2256,20 @@ class CashuWalletRepository implements WalletRepository {
       validEvents.add(cached);
     }
 
-    final liveByBucket = <String, List<String>>{};
+    final liveByBucket = <String, List<String>>{
+      for (final entry in state.liveTokenEventIds.entries)
+        entry.key: [
+          for (final id in entry.value)
+            if (!deletedIds.contains(id)) id,
+        ],
+    };
     final buckets = Map<String, List<CashuProof>>.from(state.proofsByBucket);
 
     for (final ev in validEvents) {
       if (deletedIds.contains(ev.eventId)) continue;
       final key = WalletLocalState.bucketKey(ev.mintUrl, ev.unit);
-      liveByBucket.putIfAbsent(key, () => <String>[]).add(ev.eventId);
+      final ids = liveByBucket.putIfAbsent(key, () => <String>[]);
+      if (!ids.contains(ev.eventId)) ids.add(ev.eventId);
       final merged = deduplicateProofsBySecret(<CashuProof>[
         ...(buckets[key] ?? const <CashuProof>[]),
         ...ev.proofs,
@@ -2719,71 +2736,86 @@ class CashuWalletRepository implements WalletRepository {
           .toList();
     }
 
-    var nextState = state.copyWith(
+    final nextState = state.copyWith(
       proofsByBucket: nextBuckets,
       pendingOperations: nextOps,
       activeDepositQuotes: nextQuotes,
+      pendingProofBackups: {...state.pendingProofBackups, key},
     );
     await _saveState(nextState);
+    return _syncProofBackup(nextState, key);
+  }
 
-    // Best-effort NIP-60 7375 rollover + kind 5 deletion (if relay rejects
-    // 7375 prior to D8, local state remains intact).
+  Future<WalletLocalState> _syncProofBackup(
+    WalletLocalState state,
+    String key,
+  ) async {
+    final parts = key.split('|');
+    final proofs = state.proofsByBucket[key] ?? const <CashuProof>[];
     final priorEventIds = state.liveTokenEventIds[key] ?? const <String>[];
     final newEventIds = <String>[];
-    if (nextProofs.isNotEmpty) {
-      final chunks = encodeWalletTokenPlaintexts(
-        WalletTokenPayload(
-          mintUrl: mintUrl,
-          unit: unit,
-          proofs: nextProofs,
-          deletedEventIds: priorEventIds,
-        ),
-        allowInsecureLocalhost: _config.allowInsecureLocalhost,
-      );
-      for (final chunk in chunks) {
-        final encrypted = await _signer.nip44Encrypt(_accountPubkey, chunk);
-        if (encrypted == null) break;
-        final unsigned = Event(
-          _accountPubkey,
-          WalletKind.walletToken,
-          const <List<String>>[],
-          encrypted,
+    List<String>? coveredRelays;
+    try {
+      if (proofs.isNotEmpty) {
+        final chunks = encodeWalletTokenPlaintexts(
+          WalletTokenPayload(
+            mintUrl: parts[0],
+            unit: parts[1],
+            proofs: proofs,
+            deletedEventIds: priorEventIds,
+          ),
+          allowInsecureLocalhost: _config.allowInsecureLocalhost,
         );
-        final signed = await _signer.signEvent(unsigned);
-        if (signed == null) break;
-        final outcome = await _nostrClient.publishEventAwaitOk(signed);
-        if (outcome.acceptedByAny) {
+        // Only the first chunk carries the del list. Send it last, to relays
+        // that accepted every other chunk, before asking them to retire it.
+        for (final chunk in chunks.reversed) {
+          final encrypted = await _signer.nip44Encrypt(_accountPubkey, chunk);
+          if (encrypted == null) return state;
+          final signed = await _signer.signEvent(
+            Event(_accountPubkey, WalletKind.walletToken, const [], encrypted),
+          );
+          if (signed == null) return state;
+          final outcome = await _nostrClient.publishEventAwaitOk(
+            signed,
+            targetRelays: coveredRelays,
+          );
+          if (!outcome.acceptedByAny) return state;
+          coveredRelays = outcome.acceptedBy;
           newEventIds.add(signed.id);
         }
       }
-    }
 
-    if (priorEventIds.isNotEmpty &&
-        (nextProofs.isEmpty || newEventIds.isNotEmpty)) {
-      final deleteTags = <List<String>>[
-        for (final id in priorEventIds) <String>['e', id],
-        const <String>['k', '7375'],
-      ];
-      final delEvent = Event(
-        _accountPubkey,
-        WalletKind.deletion,
-        deleteTags,
-        'token rollover',
-      );
-      final signedDel = await _signer.signEvent(delEvent);
-      if (signedDel != null) {
-        await _nostrClient.publishEventAwaitOk(signedDel);
+      if (priorEventIds.isNotEmpty) {
+        final deleteTags = <List<String>>[
+          for (final id in priorEventIds) <String>['e', id],
+          const <String>['k', '7375'],
+        ];
+        final signedDelete = await _signer.signEvent(
+          Event(
+            _accountPubkey,
+            WalletKind.deletion,
+            deleteTags,
+            'token rollover',
+          ),
+        );
+        if (signedDelete == null) return state;
+        final outcome = await _nostrClient.publishEventAwaitOk(
+          signedDelete,
+          targetRelays: coveredRelays,
+        );
+        if (!outcome.acceptedByAny) return state;
       }
-    }
 
-    if (newEventIds.isNotEmpty || nextProofs.isEmpty) {
-      final nextLive = Map<String, List<String>>.from(
-        nextState.liveTokenEventIds,
-      )..[key] = newEventIds;
-      nextState = nextState.copyWith(liveTokenEventIds: nextLive);
-      await _saveState(nextState);
+      final next = state.copyWith(
+        liveTokenEventIds: {...state.liveTokenEventIds, key: newEventIds},
+        pendingProofBackups: {...state.pendingProofBackups}..remove(key),
+      );
+      await _saveState(next);
+      return next;
+    } on Object {
+      // The local copy is already durable. Retry the backup on refresh.
+      return state;
     }
-    return nextState;
   }
 
   Future<void> _publishHistoryEntry({
