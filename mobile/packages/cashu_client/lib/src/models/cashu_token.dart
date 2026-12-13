@@ -15,6 +15,7 @@ class CashuTokenMetadata extends Equatable {
     required this.unit,
     this.memo,
     this.keysetIds = const <String>[],
+    this.totalAmount = 0,
   });
 
   /// Mint URL as encoded in the token.
@@ -30,8 +31,12 @@ class CashuTokenMetadata extends Equatable {
   /// the token.
   final List<String> keysetIds;
 
+  /// Sum of proof amounts encoded in the token, computed locally without
+  /// contacting the mint.
+  final int totalAmount;
+
   @override
-  List<Object?> get props => [mint, unit, memo, keysetIds];
+  List<Object?> get props => [mint, unit, memo, keysetIds, totalAmount];
 }
 
 /// Decoded Cashu ecash token (`cashuB` v4 or `cashuA` v3).

@@ -51,6 +51,29 @@ abstract final class WalletKind {
 /// Shared preset zap amounts in satoshis (Decision D2).
 const List<int> kZapPresetAmountsSats = <int>[21, 50, 100, 500, 1000];
 
+/// Access posture for the Cashu wallet & Zap feature on the active account.
+enum WalletAccessMode {
+  /// Wallet is compiled out, unauthenticated, or unavailable.
+  disabled,
+
+  /// Full wallet & Zap access (deposit, withdraw, send/receive tokens, Zaps).
+  full,
+
+  /// Withdraw/export-only mode (for enforced accounts or accounts marked as
+  /// protected minors after setting up a wallet so balances stay accessible).
+  withdrawOnly,
+}
+
+/// Extracts a concise host display string for a Cashu mint URL so visually
+/// similar URLs remain distinguishable in the UI.
+String mintHostForDisplay(String mintUrl) {
+  final uri = Uri.tryParse(mintUrl.trim());
+  if (uri != null && uri.host.isNotEmpty) {
+    return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
+  }
+  return mintUrl.trim();
+}
+
 /// Balance summary for one `(mintUrl, unit)` proof bucket.
 @immutable
 class WalletUnitBalance extends Equatable {
@@ -362,6 +385,12 @@ enum WalletPaymentFailure {
 
   /// The recipient has no compatible wallet or Lightning address.
   recipientUnavailable,
+
+  /// Sending Zaps or deposits is not permitted for this account posture.
+  sendingDisabled,
+
+  /// Pasted invoice, token, or mint URL is malformed or unsupported.
+  invalidInput,
 }
 
 /// Result of sending a zap or melting a BOLT11 invoice.
@@ -460,6 +489,95 @@ class DepositQuote extends Equatable {
     amountSats,
     unit,
     expiresAt,
+  ];
+}
+
+/// Preview of a BOLT11 withdrawal obtained from a mint melt quote before
+/// spending ecash, so the user sees exact amount and max fee reserve first.
+@immutable
+class MeltQuotePreview extends Equatable {
+  /// Creates a [MeltQuotePreview].
+  const MeltQuotePreview({
+    required this.mintUrl,
+    required this.quoteId,
+    required this.bolt11,
+    required this.amountSats,
+    required this.feeReserveSats,
+    this.unit = 'sat',
+  });
+
+  /// Normalized mint URL that quoted the melt.
+  final String mintUrl;
+
+  /// Mint-assigned melt quote ID.
+  final String quoteId;
+
+  /// Original BOLT11 invoice string.
+  final String bolt11;
+
+  /// Exact invoice amount in satoshis.
+  final int amountSats;
+
+  /// Mint's maximum fee reserve in satoshis (unspent fee returns as change).
+  final int feeReserveSats;
+
+  /// Cashu unit (`sat`).
+  final String unit;
+
+  /// Concise host label for display.
+  String get mintHost => mintHostForDisplay(mintUrl);
+
+  /// Total satoshis required upfront (`amountSats + feeReserveSats`).
+  int get totalRequiredSats => amountSats + feeReserveSats;
+
+  @override
+  List<Object?> get props => [
+    mintUrl,
+    quoteId,
+    bolt11,
+    amountSats,
+    feeReserveSats,
+    unit,
+  ];
+}
+
+/// Preview of a pasted Cashu bearer token before contacting its mint.
+@immutable
+class TokenRedeemPreview extends Equatable {
+  /// Creates a [TokenRedeemPreview].
+  const TokenRedeemPreview({
+    required this.encodedToken,
+    required this.mintUrl,
+    required this.amountSats,
+    required this.unit,
+    required this.isConfiguredMint,
+  });
+
+  /// Trimmed encoded token (`cashuB...` or `cashuA...`).
+  final String encodedToken;
+
+  /// Normalized mint URL named in the token.
+  final String mintUrl;
+
+  /// Total token amount in [unit].
+  final int amountSats;
+
+  /// Cashu unit (`sat`).
+  final String unit;
+
+  /// Whether [mintUrl] is already in the user's configured mint list.
+  final bool isConfiguredMint;
+
+  /// Concise host label for display.
+  String get mintHost => mintHostForDisplay(mintUrl);
+
+  @override
+  List<Object?> get props => [
+    encodedToken,
+    mintUrl,
+    amountSats,
+    unit,
+    isConfiguredMint,
   ];
 }
 

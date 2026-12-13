@@ -403,6 +403,97 @@ class CachedTokenEvent extends Equatable {
 /// Locally retained confirmation of a paid Zap.
 typedef PaidZap = ({String id, int amountSats});
 
+/// Queued NIP-60 kind `7376` history event waiting for its corresponding
+/// `7375` proof backup rollover to settle so `created`/`destroyed` `e` tag
+/// references match the committed token events (including across retries).
+@immutable
+class PendingHistoryEntry extends Equatable {
+  /// Creates a [PendingHistoryEntry].
+  const PendingHistoryEntry({
+    required this.id,
+    required this.bucketKey,
+    required this.direction,
+    required this.amount,
+    required this.unit,
+    this.mintUrl,
+    this.memo,
+    this.unencryptedTags = const <List<String>>[],
+    this.extraRelays = const <String>[],
+  });
+
+  /// Parses [PendingHistoryEntry] from JSON.
+  factory PendingHistoryEntry.fromJson(Map<String, dynamic> json) =>
+      PendingHistoryEntry(
+        id: json['id'] as String,
+        bucketKey: json['bucketKey'] as String,
+        direction:
+            WalletHistoryDirection.parse(json['direction'] as String) ??
+            WalletHistoryDirection.outgoing,
+        amount: json['amount'] as int,
+        unit: json['unit'] as String,
+        mintUrl: json['mintUrl'] as String?,
+        memo: json['memo'] as String?,
+        unencryptedTags: (json['unencryptedTags'] as List<dynamic>? ?? const [])
+            .map((tag) => (tag as List<dynamic>).cast<String>())
+            .toList(),
+        extraRelays: (json['extraRelays'] as List<dynamic>? ?? const [])
+            .cast<String>(),
+      );
+
+  /// Local deduplication ID.
+  final String id;
+
+  /// Bucket key (`<mintUrl>|<unit>`) whose `7375` backup this entry awaits.
+  final String bucketKey;
+
+  /// Incoming or outgoing direction.
+  final WalletHistoryDirection direction;
+
+  /// Amount in [unit].
+  final int amount;
+
+  /// Cashu unit (`sat`).
+  final String unit;
+
+  /// Optional mint URL.
+  final String? mintUrl;
+
+  /// Optional memo/comment.
+  final String? memo;
+
+  /// Unencrypted NIP-60/61 tags (e.g. `redeemed` `e`/`p` tags).
+  final List<List<String>> unencryptedTags;
+
+  /// Extra recipient/sender relays for publishing `7376`.
+  final List<String> extraRelays;
+
+  /// Serializes to JSON.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'bucketKey': bucketKey,
+    'direction': direction.wireValue,
+    'amount': amount,
+    'unit': unit,
+    'mintUrl': ?mintUrl,
+    'memo': ?memo,
+    if (unencryptedTags.isNotEmpty) 'unencryptedTags': unencryptedTags,
+    if (extraRelays.isNotEmpty) 'extraRelays': extraRelays,
+  };
+
+  @override
+  List<Object?> get props => [
+    id,
+    bucketKey,
+    direction,
+    amount,
+    unit,
+    mintUrl,
+    memo,
+    unencryptedTags,
+    extraRelays,
+  ];
+}
+
 /// Complete persisted per-account local wallet state and WAL.
 @immutable
 class WalletLocalState extends Equatable {
@@ -415,6 +506,7 @@ class WalletLocalState extends Equatable {
     this.proofsByBucket = const <String, List<CashuProof>>{},
     this.liveTokenEventIds = const <String, List<String>>{},
     this.pendingProofBackups = const <String>{},
+    this.pendingHistoryEntries = const <PendingHistoryEntry>[],
     this.localWalletEventJson,
     this.localNutzapInfoEventJson,
     this.decryptedTokenCache = const <String, CachedTokenEvent>{},
@@ -486,6 +578,13 @@ class WalletLocalState extends Equatable {
           (json['pendingProofBackups'] as List<dynamic>? ?? const [])
               .cast<String>()
               .toSet(),
+      pendingHistoryEntries:
+          (json['pendingHistoryEntries'] as List<dynamic>? ?? const [])
+              .map(
+                (item) =>
+                    PendingHistoryEntry.fromJson(item as Map<String, dynamic>),
+              )
+              .toList(),
       localWalletEventJson: json['localWalletEventJson'] as String?,
       localNutzapInfoEventJson: json['localNutzapInfoEventJson'] as String?,
       decryptedTokenCache: decryptedTokenCache,
@@ -547,6 +646,10 @@ class WalletLocalState extends Equatable {
   /// Mint and unit buckets whose latest proofs still need relay backup.
   final Set<String> pendingProofBackups;
 
+  /// NIP-60 `7376` history entries queued until their bucket's `7375` proof
+  /// backup settles with concrete `created`/`destroyed` event IDs.
+  final List<PendingHistoryEntry> pendingHistoryEntries;
+
   /// Local signed `17375` event JSON saved before publishing (survives relay
   /// write-to-read visibility lag).
   final String? localWalletEventJson;
@@ -595,8 +698,10 @@ class WalletLocalState extends Equatable {
     Map<String, List<CashuProof>>? proofsByBucket,
     Map<String, List<String>>? liveTokenEventIds,
     Set<String>? pendingProofBackups,
+    List<PendingHistoryEntry>? pendingHistoryEntries,
     String? localWalletEventJson,
     String? localNutzapInfoEventJson,
+    bool clearLocalNutzapInfo = false,
     Map<String, CachedTokenEvent>? decryptedTokenCache,
     List<PendingMintOperation>? pendingOperations,
     Set<String>? processedNutzapIds,
@@ -616,9 +721,11 @@ class WalletLocalState extends Equatable {
     proofsByBucket: proofsByBucket ?? this.proofsByBucket,
     liveTokenEventIds: liveTokenEventIds ?? this.liveTokenEventIds,
     pendingProofBackups: pendingProofBackups ?? this.pendingProofBackups,
+    pendingHistoryEntries: pendingHistoryEntries ?? this.pendingHistoryEntries,
     localWalletEventJson: localWalletEventJson ?? this.localWalletEventJson,
-    localNutzapInfoEventJson:
-        localNutzapInfoEventJson ?? this.localNutzapInfoEventJson,
+    localNutzapInfoEventJson: clearLocalNutzapInfo
+        ? null
+        : (localNutzapInfoEventJson ?? this.localNutzapInfoEventJson),
     decryptedTokenCache: decryptedTokenCache ?? this.decryptedTokenCache,
     pendingOperations: pendingOperations ?? this.pendingOperations,
     processedNutzapIds: processedNutzapIds ?? this.processedNutzapIds,
@@ -649,6 +756,10 @@ class WalletLocalState extends Equatable {
     if (liveTokenEventIds.isNotEmpty) 'liveTokenEventIds': liveTokenEventIds,
     if (pendingProofBackups.isNotEmpty)
       'pendingProofBackups': pendingProofBackups.toList(),
+    if (pendingHistoryEntries.isNotEmpty)
+      'pendingHistoryEntries': pendingHistoryEntries
+          .map((e) => e.toJson())
+          .toList(),
     'localWalletEventJson': ?localWalletEventJson,
     'localNutzapInfoEventJson': ?localNutzapInfoEventJson,
     if (decryptedTokenCache.isNotEmpty)
@@ -700,6 +811,7 @@ class WalletLocalState extends Equatable {
     proofsByBucket,
     liveTokenEventIds,
     pendingProofBackups,
+    pendingHistoryEntries,
     localWalletEventJson,
     localNutzapInfoEventJson,
     decryptedTokenCache,

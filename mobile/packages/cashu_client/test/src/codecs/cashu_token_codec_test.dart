@@ -84,12 +84,14 @@ void main() {
       expect(metaV4.mint, equals(InteropVectors.vector5Mint));
       expect(metaV4.unit, equals(InteropVectors.vector5Unit));
       expect(metaV4.memo, equals(InteropVectors.vector5Memo));
+      expect(metaV4.totalAmount, equals(24));
       expect(
         metaV4.keysetIds,
         equals(<String>[InteropVectors.vector5KeysetId]),
       );
 
       final metaV3 = inspectCashuToken(InteropVectors.vector5CashuA);
+      expect(metaV3.totalAmount, equals(24));
       expect(metaV3, equals(metaV4));
     });
 
@@ -158,6 +160,7 @@ void main() {
       expect(meta.mint, equals(InteropVectors.vector5Mint));
       expect(meta.unit, equals('sat'));
       expect(meta.memo, isNull);
+      expect(meta.totalAmount, equals(8));
       expect(
         meta.keysetIds,
         equals(<String>[InteropVectors.vector7IdV2Short]),
@@ -218,6 +221,28 @@ void main() {
             unit: 'sat',
             proofs: <CashuProof>[],
           ),
+        ),
+        throwsA(isA<CashuTokenCodecException>()),
+      );
+
+      final zeroAmountPayload = jsonEncode({
+        'token': [
+          {
+            'mint': InteropVectors.vector5Mint,
+            'proofs': [
+              {
+                'id': InteropVectors.vector5KeysetId,
+                'amount': 0,
+                'secret': InteropVectors.vector5Proof1Secret,
+                'C': InteropVectors.vector5Proof1C,
+              },
+            ],
+          },
+        ],
+      });
+      expect(
+        () => inspectCashuToken(
+          'cashuA${base64Url.encode(utf8.encode(zeroAmountPayload))}',
         ),
         throwsA(isA<CashuTokenCodecException>()),
       );

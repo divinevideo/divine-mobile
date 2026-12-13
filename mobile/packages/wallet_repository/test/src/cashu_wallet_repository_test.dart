@@ -619,8 +619,29 @@ void main() {
         repo.exportCashuToken(amountSats: 21),
         throwsStateError,
       );
+      await expectLater(
+        repo.previewWithdrawInvoice(bolt11: _bolt11ForSats(21)),
+        throwsStateError,
+      );
+      expect(() => repo.inspectTokenForRedeem('cashuB...'), throwsStateError);
+      expect(
+        await repo.claimNutzapEvent(
+          Event(accountPub, WalletKind.nutzap, const [], ''),
+        ),
+        equals(0),
+      );
+      await repo.retractReceiveEndpoints();
       await repo.clearLocalState();
       await repo.dispose();
+
+      expect(
+        mintHostForDisplay('https://mint.example.com/cashu'),
+        equals('mint.example.com'),
+      );
+      expect(
+        mintHostForDisplay('https://mint.example.com:8443/v1'),
+        equals('mint.example.com:8443'),
+      );
     });
   });
 
@@ -1034,9 +1055,39 @@ void main() {
             .where((event) => event.kind == WalletKind.walletToken)
             .toList();
         expect(backups, hasLength(2));
-        expect(published.last.kind, WalletKind.deletion);
-        expect(published.last.tags, contains(equals(['e', previousEventId])));
+        final deletionIndex = published.indexWhere(
+          (event) => event.kind == WalletKind.deletion,
+        );
+        expect(deletionIndex, greaterThanOrEqualTo(backups.length));
+        expect(
+          published[deletionIndex].tags,
+          contains(equals(['e', previousEventId])),
+        );
+        // Queued NIP-60 history entry settles right after rollover with exact
+        // created and destroyed kind-7375 references.
+        final historyIndex = published.indexWhere(
+          (event) => event.kind == WalletKind.walletHistory,
+        );
+        expect(historyIndex, greaterThan(deletionIndex));
+        final historyPlain = (await signer.nip44Decrypt(
+          accountPub,
+          published[historyIndex].content,
+        ))!;
+        final historyTags = (jsonDecode(historyPlain) as List<dynamic>)
+            .map((e) => (e as List<dynamic>).cast<String>())
+            .toList();
+        for (final backup in backups) {
+          expect(
+            historyTags,
+            contains(equals(['e', backup.id, '', 'created'])),
+          );
+        }
+        expect(
+          historyTags,
+          contains(equals(['e', previousEventId, '', 'destroyed'])),
+        );
         expect((await store.read(accountPub))?.pendingProofBackups, isEmpty);
+        expect((await store.read(accountPub))?.pendingHistoryEntries, isEmpty);
       },
     );
 
@@ -1409,6 +1460,13 @@ void main() {
       ).thenAnswer(
         (inv) async => okPublish(inv.positionalArguments.first as Event),
       );
+      when(
+        () => nostr.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
       when(
         () => nostr.readEvents(any(), useCache: any(named: 'useCache')),
       ).thenAnswer(
@@ -1873,6 +1931,7 @@ void main() {
           localStore: store,
           config: const CashuWalletConfig(
             defaultMintUrl: 'https://mint-1.example.com',
+            nutzapsEnabled: true,
           ),
           mintClientFactory: (url) =>
               CashuMintClient(url, httpClient: mint1.createHttpClient()),
@@ -1936,6 +1995,13 @@ void main() {
       store = InMemoryWalletLocalStore();
       mint = _SyntheticMint();
       now = DateTime.utc(2027);
+      when(
+        () => nostr.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
       when(
         () => nostr.readEvents(any(), useCache: any(named: 'useCache')),
       ).thenAnswer(
@@ -2459,6 +2525,350 @@ void main() {
       expect(repo.currentSnapshot.unsettledOperationCount, 0);
       expect(repo.currentSnapshot.totalSats, 0);
       expect((await store.read(accountPub))?.pendingExportedToken, isNull);
+    });
+
+    test('previewWithdrawInvoice returns exact amount and fee reserve and '
+        'rejects malformed or mismatched invoices', () async {
+      await fund(32);
+
+      final preview = await repo.previewWithdrawInvoice(
+        bolt11: _bolt11ForSats(21),
+      );
+      expect(preview.mintUrl, mintUrl);
+      expect(preview.quoteId, 'melt-q-1');
+      expect(preview.amountSats, 21);
+      expect(preview.feeReserveSats, 1);
+      expect(preview.totalRequiredSats, 22);
+      expect(preview.bolt11, _bolt11ForSats(21));
+
+      await expectLater(
+        repo.previewWithdrawInvoice(bolt11: 'not-an-invoice'),
+        throwsA(isA<CashuException>()),
+      );
+
+      mint.meltQuoteAmountOverride = 99;
+      await expectLater(
+        repo.previewWithdrawInvoice(bolt11: _bolt11ForSats(21)),
+        throwsA(isA<CashuException>()),
+      );
+    });
+
+    test('inspectTokenForRedeem previews amount and mint offline and flags '
+        'unconfigured mints', () async {
+      await fund(16);
+      final token = await repo.exportCashuToken(amountSats: 8, memo: 'coffee');
+      final swapsBefore = mint.swapCalls;
+
+      final knownPreview = repo.inspectTokenForRedeem(token);
+      expect(knownPreview.mintUrl, mintUrl);
+      expect(knownPreview.mintHost, 'mint-1.example.com');
+      expect(knownPreview.amountSats, 8);
+      expect(knownPreview.isConfiguredMint, isTrue);
+      expect(mint.swapCalls, swapsBefore);
+
+      final decoded = decodeCashuToken(token);
+      final foreignToken = encodeCashuTokenV4(
+        CashuToken(
+          mint: 'https://unfamiliar.mint.example/cashu',
+          unit: decoded.unit,
+          memo: decoded.memo,
+          proofs: decoded.proofs,
+        ),
+      );
+      final foreignPreview = repo.inspectTokenForRedeem(foreignToken);
+      expect(foreignPreview.mintUrl, 'https://unfamiliar.mint.example/cashu');
+      expect(foreignPreview.mintHost, 'unfamiliar.mint.example');
+      expect(foreignPreview.amountSats, 8);
+      expect(foreignPreview.isConfiguredMint, isFalse);
+      expect(mint.swapCalls, swapsBefore);
+    });
+
+    test('canSendZaps false blocks sendZap while keeping withdraw and export '
+        'working', () async {
+      await fund(32);
+      final restricted = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: LocalNostrSigner(accountPriv),
+        nostrClient: nostr,
+        localStore: store,
+        canSendZaps: () => false,
+        clock: () => now,
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+      );
+      addTearDown(restricted.dispose);
+
+      final blocked = await restricted.sendZap(
+        target: const ZapTarget(
+          recipientPubkey: recipientPub,
+          recipientLud16: 'bob@example.com',
+        ),
+        amountSats: 8,
+      );
+      expect(blocked.outcome, PaymentOutcome.failed);
+      expect(blocked.failure, WalletPaymentFailure.sendingDisabled);
+
+      // Withdraw and export remain available for fund recovery.
+      final exported = await restricted.exportCashuToken(amountSats: 4);
+      expect(exported.startsWith('cashuB'), isTrue);
+      final melted = await restricted.meltToInvoice(bolt11: _bolt11ForSats(10));
+      expect(melted.outcome, PaymentOutcome.paid);
+    });
+
+    test('retractReceiveEndpoints deletes Lightning address and kind 10019 '
+        'while preserving local proofs', () async {
+      await fund(16);
+      final signer = LocalNostrSigner(accountPriv);
+      final nutzapInfo = (await signer.signEvent(
+        Event(
+          accountPub,
+          WalletKind.nutzapInfo,
+          buildNutzapInfoTags(
+            walletPubkeyXOnly: xOnlyPubkeyFromPrivateKey(accountPriv),
+            mintUrls: const [mintUrl],
+            relayUrls: const ['wss://relay.divine.video'],
+          ),
+          '',
+        ),
+      ))!;
+      final saved = (await store.read(accountPub))!;
+      await store.write(
+        saved.copyWith(
+          lightningAddress: 'alice@divine.video',
+          localNutzapInfoEventJson: jsonEncode(nutzapInfo.toJson()),
+        ),
+      );
+
+      var deleteWalletCalls = 0;
+      final lnAddrClient = LightningAddressClient(
+        baseUrl: 'https://names.divine.video',
+        signer: signer,
+        expectedAccountPubkey: accountPub,
+        httpClient: MockClient((request) async {
+          if (request.method == 'DELETE' &&
+              request.url.path == '/api/lightning/wallet') {
+            deleteWalletCalls++;
+            return http.Response(jsonEncode({'ok': true}), 200);
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+      final published = <Event>[];
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.nutzapInfo,
+          pubkey: accountPub,
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => CurrentVersionFound(nutzapInfo));
+      when(
+        () => nostr.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
+        ),
+      ).thenAnswer((call) async {
+        final ev = call.positionalArguments.first as Event;
+        published.add(ev);
+        return okPublish(ev);
+      });
+
+      final retractingRepo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: signer,
+        nostrClient: nostr,
+        localStore: store,
+        lightningAddressClient: lnAddrClient,
+        clock: () => now,
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+      );
+      addTearDown(retractingRepo.dispose);
+
+      await retractingRepo.retractReceiveEndpoints();
+
+      expect(deleteWalletCalls, 1);
+      final deletion = published.singleWhere(
+        (ev) => ev.kind == WalletKind.deletion,
+      );
+      expect(deletion.tags, contains(equals(['e', nutzapInfo.id])));
+      expect(
+        deletion.tags,
+        contains(equals(['k', WalletKind.nutzapInfo.toString()])),
+      );
+      final after = (await store.read(accountPub))!;
+      expect(after.lightningAddress, isNull);
+      expect(after.localNutzapInfoEventJson, isNull);
+      // Local proofs remain intact for withdrawal.
+      expect(retractingRepo.currentSnapshot.totalSats, 16);
+    });
+
+    test('nutzapsEnabled false skips auto-collection, blocked senders are '
+        'skipped during auto-collection but can be claimed manually, and '
+        'unowned/invalid 9321 events are marked unredeemable so pagination '
+        'advances', () async {
+      final signer = LocalNostrSigner(accountPriv);
+      final blockedSenderSigner = LocalNostrSigner(recipientPriv);
+      const otherSenderPriv =
+          '3333333333333333333333333333333333333333333333333333333333333333';
+      final otherSenderSigner = LocalNostrSigner(otherSenderPriv);
+      final otherSenderPub = (await otherSenderSigner.getPublicKey())!;
+      final walletXOnly = xOnlyPubkeyFromPrivateKey(accountPriv);
+
+      Future<Event> makeLockedNutzap({
+        required NostrSigner fromSigner,
+        required String fromPubkey,
+        required String targetCompressedPubkey,
+        required int amount,
+        required int createdAt,
+        String content = 'zap',
+      }) async {
+        final out = blindMessage(
+          secret: createP2pkSecret(targetCompressedPubkey),
+          amount: amount,
+          keysetId: mint.keysetId,
+        );
+        final proof = unblindSignature(
+          signature: mint._signOutput(out.message),
+          output: out,
+          mintPublicKeyHex: mint._pubKeys[amount]!,
+        );
+        return (await fromSigner.signEvent(
+          Event(
+            fromPubkey,
+            WalletKind.nutzap,
+            buildNutzapTags(
+              lockedProofs: [proof],
+              recipientMintRawUrl: mintUrl,
+              recipientPubkey: accountPub,
+              relayHint: 'wss://relay.divine.video',
+            ),
+            content,
+            createdAt: createdAt,
+          ),
+        ))!;
+      }
+
+      final blockedSenderNutzap = await makeLockedNutzap(
+        fromSigner: blockedSenderSigner,
+        fromPubkey: recipientPub,
+        targetCompressedPubkey: '02$walletXOnly',
+        amount: 8,
+        createdAt: 1765500200,
+        content: 'from blocked sender',
+      );
+      final unownedNutzap = await makeLockedNutzap(
+        fromSigner: otherSenderSigner,
+        fromPubkey: otherSenderPub,
+        targetCompressedPubkey: '02$recipientPub',
+        amount: 4,
+        createdAt: 1765500150,
+        content: 'wrong lock key',
+      );
+      // Fill the rest of page 1 (50 events total) with malformed/invalid 9321
+      // events to simulate a spam burst pushing an older valid Nutzap to page 2.
+      final fillerInvalidEvents = <Event>[
+        for (var i = 0; i < 48; i++)
+          Event(
+            otherSenderPub,
+            WalletKind.nutzap,
+            <List<String>>[
+              ['p', accountPub],
+            ],
+            'invalid-$i',
+            createdAt: 1765500199 - i,
+          ),
+      ];
+      final validOlderNutzap = await makeLockedNutzap(
+        fromSigner: otherSenderSigner,
+        fromPubkey: otherSenderPub,
+        targetCompressedPubkey: '02$walletXOnly',
+        amount: 16,
+        createdAt: 1765500100,
+        content: 'older valid zap',
+      );
+
+      // Simulate paged relay responses: page 1 returns 50 events
+      // (blockedSenderNutzap + 48 invalid + unownedNutzap),
+      // page 2 (until < 1765500150) returns validOlderNutzap.
+      when(
+        () => nostr.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
+      when(
+        () => nostr.readEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer((call) async {
+        final filters = call.positionalArguments.first as List<Filter>;
+        final nutzapFilter = filters.where(
+          (f) => f.kinds?.contains(WalletKind.nutzap) ?? false,
+        );
+        if (nutzapFilter.isEmpty) {
+          return const QueryResult(events: [], endedBy: QueryEnd.complete);
+        }
+        final until = nutzapFilter.first.until;
+        if (until == null) {
+          return QueryResult(
+            events: [
+              blockedSenderNutzap,
+              ...fillerInvalidEvents,
+              unownedNutzap,
+            ],
+            endedBy: QueryEnd.complete,
+          );
+        }
+        if (until < unownedNutzap.createdAt) {
+          return QueryResult(
+            events: [validOlderNutzap],
+            endedBy: QueryEnd.complete,
+          );
+        }
+        return const QueryResult(events: [], endedBy: QueryEnd.complete);
+      });
+
+      // 1. Default nutzapsEnabled: false must not auto-collect anything.
+      await repo.refresh();
+      expect(repo.currentSnapshot.totalSats, 0);
+      expect(mint.swapCalls, 0);
+
+      // 2. With nutzapsEnabled: true and recipientPub blocked:
+      //    blockedSenderNutzap is skipped (not swapped, not marked
+      //    unredeemable), unownedNutzap is marked unredeemable, and pagination
+      //    advances to page 2 and claims validOlderNutzap (16 sats)!
+      final blockedSenders = <String>{recipientPub};
+      final nutzapRepo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: signer,
+        nostrClient: nostr,
+        localStore: store,
+        config: const CashuWalletConfig(
+          defaultMintUrl: mintUrl,
+          nutzapsEnabled: true,
+        ),
+        isSenderBlocked: (pubkey) => blockedSenders.contains(pubkey),
+        clock: () => now,
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+      );
+      addTearDown(nutzapRepo.dispose);
+
+      await nutzapRepo.refresh();
+      expect(nutzapRepo.currentSnapshot.totalSats, 16);
+      final afterBlocked = (await store.read(accountPub))!;
+      expect(afterBlocked.unredeemableNutzapIds, contains(unownedNutzap.id));
+      expect(
+        afterBlocked.unredeemableNutzapIds,
+        isNot(contains(blockedSenderNutzap.id)),
+      );
+
+      // 3. Explicit manual claim works even for a blocked sender.
+      final manuallyClaimed = await nutzapRepo.claimNutzapEvent(
+        blockedSenderNutzap,
+      );
+      expect(manuallyClaimed, 8);
+      expect(nutzapRepo.currentSnapshot.totalSats, 24);
     });
   });
 }

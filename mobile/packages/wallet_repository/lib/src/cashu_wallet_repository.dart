@@ -84,6 +84,8 @@ class CashuWalletRepository implements WalletRepository {
     http.Client? httpClient,
     DateTime Function()? clock,
     bool Function()? isSessionActive,
+    bool Function()? canSendZaps,
+    bool Function(String senderPubkey)? isSenderBlocked,
     Future<void>? previousSessionClosed,
   }) : _accountPubkey = accountPubkey.toLowerCase(),
        _signer = signer,
@@ -122,6 +124,8 @@ class CashuWalletRepository implements WalletRepository {
            config.lightningAddressApiBaseUrl!.isNotEmpty,
        _clock = clock ?? DateTime.now,
        _isSessionActive = isSessionActive,
+       _canSendZaps = canSendZaps,
+       _isSenderBlocked = isSenderBlocked,
        _queue = previousSessionClosed ?? Future<void>.value();
 
   final String _accountPubkey;
@@ -136,6 +140,10 @@ class CashuWalletRepository implements WalletRepository {
   final bool _ownsLightningAddressClient;
   final DateTime Function() _clock;
   final bool Function()? _isSessionActive;
+  final bool Function()? _canSendZaps;
+  final bool Function(String senderPubkey)? _isSenderBlocked;
+
+  static const int _maxTrackedUnredeemableNutzapIds = 2000;
 
   final Map<String, CashuMintClient> _mintClients = <String, CashuMintClient>{};
   final Map<String, Map<String, CashuKeysetKeys>> _keysetKeysCache =
@@ -756,10 +764,14 @@ class CashuWalletRepository implements WalletRepository {
       state = await _syncProofBackup(state, bucket);
     }
     if (state.walletPrivkeyHex != null) {
-      // Collect incoming NIP-61 kind 9321 nutzaps.
-      state = await _collectIncomingNutzaps(state);
-      // Register and collect D14 Lightning-address quotes if configured.
-      if (_lightningAddressClient != null) {
+      // Collect incoming NIP-61 kind 9321 nutzaps only when enabled and not
+      // in withdraw-only posture.
+      if (_config.nutzapsEnabled && (_canSendZaps?.call() ?? true)) {
+        state = await _collectIncomingNutzaps(state);
+      }
+      // Register and collect D14 Lightning-address quotes if configured and
+      // receiving is still permitted for this account posture.
+      if (_lightningAddressClient != null && (_canSendZaps?.call() ?? true)) {
         state = await _syncLightningAddress(state);
       }
     }
@@ -966,12 +978,14 @@ class CashuWalletRepository implements WalletRepository {
         removedSecrets: const <String>[],
         completedOperationId: op.id,
         clearQuoteId: quoteId,
-      );
-      await _publishHistoryEntry(
-        direction: WalletHistoryDirection.incoming,
-        amount: amountSats,
-        unit: 'sat',
-        mintUrl: mintUrl,
+        pendingHistory: PendingHistoryEntry(
+          id: randomHex(12),
+          bucketKey: WalletLocalState.bucketKey(mintUrl, 'sat'),
+          direction: WalletHistoryDirection.incoming,
+          amount: amountSats,
+          unit: 'sat',
+          mintUrl: mintUrl,
+        ),
       );
       return amountSats;
     } on CashuMintHttpException {
@@ -1062,16 +1076,39 @@ class CashuWalletRepository implements WalletRepository {
       addedProofs: proofs,
       removedSecrets: const <String>[],
       completedOperationId: op.id,
-    );
-    await _publishHistoryEntry(
-      direction: WalletHistoryDirection.incoming,
-      amount: netAmount,
-      unit: 'sat',
-      mintUrl: mintUrl,
-      memo: token.memo,
+      pendingHistory: PendingHistoryEntry(
+        id: randomHex(12),
+        bucketKey: WalletLocalState.bucketKey(mintUrl, 'sat'),
+        direction: WalletHistoryDirection.incoming,
+        amount: netAmount,
+        unit: 'sat',
+        mintUrl: mintUrl,
+        memo: token.memo,
+      ),
     );
     return netAmount;
   });
+
+  @override
+  TokenRedeemPreview inspectTokenForRedeem(String encodedToken) {
+    final trimmed = encodedToken.trim();
+    if (trimmed.isEmpty) {
+      throw const CashuTokenCodecException('Cashu token must not be empty');
+    }
+    final inspected = inspectCashuToken(trimmed);
+    final normalizedMint = normalizeMintUrl(
+      inspected.mint,
+      allowInsecureLocalhost: _config.allowInsecureLocalhost,
+    );
+    final configuredMints = _state?.mints ?? _currentSnapshot.mints;
+    return TokenRedeemPreview(
+      encodedToken: trimmed,
+      mintUrl: normalizedMint,
+      amountSats: inspected.totalAmount,
+      unit: inspected.unit.toLowerCase(),
+      isConfiguredMint: configuredMints.contains(normalizedMint),
+    );
+  }
 
   @override
   Future<String> exportCashuToken({
@@ -1171,13 +1208,15 @@ class CashuWalletRepository implements WalletRepository {
       addedProofs: changeProofs,
       removedSecrets: inputSecrets,
       completedOperationId: op.id,
-    );
-    await _publishHistoryEntry(
-      direction: WalletHistoryDirection.outgoing,
-      amount: amountSats,
-      unit: 'sat',
-      mintUrl: targetMint,
-      memo: memo,
+      pendingHistory: PendingHistoryEntry(
+        id: randomHex(12),
+        bucketKey: WalletLocalState.bucketKey(targetMint, 'sat'),
+        direction: WalletHistoryDirection.outgoing,
+        amount: amountSats,
+        unit: 'sat',
+        mintUrl: targetMint,
+        memo: memo,
+      ),
     );
     return exported;
   });
@@ -1211,6 +1250,40 @@ class CashuWalletRepository implements WalletRepository {
   });
 
   @override
+  Future<MeltQuotePreview> previewWithdrawInvoice({
+    required String bolt11,
+    String? mintUrl,
+  }) => _enqueue(() async {
+    final trimmed = bolt11.trim();
+    final decoded = decodeBolt11Invoice(trimmed);
+    final expectedSats = decoded.amountSats;
+    if (expectedSats == null || expectedSats <= 0) {
+      throw const CashuException(
+        'Invoice must specify a positive whole-satoshi amount',
+      );
+    }
+    final state = await _loadState();
+    final targetMint = _resolveSpendMintUrl(state, mintUrl);
+    final quote = await _mintClientFor(targetMint).requestMeltQuote(
+      request: trimmed,
+    );
+    if (quote.amount != expectedSats) {
+      throw CashuException(
+        'Melt quote amount (${quote.amount}) did not match invoice '
+        '($expectedSats)',
+      );
+    }
+    return MeltQuotePreview(
+      mintUrl: targetMint,
+      quoteId: quote.quote,
+      bolt11: trimmed,
+      amountSats: quote.amount,
+      feeReserveSats: quote.feeReserve,
+      unit: quote.unit ?? 'sat',
+    );
+  });
+
+  @override
   Future<ZapPaymentResult> meltToInvoice({
     required String bolt11,
     String? mintUrl,
@@ -1223,6 +1296,7 @@ class CashuWalletRepository implements WalletRepository {
         outcome: PaymentOutcome.failed,
         amountSats: 0,
         rail: ZapRail.lightningMelt,
+        failure: WalletPaymentFailure.invalidInput,
         errorMessage: error.message,
       );
     }
@@ -1232,6 +1306,7 @@ class CashuWalletRepository implements WalletRepository {
         outcome: PaymentOutcome.failed,
         amountSats: 0,
         rail: ZapRail.lightningMelt,
+        failure: WalletPaymentFailure.invalidInput,
         errorMessage: 'Invoice must specify a positive whole-satoshi amount',
       );
     }
@@ -1307,10 +1382,18 @@ class CashuWalletRepository implements WalletRepository {
     required int amountSats,
     String comment = '',
   }) async {
+    if (_canSendZaps != null && !_canSendZaps()) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.failed,
+        amountSats: amountSats,
+        failure: WalletPaymentFailure.sendingDisabled,
+      );
+    }
     if (amountSats <= 0) {
       return const ZapPaymentResult(
         outcome: PaymentOutcome.failed,
         amountSats: 0,
+        failure: WalletPaymentFailure.invalidInput,
         errorMessage: 'Zap amount must be positive',
       );
     }
@@ -1635,6 +1718,15 @@ class CashuWalletRepository implements WalletRepository {
       unit: 'sat',
       addedProofs: changeProofs,
       removedSecrets: inputSecrets,
+      pendingHistory: PendingHistoryEntry(
+        id: randomHex(12),
+        bucketKey: WalletLocalState.bucketKey(mintUrl, 'sat'),
+        direction: WalletHistoryDirection.outgoing,
+        amount: amountSats,
+        unit: 'sat',
+        mintUrl: mintUrl,
+        memo: comment,
+      ),
     );
     return _signAndPublishNutzapOp(current, op, feeSats: selection.fee);
   }
@@ -1710,13 +1802,6 @@ class CashuWalletRepository implements WalletRepository {
 
     current = _rememberPaidZap(_removePendingOp(current, op.id), op);
     await _saveState(current);
-    await _publishHistoryEntry(
-      direction: WalletHistoryDirection.outgoing,
-      amount: op.amountSats,
-      unit: op.unit,
-      mintUrl: op.mintUrl,
-      memo: op.comment,
-    );
     return ZapPaymentResult(
       outcome: PaymentOutcome.paid,
       amountSats: op.amountSats,
@@ -2069,13 +2154,15 @@ class CashuWalletRepository implements WalletRepository {
         addedProofs: change,
         removedSecrets: op.inputSecrets,
         completedOperationId: op.id,
-      );
-      await _publishHistoryEntry(
-        direction: WalletHistoryDirection.outgoing,
-        amount: op.amountSats,
-        unit: op.unit,
-        mintUrl: op.mintUrl,
-        memo: op.comment,
+        pendingHistory: PendingHistoryEntry(
+          id: randomHex(12),
+          bucketKey: WalletLocalState.bucketKey(op.mintUrl, op.unit),
+          direction: WalletHistoryDirection.outgoing,
+          amount: op.amountSats,
+          unit: op.unit,
+          mintUrl: op.mintUrl,
+          memo: op.comment,
+        ),
       );
       return ZapPaymentResult(
         outcome: PaymentOutcome.paid,
@@ -2490,9 +2577,97 @@ class CashuWalletRepository implements WalletRepository {
     return next;
   }
 
+  @override
+  Future<void> retractReceiveEndpoints() => _enqueue(() async {
+    var state = await _loadState();
+    final api = _lightningAddressClient;
+    if (api != null) {
+      try {
+        await api.deleteWallet();
+      } on Object {
+        // Best-effort server retraction; still clear local registration and
+        // attempt NIP-61 retraction below.
+      }
+    }
+
+    // Retract any published NIP-61 kind 10019 receive info via NIP-09 e-tag
+    // deletion (Funnelcake honors e-tag deletion on replaceable kinds).
+    final existingIds = <String>{};
+    try {
+      final current = await _nostrClient.readCurrentVersion(
+        kind: WalletKind.nutzapInfo,
+        pubkey: _accountPubkey,
+      );
+      if (current is CurrentVersionFound) {
+        existingIds.add(current.event.id);
+      }
+    } on Object {
+      // Fall back to any cached local 10019 event ID if relays are unreachable.
+    }
+    if (state.localNutzapInfoEventJson != null) {
+      try {
+        final localEvent = Event.fromJson(
+          jsonDecode(state.localNutzapInfoEventJson!) as Map<String, dynamic>,
+        );
+        if (localEvent.id.isNotEmpty) {
+          existingIds.add(localEvent.id);
+        }
+      } on Object {
+        // Ignore malformed local cache.
+      }
+    }
+    if (existingIds.isNotEmpty) {
+      try {
+        final deleteTags = <List<String>>[
+          for (final id in existingIds) <String>['e', id],
+          const <String>['k', '10019'],
+        ];
+        final signedDelete = await _signWalletEvent(
+          Event(
+            _accountPubkey,
+            WalletKind.deletion,
+            deleteTags,
+            'retract nutzap receive info',
+          ),
+        );
+        if (signedDelete != null) {
+          await _publishWalletEvent(signedDelete);
+        }
+      } on Object {
+        // Best-effort relay retraction.
+      }
+    }
+
+    state = state.copyWith(
+      clearLocalNutzapInfo: true,
+      clearLightningAddress: true,
+    );
+    await _saveState(state);
+  });
+
+  @override
+  Future<int> claimNutzapEvent(Event nutzapEvent) => _enqueue(() async {
+    final state = await _loadState();
+    final claimKeys = state.allClaimPrivkeys;
+    if (claimKeys.isEmpty) return 0;
+    if (state.processedNutzapIds.contains(nutzapEvent.id)) return 0;
+    final outcome = await _claimSingleNutzap(
+      state: state,
+      event: nutzapEvent,
+      claimKeys: claimKeys,
+      configuredMints: state.mints.toSet(),
+      unreachableCounts: <String, int>{},
+      allowUnconfiguredMint: true,
+      skipBlockedSender: false,
+    );
+    return outcome.claimedAmount;
+  });
+
   /// Queries incoming NIP-61 kind `9321` nutzaps by `#p` only, filters by
-  /// normalized mint client-side, verifies P2PK + DLEQ, swaps into fresh
-  /// proofs with WAL recovery, and publishes `7376` redemption history.
+  /// normalized mint client-side, skips blocked senders, records structurally
+  /// unclaimable events so they never crowd out older valid nutzaps, verifies
+  /// P2PK + DLEQ, swaps into fresh proofs with WAL recovery, and queues `7376`
+  /// redemption history with settled token references.
   Future<WalletLocalState> _collectIncomingNutzaps(
     WalletLocalState state,
   ) async {
@@ -2504,7 +2679,7 @@ class CashuWalletRepository implements WalletRepository {
     final unreachableCounts = <String, int>{};
 
     int? until;
-    for (var page = 0; page < 5; page++) {
+    for (var page = 0; page < 10; page++) {
       final result = await _nostrClient.readEvents(
         <Filter>[
           Filter(
@@ -2519,173 +2694,235 @@ class CashuWalletRepository implements WalletRepository {
       if (result.events.isEmpty) break;
 
       var minCreatedAt = result.events.first.createdAt;
-      var sawNewEvent = false;
+      var sawUnseenActionable = false;
       for (final ev in result.events) {
         if (ev.createdAt < minCreatedAt) minCreatedAt = ev.createdAt;
         if (current.processedNutzapIds.contains(ev.id) ||
             current.unredeemableNutzapIds.contains(ev.id)) {
           continue;
         }
-        sawNewEvent = true;
-
-        final parsed = parseNutzapEvent(
-          ev,
-          allowInsecureLocalhost: _config.allowInsecureLocalhost,
+        final outcome = await _claimSingleNutzap(
+          state: current,
+          event: ev,
+          claimKeys: claimKeys,
+          configuredMints: configuredMints,
+          unreachableCounts: unreachableCounts,
+          allowUnconfiguredMint: false,
+          skipBlockedSender: true,
         );
-        if (parsed == null ||
-            parsed.unit != 'sat' ||
-            parsed.recipientPubkey != _accountPubkey) {
-          continue;
-        }
-        if (current.pendingOperations.any((op) => op.nutzapEventId == ev.id)) {
-          continue;
-        }
-        if (!configuredMints.contains(parsed.normalizedMintUrl)) continue;
-        if ((unreachableCounts[parsed.normalizedMintUrl] ?? 0) >=
-            _config.maxUnreachableFailuresPerMint) {
-          continue;
-        }
-
-        // Enforce NUT-09 restore support before claiming.
-        if (!await _mintSupportsNut09(parsed.normalizedMintUrl)) continue;
-
-        final Map<String, CashuKeysetKeys> keysets;
-        try {
-          keysets = await _ensureKeysetsLoaded(
-            parsed.normalizedMintUrl,
-            parsed.proofs.map((proof) => proof.id).toSet().toList(),
-          );
-        } on CashuException {
-          continue;
-        }
-        final signedInputs = <CashuProof>[];
-        var allOwnedAndValid = true;
-        final seenSecrets = <String>{};
-        for (final proof in parsed.proofs) {
-          final key = keysets[proof.id.toLowerCase()]?.keys[proof.amount];
-          if (key == null ||
-              !seenSecrets.add(proof.secret) ||
-              !verifyDleqOnProof(proof: proof, mintPublicKeyHex: key)) {
-            allOwnedAndValid = false;
-            break;
-          }
-          final matchingPriv = _findMatchingClaimPrivkey(proof, claimKeys);
-          if (matchingPriv == null) {
-            allOwnedAndValid = false;
-            break;
-          }
-          try {
-            signedInputs.add(signP2pkProof(proof, matchingPriv));
-          } on CashuP2pkException {
-            allOwnedAndValid = false;
-            break;
-          }
-        }
-        if (!allOwnedAndValid || signedInputs.isEmpty) continue;
-
-        final feeMap = await _ensureKeysetFees(parsed.normalizedMintUrl);
-        final fee = computeInputFee(signedInputs, feeMap);
-        final netAmount = parsed.totalAmount - fee;
-        if (netAmount <= 0) continue;
-
-        final keyset = await _getActiveSatKeyset(parsed.normalizedMintUrl);
-        final blinded = createBlindedOutputs(
-          amounts: splitAmountIntoPowersOfTwo(netAmount),
-          keysetId: keyset.id,
-        );
-        final op = PendingMintOperation(
-          id: randomHex(16),
-          kind: PendingOperationKind.nutzapCollect,
-          mintUrl: parsed.normalizedMintUrl,
-          unit: 'sat',
-          outputs: blinded.pending,
-          inputSecrets: signedInputs.map((proof) => proof.secret).toList(),
-          createdAtMs: _clock().millisecondsSinceEpoch,
-          nutzapEventId: parsed.event.id,
-          amountSats: netAmount,
-        );
-        current = current.copyWith(
-          pendingOperations: <PendingMintOperation>[
-            ...current.pendingOperations,
-            op,
-          ],
-        );
-        await _saveState(current);
-
-        try {
-          _requireActiveSession();
-          final sigs = await _mintClientFor(parsed.normalizedMintUrl).swap(
-            inputs: signedInputs,
-            outputs: blinded.messages,
-          );
-          final keysetsById = await _ensureKeysetsLoaded(
-            parsed.normalizedMintUrl,
-            <String>[keyset.id],
-          );
-          final freshProofs = unblindPendingOutputs(
-            pendingOutputs: blinded.pending,
-            signatures: sigs,
-            keysetsById: keysetsById,
-          );
-          final processed = <String>{
-            ...current.processedNutzapIds,
-            parsed.event.id,
-          };
-          current = await _commitProofMutation(
-            state: current.copyWith(processedNutzapIds: processed),
-            mintUrl: parsed.normalizedMintUrl,
-            unit: 'sat',
-            addedProofs: freshProofs,
-            removedSecrets: const <String>[],
-            completedOperationId: op.id,
-          );
-          final senderReadRelays = await _readNip65ReadRelaysFor(
-            parsed.event.pubkey,
-          );
-          await _publishHistoryEntry(
-            direction: WalletHistoryDirection.incoming,
-            amount: netAmount,
-            unit: 'sat',
-            mintUrl: parsed.normalizedMintUrl,
-            memo: parsed.event.content,
-            unencryptedTags: buildRedeemedHistoryTags(
-              nutzapEventId: parsed.event.id,
-              relayUrl: _config.primaryRelayUrl,
-              senderPubkey: parsed.event.pubkey,
-            ),
-            extraRelays: senderReadRelays,
-          );
-        } on CashuMintHttpException catch (error) {
-          if (error.isUnreachable) {
-            unreachableCounts[parsed.normalizedMintUrl] =
-                (unreachableCounts[parsed.normalizedMintUrl] ?? 0) + 1;
-          } else if (error.isMintRefusal && !error.isPendingMintError) {
-            final restored = await _attemptRestoreOperation(current, op);
-            current = restored.state;
-            if (restored.recoveredAmount == 0 &&
-                error.mintErrorCode == CashuMintErrorCode.proofsAlreadySpent) {
-              // The mint refused this new swap because another transaction
-              // has already spent these incoming proofs.
-              current = _removePendingOp(current, op.id).copyWith(
-                unredeemableNutzapIds: <String>{
-                  ...current.unredeemableNutzapIds,
-                  parsed.event.id,
-                },
-              );
-              await _saveState(current);
-            }
-          }
+        current = outcome.state;
+        if (outcome.wasActionable) {
+          sawUnseenActionable = true;
         }
       }
 
       if (result.events.length < 50) break;
-      // Inclusive `until` paging: step to `minCreatedAt - 1` if a whole page
-      // had nothing new to avoid an infinite loop on same-second bursts.
-      until = sawNewEvent ? minCreatedAt : minCreatedAt - 1;
+      // Step strictly older when a page contained no newly actionable events so
+      // bursts of already-seen, blocked, or invalid nutzaps never stall paging.
+      until = sawUnseenActionable ? minCreatedAt : minCreatedAt - 1;
       if (until <= 0) break;
     }
 
     return current;
+  }
+
+  WalletLocalState _markUnredeemableNutzap(
+    WalletLocalState state,
+    String eventId,
+  ) {
+    if (state.unredeemableNutzapIds.contains(eventId)) return state;
+    final next = <String>[...state.unredeemableNutzapIds, eventId];
+    final bounded = next.length > _maxTrackedUnredeemableNutzapIds
+        ? next.sublist(next.length - _maxTrackedUnredeemableNutzapIds)
+        : next;
+    return state.copyWith(unredeemableNutzapIds: bounded.toSet());
+  }
+
+  Future<({WalletLocalState state, int claimedAmount, bool wasActionable})>
+  _claimSingleNutzap({
+    required WalletLocalState state,
+    required Event event,
+    required List<String> claimKeys,
+    required Set<String> configuredMints,
+    required Map<String, int> unreachableCounts,
+    required bool allowUnconfiguredMint,
+    required bool skipBlockedSender,
+  }) async {
+    var current = state;
+    final parsed = parseNutzapEvent(
+      event,
+      allowInsecureLocalhost: _config.allowInsecureLocalhost,
+    );
+    if (parsed == null ||
+        parsed.unit != 'sat' ||
+        parsed.recipientPubkey != _accountPubkey) {
+      current = _markUnredeemableNutzap(current, event.id);
+      await _saveState(current);
+      return (state: current, claimedAmount: 0, wasActionable: false);
+    }
+    if (skipBlockedSender &&
+        (_isSenderBlocked?.call(parsed.event.pubkey.toLowerCase()) ?? false)) {
+      // Never auto-claim from a blocked sender so no public 7376 names them.
+      // Leave unmarked so the user can still claim manually later if desired.
+      return (state: current, claimedAmount: 0, wasActionable: false);
+    }
+    if (current.pendingOperations.any((op) => op.nutzapEventId == event.id)) {
+      return (state: current, claimedAmount: 0, wasActionable: false);
+    }
+    if (!allowUnconfiguredMint &&
+        !configuredMints.contains(parsed.normalizedMintUrl)) {
+      return (state: current, claimedAmount: 0, wasActionable: false);
+    }
+    if ((unreachableCounts[parsed.normalizedMintUrl] ?? 0) >=
+        _config.maxUnreachableFailuresPerMint) {
+      return (state: current, claimedAmount: 0, wasActionable: false);
+    }
+
+    // Enforce NUT-09 restore support before claiming.
+    if (!await _mintSupportsNut09(parsed.normalizedMintUrl)) {
+      return (state: current, claimedAmount: 0, wasActionable: false);
+    }
+
+    final Map<String, CashuKeysetKeys> keysets;
+    try {
+      keysets = await _ensureKeysetsLoaded(
+        parsed.normalizedMintUrl,
+        parsed.proofs.map((proof) => proof.id).toSet().toList(),
+      );
+    } on CashuException {
+      return (state: current, claimedAmount: 0, wasActionable: false);
+    }
+    final signedInputs = <CashuProof>[];
+    var allOwnedAndValid = true;
+    final seenSecrets = <String>{};
+    for (final proof in parsed.proofs) {
+      final key = keysets[proof.id.toLowerCase()]?.keys[proof.amount];
+      if (key == null ||
+          !seenSecrets.add(proof.secret) ||
+          !verifyDleqOnProof(proof: proof, mintPublicKeyHex: key)) {
+        allOwnedAndValid = false;
+        break;
+      }
+      final matchingPriv = _findMatchingClaimPrivkey(proof, claimKeys);
+      if (matchingPriv == null) {
+        allOwnedAndValid = false;
+        break;
+      }
+      try {
+        signedInputs.add(signP2pkProof(proof, matchingPriv));
+      } on CashuP2pkException {
+        allOwnedAndValid = false;
+        break;
+      }
+    }
+    if (!allOwnedAndValid || signedInputs.isEmpty) {
+      current = _markUnredeemableNutzap(current, event.id);
+      await _saveState(current);
+      return (state: current, claimedAmount: 0, wasActionable: false);
+    }
+
+    final feeMap = await _ensureKeysetFees(parsed.normalizedMintUrl);
+    final fee = computeInputFee(signedInputs, feeMap);
+    final netAmount = parsed.totalAmount - fee;
+    if (netAmount <= 0) {
+      current = _markUnredeemableNutzap(current, event.id);
+      await _saveState(current);
+      return (state: current, claimedAmount: 0, wasActionable: false);
+    }
+
+    final keyset = await _getActiveSatKeyset(parsed.normalizedMintUrl);
+    final blinded = createBlindedOutputs(
+      amounts: splitAmountIntoPowersOfTwo(netAmount),
+      keysetId: keyset.id,
+    );
+    final op = PendingMintOperation(
+      id: randomHex(16),
+      kind: PendingOperationKind.nutzapCollect,
+      mintUrl: parsed.normalizedMintUrl,
+      unit: 'sat',
+      outputs: blinded.pending,
+      inputSecrets: signedInputs.map((proof) => proof.secret).toList(),
+      createdAtMs: _clock().millisecondsSinceEpoch,
+      nutzapEventId: parsed.event.id,
+      amountSats: netAmount,
+    );
+    current = current.copyWith(
+      pendingOperations: <PendingMintOperation>[
+        ...current.pendingOperations,
+        op,
+      ],
+    );
+    await _saveState(current);
+
+    try {
+      _requireActiveSession();
+      final sigs = await _mintClientFor(parsed.normalizedMintUrl).swap(
+        inputs: signedInputs,
+        outputs: blinded.messages,
+      );
+      final keysetsById = await _ensureKeysetsLoaded(
+        parsed.normalizedMintUrl,
+        <String>[keyset.id],
+      );
+      final freshProofs = unblindPendingOutputs(
+        pendingOutputs: blinded.pending,
+        signatures: sigs,
+        keysetsById: keysetsById,
+      );
+      final processed = <String>{
+        ...current.processedNutzapIds,
+        parsed.event.id,
+      };
+      final senderReadRelays = await _readNip65ReadRelaysFor(
+        parsed.event.pubkey,
+      );
+      current = await _commitProofMutation(
+        state: current.copyWith(processedNutzapIds: processed),
+        mintUrl: parsed.normalizedMintUrl,
+        unit: 'sat',
+        addedProofs: freshProofs,
+        removedSecrets: const <String>[],
+        completedOperationId: op.id,
+        pendingHistory: PendingHistoryEntry(
+          id: randomHex(12),
+          bucketKey: WalletLocalState.bucketKey(
+            parsed.normalizedMintUrl,
+            'sat',
+          ),
+          direction: WalletHistoryDirection.incoming,
+          amount: netAmount,
+          unit: 'sat',
+          mintUrl: parsed.normalizedMintUrl,
+          memo: parsed.event.content,
+          unencryptedTags: buildRedeemedHistoryTags(
+            nutzapEventId: parsed.event.id,
+            relayUrl: _config.primaryRelayUrl,
+            senderPubkey: parsed.event.pubkey,
+          ),
+          extraRelays: senderReadRelays,
+        ),
+      );
+      return (state: current, claimedAmount: netAmount, wasActionable: true);
+    } on CashuMintHttpException catch (error) {
+      if (error.isUnreachable) {
+        unreachableCounts[parsed.normalizedMintUrl] =
+            (unreachableCounts[parsed.normalizedMintUrl] ?? 0) + 1;
+      } else if (error.isMintRefusal && !error.isPendingMintError) {
+        final restored = await _attemptRestoreOperation(current, op);
+        current = restored.state;
+        if (restored.recoveredAmount == 0 &&
+            error.mintErrorCode == CashuMintErrorCode.proofsAlreadySpent) {
+          // The mint refused this new swap because another transaction
+          // has already spent these incoming proofs.
+          current = _markUnredeemableNutzap(
+            _removePendingOp(current, op.id),
+            parsed.event.id,
+          );
+          await _saveState(current);
+        }
+      }
+      return (state: current, claimedAmount: 0, wasActionable: true);
+    }
   }
 
   /// Registers `(mintUrl, walletPubkeyXOnly)` and collects paid/expired D14
@@ -2944,6 +3181,7 @@ class CashuWalletRepository implements WalletRepository {
     required List<String> removedSecrets,
     String? completedOperationId,
     String? clearQuoteId,
+    PendingHistoryEntry? pendingHistory,
   }) async {
     final key = WalletLocalState.bucketKey(mintUrl, unit);
     final removedSet = removedSecrets.toSet();
@@ -2973,12 +3211,16 @@ class CashuWalletRepository implements WalletRepository {
           .where((q) => !(q.mintUrl == mintUrl && q.quoteId == clearQuoteId))
           .toList();
     }
+    final nextHistory = pendingHistory == null
+        ? state.pendingHistoryEntries
+        : <PendingHistoryEntry>[...state.pendingHistoryEntries, pendingHistory];
 
     final nextState = state.copyWith(
       proofsByBucket: nextBuckets,
       pendingOperations: nextOps,
       activeDepositQuotes: nextQuotes,
       pendingProofBackups: {...state.pendingProofBackups, key},
+      pendingHistoryEntries: nextHistory,
     );
     await _saveState(nextState);
     return _syncProofBackup(nextState, key);
@@ -3044,11 +3286,33 @@ class CashuWalletRepository implements WalletRepository {
         if (!outcome.acceptedByAny) return state;
       }
 
+      final toFlush = state.pendingHistoryEntries
+          .where((entry) => entry.bucketKey == key)
+          .toList();
+      final remainingHistory = state.pendingHistoryEntries
+          .where((entry) => entry.bucketKey != key)
+          .toList();
+
       final next = state.copyWith(
         liveTokenEventIds: {...state.liveTokenEventIds, key: newEventIds},
         pendingProofBackups: {...state.pendingProofBackups}..remove(key),
+        pendingHistoryEntries: remainingHistory,
       );
       await _saveState(next);
+
+      for (final entry in toFlush) {
+        await _publishHistoryEntry(
+          direction: entry.direction,
+          amount: entry.amount,
+          unit: entry.unit,
+          createdEventIds: newEventIds,
+          destroyedEventIds: priorEventIds,
+          mintUrl: entry.mintUrl,
+          memo: entry.memo,
+          unencryptedTags: entry.unencryptedTags,
+          extraRelays: entry.extraRelays,
+        );
+      }
       return next;
     } on Object {
       // The local copy is already durable. Retry the backup on refresh.
@@ -3060,6 +3324,8 @@ class CashuWalletRepository implements WalletRepository {
     required WalletHistoryDirection direction,
     required int amount,
     required String unit,
+    List<String> createdEventIds = const <String>[],
+    List<String> destroyedEventIds = const <String>[],
     String? mintUrl,
     String? memo,
     List<List<String>> unencryptedTags = const <List<String>>[],
@@ -3070,6 +3336,8 @@ class CashuWalletRepository implements WalletRepository {
         direction: direction,
         amount: amount,
         unit: unit,
+        createdEventIds: createdEventIds,
+        destroyedEventIds: destroyedEventIds,
         mintUrl: mintUrl,
         memo: memo,
       );

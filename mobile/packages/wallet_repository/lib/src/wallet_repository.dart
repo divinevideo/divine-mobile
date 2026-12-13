@@ -1,6 +1,7 @@
 // ABOUTME: Abstract WalletRepository and DisabledWalletRepository stub.
 // ABOUTME: Keeps iOS/macOS and disabled builds zero-cost via compile-time DI.
 
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:wallet_repository/src/models/wallet_models.dart';
 
 /// Pure-Dart repository contract for Cashu NIP-60/61/57 wallet operations.
@@ -50,6 +51,10 @@ abstract class WalletRepository {
   /// Returns the redeemed satoshi amount.
   Future<int> redeemCashuToken(String encodedToken);
 
+  /// Parses a pasted Cashu token locally without contacting its mint so the UI
+  /// can preview amount, mint host, and whether the mint is already trusted.
+  TokenRedeemPreview inspectTokenForRedeem(String encodedToken);
+
   /// Exports [amountSats] as a `cashuB` (CBOR v4) bearer token string.
   Future<String> exportCashuToken({
     required int amountSats,
@@ -64,11 +69,27 @@ abstract class WalletRepository {
   /// only after the mint confirms that every proof has been spent.
   Future<bool> checkExportedToken();
 
+  /// Requests a melt quote preview for [bolt11] without spending ecash so the
+  /// user can confirm exact amount and max fee reserve before paying.
+  Future<MeltQuotePreview> previewWithdrawInvoice({
+    required String bolt11,
+    String? mintUrl,
+  });
+
   /// Melts ecash to pay an arbitrary BOLT11 Lightning invoice (withdraw).
   Future<ZapPaymentResult> meltToInvoice({
     required String bolt11,
     String? mintUrl,
   });
+
+  /// Retracts public receiving endpoints (D14 Lightning address registration
+  /// and NIP-61 kind `10019` receive advertisement) while keeping local proofs
+  /// intact for withdrawal/export.
+  Future<void> retractReceiveEndpoints();
+
+  /// Explicitly claims a single incoming NIP-61 kind `9321` Nutzap event by
+  /// hand (e.g., from a blocked sender skipped by automatic collection).
+  Future<int> claimNutzapEvent(Event nutzapEvent);
 
   /// Looks up the previous unacknowledged or unsettled Zap without sending a
   /// new payment.
@@ -152,11 +173,23 @@ class DisabledWalletRepository implements WalletRepository {
   );
 
   @override
+  TokenRedeemPreview inspectTokenForRedeem(String encodedToken) =>
+      throw StateError('Wallet is disabled in this build');
+
+  @override
   Future<String> exportCashuToken({
     required int amountSats,
     String? mintUrl,
     String? memo,
   }) => Future<String>.error(
+    StateError('Wallet is disabled in this build'),
+  );
+
+  @override
+  Future<MeltQuotePreview> previewWithdrawInvoice({
+    required String bolt11,
+    String? mintUrl,
+  }) => Future<MeltQuotePreview>.error(
     StateError('Wallet is disabled in this build'),
   );
 
@@ -169,6 +202,12 @@ class DisabledWalletRepository implements WalletRepository {
     amountSats: 0,
     errorMessage: 'Wallet is disabled in this build',
   );
+
+  @override
+  Future<void> retractReceiveEndpoints() async {}
+
+  @override
+  Future<int> claimNutzapEvent(Event nutzapEvent) async => 0;
 
   @override
   Future<ZapPaymentResult?> resumeZap(ZapTarget target) async => null;
