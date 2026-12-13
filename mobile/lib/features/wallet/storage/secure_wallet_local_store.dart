@@ -53,9 +53,17 @@ class SecureWalletLocalStore implements WalletLocalStore {
     }
   }
 
-  Future<Uint8List> _readOrCreateKey(String accountPubkey) async {
+  Future<Uint8List> _readOrCreateKey(
+    String accountPubkey, {
+    required bool hasExistingWallet,
+  }) async {
     final existing = await _readKey(accountPubkey);
     if (existing != null) return existing;
+    if (hasExistingWallet) {
+      throw StateError(
+        'The encryption key for the saved wallet is unavailable',
+      );
+    }
     final fresh = Uint8List.fromList(
       List<int>.generate(32, (_) => _random.nextInt(256)),
     );
@@ -71,24 +79,27 @@ class SecureWalletLocalStore implements WalletLocalStore {
     final file = await _blobFile(accountPubkey);
     if (!file.existsSync()) return null;
     final key = await _readKey(accountPubkey);
-    if (key == null) return null;
-    try {
-      final bytes = await file.readAsBytes();
-      final plaintext = decryptWalletBlob(key32: key, blob: bytes);
-      return WalletLocalState.fromJsonString(plaintext);
-    } on Object {
-      return null;
+    if (key == null) {
+      throw StateError(
+        'The encryption key for the saved wallet is unavailable',
+      );
     }
+    final bytes = await file.readAsBytes();
+    final plaintext = decryptWalletBlob(key32: key, blob: bytes);
+    return WalletLocalState.fromJsonString(plaintext);
   }
 
   @override
   Future<void> write(WalletLocalState state) async {
-    final key = await _readOrCreateKey(state.accountPubkey);
+    final file = await _blobFile(state.accountPubkey);
+    final key = await _readOrCreateKey(
+      state.accountPubkey,
+      hasExistingWallet: file.existsSync(),
+    );
     final encrypted = encryptWalletBlob(
       key32: key,
       plaintext: state.toJsonString(),
     );
-    final file = await _blobFile(state.accountPubkey);
     final tmpFile = File('${file.path}.tmp');
     await tmpFile.writeAsBytes(encrypted, flush: true);
     await tmpFile.rename(file.path);

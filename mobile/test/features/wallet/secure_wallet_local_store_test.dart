@@ -121,5 +121,18 @@ void main() {
         expect(await store.read(pubkey), isNull);
       },
     );
+
+    test('preserves wallet data when secure storage loses its key', () async {
+      final state = WalletLocalState.empty(pubkey);
+      await store.write(state);
+      final keys = Map<String, String>.of(storageBacking);
+      storageBacking.clear();
+
+      await expectLater(store.read(pubkey), throwsStateError);
+      await expectLater(store.write(state), throwsStateError);
+
+      storageBacking.addAll(keys);
+      expect(await store.read(pubkey), state);
+    });
   });
 }
