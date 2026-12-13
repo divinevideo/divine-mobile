@@ -14,6 +14,7 @@ import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/services/watermark_download_service.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import '../mocks/mock_path_provider_platform.dart';
 
@@ -493,6 +494,36 @@ void main() {
         expect(await save, isA<WatermarkDownloadSuccess>());
         expect(await copy, isA<WatermarkDownloadSuccess>());
         verify(() => mockGallerySave.saveVideoToGallery(any())).called(1);
+      });
+
+      test('fails, and logs which operation failed, when a step '
+          'throws', () async {
+        await LogCaptureService().clearAllLogs();
+        addTearDown(LogCaptureService().clearAllLogs);
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-copy-throw-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+        );
+        when(
+          () => mockC2pa.resignDerived(
+            outputPath: any(named: 'outputPath'),
+            sourcePath: any(named: 'sourcePath'),
+            action: any(named: 'action'),
+          ),
+        ).thenThrow(StateError('signer gone'));
+
+        final result = await service.renderWatermarkedCopy(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+
+        expect(result, isA<WatermarkDownloadFailure>());
+        expect(
+          LogCaptureService().getRecentLogs().map((entry) => entry.message),
+          contains(contains('renderWatermarkedCopy failed')),
+        );
       });
 
       test('does not render a copy cancelled while the video was '

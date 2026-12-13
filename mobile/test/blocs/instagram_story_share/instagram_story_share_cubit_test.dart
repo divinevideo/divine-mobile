@@ -11,6 +11,7 @@ import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/instagram_story_share/instagram_story_share_cubit.dart';
 import 'package:openvine/services/instagram_story_share_service.dart';
 import 'package:openvine/services/watermark_download_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockWatermarkDownloadService extends Mock
     implements WatermarkDownloadService {}
@@ -128,6 +129,25 @@ void main() {
           verifyNever(() => instagramStoryShareService.shareVideo(any()));
         },
       );
+
+      test('logs why the copy could not be prepared', () async {
+        await LogCaptureService().clearAllLogs();
+        addTearDown(LogCaptureService().clearAllLogs);
+        stubRender(
+          () async => const WatermarkDownloadFailure('render failed'),
+          reportWatermarking: false,
+        );
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        await cubit.start();
+
+        expect(cubit.state.status, equals(InstagramStoryShareStatus.failure));
+        expect(
+          LogCaptureService().getRecentLogs().map((entry) => entry.message),
+          contains(contains('render failed')),
+        );
+      });
 
       blocTest<InstagramStoryShareCubit, InstagramStoryShareState>(
         'emits failure and reports the error when Instagram does not open',
