@@ -18,6 +18,7 @@ import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
+import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/nip98_http_client.dart';
@@ -61,7 +62,9 @@ final notificationRepositoryProvider = Provider<NotificationRepository?>((ref) {
   // Route public video metadata enrichment through the Fastly-cached API
   // host (`api.divine.video`) rather than the uncached relay host, while
   // keeping per-account disposal isolation on account switches (#10291).
-  final videoMetadataHttpClient = http.Client();
+  final videoMetadataHttpClient = ref.watch(
+    instrumentedHttpClientFactoryProvider,
+  )();
   ref.onDispose(videoMetadataHttpClient.close);
   final videoMetadataApiClient = FunnelcakeApiClient(
     baseUrl: environmentConfig.apiBaseUrl,

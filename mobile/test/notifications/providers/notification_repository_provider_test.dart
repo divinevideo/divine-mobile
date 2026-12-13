@@ -29,6 +29,7 @@ import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/account_state_write_barrier.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -218,6 +219,10 @@ void main() {
             _MockContentPolicyEngine(),
           ),
           appVersionProvider.overrideWithValue('1.0.0'),
+          // Built inside each test's http.runWithClient, like http.Client().
+          instrumentedHttpClientFactoryProvider.overrideWithValue(
+            http.Client.new,
+          ),
         ],
       );
       addTearDown(container.dispose);
