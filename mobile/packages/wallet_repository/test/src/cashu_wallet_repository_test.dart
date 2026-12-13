@@ -91,6 +91,7 @@ class _SyntheticMint {
   final Set<String> spentYs = <String>{};
   int restoreCalls = 0;
   int swapCalls = 0;
+  bool loseSwapResponseOnce = false;
 
   MockClient createHttpClient() => MockClient(_handle);
 
@@ -257,6 +258,10 @@ class _SyntheticMint {
         spentYs.add(computeProofYHex(input.secret));
       }
       final sigs = outputs.map(_signOutput).toList();
+      if (loseSwapResponseOnce) {
+        loseSwapResponseOnce = false;
+        return http.Response('bad gateway', 502);
+      }
       return http.Response(
         jsonEncode(<String, dynamic>{
           'signatures': sigs.map((s) => s.toJson()).toList(),
@@ -1977,6 +1982,30 @@ void main() {
 
         expect(result.outcome, PaymentOutcome.unknown);
         expect(repo.currentSnapshot.unsettledOperationCount, 1);
+      },
+    );
+
+    test(
+      'does not spend proofs again while a swap using them is unsettled',
+      () async {
+        await fund(16);
+        await fund(16);
+        mint.loseSwapResponseOnce = true;
+        await expectLater(
+          repo.exportCashuToken(amountSats: 4),
+          throwsA(isA<CashuException>()),
+        );
+        expect(repo.currentSnapshot.unsettledOperationCount, 1);
+
+        await repo.dismissExportedToken();
+        await repo.exportCashuToken(amountSats: 4);
+        await repo.dismissExportedToken();
+        await refreshPastGrace();
+
+        expect(repo.currentSnapshot.unsettledOperationCount, 0);
+        // The lost export never reached the user, so its restore returns all
+        // of its sats; only the second export leaves the wallet.
+        expect(repo.currentSnapshot.totalSats, 28);
       },
     );
 

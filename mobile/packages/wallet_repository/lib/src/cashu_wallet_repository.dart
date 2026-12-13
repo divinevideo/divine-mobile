@@ -3119,9 +3119,14 @@ class CashuWalletRepository implements WalletRepository {
     String mintUrl,
     String unit,
   ) {
+    // Inputs of any unsettled melt, swap or Nutzap lock may already be spent
+    // at the mint, so they stay out of new spends until the operation
+    // settles. Nutzap collection inputs are someone else's proofs and never
+    // sit in a bucket.
     final held = {
       for (final op in state.pendingOperations)
-        if (op.kind == PendingOperationKind.melt && op.mintUrl == mintUrl)
+        if (op.kind != PendingOperationKind.nutzapCollect &&
+            op.mintUrl == mintUrl)
           ...op.inputSecrets,
     };
     final proofs =
