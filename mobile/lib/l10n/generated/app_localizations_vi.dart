@@ -10385,6 +10385,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectHologram => 'Ảnh toàn ký';
 
   @override
+  String get videoEditorEffectEmboss => 'Chạm nổi';
+
+  @override
   String get videoEditorEffectTealOrange => 'Xanh ngọc & Cam';
 
   @override
@@ -10817,6 +10820,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingOutline => 'Đường viền';
+
+  @override
+  String get videoEditorEffectSettingDepth => 'Độ sâu';
 
   @override
   String get videoEditorEffectSettingLevels => 'Mức';

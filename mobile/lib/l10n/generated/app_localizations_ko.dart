@@ -9962,6 +9962,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectHologram => '홀로그램';
 
   @override
+  String get videoEditorEffectEmboss => '엠보싱';
+
+  @override
   String get videoEditorEffectTealOrange => '틸 & 오렌지';
 
   @override
@@ -10390,6 +10393,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingOutline => '윤곽선';
+
+  @override
+  String get videoEditorEffectSettingDepth => '깊이';
 
   @override
   String get videoEditorEffectSettingLevels => '단계';

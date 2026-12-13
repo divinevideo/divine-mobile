@@ -10338,6 +10338,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectHologram => 'Hologram';
 
   @override
+  String get videoEditorEffectEmboss => 'Cetak Timbul';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Oranye';
 
   @override
@@ -10770,6 +10773,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingOutline => 'Garis tepi';
+
+  @override
+  String get videoEditorEffectSettingDepth => 'Kedalaman';
 
   @override
   String get videoEditorEffectSettingLevels => 'Tingkat';

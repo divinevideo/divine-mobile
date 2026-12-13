@@ -35,6 +35,7 @@ import co.openvine.app.videoeffects.DropsVideoEffect
 import co.openvine.app.videoeffects.EchoVideoEffect
 import co.openvine.app.videoeffects.EffectShapeMasks
 import co.openvine.app.videoeffects.EightBitVideoEffect
+import co.openvine.app.videoeffects.EmbossVideoEffect
 import co.openvine.app.videoeffects.EmojiRainVideoEffect
 import co.openvine.app.videoeffects.FilmBurnVideoEffect
 import co.openvine.app.videoeffects.FirelightVideoEffect
@@ -252,6 +253,7 @@ class MainActivity : FlutterFragmentActivity() {
         NightVisionVideoEffect.register()
         XRayVideoEffect.register()
         HologramVideoEffect.register()
+        EmbossVideoEffect.register()
         PopArtVideoEffect.register()
         PaperCutVideoEffect.register()
         CrossStitchVideoEffect.register()

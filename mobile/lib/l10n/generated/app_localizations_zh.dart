@@ -9846,6 +9846,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectHologram => '全息投影';
 
   @override
+  String get videoEditorEffectEmboss => '浮雕';
+
+  @override
   String get videoEditorEffectTealOrange => '青橙';
 
   @override
@@ -10271,6 +10274,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingOutline => '轮廓';
+
+  @override
+  String get videoEditorEffectSettingDepth => '深度';
 
   @override
   String get videoEditorEffectSettingLevels => '层级';

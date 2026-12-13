@@ -10429,6 +10429,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectHologram => 'ہولوگرام';
 
   @override
+  String get videoEditorEffectEmboss => 'ابھرا نقش';
+
+  @override
   String get videoEditorEffectTealOrange => 'ٹیل اور نارنجی';
 
   @override
@@ -10863,6 +10866,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingOutline => 'خاکہ';
+
+  @override
+  String get videoEditorEffectSettingDepth => 'گہرائی';
 
   @override
   String get videoEditorEffectSettingLevels => 'درجے';
