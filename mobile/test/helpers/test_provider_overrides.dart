@@ -569,7 +569,8 @@ List<Override> getStandardTestOverrides({
     ),
 
     // Feed widget tests must not hit live media.divine.video or leave pending
-    // selector timeout timers after teardown when bunnyPlayback defaults on.
+    // selector timeout timers after teardown when a test turns bunnyPlayback
+    // on.
     bunnyPlaybackSelectorProvider.overrideWithValue(
       _NoopBunnyPlaybackSelector(),
     ),
