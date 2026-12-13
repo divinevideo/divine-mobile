@@ -13,11 +13,14 @@ void main() {
 
   Future<AgeVerificationService> buildService({
     bool clearance = true,
+    bool protectedMinor = false,
+    Map<String, Object> initialValues = const {},
     String? Function()? currentPubkeyHex,
   }) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues(initialValues);
     final service = AgeVerificationService(
       hasProtectedMinorClearance: () => clearance,
+      isProtectedMinor: () => protectedMinor,
       preferences: await SharedPreferences.getInstance(),
       currentPubkeyHex: currentPubkeyHex ?? () => pubkey,
     );
@@ -81,6 +84,67 @@ void main() {
           contains('mature_content_verified_$pubkey'),
         );
       });
+
+      test(
+        'ignores a saved confirmation for a protected minor and rejects writes',
+        () async {
+          final service = await buildService(
+            protectedMinor: true,
+            initialValues: {'mature_content_verified_$pubkey': true},
+          );
+
+          expect(service.isMatureContentVerified, isFalse);
+          expect(await service.setMatureContentVerified(true), isFalse);
+          expect(service.isMatureContentVerified, isFalse);
+        },
+      );
+
+      test(
+        'ignores a saved confirmation while account status is unknown',
+        () async {
+          final service = await buildService(
+            clearance: false,
+            initialValues: {'mature_content_verified_$pubkey': true},
+          );
+
+          expect(service.isMatureContentVerified, isFalse);
+        },
+      );
+
+      test(
+        'refreshEffectiveVerification notifies when mature confirmation '
+        'changes with account status without revoking adult media',
+        () async {
+          var clearance = false;
+          var changedCount = 0;
+          var revokedCount = 0;
+          SharedPreferences.setMockInitialValues({
+            'mature_content_verified_$pubkey': true,
+          });
+          final service = AgeVerificationService(
+            hasProtectedMinorClearance: () => clearance,
+            preferences: await SharedPreferences.getInstance(),
+            currentPubkeyHex: () => pubkey,
+            onAdultContentVerificationChanged: () => changedCount++,
+            onAdultMediaAccessRevoked: () async => revokedCount++,
+          );
+          addTearDown(service.dispose);
+
+          expect(service.isMatureContentVerified, isFalse);
+
+          clearance = true;
+          service.refreshEffectiveVerification();
+          expect(service.isMatureContentVerified, isTrue);
+          expect(changedCount, 1);
+          expect(revokedCount, 0);
+
+          clearance = false;
+          service.refreshEffectiveVerification();
+          expect(service.isMatureContentVerified, isFalse);
+          expect(changedCount, 2);
+          expect(revokedCount, 0);
+        },
+      );
     });
 
     group('setMatureContentVerified elsewhere', () {

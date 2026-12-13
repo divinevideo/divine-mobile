@@ -8,6 +8,7 @@ import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/synced_viewer.dart';
 import '../helpers/test_pubkeys.dart';
 
 void main() {
@@ -82,33 +83,98 @@ void main() {
     });
 
     group('unlockAdultCategories after the in-app confirmation', () {
-      test('promotes the mature categories to a warning', () async {
-        await ageService.setMatureContentVerified(true);
+      test(
+        'promotes hidden mature categories to warn while leaving drugs and '
+        'NSFW hidden',
+        () async {
+          final viewer = await createSyncedViewer(
+            pubkey: testPubkeyFromSeed(2),
+          );
+          await viewer.filters.lockAdultCategories();
+          expect(
+            viewer.filters.allPreferences[ContentLabel.tobacco],
+            ContentFilterPreference.hide,
+          );
 
-        await contentFilterService.unlockAdultCategories();
+          // Calling unlock before mature confirmation is a no-op.
+          await viewer.filters.unlockAdultCategories();
+          expect(
+            viewer.filters.allPreferences[ContentLabel.tobacco],
+            ContentFilterPreference.hide,
+          );
 
-        expect(
-          contentFilterService.getPreference(ContentLabel.tobacco),
-          ContentFilterPreference.warn,
-        );
-      });
+          await viewer.age.setMatureContentVerified(true);
+          await viewer.filters.unlockAdultCategories();
+
+          for (final label in const [
+            ContentLabel.alcohol,
+            ContentLabel.tobacco,
+            ContentLabel.profanity,
+            ContentLabel.gambling,
+          ]) {
+            expect(
+              viewer.filters.getPreference(label),
+              ContentFilterPreference.warn,
+              reason: '${label.value} should promote from hide to warn',
+            );
+          }
+          for (final label in const [
+            ContentLabel.drugs,
+            ContentLabel.nudity,
+            ContentLabel.sexual,
+          ]) {
+            expect(
+              viewer.filters.getPreference(label),
+              ContentFilterPreference.hide,
+              reason: '${label.value} should stay hidden',
+            );
+          }
+        },
+      );
     });
 
     group('lockAdultCategories on an Apple storefront', () {
-      test('hides the mature categories again', () async {
-        await ageService.setMatureContentVerified(true);
-        await contentFilterService.setPreference(
-          ContentLabel.gambling,
-          ContentFilterPreference.show,
-        );
+      test(
+        'hides the mature categories again while preserving web-managed NSFW',
+        () async {
+          final viewer = await createSyncedViewer(
+            pubkey: testPubkeyFromSeed(3),
+          );
+          await viewer.receive({
+            'adult_content_verified': true,
+            'content_filter/nudity': ContentFilterPreference.show.name,
+            'content_filter/sexual': ContentFilterPreference.warn.name,
+            'content_filter/gambling': ContentFilterPreference.show.name,
+          });
+          expect(
+            viewer.filters.getPreference(ContentLabel.nudity),
+            ContentFilterPreference.show,
+          );
+          expect(
+            viewer.filters.getPreference(ContentLabel.sexual),
+            ContentFilterPreference.warn,
+          );
+          expect(
+            viewer.filters.getPreference(ContentLabel.gambling),
+            ContentFilterPreference.show,
+          );
 
-        await contentFilterService.lockAdultCategories();
+          await viewer.filters.lockAdultCategories();
 
-        expect(
-          contentFilterService.allPreferences[ContentLabel.gambling],
-          ContentFilterPreference.hide,
-        );
-      });
+          expect(
+            viewer.filters.allPreferences[ContentLabel.gambling],
+            ContentFilterPreference.hide,
+          );
+          expect(
+            viewer.filters.getPreference(ContentLabel.nudity),
+            ContentFilterPreference.show,
+          );
+          expect(
+            viewer.filters.getPreference(ContentLabel.sexual),
+            ContentFilterPreference.warn,
+          );
+        },
+      );
     });
   });
 }

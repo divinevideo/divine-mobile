@@ -19,6 +19,7 @@ import 'package:openvine/services/dm_video_blur_preference_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockAgeVerificationService extends Mock
@@ -153,6 +154,37 @@ void main() {
       act: (cubit) => cubit.setAgeVerified(true),
       verify: (_) {
         verifyNever(() => ageService.setMatureContentVerified(true));
+      },
+    );
+
+    blocTest<SafetySettingsCubit, SafetySettingsState>(
+      'marks age verification web-managed on Apple storefronts and ignores '
+      'setAgeVerified(false)',
+      setUp: () {
+        debugUsesWebOnlyNsfwControlsOverride = true;
+        stubSettingsInitialization();
+        when(() => ageService.isAdultContentVerified).thenReturn(true);
+        when(() => ageService.isMatureContentVerified).thenReturn(true);
+      },
+      tearDown: () => debugUsesWebOnlyNsfwControlsOverride = null,
+      build: buildCubit,
+      act: (cubit) async {
+        await cubit.load();
+        await cubit.setAgeVerified(false);
+      },
+      expect: () => [
+        const SafetySettingsState(),
+        isA<SafetySettingsState>()
+            .having((s) => s.status, 'status', SafetySettingsStatus.ready)
+            .having((s) => s.isAgeVerified, 'isAgeVerified', true)
+            .having(
+              (s) => s.isAgeVerificationManagedOnWeb,
+              'isAgeVerificationManagedOnWeb',
+              true,
+            ),
+      ],
+      verify: (_) {
+        verifyNever(() => ageService.setMatureContentVerified(any()));
       },
     );
 

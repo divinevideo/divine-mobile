@@ -88,11 +88,14 @@ class _MockFollowRepository extends Mock implements FollowRepository {}
 
 class _MockAgeVerificationService extends Mock
     implements AgeVerificationService {
-  @override
-  bool get isAdultContentVerified => false;
+  bool adultVerified = false;
+  bool matureVerified = false;
 
   @override
-  bool get isMatureContentVerified => false;
+  bool get isAdultContentVerified => adultVerified;
+
+  @override
+  bool get isMatureContentVerified => matureVerified;
 
   @override
   bool get isAwaitingAccountStatus => false;
@@ -592,6 +595,27 @@ void main() {
           tester.getTopLeft(blurTile).dy,
           greaterThan(tester.getTopLeft(addLabeler).dy),
         );
+      },
+    );
+
+    testWidgets(
+      'locks the 18+ checkbox checked when confirmed on divine.video on an '
+      'Apple storefront',
+      (tester) async {
+        debugUsesWebOnlyNsfwControlsOverride = true;
+        addTearDown(() => debugUsesWebOnlyNsfwControlsOverride = null);
+        mockAgeVerificationService
+          ..adultVerified = true
+          ..matureVerified = true;
+
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        final tile = tester.widget<DivineCheckboxTile>(
+          find.byType(DivineCheckboxTile),
+        );
+        expect(tile.value, isTrue);
+        expect(tile.onChanged, isNull);
       },
     );
   });

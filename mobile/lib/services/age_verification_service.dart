@@ -29,6 +29,7 @@ class AgeVerificationService {
        _onAdultMediaAccessRevoked = onAdultMediaAccessRevoked,
        _onAdultContentVerificationChanged = onAdultContentVerificationChanged {
     _lastEffectiveAdultVerified = isAdultContentVerified;
+    _lastEffectiveMatureVerified = isMatureContentVerified;
     _accountSubscription = _accountPreferences?.changes.listen(
       (_) => refreshEffectiveVerification(),
       onDone: refreshEffectiveVerification,
@@ -44,6 +45,7 @@ class AgeVerificationService {
   StreamSubscription<void>? _accountSubscription;
   bool _disposed = false;
   bool _lastEffectiveAdultVerified = false;
+  bool _lastEffectiveMatureVerified = false;
 
   /// Whether the current account is a protected minor. When true, adult content
   /// is force-locked off and the self-attestation bypass is unavailable (#175).
@@ -144,16 +146,22 @@ class AgeVerificationService {
     return _readBool(_matureContentVerifiedKey);
   }
 
-  /// Announces a change in [isAdultContentVerified] that happened outside this
-  /// service: in the synced settings, or in what is known about the account.
+  /// Announces a change in [isAdultContentVerified] or
+  /// [isMatureContentVerified] that happened outside this service: in the
+  /// synced settings, or in what is known about the account.
   void refreshEffectiveVerification() {
     if (_disposed) return;
-    final current = isAdultContentVerified;
-    if (current == _lastEffectiveAdultVerified) return;
-    final wasVerified = _lastEffectiveAdultVerified;
-    _lastEffectiveAdultVerified = current;
+    final currentAdult = isAdultContentVerified;
+    final currentMature = isMatureContentVerified;
+    if (currentAdult == _lastEffectiveAdultVerified &&
+        currentMature == _lastEffectiveMatureVerified) {
+      return;
+    }
+    final wasAdultVerified = _lastEffectiveAdultVerified;
+    _lastEffectiveAdultVerified = currentAdult;
+    _lastEffectiveMatureVerified = currentMature;
     _onAdultContentVerificationChanged?.call();
-    if (wasVerified && !current) {
+    if (wasAdultVerified && !currentAdult) {
       unawaited(_notifyAdultMediaAccessRevoked());
     }
   }
@@ -276,6 +284,7 @@ class AgeVerificationService {
         );
       }
       _lastEffectiveAdultVerified = isAdultContentVerified;
+      _lastEffectiveMatureVerified = isMatureContentVerified;
       _onAdultContentVerificationChanged?.call();
       if (!verified) {
         await _notifyAdultMediaAccessRevoked();
@@ -312,7 +321,10 @@ class AgeVerificationService {
       valueBase: _matureContentVerifiedKey,
       dateBase: _matureContentVerificationDateKey,
     );
-    if (written) _onAdultContentVerificationChanged?.call();
+    if (written) {
+      _lastEffectiveMatureVerified = isMatureContentVerified;
+      _onAdultContentVerificationChanged?.call();
+    }
     return written;
   }
 
