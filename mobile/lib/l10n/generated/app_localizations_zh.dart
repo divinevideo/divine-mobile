@@ -3258,6 +3258,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => '你的账号已锁定此项';
 
   @override
+  String get safetySettingsAgeAccountNotConfirmed => '你的账号还没有确认，所以这项设置暂时搁置。';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => '再试一次';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => '正在检查...';
+
+  @override
+  String get safetySettingsAgeCheckFailed => '现在无法检查你的账号，请稍后再试。';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override

@@ -3580,6 +3580,20 @@ class AppLocalizationsTe extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'మీ ఖాతా కోసం లాక్ చేయబడింది';
 
   @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'మీ ఖాతా ఇంకా నిర్ధారించబడలేదు, కాబట్టి ఈ సెట్టింగ్ నిలిపివేయబడింది.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'మళ్లీ ప్రయత్నించండి';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'తనిఖీ చేస్తోంది...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'ప్రస్తుతం మీ ఖాతాను తనిఖీ చేయడం సాధ్యపడలేదు. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override

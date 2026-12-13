@@ -3592,6 +3592,20 @@ class AppLocalizationsPl extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Zablokowane dla twojego konta';
 
   @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Twoje konto nie zostało jeszcze potwierdzone, więc to ustawienie jest wstrzymane.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Spróbuj ponownie';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Sprawdzanie...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Nie można teraz sprawdzić Twojego konta. Spróbuj ponownie za chwilę.';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override

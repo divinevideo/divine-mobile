@@ -3483,6 +3483,20 @@ class AppLocalizationsFil extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Naka-lock para sa account mo';
 
   @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Hindi pa kumpirmado ang account mo, kaya naka-hold muna ang setting na ito.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Subukan ulit';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Sinusuri...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Hindi ma-check ang account mo ngayon. Subukan ulit mamaya.';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override

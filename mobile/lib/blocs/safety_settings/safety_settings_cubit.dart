@@ -136,6 +136,36 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
     ),
   );
 
+  /// Try again on the 18+ row: asks Keycast now whether the account is a
+  /// protected minor, instead of waiting for the next scheduled check, and
+  /// shows the row as busy until that ends.
+  ///
+  /// Returns whether the status is still unknown afterwards, so the screen can
+  /// say the check did not get through. Returns false when there was nothing
+  /// to ask, while another Try again is already running (that one reports),
+  /// and once the screen has closed.
+  Future<bool> checkAccountStatus() async {
+    if (isClosed || state.isCheckingAccountStatus) return false;
+    if (!_ageVerificationService.isAwaitingAccountStatus) return false;
+    emit(state.copyWith(isCheckingAccountStatus: true));
+    try {
+      await _ageVerificationService.askForAccountStatus();
+    } catch (e, stackTrace) {
+      addError(e, stackTrace);
+    }
+    // Re-read the row with the busy flag, so this cubit stays right without
+    // depending on the screen's listener having run first.
+    final stillUnknown = _ageVerificationService.isAwaitingAccountStatus;
+    final open = emitIfOpen(
+      state.copyWith(
+        isCheckingAccountStatus: false,
+        isAgeVerified: _ageVerificationService.isAdultContentVerified,
+        isAwaitingAccountStatus: stillUnknown,
+      ),
+    );
+    return open && stillUnknown;
+  }
+
   /// Confirm/un-confirm adult-content age verification.
   ///
   /// On confirm: persist + unlock adult categories.

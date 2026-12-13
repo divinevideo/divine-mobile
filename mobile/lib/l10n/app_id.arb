@@ -5348,6 +5348,10 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
+  "safetySettingsAgeAccountNotConfirmed": "Akunmu belum dikonfirmasi, jadi pengaturan ini ditunda dulu.",
+  "safetySettingsAgeCheckTryAgain": "Coba lagi",
+  "safetySettingsAgeCheckInProgress": "Memeriksa...",
+  "safetySettingsAgeCheckFailed": "Akunmu tidak bisa dicek sekarang. Coba lagi sebentar lagi.",
   "shareSheetNameClipTitle": "Beri nama klip ini",
   "@shareSheetNameClipTitle": {
     "description": "Title for the sheet that lets a user choose the local library title for an imported clip"

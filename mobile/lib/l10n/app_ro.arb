@@ -5348,6 +5348,10 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
+  "safetySettingsAgeAccountNotConfirmed": "Contul tău nu a fost confirmat încă, așa că această setare este în așteptare.",
+  "safetySettingsAgeCheckTryAgain": "Încearcă din nou",
+  "safetySettingsAgeCheckInProgress": "Se verifică...",
+  "safetySettingsAgeCheckFailed": "Nu putem verifica contul tău acum. Încearcă din nou puțin mai târziu.",
   "shareSheetNameClipTitle": "Denumește acest clip",
   "@shareSheetNameClipTitle": {
     "description": "Title for the sheet that lets a user choose the local library title for an imported clip"

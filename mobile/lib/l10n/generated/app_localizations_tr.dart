@@ -3409,6 +3409,20 @@ class AppLocalizationsTr extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Hesabın için kilitli';
 
   @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Hesabın henüz onaylanmadı, bu yüzden bu ayar beklemede.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Tekrar dene';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Kontrol ediliyor...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Hesabın şu an kontrol edilemiyor. Biraz sonra tekrar dene.';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override

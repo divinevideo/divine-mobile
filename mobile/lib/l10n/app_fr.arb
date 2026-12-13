@@ -5348,6 +5348,10 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
+  "safetySettingsAgeAccountNotConfirmed": "Ton compte n'est pas encore confirmé, ce réglage est donc en attente.",
+  "safetySettingsAgeCheckTryAgain": "Réessayer",
+  "safetySettingsAgeCheckInProgress": "Vérification...",
+  "safetySettingsAgeCheckFailed": "Impossible de vérifier ton compte pour l'instant. Réessaie dans un moment.",
   "shareSheetNameClipTitle": "Nomme ce clip",
   "@shareSheetNameClipTitle": {
     "description": "Title for the sheet that lets a user choose the local library title for an imported clip"

@@ -2746,6 +2746,22 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
+  "safetySettingsAgeAccountNotConfirmed": "Your account hasn't been confirmed yet, so this setting is on hold.",
+  "@safetySettingsAgeAccountNotConfirmed": {
+    "description": "Subtitle on the disabled 18+ checkbox while it is not yet known whether the account is a protected minor. Shown both while a check runs and after the checks have stopped, so it must not say a check is in progress. Must not say the setting was removed or that age verification failed."
+  },
+  "safetySettingsAgeCheckTryAgain": "Try again",
+  "@safetySettingsAgeCheckTryAgain": {
+    "description": "Button under the 18+ checkbox that asks again whether the account is a protected minor."
+  },
+  "safetySettingsAgeCheckInProgress": "Checking…",
+  "@safetySettingsAgeCheckInProgress": {
+    "description": "Label of the Try again button under the 18+ checkbox while it asks whether the account is a protected minor."
+  },
+  "safetySettingsAgeCheckFailed": "Couldn't check your account right now. Try again in a bit.",
+  "@safetySettingsAgeCheckFailed": {
+    "description": "Snackbar when Try again under the 18+ checkbox ends without learning whether the account is a protected minor. Must not imply age verification failed."
+  },
   "safetySettingsDivine": "Divine",
   "safetySettingsDivineSubtitle": "Official moderation service (on by default)",
   "safetySettingsPeopleIFollow": "People I follow",

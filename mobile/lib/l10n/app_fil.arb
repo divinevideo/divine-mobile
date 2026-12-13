@@ -4385,6 +4385,10 @@
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
   },
+  "safetySettingsAgeAccountNotConfirmed": "Hindi pa kumpirmado ang account mo, kaya naka-hold muna ang setting na ito.",
+  "safetySettingsAgeCheckTryAgain": "Subukan ulit",
+  "safetySettingsAgeCheckInProgress": "Sinusuri...",
+  "safetySettingsAgeCheckFailed": "Hindi ma-check ang account mo ngayon. Subukan ulit mamaya.",
   "shareSheetNameClipTitle": "Pangalanan ang clip na ito",
   "@shareSheetNameClipTitle": {
     "description": "Title for the sheet that lets a user choose the local library title for an imported clip"
