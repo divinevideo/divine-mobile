@@ -357,9 +357,9 @@ void main() {
       'routes video metadata lookups to apiBaseUrl while notifications stay '
       'on relayUrl',
       () async {
-        final requestedUrls = <Uri>[];
+        final requests = <http.BaseRequest>[];
         final recordingClient = MockClient((request) async {
-          requestedUrls.add(request.url);
+          requests.add(request);
           if (request.url.path.contains('/notifications')) {
             return http.Response(
               jsonEncode({
@@ -384,24 +384,28 @@ void main() {
         // Trigger a notifications REST request.
         await repository.refresh();
 
+        final apiBaseUrl = EnvironmentConfig.production.apiBaseUrl;
+        final statsRequests = requests
+            .where((request) => request.url.path.startsWith('/api/videos/'))
+            .toList();
         expect(
-          requestedUrls.any(
-            (uri) =>
-                uri.host ==
-                    Uri.parse(EnvironmentConfig.production.apiBaseUrl).host &&
-                uri.path.contains('/api/videos/$videoEventId/stats'),
-          ),
-          isTrue,
-          reason:
-              'Public video metadata lookups should hit the edge-cached '
-              'apiBaseUrl rather than relay.divine.video.',
+          statsRequests.map((request) => request.url.toString()),
+          equals(['$apiBaseUrl/api/videos/$videoEventId/stats']),
+          reason: 'Public video metadata lookups go to apiBaseUrl only.',
         );
         expect(
-          requestedUrls.any(
-            (uri) =>
-                uri.host ==
+          statsRequests.single.headers.keys.map((key) => key.toLowerCase()),
+          isNot(contains('authorization')),
+          reason: 'Public video metadata lookups carry no NIP-98 header.',
+        );
+        expect(
+          requests.any(
+            (request) =>
+                request.url.host ==
                     Uri.parse(EnvironmentConfig.production.relayUrl).host &&
-                uri.path.contains('/api/users/$ownerPubkey/notifications'),
+                request.url.path.contains(
+                  '/api/users/$ownerPubkey/notifications',
+                ),
           ),
           isTrue,
           reason:
