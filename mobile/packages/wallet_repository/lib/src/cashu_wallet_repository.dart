@@ -188,11 +188,21 @@ class CashuWalletRepository implements WalletRepository {
         signed == null ||
         signed.pubkey != _accountPubkey ||
         signed.id != expectedId ||
-        !signed.isValid) {
+        !signed.isValid ||
+        !signed.isSigned) {
       return null;
     }
     return signed;
   }
+
+  Future<PublishOutcome> _publishWalletEvent(
+    Event event, {
+    List<String>? targetRelays,
+  }) => _nostrClient.publishEventAwaitOk(
+    event,
+    targetRelays: targetRelays,
+    canPublish: () => isEnabled,
+  );
 
   Future<WalletLocalState> _loadState() async {
     if (_state != null) return _state!;
@@ -379,7 +389,7 @@ class CashuWalletRepository implements WalletRepository {
       if (walletRead is CurrentVersionAbsent ||
           (walletRead is CurrentVersionFound &&
               walletRead.event.id != winningEvent.id)) {
-        await _nostrClient.publishEventAwaitOk(winningEvent);
+        await _publishWalletEvent(winningEvent);
       }
 
       if (_config.nutzapsEnabled) {
@@ -489,7 +499,7 @@ class CashuWalletRepository implements WalletRepository {
     );
     await _saveState(state);
 
-    await _nostrClient.publishEventAwaitOk(signed);
+    await _publishWalletEvent(signed);
 
     if (_config.nutzapsEnabled) {
       await _ensureNutzapInfoSynced(state);
@@ -568,7 +578,7 @@ class CashuWalletRepository implements WalletRepository {
 
     if (!needsPublish) {
       if (read is CurrentVersionAbsent && winning10019 != null) {
-        await _nostrClient.publishEventAwaitOk(winning10019);
+        await _publishWalletEvent(winning10019);
       }
       return;
     }
@@ -587,7 +597,7 @@ class CashuWalletRepository implements WalletRepository {
       localNutzapInfoEventJson: jsonEncode(signed.toJson()),
     );
     await _saveState(updated);
-    await _nostrClient.publishEventAwaitOk(signed);
+    await _publishWalletEvent(signed);
   }
 
   @override
@@ -713,7 +723,7 @@ class CashuWalletRepository implements WalletRepository {
       localWalletEventJson: jsonEncode(signed.toJson()),
     );
     await _saveState(updated);
-    await _nostrClient.publishEventAwaitOk(signed);
+    await _publishWalletEvent(signed);
     return updated;
   }
 
@@ -1339,7 +1349,7 @@ class CashuWalletRepository implements WalletRepository {
     if (op.signedNutzapEventJson != null) {
       final event = _tryParseEventJson(op.signedNutzapEventJson);
       if (event != null) {
-        final outcome = await _nostrClient.publishEventAwaitOk(
+        final outcome = await _publishWalletEvent(
           event,
           targetRelays: op.recipientRelays.isEmpty ? null : op.recipientRelays,
         );
@@ -1608,7 +1618,7 @@ class CashuWalletRepository implements WalletRepository {
     var current = _replacePendingOp(state, signedOp);
     await _saveState(current);
 
-    final outcome = await _nostrClient.publishEventAwaitOk(
+    final outcome = await _publishWalletEvent(
       signed,
       targetRelays: op.recipientRelays.isEmpty ? null : op.recipientRelays,
     );
@@ -2918,7 +2928,7 @@ class CashuWalletRepository implements WalletRepository {
             Event(_accountPubkey, WalletKind.walletToken, const [], encrypted),
           );
           if (signed == null) return state;
-          final outcome = await _nostrClient.publishEventAwaitOk(
+          final outcome = await _publishWalletEvent(
             signed,
             targetRelays: coveredRelays,
           );
@@ -2942,7 +2952,7 @@ class CashuWalletRepository implements WalletRepository {
           ),
         );
         if (signedDelete == null) return state;
-        final outcome = await _nostrClient.publishEventAwaitOk(
+        final outcome = await _publishWalletEvent(
           signedDelete,
           targetRelays: coveredRelays,
         );
@@ -2991,7 +3001,7 @@ class CashuWalletRepository implements WalletRepository {
       final targets = extraRelays.isEmpty
           ? null
           : <String>{_config.primaryRelayUrl, ...extraRelays}.toList();
-      await _nostrClient.publishEventAwaitOk(signed, targetRelays: targets);
+      await _publishWalletEvent(signed, targetRelays: targets);
     } on Object {
       // History backup is best-effort; never fail a settled payment on 7376.
     }

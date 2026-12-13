@@ -48,12 +48,16 @@ class _RefusingSigner implements NostrSigner {
 /// Signer that answers as a different account: it encrypts for the wallet
 /// but returns events re-authored and validly signed by another key.
 class _OtherAccountSigner implements NostrSigner {
-  _OtherAccountSigner(String walletPriv, String otherPriv)
-    : _wallet = LocalNostrSigner(walletPriv),
-      _other = LocalNostrSigner(otherPriv);
+  _OtherAccountSigner(
+    String walletPriv,
+    String otherPriv, {
+    this.preserveAuthor = false,
+  }) : _wallet = LocalNostrSigner(walletPriv),
+       _other = LocalNostrSigner(otherPriv);
 
   final LocalNostrSigner _wallet;
   final LocalNostrSigner _other;
+  final bool preserveAuthor;
 
   @override
   Future<String?> getPublicKey() => _wallet.getPublicKey();
@@ -63,7 +67,7 @@ class _OtherAccountSigner implements NostrSigner {
     final otherPub = await _other.getPublicKey();
     return _other.signEvent(
       Event(
-        otherPub!,
+        preserveAuthor ? event.pubkey : otherPub!,
         event.kind,
         event.tags,
         event.content,
@@ -640,6 +644,7 @@ void main() {
         () => nostr.publishEventAwaitOk(
           any(),
           targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer((inv) async {
         final ev = inv.positionalArguments.first as Event;
@@ -734,7 +739,12 @@ void main() {
 
       final failed = await repo.ensureInitialized();
       expect(failed.status, equals(WalletInitStatus.relayReadFailed));
-      verifyNever(() => nostr.publishEventAwaitOk(any()));
+      verifyNever(
+        () => nostr.publishEventAwaitOk(
+          any(),
+          canPublish: any(named: 'canPublish'),
+        ),
+      );
 
       // Existing undecryptable 17375 must NOT be overwritten.
       final signer = LocalNostrSigner(accountPriv);
@@ -759,7 +769,12 @@ void main() {
         undec.status,
         equals(WalletInitStatus.undecryptableExistingWallet),
       );
-      verifyNever(() => nostr.publishEventAwaitOk(any()));
+      verifyNever(
+        () => nostr.publishEventAwaitOk(
+          any(),
+          canPublish: any(named: 'canPublish'),
+        ),
+      );
 
       // Prompting signer refusal is remembered for future auto-inits.
       when(
@@ -880,6 +895,7 @@ void main() {
         () => nostr.publishEventAwaitOk(
           any(),
           targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer(
         (call) async => okPublish(call.positionalArguments.first as Event),
@@ -935,6 +951,7 @@ void main() {
           () => nostr.publishEventAwaitOk(
             any(),
             targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer((call) async {
           final event = call.positionalArguments.first as Event;
@@ -1035,6 +1052,7 @@ void main() {
           () => nostr.publishEventAwaitOk(
             any(),
             targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer(
           (call) async => okPublish(call.positionalArguments.first as Event),
@@ -1129,6 +1147,7 @@ void main() {
         () => nostr.publishEventAwaitOk(
           any(),
           targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer((inv) async {
         final ev = inv.positionalArguments.first as Event;
@@ -1351,6 +1370,7 @@ void main() {
         () => nostr.publishEventAwaitOk(
           any(),
           targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer(
         (inv) async => okPublish(inv.positionalArguments.first as Event),
@@ -1533,6 +1553,7 @@ void main() {
           () => nostr.publishEventAwaitOk(
             any(),
             targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer((inv) async {
           final ev = inv.positionalArguments.first as Event;
@@ -1890,6 +1911,7 @@ void main() {
         () => nostr.publishEventAwaitOk(
           any(),
           targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer(
         (call) async => okPublish(call.positionalArguments.first as Event),
@@ -2140,6 +2162,7 @@ void main() {
         () => nostr.publishEventAwaitOk(
           any(),
           targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer((call) async {
         final event = call.positionalArguments.first as Event;
@@ -2172,6 +2195,108 @@ void main() {
 
       expect(published.where((event) => event.pubkey != accountPub), isEmpty);
     });
+
+    test(
+      'rejects a signature from the wrong key on an unchanged event',
+      () async {
+        final published = <Event>[];
+        when(
+          () => nostr.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final event = call.positionalArguments.first as Event;
+          published.add(event);
+          return okPublish(event);
+        });
+        final wrongSigner = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: _OtherAccountSigner(
+            accountPriv,
+            recipientPriv,
+            preserveAuthor: true,
+          ),
+          nostrClient: nostr,
+          localStore: store,
+          clock: () => now,
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+        addTearDown(wrongSigner.dispose);
+
+        final deposit = await wrongSigner.createDepositQuote(amountSats: 16);
+        mint.mintQuotes[deposit.quoteId] = (
+          amount: 16,
+          state: MintQuoteState.paid,
+          pubkey: null,
+          expiry: 1765503600,
+        );
+        await wrongSigner.claimDeposit(
+          mintUrl: mintUrl,
+          quoteId: deposit.quoteId,
+        );
+        await wrongSigner.refresh();
+
+        expect(published, isEmpty);
+      },
+    );
+
+    test(
+      'rechecks the active wallet session before transport writes',
+      () async {
+        var active = true;
+        var checked = false;
+        when(
+          () => nostr.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final canPublish =
+              call.namedArguments[#canPublish] as bool Function();
+          expect(canPublish(), isTrue);
+          active = false;
+          expect(canPublish(), isFalse);
+          checked = true;
+          return PublishOutcome(
+            eventId: (call.positionalArguments.first as Event).id,
+            acceptedBy: const [],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          );
+        });
+        final sessionRepo = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: LocalNostrSigner(accountPriv),
+          nostrClient: nostr,
+          localStore: store,
+          isSessionActive: () => active,
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+        addTearDown(sessionRepo.dispose);
+
+        final deposit = await sessionRepo.createDepositQuote(amountSats: 16);
+        mint.mintQuotes[deposit.quoteId] = (
+          amount: 16,
+          state: MintQuoteState.paid,
+          pubkey: null,
+          expiry: 1765503600,
+        );
+        expect(
+          await sessionRepo.claimDeposit(
+            mintUrl: mintUrl,
+            quoteId: deposit.quoteId,
+          ),
+          16,
+        );
+        expect(checked, isTrue);
+        expect((await store.read(accountPub))?.pendingProofBackups, isNotEmpty);
+      },
+    );
 
     test(
       'leaves an incoming Nutzap locked to someone else unclaimed',
