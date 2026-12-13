@@ -1,5 +1,5 @@
-// ABOUTME: Tests for one series row on Explore's Series tab: its markers,
-// ABOUTME: and what screen readers and keyboards reach in it.
+// ABOUTME: Tests for one series row on Explore's Series tab: its markers, its
+// ABOUTME: covers, and what screen readers and keyboards reach in it.
 
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
@@ -7,13 +7,21 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/features/series_discovery/view/series_discovery_row.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/widgets/vine_cached_image.dart';
+import 'package:videos_repository/videos_repository.dart';
 
+import '../../../helpers/test_helpers.dart';
 import '../../../helpers/test_provider_overrides.dart';
 import '../../../helpers/test_pubkeys.dart';
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
 
 final String _author = testPubkeyFromSeed(3);
 final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
@@ -90,6 +98,102 @@ void main() {
           find.textContaining(_l10n.seriesSheetEpisodeCount(2, '2')),
           findsOneWidget,
         );
+      });
+    });
+
+    group('covers', () {
+      const indexUrl = 'https://example.com/index-preview.jpg';
+      late _MockVideosRepository videos;
+
+      setUp(() {
+        videos = _MockVideosRepository();
+        debugImageCacheOverride = createMockMediaCacheManager();
+        addTearDown(() => debugImageCacheOverride = null);
+      });
+
+      DiscoveredSeries seriesWith(List<DiscoveredSeriesEpisode> episodes) =>
+          DiscoveredSeries(
+            list: _series().list,
+            episodeCount: episodes.length,
+            episodes: episodes,
+          );
+
+      String coverUrlOf(String videoId) => 'https://example.com/$videoId.jpg';
+
+      VideoEvent metadataFor(String videoId, {String? pubkey}) =>
+          TestHelpers.createVideoEvent(
+            id: videoId,
+            pubkey: pubkey ?? _author,
+            thumbnailUrl: coverUrlOf(videoId),
+          );
+
+      Future<List<VideoEvent>> readMetadata(List<String> videoIds) =>
+          videos.getVideosByIds(
+            videoIds,
+            hydrateBulkStats: false,
+            includeFeedShape: false,
+          );
+
+      bool Function(Widget) coverImage([String? url]) =>
+          (widget) =>
+              widget is VineCachedImage &&
+              (url == null || widget.imageUrl == url);
+
+      Widget buildCoveredRow(DiscoveredSeries series) => testMaterialApp(
+        theme: VineTheme.theme,
+        additionalOverrides: [
+          userProfileReactiveProvider.overrideWith(
+            (ref, pubkey) => Stream.value(null),
+          ),
+          videosRepositoryProvider.overrideWithValue(videos),
+          curatedListThumbnailFilterProvider.overrideWith(
+            (ref) =>
+                (video) => false,
+          ),
+          curatedListThumbnailPolicyInitializedProvider.overrideWith(
+            (ref) async {},
+          ),
+        ],
+        home: Scaffold(
+          body: SeriesDiscoveryRow(
+            series: series,
+            watchedVideoIds: const {},
+            nextEpisodeNumber: null,
+            onOpenSeries: () {},
+            onOpenEpisode: (_) {},
+          ),
+        ),
+      );
+
+      testWidgets('show no cover for an episode posted by someone other '
+          'than the series creator', (tester) async {
+        when(() => readMetadata(['e1', 'e2'])).thenAnswer(
+          (_) async => [
+            metadataFor('e1'),
+            metadataFor('e2', pubkey: testPubkeyFromSeed(4)),
+          ],
+        );
+
+        await tester.pumpWidget(
+          buildCoveredRow(
+            seriesWith(const [
+              DiscoveredSeriesEpisode(
+                number: 1,
+                videoId: 'e1',
+                thumbnailUrl: indexUrl,
+              ),
+              DiscoveredSeriesEpisode(
+                number: 2,
+                videoId: 'e2',
+                thumbnailUrl: indexUrl,
+              ),
+            ]),
+          ),
+        );
+        await tester.pump();
+
+        expect(inCover('e1', coverImage(coverUrlOf('e1'))), findsOneWidget);
+        expect(inCover('e2', coverImage()), findsNothing);
       });
     });
 
