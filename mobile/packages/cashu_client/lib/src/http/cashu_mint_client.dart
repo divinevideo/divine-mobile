@@ -431,8 +431,20 @@ class CashuMintClient {
     String? fallbackUnit,
   }) {
     final unit = (quote.unit ?? fallbackUnit ?? 'sat').toLowerCase();
+    if (fallbackUnit != null && unit != fallbackUnit) {
+      throw const CashuMintHttpException(
+        'Mint quote unit does not match the requested unit',
+      );
+    }
+    if (expectedAmount != null &&
+        quote.amount != null &&
+        quote.amount != expectedAmount) {
+      throw const CashuMintHttpException(
+        'Mint quote amount does not match the requested amount',
+      );
+    }
     if (unit != 'sat' && unit != 'msat') return;
-    final quoteAmount = quote.amount ?? expectedAmount;
+    final quoteAmount = expectedAmount ?? quote.amount;
     if (quoteAmount == null) return;
     final Bolt11Invoice invoice;
     try {

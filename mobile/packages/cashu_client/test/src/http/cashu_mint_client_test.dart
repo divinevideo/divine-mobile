@@ -359,8 +359,8 @@ void main() {
                 'quote': InteropVectors.vector10QuoteId,
                 'request': requested == 21 ? invoice21 : invoiceWrong,
                 'state': 'PAID',
-                'amount': requested,
-                'unit': 'sat',
+                'amount': requested == 23 ? 50 : requested,
+                'unit': requested == 24 ? 'usd' : 'sat',
                 'pubkey': InteropVectors.walletPubkeyOddEvenYCompressed,
               }),
               200,
@@ -428,17 +428,20 @@ void main() {
         equals(InteropVectors.vector10ZeroAuxSignature),
       );
 
-      // Mismatched invoice amount must be refused.
-      await expectLater(
-        client.requestMintQuote(amount: 22),
-        throwsA(
-          isA<CashuMintHttpException>().having(
-            (e) => e.message,
-            'message',
-            contains('does not match'),
+      // Reject a mismatched invoice, a matching invoice for a changed
+      // quote amount, and a quote that uses a different unit.
+      for (final amount in [22, 23, 24]) {
+        await expectLater(
+          client.requestMintQuote(amount: amount),
+          throwsA(
+            isA<CashuMintHttpException>().having(
+              (e) => e.message,
+              'message',
+              contains('does not match'),
+            ),
           ),
-        ),
-      );
+        );
+      }
     });
 
     test('NUT-09 restore returns paired outputs and signatures and rejects '
