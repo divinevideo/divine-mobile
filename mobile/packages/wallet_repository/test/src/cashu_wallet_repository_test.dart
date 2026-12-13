@@ -45,6 +45,56 @@ class _RefusingSigner implements NostrSigner {
   void close() {}
 }
 
+/// Signer that answers as a different account: it encrypts for the wallet
+/// but returns events re-authored and validly signed by another key.
+class _OtherAccountSigner implements NostrSigner {
+  _OtherAccountSigner(String walletPriv, String otherPriv)
+    : _wallet = LocalNostrSigner(walletPriv),
+      _other = LocalNostrSigner(otherPriv);
+
+  final LocalNostrSigner _wallet;
+  final LocalNostrSigner _other;
+
+  @override
+  Future<String?> getPublicKey() => _wallet.getPublicKey();
+
+  @override
+  Future<Event?> signEvent(Event event) async {
+    final otherPub = await _other.getPublicKey();
+    return _other.signEvent(
+      Event(
+        otherPub!,
+        event.kind,
+        event.tags,
+        event.content,
+        createdAt: event.createdAt,
+      ),
+    );
+  }
+
+  @override
+  Future<Map<dynamic, dynamic>?> getRelays() async => <dynamic, dynamic>{};
+
+  @override
+  Future<String?> encrypt(String pubkey, String plaintext) =>
+      _wallet.encrypt(pubkey, plaintext);
+
+  @override
+  Future<String?> decrypt(String pubkey, String ciphertext) =>
+      _wallet.decrypt(pubkey, ciphertext);
+
+  @override
+  Future<String?> nip44Encrypt(String pubkey, String plaintext) =>
+      _wallet.nip44Encrypt(pubkey, plaintext);
+
+  @override
+  Future<String?> nip44Decrypt(String pubkey, String ciphertext) =>
+      _wallet.nip44Decrypt(pubkey, ciphertext);
+
+  @override
+  void close() {}
+}
+
 /// Synthetic local mint simulator that produces real secp256k1 blind
 /// signatures (NUT-00 + NUT-12 DLEQ) and supports NUT-09 restore, NUT-07
 /// checkstate, NUT-04/20 mint quotes, and NUT-05 melt quotes!
@@ -62,6 +112,10 @@ class _SyntheticMint {
   }
 
   bool supportsNut09 = true;
+  bool supportsNut08 = true;
+  bool withholdMeltChange = false;
+  bool restoreDropFirst = false;
+  int? meltStatusAmountOverride;
   bool failMintHttpOnce = false;
   MeltQuoteState meltOutcome = MeltQuoteState.paid;
   bool failMeltTransport = false;
@@ -105,7 +159,7 @@ class _SyntheticMint {
             '4': <String, dynamic>{'disabled': false},
             '5': <String, dynamic>{'disabled': false},
             '7': <String, dynamic>{'supported': true},
-            '8': <String, dynamic>{'supported': true},
+            '8': <String, dynamic>{'supported': supportsNut08},
             '9': <String, dynamic>{'supported': supportsNut09},
             '11': <String, dynamic>{'supported': true},
             '12': <String, dynamic>{'supported': true},
@@ -284,6 +338,10 @@ class _SyntheticMint {
           matchedSig.add(found.sig.toJson());
         }
       }
+      if (restoreDropFirst && matchedOut.isNotEmpty) {
+        matchedOut.removeAt(0);
+        matchedSig.removeAt(0);
+      }
       return http.Response(
         jsonEncode(<String, dynamic>{
           'outputs': matchedOut,
@@ -330,7 +388,7 @@ class _SyntheticMint {
       return http.Response(
         jsonEncode(<String, dynamic>{
           'quote': 'melt-q-1',
-          'amount': _meltAmount,
+          'amount': meltStatusAmountOverride ?? _meltAmount,
           'fee_reserve': 1,
           'state': paidMeltResponseLost
               ? 'PAID'
@@ -372,7 +430,11 @@ class _SyntheticMint {
           for (final amount in _pubKeys.keys)
             if (maxChange & amount != 0) amount,
         ];
-        for (var i = 0; i < outputs.length && i < amounts.length; i++) {
+        for (
+          var i = 0;
+          !withholdMeltChange && i < outputs.length && i < amounts.length;
+          i++
+        ) {
           change.add(
             _signOutput(
               BlindedMessage(
@@ -2006,6 +2068,154 @@ void main() {
         // The lost export never reached the user, so its restore returns all
         // of its sats; only the second export leaves the wallet.
         expect(repo.currentSnapshot.totalSats, 28);
+      },
+    );
+
+    test(
+      'refuses a melt needing change at a mint without change recovery',
+      () async {
+        mint.supportsNut08 = false;
+        await fund(32);
+
+        final result = await repo.meltToInvoice(bolt11: _bolt11ForSats(21));
+
+        expect(result.outcome, PaymentOutcome.failed);
+        expect(mint.meltCalls, 0);
+        expect(repo.currentSnapshot.totalSats, 32);
+      },
+    );
+
+    test(
+      'keeps a paid melt unsettled when its change does not come back',
+      () async {
+        await fund(32);
+        mint.withholdMeltChange = true;
+
+        final result = await repo.meltToInvoice(bolt11: _bolt11ForSats(21));
+
+        expect(result.outcome, PaymentOutcome.unknown);
+        expect(repo.currentSnapshot.unsettledOperationCount, 1);
+      },
+    );
+
+    test(
+      'does not settle a melt from a status for a different amount',
+      () async {
+        await fund(32);
+        mint.failMeltTransport = true;
+        final first = await repo.meltToInvoice(bolt11: _bolt11ForSats(21));
+        expect(first.outcome, PaymentOutcome.unknown);
+
+        mint
+          ..failMeltTransport = false
+          ..meltVerifyUnpaid = true
+          ..meltStatusAmountOverride = 99;
+        await refreshPastGrace();
+
+        expect(repo.currentSnapshot.unsettledOperationCount, 1);
+      },
+    );
+
+    test(
+      'keeps a swap unsettled when the mint restores only part of it',
+      () async {
+        await fund(16);
+        mint
+          ..loseSwapResponseOnce = true
+          ..restoreDropFirst = true;
+        await expectLater(
+          repo.exportCashuToken(amountSats: 4),
+          throwsA(isA<CashuException>()),
+        );
+
+        await refreshPastGrace();
+
+        expect(repo.currentSnapshot.unsettledOperationCount, 1);
+      },
+    );
+
+    test('publishes nothing signed as a different account', () async {
+      final published = <Event>[];
+      when(
+        () => nostr.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenAnswer((call) async {
+        final event = call.positionalArguments.first as Event;
+        published.add(event);
+        return okPublish(event);
+      });
+      final wrongSigner = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: _OtherAccountSigner(accountPriv, recipientPriv),
+        nostrClient: nostr,
+        localStore: store,
+        clock: () => now,
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+      );
+      addTearDown(wrongSigner.dispose);
+
+      final deposit = await wrongSigner.createDepositQuote(amountSats: 16);
+      mint.mintQuotes[deposit.quoteId] = (
+        amount: 16,
+        state: MintQuoteState.paid,
+        pubkey: null,
+        expiry: 1765503600,
+      );
+      await wrongSigner.claimDeposit(
+        mintUrl: mintUrl,
+        quoteId: deposit.quoteId,
+      );
+      await wrongSigner.refresh();
+
+      expect(published.where((event) => event.pubkey != accountPub), isEmpty);
+    });
+
+    test(
+      'leaves an incoming Nutzap locked to someone else unclaimed',
+      () async {
+        final lockedOut = blindMessage(
+          secret: createP2pkSecret('02$recipientPub'),
+          amount: 16,
+          keysetId: mint.keysetId,
+        );
+        final lockedProof = unblindSignature(
+          signature: mint._signOutput(lockedOut.message),
+          output: lockedOut,
+          mintPublicKeyHex: mint._pubKeys[16]!,
+        );
+        final nutzap = (await LocalNostrSigner(recipientPriv).signEvent(
+          Event(
+            recipientPub,
+            WalletKind.nutzap,
+            buildNutzapTags(
+              lockedProofs: <CashuProof>[lockedProof],
+              recipientMintRawUrl: mintUrl,
+              recipientPubkey: accountPub,
+              relayHint: 'wss://relay.divine.video',
+            ),
+            'not yours',
+          ),
+        ))!;
+        when(
+          () => nostr.readEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((call) async {
+          final filters = call.positionalArguments.first as List<Filter>;
+          final wantsNutzaps = filters.any(
+            (filter) => filter.kinds?.contains(WalletKind.nutzap) ?? false,
+          );
+          return QueryResult(
+            events: wantsNutzaps ? <Event>[nutzap] : const <Event>[],
+            endedBy: QueryEnd.complete,
+          );
+        });
+
+        await repo.refresh();
+
+        expect(mint.swapCalls, 0);
+        expect(repo.currentSnapshot.totalSats, 0);
       },
     );
 
