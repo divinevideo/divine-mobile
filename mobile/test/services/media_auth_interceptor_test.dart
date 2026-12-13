@@ -435,6 +435,39 @@ void main() {
         );
       });
 
+      test('does not ask for an 18+ confirmation once asking finds a '
+          'protected minor', () async {
+        var protectedMinor = false;
+        when(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).thenAnswer((_) async {
+          awaitingAccountStatus = false;
+          protectedMinor = true;
+        });
+        when(
+          () => mockAgeVerificationService.isProtectedMinor,
+        ).thenAnswer((_) => protectedMinor);
+        when(
+          () => mockAgeVerificationService.isAdultContentVerified,
+        ).thenReturn(false);
+        await LogCaptureService().clearAllLogs();
+
+        final result = await interceptor.handleUnauthorizedMedia(
+          context: mockContext,
+          sha256Hash: 'abc123',
+          category: 'nudity',
+        );
+
+        expect(result, isA<ViewerAuthUnavailable>());
+        verify(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).called(1);
+        verifyNever(
+          () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+        );
+        _expectProtectedMinorLoggedNotDecline();
+      });
+
       test('lets a verified adult in once asking brings the status', () async {
         when(
           () => mockAgeVerificationService.askForAccountStatus(),
