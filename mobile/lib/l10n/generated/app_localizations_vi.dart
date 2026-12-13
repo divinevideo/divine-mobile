@@ -10145,6 +10145,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Sắp xếp điểm ảnh';
 
   @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
   String get videoEditorEffectFisheye => 'Mắt cá';
 
   @override

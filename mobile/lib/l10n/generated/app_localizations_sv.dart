@@ -10193,6 +10193,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Pixelsortering';
 
   @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
   String get videoEditorEffectFisheye => 'Fisköga';
 
   @override
