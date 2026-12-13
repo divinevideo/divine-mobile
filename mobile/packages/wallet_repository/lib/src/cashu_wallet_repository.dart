@@ -532,7 +532,7 @@ class CashuWalletRepository implements WalletRepository {
       CurrentVersionFailed() => null,
     };
 
-    // Advertise only mints that can enforce locks and verify and restore proofs.
+    // Advertise mints that can enforce locks, verify proofs, and restore them.
     final usableLocalMints = <String>[];
     for (final mint in state.mints) {
       if (await _mintSupports(mint, const [9, 11, 12])) {

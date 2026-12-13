@@ -26,7 +26,9 @@ final walletEnabledProvider = Provider<bool>((ref) {
   return ref.watch(nostrSessionProvider).isReadyForActiveClient;
 });
 
-final _closingWalletsProvider = Provider((ref) => <String, Future<void>>{});
+final _closingWalletsProvider = Provider<Map<String, Future<void>>>(
+  (ref) => {},
+);
 
 /// Account-scoped [WalletRepository].
 ///
@@ -103,9 +105,9 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
     closingWallets[pubkey] = closing;
     unawaited(
       closing.whenComplete(() {
-        if (identical(closingWallets[pubkey], closing)) {
-          closingWallets.remove(pubkey);
-        }
+        closingWallets.removeWhere(
+          (key, value) => key == pubkey && identical(value, closing),
+        );
       }),
     );
   });

@@ -169,7 +169,7 @@ void main() {
         'paid': true,
       });
       expect(legacyMintPaid.state, equals(MintQuoteState.paid));
-      expect(legacyMintPaid.props, hasLength(7));
+      expect(legacyMintPaid.claimableAmount, isNull);
 
       final legacyMintUnpaid = MintQuote.fromJson(const <String, dynamic>{
         'quote': 'q2',
