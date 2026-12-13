@@ -289,7 +289,10 @@ class _WalletReadyBody extends StatelessWidget {
                   type: DivineButtonType.secondary,
                   expanded: true,
                   size: DivineButtonSize.small,
-                  onPressed: state.isBusy || snapshot.totalSats <= 0
+                  onPressed:
+                      state.isBusy ||
+                          snapshot.totalSats <= 0 ||
+                          state.exportedToken != null
                       ? null
                       : () => _showExportSheet(context, bloc),
                 ),

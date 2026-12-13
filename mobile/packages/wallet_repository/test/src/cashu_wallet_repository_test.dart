@@ -1126,6 +1126,10 @@ void main() {
       );
       expect(exported.startsWith('cashuB'), isTrue);
       expect(repo.currentSnapshot.totalSats, equals(54));
+      expect((await store.read(accountPub))?.pendingExportedToken, exported);
+
+      await repo.dismissExportedToken();
+      expect((await store.read(accountPub))?.pendingExportedToken, isNull);
 
       final redeemed = await repo.redeemCashuToken(exported);
       expect(redeemed, equals(10));

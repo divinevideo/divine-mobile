@@ -57,6 +57,12 @@ abstract class WalletRepository {
     String? memo,
   });
 
+  /// Last exported token awaiting dismissal, if any.
+  String? get pendingExportedToken;
+
+  /// Dismisses the locally retained copy of the last exported token.
+  Future<void> dismissExportedToken();
+
   /// Melts ecash to pay an arbitrary BOLT11 Lightning invoice (withdraw).
   Future<ZapPaymentResult> meltToInvoice({
     required String bolt11,
@@ -86,6 +92,12 @@ abstract class WalletRepository {
 class DisabledWalletRepository implements WalletRepository {
   /// Creates a [DisabledWalletRepository].
   const DisabledWalletRepository();
+
+  @override
+  String? get pendingExportedToken => null;
+
+  @override
+  Future<void> dismissExportedToken() async {}
 
   @override
   bool get isEnabled => false;

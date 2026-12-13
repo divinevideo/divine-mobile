@@ -1022,6 +1022,11 @@ class CashuWalletRepository implements WalletRepository {
       throw ArgumentError.value(amountSats, 'amountSats', 'Must be positive');
     }
     var state = await _loadState();
+    if (state.pendingExportedToken != null) {
+      throw StateError(
+        'Dismiss the previous exported token before exporting another',
+      );
+    }
     final targetMint = _resolveMintUrl(state, mintUrl);
     final bucket = _bucketProofs(state, targetMint, 'sat');
     final feeMap = await _ensureKeysetFees(targetMint);
@@ -1082,9 +1087,17 @@ class CashuWalletRepository implements WalletRepository {
     );
     final sendProofs = allProofs.sublist(0, sendBlinded.pending.length);
     final changeProofs = allProofs.sublist(sendBlinded.pending.length);
+    final exported = encodeCashuTokenV4(
+      CashuToken(
+        mint: targetMint,
+        unit: 'sat',
+        proofs: sendProofs,
+        memo: memo,
+      ),
+    );
 
     state = await _commitProofMutation(
-      state: state,
+      state: state.copyWith(pendingExportedToken: exported),
       mintUrl: targetMint,
       unit: 'sat',
       addedProofs: changeProofs,
@@ -1098,14 +1111,18 @@ class CashuWalletRepository implements WalletRepository {
       mintUrl: targetMint,
       memo: memo,
     );
-    return encodeCashuTokenV4(
-      CashuToken(
-        mint: targetMint,
-        unit: 'sat',
-        proofs: sendProofs,
-        memo: memo,
-      ),
-    );
+    return exported;
+  });
+
+  @override
+  String? get pendingExportedToken => _state?.pendingExportedToken;
+
+  @override
+  Future<void> dismissExportedToken() => _enqueue(() async {
+    final state = await _loadState();
+    if (state.pendingExportedToken != null) {
+      await _saveState(state.copyWith(clearPendingExport: true));
+    }
   });
 
   @override

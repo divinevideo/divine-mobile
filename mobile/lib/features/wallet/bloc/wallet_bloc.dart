@@ -99,6 +99,9 @@ sealed class WalletEvent extends Equatable {
   const WalletEvent();
 
   @override
+  bool get stringify => false;
+
+  @override
   List<Object?> get props => const <Object?>[];
 }
 
@@ -235,6 +238,9 @@ class WalletState extends Equatable {
     this.isBusy = false,
     this.feedback = WalletFeedback.none,
   });
+
+  @override
+  bool get stringify => false;
 
   /// High-level screen status.
   final WalletViewStatus status;
@@ -397,6 +403,7 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
         state.copyWith(
           status: WalletViewStatus.ready,
           snapshot: refreshed,
+          exportedToken: _repository.pendingExportedToken,
           history: history,
           isBusy: false,
         ),
@@ -603,11 +610,20 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     }
   }
 
-  void _onExportCleared(
+  Future<void> _onExportCleared(
     WalletExportCleared event,
     Emitter<WalletState> emit,
-  ) {
-    emit(state.copyWith(clearExportedToken: true));
+  ) async {
+    try {
+      await _repository.dismissExportedToken();
+      emit(state.copyWith(clearExportedToken: true));
+    } on Exception {
+      emit(
+        state.copyWith(
+          feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
+        ),
+      );
+    }
   }
 
   Future<void> _onWithdrawInvoiceRequested(

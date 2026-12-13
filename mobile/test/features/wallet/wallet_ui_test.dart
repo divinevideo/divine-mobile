@@ -33,6 +33,12 @@ class _TestWalletRepository implements WalletRepository {
   final _controller = StreamController<WalletSnapshot>.broadcast();
 
   @override
+  String? get pendingExportedToken => null;
+
+  @override
+  Future<void> dismissExportedToken() async {}
+
+  @override
   bool get isEnabled => _snapshot.isEnabled;
 
   @override

@@ -419,6 +419,7 @@ class WalletLocalState extends Equatable {
     this.processedNutzapIds = const <String>{},
     this.unredeemableNutzapIds = const <String>{},
     this.activeDepositQuotes = const <DepositQuote>[],
+    this.pendingExportedToken,
     this.lightningAddress,
     this.signerDeclinedAutoInit = false,
   });
@@ -500,6 +501,7 @@ class WalletLocalState extends Equatable {
               .cast<String>()
               .toSet(),
       activeDepositQuotes: activeDepositQuotes,
+      pendingExportedToken: json['pendingExportedToken'] as String?,
       lightningAddress: json['lightningAddress'] as String?,
       signerDeclinedAutoInit: json['signerDeclinedAutoInit'] as bool? ?? false,
     );
@@ -553,6 +555,9 @@ class WalletLocalState extends Equatable {
   /// Pending user-initiated deposit quotes.
   final List<DepositQuote> activeDepositQuotes;
 
+  /// Encoded bearer token retained until the user dismisses the export.
+  final String? pendingExportedToken;
+
   /// Last known `name@divine.video` Lightning address, if any.
   final String? lightningAddress;
 
@@ -580,6 +585,8 @@ class WalletLocalState extends Equatable {
     Set<String>? processedNutzapIds,
     Set<String>? unredeemableNutzapIds,
     List<DepositQuote>? activeDepositQuotes,
+    String? pendingExportedToken,
+    bool clearPendingExport = false,
     String? lightningAddress,
     bool clearLightningAddress = false,
     bool? signerDeclinedAutoInit,
@@ -599,6 +606,9 @@ class WalletLocalState extends Equatable {
     processedNutzapIds: processedNutzapIds ?? this.processedNutzapIds,
     unredeemableNutzapIds: unredeemableNutzapIds ?? this.unredeemableNutzapIds,
     activeDepositQuotes: activeDepositQuotes ?? this.activeDepositQuotes,
+    pendingExportedToken: clearPendingExport
+        ? null
+        : pendingExportedToken ?? this.pendingExportedToken,
     lightningAddress: clearLightningAddress
         ? null
         : (lightningAddress ?? this.lightningAddress),
@@ -647,6 +657,7 @@ class WalletLocalState extends Equatable {
           )
           .toList(),
     'lightningAddress': ?lightningAddress,
+    'pendingExportedToken': ?pendingExportedToken,
     if (signerDeclinedAutoInit) 'signerDeclinedAutoInit': true,
   };
 
@@ -669,6 +680,7 @@ class WalletLocalState extends Equatable {
     processedNutzapIds,
     unredeemableNutzapIds,
     activeDepositQuotes,
+    pendingExportedToken,
     lightningAddress,
     signerDeclinedAutoInit,
   ];

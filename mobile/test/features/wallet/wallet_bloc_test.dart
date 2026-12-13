@@ -28,6 +28,14 @@ class _FakeWalletRepository implements WalletRepository {
            );
 
   @override
+  String? pendingExportedToken;
+
+  @override
+  Future<void> dismissExportedToken() async {
+    pendingExportedToken = null;
+  }
+
+  @override
   bool get isEnabled => true;
 
   WalletSnapshot _snapshot;
@@ -188,7 +196,8 @@ void main() {
     });
 
     test('loads snapshot, history, and handles signer decline', () async {
-      final repo = _FakeWalletRepository();
+      final repo = _FakeWalletRepository()
+        ..pendingExportedToken = 'cashuB_pending_export';
       addTearDown(repo.dispose);
       final bloc = WalletBloc(walletRepository: repo);
       addTearDown(bloc.close);
@@ -205,6 +214,8 @@ void main() {
       );
       expect(bloc.state.snapshot.totalSats, 500);
       expect(bloc.state.history, hasLength(1));
+      expect(bloc.state.exportedToken, 'cashuB_pending_export');
+      expect(bloc.state.toString(), isNot(contains('cashuB_pending_export')));
     });
 
     test('handles deposit quote creation, pending check, and claim', () async {
