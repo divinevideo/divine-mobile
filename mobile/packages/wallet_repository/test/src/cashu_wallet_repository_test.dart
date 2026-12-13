@@ -1310,6 +1310,12 @@ void main() {
                   },
                   <String, dynamic>{
                     'mint_url': 'https://mint-1.example.com',
+                    'quote_id': 'ln-paid-2',
+                    'wallet_pubkey': walletPubXOnly,
+                    'expires_at': 1765503600,
+                  },
+                  <String, dynamic>{
+                    'mint_url': 'https://mint-1.example.com',
                     'quote_id': 'ln-expired-1',
                     'wallet_pubkey': walletPubXOnly,
                     'expires_at': 1765500000, // >1h past now (1765510000)
@@ -1361,6 +1367,12 @@ void main() {
         pubkey: '02$walletPubXOnly',
         expiry: 1765503600,
       );
+      mint.mintQuotes['ln-paid-2'] = (
+        amount: 8,
+        state: MintQuoteState.paid,
+        pubkey: '02$walletPubXOnly',
+        expiry: 1765503600,
+      );
       mint.mintQuotes['ln-expired-1'] = (
         amount: 16,
         state: MintQuoteState.unpaid,
@@ -1378,7 +1390,7 @@ void main() {
       );
       expect(reportedQuotes, contains('ln-expired-1'));
       expect(reportedQuotes, isNot(contains('ln-paid-1')));
-      expect(repo.currentSnapshot.totalSats, equals(0));
+      expect(repo.currentSnapshot.totalSats, equals(8));
       expect(repo.currentSnapshot.unsettledOperationCount, equals(1));
 
       // Server stops listing ln-paid-1 (as if another device reported it),
@@ -1386,7 +1398,7 @@ void main() {
       serverListsQuotes = false;
       now = now.add(const Duration(minutes: 5));
       await repo.refresh();
-      expect(repo.currentSnapshot.totalSats, equals(32));
+      expect(repo.currentSnapshot.totalSats, equals(40));
       expect(repo.currentSnapshot.unsettledOperationCount, equals(0));
 
       await repo.dispose();

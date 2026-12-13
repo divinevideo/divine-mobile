@@ -2628,6 +2628,9 @@ class CashuWalletRepository implements WalletRepository {
             current = await _loadState();
             toReport.add((mintUrl: row.mintUrl, quoteId: row.quoteId));
           } on CashuMintHttpException catch (error) {
+            // The mint call may have failed after saving the WAL record.
+            // Start the next quote from that durable state.
+            current = await _loadState();
             if (error.isUnreachable) {
               unreachableCounts[row.mintUrl] =
                   (unreachableCounts[row.mintUrl] ?? 0) + 1;
