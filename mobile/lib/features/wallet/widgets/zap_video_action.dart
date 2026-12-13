@@ -1,8 +1,6 @@
 // ABOUTME: Thin Zap action button mounted in the video overlay action column.
 // ABOUTME: Resolves recipient profile lud16/lud06 on tap and opens Zap sheet.
 
-import 'dart:async';
-
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +8,7 @@ import 'package:models/models.dart';
 import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/features/wallet/widgets/zap_bottom_sheet.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/widgets/video_feed_item/actions/video_action_button.dart';
@@ -43,27 +42,32 @@ class ZapVideoAction extends ConsumerWidget {
       semanticIdentifier: 'zap_button',
       semanticLabel: l10n.zapActionLabel,
       labelWhenZero: l10n.zapActionLabel,
-      onPressed: () {
-        onInteracted?.call();
+      onPressed: () async {
         final repository = ref.read(walletRepositoryProvider);
         if (!repository.isEnabled) return;
 
-        final profile = ref.read(fetchUserProfileProvider(video.pubkey)).value;
+        final profile = (await AsyncValue.guard(
+          () => ref.read(fetchUserProfileProvider(video.pubkey).future),
+        )).value;
+        if (!context.mounted ||
+            !identical(repository, ref.read(walletRepositoryProvider)) ||
+            !ref.read(canTargetUserProvider(video.pubkey))) {
+          return;
+        }
+        onInteracted?.call();
         final target = ZapTarget(
           recipientPubkey: video.pubkey,
           videoEventId: video.id,
-          videoAddressableCoord: '34236:${video.pubkey}:${video.stableId}',
-          videoKind: 34236,
+          videoAddressableCoord: video.addressableId,
+          videoKind: video.referenceKind,
           recipientLud16: profile?.lud16,
           recipientLud06: profile?.lud06,
         );
-        unawaited(
-          showZapBottomSheet(
-            context: context,
-            walletRepository: repository,
-            target: target,
-            recipientDisplayName: profile?.bestDisplayName,
-          ),
+        await showZapBottomSheet(
+          context: context,
+          walletRepository: repository,
+          target: target,
+          recipientDisplayName: profile?.bestDisplayName,
         );
       },
     );

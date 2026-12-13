@@ -1,14 +1,13 @@
 // ABOUTME: Thin Zap icon button mounted in other-user ProfileActionButtons.
 // ABOUTME: Resolves recipient lud16/lud06 on tap and presents the Zap sheet.
 
-import 'dart:async';
-
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/features/wallet/widgets/zap_bottom_sheet.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/wallet_providers.dart';
 import 'package:wallet_repository/wallet_repository.dart';
@@ -38,25 +37,28 @@ class ZapProfileAction extends ConsumerWidget {
       type: DivineIconButtonType.secondary,
       size: DivineIconButtonSize.small,
       semanticLabel: context.l10n.zapActionLabel,
-      onPressed: () {
+      onPressed: () async {
         final repository = ref.read(walletRepositoryProvider);
         if (!repository.isEnabled) return;
-        final profile = ref
-            .read(fetchUserProfileProvider(recipientPubkey))
-            .value;
+        final profile = (await AsyncValue.guard(
+          () => ref.read(fetchUserProfileProvider(recipientPubkey).future),
+        )).value;
+        if (!context.mounted ||
+            !identical(repository, ref.read(walletRepositoryProvider)) ||
+            !ref.read(canTargetUserProvider(recipientPubkey))) {
+          return;
+        }
         final target = ZapTarget(
           recipientPubkey: recipientPubkey,
           recipientLud16: profile?.lud16,
           recipientLud06: profile?.lud06,
         );
-        unawaited(
-          showZapBottomSheet(
-            context: context,
-            walletRepository: repository,
-            target: target,
-            recipientDisplayName:
-                recipientDisplayName ?? profile?.bestDisplayName,
-          ),
+        await showZapBottomSheet(
+          context: context,
+          walletRepository: repository,
+          target: target,
+          recipientDisplayName:
+              recipientDisplayName ?? profile?.bestDisplayName,
         );
       },
     );
