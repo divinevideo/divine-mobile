@@ -1458,6 +1458,9 @@ void main() {
         ],
       );
       InfiniteVideoFeed feed() => tester.widget(find.byType(InfiniteVideoFeed));
+      expect(feed().bunnyPlaybackSelector, isNull);
+      await flags.setFlag(FeatureFlag.bunnyPlayback, true);
+      await tester.pump();
       final selector = feed().bunnyPlaybackSelector;
       expect(selector, isNotNull);
       await flags.setFlag(FeatureFlag.debugTools, true);

@@ -15,6 +15,7 @@ blurhash_service 100
 bookmarks_repository 100
 cache_sync 100
 caption_generator 100
+cashu_client 95
 categories_repository 100
 challenge_protocol 99
 challenges_repository 95

@@ -38,6 +38,7 @@ void main() {
     ).thenReturn(pager);
     when(pager.loadMore).thenAnswer((_) async => <VideoEvent>[]);
     when(() => pager.hasMore).thenReturn(true);
+    when(() => pager.seenVideosHidden).thenReturn(false);
   });
   FollowingVideoFeedSession session({
     Future<Iterable<String>> Function()? holders,
@@ -61,6 +62,49 @@ void main() {
       expect(await load(feed), same(directPage));
       expect(await load(feed, cursor: '25'), same(directPage));
       expect(feed.hasBadgeAuthors, isFalse);
+    });
+    test('badge pages say whether the pager left out seen videos', () async {
+      final feed = session(holders: () async => ['2' * 64]);
+      when(() => pager.seenVideosHidden).thenReturn(true);
+      expect((await load(feed)).seenVideosHidden, isTrue);
+      expect(
+        (await load(feed, cursor: 'badge-following')).seenVideosHidden,
+        isTrue,
+      );
+    });
+    group('includeSeen', () {
+      Future<HomeFeedResult> loadWithSeen(FollowingVideoFeedSession feed) =>
+          feed.loadPage(
+            ownsRequest: () => owns,
+            isActive: () => active,
+            includeSeen: true,
+          );
+      test('asks home pagination to keep seen videos', () async {
+        const withSeen = HomeFeedResult(videos: [], hasMore: false);
+        when(
+          () => videos.getHomeFeedVideos(
+            authors: any(named: 'authors'),
+            userPubkey: any(named: 'userPubkey'),
+            cursor: any(named: 'cursor'),
+            hideSeen: false,
+          ),
+        ).thenAnswer((_) async => withSeen);
+        expect(await loadWithSeen(session()), same(withSeen));
+      });
+      test('asks for a badge pager that keeps seen videos', () async {
+        direct = [];
+        final keepsSeen = _Pager();
+        when(keepsSeen.loadMore).thenAnswer((_) async => []);
+        when(() => keepsSeen.hasMore).thenReturn(false);
+        when(() => keepsSeen.seenVideosHidden).thenReturn(false);
+        // Leaving hideSeen out matches the default, false.
+        when(() => videos.createBadgeVideoPager(any())).thenReturn(keepsSeen);
+        final feed = session(holders: () async => ['2' * 64]);
+        await loadWithSeen(feed);
+        expect(feed.hasBadgeAuthors, isTrue);
+        verify(keepsSeen.loadMore).called(1);
+        verifyNever(pager.loadMore);
+      });
     });
     test('missing badge snapshot is terminal without calling home', () async {
       final result = await load(session(), cursor: 'badge-following');
@@ -95,6 +139,7 @@ void main() {
         final replacement = _Pager();
         when(replacement.loadMore).thenAnswer((_) async => []);
         when(() => replacement.hasMore).thenReturn(false);
+        when(() => replacement.seenVideosHidden).thenReturn(false);
         when(
           () => videos.createBadgeVideoPager(any(), hideSeen: true),
         ).thenReturn(replacement);

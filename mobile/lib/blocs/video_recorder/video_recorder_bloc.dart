@@ -495,6 +495,7 @@ class VideoRecorderBloc
   bool _remotePreviewReady = true;
   int _lifecycleRevision = 0;
   bool _isAppForeground = true;
+  int _tipsPreviewPauseCount = 0;
 
   /// SharedPreferences key for the viewfinder level's on/off choice.
   static const levelEnabledPrefsKey = 'camera_level_enabled';
@@ -922,10 +923,20 @@ class VideoRecorderBloc
     VideoRecorderAppLifecycleChanged event,
     Emitter<VideoRecorderBlocState> emit,
   ) async {
-    final revision = ++_lifecycleRevision;
     final resumed = event.state == AppLifecycleState.resumed;
-    if (!event.isTabTransition) _isAppForeground = resumed;
-    if (resumed && !_isAppForeground) return;
+    if (event.isTipsSheetTransition) {
+      if (resumed) {
+        if (_tipsPreviewPauseCount == 0) return;
+        _tipsPreviewPauseCount--;
+      } else {
+        _tipsPreviewPauseCount++;
+        if (_tipsPreviewPauseCount > 1) return;
+      }
+    } else if (!event.isTabTransition) {
+      _isAppForeground = resumed;
+    }
+    if (resumed && (!_isAppForeground || _tipsPreviewPauseCount > 0)) return;
+    final revision = ++_lifecycleRevision;
     _remotePreviewReady = false;
     _syncRemoteRecorder(state);
     // Tabs without a camera intentionally keep it paused. Track the foreground

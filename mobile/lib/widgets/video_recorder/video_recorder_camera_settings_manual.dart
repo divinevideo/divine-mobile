@@ -1,36 +1,47 @@
 // ABOUTME: The manual exposure, focus and white balance controls of the
-// ABOUTME: camera settings page: a switch per section and its sliders
+// ABOUTME: camera settings page: what each Auto/Manual switch sets, and sliders
 
 part of 'video_recorder_camera_settings.dart';
 
-/// Switches exposure between the camera's metering and [_IsoSlider] with
-/// [_ShutterSlider].
-class _ManualExposureTile extends StatelessWidget {
-  const _ManualExposureTile({required this.settings});
+/// [settings] with exposure switched to [_IsoSlider] with [_ShutterSlider],
+/// or back to the camera's metering.
+CameraPictureSettings _withManualExposure(
+  CameraPictureSettings settings, {
+  required bool manual,
+}) => manual
+    // Starts from what the camera metered; the brightness stays set for when
+    // manual turns off again.
+    ? settings.copyWith(
+        manualExposure: const CameraManualExposure(),
+        isExposureLocked: false,
+      )
+    : settings.copyWith(clearManualExposure: true);
 
-  final CameraPictureSettings settings;
+/// [settings] with focus switched to [_FocusSlider], or back to autofocus.
+CameraPictureSettings _withManualFocus(
+  CameraPictureSettings settings, {
+  required bool manual,
+}) => manual
+    // Starts where autofocus stood.
+    ? settings.copyWith(
+        manualFocus: const CameraManualFocus(),
+        isFocusLocked: false,
+      )
+    : settings.copyWith(clearManualFocus: true);
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return DivineSwitchTile(
-      title: l10n.videoRecorderCameraSettingsManualExposureLabel,
-      subtitle: l10n.videoRecorderCameraSettingsManualExposureHint,
-      value: settings.manualExposure != null,
-      onChanged: (manual) => _apply(
-        context,
-        manual
-            // Starts from what the camera metered; the brightness stays set
-            // for when manual turns off again.
-            ? settings.copyWith(
-                manualExposure: const CameraManualExposure(),
-                isExposureLocked: false,
-              )
-            : settings.copyWith(clearManualExposure: true),
-      ),
-    );
-  }
-}
+/// [settings] with white balance switched to [_TemperatureSlider] with
+/// [_TintSlider], or back to the presets.
+CameraPictureSettings _withManualWhiteBalance(
+  CameraPictureSettings settings, {
+  required bool manual,
+}) => manual
+    // Starts from the white balance the camera runs; the preset stays set
+    // for when manual turns off again.
+    ? settings.copyWith(
+        manualWhiteBalance: const CameraManualWhiteBalance(),
+        isWhiteBalanceLocked: false,
+      )
+    : settings.copyWith(clearManualWhiteBalance: true);
 
 class _IsoSlider extends StatelessWidget {
   const _IsoSlider({
@@ -75,6 +86,7 @@ class _IsoSlider extends StatelessWidget {
           value: index.toDouble(),
           max: (stops.length - 1).toDouble(),
           divisions: stops.length - 1,
+          showDivisionMarks: false,
           semanticLabel: l10n.videoRecorderCameraSettingsIsoLabel,
           semanticValue: format,
           onChanged: (position) {
@@ -141,6 +153,7 @@ class _ShutterSlider extends StatelessWidget {
           value: index.toDouble(),
           max: (stops.length - 1).toDouble(),
           divisions: stops.length - 1,
+          showDivisionMarks: false,
           semanticLabel: l10n.videoRecorderCameraSettingsShutterLabel,
           semanticValue: (position) =>
               l10n.videoRecorderCameraSettingsShutterSemanticValue(
@@ -159,33 +172,6 @@ class _ShutterSlider extends StatelessWidget {
           },
           onChangeEnd: (_) => onPreviewChanged(null),
         ),
-      ),
-    );
-  }
-}
-
-/// Switches focus between autofocus and [_FocusSlider].
-class _ManualFocusTile extends StatelessWidget {
-  const _ManualFocusTile({required this.settings});
-
-  final CameraPictureSettings settings;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return DivineSwitchTile(
-      title: l10n.videoRecorderCameraSettingsManualFocusLabel,
-      subtitle: l10n.videoRecorderCameraSettingsManualFocusHint,
-      value: settings.manualFocus != null,
-      onChanged: (manual) => _apply(
-        context,
-        manual
-            // Starts where autofocus stood.
-            ? settings.copyWith(
-                manualFocus: const CameraManualFocus(),
-                isFocusLocked: false,
-              )
-            : settings.copyWith(clearManualFocus: true),
       ),
     );
   }
@@ -252,35 +238,6 @@ class _FocusSlider extends StatelessWidget {
   }
 }
 
-/// Switches white balance between the presets and [_TemperatureSlider] with
-/// [_TintSlider].
-class _ManualWhiteBalanceTile extends StatelessWidget {
-  const _ManualWhiteBalanceTile({required this.settings});
-
-  final CameraPictureSettings settings;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return DivineSwitchTile(
-      title: l10n.videoRecorderCameraSettingsManualWhiteBalanceLabel,
-      subtitle: l10n.videoRecorderCameraSettingsManualWhiteBalanceHint,
-      value: settings.manualWhiteBalance != null,
-      onChanged: (manual) => _apply(
-        context,
-        manual
-            // Starts from the white balance the camera runs; the preset
-            // stays set for when manual turns off again.
-            ? settings.copyWith(
-                manualWhiteBalance: const CameraManualWhiteBalance(),
-                isWhiteBalanceLocked: false,
-              )
-            : settings.copyWith(clearManualWhiteBalance: true),
-      ),
-    );
-  }
-}
-
 class _TemperatureSlider extends StatelessWidget {
   const _TemperatureSlider({
     required this.settings,
@@ -319,6 +276,7 @@ class _TemperatureSlider extends StatelessWidget {
           min: min,
           max: max,
           divisions: ((max - min) / _temperatureStep).round(),
+          showDivisionMarks: false,
           semanticLabel: l10n.videoEditorTuneTemperature,
           semanticValue: format,
           onChanged: (next) {
@@ -364,6 +322,7 @@ class _TintSlider extends StatelessWidget {
     return _PreviewSliderRow(
       label: l10n.videoEditorTuneTint,
       valueLabel: tint == null ? null : format(value),
+      isAdjusted: tint != null && format(value) != format(0),
       isPreviewing: isPreviewing,
       slider: Semantics(
         identifier: SemanticIds.cameraSettingsTintSlider,
@@ -372,6 +331,8 @@ class _TintSlider extends StatelessWidget {
           min: min,
           max: max,
           divisions: ((max - min) / _tintStep).round(),
+          origin: 0,
+          showDivisionMarks: false,
           semanticLabel: l10n.videoEditorTuneTint,
           semanticValue: format,
           onChanged: (next) {

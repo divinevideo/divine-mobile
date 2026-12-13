@@ -186,6 +186,25 @@ void main() {
   });
 
   group(VideoFeedBlocState, () {
+    group('isCaughtUp', () {
+      test(
+        'is false once nobody is followed, even after seen were left out',
+        () {
+          const caughtUp = VideoFeedBlocState(
+            status: VideoFeedStatus.success,
+            mode: FeedMode.following,
+            seenVideosHidden: true,
+          );
+          expect(caughtUp.isCaughtUp, isTrue);
+
+          final noFollows = caughtUp.copyWith(
+            error: VideoFeedError.noFollowedUsers,
+          );
+          expect(noFollows.isCaughtUp, isFalse);
+        },
+      );
+    });
+
     group('feedContextTitle', () {
       test('names a followed people list by its current name', () {
         final state = VideoFeedBlocState(

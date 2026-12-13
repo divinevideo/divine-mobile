@@ -3398,6 +3398,20 @@ class AppLocalizationsAm extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'ለመለያዎ ተቆልፏል';
 
   @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'መለያዎ ገና አልተረጋገጠም፣ ስለዚህ ይህ ቅንብር ለጊዜው ተይዟል።';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'እንደገና ይሞክሩ';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'በመፈተሽ ላይ...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'አሁን መለያዎን ማረጋገጥ አልተቻለም። ትንሽ ቆይተው እንደገና ይሞክሩ።';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override
@@ -5147,6 +5161,13 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'ከሚከተሏቸው ሰዎች አዲስ ነገር የለም።\nተጨማሪ የሚወዷቸውን ፈጣሪዎች ያግኙ እና ይከተሉዋቸው።';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'ሁሉንም አይተዋል።\nከሚከተሏቸው ሰዎች ያሉትን ሁሉንም ቪዲዮዎች አይተዋል።';
+
+  @override
+  String get feedFollowingShowSeen => 'እንደገና ይመልከቱ';
 
   @override
   String get feedLatestEmpty => 'እስካሁን ምንም አዲስ ቪዲዮዎች የሉም።\nበቅርቡ ተመልሰው ይመልከቱ።';
@@ -9591,6 +9612,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderCameraSettingsSlowMotionSoundHint => 'ኦዲዮ ሲታከል አይገኝም';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'ራስ-ሰር';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'በእጅ';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'በእጅ የሚስተካከል ተጋላጭነት';
 
@@ -10087,6 +10114,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectFlutedGlass => 'ባለሸንተረር መስታወት';
+
+  @override
+  String get videoEditorEffectFrostedGlass => 'ደብዛዛ መስታወት';
 
   @override
   String get videoEditorEffectTunnel => 'ዋሻ';
@@ -18408,4 +18438,132 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine ለተቃውሞ የሚዳርግ ይዘት ወይም ተሳዳቢ ተጠቃሚዎች ምንም ትዕግሥት የለውም።';
+
+  @override
+  String get cameraTipsOpenLabel => 'የ6 ሰከንድ ምክሮች';
+
+  @override
+  String get cameraTipsSheetTitle => 'የ6 ሰከንድ ምክሮች';
+
+  @override
+  String get cameraTipsAttribution => 'ትምህርቶች በ @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'ለዚህ መሳሪያ';
+
+  @override
+  String get cameraTipsMoreSection => 'ተጨማሪ የ6 ሰከንድ ምክሮች';
+
+  @override
+  String get cameraTipsAllSection => 'የ6 ሰከንድ ትምህርቶችን ይመልከቱ';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'የቪዲዮ ትምህርቶችን መጫን አልተቻለም';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'እንደገና ሞክር';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'ከ @howtodivine አዳዲስ የ6 ሰከንድ ትምህርቶችን ለማግኘት በቅርቡ ተመልሰው ይመልከቱ።';
+
+  @override
+  String get cameraTipsPlayingBadge => 'በመጫወት ላይ';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'ትምህርቱን አጫውት';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'ትምህርቱን ለጊዜው አቁም';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'የትምህርቱን ድምጽ ዝጋ';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'የትምህርቱን ድምጽ ክፈት';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'የትምህርት ማጫወቻውን ዝጋ';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'ቅድመ እይታ አሁን አይገኝም';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$secondsሰ';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'እስከ 6 ሰከንድ የሚደርሱ ክሊፖችን ለመቅረጽ መቅረጫውን ይንኩ ወይም ይያዙ፣ ከዚያ በአርታኢው ውስጥ ያስተካክሉ።';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'በአንድ ጊዜ አንድ ፍሬም ለማንሳት እና ተደጋጋሚ አኒሜሽን ለመገንባት መቅረጫውን ይንኩ።';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'ጓደኞችን በጋራ የተከፈለ ማያ ገጽ የ6 ሰከንድ ሉፕ እንዲቀርጹ ይጋብዙ።';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'ፈጣን የ6 ሰከንድ ሉፖችን ለመቅረጽ በካሬ ቅድመ እይታው ላይ የትኛውም ቦታ ነክተው ይያዙ።';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'ምግቡ በሰው የተሰራ ሆኖ እንዲቆይ እያንዳንዱ የDivine ቪዲዮ በመተግበሪያው ውስጥ ይቀረጻል።';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'ክሊፖችን ይቁረጡ፣ ድምጾችን ያክሉ፣ ይሳሉ ወይም ተለጣፊዎችን ያስቀምጡ — ሲፈልጉ ረቂቅዎ ደህንነቱ የተጠበቀ ነው።';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'የጽሑፍ ሽፋኖችን ያስውቡ እና በፍሬምዎ ላይ ወደፈለጉት ቦታ ይጎትቷቸው።';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'በቪዲዮዎ ላይ በቀጥታ ይሳሉ፣ አፍታዎችን ያጉሉ ወይም መደበቅ የሚፈልጓቸውን ቦታዎች ይሸፍኑ።';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'ሌሎች ወደ ሉፕዎ እንዲቀላቀሉ ጥቅሶችን፣ ጥያቄዎችን ወይም የምላሽ ተለጣፊዎችን ያክሉ።';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'ሙዚቃን፣ ብጁ ድምጾችን ወይም የድምጽ መግለጫን ያክሉ እና ከክሊፖችዎ ጋር ያስተካክሏቸው።';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'ክሊፖችን በተከፈለ ማያ ገጽ አቀማመጥ ያደራጁ ወይም እንደ ተንሳፋፊ ሽፋን ይለዩዋቸው።';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'ለሉፕዎ የራሱ የሆነ መልክ ለመስጠት የእይታ ተጽዕኖዎችን፣ ማጣሪያዎችን ወይም የቀለም ማስተካከያዎችን ያጣምሩ።';
+
+  @override
+  String get videoRecorderModeHintCapture => 'ከድምጾች እና ተጽዕኖዎች ጋር ባለብዙ ክሊፕ ቀረጻ';
+
+  @override
+  String get videoRecorderModeHintStopMotion => 'ፍሬም በፍሬም አኒሜሽን ያንሱ';
+
+  @override
+  String get videoRecorderModeHintTogether => 'ከጓደኞች ጋር የተከፈለ ማያ ገጽ ሉፕ ይቅረጹ';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'ካሬ የ6 ሰከንድ ሉፖችን ለመቅረጽ የትኛውም ቦታ ይያዙ';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'ለምን የDivine ቪዲዮዎች በመተግበሪያው ውስጥ ይቀረጻሉ';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'ለመቅረጽ ይንኩ ወይም ይያዙ';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => 'ፍሬም ለማንሳት ይንኩ';
+
+  @override
+  String get videoRecorderShutterHintClassic => 'ለመቅረጽ የትኛውም ቦታ ነክተው ይያዙ';
 }

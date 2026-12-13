@@ -1896,12 +1896,7 @@ class DmRepository {
     _resetTicketHandoffs(forgetResumed: true);
     // Drop a pending read-marker publish and any un-flushed read cursors so
     // they never leak across an account switch. #4977.
-    _readMarkerDebounce?.cancel();
-    _readMarkerDebounce = null;
-    _readRetryTimer?.cancel();
-    _readRetryTimer = null;
-    _readRetryAttempt = 0;
-    _readFlush = null;
+    _resetReadMarkerFlush();
     unawaited(_dismissalSubscription?.cancel());
     _dismissalSubscription = null;
     _pendingReadCursors.clear();
@@ -4113,6 +4108,8 @@ class DmRepository {
     // subscription (or completing a publish) after the stop. See #4974.
     _resetGeneration++;
     _endSessionReads();
+    // Keep the persisted cursor and pending in-memory cursors for a restart.
+    _resetReadMarkerFlush();
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _liveCatchUp?.cancelHoldLimit();
@@ -4147,15 +4144,6 @@ class DmRepository {
     _verifyIsolate?.close();
     _verifyIsolate = null;
     _verifyIsolateSpawnFailed = false;
-    // Cancel a pending read-marker publish; the cursor is persisted, so it
-    // republishes on the next read or session. Keep _pendingReadCursors — the
-    // same user may resume listening. #4977.
-    _readMarkerDebounce?.cancel();
-    _readMarkerDebounce = null;
-    _readRetryTimer?.cancel();
-    _readRetryTimer = null;
-    _readRetryAttempt = 0;
-    _readFlush = null;
     unawaited(_dismissalSubscription?.cancel());
     _dismissalSubscription = null;
     final dms = _giftWrapSubscription;
@@ -14662,7 +14650,27 @@ class DmRepository {
   final Duration _readStateRetryDelay;
   Timer? _readRetryTimer;
   int _readRetryAttempt = 0;
-  bool _readSigningBlocked = false;
+
+  /// Set when a retry would fail the same way: the signer needs the user, or
+  /// every relay refused the marker for good. Only an explicit flush (a read,
+  /// start-up, a reconnect) clears it; the timer does not.
+  bool _readTimerRetryPaused = false;
+
+  /// An explicit flush arrived while an attempt was in flight. That attempt's
+  /// snapshot may predate the reads that asked for it, and it may end by
+  /// pausing retries, so one more explicit flush runs after it.
+  bool _readExplicitFlushQueued = false;
+
+  void _resetReadMarkerFlush() {
+    _readMarkerDebounce?.cancel();
+    _readMarkerDebounce = null;
+    _readRetryTimer?.cancel();
+    _readRetryTimer = null;
+    _readRetryAttempt = 0;
+    _readTimerRetryPaused = false;
+    _readExplicitFlushQueued = false;
+    _readFlush = null;
+  }
 
   /// Whether this account has durable read actions awaiting relay delivery.
   bool get hasPendingReadState {
@@ -14672,7 +14680,7 @@ class DmRepository {
 
   void _schedulePendingReadRetry() {
     if (_disposed ||
-        _readSigningBlocked ||
+        _readTimerRetryPaused ||
         !hasPendingReadState ||
         !isInitialized ||
         _messageService == null) {
@@ -14686,27 +14694,40 @@ class DmRepository {
     _readRetryAttempt++;
     _readRetryTimer = Timer(Duration(milliseconds: milliseconds), () {
       _readRetryTimer = null;
-      unawaited(_flushReadStateWithPolicy(allowSigning: false));
+      unawaited(_flushReadStateWithPolicy(explicit: false));
     });
   }
 
   /// Retries durable reads without requiring another user action.
   Future<void> flushPendingReadState() =>
-      _flushReadStateWithPolicy(allowSigning: true);
+      _flushReadStateWithPolicy(explicit: true);
 
-  Future<void> _flushReadStateWithPolicy({required bool allowSigning}) {
-    if (allowSigning) _readSigningBlocked = false;
-    if (_readSigningBlocked) return Future<void>.value();
+  Future<void> _flushReadStateWithPolicy({required bool explicit}) {
+    if (_disposed) return Future<void>.value();
+    if (explicit) _readTimerRetryPaused = false;
+    if (_readTimerRetryPaused) return Future<void>.value();
     _readMarkerDebounce?.cancel();
     _readMarkerDebounce = null;
     final running = _readFlush;
-    if (running != null) return running;
-    final operation = _applyAccountDismissals().then(
-      (_) => _publishReadMarker(),
-    );
+    if (running != null) {
+      if (explicit) _readExplicitFlushQueued = true;
+      return running;
+    }
+    final generation = _resetGeneration;
+    final operation = _applyAccountDismissals().then((_) async {
+      if (!_disposed && generation == _resetGeneration) {
+        await _publishReadMarker();
+      }
+    });
     _readFlush = operation;
     return operation.whenComplete(() {
-      if (identical(_readFlush, operation)) _readFlush = null;
+      if (!identical(_readFlush, operation)) return;
+      _readFlush = null;
+      if (_readExplicitFlushQueued) {
+        _readExplicitFlushQueued = false;
+        unawaited(_flushReadStateWithPolicy(explicit: true));
+        return;
+      }
       if (hasPendingReadState) {
         _schedulePendingReadRetry();
       } else {
@@ -14720,10 +14741,13 @@ class DmRepository {
   /// Build the current per-conversation read-cursor map and publish it as a
   /// self-addressed, NIP-44-sealed kind-30078 marker (#4977 v1).
   ///
-  /// A failed publication retains the durable retry revision. Published
-  /// through the normal pool so the marker keeps the pool's
-  /// write redundancy; other devices and a reinstall recover it from the
-  /// same pool that receives Divine's DM traffic.
+  /// The revision is acknowledged only once a relay accepts the marker;
+  /// otherwise it stays owed (#11979): retried by timer, or, when every relay
+  /// refused it for good or the signer needs the user, on the next explicit
+  /// flush (a read, start-up, a reconnect). Published through the
+  /// normal pool so the marker keeps the pool's write redundancy; other
+  /// devices and a reinstall recover it from the same pool that receives
+  /// Divine's DM traffic.
   Future<void> _publishReadMarker() async {
     final service = _messageService;
     if (service == null || !isInitialized) return;
@@ -14761,6 +14785,7 @@ class DmRepository {
         tags: const [
           ['d', _readMarkerDTag],
         ],
+        canPublish: () => lease.isCurrent,
       );
       if (!lease.isCurrent ||
           _disposed ||
@@ -14768,20 +14793,19 @@ class DmRepository {
           _ownerPubkey != owner) {
         return;
       }
-      if (published == SelfApplicationMarkerResult.signerUnavailable) {
-        _readSigningBlocked = true;
-        _readRetryTimer?.cancel();
-        _readRetryTimer = null;
-      }
-      if (published == SelfApplicationMarkerResult.published &&
-          !_disposed &&
-          _resetGeneration == gen &&
-          _ownerPubkey == owner) {
-        if (lease.isCurrent) {
+      switch (published) {
+        case SelfApplicationMarkerResult.published:
           await lease.write(
             () async => _syncState?.acknowledgeReadRevision(owner, revision),
           );
-        }
+        case SelfApplicationMarkerResult.refused ||
+            SelfApplicationMarkerResult.signerUnavailable:
+          _readTimerRetryPaused = true;
+          _readRetryTimer?.cancel();
+          _readRetryTimer = null;
+        case SelfApplicationMarkerResult.retryableFailure:
+          // Left owed; the flush that ran this schedules the timer retry.
+          break;
       }
     } on Object catch (e, stackTrace) {
       Log.error(
