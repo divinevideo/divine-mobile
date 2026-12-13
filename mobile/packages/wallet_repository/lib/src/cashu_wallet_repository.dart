@@ -56,7 +56,8 @@ class CashuWalletConfig {
   final Duration emptyRestoreGrace;
 
   /// Grace window past `max(server.expires_at, mint.expiry)` before reporting
-  /// an `UNPAID` Lightning-address quote as dead.
+  /// an `UNPAID` Lightning-address quote as dead, and past the mint's expiry
+  /// before dropping an unpaid deposit invoice.
   final Duration unpaidQuoteExpiryGrace;
 
   /// Upper bound for holding a zap target blocked on an unreachable mint.
@@ -840,6 +841,20 @@ class CashuWalletRepository implements WalletRepository {
       return 0;
     }
 
+    if (quote.state == MintQuoteState.unpaid) {
+      // Nobody can pay an invoice the mint has expired. Stop asking about it
+      // on every refresh once the grace window has passed.
+      final expiry = quote.expiry;
+      final nowSec = _clock().millisecondsSinceEpoch ~/ 1000;
+      if (priorOps.isEmpty &&
+          expiry != null &&
+          nowSec > expiry + _config.unpaidQuoteExpiryGrace.inSeconds) {
+        await _saveState(
+          _removeDepositAndQuoteOps(state, normalizedMint, quoteId),
+        );
+      }
+      return 0;
+    }
     if (quote.state != MintQuoteState.paid) return 0;
 
     // Settle any still-active prior request before creating a new one.

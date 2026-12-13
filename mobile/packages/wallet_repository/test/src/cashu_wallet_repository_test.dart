@@ -1857,6 +1857,34 @@ void main() {
     }
 
     test(
+      'drops an unpaid deposit invoice once the mint has expired it',
+      () async {
+        final expired = await repo.createDepositQuote(amountSats: 5);
+        final live = await repo.createDepositQuote(amountSats: 6);
+        final nowSec = now.millisecondsSinceEpoch ~/ 1000;
+        mint.mintQuotes[live.quoteId] = (
+          amount: 6,
+          state: MintQuoteState.unpaid,
+          pubkey: null,
+          expiry: nowSec + 600,
+        );
+        mint.mintQuotes[expired.quoteId] = (
+          amount: 5,
+          state: MintQuoteState.unpaid,
+          pubkey: null,
+          expiry: nowSec - 2 * 3600,
+        );
+
+        await repo.refresh();
+
+        final saved = await store.read(accountPub);
+        expect(saved?.activeDepositQuotes.map((q) => q.quoteId), [
+          live.quoteId,
+        ]);
+      },
+    );
+
+    test(
       'redeeming an already-spent token leaves no unsettled operation',
       () async {
         await fund(16);
