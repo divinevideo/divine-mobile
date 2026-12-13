@@ -81,9 +81,11 @@ _episodeCoversProvider = FutureProvider.autoDispose.family((ref, row) async {
 
   // The list lookup keeps Funnelcake moderation labels and does not fall
   // back to relay metadata for videos the API already resolved and hid.
+  final filteredIds = <String>{};
   final episodes = await videos.getVideosForList(
     ids,
     includeFeedShape: false,
+    onContentFiltered: filteredIds.add,
   );
   bool isShown(VideoEvent episode) =>
       episode.pubkey == row.author && !hidesPreview(episode);
@@ -93,6 +95,7 @@ _episodeCoversProvider = FutureProvider.autoDispose.family((ref, row) async {
         if (isShown(episode)) episode.id: ?episode.effectiveThumbnailUrl,
     },
     hidden: {
+      ...filteredIds,
       for (final episode in episodes)
         if (!isShown(episode)) episode.id,
     },

@@ -138,6 +138,7 @@ void main() {
           videos.getVideosForList(
             videoIds,
             includeFeedShape: false,
+            onContentFiltered: any(named: 'onContentFiltered'),
           );
 
       bool Function(Widget) coverImage([String? url]) =>
@@ -192,9 +193,10 @@ void main() {
         thumbnailUrl: indexUrl,
       );
 
-      testWidgets('withholds a cover when only the index has its moderation '
-          'label', (tester) async {
+      testWidgets('withholds the cover and title when only the index has its '
+          'moderation label', (tester) async {
         final id = 'a' * 64;
+        const title = 'Market one';
         final url = coverUrlOf(id);
         final api = _MockFunnelcakeApiClient();
         final client = MockNostrClient();
@@ -207,7 +209,7 @@ void main() {
               createdAt: DateTime.utc(2026),
               kind: 34236,
               dTag: 'market',
-              title: 'Market one',
+              title: title,
               thumbnail: url,
               videoUrl: 'https://example.com/video.mp4',
               reactions: 0,
@@ -245,6 +247,7 @@ void main() {
               DiscoveredSeriesEpisode(
                 number: 1,
                 videoId: id,
+                title: title,
                 thumbnailUrl: url,
               ),
             ]),
@@ -254,6 +257,15 @@ void main() {
         await tester.pump();
 
         expect(inCover(id, coverImage()), findsNothing);
+        expect(find.text(title), findsNothing);
+        expect(
+          find.text(_l10n.videoSeriesEpisodeBadgeSemanticLabel('1')),
+          findsOneWidget,
+        );
+        expect(
+          tester.getSemantics(find.byKey(ValueKey(id))).label,
+          isNot(contains(title)),
+        );
         verify(() => api.getVideosByIds([id])).called(1);
         verifyNever(() => client.queryEvents(any()));
       });
@@ -345,6 +357,20 @@ void main() {
         expect(find.text('Market one'), findsOneWidget);
         expect(inCover('e1', coverImage()), findsNothing);
         expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('keeps the title when an episode is missing from the read', (
+        tester,
+      ) async {
+        when(() => readMetadata(['e1'])).thenAnswer((_) async => const []);
+
+        await tester.pumpWidget(
+          buildCoveredRow(seriesWith(const [firstEpisode])),
+        );
+        await tester.pump();
+
+        expect(find.text(firstEpisode.title), findsOneWidget);
+        expect(inCover('e1', coverImage()), findsNothing);
       });
 
       testWidgets('read episode metadata only once the thumbnail policy '

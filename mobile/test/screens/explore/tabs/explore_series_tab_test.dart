@@ -150,6 +150,7 @@ void main() {
             () => videos.getVideosForList(
               ['e1', 'e2', 'e3'],
               includeFeedShape: false,
+              onContentFiltered: any(named: 'onContentFiltered'),
             ),
           ).thenAnswer(
             (_) => metadata.isCompleted

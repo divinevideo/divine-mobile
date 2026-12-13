@@ -1041,13 +1041,15 @@ class VideosRepository {
   }
 
   /// The videos a curated list names, in [videoRefs]' order: the last value
-  /// of [watchVideosForList].
+  /// of [watchVideosForList]. See that method for [onContentFiltered].
   Future<List<VideoEvent>> getVideosForList(
     List<String> videoRefs, {
     bool includeFeedShape = true,
+    void Function(String videoId)? onContentFiltered,
   }) => watchVideosForList(
     videoRefs,
     includeFeedShape: includeFeedShape,
+    onContentFiltered: onContentFiltered,
   ).last;
 
   /// Fetches hydrated videos from a public NIP-51 curated list via Funnelcake's
@@ -1122,11 +1124,16 @@ class VideosRepository {
   /// [relayOnly] reads every reference from the relays alone, with no
   /// Funnelcake read, fallback or counts, for a list whose contents must not
   /// reach Funnelcake in one request, such as the viewer's own private list.
+  ///
+  /// [onContentFiltered] receives the IDs of requested event-ID references
+  /// that resolved but were withheld by the viewer's content, warning, or
+  /// feed-shape preference. Unanswered references do not invoke it.
   Stream<List<VideoEvent>> watchVideosForList(
     List<String> videoRefs, {
     bool includeFeedShape = true,
     bool relayOnly = false,
     bool prioritizeFirstPage = false,
+    void Function(String videoId)? onContentFiltered,
   }) async* {
     final refToVideo = <String, VideoEvent>{};
     List<VideoEvent> inListOrder() {
@@ -1155,7 +1162,11 @@ class VideosRepository {
           : [refs];
       final reads = [
         for (final page in pages)
-          _listVideosFromApi(page, includeFeedShape: includeFeedShape),
+          _listVideosFromApi(
+            page,
+            includeFeedShape: includeFeedShape,
+            onContentFiltered: onContentFiltered,
+          ),
       ];
       // A consumer may stop after the first emission. Observe each pending
       // read even then; awaiting it below still propagates programming errors.
@@ -1194,6 +1205,7 @@ class VideosRepository {
           includeFeedShape: includeFeedShape,
           permissive: true,
           hydrateBulkStats: !relayOnly,
+          onContentFiltered: onContentFiltered,
         ),
       if (missingAddresses.isEmpty)
         Future.value(const <VideoEvent>[])
@@ -1244,6 +1256,7 @@ class VideosRepository {
   _listVideosFromApi(
     List<String> refs, {
     required bool includeFeedShape,
+    void Function(String videoId)? onContentFiltered,
   }) async {
     final api = _funnelcakeApiClient!;
     final ids = refs.where(_hex64.hasMatch).toList();
@@ -1289,21 +1302,33 @@ class VideosRepository {
           '${video.kind}:${video.pubkey.toLowerCase()}:${video.dTag}': video,
     };
     final missingMedia = Set<VideoStats>.identity();
+    final requestedIds = onContentFiltered == null ? null : ids.toSet();
+    void reportContentFiltered(VideoEvent video) {
+      if (requestedIds?.contains(video.id) ?? false) {
+        onContentFiltered?.call(video.id);
+      }
+    }
+
     final visible = _transformVideoStats(
       rows.values.toList(),
       sortByCreatedAt: false,
       includeFeedShape: includeFeedShape,
+      onContentFiltered: onContentFiltered == null
+          ? null
+          : reportContentFiltered,
       onUnplayable: (stats, video) {
         // Blocked, deleted and reply-only rows have already been refused by
         // the shared pipeline. Complete its remaining policy checks before
         // allowing missing-media fallback, without repeating earlier filters.
-        if (video.isExpired ||
-            (_contentFilter?.call(video) ?? false) ||
+        if (video.isExpired) return;
+        if ((_contentFilter?.call(video) ?? false) ||
             (includeFeedShape && (_feedShapeFilter?.call(video) ?? false))) {
+          reportContentFiltered(video);
           return;
         }
         final warnings =
             _warningLabelsResolver?.call(video) ?? video.warnLabels;
+        if (warnings.isNotEmpty) reportContentFiltered(video);
         // A different relay revision cannot inherit these labels safely.
         if (warnings.isEmpty &&
             video.moderationLabels.isEmpty &&
@@ -2467,6 +2492,7 @@ class VideosRepository {
     bool cacheResults = false,
     bool hydrateBulkStats = true,
     bool permissive = false,
+    void Function(String videoId)? onContentFiltered,
   }) async {
     if (eventIds.isEmpty) return [];
 
@@ -2514,6 +2540,9 @@ class VideosRepository {
         event,
         permissive: permissive,
         includeFeedShape: includeFeedShape,
+        onContentFiltered: onContentFiltered == null
+            ? null
+            : (video) => onContentFiltered(video.id),
       );
       if (video != null) videos.add(video);
     }
@@ -3073,6 +3102,7 @@ class VideosRepository {
     bool sortByCreatedAt = true,
     bool includeFeedShape = true,
     void Function(VideoStats stats, VideoEvent video)? onUnplayable,
+    void Function(VideoEvent video)? onContentFiltered,
   }) {
     final videos = <VideoEvent>[];
 
@@ -3103,6 +3133,8 @@ class VideosRepository {
       );
       if (processed != null) {
         videos.add(processed);
+      } else {
+        onContentFiltered?.call(video);
       }
     }
 

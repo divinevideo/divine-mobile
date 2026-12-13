@@ -5716,6 +5716,34 @@ void main() {
         expect(result.first.id, equals('found-video'));
       });
 
+      test(
+        'reports filtered relay event IDs separately from missing refs',
+        () async {
+          final hidden = _createVideoEvent(
+            id: 'hidden-video',
+            pubkey: 'author',
+            videoUrl: 'https://example.com/video.mp4',
+            createdAt: 1704067200,
+          );
+          when(
+            () => mockNostrClient.queryEvents(any()),
+          ).thenAnswer((_) async => [hidden]);
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            contentFilter: (video) => video.id == hidden.id,
+          );
+          final filteredIds = <String>[];
+
+          final result = await repo.getVideosForList(
+            ['hidden-video', 'missing-video'],
+            onContentFiltered: filteredIds.add,
+          );
+
+          expect(result, isEmpty);
+          expect(filteredIds, ['hidden-video']);
+        },
+      );
+
       group('from Funnelcake', () {
         String videoIdFor(int index) =>
             (1000 + index).toRadixString(16).padLeft(64, '0');
@@ -5936,6 +5964,31 @@ void main() {
               verifyNever(() => mockNostrClient.queryEvents(any()));
             });
           }
+
+          test(
+            'reports an event ID with known warnings and missing media',
+            () async {
+              final api = availableApi();
+              final row = _createVideoStats(
+                id: videoIdFor(1),
+                pubkey: authorFor(1),
+                dTag: 'warned',
+                videoUrl: '',
+              );
+              when(
+                () => api.getVideosByIds([row.id]),
+              ).thenAnswer((_) async => [row]);
+              final filteredIds = <String>[];
+              final result = await repositoryWith(
+                api,
+                warningLabelsResolver: (_) => ['adult'],
+              ).getVideosForList([row.id], onContentFiltered: filteredIds.add);
+
+              expect(result, isEmpty);
+              expect(filteredIds, [row.id]);
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+            },
+          );
 
           for (final refusal in [
             'blocked',
