@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:cashu_client/src/models/blind_signature.dart';
+import 'package:cashu_client/src/models/blinded_message.dart';
 import 'package:equatable/equatable.dart';
 import 'package:meta/meta.dart';
 
@@ -41,6 +42,7 @@ class MintQuote extends Equatable {
     this.amount,
     this.unit,
     this.expiry,
+    this.pubkey,
   });
 
   /// Parses a [MintQuote] from mint JSON.
@@ -57,6 +59,7 @@ class MintQuote extends Equatable {
     final rawAmount = json['amount'];
     final rawUnit = json['unit'];
     final rawExpiry = json['expiry'];
+    final rawPubkey = json['pubkey'];
     if (rawState != null && rawState is! String) {
       throw const FormatException('MintQuote state must be a string');
     }
@@ -72,6 +75,9 @@ class MintQuote extends Equatable {
     if (rawExpiry != null && rawExpiry is! int) {
       throw const FormatException('MintQuote expiry must be an int');
     }
+    if (rawPubkey != null && rawPubkey is! String) {
+      throw const FormatException('MintQuote pubkey must be a string');
+    }
     final state = rawState != null
         ? MintQuoteState.parse(rawState as String)
         : (rawPaid as bool? ?? false)
@@ -84,6 +90,7 @@ class MintQuote extends Equatable {
       amount: rawAmount as int?,
       unit: rawUnit as String?,
       expiry: rawExpiry as int?,
+      pubkey: (rawPubkey as String?)?.trim().toLowerCase(),
     );
   }
 
@@ -105,8 +112,19 @@ class MintQuote extends Equatable {
   /// Optional unix expiry timestamp.
   final int? expiry;
 
+  /// Optional NUT-20 lock pubkey (`02`/`03` compressed hex).
+  final String? pubkey;
+
   @override
-  List<Object?> get props => [quote, request, state, amount, unit, expiry];
+  List<Object?> get props => [
+    quote,
+    request,
+    state,
+    amount,
+    unit,
+    expiry,
+    pubkey,
+  ];
 }
 
 /// NUT-05 melt quote state.
@@ -282,11 +300,7 @@ enum ProofSpendState {
 @immutable
 class ProofStateCheck extends Equatable {
   /// Creates a [ProofStateCheck].
-  const ProofStateCheck({
-    required this.y,
-    required this.state,
-    this.witness,
-  });
+  const ProofStateCheck({required this.y, required this.state, this.witness});
 
   /// Parses a [ProofStateCheck] from mint JSON.
   factory ProofStateCheck.fromJson(Map<String, dynamic> json) {
@@ -328,4 +342,24 @@ class ProofStateCheck extends Equatable {
 
   @override
   List<Object?> get props => [y, state, witness];
+}
+
+/// Paired outputs and blind signatures returned by `POST /v1/restore`
+/// (NUT-09).
+@immutable
+class RestoreResult extends Equatable {
+  /// Creates a [RestoreResult].
+  const RestoreResult({required this.outputs, required this.signatures});
+
+  /// Blinded messages that the mint previously signed.
+  final List<BlindedMessage> outputs;
+
+  /// Corresponding blind signatures (same length and order as [outputs]).
+  final List<BlindSignature> signatures;
+
+  /// Whether the mint returned zero signatures for the queried outputs.
+  bool get isEmpty => signatures.isEmpty;
+
+  @override
+  List<Object?> get props => [outputs, signatures];
 }

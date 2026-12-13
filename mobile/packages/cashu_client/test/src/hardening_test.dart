@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
+import '../fixtures/bolt11_test_helper.dart';
+
 void main() {
   const validKeysetId = '009a1f293253e41e';
   const validCompressedC =
@@ -141,10 +143,7 @@ void main() {
         'm': 'https://mint.example.com',
         'u': 'sat',
         't': <Object?>[
-          <String, Object?>{
-            'i': hexToBytes(validKeysetId),
-            'p': <Object?>[],
-          },
+          <String, Object?>{'i': hexToBytes(validKeysetId), 'p': <Object?>[]},
         ],
       });
       final b64V4 = base64Url.encode(emptyV4).replaceAll('=', '');
@@ -249,6 +248,7 @@ void main() {
 
     test('disables redirects on GET and POST requests', () async {
       final seenFollowRedirects = <bool>[];
+      final invoice10 = buildSyntheticBolt11();
       final client = CashuMintClient(
         'https://mint.example.com',
         httpClient: MockClient((request) async {
@@ -257,9 +257,9 @@ void main() {
             return http.Response(jsonEncode(const <String, dynamic>{}), 200);
           }
           return http.Response(
-            jsonEncode(const <String, dynamic>{
+            jsonEncode(<String, dynamic>{
               'quote': 'q1',
-              'request': 'lnbc1...',
+              'request': invoice10,
               'state': 'UNPAID',
             }),
             200,
@@ -271,58 +271,52 @@ void main() {
       expect(seenFollowRedirects, equals(const <bool>[false, false]));
     });
 
-    test(
-      'invalid UTF-8 response bytes throw CashuMintHttpException',
-      () async {
-        for (final statusCode in const <int>[200, 500]) {
-          final client = CashuMintClient(
-            'https://mint.example.com',
-            httpClient: MockClient(
-              (_) async => http.Response.bytes(
-                const <int>[0xff, 0xfe],
-                statusCode,
-                headers: const <String, String>{
-                  'content-type': 'application/json; charset=utf-8',
-                },
-              ),
-            ),
-          );
-          await expectLater(
-            client.getInfo(),
-            throwsA(
-              isA<CashuMintHttpException>().having(
-                (e) => e.statusCode,
-                'statusCode',
-                statusCode,
-              ),
-            ),
-          );
-        }
-      },
-    );
-
-    test(
-      'wraps model FormatException as CashuMintHttpException',
-      () async {
+    test('invalid UTF-8 response bytes throw CashuMintHttpException', () async {
+      for (final statusCode in const <int>[200, 500]) {
         final client = CashuMintClient(
           'https://mint.example.com',
           httpClient: MockClient(
-            (_) async => http.Response(
-              jsonEncode(const <String, dynamic>{
-                'quote': 'q1',
-                'request': 'lnbc1...',
-                'amount': 0,
-              }),
-              200,
+            (_) async => http.Response.bytes(
+              const <int>[0xff, 0xfe],
+              statusCode,
+              headers: const <String, String>{
+                'content-type': 'application/json; charset=utf-8',
+              },
             ),
           ),
         );
         await expectLater(
-          client.requestMintQuote(amount: 10),
-          throwsA(isA<CashuMintHttpException>()),
+          client.getInfo(),
+          throwsA(
+            isA<CashuMintHttpException>().having(
+              (e) => e.statusCode,
+              'statusCode',
+              statusCode,
+            ),
+          ),
         );
-      },
-    );
+      }
+    });
+
+    test('wraps model FormatException as CashuMintHttpException', () async {
+      final client = CashuMintClient(
+        'https://mint.example.com',
+        httpClient: MockClient(
+          (_) async => http.Response(
+            jsonEncode(const <String, dynamic>{
+              'quote': 'q1',
+              'request': 'lnbc1...',
+              'amount': 0,
+            }),
+            200,
+          ),
+        ),
+      );
+      await expectLater(
+        client.requestMintQuote(amount: 10),
+        throwsA(isA<CashuMintHttpException>()),
+      );
+    });
 
     test('validates wrong-typed optional fields in MintInfo and quotes', () {
       final info = MintInfo.fromJson(const <String, dynamic>{
@@ -458,35 +452,32 @@ void main() {
   });
 
   group('normalizeMintUrl authority hardening', () {
-    test(
-      'rejects double-port smuggling, bad ports, invalid IPv6, invalid host '
-      'labels, and whitespace',
-      () {
-        for (final bad in <String>[
-          'https://mint.example.com:80:443',
-          'https://mint.example.com:+8443',
-          'https://mint.example.com: 443',
-          'https://[]/',
-          'https://[foo bar]/',
-          'https://[1::2::3]/',
-          'https://mint_bad.example.com',
-          'https://evil"é.com',
-          'https://evil%2fé.com',
-          'https://mint example.com',
-          'https://mint.example.com/a b',
-          r'https://mint.example.com\evil',
-        ]) {
-          expect(
-            () => normalizeMintUrl(bad),
-            throwsA(isA<InvalidMintUrlException>()),
-            reason: bad,
-          );
-        }
+    test('rejects double-port smuggling, bad ports, invalid IPv6, invalid host '
+        'labels, and whitespace', () {
+      for (final bad in <String>[
+        'https://mint.example.com:80:443',
+        'https://mint.example.com:+8443',
+        'https://mint.example.com: 443',
+        'https://[]/',
+        'https://[foo bar]/',
+        'https://[1::2::3]/',
+        'https://mint_bad.example.com',
+        'https://evil"é.com',
+        'https://evil%2fé.com',
+        'https://mint example.com',
+        'https://mint.example.com/a b',
+        r'https://mint.example.com\evil',
+      ]) {
         expect(
-          normalizeMintUrl('https://[::1]:8443/v1/'),
-          equals('https://[::1]:8443/v1'),
+          () => normalizeMintUrl(bad),
+          throwsA(isA<InvalidMintUrlException>()),
+          reason: bad,
         );
-      },
-    );
+      }
+      expect(
+        normalizeMintUrl('https://[::1]:8443/v1/'),
+        equals('https://[::1]:8443/v1'),
+      );
+    });
   });
 }

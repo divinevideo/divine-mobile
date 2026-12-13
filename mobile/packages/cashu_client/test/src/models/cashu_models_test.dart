@@ -97,9 +97,11 @@ void main() {
         throwsFormatException,
       );
       expect(
-        () => DleqProof.fromJson(
-          const <String, dynamic>{'e': 'aa', 's': 'bb', 'r': 123},
-        ),
+        () => DleqProof.fromJson(const <String, dynamic>{
+          'e': 'aa',
+          's': 'bb',
+          'r': 123,
+        }),
         throwsFormatException,
       );
     });
@@ -158,10 +160,7 @@ void main() {
       expect(MintQuoteState.parse('OTHER'), equals(MintQuoteState.unknown));
       expect(MeltQuoteState.parse('PENDING'), equals(MeltQuoteState.pending));
       expect(MeltQuoteState.parse('OTHER'), equals(MeltQuoteState.unknown));
-      expect(
-        ProofSpendState.parse('PENDING'),
-        equals(ProofSpendState.pending),
-      );
+      expect(ProofSpendState.parse('PENDING'), equals(ProofSpendState.pending));
       expect(ProofSpendState.parse('OTHER'), equals(ProofSpendState.unknown));
 
       final legacyMintPaid = MintQuote.fromJson(const <String, dynamic>{
@@ -170,7 +169,7 @@ void main() {
         'paid': true,
       });
       expect(legacyMintPaid.state, equals(MintQuoteState.paid));
-      expect(legacyMintPaid.props, hasLength(6));
+      expect(legacyMintPaid.props, hasLength(7));
 
       final legacyMintUnpaid = MintQuote.fromJson(const <String, dynamic>{
         'quote': 'q2',
@@ -333,10 +332,7 @@ void main() {
         normalizeMintUrl('https://[::1]:8443/'),
         equals('https://[::1]:8443'),
       );
-      expect(
-        normalizeMintUrl('https://[::1]/'),
-        equals('https://[::1]'),
-      );
+      expect(normalizeMintUrl('https://[::1]/'), equals('https://[::1]'));
       expect(
         () => normalizeMintUrl('https://[::1'),
         throwsA(isA<InvalidMintUrlException>()),

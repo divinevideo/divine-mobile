@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
+import '../../fixtures/bolt11_test_helper.dart';
 import '../../fixtures/interop_vectors.dart';
 
 void main() {
@@ -104,11 +105,7 @@ void main() {
                   'unit': 'sat',
                   'active': false,
                 },
-                <String, dynamic>{
-                  'id': v3Id,
-                  'unit': 'sat',
-                  'active': true,
-                },
+                <String, dynamic>{'id': v3Id, 'unit': 'sat', 'active': true},
                 <String, dynamic>{
                   'id': InteropVectors.vector5KeysetId,
                   'unit': 'usd',
@@ -228,10 +225,9 @@ void main() {
         );
         final keyset = (await client.getKeys(keysetId: id)).single;
         expect(keyset.keys, {1: InteropVectors.vector7Keys[1]});
-        expect(
-          keyset.largeDenominationKeys,
-          {BigInt.parse(largeAmount): InteropVectors.vector7Keys[2]},
-        );
+        expect(keyset.largeDenominationKeys, {
+          BigInt.parse(largeAmount): InteropVectors.vector7Keys[2],
+        });
       }
     });
 
@@ -271,13 +267,14 @@ void main() {
     });
 
     test('mint quote, check quote, and mintTokens roundtrip', () async {
+      final invoice10 = buildSyntheticBolt11();
       final mockClient = MockClient((request) async {
         if (request.url.path == '/v1/mint/quote/bolt11' &&
             request.method == 'POST') {
           return http.Response(
             jsonEncode(<String, dynamic>{
               'quote': 'q-mint-1',
-              'request': 'lnbc100n1...',
+              'request': invoice10,
               'state': 'UNPAID',
               'amount': 10,
               'unit': 'sat',
@@ -290,8 +287,10 @@ void main() {
           return http.Response(
             jsonEncode(<String, dynamic>{
               'quote': 'q-mint-1',
-              'request': 'lnbc100n1...',
+              'request': invoice10,
               'state': 'PAID',
+              'amount': 10,
+              'unit': 'sat',
             }),
             200,
           );
@@ -341,6 +340,206 @@ void main() {
       expect(sigs.single.c_, equals(InteropVectors.vector6CPrime));
       expect(sigs.single.dleq?.e, equals(InteropVectors.vector6DleqE));
     });
+
+    test('NUT-20 locked mint quote, signed mintTokens, and invoice amount '
+        'verification', () async {
+      final invoice21 = buildSyntheticBolt11(hrp: 'lnbc210n');
+      final invoiceWrong = buildSyntheticBolt11(hrp: 'lnbc500n');
+      Map<String, dynamic>? quoteReqBody;
+      Map<String, dynamic>? mintReqBody;
+
+      final client = CashuMintClient(
+        'https://mint-1.example.com',
+        httpClient: MockClient((request) async {
+          if (request.url.path == '/v1/mint/quote/bolt11') {
+            quoteReqBody = jsonDecode(request.body) as Map<String, dynamic>;
+            final requested = quoteReqBody!['amount'] as int;
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'quote': InteropVectors.vector10QuoteId,
+                'request': requested == 21 ? invoice21 : invoiceWrong,
+                'state': 'PAID',
+                'amount': requested,
+                'unit': 'sat',
+                'pubkey': InteropVectors.walletPubkeyOddEvenYCompressed,
+              }),
+              200,
+            );
+          }
+          if (request.url.path == '/v1/mint/bolt11') {
+            mintReqBody = jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'signatures': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'amount': 8,
+                    'id': InteropVectors.vector6KeysetId,
+                    'C_': InteropVectors.vector6CPrime,
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+
+      final quote = await client.requestMintQuote(
+        amount: 21,
+        pubkey: InteropVectors.walletPubkeyOddXOnly,
+      );
+      expect(
+        quoteReqBody?['pubkey'],
+        equals(InteropVectors.walletPubkeyOddEvenYCompressed),
+      );
+      expect(
+        quote.pubkey,
+        equals(InteropVectors.walletPubkeyOddEvenYCompressed),
+      );
+
+      const outputs = <BlindedMessage>[
+        BlindedMessage(
+          amount: 1,
+          id: InteropVectors.vector10KeysetId,
+          b_: InteropVectors.vector10Output1BPrime,
+        ),
+        BlindedMessage(
+          amount: 256,
+          id: InteropVectors.vector10KeysetId,
+          b_: InteropVectors.vector10Output2BPrime,
+        ),
+      ];
+      final sig = signNut20MintQuote(
+        quoteId: InteropVectors.vector10QuoteId,
+        outputs: outputs,
+        privateKeyHex: InteropVectors.walletPrivkeyOdd,
+        expectedLockPubkey: quote.pubkey,
+        auxRandHex: InteropVectors.zeroAuxRand,
+      );
+      await client.mintTokens(
+        quoteId: InteropVectors.vector10QuoteId,
+        outputs: outputs,
+        signature: sig,
+      );
+      expect(mintReqBody?['quote'], equals(InteropVectors.vector10QuoteId));
+      expect(
+        mintReqBody?['signature'],
+        equals(InteropVectors.vector10ZeroAuxSignature),
+      );
+
+      // Mismatched invoice amount must be refused.
+      await expectLater(
+        client.requestMintQuote(amount: 22),
+        throwsA(
+          isA<CashuMintHttpException>().having(
+            (e) => e.message,
+            'message',
+            contains('does not match'),
+          ),
+        ),
+      );
+    });
+
+    test('NUT-09 restore returns paired outputs and signatures and rejects '
+        'mismatched lengths', () async {
+      const output = BlindedMessage(
+        amount: 8,
+        id: InteropVectors.vector6KeysetId,
+        b_: InteropVectors.vector6BPrime,
+      );
+      final client = CashuMintClient(
+        'https://mint-1.example.com',
+        httpClient: MockClient((request) async {
+          expect(request.url.path, equals('/v1/restore'));
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'outputs': <Map<String, dynamic>>[output.toJson()],
+              'signatures': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'amount': 8,
+                  'id': InteropVectors.vector6KeysetId,
+                  'C_': InteropVectors.vector6CPrime,
+                  'dleq': <String, String>{
+                    'e': InteropVectors.vector6DleqE,
+                    's': InteropVectors.vector6DleqS,
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+
+      final restored = await client.restore(const <BlindedMessage>[output]);
+      expect(restored.isEmpty, isFalse);
+      expect(restored.outputs, equals(const <BlindedMessage>[output]));
+      expect(
+        restored.signatures.single.c_,
+        equals(InteropVectors.vector6CPrime),
+      );
+
+      expect(
+        () => client.restore(const <BlindedMessage>[]),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      final badClient = CashuMintClient(
+        'https://mint-1.example.com',
+        httpClient: MockClient(
+          (_) async => http.Response(
+            jsonEncode(<String, dynamic>{
+              'outputs': <Map<String, dynamic>>[output.toJson()],
+              'signatures': const <Map<String, dynamic>>[],
+            }),
+            200,
+          ),
+        ),
+      );
+      await expectLater(
+        badClient.restore(const <BlindedMessage>[output]),
+        throwsA(isA<CashuMintHttpException>()),
+      );
+    });
+
+    test(
+      'CashuMintHttpException classifies refusal, pending, and unreachable',
+      () {
+        const spent = CashuMintHttpException(
+          'already spent',
+          statusCode: 400,
+          mintErrorCode: CashuMintErrorCode.proofsAlreadySpent,
+        );
+        expect(spent.isMintRefusal, isTrue);
+        expect(spent.isPendingMintError, isFalse);
+        expect(spent.isUnreachable, isFalse);
+
+        const pending = CashuMintHttpException(
+          'pending',
+          statusCode: 400,
+          mintErrorCode: CashuMintErrorCode.proofsPending,
+        );
+        expect(pending.isMintRefusal, isTrue);
+        expect(pending.isPendingMintError, isTrue);
+        expect(pending.isUnreachable, isFalse);
+
+        const network = CashuMintHttpException('socket error');
+        expect(network.isMintRefusal, isFalse);
+        expect(network.isUnreachable, isTrue);
+
+        const gateway = CashuMintHttpException('bad gateway', statusCode: 503);
+        expect(gateway.isMintRefusal, isFalse);
+        expect(gateway.isUnreachable, isTrue);
+
+        const perRequest500 = CashuMintHttpException(
+          'internal',
+          statusCode: 500,
+        );
+        expect(perRequest500.isMintRefusal, isFalse);
+        expect(perRequest500.isUnreachable, isFalse);
+      },
+    );
 
     test(
       'swap and melt strip dleq, stringify witness, and enforce D12',
