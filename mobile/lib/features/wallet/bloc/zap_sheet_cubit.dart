@@ -48,7 +48,7 @@ class ZapSheetState extends Equatable {
   /// Latest live wallet snapshot.
   final WalletSnapshot snapshot;
 
-  /// Currently selected zap amount in satoshis.
+  /// Currently selected zap amount in satoshis, or zero for invalid input.
   final int selectedAmountSats;
 
   /// Optional comment attached to the zap.
@@ -150,9 +150,9 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
   final WalletRepository _repository;
   StreamSubscription<WalletSnapshot>? _snapshotSubscription;
 
-  /// Updates the chosen zap amount in satoshis.
+  /// Updates the chosen zap amount in satoshis. Zero clears the selection.
   void selectAmount(int amountSats) {
-    if (amountSats <= 0) return;
+    if (amountSats < 0) return;
     emit(
       state.copyWith(
         selectedAmountSats: amountSats,

@@ -383,6 +383,61 @@ void main() {
       );
     });
 
+    testWidgets('zero custom sats clears the previous payable amount', (
+      tester,
+    ) async {
+      final repo = _TestWalletRepository(
+        snapshot: const WalletSnapshot(
+          isEnabled: true,
+          isInitialized: true,
+          balances: [
+            WalletUnitBalance(
+              mintUrl: 'https://mint.example.com',
+              unit: 'sat',
+              amount: 500,
+              proofCount: 1,
+            ),
+          ],
+        ),
+      );
+      addTearDown(repo.dispose);
+      final cubit = ZapSheetCubit(
+        walletRepository: repo,
+        target: const ZapTarget(
+          recipientPubkey: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        ),
+      );
+      addTearDown(cubit.close);
+
+      await tester.pumpWidget(
+        _wrap(
+          SingleChildScrollView(
+            child: BlocProvider<ZapSheetCubit>.value(
+              value: cubit,
+              child: const ZapBottomSheetBody(),
+            ),
+          ),
+        ),
+      );
+      final customAmount = find.byType(TextField).first;
+      await tester.enterText(customAmount, '200');
+      await tester.pump();
+      expect(find.text('Zap 200 sats'), findsOneWidget);
+
+      await tester.enterText(customAmount, '0');
+      await tester.pump();
+
+      expect(find.text('Zap 200 sats'), findsNothing);
+      final send = tester.widget<DivineButton>(
+        find.widgetWithText(DivineButton, 'Zap'),
+      );
+      expect(send.onPressed, isNull);
+
+      await tester.tap(find.text('50 sats'));
+      await tester.pump();
+      expect(find.text('Zap 50 sats'), findsOneWidget);
+    });
+
     testWidgets(
       'thin UI slots render nothing when ENABLE_ZAP_WALLET is not defined',
       (tester) async {

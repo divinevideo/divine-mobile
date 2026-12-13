@@ -110,6 +110,7 @@ class _AmountSelectionBody extends StatelessWidget {
     final l10n = context.l10n;
     final colors = context.vineColors;
     final cubit = context.read<ZapSheetCubit>();
+    final hasAmount = state.selectedAmountSats > 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -151,12 +152,7 @@ class _AmountSelectionBody extends StatelessWidget {
           labelText: l10n.zapCustomAmountLabel,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          onChanged: (value) {
-            final parsed = int.tryParse(value.trim());
-            if (parsed != null && parsed > 0) {
-              cubit.selectAmount(parsed);
-            }
-          },
+          onChanged: (value) => cubit.selectAmount(int.tryParse(value) ?? 0),
         ),
         DivineTextField(
           controller: commentController,
@@ -173,7 +169,7 @@ class _AmountSelectionBody extends StatelessWidget {
             l10n.walletGenericError,
             style: VineTheme.bodySmallFont(color: VineTheme.accentOrange),
           ),
-        if (!state.hasSufficientBalance) ...[
+        if (hasAmount && !state.hasSufficientBalance) ...[
           Text(
             l10n.zapInsufficientBalance,
             style: VineTheme.bodySmallFont(color: colors.onSurfaceVariant),
@@ -185,10 +181,12 @@ class _AmountSelectionBody extends StatelessWidget {
           ),
         ] else
           DivineButton(
-            label: l10n.zapSendButton(state.selectedAmountSats),
+            label: hasAmount
+                ? l10n.zapSendButton(state.selectedAmountSats)
+                : l10n.zapActionLabel,
             leadingIcon: DivineIconName.lightning,
             expanded: true,
-            onPressed: () => unawaited(cubit.sendZap()),
+            onPressed: hasAmount ? () => unawaited(cubit.sendZap()) : null,
           ),
       ],
     );
