@@ -749,6 +749,7 @@ void main() {
           createdAt: 1765500010,
         ),
       ))!;
+      final staleLocalState = (await store.read(accountPub))!;
 
       when(
         () => nostr.readCurrentVersion(
@@ -777,6 +778,43 @@ void main() {
       expect(updated?.walletPrivkeyHex, equals(remoteKey));
       expect(updated?.retiredPrivkeysHex, contains(localKey));
       await repo.dispose();
+
+      // Reopen an older local copy and try to add a mint before initialization
+      // can adopt the other device's replacement.
+      await store.write(staleLocalState);
+      when(
+        () => nostr.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenAnswer(
+        (call) async => okPublish(call.positionalArguments.first as Event),
+      );
+      final mint = _SyntheticMint();
+      final editingRepo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: signer,
+        nostrClient: nostr,
+        localStore: store,
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+        clock: () =>
+            DateTime.fromMillisecondsSinceEpoch(remoteEv.createdAt * 1000),
+      );
+      addTearDown(editingRepo.dispose);
+      await editingRepo.addMint('https://mint-2.example.com');
+      final edited = (await store.read(accountPub))!;
+      expect(edited.walletPrivkeyHex, remoteKey);
+      expect(edited.mints, [
+        'https://mint-1.example.com',
+        'https://mint-2.example.com',
+      ]);
+      expect(
+        Event.fromJson(
+          jsonDecode(edited.localWalletEventJson!) as Map<String, dynamic>,
+        ).createdAt,
+        greaterThan(remoteEv.createdAt),
+      );
     });
   });
 

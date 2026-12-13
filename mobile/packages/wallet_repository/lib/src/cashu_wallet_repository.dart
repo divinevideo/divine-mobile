@@ -346,24 +346,7 @@ class CashuWalletRepository implements WalletRepository {
         );
       }
 
-      // If another device won a race and displaced our previous local key,
-      // retain the losing key as a retired claim key so nutzaps/NUT-20 quotes
-      // locked to it remain claimable.
-      final retired = List<String>.from(state.retiredPrivkeysHex);
-      final priorKey = state.walletPrivkeyHex;
-      if (priorKey != null &&
-          priorKey != payload.privkeyHex &&
-          !retired.contains(priorKey)) {
-        retired.add(priorKey);
-      }
-
-      state = state.copyWith(
-        walletPrivkeyHex: payload.privkeyHex,
-        retiredPrivkeysHex: List<String>.unmodifiable(retired),
-        mints: payload.mints,
-        localWalletEventJson: jsonEncode(winningEvent.toJson()),
-        signerDeclinedAutoInit: false,
-      );
+      state = _adoptWalletMetadata(state, winningEvent, payload);
       await _saveState(state);
 
       // Re-broadcast our saved local event unchanged if relay had none/older
@@ -604,41 +587,44 @@ class CashuWalletRepository implements WalletRepository {
     }
 
     var state = await _loadState();
-    if (state.walletPrivkeyHex == null) {
-      // Create fresh wallet with this mint via settled read.
-      final read = await _nostrClient.readCurrentVersion(
-        kind: WalletKind.walletMetadata,
-        pubkey: _accountPubkey,
+    final extraRelays = await _readAccountNip65Relays();
+    final read = await _nostrClient.readCurrentVersion(
+      kind: WalletKind.walletMetadata,
+      pubkey: _accountPubkey,
+      extraRelays: extraRelays,
+    );
+    if (read is CurrentVersionFailed) {
+      throw const CashuException('Cannot settle wallet metadata before edit');
+    }
+    final local = _tryParseEventJson(state.localWalletEventJson);
+    final winner = switch (read) {
+      CurrentVersionFound(:final event) =>
+        local == null ? event : pickNewerReplaceableEvent(event, local),
+      _ => local,
+    };
+    if (winner != null && winner.id != local?.id) {
+      final plaintext = await _signer.nip44Decrypt(
+        _accountPubkey,
+        winner.content,
       );
-      if (read is CurrentVersionFailed) {
-        throw const CashuException('Cannot read wallet metadata from relay');
-      }
-      if (read is CurrentVersionFound) {
+      if (plaintext == null || plaintext.isEmpty) {
         throw const CashuException(
-          'Existing wallet found on relay; initialize before adding mints',
+          'Existing wallet metadata could not be decrypted',
         );
       }
-      final privkey = generateEvenYPrivateKey();
-      final mints = <String>[normalized];
+      final payload = decodeWalletMetadataPlaintext(
+        plaintext,
+        allowInsecureLocalhost: _config.allowInsecureLocalhost,
+      );
+      state = _adoptWalletMetadata(state, winner, payload);
+      await _saveState(state);
+    }
+    if (!state.mints.contains(normalized)) {
       state = await _publishWalletMetadata(
         state: state,
-        privkeyHex: privkey,
-        mints: mints,
-      );
-    } else if (!state.mints.contains(normalized)) {
-      // Never rotate privkey when editing mint list.
-      final read = await _nostrClient.readCurrentVersion(
-        kind: WalletKind.walletMetadata,
-        pubkey: _accountPubkey,
-      );
-      if (read is CurrentVersionFailed) {
-        throw const CashuException('Cannot settle wallet metadata before edit');
-      }
-      final nextMints = <String>[...state.mints, normalized];
-      state = await _publishWalletMetadata(
-        state: state,
-        privkeyHex: state.walletPrivkeyHex!,
-        mints: nextMints,
+        privkeyHex: state.walletPrivkeyHex ?? generateEvenYPrivateKey(),
+        mints: [...state.mints, normalized],
+        replacedEvent: winner,
       );
     }
 
@@ -648,10 +634,33 @@ class CashuWalletRepository implements WalletRepository {
     return _currentSnapshot;
   });
 
+  WalletLocalState _adoptWalletMetadata(
+    WalletLocalState state,
+    Event event,
+    WalletMetadataPayload payload,
+  ) {
+    // Payments locked to a displaced key stay claimable on this device.
+    final priorKey = state.walletPrivkeyHex;
+    return state.copyWith(
+      walletPrivkeyHex: payload.privkeyHex,
+      retiredPrivkeysHex: [
+        ...state.retiredPrivkeysHex,
+        if (priorKey != null &&
+            priorKey != payload.privkeyHex &&
+            !state.retiredPrivkeysHex.contains(priorKey))
+          priorKey,
+      ],
+      mints: payload.mints,
+      localWalletEventJson: jsonEncode(event.toJson()),
+      signerDeclinedAutoInit: false,
+    );
+  }
+
   Future<WalletLocalState> _publishWalletMetadata({
     required WalletLocalState state,
     required String privkeyHex,
     required List<String> mints,
+    required Event? replacedEvent,
   }) async {
     final plaintext = encodeWalletMetadataPlaintext(
       WalletMetadataPayload(privkeyHex: privkeyHex, mints: mints),
@@ -660,11 +669,14 @@ class CashuWalletRepository implements WalletRepository {
     if (encrypted == null) {
       throw const CashuException('Signer failed to encrypt wallet metadata');
     }
+    final now = _clock().millisecondsSinceEpoch ~/ 1000;
+    final previousTimestamp = replacedEvent?.createdAt ?? 0;
     final unsigned = Event(
       _accountPubkey,
       WalletKind.walletMetadata,
       const <List<String>>[],
       encrypted,
+      createdAt: now > previousTimestamp ? now : previousTimestamp + 1,
     );
     final signed = await _signer.signEvent(unsigned);
     if (signed == null) {
