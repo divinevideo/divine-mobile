@@ -47,6 +47,11 @@ class _MockProfileRepository extends Mock implements ProfileRepository {}
 
 class _MockNip98AuthService extends Mock implements Nip98AuthService {}
 
+class _FakeNip98Token extends Fake implements Nip98Token {
+  @override
+  String get authorizationHeader => 'Nostr test-token';
+}
+
 class _MockAppDatabase extends Mock implements AppDatabase {}
 
 class _MockNotificationsDao extends Mock implements NotificationsDao {}
@@ -94,6 +99,10 @@ class _HeldProviderReadStateDao extends AccountSyncDao {
 }
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(HttpMethod.get);
+  });
+
   group('notificationRepositoryProvider', () {
     late SharedPreferences preferences;
     setUp(() async {
@@ -174,6 +183,15 @@ void main() {
       final authService = _MockAuthService();
       when(() => authService.currentPublicKeyHex).thenReturn(ownerPubkey);
 
+      final nip98AuthService = _MockNip98AuthService();
+      when(
+        () => nip98AuthService.createAuthToken(
+          url: any(named: 'url'),
+          method: any(named: 'method'),
+          payload: any(named: 'payload'),
+        ),
+      ).thenAnswer((_) async => _FakeNip98Token());
+
       final container = ProviderContainer(
         overrides: [
           chatMentionRepositoryProvider.overrideWithValue(mentions),
@@ -190,7 +208,7 @@ void main() {
           ),
           nostrServiceProvider.overrideWithValue(nostrClient),
           profileRepositoryProvider.overrideWithValue(profileRepository),
-          nip98AuthServiceProvider.overrideWithValue(_MockNip98AuthService()),
+          nip98AuthServiceProvider.overrideWithValue(nip98AuthService),
           databaseProvider.overrideWithValue(database),
           authServiceProvider.overrideWithValue(authService),
           contentBlocklistRepositoryProvider.overrideWithValue(
@@ -334,5 +352,63 @@ void main() {
         expect(client.sends, equals(1));
       });
     });
+
+    test(
+      'routes video metadata lookups to apiBaseUrl while notifications stay '
+      'on relayUrl',
+      () async {
+        final requestedUrls = <Uri>[];
+        final recordingClient = MockClient((request) async {
+          requestedUrls.add(request.url);
+          if (request.url.path.contains('/notifications')) {
+            return http.Response(
+              jsonEncode({
+                'notifications': <Object>[],
+                'unread_count': 0,
+                'has_more': false,
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response('', 404);
+        });
+
+        final container = createContainer();
+        final repository = http.runWithClient(
+          () => container.read(notificationRepositoryProvider)!,
+          () => recordingClient,
+        );
+        // Let cached-placeholder enrichment request video stats.
+        await pumpEventQueue();
+        // Trigger a notifications REST request.
+        await repository.refresh();
+
+        expect(
+          requestedUrls.any(
+            (uri) =>
+                uri.host ==
+                    Uri.parse(EnvironmentConfig.production.apiBaseUrl).host &&
+                uri.path.contains('/api/videos/$videoEventId/stats'),
+          ),
+          isTrue,
+          reason:
+              'Public video metadata lookups should hit the edge-cached '
+              'apiBaseUrl rather than relay.divine.video.',
+        );
+        expect(
+          requestedUrls.any(
+            (uri) =>
+                uri.host ==
+                    Uri.parse(EnvironmentConfig.production.relayUrl).host &&
+                uri.path.contains('/api/users/$ownerPubkey/notifications'),
+          ),
+          isTrue,
+          reason:
+              'Authenticated notification inbox endpoints must remain on '
+              'relayUrl.',
+        );
+      },
+    );
   });
 }

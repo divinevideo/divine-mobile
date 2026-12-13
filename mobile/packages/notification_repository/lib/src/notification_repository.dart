@@ -155,6 +155,21 @@ class _VideoMetadataResult {
   final bool notFound;
 }
 
+class _CachedVideoMetadata {
+  const _CachedVideoMetadata({
+    required this.cachedAt,
+    this.stats,
+    this.notFound = false,
+  });
+
+  final DateTime cachedAt;
+  final VideoStats? stats;
+  final bool notFound;
+}
+
+const _videoMetadataCacheMaxEntries = 256;
+const _videoMetadataCacheTtl = Duration(minutes: 5);
+
 class _NotificationFeed {
   _NotificationFeed({required this.filter})
     : snapshot = BehaviorSubject<NotificationPage>.seeded(
@@ -167,6 +182,10 @@ class _NotificationFeed {
   String? lastCursor;
   String? lastCursorId;
   int fetchGeneration = 0;
+
+  /// Active background refresh (e.g. app-resume liveness) that an inbox open
+  /// can join instead of issuing a duplicate overlapping first-page fetch.
+  Future<({NotificationPage page, bool applied})>? inFlightBackgroundRefresh;
 
   /// [fetchGeneration] of the most recent first-page fetch that actually
   /// landed in [snapshot].
@@ -226,6 +245,7 @@ class NotificationRepository {
     required ProfileRepository profileRepository,
     required NotificationsDao notificationsDao,
     required String userPubkey,
+    FunnelcakeApiClient? videoMetadataApiClient,
     BlockedNotificationFilter? blockFilter,
     AuthHeadersProvider? authHeadersProvider,
     Duration authHeadersTimeout = defaultAuthHeadersTimeout,
@@ -238,6 +258,7 @@ class NotificationRepository {
     this.announcementsRepository,
     this.localNotifications,
   }) : _funnelcakeApiClient = funnelcakeApiClient,
+       _videoMetadataApiClient = videoMetadataApiClient ?? funnelcakeApiClient,
        _profileRepository = profileRepository,
        _notificationsDao = notificationsDao,
        _userPubkey = userPubkey,
@@ -277,7 +298,9 @@ class NotificationRepository {
   static const Duration defaultAuthHeadersTimeout = Duration(seconds: 30);
 
   final FunnelcakeApiClient _funnelcakeApiClient;
+  final FunnelcakeApiClient _videoMetadataApiClient;
   final ProfileRepository _profileRepository;
+  final Map<String, _CachedVideoMetadata> _videoMetadataCache = {};
   final NotificationsDao _notificationsDao;
   final String _userPubkey;
   final BlockedNotificationFilter? _blockFilter;
@@ -864,17 +887,20 @@ class NotificationRepository {
     if (_readStateDao != null) await _readReady;
 
     try {
+      final restStopwatch = Stopwatch()..start();
       final response = isFirstPage
           ? await _fetchWithRetry(
               cursor: effectiveCursor,
               cursorId: effectiveCursorId,
               filter: filter,
+              isSuperseded: () => _closed || generation != feed.fetchGeneration,
             )
           : await _fetchOnce(
               cursor: effectiveCursor,
               cursorId: effectiveCursorId,
               filter: filter,
             );
+      restStopwatch.stop();
       Log.info(
         'Notifications REST completed '
         '(page=${isFirstPage ? 'first' : 'paginated'}, '
@@ -893,11 +919,23 @@ class NotificationRepository {
         ..lastCursor = response.nextCursor
         ..lastCursorId = response.nextCursorId;
 
+      final enrichStopwatch = Stopwatch()..start();
       final items = _overlayDurableReads(
         await _enrichAndGroup(
           response.notifications,
           filter: filter,
         ),
+      );
+      enrichStopwatch.stop();
+      Log.debug(
+        'Notifications page timing '
+        '(page=${isFirstPage ? 'first' : 'paginated'}, '
+        'rawCount=${response.notifications.length}, '
+        'itemCount=${items.length}, '
+        'restMs=${restStopwatch.elapsedMilliseconds}, '
+        'enrichMs=${enrichStopwatch.elapsedMilliseconds})',
+        name: 'NotificationRepository.getNotifications.timing',
+        category: LogCategory.api,
       );
       if (_closed || generation != feed.fetchGeneration) {
         return (page: feed.snapshot.value, applied: false);
@@ -971,10 +1009,15 @@ class NotificationRepository {
   }
 
   /// First-page fetch with bounded retry on transient server faults.
+  ///
+  /// Stops retrying immediately when [isSuperseded] reports that a newer
+  /// refresh superseded this generation or the repository closed, so a
+  /// timed-out background fetch never signs or sends zombie retries.
   Future<NotificationResponse> _fetchWithRetry({
     required String? cursor,
     required String? cursorId,
     required NotificationKind? filter,
+    required bool Function() isSuperseded,
   }) async {
     Object? lastError;
     StackTrace? lastStack;
@@ -990,7 +1033,8 @@ class NotificationRepository {
           filter: filter,
         );
       } on Exception catch (e, s) {
-        if (!_isTransient(e) ||
+        if (isSuperseded() ||
+            !_isTransient(e) ||
             attempt == _NotificationRetryConfig.maxAttempts - 1) {
           rethrow;
         }
@@ -1005,6 +1049,9 @@ class NotificationRepository {
           stackTrace: s,
         );
         await Future<void>.delayed(_backoffFor(attempt));
+        if (isSuperseded()) {
+          Error.throwWithStackTrace(e, s);
+        }
       }
     }
     // Unreachable — the loop either returns on success or rethrows on the
@@ -1626,7 +1673,10 @@ class NotificationRepository {
         .where((feed) => feed.filter == null || feed.snapshot.hasListener)
         .toList(growable: false);
     if (live.isEmpty) {
-      return _refreshResult().then((result) => result.applied);
+      return _refreshResultFor(
+        null,
+        trackAsBackgroundRefresh: true,
+      ).then((result) => result.applied);
     }
 
     final feeds = live
@@ -1642,7 +1692,10 @@ class NotificationRepository {
     StackTrace? firstStackTrace;
     for (final feed in feeds) {
       try {
-        final result = await _refreshResultFor(feed.filter);
+        final result = await _refreshResultFor(
+          feed.filter,
+          trackAsBackgroundRefresh: true,
+        );
         applied = applied || result.applied;
       } on Object catch (e, s) {
         // Deliberately broad: one feed's failure — typed
@@ -1659,18 +1712,39 @@ class NotificationRepository {
   }
 
   Future<({NotificationPage page, bool applied})> _refreshResultFor(
-    NotificationKind? filter,
-  ) {
+    NotificationKind? filter, {
+    bool trackAsBackgroundRefresh = false,
+  }) {
     final feed = _feedFor(filter);
     feed
       ..fetchGeneration = feed.fetchGeneration + 1
       ..lastCursor = null
       ..lastCursorId = null;
-    return _getNotificationsResult(filter: filter);
+    if (!trackAsBackgroundRefresh) {
+      feed.inFlightBackgroundRefresh = null;
+    }
+    late final Future<({NotificationPage page, bool applied})> future;
+    future = _getNotificationsResult(filter: filter).whenComplete(() {
+      if (identical(feed.inFlightBackgroundRefresh, future)) {
+        feed.inFlightBackgroundRefresh = null;
+      }
+    });
+    if (trackAsBackgroundRefresh) {
+      feed.inFlightBackgroundRefresh = future;
+    }
+    return future;
   }
 
   /// Refreshes one filtered notification feed from the beginning.
+  ///
+  /// When a background refresh (such as app-resume liveness) is already in
+  /// flight for [filter], joins that request instead of firing a duplicate
+  /// overlapping first-page fetch.
   Future<NotificationPage> refreshFeed(NotificationKind? filter) {
+    final inFlight = _feedFor(filter).inFlightBackgroundRefresh;
+    if (inFlight != null) {
+      return inFlight.then((result) => result.page);
+    }
     if (filter == null) {
       _refreshClientSources();
     } else if (filter == NotificationKind.mention) {
@@ -2423,7 +2497,27 @@ class NotificationRepository {
         .toList();
   }
 
-  /// Fetches [VideoStats] for each id in parallel.
+  void _cacheVideoMetadata(
+    String id, {
+    VideoStats? stats,
+    bool notFound = false,
+  }) {
+    _videoMetadataCache.remove(id);
+    if (_videoMetadataCache.length >= _videoMetadataCacheMaxEntries) {
+      _videoMetadataCache.remove(_videoMetadataCache.keys.first);
+    }
+    _videoMetadataCache[id] = _CachedVideoMetadata(
+      cachedAt: DateTime.now(),
+      stats: stats,
+      notFound: notFound,
+    );
+  }
+
+  /// Fetches [VideoStats] for each id, serving fresh in-memory cache hits
+  /// first, batching multi-id misses via [FunnelcakeApiClient.getVideosByIds],
+  /// and falling back to per-id [FunnelcakeApiClient.getVideoStats] for ids
+  /// omitted by the bulk endpoint (to distinguish confirmed 404s from NSFW or
+  /// transient misses).
   ///
   /// Per-id failures are tolerated for display metadata, but only a `null`
   /// return from [FunnelcakeApiClient.getVideoStats] is treated as a confirmed
@@ -2433,48 +2527,145 @@ class NotificationRepository {
     List<String> eventIds,
   ) async {
     if (eventIds.isEmpty) return const _VideoMetadataLookup.empty();
-    final futures = eventIds.map((id) async {
-      try {
-        final stats = await _funnelcakeApiClient.getVideoStats(id);
-        return _VideoMetadataResult(
-          id: id,
-          stats: stats,
-          notFound: stats == null,
-        );
-      } on Object {
-        return _VideoMetadataResult(id: id);
-      }
-    });
-    final results = await Future.wait(futures);
     final map = <String, VideoStats>{};
     final notFoundIds = <String>{};
-    for (final result in results) {
-      final stats = result.stats;
-      if (stats != null) {
-        map[result.id] = stats;
-      } else if (result.notFound) {
-        notFoundIds.add(result.id);
+    final uncachedIds = <String>[];
+    final now = DateTime.now();
+
+    for (final id in eventIds) {
+      final cached = _videoMetadataCache[id];
+      if (cached != null &&
+          now.difference(cached.cachedAt) < _videoMetadataCacheTtl) {
+        if (cached.stats != null) {
+          map[id] = cached.stats!;
+        } else if (cached.notFound) {
+          notFoundIds.add(id);
+        }
+      } else {
+        if (cached != null) _videoMetadataCache.remove(id);
+        uncachedIds.add(id);
+      }
+    }
+    if (uncachedIds.isEmpty) {
+      return _VideoMetadataLookup(videosById: map, notFoundIds: notFoundIds);
+    }
+
+    final remainingIds = <String>[];
+    if (uncachedIds.length > 1) {
+      final resolvedByBulk = <String>{};
+      for (
+        var i = 0;
+        i < uncachedIds.length;
+        i += FunnelcakeApiClient.maxVideosPerBulkRequest
+      ) {
+        final chunk = uncachedIds.sublist(
+          i,
+          math.min(
+            i + FunnelcakeApiClient.maxVideosPerBulkRequest,
+            uncachedIds.length,
+          ),
+        );
+        try {
+          final bulkVideos = await _videoMetadataApiClient.getVideosByIds(
+            chunk,
+          );
+          for (final video in bulkVideos) {
+            if (video.id.isNotEmpty) {
+              map[video.id] = video;
+              resolvedByBulk.add(video.id);
+              _cacheVideoMetadata(video.id, stats: video);
+            }
+          }
+        } on Object {
+          // Fall back to per-id getVideoStats below when bulk fails or is
+          // unavailable on the server.
+        }
+      }
+      for (final id in uncachedIds) {
+        if (!resolvedByBulk.contains(id)) {
+          remainingIds.add(id);
+        }
+      }
+    } else {
+      remainingIds.addAll(uncachedIds);
+    }
+
+    if (remainingIds.isNotEmpty) {
+      final futures = remainingIds.map((id) async {
+        try {
+          final stats = await _videoMetadataApiClient.getVideoStats(id);
+          return _VideoMetadataResult(
+            id: id,
+            stats: stats,
+            notFound: stats == null,
+          );
+        } on Object {
+          return _VideoMetadataResult(id: id);
+        }
+      });
+      final results = await Future.wait(futures);
+      for (final result in results) {
+        final stats = result.stats;
+        if (stats != null) {
+          map[result.id] = stats;
+          _cacheVideoMetadata(result.id, stats: stats);
+        } else if (result.notFound) {
+          notFoundIds.add(result.id);
+          _cacheVideoMetadata(result.id, notFound: true);
+        }
       }
     }
     return _VideoMetadataLookup(videosById: map, notFoundIds: notFoundIds);
   }
 
+  /// True when [notification] already carries complete, recipient-owned video
+  /// metadata for [eventId], so a follow-up video-stats lookup cannot change
+  /// ownership classification, grouping, navigation, title, or thumbnail.
+  bool _hasCompleteRecipientVideoMetadata(
+    RelayNotification notification, {
+    required NotificationKind kind,
+    required String eventId,
+  }) {
+    if (kind == NotificationKind.mention) return false;
+    if (_userPubkey.isEmpty || notification.rootEventPubkey != _userPubkey) {
+      return false;
+    }
+    if (notification.rootEventId == null ||
+        notification.rootEventId != eventId) {
+      return false;
+    }
+    if (_nonEmpty(notification.referencedDTag) == null) return false;
+    if (_nonEmpty(notification.referencedVideoThumbnail) == null) return false;
+    if (_nonEmpty(notification.referencedVideoTitle) == null) return false;
+    return true;
+  }
+
   List<String> _videoMetadataEventIds(List<RelayNotification> raw) {
     final eventIds = <String>{};
     for (final notification in raw) {
+      final kind = _mapNotificationKind(notification);
       final referencedEventId = notification.referencedEventId;
       if (referencedEventId != null &&
           referencedEventId.isNotEmpty &&
-          _isEventId(referencedEventId)) {
+          _isEventId(referencedEventId) &&
+          !_hasCompleteRecipientVideoMetadata(
+            notification,
+            kind: kind,
+            eventId: referencedEventId,
+          )) {
         eventIds.add(referencedEventId);
       }
 
-      final kind = _mapNotificationKind(notification);
       if (!_isVideoAnchoredNotification(kind, notification)) continue;
       final anchorEventId = _videoAnchorEventId(kind, notification);
       if (anchorEventId != null &&
           anchorEventId.isNotEmpty &&
-          _isEventId(anchorEventId)) {
+          _isEventId(anchorEventId) &&
+          !_hasCompleteRecipientVideoMetadata(
+            notification,
+            kind: kind,
+            eventId: anchorEventId,
+          )) {
         eventIds.add(anchorEventId);
       }
     }

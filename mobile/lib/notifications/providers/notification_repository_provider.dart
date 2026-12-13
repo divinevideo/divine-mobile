@@ -58,6 +58,17 @@ final notificationRepositoryProvider = Provider<NotificationRepository?>((ref) {
   );
   // The close aborts any request in flight; disposing stops it retrying.
   ref.onDispose(funnelcakeApiClient.dispose);
+  // Route public video metadata enrichment through the Fastly-cached API
+  // host (`api.divine.video`) rather than the uncached relay host, while
+  // keeping per-account disposal isolation on account switches (#10291).
+  final videoMetadataHttpClient = http.Client();
+  ref.onDispose(videoMetadataHttpClient.close);
+  final videoMetadataApiClient = FunnelcakeApiClient(
+    baseUrl: environmentConfig.apiBaseUrl,
+    httpClient: videoMetadataHttpClient,
+    appVersion: ref.watch(appVersionProvider),
+  );
+  ref.onDispose(videoMetadataApiClient.dispose);
   final db = ref.watch(databaseProvider);
   final authService = ref.watch(authServiceProvider);
   final userPubkey = authService.currentPublicKeyHex ?? '';
@@ -98,6 +109,7 @@ final notificationRepositoryProvider = Provider<NotificationRepository?>((ref) {
     announcementsRepository: announcements,
     localNotifications: ref.watch(chatMentionRepositoryProvider),
     funnelcakeApiClient: funnelcakeApiClient,
+    videoMetadataApiClient: videoMetadataApiClient,
     profileRepository: profileRepository,
     notificationsDao: db.notificationsDao,
     userPubkey: userPubkey,
