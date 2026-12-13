@@ -539,6 +539,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vérifie ton âge dans Sécurité et confidentialité pour débloquer les filtres de contenu pour adultes';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'Pour débloquer ces filtres, confirme dans « $settingsPage » que tu as au moins 18 ans. Les paramètres de contenu NSFW sont gérés sur divine.video.';
+  }
+
+  @override
   String get contentFiltersShow => 'Afficher';
 
   @override
@@ -3521,6 +3526,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get safetySettingsAgeRequired =>
       'Requis pour voir du contenu pour adultes';
+
+  @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Débloque les filtres pour l’alcool, le tabac, les drogues, le langage vulgaire et les jeux d’argent. Les paramètres de contenu NSFW sont gérés sur divine.video.';
 
   @override
   String get safetySettingsAgeLockedForMinor => 'Verrouillé pour ton compte';

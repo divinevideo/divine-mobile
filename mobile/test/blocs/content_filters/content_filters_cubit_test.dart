@@ -68,6 +68,7 @@ void main() {
         () => filterService.setPreference(any(), any()),
       ).thenAnswer((_) async {});
       when(() => ageService.isAdultContentVerified).thenReturn(false);
+      when(() => ageService.isMatureContentVerified).thenReturn(false);
     });
 
     ContentFiltersCubit buildCubit() => ContentFiltersCubit(
@@ -79,6 +80,7 @@ void main() {
       'load initializes both services and snapshots every label',
       setUp: () {
         when(() => ageService.isAdultContentVerified).thenReturn(true);
+        when(() => ageService.isMatureContentVerified).thenReturn(true);
         when(
           () => filterService.getPreference(ContentLabel.flashingLights),
         ).thenReturn(ContentFilterPreference.hide);
@@ -121,10 +123,12 @@ void main() {
                 as void Function();
 
         when(() => ageService.isAdultContentVerified).thenReturn(true);
+        when(() => ageService.isMatureContentVerified).thenReturn(true);
         filtersChanged();
         expect(cubit.state.isLabelLocked(ContentLabel.gambling), isFalse);
 
         when(() => ageService.isAdultContentVerified).thenReturn(false);
+        when(() => ageService.isMatureContentVerified).thenReturn(false);
         filtersChanged();
         expect(cubit.state.isLabelLocked(ContentLabel.gambling), isTrue);
       },

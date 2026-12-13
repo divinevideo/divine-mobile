@@ -18,6 +18,7 @@ import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/utils/npub_hex.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 
 /// Cubit backing `SafetySettingsScreen`.
 ///
@@ -84,6 +85,10 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
   final ContentBlocklistRepository _contentBlocklistRepository;
   final bool _isAdultContentLocked;
 
+  /// An Apple storefront's divine.video 18+ confirmation covers the in-app one.
+  bool get _isAgeVerificationManagedOnWeb =>
+      usesWebOnlyNsfwControls && _ageVerificationService.isAdultContentVerified;
+
   /// Null when no account is signed in: the choice is stored per account.
   final DmVideoBlurPreferenceService? _dmVideoBlurPreferenceService;
 
@@ -103,7 +108,8 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
     emit(
       state.copyWith(
         status: SafetySettingsStatus.ready,
-        isAgeVerified: _ageVerificationService.isAdultContentVerified,
+        isAgeVerified: _ageVerificationService.isMatureContentVerified,
+        isAgeVerificationManagedOnWeb: _isAgeVerificationManagedOnWeb,
         isAdultContentLocked: _isAdultContentLocked,
         isAwaitingAccountStatus:
             _ageVerificationService.isAwaitingAccountStatus,
@@ -131,7 +137,8 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
   /// confirmation changed somewhere else.
   void refreshAgeVerification() => emitIfOpen(
     state.copyWith(
-      isAgeVerified: _ageVerificationService.isAdultContentVerified,
+      isAgeVerified: _ageVerificationService.isMatureContentVerified,
+      isAgeVerificationManagedOnWeb: _isAgeVerificationManagedOnWeb,
       isAwaitingAccountStatus: _ageVerificationService.isAwaitingAccountStatus,
     ),
   );
@@ -159,27 +166,28 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
     final open = emitIfOpen(
       state.copyWith(
         isCheckingAccountStatus: false,
-        isAgeVerified: _ageVerificationService.isAdultContentVerified,
+        isAgeVerified: _ageVerificationService.isMatureContentVerified,
+        isAgeVerificationManagedOnWeb: _isAgeVerificationManagedOnWeb,
         isAwaitingAccountStatus: stillUnknown,
       ),
     );
     return open && stillUnknown;
   }
 
-  /// Confirm/un-confirm adult-content age verification.
+  /// Saves or withdraws the in-app 18+ confirmation.
   ///
-  /// On confirm: persist + unlock adult categories.
-  /// On un-confirm: persist + lock adult categories + filter the existing
-  /// feed (kept to mirror `_setAgeVerified` pre-migration behavior).
+  /// Updates the categories this storefront lets the viewer unlock. After
+  /// withdrawal, reapplies the filters to existing videos.
   ///
   /// Emits optimistically so the row moves on the tap frame; see
   /// [setPeopleIFollowEnabled] for why.
   Future<void> setAgeVerified(bool value) async {
     if (_isAdultContentLocked) return; // protected minors cannot toggle
+    if (_isAgeVerificationManagedOnWeb) return;
     final previous = state.isAgeVerified;
     emit(state.copyWith(isAgeVerified: value));
     try {
-      final saved = await _ageVerificationService.setAdultContentVerified(
+      final saved = await _ageVerificationService.setMatureContentVerified(
         value,
       );
       if (!saved) {

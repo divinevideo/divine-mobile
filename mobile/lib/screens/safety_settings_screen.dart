@@ -137,13 +137,11 @@ class SafetySettingsView extends StatelessWidget {
               }
               return SettingsSearchList(
                 children: [
-                  if (!usesWebOnlyNsfwControls) ...[
-                    DivineSectionHeader(
-                      context.l10n.safetySettingsAgeVerification,
-                    ),
-                    const _AgeVerificationTile(),
-                    const SizedBox(height: 8),
-                  ],
+                  DivineSectionHeader(
+                    context.l10n.safetySettingsAgeVerification,
+                  ),
+                  const _AgeVerificationTile(),
+                  const SizedBox(height: 8),
                   const _DivineHostedOnlyTile(),
                   const _VerifiedOnlyTile(),
                   DivineSectionHeader(context.l10n.safetySettingsModeration),
@@ -182,6 +180,9 @@ class _AgeVerificationTile extends StatelessWidget {
     final isAwaitingAccountStatus = context.select(
       (SafetySettingsCubit cubit) => cubit.state.isAwaitingAccountStatus,
     );
+    final isManagedOnWeb = context.select(
+      (SafetySettingsCubit cubit) => cubit.state.isAgeVerificationManagedOnWeb,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -203,9 +204,11 @@ class _AgeVerificationTile extends StatelessWidget {
                     ? context.l10n.safetySettingsAgeLockedForMinor
                     : isAwaitingAccountStatus
                     ? context.l10n.safetySettingsAgeAccountNotConfirmed
+                    : usesWebOnlyNsfwControls
+                    ? context.l10n.safetySettingsAgeRequiredWebNsfw
                     : context.l10n.safetySettingsAgeRequired,
                 value: !isLocked && isAgeVerified,
-                onChanged: isLocked || isAwaitingAccountStatus
+                onChanged: isLocked || isAwaitingAccountStatus || isManagedOnWeb
                     ? null
                     : (value) => context
                           .read<SafetySettingsCubit>()

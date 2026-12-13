@@ -549,6 +549,11 @@ class AppLocalizationsRo extends AppLocalizations {
       'Verifică-ți vârsta în Setări de siguranță și confidențialitate ca să deblochezi filtrele pentru conținut adult';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'Confirmă în „$settingsPage” că ai cel puțin 18 ani pentru a debloca aceste filtre. Setările de conținut NSFW sunt gestionate pe divine.video.';
+  }
+
+  @override
   String get contentFiltersShow => 'Arată';
 
   @override
@@ -3577,6 +3582,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get safetySettingsAgeRequired =>
       'Necesar pentru a vedea conținut pentru adulți';
+
+  @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Deblochează filtrele pentru alcool, tutun, droguri, limbaj vulgar și jocuri de noroc. Setările de conținut NSFW sunt gestionate pe divine.video.';
 
   @override
   String get safetySettingsAgeLockedForMinor => 'Blocat pentru contul tău';

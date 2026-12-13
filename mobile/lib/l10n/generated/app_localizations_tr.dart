@@ -465,6 +465,11 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yetişkin içerik filtrelerini açmak için yaşını Güvenlik ve Gizlilik ayarlarında doğrula';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'Bu filtreleri açmak için “$settingsPage” bölümünde 18 yaşında veya daha büyük olduğunu doğrula. NSFW içerik ayarları divine.video üzerinden yönetilir.';
+  }
+
+  @override
   String get contentFiltersShow => 'Göster';
 
   @override
@@ -3404,6 +3409,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get safetySettingsAgeRequired =>
       'Yetişkin içeriği görüntülemek için gereklidir';
+
+  @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Alkol, tütün, uyuşturucu, küfür ve kumar filtrelerinin kilidini açar. NSFW içerik ayarları divine.video üzerinden yönetilir.';
 
   @override
   String get safetySettingsAgeLockedForMinor => 'Hesabın için kilitli';

@@ -496,6 +496,11 @@ class AppLocalizationsVi extends AppLocalizations {
       'Xác minh tuổi của bạn trong cài đặt An toàn & Quyền riêng tư để mở khóa bộ lọc nội dung người lớn';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'Xác nhận bạn đủ 18 tuổi trở lên trong mục “$settingsPage” để mở khóa các bộ lọc này. Cài đặt nội dung NSFW được quản lý trên divine.video.';
+  }
+
+  @override
   String get contentFiltersShow => 'Hiện';
 
   @override
@@ -3431,6 +3436,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get safetySettingsAgeRequired => 'Bắt buộc để xem nội dung người lớn';
+
+  @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Mở khóa bộ lọc về rượu bia, thuốc lá, ma túy, ngôn từ thô tục và cờ bạc. Cài đặt nội dung NSFW được quản lý trên divine.video.';
 
   @override
   String get safetySettingsAgeLockedForMinor => 'Đã khóa cho tài khoản của bạn';

@@ -48,6 +48,7 @@ class ContentFilterService extends ChangeNotifier {
   late Map<ContentLabel, ContentFilterPreference> _lastEffectivePreferences;
   late bool _lastProtectedMinor;
   late bool _lastAdultVerified;
+  late bool _lastMatureVerified;
   Future<void>? _pendingRevocation;
 
   void _captureEffectivePreferences() {
@@ -55,6 +56,7 @@ class ContentFilterService extends ChangeNotifier {
     _lastEffectivePreferences = allPreferences;
     _lastProtectedMinor = ageVerificationService.isProtectedMinor;
     _lastAdultVerified = ageVerificationService.isAdultContentVerified;
+    _lastMatureVerified = ageVerificationService.isMatureContentVerified;
     _lastAccountAdultPreference = adultPlaybackPreference;
   }
 
@@ -73,8 +75,10 @@ class ContentFilterService extends ChangeNotifier {
     // decides whether a category that stays hidden is locked.
     final protectedMinor = ageVerificationService.isProtectedMinor;
     final adultVerified = ageVerificationService.isAdultContentVerified;
+    final matureVerified = ageVerificationService.isMatureContentVerified;
     if (protectedMinor == _lastProtectedMinor &&
         adultVerified == _lastAdultVerified &&
+        matureVerified == _lastMatureVerified &&
         mapEquals(current, _lastEffectivePreferences)) {
       return _pendingRevocation ?? Future<void>.value();
     }
@@ -82,6 +86,7 @@ class ContentFilterService extends ChangeNotifier {
     _lastEffectivePreferences = current;
     _lastProtectedMinor = protectedMinor;
     _lastAdultVerified = adultVerified;
+    _lastMatureVerified = matureVerified;
     _lastAccountAdultPreference = adultPlaybackPreference;
     // Both the stream and a local setter can observe the same durable write.
     // Reconcile once, including the awaited adult-media revocation callback.
@@ -304,6 +309,23 @@ class ContentFilterService extends ChangeNotifier {
     _publishPreferenceReadiness();
   }
 
+  /// Whether the viewer has confirmed the age [label] needs.
+  bool isAgeGateCleared(ContentLabel label) =>
+      ageGateCleared(label, ageVerificationService);
+
+  /// Whether [ageVerification] confirms the age [label] needs.
+  ///
+  /// Adult categories need [AgeVerificationService.isAdultContentVerified];
+  /// the other age-restricted categories need
+  /// [AgeVerificationService.isMatureContentVerified], which Apple storefronts
+  /// can confirm in-app.
+  static bool ageGateCleared(
+    ContentLabel label,
+    AgeVerificationService ageVerification,
+  ) => adultCategories.contains(label)
+      ? ageVerification.isAdultContentVerified
+      : ageVerification.isMatureContentVerified;
+
   /// Get the preference for a specific content label.
   ContentFilterPreference getPreference(ContentLabel label) {
     if (alwaysFilteredCategories.contains(label)) {
@@ -311,8 +333,7 @@ class ContentFilterService extends ChangeNotifier {
     }
     // Enforce the #5303 age gate for both creator self-labels and moderation
     // labels.
-    if (ageRestrictedCategories.contains(label) &&
-        !ageVerificationService.isAdultContentVerified) {
+    if (ageRestrictedCategories.contains(label) && !isAgeGateCleared(label)) {
       return ContentFilterPreference.hide;
     }
     if (_accountPreferences != null) {
@@ -343,7 +364,7 @@ class ContentFilterService extends ChangeNotifier {
       if (ageVerificationService.isProtectedMinor) {
         return ContentFilterPreference.hide;
       }
-      if (ageVerificationService.isAdultContentVerified) return preference;
+      if (isAgeGateCleared(label)) return preference;
       if (_adultOptInCategories.contains(label)) {
         return ContentFilterPreference.hide;
       }
@@ -392,7 +413,7 @@ class ContentFilterService extends ChangeNotifier {
 
     // Enforce age gate for restricted categories.
     if (ageRestrictedCategories.contains(label) &&
-        !ageVerificationService.isAdultContentVerified &&
+        !isAgeGateCleared(label) &&
         preference != ContentFilterPreference.hide) {
       Log.warning(
         'Cannot set age-restricted category $label to $preference without age '
@@ -479,18 +500,22 @@ class ContentFilterService extends ChangeNotifier {
     return ContentFilterPreference.warn;
   }
 
-  /// Reset all adult categories to hide.
+  /// Reset all age-restricted categories to hide.
   ///
-  /// Called when the user un-checks age verification.
+  /// Called when the user un-checks age verification. Apple storefronts leave
+  /// the adult categories alone: those are set on divine.video only.
   Future<void> lockAdultCategories() async {
+    final labels = usesWebOnlyNsfwControls
+        ? ageRestrictedCategories.difference(adultCategories)
+        : ageRestrictedCategories;
     final write = _accountPreferences?.captureWrite();
     if (write != null) {
       await write.writeValues({
-        for (final label in ageRestrictedCategories)
+        for (final label in labels)
           'content_filter/${label.value}': ContentFilterPreference.hide.name,
       });
     } else {
-      for (final label in ageRestrictedCategories) {
+      for (final label in labels) {
         _preferences[label] = ContentFilterPreference.hide;
       }
       await _save();
@@ -514,7 +539,9 @@ class ContentFilterService extends ChangeNotifier {
   /// never overwrites a deliberate preference.
   Future<void> unlockAdultCategories() async {
     final write = _accountPreferences?.captureWrite();
-    if (write != null && !ageVerificationService.isAdultContentVerified) return;
+    if (write != null && !ageVerificationService.isMatureContentVerified) {
+      return;
+    }
     final promoted = <ContentLabel>{};
     for (final label in ageRestrictedCategories) {
       if (alwaysFilteredCategories.contains(label)) continue;

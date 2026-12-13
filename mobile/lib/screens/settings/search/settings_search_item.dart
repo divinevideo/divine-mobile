@@ -21,7 +21,6 @@ enum SettingsSearchRequirement {
   directMessages,
   newPosts,
   deliveryChoice,
-  inAppAdultControls,
   typingIndicators,
 }
 
@@ -74,7 +73,7 @@ enum SettingsSearchItem {
   privacySettingsShareUsage(SettingsSearchRequirement.always),
   privacySettingsTypingIndicators(SettingsSearchRequirement.typingIndicators),
   settingsContentSafetyTitle(SettingsSearchRequirement.always),
-  safetySettingsAgeConfirmation(SettingsSearchRequirement.inAppAdultControls),
+  safetySettingsAgeConfirmation(SettingsSearchRequirement.always),
   safetySettingsShowDivineHostedOnly(SettingsSearchRequirement.always),
   safetySettingsShowVerifiedOnly(SettingsSearchRequirement.always),
   safetySettingsPeopleIFollow(SettingsSearchRequirement.always),

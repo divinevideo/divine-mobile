@@ -522,6 +522,11 @@ class AppLocalizationsAm extends AppLocalizations {
       'የአዋቂዎች ይዘት ማጣሪያዎችን ለመክፈት በደህንነት እና ግላዊነት ቅንብሮች ውስጥ እድሜዎን ያረጋግጡ';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'እነዚህን ማጣሪያዎች ለመክፈት በ«$settingsPage» ውስጥ ዕድሜዎ 18 ወይም ከዚያ በላይ መሆኑን ያረጋግጡ። የNSFW ይዘት ቅንብሮች በdivine.video ላይ ይተዳደራሉ።';
+  }
+
+  @override
   String get contentFiltersShow => 'አሳይ';
 
   @override
@@ -3393,6 +3398,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get safetySettingsAgeRequired => 'የአዋቂ ይዘት ለማየት ያስፈልጋል';
+
+  @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'የአልኮል፣ የትምባሆ፣ የአደንዛዥ ዕፅ፣ የስድብ እና የቁማር ማጣሪያዎችን ይከፍታል። የNSFW ይዘት ቅንብሮች በdivine.video ላይ ይተዳደራሉ።';
 
   @override
   String get safetySettingsAgeLockedForMinor => 'ለመለያዎ ተቆልፏል';

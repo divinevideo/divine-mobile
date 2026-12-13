@@ -444,6 +444,11 @@ class AppLocalizationsKo extends AppLocalizations {
       '성인 콘텐츠 필터를 사용하려면 안전 및 개인정보 설정에서 나이를 인증해주세요';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return '이 필터를 사용하려면 ‘$settingsPage’에서 만 18세 이상임을 확인해 주세요. NSFW 콘텐츠 설정은 divine.video에서 관리됩니다.';
+  }
+
+  @override
   String get contentFiltersShow => '보이기';
 
   @override
@@ -3259,6 +3264,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get safetySettingsAgeRequired => '성인 콘텐츠를 보려면 필요해요';
+
+  @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      '음주, 담배, 약물, 욕설, 도박 필터를 사용할 수 있어요. NSFW 콘텐츠 설정은 divine.video에서 관리됩니다.';
 
   @override
   String get safetySettingsAgeLockedForMinor => '계정을 위해 잠겨 있어요';

@@ -533,6 +533,11 @@ class AppLocalizationsTe extends AppLocalizations {
       'అడల్ట్ కంటెంట్ ఫిల్టర్‌లను అన్‌లాక్ చేయడానికి భద్రత & గోప్యతా సెట్టింగ్‌లలో మీ వయస్సును ధృవీకరించండి';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'ఈ ఫిల్టర్‌లను అన్‌లాక్ చేయడానికి, “$settingsPage”లో మీ వయస్సు 18 ఏళ్లు లేదా అంతకంటే ఎక్కువ అని నిర్ధారించండి. NSFW కంటెంట్ సెట్టింగ్‌లు divine.video లో నిర్వహించబడతాయి.';
+  }
+
+  @override
   String get contentFiltersShow => 'చూపించు';
 
   @override
@@ -3575,6 +3580,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get safetySettingsAgeRequired =>
       'పెద్దల కంటెంట్‌ని వీక్షించడానికి అవసరం';
+
+  @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'మద్యం, పొగాకు, మాదకద్రవ్యాలు, అసభ్య పదజాలం, జూదానికి సంబంధించిన ఫిల్టర్‌లను అన్‌లాక్ చేస్తుంది. NSFW కంటెంట్ సెట్టింగ్‌లు divine.video లో నిర్వహించబడతాయి.';
 
   @override
   String get safetySettingsAgeLockedForMinor => 'మీ ఖాతా కోసం లాక్ చేయబడింది';

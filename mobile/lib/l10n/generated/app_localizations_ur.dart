@@ -527,6 +527,11 @@ class AppLocalizationsUr extends AppLocalizations {
       'بالغ مواد فلٹرز کھولنے کے لیے حفاظت اور رازداری ترتیبات میں اپنی عمر کی تصدیق کریں';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'ان فلٹرز کو کھولنے کے لیے ”$settingsPage“ میں تصدیق کریں کہ آپ کی عمر 18 سال یا اس سے زیادہ ہے۔ NSFW مواد کی ترتیبات divine.video پر منظم کی جاتی ہیں۔';
+  }
+
+  @override
   String get contentFiltersShow => 'دکھائیں';
 
   @override
@@ -3468,6 +3473,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get safetySettingsAgeRequired => 'بالغ مواد دیکھنے کے لیے درکار';
+
+  @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'شراب، تمباکو، منشیات، گالم گلوچ اور جوئے کے فلٹرز کھل جاتے ہیں۔ NSFW مواد کی ترتیبات divine.video پر منظم کی جاتی ہیں۔';
 
   @override
   String get safetySettingsAgeLockedForMinor => 'آپ کے اکاؤنٹ کے لیے مقفل';
