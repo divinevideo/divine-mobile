@@ -82,6 +82,7 @@ class CashuWalletRepository implements WalletRepository {
     LightningAddressClient? lightningAddressClient,
     http.Client? httpClient,
     DateTime Function()? clock,
+    bool Function()? isSessionActive,
   }) : _accountPubkey = accountPubkey.toLowerCase(),
        _signer = signer,
        _nostrClient = nostrClient,
@@ -117,7 +118,8 @@ class CashuWalletRepository implements WalletRepository {
            lightningAddressClient == null &&
            config.lightningAddressApiBaseUrl != null &&
            config.lightningAddressApiBaseUrl!.isNotEmpty,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _isSessionActive = isSessionActive;
 
   final String _accountPubkey;
   final NostrSigner _signer;
@@ -130,6 +132,7 @@ class CashuWalletRepository implements WalletRepository {
   final LightningAddressClient? _lightningAddressClient;
   final bool _ownsLightningAddressClient;
   final DateTime Function() _clock;
+  final bool Function()? _isSessionActive;
 
   final Map<String, CashuMintClient> _mintClients = <String, CashuMintClient>{};
   final Map<String, Map<String, CashuKeysetKeys>> _keysetKeysCache =
@@ -149,7 +152,7 @@ class CashuWalletRepository implements WalletRepository {
   int _recoveryOffset = 0;
 
   @override
-  bool get isEnabled => !_disposed;
+  bool get isEnabled => !_disposed && (_isSessionActive?.call() ?? true);
 
   @override
   Stream<WalletSnapshot> get snapshotStream => _snapshotController.stream;
@@ -161,13 +164,31 @@ class CashuWalletRepository implements WalletRepository {
     final completer = Completer<T>();
     _queue = _queue.then((_) async {
       try {
-        if (_disposed) throw StateError('Wallet session ended');
+        _requireActiveSession();
         completer.complete(await action());
       } on Object catch (error, stackTrace) {
         completer.completeError(error, stackTrace);
       }
     });
     return completer.future;
+  }
+
+  void _requireActiveSession() {
+    if (!isEnabled) throw StateError('Wallet session ended');
+  }
+
+  Future<Event?> _signWalletEvent(Event event) async {
+    if (!isEnabled) return null;
+    final expectedId = event.id;
+    final signed = await _signer.signEvent(event);
+    if (!isEnabled ||
+        signed == null ||
+        signed.pubkey != _accountPubkey ||
+        signed.id != expectedId ||
+        !signed.isValid) {
+      return null;
+    }
+    return signed;
   }
 
   Future<WalletLocalState> _loadState() async {
@@ -436,7 +457,7 @@ class CashuWalletRepository implements WalletRepository {
     );
     final Event? signed;
     try {
-      signed = await _signer.signEvent(unsigned);
+      signed = await _signWalletEvent(unsigned);
     } on SignerRequestRefusedException {
       if (!userInitiated) {
         state = state.copyWith(signerDeclinedAutoInit: true);
@@ -556,7 +577,7 @@ class CashuWalletRepository implements WalletRepository {
       allowInsecureLocalhost: _config.allowInsecureLocalhost,
     );
     final unsigned = Event(_accountPubkey, WalletKind.nutzapInfo, tags, '');
-    final signed = await _signer.signEvent(unsigned);
+    final signed = await _signWalletEvent(unsigned);
     if (signed == null) return;
 
     final updated = state.copyWith(
@@ -679,7 +700,7 @@ class CashuWalletRepository implements WalletRepository {
       encrypted,
       createdAt: now > previousTimestamp ? now : previousTimestamp + 1,
     );
-    final signed = await _signer.signEvent(unsigned);
+    final signed = await _signWalletEvent(unsigned);
     if (signed == null) {
       throw const CashuException('Signer failed to sign wallet metadata');
     }
@@ -748,6 +769,7 @@ class CashuWalletRepository implements WalletRepository {
       );
     }
     final client = _mintClientFor(targetMint);
+    _requireActiveSession();
     final quote = await client.requestMintQuote(amount: amountSats);
     final deposit = DepositQuote(
       mintUrl: targetMint,
@@ -895,6 +917,7 @@ class CashuWalletRepository implements WalletRepository {
           );
 
     try {
+      _requireActiveSession();
       final sigs = await _mintClientFor(mintUrl).mintTokens(
         quoteId: quoteId,
         outputs: blinded.messages,
@@ -984,6 +1007,7 @@ class CashuWalletRepository implements WalletRepository {
     );
     await _saveState(state);
 
+    _requireActiveSession();
     final sigs = await client.swap(
       inputs: token.proofs,
       outputs: blinded.messages,
@@ -1075,6 +1099,7 @@ class CashuWalletRepository implements WalletRepository {
     );
     await _saveState(state);
 
+    _requireActiveSession();
     final sigs = await _mintClientFor(targetMint).swap(
       inputs: selection.selected,
       outputs: allMessages,
@@ -1419,6 +1444,7 @@ class CashuWalletRepository implements WalletRepository {
 
     final List<BlindSignature> sigs;
     try {
+      _requireActiveSession();
       sigs = await _mintClientFor(mintUrl).swap(
         inputs: selection.selected,
         outputs: allMessages,
@@ -1494,7 +1520,7 @@ class CashuWalletRepository implements WalletRepository {
     final unsigned = Event(_accountPubkey, WalletKind.nutzap, tags, op.comment);
     final Event? signed;
     try {
-      signed = await _signer.signEvent(unsigned);
+      signed = await _signWalletEvent(unsigned);
     } on Object {
       // Keep locked proofs in WAL so next load retries signing.
       return ZapPaymentResult(
@@ -1594,7 +1620,7 @@ class CashuWalletRepository implements WalletRepository {
         lnurl: Zap.encodeLnurlLink(resolved.endpointUrl),
       );
       try {
-        signed9734 = await _signer.signEvent(unsigned);
+        signed9734 = await _signWalletEvent(unsigned);
       } on Object {
         return ZapPaymentResult(
           outcome: PaymentOutcome.failed,
@@ -1758,6 +1784,7 @@ class CashuWalletRepository implements WalletRepository {
 
     final MeltQuote result;
     try {
+      _requireActiveSession();
       result = await client.meltTokens(
         quoteId: meltQuote.quote,
         inputs: selection.selected,
@@ -2431,6 +2458,7 @@ class CashuWalletRepository implements WalletRepository {
         await _saveState(current);
 
         try {
+          _requireActiveSession();
           final sigs = await _mintClientFor(parsed.normalizedMintUrl).swap(
             inputs: signedInputs,
             outputs: blinded.messages,
@@ -2826,7 +2854,7 @@ class CashuWalletRepository implements WalletRepository {
         for (final chunk in chunks.reversed) {
           final encrypted = await _signer.nip44Encrypt(_accountPubkey, chunk);
           if (encrypted == null) return state;
-          final signed = await _signer.signEvent(
+          final signed = await _signWalletEvent(
             Event(_accountPubkey, WalletKind.walletToken, const [], encrypted),
           );
           if (signed == null) return state;
@@ -2845,7 +2873,7 @@ class CashuWalletRepository implements WalletRepository {
           for (final id in priorEventIds) <String>['e', id],
           const <String>['k', '7375'],
         ];
-        final signedDelete = await _signer.signEvent(
+        final signedDelete = await _signWalletEvent(
           Event(
             _accountPubkey,
             WalletKind.deletion,
@@ -2898,7 +2926,7 @@ class CashuWalletRepository implements WalletRepository {
         unencryptedTags,
         encrypted,
       );
-      final signed = await _signer.signEvent(unsigned);
+      final signed = await _signWalletEvent(unsigned);
       if (signed == null) return;
       final targets = extraRelays.isEmpty
           ? null

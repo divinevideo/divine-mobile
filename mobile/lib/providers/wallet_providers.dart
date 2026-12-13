@@ -23,8 +23,7 @@ final walletEnabledProvider = Provider<bool>((ref) {
   if (authState != AuthState.authenticated) return false;
   final clearedMinor = ref.watch(protectedMinorClearanceProvider);
   if (!clearedMinor) return false;
-  final pubkey = ref.watch(authServiceProvider).currentPublicKeyHex;
-  return pubkey != null && pubkey.isNotEmpty;
+  return ref.watch(nostrSessionProvider).isReadyForActiveClient;
 });
 
 /// Account-scoped [WalletRepository].
@@ -41,13 +40,13 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
     return const DisabledWalletRepository();
   }
 
-  final authService = ref.watch(authServiceProvider);
-  final pubkey = authService.currentPublicKeyHex;
-  if (pubkey == null || pubkey.isEmpty) {
+  final session = ref.watch(nostrSessionProvider);
+  final pubkey = session.pubkey;
+  final nostrClient = session.client;
+  if (pubkey == null || nostrClient == null) {
     return const DisabledWalletRepository();
   }
 
-  final nostrClient = ref.watch(nostrServiceProvider);
   final secureStorage = ref.watch(flutterSecureStorageProvider);
   final localStore = SecureWalletLocalStore(secureStorage: secureStorage);
 
@@ -56,6 +55,11 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
     signer: nostrClient.signer,
     nostrClient: nostrClient,
     localStore: localStore,
+    isSessionActive: () =>
+        ref.mounted &&
+        ref.read(walletEnabledProvider) &&
+        identical(ref.read(nostrSessionProvider).client, nostrClient) &&
+        ref.read(authServiceProvider).currentPublicKeyHex == pubkey,
     config: CashuWalletConfig(
       defaultMintUrl: configuredZapDefaultMintUrl(),
       lightningAddressApiBaseUrl: configuredZapLightningAddressApiBaseUrl(),
