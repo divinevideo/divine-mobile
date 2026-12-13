@@ -100,8 +100,8 @@ class BuildConfiguration {
         return const bool.fromEnvironment('FF_CONFIRMATION_SIGN_IN');
       case FeatureFlag.seriesPlayer:
         // On: the episode strip and Explore's Series tab let people watch and
-        // find series (#11402). Turn it off only together with videoSeries,
-        // so creating series never ships without watching them.
+        // find series (#11402). Turning it off also stops posting into a
+        // series, whatever videoSeries says (canPostIntoSeriesProvider).
         return const bool.fromEnvironment(
           'FF_SERIES_PLAYER',
           defaultValue: true,
@@ -123,7 +123,8 @@ class BuildConfiguration {
         return consentDeliveryVerified &&
             const bool.fromEnvironment('FF_MINOR_CONSENT_IN_APP_RECORDING');
       case FeatureFlag.videoSeries:
-        // On: creators can post a video into a series (#11402).
+        // On: creators can post a video into a series (#11402), while
+        // seriesPlayer is on too (canPostIntoSeriesProvider).
         return const bool.fromEnvironment(
           'FF_VIDEO_SERIES',
           defaultValue: true,

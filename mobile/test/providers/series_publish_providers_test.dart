@@ -54,6 +54,7 @@ void main() {
   ProviderContainer containerWith(
     _ListsState lists, {
     bool seriesEnabled = true,
+    bool seriesPlayerEnabled = true,
   }) {
     final container = ProviderContainer(
       overrides: [
@@ -61,6 +62,9 @@ void main() {
         isFeatureEnabledProvider(
           FeatureFlag.videoSeries,
         ).overrideWithValue(seriesEnabled),
+        isFeatureEnabledProvider(
+          FeatureFlag.seriesPlayer,
+        ).overrideWithValue(seriesPlayerEnabled),
       ],
     );
     addTearDown(container.dispose);
@@ -85,6 +89,49 @@ void main() {
 
       expect(container.read(appendSeriesEpisodeProvider), isNull);
     });
+  });
+
+  group('while series playback is off', () {
+    test('creates no series, even with posting into series on', () {
+      final container = containerWith(
+        _ListsState(service),
+        seriesPlayerEnabled: false,
+      );
+
+      expect(container.read(createSeriesForPublishProvider), isNull);
+    });
+
+    test('adds no episode, even with posting into series on', () {
+      final container = containerWith(
+        _ListsState(service),
+        seriesPlayerEnabled: false,
+      );
+
+      expect(container.read(appendSeriesEpisodeProvider), isNull);
+    });
+  });
+
+  group('canPostIntoSeriesProvider', () {
+    for (final (videoSeries, seriesPlayer, expected) in [
+      (true, true, true),
+      (true, false, false),
+      (false, true, false),
+      (false, false, false),
+    ]) {
+      test(
+        'is $expected with videoSeries $videoSeries and seriesPlayer '
+        '$seriesPlayer',
+        () {
+          final container = containerWith(
+            _ListsState(service),
+            seriesEnabled: videoSeries,
+            seriesPlayerEnabled: seriesPlayer,
+          );
+
+          expect(container.read(canPostIntoSeriesProvider), expected);
+        },
+      );
+    }
   });
 
   group('appendSeriesEpisodeProvider', () {

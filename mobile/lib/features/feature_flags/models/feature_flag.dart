@@ -161,7 +161,7 @@ enum FeatureFlag {
   videoSeries(
     'Video Series',
     'Post a video as the next episode of one of your series, or start a new '
-        'series while posting (#11402).',
+        'series while posting. Needs Series Player on too (#11402).',
     audience: FeatureFlagAudience.internal,
   );
 
