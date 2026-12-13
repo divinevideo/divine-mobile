@@ -805,10 +805,17 @@ class _ExportedTokenCard extends StatelessWidget {
                   label: l10n.walletCopyTokenAction,
                   expanded: true,
                   size: DivineButtonSize.small,
-                  onPressed: () {
-                    unawaited(Clipboard.setData(ClipboardData(text: token)));
+                  onPressed: () async {
+                    String message;
+                    try {
+                      await Clipboard.setData(ClipboardData(text: token));
+                      message = l10n.walletTokenCopied;
+                    } on PlatformException {
+                      message = l10n.walletGenericError;
+                    }
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      DivineSnackbarContainer.snackBar(l10n.walletTokenCopied),
+                      DivineSnackbarContainer.snackBar(message),
                     );
                   },
                 ),
