@@ -959,6 +959,19 @@ void main() {
       final history = await repo.fetchHistory();
       expect(history, isNotEmpty);
 
+      // A paid invoice still needs to be claimed after its sheet is closed.
+      final laterDeposit = await repo.createDepositQuote(amountSats: 10);
+      mint.mintQuotes[laterDeposit.quoteId] = (
+        amount: 10,
+        state: MintQuoteState.paid,
+        pubkey: null,
+        expiry: 1765503600,
+      );
+      final balanceBeforeRefresh = repo.currentSnapshot.totalSats;
+      await repo.refresh();
+      expect(repo.currentSnapshot.totalSats, balanceBeforeRefresh + 10);
+      expect((await store.read(accountPub))!.activeDepositQuotes, isEmpty);
+
       // 6. clearLocalState wipes all local balances and keys.
       await repo.clearLocalState();
       expect(repo.currentSnapshot.isInitialized, isFalse);

@@ -686,6 +686,16 @@ class CashuWalletRepository implements WalletRepository {
     // 1. Recover all unsettled WAL operations (including stranded D14 quotes)
     //    even before touching relays or the Lightning address server.
     state = await _reconcilePendingOperations(state);
+    // The invoice can be paid in another app after its sheet is dismissed
+    // or this process exits. Claim saved invoices even without a live sheet.
+    for (final deposit in state.activeDepositQuotes) {
+      try {
+        await _claimDeposit(mintUrl: deposit.mintUrl, quoteId: deposit.quoteId);
+      } on CashuMintHttpException {
+        // Keep the quote for the next refresh if the mint cannot answer.
+      }
+    }
+    state = await _loadState();
     // 2. Reconcile spent proofs via NUT-07.
     state = await _reconcileProofStates(state);
     // 3. Sync remote NIP-60 kind 7375 token events.
@@ -740,7 +750,12 @@ class CashuWalletRepository implements WalletRepository {
   Future<int> claimDeposit({
     required String mintUrl,
     required String quoteId,
-  }) => _enqueue(() async {
+  }) => _enqueue(() => _claimDeposit(mintUrl: mintUrl, quoteId: quoteId));
+
+  Future<int> _claimDeposit({
+    required String mintUrl,
+    required String quoteId,
+  }) async {
     final normalizedMint = normalizeMintUrl(
       mintUrl,
       allowInsecureLocalhost: _config.allowInsecureLocalhost,
@@ -763,15 +778,21 @@ class CashuWalletRepository implements WalletRepository {
         .toList();
 
     if (quote.state == MintQuoteState.issued) {
-      var recoveredAmount = 0;
       for (final op in priorOps) {
         final result = await _attemptRestoreOperation(state, op);
         state = result.state;
-        recoveredAmount += result.recoveredAmount;
+        if (result.recoveredAmount > 0) return result.recoveredAmount;
       }
-      state = _removeDepositAndQuoteOps(state, normalizedMint, quoteId);
-      await _saveState(state);
-      return recoveredAmount;
+      // An issued quote can be visible before all its signatures are
+      // available to restore. Keep any saved outputs until recovery succeeds.
+      if (priorOps.isEmpty) {
+        final next = _removeDepositAndQuoteOps(state, normalizedMint, quoteId);
+        if (next != state) await _saveState(next);
+        return quote.amount ??
+            decodeBolt11Invoice(quote.request).amountSats ??
+            0;
+      }
+      return 0;
     }
 
     if (quote.state != MintQuoteState.paid) return 0;
@@ -813,7 +834,7 @@ class CashuWalletRepository implements WalletRepository {
       amountSats: amountSats,
       kind: PendingOperationKind.deposit,
     );
-  });
+  }
 
   Future<int> _mintQuoteWithWal({
     required WalletLocalState state,

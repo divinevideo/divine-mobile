@@ -19,7 +19,8 @@ abstract class WalletRepository {
   Future<WalletInitResult> ensureInitialized({bool userInitiated = false});
 
   /// Refreshes wallet state: recovers unsettled pre-send WAL operations via
-  /// NUT-09, reconciles spent proofs via NUT-07, syncs `7375` token events,
+  /// NUT-09, claims paid deposit quotes, reconciles spent proofs via NUT-07,
+  /// syncs `7375` token events,
   /// collects incoming `9321` nutzaps, and collects D14 Lightning-address
   /// quotes.
   Future<WalletSnapshot> refresh();
@@ -37,7 +38,7 @@ abstract class WalletRepository {
   /// Checks and mints a paid deposit quote, storing proofs locally and in
   /// NIP-60 `7375`.
   ///
-  /// Returns the minted satoshi amount (`0` if still unpaid).
+  /// Returns the confirmed satoshi amount (`0` if unpaid or still settling).
   Future<int> claimDeposit({
     required String mintUrl,
     required String quoteId,
