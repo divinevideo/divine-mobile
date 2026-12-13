@@ -774,23 +774,32 @@ void main() {
       });
 
       test('lets the next check fetch the anchors again', () async {
+        const certificate =
+            '-----BEGIN CERTIFICATE-----\n'
+            'MIIB0zCCAXmgAwIBAgIUAAAA\n'
+            '-----END CERTIFICATE-----\n';
+        final now = DateTime(2026, 9, 28, 12);
+        final readWithPems = <String>[];
         var requests = 0;
         var serverUp = false;
         final verifier = ClipProvenanceVerifier(
           trustAnchors: C2paTrustAnchorService(
+            now: () => now,
             httpClient: MockClient((_) async {
               requests++;
               return serverUp
-                  ? http.Response(
-                      '-----BEGIN CERTIFICATE-----\n'
-                      'MIIB0zCCAXmgAwIBAgIUAAAA\n'
-                      '-----END CERTIFICATE-----\n',
-                      200,
-                    )
+                  ? http.Response(certificate, 200)
                   : http.Response('unavailable', 503);
             }),
           ),
-          readManifestStore: (_, _) async => jsonEncode(_report()),
+          readManifestStore: (_, settingsJson) async {
+            final settings = jsonDecode(settingsJson) as Map<String, dynamic>;
+            readWithPems.add(
+              (settings['trust'] as Map<String, dynamic>)['trust_anchors']
+                  as String,
+            );
+            return jsonEncode(_report());
+          },
         );
         final failed = await verifier.verify('/clip');
         serverUp = true;
@@ -801,6 +810,7 @@ void main() {
         expect(failed.status, equals(ClipProvenanceStatus.unavailable));
         expect(result.status, equals(ClipProvenanceStatus.verified));
         expect(requests, equals(2));
+        expect(readWithPems, equals([certificate]));
       });
     });
   });
