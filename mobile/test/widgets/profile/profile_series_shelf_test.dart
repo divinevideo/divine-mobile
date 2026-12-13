@@ -186,27 +186,32 @@ void main() {
         ).called(2);
       });
 
-      testWidgets('reads the episodes again when the viewer changes which '
-          'videos they see', (tester) async {
+      // Content settings reach the shelf through the videos repository,
+      // which is rebuilt when they change, so a new repository reads again.
+      testWidgets('reads the episodes again when the videos repository '
+          'changes', (tester) async {
         final reloads = ValueNotifier<int>(0);
         addTearDown(reloads.dispose);
         answerSeries([_series('story', 3)]);
         await pumpShelf(tester, reloads: reloads);
-        final container = ProviderScope.containerOf(
-          tester.element(find.byType(ProfileSeriesShelf)),
-        );
 
-        container.read(contentFilterVersionProvider.notifier).increment();
-        await tester.pump();
-        await tester.pump();
-        container.read(divineHostFilterVersionProvider.notifier).increment();
-        await tester.pump();
-        await tester.pump();
+        final previous = videosRepository;
+        videosRepository = _MockVideosRepository();
+        when(
+          () => videosRepository.getVideosForList(
+            any(),
+            includeFeedShape: false,
+          ),
+        ).thenAnswer((_) async => const []);
+        await pumpShelf(tester, reloads: reloads);
 
+        verify(
+          () => previous.getVideosForList(any(), includeFeedShape: false),
+        ).called(1);
         verify(
           () =>
               videosRepository.getVideosForList(any(), includeFeedShape: false),
-        ).called(3);
+        ).called(1);
       });
     });
 

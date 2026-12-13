@@ -50,19 +50,16 @@ class SeriesShelfScope extends ConsumerWidget {
     final curatedListRepository = ref.watch(curatedListRepositoryProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     final seenVideos = ref.watch(seenVideosServiceProvider);
-    // Blocks, mutes and content settings decide which series and episodes
-    // the viewer sees, so the shelf reads them again when one changes.
+    // Blocks and mutes decide whose series the viewer sees, so the shelf
+    // reads them again when one changes. Content settings need no key of
+    // their own: they rebuild the videos repository, which is one.
     final blocklistVersion = ref.watch(blocklistVersionProvider);
-    final contentFilterVersion = ref.watch(contentFilterVersionProvider);
-    final divineHostFilterVersion = ref.watch(divineHostFilterVersionProvider);
     return BlocProvider<SeriesShelfCubit>(
       key: ValueKey((
         curatedListRepository,
         videosRepository,
         seenVideos,
         blocklistVersion,
-        contentFilterVersion,
-        divineHostFilterVersion,
         creatorPubkey,
       )),
       create: (_) {
