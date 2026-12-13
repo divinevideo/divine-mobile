@@ -10467,6 +10467,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectAurora => 'Zorza polarna';
 
   @override
+  String get videoEditorEffectFirelight => 'Blask ognia';
+
+  @override
   String get videoEditorEffectSnow => 'Śnieg';
 
   @override

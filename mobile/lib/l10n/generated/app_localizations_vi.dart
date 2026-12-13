@@ -10193,6 +10193,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectAurora => 'Cực quang';
 
   @override
+  String get videoEditorEffectFirelight => 'Ánh lửa';
+
+  @override
   String get videoEditorEffectSnow => 'Tuyết';
 
   @override

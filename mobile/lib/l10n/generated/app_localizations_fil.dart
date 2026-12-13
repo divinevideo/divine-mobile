@@ -10310,6 +10310,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectAurora => 'Aurora';
 
   @override
+  String get videoEditorEffectFirelight => 'Liwanag ng apoy';
+
+  @override
   String get videoEditorEffectSnow => 'Niyebe';
 
   @override

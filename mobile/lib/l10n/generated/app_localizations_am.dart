@@ -10008,6 +10008,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectAurora => 'የዋልታ ብርሃን';
 
   @override
+  String get videoEditorEffectFirelight => 'የእሳት ብርሃን';
+
+  @override
   String get videoEditorEffectSnow => 'በረዶ';
 
   @override
