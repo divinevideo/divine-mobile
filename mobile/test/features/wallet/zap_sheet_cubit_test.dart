@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/features/wallet/bloc/zap_sheet_cubit.dart';
 import 'package:wallet_repository/wallet_repository.dart';
 
@@ -107,6 +108,34 @@ class _StubWalletRepository implements WalletRepository {
     String? mintUrl,
     String? memo,
   }) async => '';
+
+  @override
+  Future<MeltQuotePreview> previewWithdrawInvoice({
+    required String bolt11,
+    String? mintUrl,
+  }) async => MeltQuotePreview(
+    mintUrl: mintUrl ?? 'https://mint.example.com',
+    quoteId: 'mq-1',
+    bolt11: bolt11,
+    amountSats: 21,
+    feeReserveSats: 1,
+  );
+
+  @override
+  TokenRedeemPreview inspectTokenForRedeem(String encodedToken) =>
+      TokenRedeemPreview(
+        encodedToken: encodedToken,
+        mintUrl: 'https://mint.example.com',
+        amountSats: 21,
+        unit: 'sat',
+        isConfiguredMint: true,
+      );
+
+  @override
+  Future<void> retractReceiveEndpoints() async {}
+
+  @override
+  Future<int> claimNutzapEvent(Event nutzapEvent) async => 0;
 
   @override
   Future<ZapPaymentResult> meltToInvoice({

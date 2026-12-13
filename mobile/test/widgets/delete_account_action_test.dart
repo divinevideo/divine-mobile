@@ -18,6 +18,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/owned_divine_username_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/repositories/account_deletion_recovery_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/services/account_deletion_service.dart';
@@ -113,6 +114,9 @@ void main() {
               accountDeletionServiceProvider.overrideWithValue(deletionService),
               accountDeletionRecoveryRepositoryProvider.overrideWithValue(
                 repository,
+              ),
+              walletAccountDeletionGuardProvider.overrideWithValue(
+                (_) async => null,
               ),
               ownedDivineUsernameProvider.overrideWith(
                 (ref) async => const DivineUsernameNotFound(),
@@ -289,6 +293,9 @@ void main() {
             accountDeletionRecoveryRepositoryProvider.overrideWithValue(
               repository,
             ),
+            walletAccountDeletionGuardProvider.overrideWithValue(
+              (_) async => null,
+            ),
             ownedDivineUsernameProvider.overrideWith(
               (ref) async => const DivineUsernameNotFound(),
             ),
@@ -379,6 +386,9 @@ void main() {
             accountDeletionServiceProvider.overrideWithValue(deletionService),
             accountDeletionRecoveryRepositoryProvider.overrideWithValue(
               repository,
+            ),
+            walletAccountDeletionGuardProvider.overrideWithValue(
+              (_) async => null,
             ),
             ownedDivineUsernameProvider.overrideWith(
               (ref) async => const DivineUsernameNotFound(),
@@ -878,6 +888,94 @@ void main() {
         await tester.pump();
 
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'blocks account deletion and routes to Wallet when wallet guard reports '
+      'unmoved funds or pending state',
+      (tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final sharedPreferences = await SharedPreferences.getInstance();
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+            authServiceProvider.overrideWithValue(authService),
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            currentAuthRpcCapabilityProvider.overrideWithValue(
+              AuthRpcCapability.rpcReady,
+            ),
+            accountDeletionServiceProvider.overrideWithValue(deletionService),
+            accountDeletionRecoveryRepositoryProvider.overrideWithValue(
+              repository,
+            ),
+            walletAccountDeletionGuardProvider.overrideWithValue(
+              (_) async => WalletAccountDeletionBlockReason.hasBalance,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        var openedWallet = false;
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => ElevatedButton(
+                    key: const Key('delete'),
+                    onPressed: () => startAccountDeletionFlow(
+                      context: context,
+                      ref: ref,
+                      screenName: 'Test',
+                    ),
+                    child: const Text('Delete'),
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: RoutePaths.wallet,
+              builder: (_, _) {
+                openedWallet = true;
+                return const Scaffold(body: Text('Wallet Route'));
+              },
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: router,
+            ),
+          ),
+        );
+
+        await tester.tap(find.byKey(const Key('delete')));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.walletDeleteAccountBlockedTitle), findsOneWidget);
+        expect(
+          find.text(l10n.walletDeleteAccountBlockedBalance),
+          findsOneWidget,
+        );
+        verifyNever(
+          () => deletionService.deleteAccount(
+            onProgress: any(named: 'onProgress'),
+            expectedPubkey: any(named: 'expectedPubkey'),
+          ),
+        );
+
+        await tester.tap(find.text(l10n.walletOpenWalletAction));
+        await tester.pumpAndSettle();
+        expect(openedWallet, isTrue);
       },
     );
   });

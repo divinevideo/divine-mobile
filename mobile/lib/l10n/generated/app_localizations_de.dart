@@ -19480,4 +19480,69 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'Abbrechen';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Das Senden von Zaps ist für dieses Konto deaktiviert.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Bitte prüfe die Rechnung oder den Token und versuche es erneut.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Verschiebe zuerst dein Wallet-Guthaben';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Deine Wallet enthält noch Ecash-Sats. Hebe dein Guthaben ab oder exportiere es, bevor du dieses Konto löschst — gelöschte Signierschlüssel können nicht wiederhergestellt werden.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Eine Wallet-Zahlung wird noch im Hintergrund abgeschlossen. Öffne deine Wallet und aktualisiere sie bis zum Abschluss, bevor du dieses Konto löschst.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Du hast einen exportierten Cashu-Token, der noch nicht eingelöst wurde. Prüfe seinen Status oder hole ihn zurück, bevor du dieses Konto löschst.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Auf diesem Gerät existiert eine lokale Wallet-Datei, aber ihr Verschlüsselungsschlüssel konnte nicht gelesen werden. Prüfe deine Wallet, bevor du dieses Konto löschst.';
+
+  @override
+  String get walletOpenWalletAction => 'Wallet öffnen';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ecash-Guthaben werden von deiner Cashu-Mint verwahrt, nicht von Divine. Divine kann keine Mittel wiederherstellen, falls eine Mint schließt oder Token nicht mehr einlöst.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Das Senden von Zaps und neue Einzahlungen sind für dieses Konto deaktiviert. Du kannst dein verbleibendes Guthaben weiterhin abheben oder exportieren.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Zurückholen';
+
+  @override
+  String get walletReviewPaymentAction => 'Zahlung prüfen';
+
+  @override
+  String get walletReviewTokenAction => 'Token prüfen';
+
+  @override
+  String get walletPreviewAmountLabel => 'Betrag';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Max. Gebührenreserve';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Bearbeiten';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Dieser Token stammt von einer unbekannten Mint ($mintHost). Löse nur Token von Mints ein, denen du vertraust.';
+  }
 }

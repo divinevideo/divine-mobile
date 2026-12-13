@@ -18137,4 +18137,65 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get zapCancelAction => '取消';
+
+  @override
+  String get walletPaymentSendingDisabled => '此账号已禁用发送 Zap。';
+
+  @override
+  String get walletPaymentInvalidInput => '请检查发票或代币后重试。';
+
+  @override
+  String get walletDeleteAccountBlockedTitle => '请先转移钱包资金';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      '你的钱包中仍有 ecash 余额。删除此账号前请先提现或导出余额——已删除的签名密钥无法恢复。';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      '有一笔钱包支付仍在后台结算中。删除此账号前，请打开钱包并刷新直至完成。';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      '你有一个已导出但尚未领取的 Cashu 代币。删除此账号前请先检查状态或将其取回。';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      '此设备上存在本地钱包文件，但无法读取其加密密钥。删除此账号前请先检查钱包。';
+
+  @override
+  String get walletOpenWalletAction => '打开钱包';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'ecash 余额由你的 Cashu 铸币厂保管，而非由 Divine 保管。如果铸币厂关闭或停止兑付代币，Divine 无法找回资金。';
+
+  @override
+  String get walletWithdrawOnlyNotice => '此账号已禁用发送 Zap 和新的充值，你仍可提现或导出剩余余额。';
+
+  @override
+  String get walletTakeBackTokenAction => '取回代币';
+
+  @override
+  String get walletReviewPaymentAction => '确认付款详情';
+
+  @override
+  String get walletReviewTokenAction => '查看代币详情';
+
+  @override
+  String get walletPreviewAmountLabel => '金额';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => '最高手续费预留';
+
+  @override
+  String get walletPreviewMintLabel => '铸币厂';
+
+  @override
+  String get walletEditInputAction => '编辑';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return '此代币来自不熟悉的铸币厂（$mintHost）。请仅兑换你信任的铸币厂发行的代币。';
+  }
 }

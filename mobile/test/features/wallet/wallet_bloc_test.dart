@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/features/wallet/bloc/wallet_bloc.dart';
 import 'package:wallet_repository/wallet_repository.dart';
 
@@ -75,15 +76,62 @@ class _FakeWalletRepository implements WalletRepository {
   }
 
   @override
+  Future<MeltQuotePreview> previewWithdrawInvoice({
+    required String bolt11,
+    String? mintUrl,
+  }) async {
+    if (previewWithdrawError case final error?) throw error;
+    return nextWithdrawPreview ??
+        MeltQuotePreview(
+          mintUrl: mintUrl ?? 'https://mint.example.com',
+          quoteId: 'mq-1',
+          bolt11: bolt11,
+          amountSats: 100,
+          feeReserveSats: 2,
+        );
+  }
+
+  @override
+  TokenRedeemPreview inspectTokenForRedeem(String encodedToken) {
+    if (previewRedeemError case final error?) throw error;
+    return nextRedeemPreview ??
+        TokenRedeemPreview(
+          encodedToken: encodedToken,
+          mintUrl: 'https://mint.example.com',
+          amountSats: 42,
+          unit: 'sat',
+          isConfiguredMint: true,
+        );
+  }
+
+  @override
+  Future<void> retractReceiveEndpoints() async {}
+
+  @override
+  Future<int> claimNutzapEvent(Event nutzapEvent) async => 0;
+
+  Object? previewWithdrawError;
+  MeltQuotePreview? nextWithdrawPreview;
+  Object? previewRedeemError;
+  TokenRedeemPreview? nextRedeemPreview;
+  int ensureInitializedCalls = 0;
+  int depositCalls = 0;
+  int addMintCalls = 0;
+
+  @override
   Future<WalletInitResult> ensureInitialized({
     bool userInitiated = false,
-  }) async => WalletInitResult(status: nextInitStatus, snapshot: _snapshot);
+  }) async {
+    ensureInitializedCalls++;
+    return WalletInitResult(status: nextInitStatus, snapshot: _snapshot);
+  }
 
   @override
   Future<WalletSnapshot> refresh() async => _snapshot;
 
   @override
   Future<WalletSnapshot> addMint(String mintUrl) async {
+    addMintCalls++;
     final updated = WalletSnapshot(
       isEnabled: true,
       isInitialized: true,
@@ -98,13 +146,16 @@ class _FakeWalletRepository implements WalletRepository {
   Future<DepositQuote> createDepositQuote({
     required int amountSats,
     String? mintUrl,
-  }) async => DepositQuote(
-    mintUrl: mintUrl ?? 'https://mint.example.com',
-    quoteId: 'q-123',
-    bolt11: 'lnbc10u1ptest',
-    amountSats: amountSats,
-    unit: 'sat',
-  );
+  }) async {
+    depositCalls++;
+    return DepositQuote(
+      mintUrl: mintUrl ?? 'https://mint.example.com',
+      quoteId: 'q-123',
+      bolt11: 'lnbc10u1ptest',
+      amountSats: amountSats,
+      unit: 'sat',
+    );
+  }
 
   @override
   Future<int> claimDeposit({
@@ -335,5 +386,89 @@ void main() {
         );
       },
     );
+
+    test(
+      'previews withdraw invoice and Cashu token and handles invalid input',
+      () async {
+        final repo = _FakeWalletRepository();
+        addTearDown(repo.dispose);
+        final bloc = WalletBloc(walletRepository: repo);
+        addTearDown(bloc.close);
+
+        bloc.add(const WalletStarted());
+        await bloc.stream.firstWhere(
+          (s) => s.status == WalletViewStatus.ready && !s.isBusy,
+        );
+
+        bloc.add(const WalletWithdrawPreviewRequested(bolt11: 'lnbc1u1ptest'));
+        await bloc.stream.firstWhere((s) => s.pendingWithdrawPreview != null);
+        expect(bloc.state.pendingWithdrawPreview!.amountSats, 100);
+        expect(bloc.state.pendingWithdrawPreview!.feeReserveSats, 2);
+
+        bloc.add(const WalletWithdrawPreviewCleared());
+        await bloc.stream.firstWhere((s) => s.pendingWithdrawPreview == null);
+
+        repo.previewWithdrawError = StateError('invalid bolt11');
+        bloc.add(const WalletWithdrawPreviewRequested(bolt11: 'bad-invoice'));
+        await bloc.stream.firstWhere(
+          (s) => s.feedback.kind == WalletFeedbackKind.error,
+        );
+        expect(bloc.state.feedback.failure, WalletPaymentFailure.invalidInput);
+
+        repo.nextRedeemPreview = const TokenRedeemPreview(
+          encodedToken: 'cashuB_foreign',
+          mintUrl: 'https://foreign.mint.example',
+          amountSats: 21,
+          unit: 'sat',
+          isConfiguredMint: false,
+        );
+        bloc.add(const WalletRedeemPreviewRequested('cashuB_foreign'));
+        await bloc.stream.firstWhere((s) => s.pendingRedeemPreview != null);
+        expect(bloc.state.pendingRedeemPreview!.isConfiguredMint, isFalse);
+        expect(
+          bloc.state.pendingRedeemPreview!.mintHost,
+          'foreign.mint.example',
+        );
+
+        bloc.add(const WalletRedeemPreviewCleared());
+        await bloc.stream.firstWhere((s) => s.pendingRedeemPreview == null);
+
+        repo.previewRedeemError = const FormatException('bad token');
+        bloc.add(const WalletRedeemPreviewRequested('not-a-token'));
+        await bloc.stream.firstWhere(
+          (s) => s.feedback.kind == WalletFeedbackKind.error,
+        );
+        expect(bloc.state.feedback.failure, WalletPaymentFailure.invalidInput);
+      },
+    );
+
+    test('withdraw-only mode skips ensureInitialized and blocks deposit and addMint '
+        'while allowing withdraw and export', () async {
+      final repo = _FakeWalletRepository();
+      addTearDown(repo.dispose);
+      final bloc = WalletBloc(walletRepository: repo, isWithdrawOnly: true);
+      addTearDown(bloc.close);
+
+      bloc.add(const WalletStarted());
+      await bloc.stream.firstWhere(
+        (s) => s.status == WalletViewStatus.ready && !s.isBusy,
+      );
+      expect(repo.ensureInitializedCalls, 0);
+
+      bloc.add(const WalletDepositRequested(amountSats: 100));
+      bloc.add(const WalletAddMintRequested('https://new.mint.example'));
+      await pumpEventQueue();
+      expect(repo.depositCalls, 0);
+      expect(repo.addMintCalls, 0);
+
+      bloc.add(const WalletExportTokenRequested(amountSats: 21));
+      await bloc.stream.firstWhere((s) => s.exportedToken != null);
+      expect(bloc.state.exportedToken, 'cashuB_exported_21');
+
+      bloc.add(const WalletWithdrawInvoiceRequested(bolt11: 'lnbc1u1ptest'));
+      await bloc.stream.firstWhere(
+        (s) => s.feedback.kind == WalletFeedbackKind.withdrawPaid,
+      );
+    });
   });
 }

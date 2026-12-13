@@ -19249,4 +19249,69 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'Batal';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Penghantaran Zap dinyahdayakan untuk akaun ini.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Sila semak invois atau token dan cuba lagi.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Alihkan dana dompet anda dahulu';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Dompet anda masih menyimpan baki ecash. Keluarkan atau eksport baki anda sebelum memadamkan akaun ini — kunci tandatangan yang dipadam tidak dapat dipulihkan.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Pembayaran dompet masih diselesaikan di latar belakang. Buka dompet anda dan muat semula sehingga selesai sebelum memadamkan akaun ini.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Anda mempunyai token Cashu dieksport yang belum dituntut. Semak statusnya atau ambil semula sebelum memadamkan akaun ini.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Fail dompet setempat wujud pada peranti ini, tetapi kunci penyulitannya tidak dapat dibaca. Semak dompet anda sebelum memadamkan akaun ini.';
+
+  @override
+  String get walletOpenWalletAction => 'Buka Dompet';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Baki ecash dipegang oleh mint Cashu anda, bukan oleh Divine. Divine tidak dapat memulihkan dana jika sesebuah mint ditutup atau berhenti menerima token.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Penghantaran Zap dan deposit baharu dinyahdayakan untuk akaun ini. Anda masih boleh mengeluarkan atau mengeksport baki yang tinggal.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Ambil semula';
+
+  @override
+  String get walletReviewPaymentAction => 'Semak pembayaran';
+
+  @override
+  String get walletReviewTokenAction => 'Semak token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Amaun';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Rizab fi maksimum';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Sunting';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Token ini datang daripada mint yang tidak dikenali ($mintHost). Hanya tebus token daripada mint yang anda percayai.';
+  }
 }

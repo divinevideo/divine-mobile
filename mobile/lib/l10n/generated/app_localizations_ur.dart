@@ -19267,4 +19267,69 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'منسوخ کریں';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'اس اکاؤنٹ کے لیے Zaps بھیجنا غیر فعال ہے۔';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'براہ کرم انوائس یا ٹوکن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'پہلے اپنے والیٹ کی رقم منتقل کریں';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'آپ کے والیٹ میں ابھی ecash سیٹس موجود ہیں۔ اس اکاؤنٹ کو حذف کرنے سے پہلے اپنا بیلنس نکالیں یا ایکسپورٹ کریں — حذف شدہ دستخطی کلیدیں واپس نہیں مل سکتیں۔';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'والیٹ کی ایک ادائیگی ابھی پس منظر میں مکمل ہو رہی ہے۔ اس اکاؤنٹ کو حذف کرنے سے پہلے والیٹ کھولیں اور مکمل ہونے تک ریفریش کریں۔';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'آپ کا ایک ایکسپورٹ کیا گیا Cashu ٹوکن ابھی تک وصول نہیں ہوا ہے۔ اس اکاؤنٹ کو حذف کرنے سے پہلے اس کی حیثیت چیک کریں یا اسے واپس لے لیں۔';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'اس ڈیوائس پر مقامی والیٹ فائل موجود ہے، لیکن اس کی انکرپشن کلید پڑھی نہیں جا سکی۔ اس اکاؤنٹ کو حذف کرنے سے پہلے اپنا والیٹ چیک کریں۔';
+
+  @override
+  String get walletOpenWalletAction => 'والیٹ کھولیں';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'ecash بیلنس Divine کے بجائے آپ کے Cashu منٹ کے پاس محفوظ ہوتا ہے۔ اگر کوئی منٹ بند ہو جائے یا ٹوکن قبول کرنا چھوڑ دے تو Divine رقم واپس نہیں لا سکتا۔';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'اس اکاؤنٹ کے لیے Zaps بھیجنا اور نئے ڈپازٹ غیر فعال ہیں۔ آپ اب بھی اپنا باقی بیلنس نکال یا ایکسپورٹ کر سکتے ہیں۔';
+
+  @override
+  String get walletTakeBackTokenAction => 'واپس لیں';
+
+  @override
+  String get walletReviewPaymentAction => 'ادائیگی کا جائزہ لیں';
+
+  @override
+  String get walletReviewTokenAction => 'ٹوکن کا جائزہ لیں';
+
+  @override
+  String get walletPreviewAmountLabel => 'رقم';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'زیادہ سے زیادہ فیس ریزرو';
+
+  @override
+  String get walletPreviewMintLabel => 'منٹ';
+
+  @override
+  String get walletEditInputAction => 'ترمیم کریں';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'یہ ٹوکن ایک غیر مانوس منٹ ($mintHost) سے ہے۔ صرف ان منٹس کے ٹوکن قبول کریں جن پر آپ اعتماد کرتے ہیں۔';
+  }
 }

@@ -19183,4 +19183,69 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'Hủy';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Tính năng gửi Zap đã bị tắt cho tài khoản này.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Vui lòng kiểm tra hóa đơn hoặc token rồi thử lại.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Hãy chuyển tiền trong ví trước';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Ví của bạn vẫn còn sats ecash. Hãy rút hoặc xuất số dư trước khi xóa tài khoản này — khóa ký đã xóa không thể khôi phục.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Một giao dịch ví vẫn đang xử lý ở nền. Hãy mở ví và làm mới cho đến khi hoàn tất trước khi xóa tài khoản này.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Bạn có một token Cashu đã xuất nhưng chưa có ai nhận. Hãy kiểm tra trạng thái hoặc thu hồi lại trước khi xóa tài khoản này.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Có tệp ví cục bộ trên thiết bị này nhưng không thể đọc khóa mã hóa của tệp. Hãy kiểm tra ví trước khi xóa tài khoản này.';
+
+  @override
+  String get walletOpenWalletAction => 'Mở ví';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Số dư ecash được giữ bởi mint Cashu của bạn, không phải Divine. Divine không thể khôi phục tiền nếu một mint ngừng hoạt động hoặc ngừng chấp nhận token.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Tính năng gửi Zap và nạp mới đã bị tắt cho tài khoản này. Bạn vẫn có thể rút hoặc xuất số dư còn lại.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Thu hồi lại';
+
+  @override
+  String get walletReviewPaymentAction => 'Xem lại thanh toán';
+
+  @override
+  String get walletReviewTokenAction => 'Xem lại token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Số tiền';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Dự phòng phí tối đa';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Chỉnh sửa';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Token này đến từ một mint lạ ($mintHost). Chỉ nhận token từ các mint bạn tin tưởng.';
+  }
 }

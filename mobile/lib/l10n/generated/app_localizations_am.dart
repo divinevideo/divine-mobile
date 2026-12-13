@@ -18819,4 +18819,67 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'ሰርዝ';
+
+  @override
+  String get walletPaymentSendingDisabled => 'ለዚህ መለያ Zap መላክ ተሰናክሏል።';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'እባክዎ ደረሰኙን ወይም ቶከኑን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get walletDeleteAccountBlockedTitle => 'መጀመሪያ የዋሌት ገንዘብዎን ያውጡ';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'ዋሌትዎ አሁንም ecash sats ይዟል። ይህን መለያ ከመሰረዝዎ በፊት ቀሪ ሂሳብዎን ያውጡ ወይም ይላኩ — የተሰረዙ የፊርማ ቁልፎች ሊመለሱ አይችሉም።';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'የዋሌት ክፍያ አሁንም ከበስተጀርባ እየተጠናቀቀ ነው። ይህን መለያ ከመሰረዝዎ በፊት ዋሌትዎን ይክፈቱና እስኪጠናቀቅ ያድሱ።';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'ገና ያልተወሰደ የተላከ Cashu ቶከን አለዎት። ይህን መለያ ከመሰረዝዎ በፊት ሁኔታውን ያረጋግጡ ወይም መልሰው ይውሰዱት።';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'በዚህ መሣሪያ ላይ የአካባቢ ዋሌት ፋይል አለ፣ ነገር ግን የምስጠራ ቁልፉ ሊነበብ አልቻለም። ይህን መለያ ከመሰረዝዎ በፊት ዋሌትዎን ያረጋግጡ።';
+
+  @override
+  String get walletOpenWalletAction => 'ዋሌት ክፈት';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'የecash ቀሪ ሂሳብ የሚያዘው በCashu mintዎ እንጂ በDivine አይደለም። mint ቢዘጋ ወይም ቶከኖችን መቀበል ቢያቆም Divine ገንዘብ መመለስ አይችልም።';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'ለዚህ መለያ Zap መላክ እና አዲስ ማስቀመጫዎች ተሰናክለዋል። አሁንም ቀሪ ሂሳብዎን ማውጣት ወይም መላክ ይችላሉ።';
+
+  @override
+  String get walletTakeBackTokenAction => 'መልሰህ ውሰድ';
+
+  @override
+  String get walletReviewPaymentAction => 'ክፍያን ገምግም';
+
+  @override
+  String get walletReviewTokenAction => 'ቶከንን ገምግም';
+
+  @override
+  String get walletPreviewAmountLabel => 'መጠን';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'ከፍተኛ የክፍያ መጠባበቂያ';
+
+  @override
+  String get walletPreviewMintLabel => 'ሚንት';
+
+  @override
+  String get walletEditInputAction => 'አርትዕ';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'ይህ ቶከን ከማይታወቅ mint ($mintHost) የመጣ ነው። ከሚያምኑዋቸው mints ብቻ ቶከኖችን ይውሰዱ።';
+  }
 }

@@ -1164,7 +1164,7 @@ class VideoOverlayActionColumn extends ConsumerWidget {
               !isOwnVideo &&
               !video.countsAsArchiveVine &&
               ref.watch(canTargetUserProvider(video.pubkey)) &&
-              ref.watch(walletEnabledProvider))
+              ref.watch(canSendZapsProvider))
             ZapVideoAction(video: video, onInteracted: onInteracted),
           ShareActionButton(video: video, onInteracted: onInteracted),
           if (isPreviewMode)

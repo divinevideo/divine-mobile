@@ -19421,4 +19421,69 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'Отказ';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Изпращането на Zaps е деактивирано за този акаунт.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Моля, проверете фактурата или токена и опитайте отново.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Първо преместете средствата от портфейла';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Портфейлът ви все още съдържа ecash сатоши. Изтеглете или експортирайте баланса си, преди да изтриете този акаунт — изтритите ключове за подписване не могат да бъдат възстановени.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Плащане от портфейла все още се обработва във фонов режим. Отворете портфейла си и опреснете, докато приключи, преди да изтриете този акаунт.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Имате експортиран Cashu токен, който все още не е осребрен. Проверете статуса му или го върнете обратно, преди да изтриете този акаунт.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'На това устройство има локален файл на портфейла, но ключът му за шифроване не можа да бъде прочетен. Проверете портфейла си, преди да изтриете този акаунт.';
+
+  @override
+  String get walletOpenWalletAction => 'Отвори портфейла';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Балансите в ecash се съхраняват от вашия Cashu mint, а не от Divine. Divine не може да възстанови средства, ако даден mint спре работа или престане да приема токени.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Изпращането на Zaps и новите депозити са деактивирани за този акаунт. Все още можете да изтеглите или експортирате оставащия си баланс.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Върни обратно';
+
+  @override
+  String get walletReviewPaymentAction => 'Преглед на плащането';
+
+  @override
+  String get walletReviewTokenAction => 'Преглед на токена';
+
+  @override
+  String get walletPreviewAmountLabel => 'Сума';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Макс. резерв за такса';
+
+  @override
+  String get walletPreviewMintLabel => 'Минт';
+
+  @override
+  String get walletEditInputAction => 'Редактирай';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Този токен е от непознат mint ($mintHost). Осребрявайте токени само от mint-ове, на които имате доверие.';
+  }
 }

@@ -19169,4 +19169,69 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'İptal';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Bu hesap için Zap gönderme devre dışı bırakıldı.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Lütfen faturayı veya jetonu kontrol edip tekrar deneyin.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Önce cüzdan bakiyenizi taşıyın';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Cüzdanınızda hâlâ ecash sat bulunuyor. Bu hesabı silmeden önce bakiyenizi çekin veya dışa aktarın — silinen imzalama anahtarları geri alınamaz.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Bir cüzdan ödemesi arka planda hâlâ sonuçlanıyor. Bu hesabı silmeden önce cüzdanınızı açıp işlem bitene kadar yenileyin.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Henüz alınmamış, dışa aktarılmış bir Cashu jetonunuz var. Bu hesabı silmeden önce durumunu kontrol edin veya geri alın.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Bu cihazda yerel bir cüzdan dosyası var ancak şifreleme anahtarı okunamadı. Bu hesabı silmeden önce cüzdanınızı kontrol edin.';
+
+  @override
+  String get walletOpenWalletAction => 'Cüzdanı Aç';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ecash bakiyeleri Divine tarafından değil Cashu darphaneniz tarafından tutulur. Bir darphane kapanırsa veya jetonları kabul etmeyi bırakırsa Divine fonları kurtaramaz.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Bu hesap için Zap gönderme ve yeni yatırma işlemleri devre dışı. Kalan bakiyenizi yine de çekebilir veya dışa aktarabilirsiniz.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Geri al';
+
+  @override
+  String get walletReviewPaymentAction => 'Ödemeyi incele';
+
+  @override
+  String get walletReviewTokenAction => 'Jetonu incele';
+
+  @override
+  String get walletPreviewAmountLabel => 'Tutar';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Maks. ücret rezervi';
+
+  @override
+  String get walletPreviewMintLabel => 'Darphane';
+
+  @override
+  String get walletEditInputAction => 'Düzenle';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Bu jeton tanınmayan bir darphaneden ($mintHost) geliyor. Yalnızca güvendiğiniz darphanelerin jetonlarını kullanın.';
+  }
 }

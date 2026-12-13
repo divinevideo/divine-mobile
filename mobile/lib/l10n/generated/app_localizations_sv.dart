@@ -19299,4 +19299,69 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'Avbryt';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Att skicka Zaps är inaktiverat för det här kontot.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Kontrollera fakturan eller tokenet och försök igen.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Flytta dina plånboksmedel först';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Din plånbok innehåller fortfarande ecash-sats. Ta ut eller exportera ditt saldo innan du raderar det här kontot — raderade signeringsnycklar kan inte återställas.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'En plånboksbetalning håller fortfarande på att slutföras i bakgrunden. Öppna plånboken och uppdatera tills den är klar innan du raderar det här kontot.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Du har ett exporterat Cashu-token som ännu inte har lösts in. Kontrollera dess status eller ta tillbaka det innan du raderar det här kontot.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Det finns en lokal plånboksfil på den här enheten, men dess krypteringsnyckel kunde inte läsas. Kontrollera din plånbok innan du raderar det här kontot.';
+
+  @override
+  String get walletOpenWalletAction => 'Öppna plånbok';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ecash-saldon hålls av din Cashu-mint, inte av Divine. Divine kan inte återställa medel om en mint stänger ner eller slutar lösa in tokens.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Att skicka Zaps och nya insättningar är inaktiverade för det här kontot. Du kan fortfarande ta ut eller exportera ditt återstående saldo.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Ta tillbaka';
+
+  @override
+  String get walletReviewPaymentAction => 'Granska betalning';
+
+  @override
+  String get walletReviewTokenAction => 'Granska token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Belopp';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Max avgiftsreserv';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Redigera';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Det här tokenet kommer från en okänd mint ($mintHost). Lös bara in tokens från mints du litar på.';
+  }
 }

@@ -19356,4 +19356,67 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'إلغاء';
+
+  @override
+  String get walletPaymentSendingDisabled => 'تم تعطيل إرسال Zaps لهذا الحساب.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'يرجى التحقق من الفاتورة أو الرمز والمحاولة مرة أخرى.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle => 'انقل أموال محفظتك أولاً';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'لا تزال محفظتك تحتوي على رصيد ecash. اسحب رصيدك أو صدّره قبل حذف هذا الحساب — لا يمكن استعادة مفاتيح التوقيع المحذوفة.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'لا تزال هناك دفعة محفظة قيد التسوية في الخلفية. افتح محفظتك وحدّثها حتى تكتمل قبل حذف هذا الحساب.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'لديك رمز Cashu مُصدَّر لم يُسترد بعد. تحقق من حالته أو استعده قبل حذف هذا الحساب.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'يوجد ملف محفظة محلي على هذا الجهاز، لكن تعذرت قراءة مفتاح التشفير الخاص به. تحقق من محفظتك قبل حذف هذا الحساب.';
+
+  @override
+  String get walletOpenWalletAction => 'افتح المحفظة';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'تُحفظ أرصدة ecash لدى مزوّد Cashu الخاص بك وليس لدى Divine. لا يمكن لـ Divine استرداد الأموال إذا أغلق المزوّد أو توقف عن صرف الرموز.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'تم تعطيل إرسال Zaps والإيداعات الجديدة لهذا الحساب. لا يزال بإمكانك سحب رصيدك المتبقي أو تصديره.';
+
+  @override
+  String get walletTakeBackTokenAction => 'استعادة الرمز';
+
+  @override
+  String get walletReviewPaymentAction => 'مراجعة الدفع';
+
+  @override
+  String get walletReviewTokenAction => 'مراجعة الرمز';
+
+  @override
+  String get walletPreviewAmountLabel => 'المبلغ';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'الحد الأقصى لاحتياطي الرسوم';
+
+  @override
+  String get walletPreviewMintLabel => 'المزوّد';
+
+  @override
+  String get walletEditInputAction => 'تعديل';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'هذا الرمز صادر من مزوّد غير معروف ($mintHost). استرد الرموز فقط من المزوّدين الذين تثق بهم.';
+  }
 }

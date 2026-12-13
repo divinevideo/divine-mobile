@@ -12,5 +12,7 @@ String walletPaymentFailureMessage(
     l10n.walletPaymentInsufficientBalance,
   WalletPaymentFailure.recipientUnavailable =>
     l10n.zapRecipientWalletUnavailable,
+  WalletPaymentFailure.sendingDisabled => l10n.walletPaymentSendingDisabled,
+  WalletPaymentFailure.invalidInput => l10n.walletPaymentInvalidInput,
   null => l10n.walletGenericError,
 };

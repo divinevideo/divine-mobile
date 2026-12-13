@@ -19380,4 +19380,68 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'Cancel';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Sending Zaps is disabled for this account.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Please check the invoice or token and try again.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle => 'Move your wallet funds first';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Your wallet still holds ecash sats. Withdraw or export your balance before deleting this account — deleted signing keys cannot be recovered.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'A wallet payment is still settling in the background. Open your wallet and refresh until it finishes before deleting this account.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'You have an exported Cashu token that has not been claimed yet. Check its status or take it back before deleting this account.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'A local wallet file exists on this device, but its encryption key could not be read. Check your wallet before deleting this account.';
+
+  @override
+  String get walletOpenWalletAction => 'Open Wallet';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ecash balances are held by your Cashu mint, not by Divine. Divine cannot recover funds if a mint shuts down or stops honoring tokens.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Sending Zaps and new deposits are disabled for this account. You can still withdraw or export your remaining balance.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Take back';
+
+  @override
+  String get walletReviewPaymentAction => 'Review payment';
+
+  @override
+  String get walletReviewTokenAction => 'Review token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Amount';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Max fee reserve';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Edit';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'This token is from an unfamiliar mint ($mintHost). Only redeem tokens from mints you trust.';
+  }
 }

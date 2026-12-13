@@ -32230,6 +32230,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get zapCancelAction;
+
+  /// Error shown when an enforced or restricted account attempts to send a Zap
+  ///
+  /// In en, this message translates to:
+  /// **'Sending Zaps is disabled for this account.'**
+  String get walletPaymentSendingDisabled;
+
+  /// Error shown when a pasted BOLT11 invoice or Cashu token is malformed or unsupported
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the invoice or token and try again.'**
+  String get walletPaymentInvalidInput;
+
+  /// Title of bottom sheet blocking account deletion when wallet still holds funds or pending state
+  ///
+  /// In en, this message translates to:
+  /// **'Move your wallet funds first'**
+  String get walletDeleteAccountBlockedTitle;
+
+  /// Explanation shown when account deletion is blocked because the wallet still holds ecash sats
+  ///
+  /// In en, this message translates to:
+  /// **'Your wallet still holds ecash sats. Withdraw or export your balance before deleting this account — deleted signing keys cannot be recovered.'**
+  String get walletDeleteAccountBlockedBalance;
+
+  /// Explanation shown when account deletion is blocked because a wallet payment is still settling
+  ///
+  /// In en, this message translates to:
+  /// **'A wallet payment is still settling in the background. Open your wallet and refresh until it finishes before deleting this account.'**
+  String get walletDeleteAccountBlockedPending;
+
+  /// Explanation shown when account deletion is blocked because an exported Cashu token has not been claimed
+  ///
+  /// In en, this message translates to:
+  /// **'You have an exported Cashu token that has not been claimed yet. Check its status or take it back before deleting this account.'**
+  String get walletDeleteAccountBlockedExport;
+
+  /// Explanation shown when account deletion is blocked because a local encrypted wallet file could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'A local wallet file exists on this device, but its encryption key could not be read. Check your wallet before deleting this account.'**
+  String get walletDeleteAccountBlockedUnreadable;
+
+  /// Button label that navigates to the Wallet screen
+  ///
+  /// In en, this message translates to:
+  /// **'Open Wallet'**
+  String get walletOpenWalletAction;
+
+  /// Short disclosure explaining that Cashu ecash balances are held by the mint, not by Divine
+  ///
+  /// In en, this message translates to:
+  /// **'Ecash balances are held by your Cashu mint, not by Divine. Divine cannot recover funds if a mint shuts down or stops honoring tokens.'**
+  String get walletCustodyDisclosure;
+
+  /// Banner explaining that the wallet is in withdraw-only mode
+  ///
+  /// In en, this message translates to:
+  /// **'Sending Zaps and new deposits are disabled for this account. You can still withdraw or export your remaining balance.'**
+  String get walletWithdrawOnlyNotice;
+
+  /// Button label to reclaim an unspent exported Cashu bearer token back into the user's wallet
+  ///
+  /// In en, this message translates to:
+  /// **'Take back'**
+  String get walletTakeBackTokenAction;
+
+  /// Primary button label to preview a Lightning invoice amount and fee reserve before paying
+  ///
+  /// In en, this message translates to:
+  /// **'Review payment'**
+  String get walletReviewPaymentAction;
+
+  /// Primary button label to inspect a pasted Cashu token offline before redeeming
+  ///
+  /// In en, this message translates to:
+  /// **'Review token'**
+  String get walletReviewTokenAction;
+
+  /// Row label for the amount shown in a withdrawal or token preview
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get walletPreviewAmountLabel;
+
+  /// Row label for the maximum Lightning routing fee reserve shown before melting ecash
+  ///
+  /// In en, this message translates to:
+  /// **'Max fee reserve'**
+  String get walletWithdrawFeeReserveLabel;
+
+  /// Row label for the Cashu mint shown in a withdrawal or token preview
+  ///
+  /// In en, this message translates to:
+  /// **'Mint'**
+  String get walletPreviewMintLabel;
+
+  /// Secondary button label to return from a preview step to edit the pasted invoice or token
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get walletEditInputAction;
+
+  /// Warning shown when redeeming a Cashu token issued by a mint not in the user's configured mint list
+  ///
+  /// In en, this message translates to:
+  /// **'This token is from an unfamiliar mint ({mintHost}). Only redeem tokens from mints you trust.'**
+  String walletUnfamiliarMintWarning(String mintHost);
 }
 
 class _AppLocalizationsDelegate

@@ -19569,4 +19569,69 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'Annuler';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'L’envoi de Zaps est désactivé pour ce compte.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Veuillez vérifier la facture ou le jeton puis réessayer.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Déplacez d’abord les fonds de votre portefeuille';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Votre portefeuille contient encore des sats ecash. Retirez ou exportez votre solde avant de supprimer ce compte — les clés de signature supprimées ne peuvent pas être récupérées.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Un paiement du portefeuille est encore en cours de règlement en arrière-plan. Ouvrez votre portefeuille et actualisez-le jusqu’à la fin avant de supprimer ce compte.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Vous avez un jeton Cashu exporté qui n’a pas encore été réclamé. Vérifiez son statut ou reprenez-le avant de supprimer ce compte.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Un fichier de portefeuille local existe sur cet appareil, mais sa clé de chiffrement n’a pas pu être lue. Vérifiez votre portefeuille avant de supprimer ce compte.';
+
+  @override
+  String get walletOpenWalletAction => 'Ouvrir le portefeuille';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Les soldes ecash sont détenus par votre mint Cashu, pas par Divine. Divine ne peut pas récupérer de fonds si un mint ferme ou cesse d’honorer les jetons.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'L’envoi de Zaps et les nouveaux dépôts sont désactivés pour ce compte. Vous pouvez toujours retirer ou exporter votre solde restant.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Reprendre';
+
+  @override
+  String get walletReviewPaymentAction => 'Vérifier le paiement';
+
+  @override
+  String get walletReviewTokenAction => 'Vérifier le jeton';
+
+  @override
+  String get walletPreviewAmountLabel => 'Montant';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Réserve de frais max';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Modifier';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Ce jeton provient d’un mint inconnu ($mintHost). N’encaissez que les jetons provenant de mints de confiance.';
+  }
 }

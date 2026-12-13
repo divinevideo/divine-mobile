@@ -100,7 +100,7 @@ class ProfileActionButtons extends ConsumerWidget {
         kZapWalletCompiled &&
         canTargetUser &&
         !isBlocked &&
-        ref.watch(walletEnabledProvider);
+        ref.watch(canSendZapsProvider);
 
     // Create MyFollowingBloc at this level so both the follow button
     // and the row ordering share the same optimistic state.

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/wallet/bloc/wallet_bloc.dart';
 import 'package:openvine/features/wallet/copy_wallet_value.dart';
@@ -34,10 +35,14 @@ class WalletScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repository = ref.watch(walletRepositoryProvider);
+    final isWithdrawOnly =
+        ref.watch(walletAccessModeProvider) == WalletAccessMode.withdrawOnly;
     return BlocProvider<WalletBloc>(
-      key: ValueKey<Object>(repository),
-      create: (_) =>
-          WalletBloc(walletRepository: repository)..add(const WalletStarted()),
+      key: ValueKey<(Object, bool)>((repository, isWithdrawOnly)),
+      create: (_) => WalletBloc(
+        walletRepository: repository,
+        isWithdrawOnly: isWithdrawOnly,
+      )..add(const WalletStarted()),
       child: const WalletView(),
     );
   }
@@ -236,6 +241,29 @@ class _WalletReadyBody extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           _BalanceCard(snapshot: snapshot, isBusy: state.isBusy),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              l10n.walletCustodyDisclosure,
+              style: VineTheme.bodySmallFont(color: colors.onSurfaceVariant),
+            ),
+          ),
+          if (state.isWithdrawOnly) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainer,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: VineTheme.accentOrange),
+              ),
+              child: Text(
+                l10n.walletWithdrawOnlyNotice,
+                style: VineTheme.bodySmallFont(color: colors.onSurface),
+              ),
+            ),
+          ],
           if (snapshot.unsettledOperationCount > 0) ...[
             const SizedBox(height: 12),
             Container(
@@ -252,63 +280,95 @@ class _WalletReadyBody extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 16),
-          Row(
-            spacing: 8,
-            children: [
-              Expanded(
-                child: DivineButton(
-                  label: l10n.walletDepositAction,
-                  expanded: true,
-                  size: DivineButtonSize.small,
-                  onPressed: state.isBusy
-                      ? null
-                      : () => _showDepositSheet(context, bloc),
+          if (state.isWithdrawOnly)
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: DivineButton(
+                    label: l10n.walletWithdrawAction,
+                    expanded: true,
+                    size: DivineButtonSize.small,
+                    onPressed: state.isBusy
+                        ? null
+                        : () => _showWithdrawSheet(context, bloc),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: DivineButton(
-                  label: l10n.walletWithdrawAction,
-                  type: DivineButtonType.secondary,
-                  expanded: true,
-                  size: DivineButtonSize.small,
-                  onPressed: state.isBusy
-                      ? null
-                      : () => _showWithdrawSheet(context, bloc),
+                Expanded(
+                  child: DivineButton(
+                    label: l10n.walletSendTokenAction,
+                    type: DivineButtonType.secondary,
+                    expanded: true,
+                    size: DivineButtonSize.small,
+                    onPressed:
+                        state.isBusy ||
+                            snapshot.totalSats <= 0 ||
+                            state.exportedToken != null
+                        ? null
+                        : () => _showExportSheet(context, bloc),
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            spacing: 8,
-            children: [
-              Expanded(
-                child: DivineButton(
-                  label: l10n.walletReceiveTokenAction,
-                  type: DivineButtonType.secondary,
-                  expanded: true,
-                  size: DivineButtonSize.small,
-                  onPressed: state.isBusy
-                      ? null
-                      : () => _showRedeemSheet(context, bloc),
+              ],
+            )
+          else ...[
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: DivineButton(
+                    label: l10n.walletDepositAction,
+                    expanded: true,
+                    size: DivineButtonSize.small,
+                    onPressed: state.isBusy
+                        ? null
+                        : () => _showDepositSheet(context, bloc),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: DivineButton(
-                  label: l10n.walletSendTokenAction,
-                  type: DivineButtonType.secondary,
-                  expanded: true,
-                  size: DivineButtonSize.small,
-                  onPressed:
-                      state.isBusy ||
-                          snapshot.totalSats <= 0 ||
-                          state.exportedToken != null
-                      ? null
-                      : () => _showExportSheet(context, bloc),
+                Expanded(
+                  child: DivineButton(
+                    label: l10n.walletWithdrawAction,
+                    type: DivineButtonType.secondary,
+                    expanded: true,
+                    size: DivineButtonSize.small,
+                    onPressed: state.isBusy
+                        ? null
+                        : () => _showWithdrawSheet(context, bloc),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: DivineButton(
+                    label: l10n.walletReceiveTokenAction,
+                    type: DivineButtonType.secondary,
+                    expanded: true,
+                    size: DivineButtonSize.small,
+                    onPressed: state.isBusy
+                        ? null
+                        : () => _showRedeemSheet(context, bloc),
+                  ),
+                ),
+                Expanded(
+                  child: DivineButton(
+                    label: l10n.walletSendTokenAction,
+                    type: DivineButtonType.secondary,
+                    expanded: true,
+                    size: DivineButtonSize.small,
+                    onPressed:
+                        state.isBusy ||
+                            snapshot.totalSats <= 0 ||
+                            state.exportedToken != null
+                        ? null
+                        : () => _showExportSheet(context, bloc),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (state.activeDepositQuote != null) ...[
             const SizedBox(height: 16),
             _DepositQuoteCard(
@@ -326,6 +386,11 @@ class _WalletReadyBody extends StatelessWidget {
               onCheckPayment: state.isBusy
                   ? null
                   : () => bloc.add(const WalletExportChecked()),
+              onTakeBack: state.isBusy
+                  ? null
+                  : () => bloc.add(
+                      WalletRedeemTokenRequested(state.exportedToken!),
+                    ),
             ),
           ],
           const SizedBox(height: 24),
@@ -336,14 +401,15 @@ class _WalletReadyBody extends StatelessWidget {
                 l10n.walletMintsSectionTitle,
                 style: VineTheme.titleMediumFont(color: colors.onSurface),
               ),
-              DivineButton(
-                label: l10n.walletAddMintAction,
-                type: DivineButtonType.ghost,
-                size: DivineButtonSize.small,
-                onPressed: state.isBusy
-                    ? null
-                    : () => _showAddMintSheet(context, bloc),
-              ),
+              if (!state.isWithdrawOnly)
+                DivineButton(
+                  label: l10n.walletAddMintAction,
+                  type: DivineButtonType.ghost,
+                  size: DivineButtonSize.small,
+                  onPressed: state.isBusy
+                      ? null
+                      : () => _showAddMintSheet(context, bloc),
+                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -357,6 +423,8 @@ class _WalletReadyBody extends StatelessWidget {
               final mintBalance = snapshot.balances
                   .where((b) => b.mintUrl == mintUrl && b.unit == 'sat')
                   .fold<int>(0, (sum, b) => sum + b.amount);
+              final host = mintHostForDisplay(mintUrl);
+              final showFullUrl = mintUrl != 'https://$host' && mintUrl != host;
               return Container(
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(12),
@@ -367,13 +435,27 @@ class _WalletReadyBody extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        mintUrl,
-                        style: VineTheme.bodyMediumFont(
-                          color: colors.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            host,
+                            style: VineTheme.bodyMediumFont(
+                              color: colors.onSurface,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (showFullUrl)
+                            Text(
+                              mintUrl,
+                              style: VineTheme.bodySmallFont(
+                                color: colors.onSurfaceVariant,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -442,73 +524,35 @@ class _WalletReadyBody extends StatelessWidget {
   }
 
   Future<void> _showWithdrawSheet(BuildContext context, WalletBloc bloc) async {
-    final controller = TextEditingController();
     final l10n = context.l10n;
+    bloc.addIfOpen(const WalletWithdrawPreviewCleared());
     await VineBottomSheet.show<void>(
       context: context,
       contentTitle: l10n.walletWithdrawTitle,
       children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            spacing: 16,
-            children: [
-              DivineTextField(
-                controller: controller,
-                labelText: l10n.walletInvoiceInputLabel,
-                maxLines: 3,
-              ),
-              DivineButton(
-                label: l10n.walletPayInvoiceAction,
-                expanded: true,
-                onPressed: () {
-                  final bolt11 = controller.text.trim();
-                  if (bolt11.isEmpty) return;
-                  Navigator.of(context).pop();
-                  bloc.add(WalletWithdrawInvoiceRequested(bolt11: bolt11));
-                },
-              ),
-            ],
-          ),
+        BlocProvider<WalletBloc>.value(
+          value: bloc,
+          child: const _WithdrawSheetContent(),
         ),
       ],
     );
-    controller.dispose();
+    bloc.addIfOpen(const WalletWithdrawPreviewCleared());
   }
 
   Future<void> _showRedeemSheet(BuildContext context, WalletBloc bloc) async {
-    final controller = TextEditingController();
     final l10n = context.l10n;
+    bloc.addIfOpen(const WalletRedeemPreviewCleared());
     await VineBottomSheet.show<void>(
       context: context,
       contentTitle: l10n.walletReceiveTokenTitle,
       children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            spacing: 16,
-            children: [
-              DivineTextField(
-                controller: controller,
-                labelText: l10n.walletTokenInputLabel,
-                maxLines: 4,
-              ),
-              DivineButton(
-                label: l10n.walletRedeemAction,
-                expanded: true,
-                onPressed: () {
-                  final token = controller.text.trim();
-                  if (token.isEmpty) return;
-                  Navigator.of(context).pop();
-                  bloc.add(WalletRedeemTokenRequested(token));
-                },
-              ),
-            ],
-          ),
+        BlocProvider<WalletBloc>.value(
+          value: bloc,
+          child: const _RedeemSheetContent(),
         ),
       ],
     );
-    controller.dispose();
+    bloc.addIfOpen(const WalletRedeemPreviewCleared());
   }
 
   Future<void> _showExportSheet(BuildContext context, WalletBloc bloc) async {
@@ -770,10 +814,15 @@ class _DepositQuoteCard extends StatelessWidget {
 }
 
 class _ExportedTokenCard extends StatelessWidget {
-  const _ExportedTokenCard({required this.token, required this.onCheckPayment});
+  const _ExportedTokenCard({
+    required this.token,
+    required this.onCheckPayment,
+    required this.onTakeBack,
+  });
 
   final String token;
   final VoidCallback? onCheckPayment;
+  final VoidCallback? onTakeBack;
 
   @override
   Widget build(BuildContext context) {
@@ -825,8 +874,253 @@ class _ExportedTokenCard extends StatelessWidget {
               ),
             ],
           ),
+          DivineButton(
+            label: l10n.walletTakeBackTokenAction,
+            type: DivineButtonType.ghost,
+            expanded: true,
+            size: DivineButtonSize.small,
+            onPressed: onTakeBack,
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _WithdrawSheetContent extends StatefulWidget {
+  const _WithdrawSheetContent();
+
+  @override
+  State<_WithdrawSheetContent> createState() => _WithdrawSheetContentState();
+}
+
+class _WithdrawSheetContentState extends State<_WithdrawSheetContent> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return BlocBuilder<WalletBloc, WalletState>(
+      builder: (context, state) {
+        final bloc = context.read<WalletBloc>();
+        final preview = state.pendingWithdrawPreview;
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: preview == null
+              ? Column(
+                  spacing: 16,
+                  children: [
+                    DivineTextField(
+                      controller: _controller,
+                      labelText: l10n.walletInvoiceInputLabel,
+                      maxLines: 3,
+                    ),
+                    DivineButton(
+                      label: l10n.walletReviewPaymentAction,
+                      expanded: true,
+                      onPressed: state.isBusy
+                          ? null
+                          : () {
+                              final bolt11 = _controller.text.trim();
+                              if (bolt11.isEmpty) return;
+                              bloc.add(
+                                WalletWithdrawPreviewRequested(bolt11: bolt11),
+                              );
+                            },
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    _PreviewDetailRow(
+                      label: l10n.walletPreviewAmountLabel,
+                      value: l10n.walletBalanceSats(preview.amountSats),
+                    ),
+                    _PreviewDetailRow(
+                      label: l10n.walletWithdrawFeeReserveLabel,
+                      value: l10n.walletBalanceSats(preview.feeReserveSats),
+                    ),
+                    _PreviewDetailRow(
+                      label: l10n.walletPreviewMintLabel,
+                      value: preview.mintHost,
+                    ),
+                    const SizedBox(height: 4),
+                    DivineButton(
+                      label: l10n.walletPayInvoiceAction,
+                      expanded: true,
+                      onPressed: state.isBusy
+                          ? null
+                          : () {
+                              Navigator.of(context).pop();
+                              bloc.add(
+                                WalletWithdrawInvoiceRequested(
+                                  bolt11: preview.bolt11,
+                                  mintUrl: preview.mintUrl,
+                                ),
+                              );
+                            },
+                    ),
+                    DivineButton(
+                      label: l10n.walletEditInputAction,
+                      type: DivineButtonType.ghost,
+                      expanded: true,
+                      onPressed: state.isBusy
+                          ? null
+                          : () => bloc.add(
+                              const WalletWithdrawPreviewCleared(),
+                            ),
+                    ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _RedeemSheetContent extends StatefulWidget {
+  const _RedeemSheetContent();
+
+  @override
+  State<_RedeemSheetContent> createState() => _RedeemSheetContentState();
+}
+
+class _RedeemSheetContentState extends State<_RedeemSheetContent> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.vineColors;
+    return BlocBuilder<WalletBloc, WalletState>(
+      builder: (context, state) {
+        final bloc = context.read<WalletBloc>();
+        final preview = state.pendingRedeemPreview;
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: preview == null
+              ? Column(
+                  spacing: 16,
+                  children: [
+                    DivineTextField(
+                      controller: _controller,
+                      labelText: l10n.walletTokenInputLabel,
+                      maxLines: 4,
+                    ),
+                    DivineButton(
+                      label: l10n.walletReviewTokenAction,
+                      expanded: true,
+                      onPressed: state.isBusy
+                          ? null
+                          : () {
+                              final token = _controller.text.trim();
+                              if (token.isEmpty) return;
+                              bloc.add(WalletRedeemPreviewRequested(token));
+                            },
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    _PreviewDetailRow(
+                      label: l10n.walletPreviewAmountLabel,
+                      value: l10n.walletBalanceSats(preview.amountSats),
+                    ),
+                    _PreviewDetailRow(
+                      label: l10n.walletPreviewMintLabel,
+                      value: preview.mintHost,
+                    ),
+                    if (!preview.isConfiguredMint)
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: colors.surfaceContainer,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: VineTheme.accentOrange),
+                        ),
+                        child: Text(
+                          l10n.walletUnfamiliarMintWarning(preview.mintHost),
+                          style: VineTheme.bodySmallFont(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                    DivineButton(
+                      label: l10n.walletRedeemAction,
+                      expanded: true,
+                      onPressed: state.isBusy
+                          ? null
+                          : () {
+                              Navigator.of(context).pop();
+                              bloc.add(
+                                WalletRedeemTokenRequested(
+                                  preview.encodedToken,
+                                ),
+                              );
+                            },
+                    ),
+                    DivineButton(
+                      label: l10n.walletEditInputAction,
+                      type: DivineButtonType.ghost,
+                      expanded: true,
+                      onPressed: state.isBusy
+                          ? null
+                          : () => bloc.add(
+                              const WalletRedeemPreviewCleared(),
+                            ),
+                    ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _PreviewDetailRow extends StatelessWidget {
+  const _PreviewDetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: VineTheme.bodyMediumFont(color: colors.onSurfaceVariant),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            style: VineTheme.titleSmallFont(color: colors.onSurface),
+            textAlign: TextAlign.end,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 }

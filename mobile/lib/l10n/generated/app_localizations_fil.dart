@@ -19425,4 +19425,69 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'Kanselahin';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Naka-disable ang pagpapadala ng Zaps para sa account na ito.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Pakitingnan ang invoice o token at subukang muli.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Ilipat muna ang pondo ng iyong wallet';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'May natitira pang ecash sats sa iyong wallet. I-withdraw o i-export muna ang iyong balanse bago burahin ang account na ito — hindi na maibabalik ang naburang signing keys.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'May bayad sa wallet na tinatapos pa sa background. Buksan ang iyong wallet at i-refresh hanggang matapos bago burahin ang account na ito.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'May na-export kang Cashu token na hindi pa nakukuha. Tingnan ang status nito o bawiin muna bago burahin ang account na ito.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'May lokal na wallet file sa device na ito, ngunit hindi mabasa ang encryption key nito. Suriin muna ang iyong wallet bago burahin ang account na ito.';
+
+  @override
+  String get walletOpenWalletAction => 'Buksan ang Wallet';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ang mga balanse ng ecash ay hawak ng iyong Cashu mint, hindi ng Divine. Hindi maibabalik ng Divine ang pondo kung magsara o huminto ang isang mint sa pagtanggap ng mga token.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Naka-disable ang pagpapadala ng Zaps at bagong deposito para sa account na ito. Maaari mo pa ring i-withdraw o i-export ang natitira mong balanse.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Bawiin';
+
+  @override
+  String get walletReviewPaymentAction => 'Suriin ang bayad';
+
+  @override
+  String get walletReviewTokenAction => 'Suriin ang token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Halaga';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Max na reserbang bayarin';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'I-edit';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Ang token na ito ay mula sa hindi pamilyar na mint ($mintHost). Mag-redeem lamang ng mga token mula sa mga mint na pinagkakatiwalaan mo.';
+  }
 }

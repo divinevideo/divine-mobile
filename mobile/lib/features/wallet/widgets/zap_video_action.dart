@@ -34,7 +34,7 @@ class ZapVideoAction extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!kZapWalletCompiled) return const SizedBox.shrink();
-    if (!ref.watch(walletEnabledProvider)) return const SizedBox.shrink();
+    if (!ref.watch(canSendZapsProvider)) return const SizedBox.shrink();
 
     final l10n = context.l10n;
     return VideoActionButton(

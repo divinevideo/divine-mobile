@@ -18388,4 +18388,66 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'キャンセル';
+
+  @override
+  String get walletPaymentSendingDisabled => 'このアカウントではZapの送信が無効になっています。';
+
+  @override
+  String get walletPaymentInvalidInput => 'インボイスまたはトークンを確認して、もう一度お試しください。';
+
+  @override
+  String get walletDeleteAccountBlockedTitle => '先にウォレットの残高を移動してください';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'ウォレットにecashのsatが残っています。アカウントを削除する前に残高を出金またはエクスポートしてください — 削除した署名鍵は復元できません。';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'ウォレットの支払いがバックグラウンドで処理中です。アカウントを削除する前に、ウォレットを開いて完了するまで更新してください。';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'まだ受け取られていないエクスポート済みのCashuトークンがあります。アカウントを削除する前に状態を確認するか取り戻してください。';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'この端末にローカルウォレットファイルが存在しますが、暗号化キーを読み取れませんでした。アカウントを削除する前にウォレットを確認してください。';
+
+  @override
+  String get walletOpenWalletAction => 'ウォレットを開く';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'ecash残高はDivineではなくお使いのCashuミントによって保管されます。ミントが停止したりトークンの換金を中止した場合、Divineは資金を復旧できません。';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'このアカウントではZapの送信と新規入金が無効です。残っている残高の出金とエクスポートは引き続き行えます。';
+
+  @override
+  String get walletTakeBackTokenAction => '取り戻す';
+
+  @override
+  String get walletReviewPaymentAction => '支払いを確認';
+
+  @override
+  String get walletReviewTokenAction => 'トークンを確認';
+
+  @override
+  String get walletPreviewAmountLabel => '金額';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => '最大手数料リザーブ';
+
+  @override
+  String get walletPreviewMintLabel => 'ミント';
+
+  @override
+  String get walletEditInputAction => '編集';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'このトークンは未登録のミント（$mintHost）から発行されています。信頼できるミントのトークンのみ受け取ってください。';
+  }
 }

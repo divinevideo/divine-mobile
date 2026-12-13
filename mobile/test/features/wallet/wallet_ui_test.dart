@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/features/wallet/bloc/wallet_bloc.dart';
 import 'package:openvine/features/wallet/bloc/zap_sheet_cubit.dart';
 import 'package:openvine/features/wallet/screens/wallet_screen.dart';
@@ -23,6 +24,7 @@ class _TestWalletRepository implements WalletRepository {
   _TestWalletRepository({
     required WalletSnapshot snapshot,
     this.savedZapResult,
+    this.pendingExportedToken,
     this.nextZapResult = const ZapPaymentResult(
       outcome: PaymentOutcome.paid,
       amountSats: 21,
@@ -33,10 +35,12 @@ class _TestWalletRepository implements WalletRepository {
   final ZapPaymentResult nextZapResult;
   ZapPaymentResult? savedZapResult;
   final acknowledgedZaps = <(ZapTarget, String)>[];
+  final redeemedTokens = <String>[];
+  final meltedInvoices = <String>[];
   final _controller = StreamController<WalletSnapshot>.broadcast();
 
   @override
-  String? get pendingExportedToken => null;
+  String? pendingExportedToken;
 
   @override
   Future<bool> checkExportedToken() async => true;
@@ -83,7 +87,11 @@ class _TestWalletRepository implements WalletRepository {
   }) async => 0;
 
   @override
-  Future<int> redeemCashuToken(String encodedToken) async => 0;
+  Future<int> redeemCashuToken(String encodedToken) async {
+    redeemedTokens.add(encodedToken);
+    pendingExportedToken = null;
+    return 42;
+  }
 
   @override
   Future<String> exportCashuToken({
@@ -93,10 +101,41 @@ class _TestWalletRepository implements WalletRepository {
   }) async => 'cashuB_test';
 
   @override
+  Future<MeltQuotePreview> previewWithdrawInvoice({
+    required String bolt11,
+    String? mintUrl,
+  }) async => MeltQuotePreview(
+    mintUrl: mintUrl ?? 'https://mint.example.com',
+    quoteId: 'mq-1',
+    bolt11: bolt11,
+    amountSats: 50,
+    feeReserveSats: 2,
+  );
+
+  @override
+  TokenRedeemPreview inspectTokenForRedeem(String encodedToken) =>
+      TokenRedeemPreview(
+        encodedToken: encodedToken,
+        mintUrl: 'https://unfamiliar.mint.example',
+        amountSats: 42,
+        unit: 'sat',
+        isConfiguredMint: false,
+      );
+
+  @override
+  Future<void> retractReceiveEndpoints() async {}
+
+  @override
+  Future<int> claimNutzapEvent(Event nutzapEvent) async => 0;
+
+  @override
   Future<ZapPaymentResult> meltToInvoice({
     required String bolt11,
     String? mintUrl,
-  }) async => nextZapResult;
+  }) async {
+    meltedInvoices.add(bolt11);
+    return nextZapResult;
+  }
 
   @override
   Future<ZapPaymentResult?> resumeZap(ZapTarget target) async => savedZapResult;
@@ -176,10 +215,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('1234 sats'), findsAtLeastNWidgets(1));
-      expect(find.text('https://mint.example.com'), findsOneWidget);
+      expect(find.text('mint.example.com'), findsOneWidget);
       expect(find.text('alice@divine.video'), findsOneWidget);
       expect(find.text('Deposit'), findsOneWidget);
       expect(find.text('Withdraw'), findsOneWidget);
+      expect(
+        find.textContaining('held by your Cashu mint, not by Divine'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('WalletView lists every mint that holds part of the balance', (
@@ -198,7 +241,7 @@ void main() {
               proofCount: 1,
             ),
             WalletUnitBalance(
-              mintUrl: 'https://other-mint.example.com',
+              mintUrl: 'https://other-mint.example.com/cashu',
               unit: 'sat',
               amount: 50,
               proofCount: 1,
@@ -223,10 +266,164 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('150 sats'), findsOneWidget);
-      expect(find.text('https://mint.example.com'), findsOneWidget);
-      expect(find.text('https://other-mint.example.com'), findsOneWidget);
+      expect(find.text('mint.example.com'), findsOneWidget);
+      expect(find.text('other-mint.example.com'), findsOneWidget);
+      expect(find.text('https://other-mint.example.com/cashu'), findsOneWidget);
       expect(find.text('50 sats'), findsOneWidget);
     });
+
+    testWidgets(
+      'WalletView withdraw-only mode hides Deposit/Receive/Add mint and '
+      'keeps Withdraw, Send token, and Take back working',
+      (tester) async {
+        final repo = _TestWalletRepository(
+          pendingExportedToken: 'cashuB_pending_reclaim',
+          snapshot: const WalletSnapshot(
+            isEnabled: true,
+            isInitialized: true,
+            balances: <WalletUnitBalance>[
+              WalletUnitBalance(
+                mintUrl: 'https://mint.example.com',
+                unit: 'sat',
+                amount: 200,
+                proofCount: 2,
+              ),
+            ],
+            mints: <String>['https://mint.example.com'],
+          ),
+        );
+        addTearDown(repo.dispose);
+        final bloc = WalletBloc(walletRepository: repo, isWithdrawOnly: true)
+          ..add(const WalletStarted());
+        addTearDown(bloc.close);
+
+        await tester.pumpWidget(
+          _wrap(
+            BlocProvider<WalletBloc>.value(
+              value: bloc,
+              child: const WalletView(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Deposit'), findsNothing);
+        expect(find.text('Receive token'), findsNothing);
+        expect(find.text('Add mint'), findsNothing);
+        expect(find.text('Withdraw'), findsOneWidget);
+        expect(find.text('Send token'), findsOneWidget);
+        expect(
+          find.textContaining('Sending Zaps and new deposits are disabled'),
+          findsOneWidget,
+        );
+
+        await tester.scrollUntilVisible(
+          find.text('Take back'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Take back'));
+        await tester.pumpAndSettle();
+        expect(repo.redeemedTokens, equals(['cashuB_pending_reclaim']));
+      },
+    );
+
+    testWidgets(
+      'Withdraw sheet previews invoice amount and max fee before paying',
+      (tester) async {
+        final repo = _TestWalletRepository(
+          snapshot: const WalletSnapshot(
+            isEnabled: true,
+            isInitialized: true,
+            balances: <WalletUnitBalance>[
+              WalletUnitBalance(
+                mintUrl: 'https://mint.example.com',
+                unit: 'sat',
+                amount: 500,
+                proofCount: 2,
+              ),
+            ],
+            mints: <String>['https://mint.example.com'],
+          ),
+        );
+        addTearDown(repo.dispose);
+        final bloc = WalletBloc(walletRepository: repo)
+          ..add(const WalletStarted());
+        addTearDown(bloc.close);
+
+        await tester.pumpWidget(
+          _wrap(
+            BlocProvider<WalletBloc>.value(
+              value: bloc,
+              child: const WalletView(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Withdraw'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField).first, 'lnbc500n1ptest');
+        await tester.tap(find.text('Review payment'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('50 sats'), findsOneWidget);
+        expect(find.text('2 sats'), findsOneWidget);
+        expect(repo.meltedInvoices, isEmpty);
+
+        await tester.tap(find.text('Pay invoice'));
+        await tester.pumpAndSettle();
+        expect(repo.meltedInvoices, equals(['lnbc500n1ptest']));
+      },
+    );
+
+    testWidgets(
+      'Receive token sheet previews amount and warns on unfamiliar mint before '
+      'redeeming',
+      (tester) async {
+        final repo = _TestWalletRepository(
+          snapshot: const WalletSnapshot(
+            isEnabled: true,
+            isInitialized: true,
+            mints: <String>['https://mint.example.com'],
+          ),
+        );
+        addTearDown(repo.dispose);
+        final bloc = WalletBloc(walletRepository: repo)
+          ..add(const WalletStarted());
+        addTearDown(bloc.close);
+
+        await tester.pumpWidget(
+          _wrap(
+            BlocProvider<WalletBloc>.value(
+              value: bloc,
+              child: const WalletView(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Receive token'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField).first, 'cashuB_foreign');
+        await tester.tap(find.text('Review token'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('42 sats'), findsOneWidget);
+        expect(find.text('unfamiliar.mint.example'), findsOneWidget);
+        expect(
+          find.textContaining('unfamiliar mint (unfamiliar.mint.example)'),
+          findsOneWidget,
+        );
+        expect(repo.redeemedTokens, isEmpty);
+
+        await tester.tap(find.text('Redeem'));
+        await tester.pumpAndSettle();
+        expect(repo.redeemedTokens, equals(['cashuB_foreign']));
+      },
+    );
 
     testWidgets(
       'ZapBottomSheetBody renders 5 presets and hides retry on unknown outcome',

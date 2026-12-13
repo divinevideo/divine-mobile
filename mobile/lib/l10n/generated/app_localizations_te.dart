@@ -19659,4 +19659,69 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'రద్దు చేయండి';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'ఈ ఖాతాకు Zaps పంపడం నిలిపివేయబడింది.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'దయచేసి ఇన్‌వాయిస్ లేదా టోకెన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'ముందుగా మీ వాలెట్ నిధులను తరలించండి';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'మీ వాలెట్‌లో ఇంకా ecash sats ఉన్నాయి. ఈ ఖాతాను తొలగించే ముందు మీ బ్యాలెన్స్‌ను విత్‌డ్రా చేయండి లేదా ఎగుమతి చేయండి — తొలగించిన సైనింగ్ కీలను తిరిగి పొందలేము.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'వాలెట్ చెల్లింపు ఇంకా నేపథ్యంలో పూర్తవుతోంది. ఈ ఖాతాను తొలగించే ముందు మీ వాలెట్‌ను తెరిచి అది పూర్తయ్యే వరకు రిఫ్రెష్ చేయండి.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'ఇంకా క్లెయిమ్ చేయబడని ఎగుమతి చేసిన Cashu టోకెన్ మీ వద్ద ఉంది. ఈ ఖాతాను తొలగించే ముందు దాని స్థితిని తనిఖీ చేయండి లేదా వెనక్కి తీసుకోండి.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'ఈ పరికరంలో స్థానిక వాలెట్ ఫైల్ ఉంది, కానీ దాని ఎన్‌క్రిప్షన్ కీని చదవడం సాధ్యం కాలేదు. ఈ ఖాతాను తొలగించే ముందు మీ వాలెట్‌ను తనిఖీ చేయండి.';
+
+  @override
+  String get walletOpenWalletAction => 'వాలెట్ తెరవండి';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'ecash బ్యాలెన్స్‌లు Divine వద్ద కాకుండా మీ Cashu మింట్ వద్ద ఉంచబడతాయి. ఒక మింట్ మూసివేయబడితే లేదా టోకెన్‌లను ఆమోదించడం ఆపివేస్తే Divine నిధులను తిరిగి పొందలేదు.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'ఈ ఖాతాకు Zaps పంపడం మరియు కొత్త డిపాజిట్లు నిలిపివేయబడ్డాయి. మీరు ఇప్పటికీ మీ మిగిలిన బ్యాలెన్స్‌ను విత్‌డ్రా చేయవచ్చు లేదా ఎగుమతి చేయవచ్చు.';
+
+  @override
+  String get walletTakeBackTokenAction => 'వెనక్కి తీసుకోండి';
+
+  @override
+  String get walletReviewPaymentAction => 'చెల్లింపును సమీక్షించండి';
+
+  @override
+  String get walletReviewTokenAction => 'టోకెన్‌ను సమీక్షించండి';
+
+  @override
+  String get walletPreviewAmountLabel => 'మొత్తం';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'గరిష్ట రుసుము రిజర్వ్';
+
+  @override
+  String get walletPreviewMintLabel => 'మింట్';
+
+  @override
+  String get walletEditInputAction => 'సవరించండి';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'ఈ టోకెన్ తెలియని మింట్ ($mintHost) నుండి వచ్చింది. మీరు నమ్మే మింట్‌ల నుండి మాత్రమే టోకెన్‌లను రిడీమ్ చేయండి.';
+  }
 }

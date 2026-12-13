@@ -19368,4 +19368,69 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'Annuleren';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Zaps verzenden is uitgeschakeld voor dit account.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Controleer de factuur of token en probeer het opnieuw.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Verplaats eerst je wallet-saldo';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Je wallet bevat nog ecash-sats. Neem je saldo op of exporteer het voordat je dit account verwijdert — verwijderde ondertekeningssleutels kunnen niet worden hersteld.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Een wallet-betaling wordt nog op de achtergrond afgerond. Open je wallet en vernieuw tot deze klaar is voordat je dit account verwijdert.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Je hebt een geëxporteerde Cashu-token die nog niet is opgeëist. Controleer de status of neem hem terug voordat je dit account verwijdert.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Er staat een lokaal wallet-bestand op dit apparaat, maar de versleutelingssleutel kon niet worden gelezen. Controleer je wallet voordat je dit account verwijdert.';
+
+  @override
+  String get walletOpenWalletAction => 'Wallet openen';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ecash-saldi worden bewaard door je Cashu-mint, niet door Divine. Divine kan geen tegoeden herstellen als een mint sluit of stopt met het inwisselen van tokens.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Zaps verzenden en nieuwe stortingen zijn uitgeschakeld voor dit account. Je kunt je resterende saldo nog steeds opnemen of exporteren.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Terugnemen';
+
+  @override
+  String get walletReviewPaymentAction => 'Betaling controleren';
+
+  @override
+  String get walletReviewTokenAction => 'Token controleren';
+
+  @override
+  String get walletPreviewAmountLabel => 'Bedrag';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Max. kostenreserve';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Bewerken';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Deze token komt van een onbekende mint ($mintHost). Wissel alleen tokens in van mints die je vertrouwt.';
+  }
 }

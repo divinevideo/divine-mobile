@@ -144,6 +144,46 @@ final class WalletDepositDismissed extends WalletEvent {
   const WalletDepositDismissed();
 }
 
+/// Requests an offline/mint preview of a BOLT11 withdrawal invoice before
+/// spending ecash.
+final class WalletWithdrawPreviewRequested extends WalletEvent {
+  /// Creates a [WalletWithdrawPreviewRequested] event.
+  const WalletWithdrawPreviewRequested({required this.bolt11, this.mintUrl});
+
+  /// BOLT11 Lightning invoice.
+  final String bolt11;
+
+  /// Optional mint override.
+  final String? mintUrl;
+
+  @override
+  List<Object?> get props => <Object?>[bolt11, mintUrl];
+}
+
+/// Clears any pending withdrawal preview when the sheet is edited or closed.
+final class WalletWithdrawPreviewCleared extends WalletEvent {
+  /// Creates a [WalletWithdrawPreviewCleared] event.
+  const WalletWithdrawPreviewCleared();
+}
+
+/// Inspects a pasted Cashu token offline before contacting its mint.
+final class WalletRedeemPreviewRequested extends WalletEvent {
+  /// Creates a [WalletRedeemPreviewRequested] event.
+  const WalletRedeemPreviewRequested(this.encodedToken);
+
+  /// Encoded Cashu token string.
+  final String encodedToken;
+
+  @override
+  List<Object?> get props => <Object?>[encodedToken];
+}
+
+/// Clears any pending token redeem preview when the sheet is edited or closed.
+final class WalletRedeemPreviewCleared extends WalletEvent {
+  /// Creates a [WalletRedeemPreviewCleared] event.
+  const WalletRedeemPreviewCleared();
+}
+
 /// Redeems a pasted `cashuB` or `cashuA` bearer token.
 final class WalletRedeemTokenRequested extends WalletEvent {
   /// Creates a [WalletRedeemTokenRequested] event.
@@ -235,6 +275,9 @@ class WalletState extends Equatable {
     this.history = const <WalletHistoryEntry>[],
     this.activeDepositQuote,
     this.exportedToken,
+    this.pendingWithdrawPreview,
+    this.pendingRedeemPreview,
+    this.isWithdrawOnly = false,
     this.isBusy = false,
     this.feedback = WalletFeedback.none,
   });
@@ -257,6 +300,16 @@ class WalletState extends Equatable {
   /// Most recently exported `cashuB` bearer token, if any.
   final String? exportedToken;
 
+  /// Quoted BOLT11 withdrawal preview awaiting user confirmation.
+  final MeltQuotePreview? pendingWithdrawPreview;
+
+  /// Offline Cashu token preview awaiting user confirmation.
+  final TokenRedeemPreview? pendingRedeemPreview;
+
+  /// Whether the wallet is restricted to withdraw/export actions only
+  /// (enforced accounts or protected minors with existing local funds).
+  final bool isWithdrawOnly;
+
   /// Whether a network or mint mutation is currently in progress.
   final bool isBusy;
 
@@ -272,6 +325,11 @@ class WalletState extends Equatable {
     bool clearActiveDepositQuote = false,
     String? exportedToken,
     bool clearExportedToken = false,
+    MeltQuotePreview? pendingWithdrawPreview,
+    bool clearPendingWithdrawPreview = false,
+    TokenRedeemPreview? pendingRedeemPreview,
+    bool clearPendingRedeemPreview = false,
+    bool? isWithdrawOnly,
     bool? isBusy,
     WalletFeedback? feedback,
   }) => WalletState(
@@ -284,6 +342,13 @@ class WalletState extends Equatable {
     exportedToken: clearExportedToken
         ? null
         : (exportedToken ?? this.exportedToken),
+    pendingWithdrawPreview: clearPendingWithdrawPreview
+        ? null
+        : (pendingWithdrawPreview ?? this.pendingWithdrawPreview),
+    pendingRedeemPreview: clearPendingRedeemPreview
+        ? null
+        : (pendingRedeemPreview ?? this.pendingRedeemPreview),
+    isWithdrawOnly: isWithdrawOnly ?? this.isWithdrawOnly,
     isBusy: isBusy ?? this.isBusy,
     feedback: feedback ?? this.feedback,
   );
@@ -295,6 +360,9 @@ class WalletState extends Equatable {
     history,
     activeDepositQuote,
     exportedToken,
+    pendingWithdrawPreview,
+    pendingRedeemPreview,
+    isWithdrawOnly,
     isBusy,
     feedback,
   ];
@@ -303,24 +371,31 @@ class WalletState extends Equatable {
 /// BLoC powering the Cashu wallet hub screen (`/wallet`).
 class WalletBloc extends Bloc<WalletEvent, WalletState> {
   /// Creates a [WalletBloc].
-  WalletBloc({required WalletRepository walletRepository})
-    : _repository = walletRepository,
-      super(
-        WalletState(
-          status: walletRepository.isEnabled
-              ? WalletViewStatus.initial
-              : WalletViewStatus.disabled,
-          snapshot: walletRepository.currentSnapshot,
-        ),
-      ) {
+  WalletBloc({
+    required WalletRepository walletRepository,
+    bool isWithdrawOnly = false,
+  }) : _repository = walletRepository,
+       super(
+         WalletState(
+           status: walletRepository.isEnabled
+               ? WalletViewStatus.initial
+               : WalletViewStatus.disabled,
+           snapshot: walletRepository.currentSnapshot,
+           isWithdrawOnly: isWithdrawOnly,
+         ),
+       ) {
     on<WalletStarted>(_onStarted);
     on<WalletRefreshRequested>(_onRefreshRequested);
     on<WalletDepositRequested>(_onDepositRequested);
     on<WalletDepositClaimRequested>(_onDepositClaimRequested);
     on<WalletDepositDismissed>(_onDepositDismissed);
+    on<WalletRedeemPreviewRequested>(_onRedeemPreviewRequested);
+    on<WalletRedeemPreviewCleared>(_onRedeemPreviewCleared);
     on<WalletRedeemTokenRequested>(_onRedeemTokenRequested);
     on<WalletExportTokenRequested>(_onExportTokenRequested);
     on<WalletExportChecked>(_onExportChecked);
+    on<WalletWithdrawPreviewRequested>(_onWithdrawPreviewRequested);
+    on<WalletWithdrawPreviewCleared>(_onWithdrawPreviewCleared);
     on<WalletWithdrawInvoiceRequested>(_onWithdrawInvoiceRequested);
     on<WalletAddMintRequested>(_onAddMintRequested);
     on<WalletFeedbackCleared>(_onFeedbackCleared);
@@ -359,39 +434,41 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     );
 
     try {
-      final initResult = await _repository.ensureInitialized(
-        userInitiated: true,
-      );
-      if (initResult.status == WalletInitStatus.disabled) {
-        emit(
-          state.copyWith(
-            status: WalletViewStatus.disabled,
-            snapshot: initResult.snapshot,
-            isBusy: false,
-          ),
+      if (!state.isWithdrawOnly) {
+        final initResult = await _repository.ensureInitialized(
+          userInitiated: true,
         );
-        return;
-      }
-      if (initResult.status == WalletInitStatus.signerRefused) {
-        emit(
-          state.copyWith(
-            status: WalletViewStatus.needsApproval,
-            snapshot: initResult.snapshot,
-            isBusy: false,
-          ),
-        );
-        return;
-      }
-      if (!initResult.isReady) {
-        emit(
-          state.copyWith(
-            status: WalletViewStatus.ready,
-            snapshot: initResult.snapshot,
-            isBusy: false,
-            feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
-          ),
-        );
-        return;
+        if (initResult.status == WalletInitStatus.disabled) {
+          emit(
+            state.copyWith(
+              status: WalletViewStatus.disabled,
+              snapshot: initResult.snapshot,
+              isBusy: false,
+            ),
+          );
+          return;
+        }
+        if (initResult.status == WalletInitStatus.signerRefused) {
+          emit(
+            state.copyWith(
+              status: WalletViewStatus.needsApproval,
+              snapshot: initResult.snapshot,
+              isBusy: false,
+            ),
+          );
+          return;
+        }
+        if (!initResult.isReady) {
+          emit(
+            state.copyWith(
+              status: WalletViewStatus.ready,
+              snapshot: initResult.snapshot,
+              isBusy: false,
+              feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
+            ),
+          );
+          return;
+        }
       }
 
       final refreshed = await _repository.refresh();
@@ -447,7 +524,11 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     WalletDepositRequested event,
     Emitter<WalletState> emit,
   ) async {
-    if (!_repository.isEnabled || event.amountSats <= 0) return;
+    if (!_repository.isEnabled ||
+        state.isWithdrawOnly ||
+        event.amountSats <= 0) {
+      return;
+    }
     emit(state.copyWith(isBusy: true, feedback: WalletFeedback.none));
     try {
       final quote = await _repository.createDepositQuote(
@@ -523,13 +604,54 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     emit(state.copyWith(clearActiveDepositQuote: true));
   }
 
+  void _onRedeemPreviewRequested(
+    WalletRedeemPreviewRequested event,
+    Emitter<WalletState> emit,
+  ) {
+    final token = event.encodedToken.trim();
+    if (!_repository.isEnabled || token.isEmpty) return;
+    try {
+      final preview = _repository.inspectTokenForRedeem(token);
+      emit(
+        state.copyWith(
+          pendingRedeemPreview: preview,
+          feedback: WalletFeedback.none,
+        ),
+      );
+    } on Object {
+      emit(
+        state.copyWith(
+          clearPendingRedeemPreview: true,
+          feedback: const WalletFeedback(
+            kind: WalletFeedbackKind.error,
+            failure: WalletPaymentFailure.invalidInput,
+          ),
+        ),
+      );
+    }
+  }
+
+  void _onRedeemPreviewCleared(
+    WalletRedeemPreviewCleared event,
+    Emitter<WalletState> emit,
+  ) {
+    if (state.pendingRedeemPreview == null) return;
+    emit(state.copyWith(clearPendingRedeemPreview: true));
+  }
+
   Future<void> _onRedeemTokenRequested(
     WalletRedeemTokenRequested event,
     Emitter<WalletState> emit,
   ) async {
     final token = event.encodedToken.trim();
     if (!_repository.isEnabled || token.isEmpty) return;
-    emit(state.copyWith(isBusy: true, feedback: WalletFeedback.none));
+    emit(
+      state.copyWith(
+        isBusy: true,
+        clearPendingRedeemPreview: true,
+        feedback: WalletFeedback.none,
+      ),
+    );
     try {
       final amount = await _repository.redeemCashuToken(token);
       final history = await _safeFetchHistory();
@@ -616,13 +738,65 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     }
   }
 
+  Future<void> _onWithdrawPreviewRequested(
+    WalletWithdrawPreviewRequested event,
+    Emitter<WalletState> emit,
+  ) async {
+    final bolt11 = event.bolt11.trim();
+    if (!_repository.isEnabled || bolt11.isEmpty) return;
+    emit(
+      state.copyWith(
+        isBusy: true,
+        clearPendingWithdrawPreview: true,
+        feedback: WalletFeedback.none,
+      ),
+    );
+    try {
+      final preview = await _repository.previewWithdrawInvoice(
+        bolt11: bolt11,
+        mintUrl: event.mintUrl,
+      );
+      emit(
+        state.copyWith(
+          pendingWithdrawPreview: preview,
+          isBusy: false,
+        ),
+      );
+    } on Object {
+      emit(
+        state.copyWith(
+          clearPendingWithdrawPreview: true,
+          isBusy: false,
+          feedback: const WalletFeedback(
+            kind: WalletFeedbackKind.error,
+            failure: WalletPaymentFailure.invalidInput,
+          ),
+        ),
+      );
+    }
+  }
+
+  void _onWithdrawPreviewCleared(
+    WalletWithdrawPreviewCleared event,
+    Emitter<WalletState> emit,
+  ) {
+    if (state.pendingWithdrawPreview == null) return;
+    emit(state.copyWith(clearPendingWithdrawPreview: true));
+  }
+
   Future<void> _onWithdrawInvoiceRequested(
     WalletWithdrawInvoiceRequested event,
     Emitter<WalletState> emit,
   ) async {
     final bolt11 = event.bolt11.trim();
     if (!_repository.isEnabled || bolt11.isEmpty) return;
-    emit(state.copyWith(isBusy: true, feedback: WalletFeedback.none));
+    emit(
+      state.copyWith(
+        isBusy: true,
+        clearPendingWithdrawPreview: true,
+        feedback: WalletFeedback.none,
+      ),
+    );
     try {
       final result = await _repository.meltToInvoice(
         bolt11: bolt11,
@@ -670,7 +844,9 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     Emitter<WalletState> emit,
   ) async {
     final mintUrl = event.mintUrl.trim();
-    if (!_repository.isEnabled || mintUrl.isEmpty) return;
+    if (!_repository.isEnabled || state.isWithdrawOnly || mintUrl.isEmpty) {
+      return;
+    }
     emit(state.copyWith(isBusy: true, feedback: WalletFeedback.none));
     try {
       final snapshot = await _repository.addMint(mintUrl);

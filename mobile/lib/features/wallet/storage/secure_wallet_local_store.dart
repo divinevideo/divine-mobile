@@ -39,10 +39,13 @@ class SecureWalletLocalStore implements WalletLocalStore {
   String _storageKey(String accountPubkey) =>
       '$_keyPrefix${accountPubkey.toLowerCase()}';
 
-  Future<File> _blobFile(String accountPubkey) async {
+  Future<File> _blobFile(
+    String accountPubkey, {
+    required bool createDirectory,
+  }) async {
     final base = await _directoryProvider();
     final dir = Directory('${base.path}/$directoryName');
-    if (!dir.existsSync()) {
+    if (createDirectory && !dir.existsSync()) {
       await dir.create(recursive: true);
     }
     return File('${dir.path}/${accountPubkey.toLowerCase()}.enc');
@@ -80,9 +83,19 @@ class SecureWalletLocalStore implements WalletLocalStore {
     return fresh;
   }
 
+  /// Returns whether an encrypted wallet file currently exists on disk for
+  /// [accountPubkey], without attempting to read or decrypt it.
+  Future<bool> hasLocalWallet(String accountPubkey) async {
+    final base = await _directoryProvider();
+    final file = File(
+      '${base.path}/$directoryName/${accountPubkey.toLowerCase()}.enc',
+    );
+    return file.existsSync();
+  }
+
   @override
   Future<WalletLocalState?> read(String accountPubkey) async {
-    final file = await _blobFile(accountPubkey);
+    final file = await _blobFile(accountPubkey, createDirectory: false);
     if (!file.existsSync()) return null;
     final key = await _readKey(accountPubkey);
     if (key == null) {
@@ -97,7 +110,7 @@ class SecureWalletLocalStore implements WalletLocalStore {
 
   @override
   Future<void> write(WalletLocalState state) async {
-    final file = await _blobFile(state.accountPubkey);
+    final file = await _blobFile(state.accountPubkey, createDirectory: true);
     final key = await _readOrCreateKey(
       state.accountPubkey,
       hasExistingWallet: file.existsSync(),
@@ -113,7 +126,7 @@ class SecureWalletLocalStore implements WalletLocalStore {
 
   @override
   Future<void> delete(String accountPubkey) async {
-    final file = await _blobFile(accountPubkey);
+    final file = await _blobFile(accountPubkey, createDirectory: false);
     if (file.existsSync()) {
       await file.delete();
     }

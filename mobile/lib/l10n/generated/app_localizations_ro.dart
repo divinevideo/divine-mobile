@@ -19624,4 +19624,69 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'Anulează';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Trimiterea de Zaps este dezactivată pentru acest cont.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Verifică factura sau tokenul și încearcă din nou.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Mută mai întâi fondurile din portofel';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Portofelul tău conține încă sats ecash. Retrage sau exportă soldul înainte de a șterge acest cont — cheile de semnare șterse nu pot fi recuperate.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'O plată din portofel este încă în curs de decontare în fundal. Deschide portofelul și reîmprospătează până se finalizează înainte de a șterge acest cont.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Ai un token Cashu exportat care nu a fost încă revendicat. Verifică-i starea sau recuperează-l înainte de a șterge acest cont.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Există un fișier local de portofel pe acest dispozitiv, dar cheia sa de criptare nu a putut fi citită. Verifică portofelul înainte de a șterge acest cont.';
+
+  @override
+  String get walletOpenWalletAction => 'Deschide portofelul';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Soldurile ecash sunt păstrate de mint-ul tău Cashu, nu de Divine. Divine nu poate recupera fonduri dacă un mint se închide sau nu mai onorează tokenurile.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Trimiterea de Zaps și depunerile noi sunt dezactivate pentru acest cont. Poți în continuare să retragi sau să exporți soldul rămas.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Ia înapoi';
+
+  @override
+  String get walletReviewPaymentAction => 'Verifică plata';
+
+  @override
+  String get walletReviewTokenAction => 'Verifică tokenul';
+
+  @override
+  String get walletPreviewAmountLabel => 'Sumă';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Rezervă max. comision';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Editează';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Acest token provine de la un mint necunoscut ($mintHost). Revendică doar tokenuri de la mint-uri de încredere.';
+  }
 }

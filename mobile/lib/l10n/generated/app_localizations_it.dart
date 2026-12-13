@@ -19524,4 +19524,69 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get zapCancelAction => 'Annulla';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'L’invio di Zap è disabilitato per questo account.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Controlla la fattura o il token e riprova.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Sposta prima i fondi del portafoglio';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Il tuo portafoglio contiene ancora sat ecash. Preleva o esporta il saldo prima di eliminare questo account — le chiavi di firma eliminate non possono essere recuperate.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Un pagamento del portafoglio è ancora in corso in background. Apri il portafoglio e aggiorna finché non termina prima di eliminare questo account.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Hai un token Cashu esportato non ancora riscattato. Controllane lo stato o riprendilo prima di eliminare questo account.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Su questo dispositivo è presente un file locale del portafoglio, ma non è stato possibile leggerne la chiave di crittografia. Controlla il portafoglio prima di eliminare questo account.';
+
+  @override
+  String get walletOpenWalletAction => 'Apri portafoglio';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'I saldi ecash sono custoditi dal tuo mint Cashu, non da Divine. Divine non può recuperare fondi se un mint chiude o smette di onorare i token.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'L’invio di Zap e i nuovi depositi sono disabilitati per questo account. Puoi comunque prelevare o esportare il saldo rimanente.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Riprendi';
+
+  @override
+  String get walletReviewPaymentAction => 'Rivedi pagamento';
+
+  @override
+  String get walletReviewTokenAction => 'Rivedi token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Importo';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Riserva commissione max';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Modifica';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Questo token proviene da un mint sconosciuto ($mintHost). Riscatta solo token da mint di cui ti fidi.';
+  }
 }
