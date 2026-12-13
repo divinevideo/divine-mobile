@@ -2595,18 +2595,25 @@ class NotificationRepository {
               _cacheVideoMetadata(video.id, stats: video);
             }
           }
-        } on FunnelcakeTimeoutException {
+        } on FunnelcakeTimeoutException catch (e, s) {
           // Do not amplify a timed-out bulk request into N retrying per-id
           // lookups against the same host (would double render latency).
+          _logBulkVideoMetadataFailure(e, s, idCount: chunk.length);
           skipPerIdFallback = true;
           break;
-        } on FunnelcakeNotConfiguredException {
+        } on FunnelcakeNotConfiguredException catch (e, s) {
+          _logBulkVideoMetadataFailure(e, s, idCount: chunk.length);
           skipPerIdFallback = true;
           break;
-        } on Object {
-          // Fall back to per-id getVideoStats below when bulk fails with a
-          // non-timeout error (e.g. 404/405/501/5xx) where edge-cached
-          // per-video endpoints may still respond.
+        } on Object catch (e, s) {
+          // Any other bulk failure (e.g. 404/405/501/5xx) falls back to
+          // per-id getVideoStats below.
+          _logBulkVideoMetadataFailure(
+            e,
+            s,
+            idCount: chunk.length,
+            perIdFallback: true,
+          );
         }
       }
       if (!skipPerIdFallback) {
@@ -2650,6 +2657,25 @@ class NotificationRepository {
       }
     }
     return _VideoMetadataLookup(videosById: map, notFoundIds: notFoundIds);
+  }
+
+  void _logBulkVideoMetadataFailure(
+    Object error,
+    StackTrace stackTrace, {
+    required int idCount,
+    bool perIdFallback = false,
+  }) {
+    final failure = error is Exception
+        ? _fetchFailureClass(error)
+        : 'unexpected_${error.runtimeType}';
+    Log.warning(
+      'Bulk video metadata lookup failed '
+      '(failure=$failure, ids=$idCount, perIdFallback=$perIdFallback)',
+      name: 'NotificationRepository._fetchVideoMetadata',
+      category: LogCategory.api,
+      error: error,
+      stackTrace: stackTrace,
+    );
   }
 
   /// True when [notification] already carries complete, recipient-owned video
