@@ -1061,6 +1061,18 @@ enum InstagramStoryShareChannel {
   /// while `LSApplicationQueriesSchemes` lists it.
   static let scheme = "instagram-stories"
 
+  /// The methods `InstagramStoryShareService` calls.
+  enum Method {
+    static let isAvailable = "isAvailable"
+    static let shareVideo = "shareVideo"
+  }
+
+  /// The arguments of `shareVideo`.
+  enum Argument {
+    static let path = "path"
+    static let appId = "appId"
+  }
+
   /// The video file exists but holds no bytes.
   struct EmptyVideoError: LocalizedError {
     var errorDescription: String? { "The video file is empty" }
@@ -1070,13 +1082,13 @@ enum InstagramStoryShareChannel {
     FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
       .setMethodCallHandler { call, result in
         switch call.method {
-        case "isAvailable":
+        case Method.isAvailable:
           result(isAvailable)
-        case "shareVideo":
+        case Method.shareVideo:
           let args = call.arguments as? [String: Any]
           shareVideo(
-            path: args?["path"] as? String,
-            appId: args?["appId"] as? String,
+            path: args?[Argument.path] as? String,
+            appId: args?[Argument.appId] as? String,
             result: result
           )
         default:
@@ -1100,6 +1112,8 @@ enum InstagramStoryShareChannel {
     [[backgroundVideoType: video]]
   }
 
+  /// Local only, so Universal Clipboard never carries the video to the
+  /// person's other devices.
   static func writeVideo(_ video: Data, to pasteboard: UIPasteboard) -> Int {
     pasteboard.setItems(
       pasteboardItems(video: video),
