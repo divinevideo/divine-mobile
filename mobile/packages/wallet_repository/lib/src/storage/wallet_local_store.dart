@@ -400,6 +400,9 @@ class CachedTokenEvent extends Equatable {
   ];
 }
 
+/// Locally retained confirmation of a paid Zap.
+typedef PaidZap = ({String id, int amountSats});
+
 /// Complete persisted per-account local wallet state and WAL.
 @immutable
 class WalletLocalState extends Equatable {
@@ -420,6 +423,7 @@ class WalletLocalState extends Equatable {
     this.unredeemableNutzapIds = const <String>{},
     this.activeDepositQuotes = const <DepositQuote>[],
     this.pendingExportedToken,
+    this.unacknowledgedZaps = const <String, PaidZap>{},
     this.lightningAddress,
     this.signerDeclinedAutoInit = false,
   });
@@ -502,6 +506,16 @@ class WalletLocalState extends Equatable {
               .toSet(),
       activeDepositQuotes: activeDepositQuotes,
       pendingExportedToken: json['pendingExportedToken'] as String?,
+      unacknowledgedZaps: <String, PaidZap>{
+        for (final entry
+            in (json['unacknowledgedZaps'] as Map<String, dynamic>? ?? const {})
+                .entries)
+          entry.key: (
+            id: (entry.value as Map<String, dynamic>)['id'] as String,
+            amountSats:
+                (entry.value as Map<String, dynamic>)['amountSats'] as int,
+          ),
+      },
       lightningAddress: json['lightningAddress'] as String?,
       signerDeclinedAutoInit: json['signerDeclinedAutoInit'] as bool? ?? false,
     );
@@ -558,6 +572,9 @@ class WalletLocalState extends Equatable {
   /// Encoded bearer token retained until the mint confirms redemption.
   final String? pendingExportedToken;
 
+  /// Paid Zaps awaiting acknowledgement, keyed by [ZapTarget.targetLockKey].
+  final Map<String, PaidZap> unacknowledgedZaps;
+
   /// Last known `name@divine.video` Lightning address, if any.
   final String? lightningAddress;
 
@@ -587,6 +604,7 @@ class WalletLocalState extends Equatable {
     List<DepositQuote>? activeDepositQuotes,
     String? pendingExportedToken,
     bool clearPendingExport = false,
+    Map<String, PaidZap>? unacknowledgedZaps,
     String? lightningAddress,
     bool clearLightningAddress = false,
     bool? signerDeclinedAutoInit,
@@ -609,6 +627,7 @@ class WalletLocalState extends Equatable {
     pendingExportedToken: clearPendingExport
         ? null
         : pendingExportedToken ?? this.pendingExportedToken,
+    unacknowledgedZaps: unacknowledgedZaps ?? this.unacknowledgedZaps,
     lightningAddress: clearLightningAddress
         ? null
         : (lightningAddress ?? this.lightningAddress),
@@ -658,6 +677,14 @@ class WalletLocalState extends Equatable {
           .toList(),
     'lightningAddress': ?lightningAddress,
     'pendingExportedToken': ?pendingExportedToken,
+    if (unacknowledgedZaps.isNotEmpty)
+      'unacknowledgedZaps': {
+        for (final entry in unacknowledgedZaps.entries)
+          entry.key: {
+            'id': entry.value.id,
+            'amountSats': entry.value.amountSats,
+          },
+      },
     if (signerDeclinedAutoInit) 'signerDeclinedAutoInit': true,
   };
 
@@ -681,6 +708,7 @@ class WalletLocalState extends Equatable {
     unredeemableNutzapIds,
     activeDepositQuotes,
     pendingExportedToken,
+    unacknowledgedZaps,
     lightningAddress,
     signerDeclinedAutoInit,
   ];

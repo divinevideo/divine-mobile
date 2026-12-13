@@ -70,6 +70,13 @@ abstract class WalletRepository {
     String? mintUrl,
   });
 
+  /// Looks up the previous unacknowledged or unsettled Zap without sending a
+  /// new payment.
+  Future<ZapPaymentResult?> resumeZap(ZapTarget target);
+
+  /// Acknowledges the paid Zap currently displayed to the user.
+  Future<void> acknowledgeZap(ZapTarget target, String confirmationId);
+
   /// Sends a zap to [target], automatically picking same-mint NIP-61 Nutzap
   /// (`9321`) when available or falling back to NIP-57 Lightning Zap melt.
   Future<ZapPaymentResult> sendZap({
@@ -162,6 +169,12 @@ class DisabledWalletRepository implements WalletRepository {
     amountSats: 0,
     errorMessage: 'Wallet is disabled in this build',
   );
+
+  @override
+  Future<ZapPaymentResult?> resumeZap(ZapTarget target) async => null;
+
+  @override
+  Future<void> acknowledgeZap(ZapTarget target, String confirmationId) async {}
 
   @override
   Future<ZapPaymentResult> sendZap({

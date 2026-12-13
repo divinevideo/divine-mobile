@@ -31,10 +31,14 @@ Future<void> showZapBottomSheet({
     contentTitle: title,
     children: [
       BlocProvider<ZapSheetCubit>(
-        create: (_) => ZapSheetCubit(
-          walletRepository: walletRepository,
-          target: target,
-        ),
+        create: (_) {
+          final cubit = ZapSheetCubit(
+            walletRepository: walletRepository,
+            target: target,
+          );
+          unawaited(cubit.resumeZap());
+          return cubit;
+        },
         child: const ZapBottomSheetBody(),
       ),
     ],
@@ -69,6 +73,11 @@ class _ZapBottomSheetBodyState extends State<ZapBottomSheetBody> {
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
           child: switch (state.phase) {
+            ZapSheetPhase.checking => Center(
+              child: DivineCircularProgressIndicator(
+                semanticsLabel: context.l10n.walletPendingRecoveryNotice,
+              ),
+            ),
             ZapSheetPhase.sending => _SendingBody(state: state),
             ZapSheetPhase.depositing => _InlineDepositBody(state: state),
             ZapSheetPhase.result => _ResultBody(state: state),
@@ -339,10 +348,20 @@ class _ResultBody extends StatelessWidget {
             style: VineTheme.headlineSmallFont(color: colors.onSurface),
             textAlign: TextAlign.center,
           ),
+          if (state.hasError) Text(l10n.walletGenericError),
           DivineButton(
             label: l10n.zapDoneAction,
             expanded: true,
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () async {
+              final acknowledged = await context
+                  .read<ZapSheetCubit>()
+                  .acknowledgePayment();
+              if (acknowledged &&
+                  context.mounted &&
+                  ModalRoute.of(context)?.isCurrent == true) {
+                Navigator.of(context).pop();
+              }
+            },
           ),
         ],
       ),

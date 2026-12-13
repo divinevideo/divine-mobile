@@ -96,6 +96,12 @@ class _TestWalletRepository implements WalletRepository {
   }) async => nextZapResult;
 
   @override
+  Future<ZapPaymentResult?> resumeZap(ZapTarget target) async => null;
+
+  @override
+  Future<void> acknowledgeZap(ZapTarget target, String confirmationId) async {}
+
+  @override
   Future<ZapPaymentResult> sendZap({
     required ZapTarget target,
     required int amountSats,

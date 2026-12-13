@@ -1250,6 +1250,58 @@ class CashuWalletRepository implements WalletRepository {
   });
 
   @override
+  Future<ZapPaymentResult?> resumeZap(ZapTarget target) => _enqueue(() async {
+    return _resumeZap(await _loadState(), target.targetLockKey);
+  });
+
+  @override
+  Future<void> acknowledgeZap(ZapTarget target, String confirmationId) =>
+      _enqueue(() async {
+        final state = await _loadState();
+        final key = target.targetLockKey;
+        if (state.unacknowledgedZaps[key]?.id != confirmationId) return;
+        await _saveState(
+          state.copyWith(
+            unacknowledgedZaps: {...state.unacknowledgedZaps}..remove(key),
+          ),
+        );
+      });
+
+  Future<ZapPaymentResult?> _resumeZap(
+    WalletLocalState state,
+    String key,
+  ) async {
+    final paid = state.unacknowledgedZaps[key];
+    if (paid != null) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.paid,
+        amountSats: paid.amountSats,
+        confirmationId: paid.id,
+      );
+    }
+    final nutzap = _findBlockingNutzapOp(state, key);
+    if (nutzap != null) return _settleBlockingNutzap(nutzap);
+    final melt = _findPendingMelt(state, key);
+    if (melt != null) return _reconcileMelt(state, melt);
+    return null;
+  }
+
+  WalletLocalState _rememberPaidZap(
+    WalletLocalState state,
+    PendingMintOperation op,
+  ) {
+    final key = op.targetLockKey;
+    // Zap targets use a:, e: or p: keys. A withdrawal uses its payment hash.
+    if (key == null || !key.contains(':')) return state;
+    return state.copyWith(
+      unacknowledgedZaps: {
+        ...state.unacknowledgedZaps,
+        key: (id: op.id, amountSats: op.amountSats),
+      },
+    );
+  }
+
+  @override
   Future<ZapPaymentResult> sendZap({
     required ZapTarget target,
     required int amountSats,
@@ -1265,13 +1317,8 @@ class CashuWalletRepository implements WalletRepository {
 
     return _enqueue(() async {
       final state = await _loadState();
-      final recheck = _findBlockingNutzapOp(state, target.targetLockKey);
-      if (recheck != null) {
-        return _settleBlockingNutzap(recheck);
-      }
-
-      final inFlight = _findPendingMelt(state, target.targetLockKey);
-      if (inFlight != null) return _reconcileMelt(state, inFlight);
+      final previous = await _resumeZap(state, target.targetLockKey);
+      if (previous != null) return previous;
 
       // 1. Try same-mint NIP-61 Nutzap when D8 nutzaps are enabled.
       if (_config.nutzapsEnabled && state.walletPrivkeyHex != null) {
@@ -1373,13 +1420,14 @@ class CashuWalletRepository implements WalletRepository {
           targetRelays: op.recipientRelays.isEmpty ? null : op.recipientRelays,
         );
         if (outcome.acceptedByAny) {
-          state = _removePendingOp(state, op.id);
+          state = _rememberPaidZap(_removePendingOp(state, op.id), op);
           await _saveState(state);
           return ZapPaymentResult(
             outcome: PaymentOutcome.paid,
             amountSats: op.amountSats,
             rail: ZapRail.nutzap,
             eventId: event.id,
+            confirmationId: op.id,
           );
         }
       }
@@ -1404,6 +1452,14 @@ class CashuWalletRepository implements WalletRepository {
         .firstOrNull;
     if (updatedOp != null && updatedOp.lockedProofs.isNotEmpty) {
       return _signAndPublishNutzapOp(state, updatedOp);
+    }
+    if (state.unacknowledgedZaps[op.targetLockKey] case final paid?) {
+      return ZapPaymentResult(
+        outcome: PaymentOutcome.paid,
+        amountSats: paid.amountSats,
+        rail: ZapRail.nutzap,
+        confirmationId: paid.id,
+      );
     }
     return ZapPaymentResult(
       outcome: PaymentOutcome.pending,
@@ -1652,7 +1708,7 @@ class CashuWalletRepository implements WalletRepository {
       );
     }
 
-    current = _removePendingOp(current, op.id);
+    current = _rememberPaidZap(_removePendingOp(current, op.id), op);
     await _saveState(current);
     await _publishHistoryEntry(
       direction: WalletHistoryDirection.outgoing,
@@ -1667,6 +1723,7 @@ class CashuWalletRepository implements WalletRepository {
       rail: ZapRail.nutzap,
       feeSats: feeSats,
       eventId: signed.id,
+      confirmationId: op.id,
     );
   }
 
@@ -2004,8 +2061,9 @@ class CashuWalletRepository implements WalletRepository {
                   const <CashuProof>[])
               .where((p) => op.inputSecrets.contains(p.secret))
               .fold<int>(0, (sum, p) => sum + p.amount);
+      final withConfirmation = _rememberPaidZap(state, op);
       await _commitProofMutation(
-        state: state,
+        state: withConfirmation,
         mintUrl: op.mintUrl,
         unit: op.unit,
         addedProofs: change,
@@ -2025,6 +2083,8 @@ class CashuWalletRepository implements WalletRepository {
         rail: ZapRail.lightningMelt,
         eventId: eventId,
         paymentPreimage: status.paymentPreimage,
+        confirmationId:
+            withConfirmation.unacknowledgedZaps[op.targetLockKey]?.id,
         feeSats: (inputAmount - op.amountSats - returnedAmount).clamp(
           0,
           inputAmount,
@@ -2270,7 +2330,7 @@ class CashuWalletRepository implements WalletRepository {
 
       final updatedState = await _commitProofMutation(
         state: allSpent
-            ? _removePendingOp(state, op.id)
+            ? _rememberPaidZap(_removePendingOp(state, op.id), op)
             : _replacePendingOp(state, op.copyWith(lockedProofs: locked)),
         mintUrl: op.mintUrl,
         unit: op.unit,

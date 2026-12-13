@@ -10,6 +10,9 @@ import 'package:wallet_repository/wallet_repository.dart';
 
 /// Phase of the Zap bottom sheet flow.
 enum ZapSheetPhase {
+  /// Looking up an earlier payment before offering a new one.
+  checking,
+
   /// Selecting amount and optional note.
   idle,
 
@@ -164,11 +167,42 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
     emit(state.copyWith(comment: comment));
   }
 
+  /// Resumes a prior payment when a sheet is opened for the same target.
+  Future<void> resumeZap() async {
+    if (!_repository.isEnabled) return;
+    emit(state.copyWith(phase: ZapSheetPhase.checking));
+    try {
+      final previous = await _repository.resumeZap(state.target);
+      emitIfOpen(
+        state.copyWith(
+          phase: previous == null ? ZapSheetPhase.idle : ZapSheetPhase.result,
+          snapshot: _repository.currentSnapshot,
+          lastResult: previous,
+        ),
+      );
+    } on Object {
+      emitIfOpen(state.copyWith(phase: ZapSheetPhase.idle, hasError: true));
+    }
+  }
+
+  /// Allows a subsequent gift once the user has seen the paid result.
+  Future<bool> acknowledgePayment() async {
+    final confirmationId = state.lastResult?.confirmationId;
+    if (confirmationId == null) return true;
+    try {
+      await _repository.acknowledgeZap(state.target, confirmationId);
+      return true;
+    } on Object {
+      emitIfOpen(state.copyWith(hasError: true));
+      return false;
+    }
+  }
+
   /// Submits the zap payment.
   Future<void> sendZap() async {
     if (!_repository.isEnabled) return;
     if (state.selectedAmountSats <= 0) return;
-    if (state.phase == ZapSheetPhase.sending) return;
+    if (state.phase != ZapSheetPhase.idle) return;
 
     emitIfOpen(
       state.copyWith(

@@ -377,6 +377,7 @@ class ZapPaymentResult extends Equatable {
     this.paymentPreimage,
     this.errorMessage,
     this.failure,
+    this.confirmationId,
   });
 
   /// Payment outcome (`paid`, `failed`, `unknown`, `pending`).
@@ -403,6 +404,9 @@ class ZapPaymentResult extends Equatable {
   /// Typed reason for a failed payment, when available.
   final WalletPaymentFailure? failure;
 
+  /// Identifies a paid Zap until its result is acknowledged.
+  final String? confirmationId;
+
   @override
   List<Object?> get props => [
     outcome,
@@ -413,6 +417,7 @@ class ZapPaymentResult extends Equatable {
     paymentPreimage,
     errorMessage,
     failure,
+    confirmationId,
   ];
 }
 

@@ -1193,7 +1193,7 @@ void main() {
         }),
       );
 
-      final repo = CashuWalletRepository(
+      CashuWalletRepository openWallet() => CashuWalletRepository(
         accountPubkey: accountPub,
         signer: signer,
         nostrClient: nostr,
@@ -1208,6 +1208,8 @@ void main() {
         clock: () => now,
       );
 
+      final repo = openWallet();
+      addTearDown(repo.dispose);
       await repo.ensureInitialized();
 
       // 1. Deposit with simulated network drop AFTER mint signs.
@@ -1283,16 +1285,18 @@ void main() {
       expect(parsed9321.totalAmount, equals(8));
       expect(parsed9321.proofs.every((p) => p.dleq != null), isTrue);
 
+      const lightningTarget = ZapTarget(
+        recipientPubkey: bobPub,
+        recipientLud16: 'bob@example.com',
+      );
+
       // 4. Send NIP-57 Lightning Zap melt fallback (network drop -> unknown,
       //    never classified as failed unless proven UNPAID + UNSPENT!).
       mint
         ..failMeltTransport = true
         ..meltVerifyUnpaid = false;
       final unknownZap = await repo.sendZap(
-        target: const ZapTarget(
-          recipientPubkey: bobPub,
-          recipientLud16: 'bob@example.com',
-        ),
+        target: lightningTarget,
         amountSats: 21,
       );
       expect(unknownZap.outcome, equals(PaymentOutcome.unknown));
@@ -1304,10 +1308,7 @@ void main() {
       await repo.refresh();
       now = now.add(const Duration(minutes: 4));
       final failedZap = await repo.sendZap(
-        target: const ZapTarget(
-          recipientPubkey: bobPub,
-          recipientLud16: 'bob@example.com',
-        ),
+        target: lightningTarget,
         amountSats: 21,
       );
       expect(failedZap.outcome, equals(PaymentOutcome.failed));
@@ -1317,14 +1318,21 @@ void main() {
         ..failMeltTransport = false
         ..meltOutcome = MeltQuoteState.paid;
       final paidMelt = await repo.sendZap(
-        target: const ZapTarget(
-          recipientPubkey: bobPub,
-          recipientLud16: 'bob@example.com',
-        ),
+        target: lightningTarget,
         amountSats: 21,
       );
       expect(paidMelt.outcome, equals(PaymentOutcome.paid));
       expect(paidMelt.paymentPreimage, equals('aa' * 32));
+
+      final meltCalls = mint.meltCalls;
+      final previousPayment = await repo.sendZap(
+        target: lightningTarget,
+        amountSats: 21,
+      );
+      expect(previousPayment.outcome, PaymentOutcome.paid);
+      expect(previousPayment.confirmationId, isNotNull);
+      expect(previousPayment.confirmationId, paidMelt.confirmationId);
+      expect(mint.meltCalls, meltCalls);
 
       // 5. History fetch decrypts published 7376 records.
       final history = await repo.fetchHistory();
@@ -1343,11 +1351,36 @@ void main() {
       expect(repo.currentSnapshot.totalSats, balanceBeforeRefresh + 10);
       expect((await store.read(accountPub))!.activeDepositQuotes, isEmpty);
 
-      // 6. clearLocalState wipes all local balances and keys.
-      await repo.clearLocalState();
-      expect(repo.currentSnapshot.isInitialized, isFalse);
-      expect(repo.currentSnapshot.totalSats, equals(0));
+      // Restart from serialized state, so the confirmation cannot come from
+      // the original repository or a result retained by the in-memory store.
       await repo.dispose();
+      final savedJson = (await store.read(accountPub))!.toJsonString();
+      await store.write(WalletLocalState.fromJsonString(savedJson));
+      final reopened = openWallet();
+      addTearDown(reopened.dispose);
+
+      final resumed = await reopened.resumeZap(lightningTarget);
+      expect(resumed?.confirmationId, paidMelt.confirmationId);
+      expect(resumed?.amountSats, 21);
+      expect(mint.meltCalls, meltCalls);
+
+      await reopened.acknowledgeZap(lightningTarget, 'stale-confirmation');
+      expect(await reopened.resumeZap(lightningTarget), resumed);
+      await reopened.acknowledgeZap(lightningTarget, resumed!.confirmationId!);
+      expect(await reopened.resumeZap(lightningTarget), isNull);
+
+      // A later, explicitly started gift can pay again.
+      final next = await reopened.sendZap(
+        target: lightningTarget,
+        amountSats: 21,
+      );
+      expect(next.outcome, PaymentOutcome.paid);
+      expect(mint.meltCalls, meltCalls + 1);
+
+      // clearLocalState wipes all local balances and keys.
+      await reopened.clearLocalState();
+      expect(reopened.currentSnapshot.isInitialized, isFalse);
+      expect(reopened.currentSnapshot.totalSats, equals(0));
     });
 
     test('D14 Lightning-address sync registers, collects paid NUT-20 quote, '
