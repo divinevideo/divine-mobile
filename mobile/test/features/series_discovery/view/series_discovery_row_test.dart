@@ -9,9 +9,11 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/features/series_discovery/view/series_discovery_row.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/repository_providers.dart';
@@ -25,6 +27,8 @@ import '../../../helpers/test_provider_overrides.dart';
 import '../../../helpers/test_pubkeys.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
 final String _author = testPubkeyFromSeed(3);
 final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
@@ -131,9 +135,8 @@ void main() {
           );
 
       Future<List<VideoEvent>> readMetadata(List<String> videoIds) =>
-          videos.getVideosByIds(
+          videos.getVideosForList(
             videoIds,
-            hydrateBulkStats: false,
             includeFeedShape: false,
           );
 
@@ -146,6 +149,7 @@ void main() {
         DiscoveredSeries series, {
         Future<void>? policyLoaded,
         ValueListenable<bool>? shown,
+        VideosRepository? repository,
       }) {
         final row = SeriesDiscoveryRow(
           series: series,
@@ -160,7 +164,7 @@ void main() {
             userProfileReactiveProvider.overrideWith(
               (ref, pubkey) => Stream.value(null),
             ),
-            videosRepositoryProvider.overrideWithValue(videos),
+            videosRepositoryProvider.overrideWithValue(repository ?? videos),
             curatedListThumbnailFilterProvider.overrideWith(
               (ref) =>
                   (video) => false,
@@ -187,6 +191,72 @@ void main() {
         title: 'Market one',
         thumbnailUrl: indexUrl,
       );
+
+      testWidgets('withholds a cover when only the index has its moderation '
+          'label', (tester) async {
+        final id = 'a' * 64;
+        final url = coverUrlOf(id);
+        final api = _MockFunnelcakeApiClient();
+        final client = MockNostrClient();
+        when(() => api.isAvailable).thenReturn(true);
+        when(() => api.getVideosByIds([id])).thenAnswer(
+          (_) async => [
+            VideoStats(
+              id: id,
+              pubkey: _author,
+              createdAt: DateTime.utc(2026),
+              kind: 34236,
+              dTag: 'market',
+              title: 'Market one',
+              thumbnail: url,
+              videoUrl: 'https://example.com/video.mp4',
+              reactions: 0,
+              comments: 0,
+              reposts: 0,
+              engagementScore: 0,
+              moderationLabels: const ['nudity'],
+            ),
+          ],
+        );
+        when(() => client.queryEvents(any())).thenAnswer(
+          (_) async => [
+            Event.fromJson(
+              TestHelpers.createMockNostrEvent(
+                id: id,
+                kind: 34236,
+                pubkey: _author,
+                tags: [
+                  ['d', 'market'],
+                  ['url', 'https://example.com/video.mp4'],
+                  ['thumb', url],
+                ],
+              ),
+            ),
+          ],
+        );
+        final repository = VideosRepository(
+          nostrClient: client,
+          funnelcakeApiClient: api,
+          contentFilter: (video) => video.moderationLabels.contains('nudity'),
+        );
+        await tester.pumpWidget(
+          buildCoveredRow(
+            seriesWith([
+              DiscoveredSeriesEpisode(
+                number: 1,
+                videoId: id,
+                thumbnailUrl: url,
+              ),
+            ]),
+            repository: repository,
+          ),
+        );
+        await tester.pump();
+
+        expect(inCover(id, coverImage()), findsNothing);
+        verify(() => api.getVideosByIds([id])).called(1);
+        verifyNever(() => client.queryEvents(any()));
+      });
 
       testWidgets('show no cover for an episode posted by someone other '
           'than the series creator', (tester) async {

@@ -79,9 +79,10 @@ _episodeCoversProvider = FutureProvider.autoDispose.family((ref, row) async {
   await ref.watch(curatedListThumbnailPolicyInitializedProvider.future);
   if (!ref.mounted) return none;
 
-  final episodes = await videos.getVideosByIds(
+  // The list lookup keeps Funnelcake moderation labels and does not fall
+  // back to relay metadata for videos the API already resolved and hid.
+  final episodes = await videos.getVideosForList(
     ids,
-    hydrateBulkStats: false,
     includeFeedShape: false,
   );
   bool isShown(VideoEvent episode) =>

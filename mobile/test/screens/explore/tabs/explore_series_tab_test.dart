@@ -147,9 +147,8 @@ void main() {
           final metadata = Completer<List<VideoEvent>>();
           final refreshedMetadata = Completer<List<VideoEvent>>();
           when(
-            () => videos.getVideosByIds(
+            () => videos.getVideosForList(
               ['e1', 'e2', 'e3'],
-              hydrateBulkStats: false,
               includeFeedShape: false,
             ),
           ).thenAnswer(
