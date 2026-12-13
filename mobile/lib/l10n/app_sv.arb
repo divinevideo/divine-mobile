@@ -2823,6 +2823,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "Åttondels hastighet",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} i {fps} fps, utan ljud",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "Inte tillgängligt medan ljud är tillagt",
+  "videoRecorderCameraSettingsModeAuto": "Auto",
+  "videoRecorderCameraSettingsModeManual": "Manuellt",
   "videoRecorderCameraSettingsManualExposureLabel": "Manuell exponering",
   "videoRecorderCameraSettingsManualExposureHint": "Ställ in ISO och slutartid själv. Ljusstyrka, svagljusförstärkning och automatisk blixt stängs av.",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

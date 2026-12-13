@@ -27,8 +27,14 @@ class DivineSlider extends StatelessWidget {
     this.semanticLabel,
     this.semanticValue,
     this.allowedInteraction,
+    this.origin,
+    this.showDivisionMarks = true,
     super.key,
   }) : assert(min <= max, 'min must be <= max'),
+       assert(
+         origin == null || (origin >= min && origin <= max),
+         'origin must be between min and max',
+       ),
        assert(divisions == null || divisions > 0, 'divisions must be > 0'),
        assert(trackHeight >= 0, 'trackHeight must be >= 0'),
        assert(thumbWidth > 0, 'thumbWidth must be > 0'),
@@ -103,16 +109,38 @@ class DivineSlider extends StatelessWidget {
   /// only with a slide.
   final SliderInteraction? allowedInteraction;
 
+  /// The value the filled part of the track starts from. Defaults to [min].
+  ///
+  /// Pass the neutral value of a slider that runs both ways, such as 0 on a
+  /// −1…1 range: the track then fills from there to the thumb, stays empty
+  /// while the value is neutral, and marks where the neutral value lies.
+  final double? origin;
+
+  /// Whether a dot marks each of the [divisions] on the track. Turn it off
+  /// for a slider whose steps are too many to read as separate stops.
+  final bool showDivisionMarks;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
+    final origin = this.origin;
+    final originFraction = origin == null || max == min
+        ? 0.0
+        : (origin - min) / (max - min);
     return SliderTheme(
       data: SliderThemeData(
         padding: EdgeInsets.zero,
         activeTrackColor: activeColor,
         inactiveTrackColor: inactiveColor ?? colors.disabled,
         trackHeight: trackHeight,
-        trackShape: DivineSliderTrackShape(trackHeight: trackHeight),
+        trackShape: DivineSliderTrackShape(
+          trackHeight: trackHeight,
+          originFraction: originFraction,
+          originMarkColor: colors.mutedText,
+        ),
+        tickMarkShape: showDivisionMarks
+            ? null
+            : SliderTickMarkShape.noTickMark,
         thumbColor: thumbColor ?? colors.onSurface,
         thumbShape: DivineSliderThumbShape(
           width: thumbWidth,
@@ -145,10 +173,25 @@ class DivineSlider extends StatelessWidget {
 @visibleForTesting
 class DivineSliderTrackShape extends SliderTrackShape {
   /// Creates a uniform track shape with the given [trackHeight].
-  const DivineSliderTrackShape({this.trackHeight = 8});
+  const DivineSliderTrackShape({
+    this.trackHeight = 8,
+    this.originFraction = 0,
+    this.originMarkColor,
+  });
 
   /// Height of the track.
   final double trackHeight;
+
+  /// Where along the track the filled part starts, from 0 at the start edge
+  /// to 1 at the end edge.
+  final double originFraction;
+
+  /// Color of the mark drawn at an origin between the two edges, or null to
+  /// draw none.
+  final Color? originMarkColor;
+
+  /// How far the origin mark reaches above and below the track.
+  static const originMarkReach = 4.0;
 
   @override
   Rect getPreferredRect({
@@ -208,16 +251,42 @@ class DivineSliderTrackShape extends SliderTrackShape {
         ..color = sliderTheme.inactiveTrackColor ?? VineTheme.onSurfaceDisabled,
     );
 
-    // Active track — painted on top, covering from the start edge to thumb
+    final width = trackRight - trackLeft;
+    final originX = isLtr
+        ? trackLeft + width * originFraction
+        : trackRight - width * originFraction;
+    final isOriginInside = originFraction > 0 && originFraction < 1;
+
+    final markColor = originMarkColor;
+    if (isOriginInside && markColor != null) {
+      canvas.drawRRect(
+        RRect.fromLTRBR(
+          originX - 1,
+          trackTop - originMarkReach,
+          originX + 1,
+          trackBottom + originMarkReach,
+          const Radius.circular(1),
+        ),
+        Paint()..color = markColor,
+      );
+    }
+
+    // Active track — painted on top, covering from the origin to the thumb.
+    // The end that lies on an edge of the track keeps its rounding.
+    final left = originX < thumbCenter.dx ? originX : thumbCenter.dx;
+    final right = originX < thumbCenter.dx ? thumbCenter.dx : originX;
+    final isLeftOrigin = left == originX;
+    final roundsLeft = isLeftOrigin && !isOriginInside;
+    final roundsRight = !isLeftOrigin && !isOriginInside;
     final activeRect = RRect.fromLTRBAndCorners(
-      isLtr ? trackLeft : thumbCenter.dx,
+      left,
       trackTop,
-      isLtr ? thumbCenter.dx : trackRight,
+      right,
       trackBottom,
-      topLeft: isLtr ? trackRadius : Radius.zero,
-      bottomLeft: isLtr ? trackRadius : Radius.zero,
-      topRight: isLtr ? Radius.zero : trackRadius,
-      bottomRight: isLtr ? Radius.zero : trackRadius,
+      topLeft: roundsLeft ? trackRadius : Radius.zero,
+      bottomLeft: roundsLeft ? trackRadius : Radius.zero,
+      topRight: roundsRight ? trackRadius : Radius.zero,
+      bottomRight: roundsRight ? trackRadius : Radius.zero,
     );
     canvas.drawRRect(
       activeRect,

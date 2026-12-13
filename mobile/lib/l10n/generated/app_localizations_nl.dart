@@ -9875,6 +9875,12 @@ class AppLocalizationsNl extends AppLocalizations {
       'Niet beschikbaar zolang er audio is toegevoegd';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Handmatig';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Handmatige belichting';
 

@@ -3458,6 +3458,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "ስምንተኛ ፍጥነት",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} በ{fps} fps፣ ያለ ድምፅ",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "ኦዲዮ ሲታከል አይገኝም",
+  "videoRecorderCameraSettingsModeAuto": "ራስ-ሰር",
+  "videoRecorderCameraSettingsModeManual": "በእጅ",
   "videoRecorderCameraSettingsManualExposureLabel": "በእጅ የሚስተካከል ተጋላጭነት",
   "videoRecorderCameraSettingsManualExposureHint": "ISO እና የሻተር ፍጥነትን በራስዎ ያስተካክሉ። ብሩህነት፣ የዝቅተኛ ብርሃን ማጎልበቻ እና ራስ-ሰር ፍላሽ ይጠፋሉ።",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

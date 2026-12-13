@@ -9744,6 +9744,12 @@ class AppLocalizationsTr extends AppLocalizations {
       'Ses eklenmişken kullanılamaz';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Otomatik';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manuel';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => 'Manuel pozlama';
 
   @override

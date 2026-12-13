@@ -9779,6 +9779,12 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không dùng được khi đã thêm âm thanh';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Tự động';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Thủ công';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Phơi sáng thủ công';
 

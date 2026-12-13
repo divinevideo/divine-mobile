@@ -10087,6 +10087,12 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఆడియో జోడించి ఉన్నప్పుడు అందుబాటులో లేదు';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'ఆటో';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'మాన్యువల్';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'మాన్యువల్ ఎక్స్‌పోజర్';
 

@@ -9925,6 +9925,12 @@ class AppLocalizationsPt extends AppLocalizations {
       'Indisponível enquanto houver áudio adicionado';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manual';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Exposição manual';
 

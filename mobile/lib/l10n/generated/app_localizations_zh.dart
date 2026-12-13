@@ -9254,6 +9254,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderCameraSettingsSlowMotionSoundHint => '添加音频时不可用';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => '自动';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => '手动';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => '手动曝光';
 
   @override

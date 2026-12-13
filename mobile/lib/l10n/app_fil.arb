@@ -2137,6 +2137,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "Ikawalong bahagi ng bilis",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} sa {fps} fps, walang tunog",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "Hindi available habang may idinagdag na audio",
+  "videoRecorderCameraSettingsModeAuto": "Auto",
+  "videoRecorderCameraSettingsModeManual": "Manual",
   "videoRecorderCameraSettingsManualExposureLabel": "Manual exposure",
   "videoRecorderCameraSettingsManualExposureHint": "Ikaw ang mag-set ng ISO at shutter speed. Mag-o-off ang liwanag, low-light boost at auto flash.",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

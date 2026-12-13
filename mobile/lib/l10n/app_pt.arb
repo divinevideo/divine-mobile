@@ -2823,6 +2823,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "Um oitavo da velocidade",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} a {fps} fps, sem som",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "Indisponível enquanto houver áudio adicionado",
+  "videoRecorderCameraSettingsModeAuto": "Auto",
+  "videoRecorderCameraSettingsModeManual": "Manual",
   "videoRecorderCameraSettingsManualExposureLabel": "Exposição manual",
   "videoRecorderCameraSettingsManualExposureHint": "Ajuste o ISO e a velocidade do obturador manualmente. Brilho, reforço com pouca luz e flash automático são desligados.",
   "videoRecorderCameraSettingsIsoLabel": "ISO",

@@ -16398,6 +16398,18 @@ abstract class AppLocalizations {
   /// **'Not available while audio is added'**
   String get videoRecorderCameraSettingsSlowMotionSoundHint;
 
+  /// Segment of the Auto/Manual switch beside the exposure, focus and white balance headings on the camera settings page: the camera controls the section on its own. Keep it short; it sits beside the heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get videoRecorderCameraSettingsModeAuto;
+
+  /// Segment of the Auto/Manual switch beside the exposure, focus and white balance headings on the camera settings page: the section's sliders are set by hand. Keep it short; it sits beside the heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get videoRecorderCameraSettingsModeManual;
+
   /// Switch on the camera settings page that sets ISO and shutter speed by hand instead of letting the camera meter them.
   ///
   /// In en, this message translates to:

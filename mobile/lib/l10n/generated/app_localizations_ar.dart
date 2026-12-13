@@ -9846,6 +9846,12 @@ class AppLocalizationsAr extends AppLocalizations {
       'غير متاح أثناء إضافة صوت';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'تلقائي';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'يدوي';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => 'التعريض اليدوي';
 
   @override

@@ -9828,6 +9828,12 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tidak tersedia semasa audio ditambah';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manual';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Pendedahan manual';
 

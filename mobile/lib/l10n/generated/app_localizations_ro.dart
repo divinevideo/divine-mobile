@@ -10043,6 +10043,12 @@ class AppLocalizationsRo extends AppLocalizations {
       'Indisponibil cât timp e adăugat un audio';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manual';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Expunere manuală';
 

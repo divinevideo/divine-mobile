@@ -3871,6 +3871,8 @@
   "videoRecorderCameraSettingsSlowMotionEighth": "ثُمن السرعة",
   "videoRecorderCameraSettingsSlowMotionRateHint": "{speed} بمعدل {fps} إطارًا في الثانية، بدون صوت",
   "videoRecorderCameraSettingsSlowMotionSoundHint": "غير متاح أثناء إضافة صوت",
+  "videoRecorderCameraSettingsModeAuto": "تلقائي",
+  "videoRecorderCameraSettingsModeManual": "يدوي",
   "videoRecorderCameraSettingsManualExposureLabel": "التعريض اليدوي",
   "videoRecorderCameraSettingsManualExposureHint": "ضبط ISO وسرعة الغالق يدويًا. يتوقف السطوع وتعزيز الإضاءة المنخفضة والفلاش التلقائي.",
   "videoRecorderCameraSettingsIsoLabel": "ISO",
