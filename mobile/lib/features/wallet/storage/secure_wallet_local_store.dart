@@ -30,12 +30,18 @@ class SecureWalletLocalStore implements WalletLocalStore {
 
   static const _keyPrefix = 'divine_cashu_wal_key_v1_';
 
+  /// Directory under the app support directory that holds the wallet files.
+  ///
+  /// Android backups must leave it out: its key stays in the Keystore, so a
+  /// restored copy could never be read.
+  static const directoryName = 'wallet';
+
   String _storageKey(String accountPubkey) =>
       '$_keyPrefix${accountPubkey.toLowerCase()}';
 
   Future<File> _blobFile(String accountPubkey) async {
     final base = await _directoryProvider();
-    final dir = Directory('${base.path}/wallet');
+    final dir = Directory('${base.path}/$directoryName');
     if (!dir.existsSync()) {
       await dir.create(recursive: true);
     }

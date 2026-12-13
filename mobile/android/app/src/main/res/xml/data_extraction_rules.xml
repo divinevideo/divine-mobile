@@ -17,6 +17,10 @@
       points) holds the encrypted local database, its WAL, SHM and journal
       files, and the copies a recovery sets aside. All of them need the
       database cipher key above.
+    * wallet (also under getFilesDir) holds the Cashu wallet's encrypted
+      recovery file, whose key flutter_secure_storage keeps. The wallet key
+      and proofs are also kept on the user's relays (NIP-60), which is how a
+      fresh install gets the balance back.
 
     Restoring the database without its key made the first launch on the new
     phone find an encrypted database it could not open, back it up and
@@ -29,10 +33,12 @@
         <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
         <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
         <exclude domain="file" path="openvine/database" />
+        <exclude domain="file" path="wallet" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
         <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
         <exclude domain="file" path="openvine/database" />
+        <exclude domain="file" path="wallet" />
     </device-transfer>
 </data-extraction-rules>
