@@ -9380,6 +9380,70 @@ void main() {
           expect(page.items, hasLength(1));
         },
       );
+
+      test(
+        'refreshApplied joins an in-flight foreground refreshFeed instead of '
+        'superseding it',
+        () async {
+          final foreground = repository.refreshFeed(null);
+          await pumpEventQueue();
+          expect(responses, hasLength(1));
+
+          final background = repository.refreshApplied();
+          await pumpEventQueue();
+          expect(
+            responses,
+            hasLength(1),
+            reason:
+                'Background push/resume must join an active foreground inbox '
+                'refresh instead of superseding it.',
+          );
+
+          responses.single.complete(responseWith('n_shared'));
+          final (page, applied) = await (foreground, background).wait;
+          expect(page.items, hasLength(1));
+          expect(applied, isTrue);
+        },
+      );
+
+      test(
+        'starts a fresh foreground request once a background refresh enters '
+        'retry backoff',
+        () {
+          fakeAsync((async) {
+            final background = repository.refreshApplied();
+            async.flushMicrotasks();
+            expect(responses, hasLength(1));
+
+            // Attempt 0 fails transiently and enters retry backoff.
+            Object? backgroundError;
+            unawaited(
+              background.then<void>(
+                (_) {},
+                onError: (Object error) => backgroundError = error,
+              ),
+            );
+            responses[0].completeError(const FunnelcakeTimeoutException());
+            async.flushMicrotasks();
+
+            // Opening the inbox must not inherit the dead-connection backoff;
+            // it starts a fresh request and supersedes the retrying background
+            // fetch so no retry fires after backoff elapses.
+            final foreground = repository.refreshFeed(null);
+            async.flushMicrotasks();
+            expect(responses, hasLength(2));
+
+            NotificationPage? landedPage;
+            unawaited(foreground.then((page) => landedPage = page));
+            responses[1].complete(responseWith('n_fresh'));
+            async.elapse(const Duration(seconds: 5));
+
+            expect(responses, hasLength(2));
+            expect(landedPage?.items, hasLength(1));
+            expect(backgroundError, isA<FunnelcakeTimeoutException>());
+          });
+        },
+      );
     });
 
     group('video metadata lookup skip', () {
@@ -9537,7 +9601,7 @@ void main() {
         });
       });
 
-      test('looks resolved metadata up again after five minutes', () async {
+      test('looks resolved metadata up again after two minutes', () async {
         var lookups = 0;
         when(() => funnelcakeApiClient.getVideoStats(videoId)).thenAnswer((
           _,
@@ -9551,7 +9615,7 @@ void main() {
           await repository.refresh();
           expect(lookups, equals(1));
 
-          now = now.add(const Duration(minutes: 4, seconds: 59));
+          now = now.add(const Duration(minutes: 1, seconds: 59));
           await repository.refresh();
           expect(lookups, equals(1));
 

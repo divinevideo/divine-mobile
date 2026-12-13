@@ -161,8 +161,9 @@ abstract class _VideoMetadataCacheConfig {
   /// Entries kept before the oldest write is evicted.
   static const maxEntries = 256;
 
-  /// How long resolved metadata is reused.
-  static const ttl = Duration(minutes: 5);
+  /// How long resolved metadata is reused. Kept short so edits and deletions
+  /// track the API edge without re-fetching during active browsing.
+  static const ttl = Duration(minutes: 2);
 
   /// How long a confirmed not-found is reused. Shorter than [ttl] so an id
   /// that 404s, such as a video not indexed yet, is asked about again soon.
@@ -197,11 +198,19 @@ class _NotificationFeed {
   String? lastCursorId;
   int fetchGeneration = 0;
 
-  /// Background first-page refresh in flight (e.g. app resume) that
-  /// [NotificationRepository.refreshFeed] joins instead of starting an
-  /// overlapping fetch. Only `_refreshResultFor` writes it, together with
-  /// [fetchGeneration], so it never holds a superseded refresh.
+  /// Background first-page refresh in flight (e.g. app resume) on its first
+  /// attempt that [NotificationRepository.refreshFeed] joins instead of
+  /// starting an overlapping fetch. Cleared on completion, superseding, or
+  /// once the first attempt fails and enters retry backoff so a foreground
+  /// open never inherits a multi-attempt dead-connection stall.
   Future<({NotificationPage page, bool applied})>? inFlightBackgroundRefresh;
+
+  /// Foreground first-page refresh in flight (started by
+  /// [NotificationRepository.refreshFeed]) that
+  /// [NotificationRepository.refreshApplied] joins instead of superseding,
+  /// avoiding duplicate backend load and preventing a background refresh from
+  /// causing an active inbox open to surface a superseded-fetch error.
+  Future<({NotificationPage page, bool applied})>? inFlightForegroundRefresh;
 
   /// [fetchGeneration] of the most recent first-page fetch that actually
   /// landed in [snapshot].
@@ -897,6 +906,7 @@ class NotificationRepository {
     String? cursor,
     String? cursorId,
     NotificationKind? filter,
+    void Function()? onFirstAttemptFailed,
   }) async {
     final feed = _feedFor(filter);
     final generation = feed.fetchGeneration;
@@ -918,6 +928,7 @@ class NotificationRepository {
               cursorId: effectiveCursorId,
               filter: filter,
               isSuperseded: () => _closed || generation != feed.fetchGeneration,
+              onRetry: onFirstAttemptFailed,
             )
           : await _fetchOnce(
               cursor: effectiveCursor,
@@ -1042,6 +1053,7 @@ class NotificationRepository {
     required String? cursorId,
     required NotificationKind? filter,
     required bool Function() isSuperseded,
+    void Function()? onRetry,
   }) async {
     Object? lastError;
     StackTrace? lastStack;
@@ -1062,6 +1074,7 @@ class NotificationRepository {
             attempt == _NotificationRetryConfig.maxAttempts - 1) {
           rethrow;
         }
+        onRetry?.call();
         lastError = e;
         lastStack = s;
         Log.error(
@@ -1716,10 +1729,13 @@ class NotificationRepository {
     StackTrace? firstStackTrace;
     for (final feed in feeds) {
       try {
-        final result = await _refreshResultFor(
-          feed.filter,
-          trackAsBackgroundRefresh: true,
-        );
+        final inFlightForeground = feed.inFlightForegroundRefresh;
+        final result = inFlightForeground != null
+            ? await inFlightForeground
+            : await _refreshResultFor(
+                feed.filter,
+                trackAsBackgroundRefresh: true,
+              );
         applied = applied || result.applied;
       } on Object catch (e, s) {
         // Deliberately broad: one feed's failure — typed
@@ -1738,6 +1754,7 @@ class NotificationRepository {
   Future<({NotificationPage page, bool applied})> _refreshResultFor(
     NotificationKind? filter, {
     bool trackAsBackgroundRefresh = false,
+    bool trackAsForegroundRefresh = false,
   }) {
     final feed = _feedFor(filter);
     feed
@@ -1747,14 +1764,33 @@ class NotificationRepository {
     if (!trackAsBackgroundRefresh) {
       feed.inFlightBackgroundRefresh = null;
     }
+    if (!trackAsForegroundRefresh) {
+      feed.inFlightForegroundRefresh = null;
+    }
     late final Future<({NotificationPage page, bool applied})> future;
-    future = _getNotificationsResult(filter: filter).whenComplete(() {
-      if (identical(feed.inFlightBackgroundRefresh, future)) {
-        feed.inFlightBackgroundRefresh = null;
-      }
-    });
+    future =
+        _getNotificationsResult(
+          filter: filter,
+          onFirstAttemptFailed: trackAsBackgroundRefresh
+              ? () {
+                  if (identical(feed.inFlightBackgroundRefresh, future)) {
+                    feed.inFlightBackgroundRefresh = null;
+                  }
+                }
+              : null,
+        ).whenComplete(() {
+          if (identical(feed.inFlightBackgroundRefresh, future)) {
+            feed.inFlightBackgroundRefresh = null;
+          }
+          if (identical(feed.inFlightForegroundRefresh, future)) {
+            feed.inFlightForegroundRefresh = null;
+          }
+        });
     if (trackAsBackgroundRefresh) {
       feed.inFlightBackgroundRefresh = future;
+    }
+    if (trackAsForegroundRefresh) {
+      feed.inFlightForegroundRefresh = future;
     }
     return future;
   }
@@ -1762,8 +1798,11 @@ class NotificationRepository {
   /// Refreshes one filtered notification feed from the beginning.
   ///
   /// When a background refresh (such as app-resume liveness) is already in
-  /// flight for [filter], joins that request instead of firing a duplicate
-  /// overlapping first-page fetch.
+  /// flight on its first attempt for [filter], joins that request instead of
+  /// firing a duplicate overlapping first-page fetch. Once the background
+  /// refresh has failed its first attempt and entered retry backoff, a
+  /// foreground refresh starts its own request instead of inheriting the
+  /// backoff stall.
   Future<NotificationPage> refreshFeed(NotificationKind? filter) {
     final inFlight = _feedFor(filter).inFlightBackgroundRefresh;
     if (inFlight != null) {
@@ -1774,7 +1813,10 @@ class NotificationRepository {
     } else if (filter == NotificationKind.mention) {
       _refreshLocalSource();
     }
-    return _refreshResultFor(filter).then((result) => result.page);
+    return _refreshResultFor(
+      filter,
+      trackAsForegroundRefresh: true,
+    ).then((result) => result.page);
   }
 
   /// Fetches the page after the last one applied to the snapshot.
