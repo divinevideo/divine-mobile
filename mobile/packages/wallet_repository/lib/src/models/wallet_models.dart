@@ -123,7 +123,8 @@ class WalletSnapshot extends Equatable {
   /// Whether NIP-61 `10019` publish and `9321` sending are enabled (D8).
   final bool nutzapsEnabled;
 
-  /// Total spendable `sat` balance across all configured mints.
+  /// Total `sat` balance across every mint holding proofs, including mints
+  /// not in [mints].
   int get totalSats => balances
       .where((b) => b.unit == 'sat')
       .fold<int>(0, (sum, b) => sum + b.amount);

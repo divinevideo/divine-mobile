@@ -168,6 +168,52 @@ void main() {
       expect(find.text('Withdraw'), findsOneWidget);
     });
 
+    testWidgets('WalletView lists every mint that holds part of the balance', (
+      tester,
+    ) async {
+      // A redeemed token can leave sats at a mint the user never added.
+      final repo = _TestWalletRepository(
+        snapshot: const WalletSnapshot(
+          isEnabled: true,
+          isInitialized: true,
+          balances: <WalletUnitBalance>[
+            WalletUnitBalance(
+              mintUrl: 'https://mint.example.com',
+              unit: 'sat',
+              amount: 100,
+              proofCount: 1,
+            ),
+            WalletUnitBalance(
+              mintUrl: 'https://other-mint.example.com',
+              unit: 'sat',
+              amount: 50,
+              proofCount: 1,
+            ),
+          ],
+          mints: <String>['https://mint.example.com'],
+        ),
+      );
+      addTearDown(repo.dispose);
+      final bloc = WalletBloc(walletRepository: repo)
+        ..add(const WalletStarted());
+      addTearDown(bloc.close);
+
+      await tester.pumpWidget(
+        _wrap(
+          BlocProvider<WalletBloc>.value(
+            value: bloc,
+            child: const WalletView(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('150 sats'), findsOneWidget);
+      expect(find.text('https://mint.example.com'), findsOneWidget);
+      expect(find.text('https://other-mint.example.com'), findsOneWidget);
+      expect(find.text('50 sats'), findsOneWidget);
+    });
+
     testWidgets(
       'ZapBottomSheetBody renders 5 presets and hides retry on unknown outcome',
       (tester) async {

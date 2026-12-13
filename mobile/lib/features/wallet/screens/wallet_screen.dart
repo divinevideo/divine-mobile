@@ -215,6 +215,14 @@ class _WalletReadyBody extends StatelessWidget {
     final colors = context.vineColors;
     final snapshot = state.snapshot;
     final bloc = context.read<WalletBloc>();
+    // The balance card counts every bucket, so also list mints that hold
+    // sats without being in the user's list, such as one a redeemed token
+    // named.
+    final mintsShown = <String>{
+      ...snapshot.mints,
+      for (final balance in snapshot.balances)
+        if (balance.unit == 'sat' && balance.amount > 0) balance.mintUrl,
+    };
 
     return RefreshIndicator(
       color: colors.accentBrand,
@@ -335,13 +343,13 @@ class _WalletReadyBody extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          if (snapshot.mints.isEmpty)
+          if (mintsShown.isEmpty)
             Text(
               l10n.walletNoMintsConfigured,
               style: VineTheme.bodyMediumFont(color: colors.onSurfaceVariant),
             )
           else
-            ...snapshot.mints.map((mintUrl) {
+            ...mintsShown.map((mintUrl) {
               final mintBalance = snapshot.balances
                   .where((b) => b.mintUrl == mintUrl && b.unit == 'sat')
                   .fold<int>(0, (sum, b) => sum + b.amount);
