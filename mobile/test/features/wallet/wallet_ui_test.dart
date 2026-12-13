@@ -22,6 +22,7 @@ import 'package:wallet_repository/wallet_repository.dart';
 class _TestWalletRepository implements WalletRepository {
   _TestWalletRepository({
     required WalletSnapshot snapshot,
+    this.savedZapResult,
     this.nextZapResult = const ZapPaymentResult(
       outcome: PaymentOutcome.paid,
       amountSats: 21,
@@ -30,6 +31,8 @@ class _TestWalletRepository implements WalletRepository {
 
   final WalletSnapshot _snapshot;
   final ZapPaymentResult nextZapResult;
+  ZapPaymentResult? savedZapResult;
+  final acknowledgedZaps = <(ZapTarget, String)>[];
   final _controller = StreamController<WalletSnapshot>.broadcast();
 
   @override
@@ -96,10 +99,15 @@ class _TestWalletRepository implements WalletRepository {
   }) async => nextZapResult;
 
   @override
-  Future<ZapPaymentResult?> resumeZap(ZapTarget target) async => null;
+  Future<ZapPaymentResult?> resumeZap(ZapTarget target) async => savedZapResult;
 
   @override
-  Future<void> acknowledgeZap(ZapTarget target, String confirmationId) async {}
+  Future<void> acknowledgeZap(ZapTarget target, String confirmationId) async {
+    acknowledgedZaps.add((target, confirmationId));
+    if (savedZapResult?.confirmationId == confirmationId) {
+      savedZapResult = null;
+    }
+  }
 
   @override
   Future<ZapPaymentResult> sendZap({
@@ -436,6 +444,53 @@ void main() {
       await tester.tap(find.text('50 sats'));
       await tester.pump();
       expect(find.text('Zap 50 sats'), findsOneWidget);
+    });
+
+    testWidgets('Done acknowledges a resumed Zap and dismisses its sheet', (
+      tester,
+    ) async {
+      const target = ZapTarget(
+        recipientPubkey:
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      );
+      final repo = _TestWalletRepository(
+        snapshot: const WalletSnapshot(isEnabled: true, isInitialized: true),
+        savedZapResult: const ZapPaymentResult(
+          outcome: PaymentOutcome.paid,
+          amountSats: 21,
+          confirmationId: 'settled-zap',
+        ),
+      );
+      addTearDown(repo.dispose);
+
+      await tester.pumpWidget(
+        _wrap(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showZapBottomSheet(
+                context: context,
+                walletRepository: repo,
+                target: target,
+              ),
+              child: const Text('Open Zap sheet'),
+            ),
+          ),
+        ),
+      );
+      final openSheet = find.text('Open Zap sheet');
+      await tester.tap(openSheet);
+      await tester.pumpAndSettle();
+      expect(find.text('Zapped 21 sats'), findsOneWidget);
+
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
+      expect(repo.acknowledgedZaps, [(target, 'settled-zap')]);
+      expect(find.text('Done'), findsNothing);
+      await tester.tap(openSheet);
+      await tester.pumpAndSettle();
+      expect(find.text('Zapped 21 sats'), findsNothing);
+      expect(find.text('Custom amount (sats)'), findsOneWidget);
     });
 
     testWidgets(
