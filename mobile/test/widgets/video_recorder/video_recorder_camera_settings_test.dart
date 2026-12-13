@@ -922,22 +922,31 @@ void main() {
       });
 
       testWidgets('marks the chosen speed', (tester) async {
-        await tester.pumpWidget(
-          buildWidget(
-            slowMotionFrameRates: const [60, 120],
-            chosenSlowMotionFrameRate: 120,
-          ),
-        );
-        await tester.pumpAndSettle();
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildWidget(
+              slowMotionFrameRates: const [60, 120],
+              chosenSlowMotionFrameRate: 120,
+            ),
+          );
+          await tester.pumpAndSettle();
 
-        expect(chosenRate(tester), 120);
-        expect(
-          find.text(
-            '${l10n.videoRecorderCameraSettingsSlowMotionQuarter} · '
-            '${l10n.videoRecorderCameraSettingsSlowMotionRateHint('0.25×', '120')}',
-          ),
-          findsOneWidget,
-        );
+          final expectedDescription =
+              '${l10n.videoRecorderCameraSettingsSlowMotionQuarter} · '
+              '${l10n.videoRecorderCameraSettingsSlowMotionRateHint('0.25×', '120')}';
+          expect(chosenRate(tester), 120);
+          expect(find.text(expectedDescription), findsOneWidget);
+          expect(
+            tester.getSemantics(find.text(expectedDescription)).label,
+            contains(expectedDescription),
+            reason:
+                'slow-motion fps and no-sound hint stay reachable to '
+                'screen readers',
+          );
+        } finally {
+          semantics.dispose();
+        }
       });
 
       testWidgets(
@@ -1202,6 +1211,29 @@ void main() {
           ),
         ).called(1);
       });
+
+      testWidgets(
+        'wraps section headers and mode switches cleanly at narrow widths '
+        'and large text scales',
+        (tester) async {
+          tester.view.physicalSize = const Size(320, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+
+          await tester.pumpWidget(
+            MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 800),
+                textScaler: TextScaler.linear(2.5),
+              ),
+              child: buildWidget(capabilities: _manualCapabilities),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+        },
+      );
     });
   });
 }

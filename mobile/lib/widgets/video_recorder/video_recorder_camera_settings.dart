@@ -46,7 +46,7 @@ const double _cardRadius = 20;
 /// like the slow speeds beside it.
 const String _normalSpeedLabel = '1×';
 
-/// White balance presets from warm to cold light, the order the slider runs.
+/// White balance presets from warm to cold light, the order the chips run.
 const List<DivineWhiteBalanceMode> _whiteBalanceOrder = [
   DivineWhiteBalanceMode.auto,
   DivineWhiteBalanceMode.incandescent,
@@ -614,14 +614,22 @@ class _SettingsSection extends StatelessWidget {
         _PreviewFade(
           visible: !isPreviewing,
           child: Padding(
-            padding: .only(left: 4, top: isFirst ? 0 : _sectionGap),
+            padding: EdgeInsetsDirectional.only(
+              start: 4,
+              top: isFirst ? 0 : _sectionGap,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minHeight: DivineSegmentedControl.minTapHeight,
               ),
-              child: Row(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                runAlignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
-                  Expanded(child: DivineSectionHeader(title, padding: .zero)),
+                  DivineSectionHeader(title, padding: .zero),
                   ?modeSwitch,
                 ],
               ),
@@ -1152,7 +1160,7 @@ class _WhiteBalanceLockTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     // A preset the lens in use lacks is kept for the lens that has it, while
-    // this one runs auto, as the slider shows; locking holds that auto.
+    // this one runs auto, as the chips show; locking holds that auto.
     final isAuto =
         settings.whiteBalanceMode == .auto ||
         !capabilities.availableWhiteBalanceModes.contains(
@@ -1271,6 +1279,7 @@ class _SlowMotionPicker extends StatelessWidget {
           Padding(
             padding: const .symmetric(horizontal: 4),
             child: ExcludeSemantics(
+              excluding: selected == null,
               child: Text(
                 description,
                 style: VineTheme.bodySmallFont(
