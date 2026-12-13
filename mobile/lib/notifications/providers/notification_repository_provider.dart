@@ -59,9 +59,9 @@ final notificationRepositoryProvider = Provider<NotificationRepository?>((ref) {
   );
   // The close aborts any request in flight; disposing stops it retrying.
   ref.onDispose(funnelcakeApiClient.dispose);
-  // Route public video metadata enrichment through the Fastly-cached API
-  // host (`api.divine.video`) rather than the uncached relay host, while
-  // keeping per-account disposal isolation on account switches (#10291).
+  // Public video metadata goes to apiBaseUrl (the Fastly-backed
+  // api.divine.video in production) without NIP-98; its own client closes
+  // with this account (#10291).
   final videoMetadataHttpClient = ref.watch(
     instrumentedHttpClientFactoryProvider,
   )();

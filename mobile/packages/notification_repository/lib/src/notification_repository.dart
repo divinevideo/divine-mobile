@@ -197,8 +197,10 @@ class _NotificationFeed {
   String? lastCursorId;
   int fetchGeneration = 0;
 
-  /// Active background refresh (e.g. app-resume liveness) that an inbox open
-  /// can join instead of issuing a duplicate overlapping first-page fetch.
+  /// Background first-page refresh in flight (e.g. app resume) that
+  /// [NotificationRepository.refreshFeed] joins instead of starting an
+  /// overlapping fetch. Only `_refreshResultFor` writes it, together with
+  /// [fetchGeneration], so it never holds a superseded refresh.
   Future<({NotificationPage page, bool applied})>? inFlightBackgroundRefresh;
 
   /// [fetchGeneration] of the most recent first-page fetch that actually
@@ -224,9 +226,8 @@ typedef _ReadFlips = ({
 /// Number of notifications loaded per page.
 ///
 /// Bounds both the cold-start cache hydration and the first-page REST
-/// fetch. Kept deliberately small: each first-page notification can fan
-/// out to a `getVideoStats` lookup (see `_fetchVideoMetadata`), so a large
-/// page turns every inbox open into a burst of parallel requests that
+/// fetch. Kept deliberately small: each first-page notification can add a
+/// video-metadata lookup (see `_fetchVideoMetadata`), and a slow lookup
 /// keeps the stale-while-revalidate progress bar up — and the list
 /// janking — for seconds. Older notifications load on demand via
 /// `loadNextPage` as the user scrolls.
@@ -238,7 +239,9 @@ const _pageSize = 20;
 /// Responsibilities:
 /// 1. Fetch raw notifications via [FunnelcakeApiClient.getNotifications]
 /// 2. Batch-fetch profiles via [ProfileRepository.fetchBatchProfiles]
-/// 3. Fetch per-video metadata via [FunnelcakeApiClient.getVideoStats]
+/// 3. Fetch video metadata via [FunnelcakeApiClient.getVideosByIds], falling
+///    back to [FunnelcakeApiClient.getVideoStats], with a short in-memory
+///    cache
 /// 4. Group like/comment/repost by `(referencedEventId, kind)` into
 ///    [VideoNotification]s — threshold 1
 /// 5. Map follow/mention/system into [ActorNotification]s
@@ -254,6 +257,9 @@ class NotificationRepository {
   /// assertions. [readStateDao] enables the durable account-owned journal.
   /// [pendingReadPreferences] is only the legacy migration source. Without a
   /// journal, acknowledged online mutation behavior is retained.
+  /// [videoMetadataApiClient] serves the public, unauthenticated video
+  /// metadata lookups and defaults to [funnelcakeApiClient]; the caller owns
+  /// and disposes it.
   NotificationRepository({
     required FunnelcakeApiClient funnelcakeApiClient,
     required ProfileRepository profileRepository,
@@ -865,7 +871,8 @@ class NotificationRepository {
   /// and clear any pending `lastRefreshError` flag on the snapshot.
   ///
   /// Transient first-page failures (`5xx`, request timeout) are retried
-  /// per [_NotificationRetryConfig]. On terminal failure the snapshot is
+  /// per [_NotificationRetryConfig], unless a newer [refresh] has superseded
+  /// the call by then. On terminal failure the snapshot is
   /// stamped with `lastRefreshError: true` so the BLoC can keep cached
   /// items visible alongside an inline error affordance, and the typed
   /// [FunnelcakeException] is rethrown after structured logging so
@@ -1027,9 +1034,9 @@ class NotificationRepository {
 
   /// First-page fetch with bounded retry on transient server faults.
   ///
-  /// Stops retrying immediately when [isSuperseded] reports that a newer
-  /// refresh superseded this generation or the repository closed, so a
-  /// timed-out background fetch never signs or sends zombie retries.
+  /// Rethrows instead of retrying once [isSuperseded] reports a newer refresh
+  /// or a closed repository (checked after each failure and after the
+  /// backoff), so a superseded fetch never signs or sends another attempt.
   Future<NotificationResponse> _fetchWithRetry({
     required String? cursor,
     required String? cursorId,
@@ -2530,10 +2537,10 @@ class NotificationRepository {
   /// Fetches [VideoStats] for each id, serving fresh in-memory cache hits
   /// first, batching multi-id misses via [FunnelcakeApiClient.getVideosByIds],
   /// and falling back to per-id [FunnelcakeApiClient.getVideoStats] for ids
-  /// omitted by the bulk endpoint (to distinguish confirmed 404s from NSFW or
-  /// transient misses).
+  /// the bulk call omitted or failed on, since only its `null` confirms a
+  /// 404. A bulk timeout skips the fallback.
   ///
-  /// Per-id failures are tolerated for display metadata, but only a `null`
+  /// Lookup failures are tolerated for display metadata, but only a `null`
   /// return from [FunnelcakeApiClient.getVideoStats] is treated as a confirmed
   /// not-found. Thrown errors are transient/unknown misses and must not drive
   /// ownership reclassification.
@@ -2685,9 +2692,10 @@ class NotificationRepository {
     );
   }
 
-  /// True when [notification] already carries complete, recipient-owned video
-  /// metadata for [eventId], so a follow-up video-stats lookup cannot change
-  /// ownership classification, grouping, navigation, title, or thumbnail.
+  /// True when [notification]'s payload names the user as the author of the
+  /// thread root [eventId] and carries its d-tag, title and thumbnail, so the
+  /// stats lookup is skipped and the payload is trusted for ownership and the
+  /// route.
   bool _hasCompleteRecipientVideoMetadata(
     RelayNotification notification, {
     required NotificationKind kind,
