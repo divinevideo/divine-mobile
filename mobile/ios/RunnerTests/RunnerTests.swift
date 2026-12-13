@@ -1235,8 +1235,11 @@ final class BackgroundUploaderEngineTeardownTests: XCTestCase {
     // runs after the test ends must not crash the next one (#12086).
     let plugin = try XCTUnwrap(self.plugin)
     let registrar = try XCTUnwrap(self.registrar)
-    // A private queue above setUp's .userInitiated session creation, so a busy
-    // simulator cannot starve the call the way it starved a global block.
+    // Why the global-queue block started late on CI is not known (#12086).
+    // setUp's .userInitiated warm-up is an unlikely cause: the background
+    // session is created once per process, and every later warm-up only reads
+    // it. The wait below absorbs a slow start; .userInteractive only raises
+    // the call's priority.
     let offMain = DispatchQueue(
       label: "RunnerTests.detachOffMain",
       qos: .userInteractive
