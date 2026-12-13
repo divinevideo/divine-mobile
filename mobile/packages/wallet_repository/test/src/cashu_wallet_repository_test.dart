@@ -1648,6 +1648,7 @@ void main() {
         final savedState = (await store.read(accountPub))!;
         await store.write(
           savedState.copyWith(
+            mints: ['https://mint-2.example.com', 'https://mint-1.example.com'],
             pendingOperations: <PendingMintOperation>[
               PendingMintOperation(
                 id: 'pending-nz-3',

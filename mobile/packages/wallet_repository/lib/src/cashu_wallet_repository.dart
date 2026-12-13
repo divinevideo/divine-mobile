@@ -1028,7 +1028,7 @@ class CashuWalletRepository implements WalletRepository {
         'Dismiss the previous exported token before exporting another',
       );
     }
-    final targetMint = _resolveMintUrl(state, mintUrl);
+    final targetMint = _resolveSpendMintUrl(state, mintUrl);
     final bucket = _bucketProofs(state, targetMint, 'sat');
     final feeMap = await _ensureKeysetFees(targetMint);
     final selection = selectProofsForAmount(
@@ -1155,7 +1155,7 @@ class CashuWalletRepository implements WalletRepository {
     final paymentKey = decoded.paymentHashHex ?? bolt11.trim().toLowerCase();
     final inFlight = _findPendingMelt(state, paymentKey);
     if (inFlight != null) return _reconcileMelt(state, inFlight);
-    final targetMint = _resolveMintUrl(state, mintUrl);
+    final targetMint = _resolveSpendMintUrl(state, mintUrl);
     return _executeMelt(
       state: state,
       mintUrl: targetMint,
@@ -3009,7 +3009,7 @@ class CashuWalletRepository implements WalletRepository {
       final parts = entry.key.split('|');
       if (parts.length != 2 || parts[1] != 'sat') continue;
       final total = deduplicateProofsBySecret(
-        entry.value,
+        _bucketProofs(state, parts[0], parts[1]),
       ).fold<int>(0, (s, p) => s + p.amount);
       if (total > bestBalance) {
         bestBalance = total;
@@ -3017,6 +3017,14 @@ class CashuWalletRepository implements WalletRepository {
       }
     }
     return bestMint;
+  }
+
+  String _resolveSpendMintUrl(WalletLocalState state, String? requestedMint) {
+    if (requestedMint == null || requestedMint.trim().isEmpty) {
+      final fundedMint = _pickMintWithHighestSatBalance(state);
+      if (fundedMint != null) return fundedMint;
+    }
+    return _resolveMintUrl(state, requestedMint);
   }
 
   List<CashuProof> _bucketProofs(
