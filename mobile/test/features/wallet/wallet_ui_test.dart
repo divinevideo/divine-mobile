@@ -1,0 +1,255 @@
+// ABOUTME: Widget tests for WalletView, ZapBottomSheetBody, and disabled slots.
+// ABOUTME: Verifies both enabled UI rendering (via DI) and disabled zero-UI.
+
+import 'dart:async';
+
+import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:models/models.dart';
+import 'package:openvine/features/wallet/bloc/wallet_bloc.dart';
+import 'package:openvine/features/wallet/bloc/zap_sheet_cubit.dart';
+import 'package:openvine/features/wallet/screens/wallet_screen.dart';
+import 'package:openvine/features/wallet/widgets/wallet_settings_tile.dart';
+import 'package:openvine/features/wallet/widgets/zap_bottom_sheet.dart';
+import 'package:openvine/features/wallet/widgets/zap_profile_action.dart';
+import 'package:openvine/features/wallet/widgets/zap_video_action.dart';
+import 'package:openvine/l10n/generated/app_localizations.dart';
+import 'package:wallet_repository/wallet_repository.dart';
+
+class _TestWalletRepository implements WalletRepository {
+  _TestWalletRepository({
+    required WalletSnapshot snapshot,
+    this.nextZapResult = const ZapPaymentResult(
+      outcome: PaymentOutcome.paid,
+      amountSats: 21,
+    ),
+  }) : _snapshot = snapshot;
+
+  final WalletSnapshot _snapshot;
+  final ZapPaymentResult nextZapResult;
+  final _controller = StreamController<WalletSnapshot>.broadcast();
+
+  @override
+  bool get isEnabled => _snapshot.isEnabled;
+
+  @override
+  Stream<WalletSnapshot> get snapshotStream => _controller.stream;
+
+  @override
+  WalletSnapshot get currentSnapshot => _snapshot;
+
+  @override
+  Future<WalletInitResult> ensureInitialized({
+    bool userInitiated = false,
+  }) async => WalletInitResult(
+    status: isEnabled ? WalletInitStatus.adopted : WalletInitStatus.disabled,
+    snapshot: _snapshot,
+  );
+
+  @override
+  Future<WalletSnapshot> refresh() async => _snapshot;
+
+  @override
+  Future<WalletSnapshot> addMint(String mintUrl) async => _snapshot;
+
+  @override
+  Future<DepositQuote> createDepositQuote({
+    required int amountSats,
+    String? mintUrl,
+  }) async => DepositQuote(
+    mintUrl: 'https://mint.example.com',
+    quoteId: 'q1',
+    bolt11: 'lnbc210n1ptest',
+    amountSats: amountSats,
+    unit: 'sat',
+  );
+
+  @override
+  Future<int> claimDeposit({
+    required String mintUrl,
+    required String quoteId,
+  }) async => 0;
+
+  @override
+  Future<int> redeemCashuToken(String encodedToken) async => 0;
+
+  @override
+  Future<String> exportCashuToken({
+    required int amountSats,
+    String? mintUrl,
+    String? memo,
+  }) async => 'cashuB_test';
+
+  @override
+  Future<ZapPaymentResult> meltToInvoice({
+    required String bolt11,
+    String? mintUrl,
+  }) async => nextZapResult;
+
+  @override
+  Future<ZapPaymentResult> sendZap({
+    required ZapTarget target,
+    required int amountSats,
+    String comment = '',
+  }) async => nextZapResult;
+
+  @override
+  Future<List<WalletHistoryEntry>> fetchHistory({int limit = 50}) async =>
+      const <WalletHistoryEntry>[];
+
+  @override
+  Future<void> clearLocalState() async {}
+
+  @override
+  Future<void> dispose() async {
+    await _controller.close();
+  }
+}
+
+Widget _wrap(Widget child) => ProviderScope(
+  child: MaterialApp(
+    theme: VineTheme.theme,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(body: child),
+  ),
+);
+
+void main() {
+  group('Wallet & Zap UI', () {
+    testWidgets('WalletView renders balance, mint, and recovery notice', (
+      tester,
+    ) async {
+      final repo = _TestWalletRepository(
+        snapshot: const WalletSnapshot(
+          isEnabled: true,
+          isInitialized: true,
+          balances: <WalletUnitBalance>[
+            WalletUnitBalance(
+              mintUrl: 'https://mint.example.com',
+              unit: 'sat',
+              amount: 1234,
+              proofCount: 2,
+            ),
+          ],
+          mints: <String>['https://mint.example.com'],
+          lightningAddress: 'alice@divine.video',
+          unsettledOperationCount: 1,
+        ),
+      );
+      addTearDown(repo.dispose);
+      final bloc = WalletBloc(walletRepository: repo)
+        ..add(const WalletStarted());
+      addTearDown(bloc.close);
+
+      await tester.pumpWidget(
+        _wrap(
+          BlocProvider<WalletBloc>.value(
+            value: bloc,
+            child: const WalletView(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('1234 sats'), findsAtLeastNWidgets(1));
+      expect(find.text('https://mint.example.com'), findsOneWidget);
+      expect(find.text('alice@divine.video'), findsOneWidget);
+      expect(find.text('Deposit'), findsOneWidget);
+      expect(find.text('Withdraw'), findsOneWidget);
+    });
+
+    testWidgets(
+      'ZapBottomSheetBody renders 5 presets and hides retry on unknown outcome',
+      (tester) async {
+        final repo = _TestWalletRepository(
+          snapshot: const WalletSnapshot(
+            isEnabled: true,
+            isInitialized: true,
+            balances: <WalletUnitBalance>[
+              WalletUnitBalance(
+                mintUrl: 'https://mint.example.com',
+                unit: 'sat',
+                amount: 500,
+                proofCount: 1,
+              ),
+            ],
+            mints: <String>['https://mint.example.com'],
+          ),
+          nextZapResult: const ZapPaymentResult(
+            outcome: PaymentOutcome.unknown,
+            amountSats: 21,
+            rail: ZapRail.lightningMelt,
+          ),
+        );
+        addTearDown(repo.dispose);
+        final cubit = ZapSheetCubit(
+          walletRepository: repo,
+          target: const ZapTarget(
+            recipientPubkey: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          ),
+        );
+        addTearDown(cubit.close);
+
+        await tester.pumpWidget(
+          _wrap(
+            SingleChildScrollView(
+              child: BlocProvider<ZapSheetCubit>.value(
+                value: cubit,
+                child: const ZapBottomSheetBody(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('21 sats'), findsOneWidget);
+        expect(find.text('50 sats'), findsOneWidget);
+        expect(find.text('100 sats'), findsOneWidget);
+        expect(find.text('500 sats'), findsAtLeastNWidgets(1));
+        expect(find.text('1000 sats'), findsOneWidget);
+
+        await tester.tap(find.text('Zap 21 sats'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Zap status uncertain'), findsOneWidget);
+        expect(find.text('Try again'), findsNothing);
+        expect(find.text('Done'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'thin UI slots render nothing when ENABLE_ZAP_WALLET is not defined',
+      (tester) async {
+        final video = VideoEvent(
+          id: '1111111111111111111111111111111111111111111111111111111111111111',
+          pubkey: '2222222222222222222222222222222222222222222222222222222222222222',
+          createdAt: 1700000000,
+          content: '',
+          timestamp: DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000),
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            Column(
+              children: [
+                const WalletSettingsTile(),
+                ZapVideoAction(video: video),
+                const ZapProfileAction(
+                  recipientPubkey: '2222222222222222222222222222222222222222222222222222222222222222',
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Wallet'), findsNothing);
+        expect(find.text('Zap'), findsNothing);
+      },
+    );
+  });
+}

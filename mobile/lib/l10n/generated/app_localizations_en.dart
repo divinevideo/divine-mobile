@@ -19099,4 +19099,277 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoRecorderShutterHintClassic => 'Tap & hold anywhere to film';
+
+  @override
+  String get walletTitle => 'Wallet';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash and Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'Wallet is unavailable for this account.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Approve wallet setup';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Your signer needs permission to set up your Cashu wallet.';
+
+  @override
+  String get walletApprovalNeededAction => 'Try again';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Checking a previous payment in the background. Refresh if your balance looks incomplete.';
+
+  @override
+  String get walletRefreshTooltip => 'Refresh wallet';
+
+  @override
+  String get walletDepositAction => 'Deposit';
+
+  @override
+  String get walletWithdrawAction => 'Withdraw';
+
+  @override
+  String get walletReceiveTokenAction => 'Receive token';
+
+  @override
+  String get walletSendTokenAction => 'Send token';
+
+  @override
+  String get walletDepositTitle => 'Deposit via Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Amount (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Create invoice';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning invoice';
+
+  @override
+  String get walletCopyInvoiceAction => 'Copy invoice';
+
+  @override
+  String get walletInvoiceCopied => 'Invoice copied to clipboard';
+
+  @override
+  String get walletCheckPaymentAction => 'Check payment';
+
+  @override
+  String get walletDismissAction => 'Dismiss';
+
+  @override
+  String get walletWithdrawTitle => 'Pay Lightning invoice';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 invoice';
+
+  @override
+  String get walletPayInvoiceAction => 'Pay invoice';
+
+  @override
+  String get walletReceiveTokenTitle => 'Redeem Cashu token';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu token (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Redeem';
+
+  @override
+  String get walletSendTokenTitle => 'Create Cashu token';
+
+  @override
+  String get walletExportTokenAction => 'Create token';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu token ready';
+
+  @override
+  String get walletCopyTokenAction => 'Copy token';
+
+  @override
+  String get walletTokenCopied => 'Token copied to clipboard';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning address copied';
+
+  @override
+  String get walletMintsSectionTitle => 'Mints';
+
+  @override
+  String get walletNoMintsConfigured => 'No mints configured yet.';
+
+  @override
+  String get walletAddMintAction => 'Add mint';
+
+  @override
+  String get walletAddMintTitle => 'Add Cashu mint';
+
+  @override
+  String get walletMintUrlLabel => 'Mint URL';
+
+  @override
+  String get walletHistorySectionTitle => 'Recent activity';
+
+  @override
+  String get walletHistoryEmpty => 'No wallet activity yet.';
+
+  @override
+  String get walletHistoryReceived => 'Received';
+
+  @override
+  String get walletHistorySent => 'Sent';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added $count sats to your wallet',
+      one: 'Added $count sat to your wallet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Invoice not paid yet. Pay the invoice and check again.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Redeemed $count sats',
+      one: 'Redeemed $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Created a $count sats token',
+      one: 'Created a $count sat token',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Paid $count sats',
+      one: 'Paid $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending =>
+      'Payment is pending confirmation.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Payment status is uncertain — funds may still be in flight. Refresh your wallet before retrying.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint added';
+
+  @override
+  String get walletGenericError => 'Wallet operation failed';
+
+  @override
+  String get walletNotReadyError =>
+      'Wallet is not ready yet. Open Wallet in Settings to finish setup.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Zap $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Send a Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Custom amount (sats)';
+
+  @override
+  String get zapCommentLabel => 'Note (optional)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zap $count sats',
+      one: 'Zap $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Not enough balance. Deposit sats via Lightning to continue.';
+
+  @override
+  String get zapAddSatsAction => 'Add sats via Lightning';
+
+  @override
+  String get zapSendingLabel => 'Sending Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zapped $count sats',
+      one: 'Zapped $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap pending confirmation';
+
+  @override
+  String get zapUncertainTitle => 'Zap status uncertain';
+
+  @override
+  String get zapUncertainBody =>
+      'This payment may still be in flight. Do not retry blindly — refresh your wallet to verify before sending again.';
+
+  @override
+  String get zapFailedTitle => 'Zap failed';
+
+  @override
+  String get zapDoneAction => 'Done';
+
+  @override
+  String get zapRetryAction => 'Try again';
+
+  @override
+  String get zapCancelAction => 'Cancel';
 }

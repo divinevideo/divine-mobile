@@ -22,6 +22,9 @@ supported_nips:
     - "18"
     - "25"
     - "46"
+    - "57"
+    - "60"
+    - "61"
     - "71"
     - "94"
 metadata_sources:

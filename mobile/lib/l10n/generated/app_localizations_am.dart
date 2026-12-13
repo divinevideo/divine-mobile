@@ -18540,4 +18540,276 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoRecorderShutterHintClassic => 'ለመቅረጽ የትኛውም ቦታ ነክተው ይያዙ';
+
+  @override
+  String get walletTitle => 'ቦርሳ';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash እና Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'ቦርሳ ለዚህ መለያ አይገኝም።';
+
+  @override
+  String get walletApprovalNeededTitle => 'የቦርሳ ዝግጅትን ያጽድቁ';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'የእርስዎን Cashu ቦርሳ ለማዘጋጀት ፈራሚዎ ፈቃድ ያስፈልገዋል።';
+
+  @override
+  String get walletApprovalNeededAction => 'እንደገና ሞክር';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'የቀደመ ክፍያ ከበስተጀርባ እየተረጋገጠ ነው። ቀሪ ሂሳብዎ ካልተሟላ ያድሱ።';
+
+  @override
+  String get walletRefreshTooltip => 'ቦርሳን አድስ';
+
+  @override
+  String get walletDepositAction => 'ገቢ አድርግ';
+
+  @override
+  String get walletWithdrawAction => 'አውጣ';
+
+  @override
+  String get walletReceiveTokenAction => 'ቶከን ተቀበል';
+
+  @override
+  String get walletSendTokenAction => 'ቶከን ላክ';
+
+  @override
+  String get walletDepositTitle => 'በLightning ገቢ አድርግ';
+
+  @override
+  String get walletAmountSatsLabel => 'መጠን (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'ደረሰኝ ፍጠር';
+
+  @override
+  String get walletInvoiceReadyTitle => 'የLightning ደረሰኝ';
+
+  @override
+  String get walletCopyInvoiceAction => 'ደረሰኝ ቅዳ';
+
+  @override
+  String get walletInvoiceCopied => 'ደረሰኙ ተቀድቷል';
+
+  @override
+  String get walletCheckPaymentAction => 'ክፍያውን አረጋግጥ';
+
+  @override
+  String get walletDismissAction => 'ዝጋ';
+
+  @override
+  String get walletWithdrawTitle => 'የLightning ደረሰኝ ክፈል';
+
+  @override
+  String get walletInvoiceInputLabel => 'የBOLT11 ደረሰኝ';
+
+  @override
+  String get walletPayInvoiceAction => 'ደረሰኝ ክፈል';
+
+  @override
+  String get walletReceiveTokenTitle => 'የCashu ቶከን አስገባ';
+
+  @override
+  String get walletTokenInputLabel => 'የCashu ቶከን (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'አስገባ';
+
+  @override
+  String get walletSendTokenTitle => 'የCashu ቶከን ፍጠር';
+
+  @override
+  String get walletExportTokenAction => 'ቶከን ፍጠር';
+
+  @override
+  String get walletExportedTokenTitle => 'የCashu ቶከን ዝግጁ ነው';
+
+  @override
+  String get walletCopyTokenAction => 'ቶከን ቅዳ';
+
+  @override
+  String get walletTokenCopied => 'ቶከኑ ተቀድቷል';
+
+  @override
+  String get walletLightningAddressCopied => 'የLightning አድራሻ ተቀድቷል';
+
+  @override
+  String get walletMintsSectionTitle => 'ሚንቶች';
+
+  @override
+  String get walletNoMintsConfigured => 'እስካሁን የተዋቀረ ሚንት የለም።';
+
+  @override
+  String get walletAddMintAction => 'ሚንት ጨምር';
+
+  @override
+  String get walletAddMintTitle => 'የCashu ሚንት ጨምር';
+
+  @override
+  String get walletMintUrlLabel => 'የሚንት URL';
+
+  @override
+  String get walletHistorySectionTitle => 'የቅርብ ጊዜ እንቅስቃሴ';
+
+  @override
+  String get walletHistoryEmpty => 'እስካሁን የቦርሳ እንቅስቃሴ የለም።';
+
+  @override
+  String get walletHistoryReceived => 'ተቀብሏል';
+
+  @override
+  String get walletHistorySent => 'ተልኳል';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ወደ ቦርሳዎ ተጨምረዋል',
+      one: '$count sat ወደ ቦርሳዎ ተጨምሯል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'ደረሰኙ ገና አልተከፈለም። ከከፈሉ በኋላ እንደገና ያረጋግጡ።';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ገብተዋል',
+      one: '$count sat ገብቷል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'የ$count sats ቶከን ተፈጥሯል',
+      one: 'የ$count sat ቶከን ተፈጥሯል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ተከፍለዋል',
+      one: '$count sat ተከፍሏል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'ክፍያው ማረጋገጫ እየጠበቀ ነው።';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'የክፍያው ሁኔታ ግልጽ አይደለም — ገንዘቡ አሁንም በሂደት ላይ ሊሆን ይችላል። እንደገና ከመሞከርዎ በፊት ቦርሳዎን ያድሱ።';
+
+  @override
+  String get walletFeedbackMintAdded => 'ሚንት ተጨምሯል';
+
+  @override
+  String get walletGenericError => 'የቦርሳ ክንውኑ አልተሳካም';
+
+  @override
+  String get walletNotReadyError =>
+      'ቦርሳው ገና ዝግጁ አይደለም። ዝግጅቱን ለመጨረስ በቅንብሮች ውስጥ ቦርሳን ይክፈቱ።';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'ለ$recipient Zap ላክ';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zap ላክ';
+
+  @override
+  String get zapCustomAmountLabel => 'ብጁ መጠን (sats)';
+
+  @override
+  String get zapCommentLabel => 'ማስታወሻ (አማራጭ)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap ላክ',
+      one: '$count sat Zap ላክ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'በቂ ቀሪ ሂሳብ የለም። ለመቀጠል በLightning sats ገቢ ያድርጉ።';
+
+  @override
+  String get zapAddSatsAction => 'በLightning sats ጨምር';
+
+  @override
+  String get zapSendingLabel => 'Zap እየተላከ ነው...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ተልከዋል',
+      one: '$count sat ተልኳል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap ማረጋገጫ እየጠበቀ ነው';
+
+  @override
+  String get zapUncertainTitle => 'የZap ሁኔታ ግልጽ አይደለም';
+
+  @override
+  String get zapUncertainBody =>
+      'ይህ ክፍያ አሁንም በሂደት ላይ ሊሆን ይችላል። በጭፍን አይሞክሩ — እንደገና ከመላክዎ በፊት ቦርሳዎን ያድሱ።';
+
+  @override
+  String get zapFailedTitle => 'Zap አልተሳካም';
+
+  @override
+  String get zapDoneAction => 'ተከናውኗል';
+
+  @override
+  String get zapRetryAction => 'እንደገና ሞክር';
+
+  @override
+  String get zapCancelAction => 'ሰርዝ';
 }

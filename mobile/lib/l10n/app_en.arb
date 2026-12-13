@@ -17028,5 +17028,321 @@
   "videoRecorderShutterHintClassic": "Tap & hold anywhere to film",
   "@videoRecorderShutterHintClassic": {
     "description": "First-time non-blocking hint pill shown on the Classic square viewfinder."
+  },
+  "walletTitle": "Wallet",
+  "@walletTitle": {
+    "description": "Title of the Cashu wallet screen and Settings tile."
+  },
+  "walletSettingsSubtitle": "Cashu ecash and Zaps",
+  "@walletSettingsSubtitle": {
+    "description": "Subtitle on the Wallet tile in Settings when balance is unavailable or zero."
+  },
+  "walletBalanceSats": "{count, plural, one{{count} sat} other{{count} sats}}",
+  "@walletBalanceSats": {
+    "description": "Formatted satoshi balance.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "walletDisabledMessage": "Wallet is unavailable for this account.",
+  "@walletDisabledMessage": {
+    "description": "Shown if the wallet screen is opened while wallet access is disabled."
+  },
+  "walletApprovalNeededTitle": "Approve wallet setup",
+  "@walletApprovalNeededTitle": {
+    "description": "Heading when an external signer declined automatic wallet initialization."
+  },
+  "walletApprovalNeededBody": "Your signer needs permission to set up your Cashu wallet.",
+  "@walletApprovalNeededBody": {
+    "description": "Explanation shown when signer approval is required to initialize the wallet."
+  },
+  "walletApprovalNeededAction": "Try again",
+  "@walletApprovalNeededAction": {
+    "description": "Button to retry wallet initialization."
+  },
+  "walletPendingRecoveryNotice": "Checking a previous payment in the background. Refresh if your balance looks incomplete.",
+  "@walletPendingRecoveryNotice": {
+    "description": "Banner shown when NUT-09 WAL recovery entries are still pending."
+  },
+  "walletRefreshTooltip": "Refresh wallet",
+  "@walletRefreshTooltip": {
+    "description": "Tooltip and semantic label for the wallet refresh action."
+  },
+  "walletDepositAction": "Deposit",
+  "@walletDepositAction": {
+    "description": "Button label to deposit sats via Lightning."
+  },
+  "walletWithdrawAction": "Withdraw",
+  "@walletWithdrawAction": {
+    "description": "Button label to withdraw sats by paying a BOLT11 invoice."
+  },
+  "walletReceiveTokenAction": "Receive token",
+  "@walletReceiveTokenAction": {
+    "description": "Button label to redeem a pasted Cashu token."
+  },
+  "walletSendTokenAction": "Send token",
+  "@walletSendTokenAction": {
+    "description": "Button label to export a Cashu bearer token."
+  },
+  "walletDepositTitle": "Deposit via Lightning",
+  "@walletDepositTitle": {
+    "description": "Bottom sheet title for creating a Lightning deposit invoice."
+  },
+  "walletAmountSatsLabel": "Amount (sats)",
+  "@walletAmountSatsLabel": {
+    "description": "Input field label for an amount in satoshis."
+  },
+  "walletCreateInvoiceAction": "Create invoice",
+  "@walletCreateInvoiceAction": {
+    "description": "Button label to generate a Lightning deposit invoice."
+  },
+  "walletInvoiceReadyTitle": "Lightning invoice",
+  "@walletInvoiceReadyTitle": {
+    "description": "Card heading for an active Lightning deposit invoice."
+  },
+  "walletCopyInvoiceAction": "Copy invoice",
+  "@walletCopyInvoiceAction": {
+    "description": "Button label to copy the BOLT11 invoice."
+  },
+  "walletInvoiceCopied": "Invoice copied to clipboard",
+  "@walletInvoiceCopied": {
+    "description": "Snackbar confirmation when a BOLT11 invoice is copied."
+  },
+  "walletCheckPaymentAction": "Check payment",
+  "@walletCheckPaymentAction": {
+    "description": "Button label to check and claim a Lightning deposit invoice."
+  },
+  "walletDismissAction": "Dismiss",
+  "@walletDismissAction": {
+    "description": "Button label to dismiss a card or notice."
+  },
+  "walletWithdrawTitle": "Pay Lightning invoice",
+  "@walletWithdrawTitle": {
+    "description": "Bottom sheet title for melting ecash to a BOLT11 invoice."
+  },
+  "walletInvoiceInputLabel": "BOLT11 invoice",
+  "@walletInvoiceInputLabel": {
+    "description": "Input field label for a BOLT11 Lightning invoice."
+  },
+  "walletPayInvoiceAction": "Pay invoice",
+  "@walletPayInvoiceAction": {
+    "description": "Button label to pay the pasted BOLT11 invoice."
+  },
+  "walletReceiveTokenTitle": "Redeem Cashu token",
+  "@walletReceiveTokenTitle": {
+    "description": "Bottom sheet title for redeeming a Cashu bearer token."
+  },
+  "walletTokenInputLabel": "Cashu token (cashuB...)",
+  "@walletTokenInputLabel": {
+    "description": "Input field label for a Cashu bearer token."
+  },
+  "walletRedeemAction": "Redeem",
+  "@walletRedeemAction": {
+    "description": "Button label to redeem a Cashu token."
+  },
+  "walletSendTokenTitle": "Create Cashu token",
+  "@walletSendTokenTitle": {
+    "description": "Bottom sheet title for exporting a Cashu bearer token."
+  },
+  "walletExportTokenAction": "Create token",
+  "@walletExportTokenAction": {
+    "description": "Button label to create a Cashu bearer token."
+  },
+  "walletExportedTokenTitle": "Cashu token ready",
+  "@walletExportedTokenTitle": {
+    "description": "Card heading for an exported Cashu bearer token."
+  },
+  "walletCopyTokenAction": "Copy token",
+  "@walletCopyTokenAction": {
+    "description": "Button label to copy the exported Cashu token."
+  },
+  "walletTokenCopied": "Token copied to clipboard",
+  "@walletTokenCopied": {
+    "description": "Snackbar confirmation when an exported Cashu token is copied."
+  },
+  "walletLightningAddressCopied": "Lightning address copied",
+  "@walletLightningAddressCopied": {
+    "description": "Snackbar confirmation when the user's Lightning address is copied."
+  },
+  "walletMintsSectionTitle": "Mints",
+  "@walletMintsSectionTitle": {
+    "description": "Section heading listing configured Cashu mints."
+  },
+  "walletNoMintsConfigured": "No mints configured yet.",
+  "@walletNoMintsConfigured": {
+    "description": "Empty state text when no Cashu mints are configured."
+  },
+  "walletAddMintAction": "Add mint",
+  "@walletAddMintAction": {
+    "description": "Button label to add a Cashu mint URL."
+  },
+  "walletAddMintTitle": "Add Cashu mint",
+  "@walletAddMintTitle": {
+    "description": "Bottom sheet title for adding a Cashu mint URL."
+  },
+  "walletMintUrlLabel": "Mint URL",
+  "@walletMintUrlLabel": {
+    "description": "Input field label for a Cashu mint HTTPS URL."
+  },
+  "walletHistorySectionTitle": "Recent activity",
+  "@walletHistorySectionTitle": {
+    "description": "Section heading for NIP-60 wallet history."
+  },
+  "walletHistoryEmpty": "No wallet activity yet.",
+  "@walletHistoryEmpty": {
+    "description": "Empty state text when the wallet has no history entries."
+  },
+  "walletHistoryReceived": "Received",
+  "@walletHistoryReceived": {
+    "description": "Label for an incoming wallet transaction."
+  },
+  "walletHistorySent": "Sent",
+  "@walletHistorySent": {
+    "description": "Label for an outgoing wallet transaction."
+  },
+  "walletFeedbackDepositClaimed": "{count, plural, one{Added {count} sat to your wallet} other{Added {count} sats to your wallet}}",
+  "@walletFeedbackDepositClaimed": {
+    "description": "Snackbar message after claiming a Lightning deposit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "walletFeedbackDepositPending": "Invoice not paid yet. Pay the invoice and check again.",
+  "@walletFeedbackDepositPending": {
+    "description": "Snackbar message when a deposit quote is still unpaid."
+  },
+  "walletFeedbackTokenRedeemed": "{count, plural, one{Redeemed {count} sat} other{Redeemed {count} sats}}",
+  "@walletFeedbackTokenRedeemed": {
+    "description": "Snackbar message after redeeming a Cashu token.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "walletFeedbackTokenExported": "{count, plural, one{Created a {count} sat token} other{Created a {count} sats token}}",
+  "@walletFeedbackTokenExported": {
+    "description": "Snackbar message after exporting a Cashu token.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "walletFeedbackWithdrawPaid": "{count, plural, one{Paid {count} sat} other{Paid {count} sats}}",
+  "@walletFeedbackWithdrawPaid": {
+    "description": "Snackbar message after paying a BOLT11 invoice.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "walletFeedbackWithdrawPending": "Payment is pending confirmation.",
+  "@walletFeedbackWithdrawPending": {
+    "description": "Snackbar message when a Lightning melt is pending."
+  },
+  "walletFeedbackWithdrawUncertain": "Payment status is uncertain — funds may still be in flight. Refresh your wallet before retrying.",
+  "@walletFeedbackWithdrawUncertain": {
+    "description": "Warning message when a Lightning melt outcome is unknown."
+  },
+  "walletFeedbackMintAdded": "Mint added",
+  "@walletFeedbackMintAdded": {
+    "description": "Snackbar confirmation after adding a Cashu mint."
+  },
+  "walletGenericError": "Wallet operation failed",
+  "@walletGenericError": {
+    "description": "Fallback error message when a wallet operation fails."
+  },
+  "walletNotReadyError": "Wallet is not ready yet. Open Wallet in Settings to finish setup.",
+  "@walletNotReadyError": {
+    "description": "Error message when attempting to zap before wallet initialization completes."
+  },
+  "zapActionLabel": "Zap",
+  "@zapActionLabel": {
+    "description": "Action label and semantic label for the Zap button on videos and profiles."
+  },
+  "zapSheetTitle": "Zap {recipient}",
+  "@zapSheetTitle": {
+    "description": "Heading of the Zap bottom sheet naming the recipient.",
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
+  "zapSheetTitleFallback": "Send a Zap",
+  "@zapSheetTitleFallback": {
+    "description": "Fallback heading of the Zap bottom sheet when recipient name is unavailable."
+  },
+  "zapCustomAmountLabel": "Custom amount (sats)",
+  "@zapCustomAmountLabel": {
+    "description": "Input field label for entering a custom zap amount in sats."
+  },
+  "zapCommentLabel": "Note (optional)",
+  "@zapCommentLabel": {
+    "description": "Input field label for an optional zap comment."
+  },
+  "zapSendButton": "{count, plural, one{Zap {count} sat} other{Zap {count} sats}}",
+  "@zapSendButton": {
+    "description": "Primary submit button label in the Zap bottom sheet.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "zapInsufficientBalance": "Not enough balance. Deposit sats via Lightning to continue.",
+  "@zapInsufficientBalance": {
+    "description": "Notice shown when wallet balance is lower than the selected zap amount."
+  },
+  "zapAddSatsAction": "Add sats via Lightning",
+  "@zapAddSatsAction": {
+    "description": "Button label to create an inline Lightning deposit invoice inside the Zap sheet."
+  },
+  "zapSendingLabel": "Sending Zap...",
+  "@zapSendingLabel": {
+    "description": "Progress label while a zap payment is in flight."
+  },
+  "zapSuccessTitle": "{count, plural, one{Zapped {count} sat} other{Zapped {count} sats}}",
+  "@zapSuccessTitle": {
+    "description": "Confirmation heading after a zap succeeds.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "zapPendingTitle": "Zap pending confirmation",
+  "@zapPendingTitle": {
+    "description": "Heading when a zap payment is pending settlement."
+  },
+  "zapUncertainTitle": "Zap status uncertain",
+  "@zapUncertainTitle": {
+    "description": "Warning heading when a zap melt outcome is unknown."
+  },
+  "zapUncertainBody": "This payment may still be in flight. Do not retry blindly — refresh your wallet to verify before sending again.",
+  "@zapUncertainBody": {
+    "description": "Warning explanation when a zap outcome is uncertain."
+  },
+  "zapFailedTitle": "Zap failed",
+  "@zapFailedTitle": {
+    "description": "Error heading when a zap payment fails."
+  },
+  "zapDoneAction": "Done",
+  "@zapDoneAction": {
+    "description": "Button label to close the Zap sheet after completion."
+  },
+  "zapRetryAction": "Try again",
+  "@zapRetryAction": {
+    "description": "Button label to retry a failed zap."
+  },
+  "zapCancelAction": "Cancel",
+  "@zapCancelAction": {
+    "description": "Button label to cancel an inline deposit or sheet action."
   }
 }

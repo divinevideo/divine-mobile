@@ -18862,4 +18862,269 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'Ketuk & tahan di mana saja untuk merekam';
+
+  @override
+  String get walletTitle => 'Dompet';
+
+  @override
+  String get walletSettingsSubtitle => 'Ecash Cashu dan Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'Dompet tidak tersedia untuk akun ini.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Setujui pengaturan dompet';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Penanda tangan Anda memerlukan izin untuk menyiapkan dompet Cashu Anda.';
+
+  @override
+  String get walletApprovalNeededAction => 'Coba lagi';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Memeriksa pembayaran sebelumnya di latar belakang. Segarkan jika saldo terlihat belum lengkap.';
+
+  @override
+  String get walletRefreshTooltip => 'Segarkan dompet';
+
+  @override
+  String get walletDepositAction => 'Setor';
+
+  @override
+  String get walletWithdrawAction => 'Tarik';
+
+  @override
+  String get walletReceiveTokenAction => 'Terima token';
+
+  @override
+  String get walletSendTokenAction => 'Kirim token';
+
+  @override
+  String get walletDepositTitle => 'Setor via Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Jumlah (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Buat faktur';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Faktur Lightning';
+
+  @override
+  String get walletCopyInvoiceAction => 'Salin faktur';
+
+  @override
+  String get walletInvoiceCopied => 'Faktur disalin ke papan klip';
+
+  @override
+  String get walletCheckPaymentAction => 'Periksa pembayaran';
+
+  @override
+  String get walletDismissAction => 'Tutup';
+
+  @override
+  String get walletWithdrawTitle => 'Bayar faktur Lightning';
+
+  @override
+  String get walletInvoiceInputLabel => 'Faktur BOLT11';
+
+  @override
+  String get walletPayInvoiceAction => 'Bayar faktur';
+
+  @override
+  String get walletReceiveTokenTitle => 'Tukarkan token Cashu';
+
+  @override
+  String get walletTokenInputLabel => 'Token Cashu (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Tukarkan';
+
+  @override
+  String get walletSendTokenTitle => 'Buat token Cashu';
+
+  @override
+  String get walletExportTokenAction => 'Buat token';
+
+  @override
+  String get walletExportedTokenTitle => 'Token Cashu siap';
+
+  @override
+  String get walletCopyTokenAction => 'Salin token';
+
+  @override
+  String get walletTokenCopied => 'Token disalin ke papan klip';
+
+  @override
+  String get walletLightningAddressCopied => 'Alamat Lightning disalin';
+
+  @override
+  String get walletMintsSectionTitle => 'Mint';
+
+  @override
+  String get walletNoMintsConfigured => 'Belum ada mint yang dikonfigurasi.';
+
+  @override
+  String get walletAddMintAction => 'Tambah mint';
+
+  @override
+  String get walletAddMintTitle => 'Tambah mint Cashu';
+
+  @override
+  String get walletMintUrlLabel => 'URL mint';
+
+  @override
+  String get walletHistorySectionTitle => 'Aktivitas terbaru';
+
+  @override
+  String get walletHistoryEmpty => 'Belum ada aktivitas dompet.';
+
+  @override
+  String get walletHistoryReceived => 'Diterima';
+
+  @override
+  String get walletHistorySent => 'Terkirim';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Menambahkan $count sats ke dompet Anda',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Faktur belum dibayar. Bayar faktur lalu periksa lagi.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Berhasil menukarkan $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Token $count sats dibuat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Membayar $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'Pembayaran menunggu konfirmasi.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Status pembayaran tidak pasti — dana mungkin masih dalam proses. Segarkan dompet sebelum mencoba lagi.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint ditambahkan';
+
+  @override
+  String get walletGenericError => 'Operasi dompet gagal';
+
+  @override
+  String get walletNotReadyError =>
+      'Dompet belum siap. Buka Dompet di Pengaturan untuk menyelesaikan penyiapan.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Zap $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Kirim Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Jumlah khusus (sats)';
+
+  @override
+  String get zapCommentLabel => 'Catatan (opsional)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zap $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Saldo tidak cukup. Setor sats via Lightning untuk melanjutkan.';
+
+  @override
+  String get zapAddSatsAction => 'Tambah sats via Lightning';
+
+  @override
+  String get zapSendingLabel => 'Mengirim Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Berhasil Zap $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap menunggu konfirmasi';
+
+  @override
+  String get zapUncertainTitle => 'Status Zap tidak pasti';
+
+  @override
+  String get zapUncertainBody =>
+      'Pembayaran ini mungkin masih dalam proses. Jangan langsung coba lagi — segarkan dompet Anda terlebih dahulu.';
+
+  @override
+  String get zapFailedTitle => 'Zap gagal';
+
+  @override
+  String get zapDoneAction => 'Selesai';
+
+  @override
+  String get zapRetryAction => 'Coba lagi';
+
+  @override
+  String get zapCancelAction => 'Batal';
 }

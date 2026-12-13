@@ -18135,4 +18135,267 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderShutterHintClassic => '아무 곳이나 길게 눌러 촬영';
+
+  @override
+  String get walletTitle => '지갑';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash 및 Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => '이 계정에서는 지갑을 사용할 수 없습니다.';
+
+  @override
+  String get walletApprovalNeededTitle => '지갑 설정 승인';
+
+  @override
+  String get walletApprovalNeededBody => 'Cashu 지갑을 설정하려면 서명자의 권한 승인이 필요합니다.';
+
+  @override
+  String get walletApprovalNeededAction => '다시 시도';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      '이전 결제를 백그라운드에서 확인 중입니다. 잔액이 부족해 보이면 새로고침하세요.';
+
+  @override
+  String get walletRefreshTooltip => '지갑 새로고침';
+
+  @override
+  String get walletDepositAction => '입금';
+
+  @override
+  String get walletWithdrawAction => '출금';
+
+  @override
+  String get walletReceiveTokenAction => '토큰 받기';
+
+  @override
+  String get walletSendTokenAction => '토큰 보내기';
+
+  @override
+  String get walletDepositTitle => 'Lightning으로 입금';
+
+  @override
+  String get walletAmountSatsLabel => '금액 (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => '인보이스 생성';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning 인보이스';
+
+  @override
+  String get walletCopyInvoiceAction => '인보이스 복사';
+
+  @override
+  String get walletInvoiceCopied => '인보이스가 클립보드에 복사되었습니다';
+
+  @override
+  String get walletCheckPaymentAction => '결제 확인';
+
+  @override
+  String get walletDismissAction => '닫기';
+
+  @override
+  String get walletWithdrawTitle => 'Lightning 인보이스 결제';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 인보이스';
+
+  @override
+  String get walletPayInvoiceAction => '인보이스 결제';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashu 토큰 사용';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu 토큰 (cashuB...)';
+
+  @override
+  String get walletRedeemAction => '받기';
+
+  @override
+  String get walletSendTokenTitle => 'Cashu 토큰 생성';
+
+  @override
+  String get walletExportTokenAction => '토큰 생성';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu 토큰 준비됨';
+
+  @override
+  String get walletCopyTokenAction => '토큰 복사';
+
+  @override
+  String get walletTokenCopied => '토큰이 클립보드에 복사되었습니다';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning 주소가 복사되었습니다';
+
+  @override
+  String get walletMintsSectionTitle => '민트';
+
+  @override
+  String get walletNoMintsConfigured => '설정된 민트가 아직 없습니다.';
+
+  @override
+  String get walletAddMintAction => '민트 추가';
+
+  @override
+  String get walletAddMintTitle => 'Cashu 민트 추가';
+
+  @override
+  String get walletMintUrlLabel => '민트 URL';
+
+  @override
+  String get walletHistorySectionTitle => '최근 활동';
+
+  @override
+  String get walletHistoryEmpty => '지갑 활동이 아직 없습니다.';
+
+  @override
+  String get walletHistoryReceived => '받음';
+
+  @override
+  String get walletHistorySent => '보냄';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '지갑에 $count sats가 추가되었습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      '인보이스가 아직 결제되지 않았습니다. 결제 후 다시 확인하세요.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats를 받았습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats 토큰을 생성했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats를 결제했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => '결제 확인을 기다리는 중입니다.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      '결제 상태를 확인할 수 없습니다 — 자금이 아직 전송 중일 수 있습니다. 다시 시도하기 전에 지갑을 새로고침하세요.';
+
+  @override
+  String get walletFeedbackMintAdded => '민트가 추가되었습니다';
+
+  @override
+  String get walletGenericError => '지갑 작업에 실패했습니다';
+
+  @override
+  String get walletNotReadyError => '지갑이 아직 준비되지 않았습니다. 설정에서 지갑을 열어 설정을 완료하세요.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '$recipient님에게 Zap';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zap 보내기';
+
+  @override
+  String get zapCustomAmountLabel => '직접 입력 (sats)';
+
+  @override
+  String get zapCommentLabel => '메모 (선택 사항)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap 보내기',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      '잔액이 부족합니다. 계속하려면 Lightning으로 sats를 입금하세요.';
+
+  @override
+  String get zapAddSatsAction => 'Lightning으로 sats 추가';
+
+  @override
+  String get zapSendingLabel => 'Zap 전송 중...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats를 Zap했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap 확인 대기 중';
+
+  @override
+  String get zapUncertainTitle => 'Zap 상태 불확실';
+
+  @override
+  String get zapUncertainBody =>
+      '이 결제가 아직 진행 중일 수 있습니다. 무작정 다시 시도하지 말고 먼저 지갑을 새로고침하여 확인하세요.';
+
+  @override
+  String get zapFailedTitle => 'Zap 실패';
+
+  @override
+  String get zapDoneAction => '완료';
+
+  @override
+  String get zapRetryAction => '다시 시도';
+
+  @override
+  String get zapCancelAction => '취소';
 }

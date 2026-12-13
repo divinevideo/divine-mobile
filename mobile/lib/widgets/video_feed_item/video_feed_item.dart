@@ -15,8 +15,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' hide NIP71VideoKinds;
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
+import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/constants/text_scale_limits.dart';
+import 'package:openvine/features/wallet/widgets/zap_video_action.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -24,6 +26,7 @@ import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/og_diviner_eligibility_provider.dart';
 import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
@@ -1156,6 +1159,12 @@ class VideoOverlayActionColumn extends ConsumerWidget {
             isOwnVideo: isOwnVideo,
             onInteracted: onInteracted,
           ),
+          if (kZapWalletCompiled &&
+              !isPreviewMode &&
+              !isOwnVideo &&
+              !video.countsAsArchiveVine &&
+              ref.watch(walletEnabledProvider))
+            ZapVideoAction(video: video, onInteracted: onInteracted),
           ShareActionButton(video: video, onInteracted: onInteracted),
           if (isPreviewMode)
             SaveActionButton.preview(onInteracted: onInteracted)

@@ -18987,4 +18987,277 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'فلمانے کے لیے کہیں بھی ٹیپ کر کے دبا کر رکھیں';
+
+  @override
+  String get walletTitle => 'والٹ';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash اور Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'یہ والٹ اس اکاؤنٹ کے لیے دستیاب نہیں ہے۔';
+
+  @override
+  String get walletApprovalNeededTitle => 'والٹ سیٹ اپ کی منظوری دیں';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'آپ کے سائنر کو Cashu والٹ سیٹ اپ کرنے کے لیے اجازت درکار ہے۔';
+
+  @override
+  String get walletApprovalNeededAction => 'دوبارہ کوشش کریں';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'پس منظر میں پچھلی ادائیگی چیک ہو رہی ہے۔ اگر بیلنس نامکمل لگے تو ریفریش کریں۔';
+
+  @override
+  String get walletRefreshTooltip => 'والٹ ریفریش کریں';
+
+  @override
+  String get walletDepositAction => 'جمع کریں';
+
+  @override
+  String get walletWithdrawAction => 'نکالیں';
+
+  @override
+  String get walletReceiveTokenAction => 'ٹوکن وصول کریں';
+
+  @override
+  String get walletSendTokenAction => 'ٹوکن بھیجیں';
+
+  @override
+  String get walletDepositTitle => 'Lightning کے ذریعے جمع کریں';
+
+  @override
+  String get walletAmountSatsLabel => 'رقم (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'انوائس بنائیں';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning انوائس';
+
+  @override
+  String get walletCopyInvoiceAction => 'انوائس کاپی کریں';
+
+  @override
+  String get walletInvoiceCopied => 'انوائس کلپ بورڈ پر کاپی ہو گئی';
+
+  @override
+  String get walletCheckPaymentAction => 'ادائیگی چیک کریں';
+
+  @override
+  String get walletDismissAction => 'بند کریں';
+
+  @override
+  String get walletWithdrawTitle => 'Lightning انوائس ادا کریں';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 انوائس';
+
+  @override
+  String get walletPayInvoiceAction => 'انوائس ادا کریں';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashu ٹوکن کیش کریں';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu ٹوکن (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'کیش کریں';
+
+  @override
+  String get walletSendTokenTitle => 'Cashu ٹوکن بنائیں';
+
+  @override
+  String get walletExportTokenAction => 'ٹوکن بنائیں';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu ٹوکن تیار ہے';
+
+  @override
+  String get walletCopyTokenAction => 'ٹوکن کاپی کریں';
+
+  @override
+  String get walletTokenCopied => 'ٹوکن کلپ بورڈ پر کاپی ہو گیا';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning ایڈریس کاپی ہو گیا';
+
+  @override
+  String get walletMintsSectionTitle => 'منٹس';
+
+  @override
+  String get walletNoMintsConfigured => 'ابھی کوئی منٹ ترتیب نہیں دیا گیا۔';
+
+  @override
+  String get walletAddMintAction => 'منٹ شامل کریں';
+
+  @override
+  String get walletAddMintTitle => 'Cashu منٹ شامل کریں';
+
+  @override
+  String get walletMintUrlLabel => 'منٹ URL';
+
+  @override
+  String get walletHistorySectionTitle => 'حالیہ سرگرمی';
+
+  @override
+  String get walletHistoryEmpty => 'ابھی تک والٹ کی کوئی سرگرمی نہیں۔';
+
+  @override
+  String get walletHistoryReceived => 'موصول شدہ';
+
+  @override
+  String get walletHistorySent => 'بھیجا گیا';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'آپ کے والٹ میں $count sats شامل کیے گئے',
+      one: 'آپ کے والٹ میں $count sat شامل کیا گیا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'انوائس ابھی ادا نہیں ہوئی۔ ادائیگی کر کے دوبارہ چیک کریں۔';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats کیش ہو گئے',
+      one: '$count sat کیش ہو گیا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats کا ٹوکن بن گیا',
+      one: '$count sat کا ٹوکن بن گیا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ادا ہو گئے',
+      one: '$count sat ادا ہو گیا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'ادائیگی کی تصدیق زیر التوا ہے۔';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'ادائیگی کی کیفیت غیر یقینی ہے — رقم ابھی عمل میں ہو سکتی ہے۔ دوبارہ کوشش سے پہلے والٹ ریفریش کریں۔';
+
+  @override
+  String get walletFeedbackMintAdded => 'منٹ شامل ہو گیا';
+
+  @override
+  String get walletGenericError => 'والٹ آپریشن ناکام ہو گیا';
+
+  @override
+  String get walletNotReadyError =>
+      'والٹ ابھی تیار نہیں ہے۔ سیٹ اپ مکمل کرنے کے لیے سیٹنگز میں والٹ کھولیں۔';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '$recipient کو Zap بھیجیں';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zap بھیجیں';
+
+  @override
+  String get zapCustomAmountLabel => 'مخصوص رقم (sats)';
+
+  @override
+  String get zapCommentLabel => 'نوٹ (اختیاری)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats کا Zap بھیجیں',
+      one: '$count sat کا Zap بھیجیں',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'ناکافی بیلنس۔ جاری رکھنے کے لیے Lightning کے ذریعے sats جمع کریں۔';
+
+  @override
+  String get zapAddSatsAction => 'Lightning کے ذریعے sats شامل کریں';
+
+  @override
+  String get zapSendingLabel => 'Zap بھیجا جا رہا ہے...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats کا Zap بھیجا گیا',
+      one: '$count sat کا Zap بھیجا گیا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap تصدیق کا منتظر ہے';
+
+  @override
+  String get zapUncertainTitle => 'Zap کی کیفیت غیر یقینی';
+
+  @override
+  String get zapUncertainBody =>
+      'یہ ادائیگی ابھی عمل میں ہو سکتی ہے۔ اندھا دھند دوبارہ کوشش نہ کریں — پہلے اپنا والٹ ریفریش کریں۔';
+
+  @override
+  String get zapFailedTitle => 'Zap ناکام ہو گیا';
+
+  @override
+  String get zapDoneAction => 'مکمل';
+
+  @override
+  String get zapRetryAction => 'دوبارہ کوشش کریں';
+
+  @override
+  String get zapCancelAction => 'منسوخ کریں';
 }

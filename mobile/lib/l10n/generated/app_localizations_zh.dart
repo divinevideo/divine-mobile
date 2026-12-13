@@ -17873,4 +17873,262 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderShutterHintClassic => '任意位置轻点并长按即可拍摄';
+
+  @override
+  String get walletTitle => '钱包';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu 电子现金与 Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => '此账号暂不可使用钱包。';
+
+  @override
+  String get walletApprovalNeededTitle => '批准钱包设置';
+
+  @override
+  String get walletApprovalNeededBody => '您的签名器需要授权才能设置 Cashu 钱包。';
+
+  @override
+  String get walletApprovalNeededAction => '重试';
+
+  @override
+  String get walletPendingRecoveryNotice => '正在后台核对上一笔付款。如果余额显示不完整，请刷新。';
+
+  @override
+  String get walletRefreshTooltip => '刷新钱包';
+
+  @override
+  String get walletDepositAction => '充值';
+
+  @override
+  String get walletWithdrawAction => '提现';
+
+  @override
+  String get walletReceiveTokenAction => '收取代币';
+
+  @override
+  String get walletSendTokenAction => '发送代币';
+
+  @override
+  String get walletDepositTitle => '通过 Lightning 充值';
+
+  @override
+  String get walletAmountSatsLabel => '金额 (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => '创建发票';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning 发票';
+
+  @override
+  String get walletCopyInvoiceAction => '复制发票';
+
+  @override
+  String get walletInvoiceCopied => '发票已复制到剪贴板';
+
+  @override
+  String get walletCheckPaymentAction => '检查付款';
+
+  @override
+  String get walletDismissAction => '关闭';
+
+  @override
+  String get walletWithdrawTitle => '支付 Lightning 发票';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 发票';
+
+  @override
+  String get walletPayInvoiceAction => '支付发票';
+
+  @override
+  String get walletReceiveTokenTitle => '兑换 Cashu 代币';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu 代币 (cashuB...)';
+
+  @override
+  String get walletRedeemAction => '兑换';
+
+  @override
+  String get walletSendTokenTitle => '创建 Cashu 代币';
+
+  @override
+  String get walletExportTokenAction => '创建代币';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu 代币已就绪';
+
+  @override
+  String get walletCopyTokenAction => '复制代币';
+
+  @override
+  String get walletTokenCopied => '代币已复制到剪贴板';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning 地址已复制';
+
+  @override
+  String get walletMintsSectionTitle => '铸币厂';
+
+  @override
+  String get walletNoMintsConfigured => '尚未配置铸币厂。';
+
+  @override
+  String get walletAddMintAction => '添加铸币厂';
+
+  @override
+  String get walletAddMintTitle => '添加 Cashu 铸币厂';
+
+  @override
+  String get walletMintUrlLabel => '铸币厂 URL';
+
+  @override
+  String get walletHistorySectionTitle => '最近记录';
+
+  @override
+  String get walletHistoryEmpty => '暂无钱包记录。';
+
+  @override
+  String get walletHistoryReceived => '收入';
+
+  @override
+  String get walletHistorySent => '支出';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已向钱包添加 $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending => '发票尚未支付。请支付后再检查。';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已兑换 $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已创建 $count sats 代币',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已支付 $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => '付款正在等待确认。';
+
+  @override
+  String get walletFeedbackWithdrawUncertain => '付款状态不确定——资金可能仍在处理中。重试前请先刷新钱包。';
+
+  @override
+  String get walletFeedbackMintAdded => '已添加铸币厂';
+
+  @override
+  String get walletGenericError => '钱包操作失败';
+
+  @override
+  String get walletNotReadyError => '钱包尚未就绪。请在设置中打开钱包以完成配置。';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '向 $recipient 发送 Zap';
+  }
+
+  @override
+  String get zapSheetTitleFallback => '发送 Zap';
+
+  @override
+  String get zapCustomAmountLabel => '自定义金额 (sats)';
+
+  @override
+  String get zapCommentLabel => '附言（可选）';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zap $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance => '余额不足。请通过 Lightning 充值 sats 后继续。';
+
+  @override
+  String get zapAddSatsAction => '通过 Lightning 充值 sats';
+
+  @override
+  String get zapSendingLabel => '正在发送 Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已发送 $count sats Zap',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap 等待确认';
+
+  @override
+  String get zapUncertainTitle => 'Zap 状态不确定';
+
+  @override
+  String get zapUncertainBody => '此付款可能仍在处理中。请勿盲目重试——先刷新钱包核对状态。';
+
+  @override
+  String get zapFailedTitle => 'Zap 失败';
+
+  @override
+  String get zapDoneAction => '完成';
+
+  @override
+  String get zapRetryAction => '重试';
+
+  @override
+  String get zapCancelAction => '取消';
 }
