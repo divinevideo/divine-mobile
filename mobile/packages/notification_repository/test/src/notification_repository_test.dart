@@ -9370,5 +9370,94 @@ void main() {
         },
       );
     });
+
+    group('video metadata lookup skip', () {
+      final videoId = 'a' * 64;
+      const thumbnail = 'https://cdn.example.com/thumb.jpg';
+
+      RelayNotification likeWithPayload({
+        String rootEventPubkey = userPubkey,
+        String? rootEventId,
+        String? referencedDTag = 'd_complete',
+        String? referencedVideoThumbnail = thumbnail,
+        String? referencedVideoTitle = 'Complete Title',
+      }) => makeNotification(
+        id: 'n_like',
+        referencedEventId: videoId,
+        rootEventId: rootEventId ?? videoId,
+        rootEventPubkey: rootEventPubkey,
+        referencedDTag: referencedDTag,
+        referencedVideoThumbnail: referencedVideoThumbnail,
+        referencedVideoTitle: referencedVideoTitle,
+      );
+
+      final incompletePayloads = <String, RelayNotification Function()>{
+        'the root author is someone else': () =>
+            likeWithPayload(rootEventPubkey: 'other_creator'),
+        'the thread root is another event': () =>
+            likeWithPayload(rootEventId: 'b' * 64),
+        'the payload has no d-tag': () => likeWithPayload(referencedDTag: null),
+        'the payload has no thumbnail': () =>
+            likeWithPayload(referencedVideoThumbnail: null),
+        'the payload has no title': () =>
+            likeWithPayload(referencedVideoTitle: null),
+      };
+
+      for (final MapEntry(key: reason, value: build)
+          in incompletePayloads.entries) {
+        test('looks the video up when $reason', () async {
+          stubNotifications([build()]);
+
+          await repository.refresh();
+
+          verify(() => funnelcakeApiClient.getVideoStats(videoId)).called(1);
+        });
+      }
+
+      test('looks the source video up for a video-sourced mention', () async {
+        stubNotifications([
+          makeNotification(
+            id: 'n_mention',
+            notificationType: 'mention',
+            sourceKind: 34236,
+            sourceEventId: videoId,
+            referencedEventId: null,
+            rootEventId: videoId,
+            rootEventPubkey: userPubkey,
+            referencedDTag: 'd_complete',
+            referencedVideoThumbnail: thumbnail,
+            referencedVideoTitle: 'Complete Title',
+          ),
+        ]);
+
+        await repository.refresh();
+
+        verify(() => funnelcakeApiClient.getVideoStats(videoId)).called(1);
+      });
+
+      test(
+        'relabels a like once metadata names another creator as the owner',
+        () async {
+          stubVideoStats(
+            videoId,
+            makeVideoStats(id: videoId, pubkey: 'other_creator'),
+          );
+          stubNotifications([
+            likeWithPayload(rootEventPubkey: 'other_creator'),
+          ]);
+
+          final page = await repository.refresh();
+
+          expect(
+            page.items.single,
+            isA<ActorNotification>().having(
+              (n) => n.isTaggedVideo,
+              'isTaggedVideo',
+              isTrue,
+            ),
+          );
+        },
+      );
+    });
   });
 }
