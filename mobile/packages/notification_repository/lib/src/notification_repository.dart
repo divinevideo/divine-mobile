@@ -2674,22 +2674,16 @@ class NotificationRepository {
     return true;
   }
 
+  /// Ids of the video anchors that still need metadata.
+  ///
+  /// Only anchors are looked up: grouping, ownership and navigation read
+  /// metadata by anchor id alone, and any other id (a parent comment, a
+  /// follow's target) would be omitted by the bulk endpoint and then cost a
+  /// second, per-id round trip.
   List<String> _videoMetadataEventIds(List<RelayNotification> raw) {
     final eventIds = <String>{};
     for (final notification in raw) {
       final kind = _mapNotificationKind(notification);
-      final referencedEventId = notification.referencedEventId;
-      if (referencedEventId != null &&
-          referencedEventId.isNotEmpty &&
-          _isEventId(referencedEventId) &&
-          !_hasCompleteRecipientVideoMetadata(
-            notification,
-            kind: kind,
-            eventId: referencedEventId,
-          )) {
-        eventIds.add(referencedEventId);
-      }
-
       if (!_isVideoAnchoredNotification(kind, notification)) continue;
       final anchorEventId = _videoAnchorEventId(kind, notification);
       if (anchorEventId != null &&

@@ -9459,5 +9459,38 @@ void main() {
         },
       );
     });
+
+    group('video metadata ids', () {
+      test(
+        'looks up only video anchors, not the parent comment of a reply',
+        () async {
+          final videoId = 'd' * 64;
+          final parentCommentId = 'c' * 64;
+          stubVideoStats(videoId, makeVideoStats(id: videoId));
+          stubNotifications([
+            makeNotification(
+              id: 'n_like',
+              sourceEventId: 'src_like',
+              referencedEventId: videoId,
+            ),
+            makeNotification(
+              id: 'n_reply',
+              sourceEventId: 'src_reply',
+              notificationType: 'comment',
+              sourceKind: 1111,
+              referencedEventId: parentCommentId,
+              isReferencedVideo: false,
+              rootEventId: videoId,
+            ),
+          ]);
+
+          await repository.refresh();
+
+          verify(() => funnelcakeApiClient.getVideoStats(videoId)).called(1);
+          verifyNever(() => funnelcakeApiClient.getVideoStats(parentCommentId));
+          verifyNever(() => funnelcakeApiClient.getVideosByIds(any()));
+        },
+      );
+    });
   });
 }
