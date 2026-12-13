@@ -9256,5 +9256,119 @@ void main() {
         },
       );
     });
+
+    group('refreshFeed joining a background refresh', () {
+      late List<Completer<NotificationResponse>> responses;
+
+      NotificationResponse responseWith(String id) => NotificationResponse(
+        notifications: [makeNotification(id: id)],
+        unreadCount: 0,
+        hasMore: false,
+      );
+
+      setUp(() async {
+        // A loaded inbox puts the unfiltered feed in the live-feed loop, the
+        // path refreshApplied takes in production.
+        stubNotifications([makeNotification(id: 'n_loaded')]);
+        await repository.getNotifications();
+        responses = [];
+        when(
+          () => funnelcakeApiClient.getNotifications(
+            pubkey: any(named: 'pubkey'),
+            cursor: any(named: 'cursor'),
+            cursorId: any(named: 'cursorId'),
+            types: any(named: 'types'),
+            requestUri: any(named: 'requestUri'),
+            authHeaders: any(named: 'authHeaders'),
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) {
+          final response = Completer<NotificationResponse>();
+          responses.add(response);
+          return response.future;
+        });
+      });
+
+      test(
+        'joins the refresh refreshApplied started for a loaded inbox',
+        () async {
+          final background = repository.refreshApplied();
+          await pumpEventQueue();
+          expect(responses, hasLength(1));
+
+          final foreground = repository.refreshFeed(null);
+          await pumpEventQueue();
+          expect(responses, hasLength(1));
+
+          responses.single.complete(responseWith('n_resumed'));
+          final (applied, page) = await (background, foreground).wait;
+          expect(applied, isTrue);
+          expect(page.items, hasLength(1));
+        },
+      );
+
+      test(
+        'makes its own request once the background refresh has finished',
+        () async {
+          final background = repository.refreshApplied();
+          await pumpEventQueue();
+          responses.single.complete(responseWith('n_resumed'));
+          expect(await background, isTrue);
+
+          final foreground = repository.refreshFeed(null);
+          await pumpEventQueue();
+          expect(responses, hasLength(2));
+
+          responses.last.complete(responseWith('n_opened'));
+          expect((await foreground).items, hasLength(1));
+        },
+      );
+
+      test(
+        'stops joining a background refresh that refresh() replaced',
+        () async {
+          final background = repository.refreshApplied();
+          await pumpEventQueue();
+          final replacing = repository.refresh();
+          await pumpEventQueue();
+          expect(responses, hasLength(2));
+          responses[1].complete(responseWith('n_replacing'));
+          await replacing;
+
+          final foreground = repository.refreshFeed(null);
+          await pumpEventQueue();
+          expect(responses, hasLength(3));
+
+          responses[2].complete(responseWith('n_opened'));
+          responses[0].complete(responseWith('n_stale'));
+          await foreground;
+          expect(await background, isFalse);
+        },
+      );
+
+      test(
+        'keeps the newer background refresh joinable when an older one '
+        'finishes first',
+        () async {
+          final older = repository.refreshApplied();
+          await pumpEventQueue();
+          final newer = repository.refreshApplied();
+          await pumpEventQueue();
+          expect(responses, hasLength(2));
+
+          responses[0].complete(responseWith('n_older'));
+          expect(await older, isFalse);
+
+          final foreground = repository.refreshFeed(null);
+          await pumpEventQueue();
+          expect(responses, hasLength(2));
+
+          responses[1].complete(responseWith('n_newer'));
+          final (applied, page) = await (newer, foreground).wait;
+          expect(applied, isTrue);
+          expect(page.items, hasLength(1));
+        },
+      );
+    });
   });
 }
