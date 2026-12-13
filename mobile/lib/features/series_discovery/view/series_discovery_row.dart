@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:models/models.dart' show UserProfile;
+import 'package:models/models.dart' show UserProfile, VideoEvent;
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
@@ -48,35 +48,54 @@ double _coverWidthFor(double rowWidth) =>
     (rowWidth - _sidePadding - _coverGap * _coversAcross.floor()) /
     _coversAcross;
 
-/// The covers the viewer's preview policy allows for one row's episodes, by
-/// video id, read in one batch. The index's cover URLs lack the metadata that
-/// policy needs, and an episode not by the series' creator gets no cover.
+/// What one row's cover lookup found, by video id.
+typedef _CoverLookup = ({
+  /// The covers the viewer's preview policy allows.
+  Map<String, String> urls,
+
+  /// The episodes the lookup read and left out: posted by someone other
+  /// than the series' creator, or hidden by the viewer's preview policy.
+  Set<String> hidden,
+});
+
+/// The covers the viewer's preview policy allows for one row's episodes, and
+/// the episodes it hides, read in one batch. The index's cover URLs lack the
+/// metadata that policy needs, and an episode not by the series' creator gets
+/// no cover.
 final FutureProviderFamily<
-  Map<String, String>,
+  _CoverLookup,
   ({String? author, List<DiscoveredSeriesEpisode> episodes})
 >
-_episodeCoverUrlsProvider = FutureProvider.autoDispose.family((ref, row) async {
+_episodeCoversProvider = FutureProvider.autoDispose.family((ref, row) async {
+  const none = (urls: <String, String>{}, hidden: <String>{});
   final ids = [
     for (final episode in row.episodes)
       if (episode.thumbnailUrl != null) episode.videoId,
   ];
-  if (ids.isEmpty) return const {};
+  if (ids.isEmpty) return none;
 
   final videos = ref.watch(videosRepositoryProvider);
   final hidesPreview = ref.watch(curatedListThumbnailFilterProvider);
   await ref.watch(curatedListThumbnailPolicyInitializedProvider.future);
-  if (!ref.mounted) return const {};
+  if (!ref.mounted) return none;
 
   final episodes = await videos.getVideosByIds(
     ids,
     hydrateBulkStats: false,
     includeFeedShape: false,
   );
-  return {
-    for (final episode in episodes)
-      if (episode.pubkey == row.author && !hidesPreview(episode))
-        episode.id: ?episode.effectiveThumbnailUrl,
-  };
+  bool isShown(VideoEvent episode) =>
+      episode.pubkey == row.author && !hidesPreview(episode);
+  return (
+    urls: {
+      for (final episode in episodes)
+        if (isShown(episode)) episode.id: ?episode.effectiveThumbnailUrl,
+    },
+    hidden: {
+      for (final episode in episodes)
+        if (!isShown(episode)) episode.id,
+    },
+  );
 });
 
 /// One series on Explore's Series tab.
@@ -278,19 +297,21 @@ class _EpisodeCovers extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final episodes = series.episodes;
-    final covers = ref
-        .watch(
-          _episodeCoverUrlsProvider((
-            author: series.list.pubkey,
-            episodes: episodes,
-          )),
-        )
-        .when(
-          skipLoadingOnRefresh: false,
-          data: (urls) => urls,
-          error: (_, _) => const <String, String>{},
-          loading: () => const <String, String>{},
-        );
+    final lookup = ref.watch(
+      _episodeCoversProvider((
+        author: series.list.pubkey,
+        episodes: episodes,
+      )),
+    );
+    // Covers clear while a changed policy is read again; an episode already
+    // found hidden keeps its title hidden meanwhile.
+    final covers = lookup.when(
+      skipLoadingOnRefresh: false,
+      data: (covers) => covers.urls,
+      error: (_, _) => const <String, String>{},
+      loading: () => const <String, String>{},
+    );
+    final hidden = lookup.value?.hidden ?? const <String>{};
     return LayoutBuilder(
       builder: (context, constraints) {
         final coverWidth = _coverWidthFor(constraints.maxWidth);
@@ -309,6 +330,7 @@ class _EpisodeCovers extends ConsumerWidget {
                 key: ValueKey(episode.videoId),
                 episode: episode,
                 thumbnailUrl: covers[episode.videoId],
+                isHidden: hidden.contains(episode.videoId),
                 width: coverWidth,
                 isWatched: watchedVideoIds.contains(episode.videoId),
                 isNext: episode.number == nextEpisodeNumber,
@@ -333,10 +355,14 @@ double _episodeTitleHeight(BuildContext context) {
 }
 
 /// One episode: its cover with its number, and its title under it.
+///
+/// A hidden episode shows "Episode N" in place of its title, as the series
+/// player's episode list does for an episode the viewer cannot see.
 class _EpisodeCover extends StatelessWidget {
   const _EpisodeCover({
     required this.episode,
     required this.thumbnailUrl,
+    required this.isHidden,
     required this.width,
     required this.isWatched,
     required this.isNext,
@@ -346,6 +372,7 @@ class _EpisodeCover extends StatelessWidget {
 
   final DiscoveredSeriesEpisode episode;
   final String? thumbnailUrl;
+  final bool isHidden;
   final double width;
   final bool isWatched;
   final bool isNext;
@@ -362,11 +389,12 @@ class _EpisodeCover extends StatelessWidget {
         : isNext
         ? l10n.seriesDiscoveryEpisodeUpNext(number)
         : l10n.seriesStripEpisodeNotWatched(number);
+    final title = isHidden ? '' : episode.title;
     return Semantics(
       button: true,
-      label: episode.title.isEmpty
+      label: title.isEmpty
           ? status
-          : l10n.seriesDiscoveryEpisodeWithTitle(status, episode.title),
+          : l10n.seriesDiscoveryEpisodeWithTitle(status, title),
       excludeSemantics: true,
       onTap: onTap,
       child: SeriesTapTarget(
@@ -410,7 +438,9 @@ class _EpisodeCover extends StatelessWidget {
                 ),
               ),
               Text(
-                episode.title,
+                isHidden
+                    ? l10n.videoSeriesEpisodeBadgeSemanticLabel(number)
+                    : episode.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: VineTheme.bodySmallFont(

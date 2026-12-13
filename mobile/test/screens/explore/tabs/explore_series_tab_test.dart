@@ -124,7 +124,8 @@ void main() {
 
     group('renders', () {
       testWidgets(
-        'loads covers only for episodes allowed by the thumbnail policy',
+        'shows covers and titles only for episodes the thumbnail policy '
+        'allows',
         (
           tester,
         ) async {
@@ -203,6 +204,7 @@ void main() {
             ),
           );
           expect(find.byType(VineCachedImage), findsNothing);
+          expect(find.text('Hidden cover'), findsOneWidget);
 
           metadata.complete([allowed, hidden]);
           await tester.pump();
@@ -212,7 +214,12 @@ void main() {
                 .imageUrl,
             allowedUrl,
           );
-          expect(find.text('Hidden cover'), findsOneWidget);
+          expect(find.text('Hidden cover'), findsNothing);
+          expect(
+            find.text(_l10n.videoSeriesEpisodeBadgeSemanticLabel('2')),
+            findsOneWidget,
+          );
+          expect(find.text('Allowed episode'), findsOneWidget);
 
           final container = ProviderScope.containerOf(
             tester.element(find.byType(ExploreSeriesView)),

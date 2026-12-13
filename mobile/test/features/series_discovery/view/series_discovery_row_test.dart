@@ -219,6 +219,46 @@ void main() {
         expect(inCover('e2', coverImage()), findsNothing);
       });
 
+      testWidgets('show "Episode N" in place of the title of an episode '
+          'posted by someone other than the series creator', (tester) async {
+        when(() => readMetadata(['e1', 'e2'])).thenAnswer(
+          (_) async => [
+            metadataFor('e1'),
+            metadataFor('e2', pubkey: testPubkeyFromSeed(4)),
+          ],
+        );
+        final handle = tester.ensureSemantics();
+
+        await tester.pumpWidget(
+          buildCoveredRow(
+            seriesWith(const [
+              firstEpisode,
+              DiscoveredSeriesEpisode(
+                number: 2,
+                videoId: 'e2',
+                title: 'Not by the creator',
+                thumbnailUrl: indexUrl,
+              ),
+            ]),
+          ),
+        );
+        expect(find.text('Not by the creator'), findsOneWidget);
+
+        await tester.pump();
+
+        expect(find.text('Market one'), findsOneWidget);
+        expect(find.text('Not by the creator'), findsNothing);
+        expect(
+          find.text(_l10n.videoSeriesEpisodeBadgeSemanticLabel('2')),
+          findsOneWidget,
+        );
+        expect(
+          tester.getSemantics(find.byKey(const ValueKey('e2'))).label,
+          isNot(contains('Not by the creator')),
+        );
+        handle.dispose();
+      });
+
       testWidgets('show no cover, not even the index preview, when the '
           'episode metadata cannot be read', (tester) async {
         when(
