@@ -432,9 +432,24 @@ const _bech32Generators = <int>[
   0x2a1462b3,
 ];
 
-String _bolt11ForSats(int sats) {
+String _bolt11ForSats(int sats, {String? description}) {
   final hrp = 'lnbc${sats * 10}n';
-  final words = <int>[0, 0, 0, 0, 1, 2, 3, ...List<int>.filled(104, 0)];
+  final words = <int>[
+    0,
+    0,
+    0,
+    0,
+    1,
+    2,
+    3,
+    if (description != null) ...[
+      23,
+      1,
+      20,
+      ...Nip19.convertBits(sha256Bytes(utf8.encode(description)), 8, 5, true),
+    ],
+    ...List<int>.filled(104, 0),
+  ];
   final values = <int>[
     for (var i = 0; i < hrp.length; i++) hrp.codeUnitAt(i) >> 5,
     0,
@@ -1069,7 +1084,12 @@ void main() {
             );
           }
           return http.Response(
-            jsonEncode(<String, dynamic>{'pr': _bolt11ForSats(21)}),
+            jsonEncode(<String, dynamic>{
+              'pr': _bolt11ForSats(
+                21,
+                description: request.url.queryParameters['nostr'],
+              ),
+            }),
             200,
           );
         }),

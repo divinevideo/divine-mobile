@@ -213,7 +213,6 @@ class LnurlZapClient {
       callback,
       allowInsecureLocalhost: _allowInsecureLocalhost,
     );
-    final allowsNostr = json['allowsNostr'] == true;
     final rawNostrPubkey = json['nostrPubkey'];
     final nostrPubkey =
         rawNostrPubkey is String &&
@@ -231,7 +230,7 @@ class LnurlZapClient {
         callbackUrl: validatedCallback,
         minSendableMsat: minSendable,
         maxSendableMsat: maxSendable,
-        allowsNostr: allowsNostr,
+        allowsNostr: json['allowsNostr'] == true && nostrPubkey != null,
         nostrPubkey: nostrPubkey,
         commentAllowed: commentAllowed < 0 ? 0 : commentAllowed,
       ),
@@ -262,11 +261,10 @@ class LnurlZapClient {
     final params = <String>[
       'amount=${Uri.encodeQueryComponent('$amountMsat')}',
     ];
+    String? zapRequestJson;
     if (signedZapRequest9734 != null && metadata.allowsNostr) {
-      final encodedEvent = Uri.encodeQueryComponent(
-        jsonEncode(signedZapRequest9734.toJson()),
-      );
-      params.add('nostr=$encodedEvent');
+      zapRequestJson = jsonEncode(signedZapRequest9734.toJson());
+      params.add('nostr=${Uri.encodeQueryComponent(zapRequestJson)}');
     } else if (comment.isNotEmpty && metadata.commentAllowed > 0) {
       final clipped = comment.length > metadata.commentAllowed
           ? comment.substring(0, metadata.commentAllowed)
@@ -295,6 +293,12 @@ class LnurlZapClient {
     if (!decoded.matchesExactSats(amountSats)) {
       throw LnurlZapException(
         'LNURL invoice amount does not match requested $amountSats sats',
+      );
+    }
+    if (zapRequestJson != null &&
+        decoded.descriptionHashHex != _descriptionHash(zapRequestJson)) {
+      throw const LnurlZapException(
+        'Invoice description hash does not match the signed zap request',
       );
     }
     return (bolt11: pr.trim(), decoded: decoded);
@@ -372,9 +376,9 @@ Event buildUnsignedZapRequest9734({
 /// 1. `9735` itself has a valid NIP-01 ID and signature (and matches
 ///    [expectedLnurlPubkey] if supplied).
 /// 2. Embedded `description` tag parses as a valid, signed kind `9734` event.
-/// 3. `bolt11` tag decodes to a valid BOLT11 invoice whose amount matches the
-///    embedded `9734` `amount` tag (if present) and whose `h` description hash
-///    (if present) matches `sha256(utf8(description))`.
+/// 3. `bolt11` tag decodes to a BOLT11 invoice whose amount matches the
+///    embedded `9734` `amount` tag (if present) and whose description hash
+///    matches `sha256(utf8(description))`.
 VerifiedZapReceipt? verifyZapReceipt9735(
   Event receipt, {
   String? expectedLnurlPubkey,
@@ -406,11 +410,8 @@ VerifiedZapReceipt? verifyZapReceipt9735(
   final amountSats = invoice.amountSats;
   if (amountSats == null || amountSats <= 0) return null;
 
-  if (invoice.descriptionHashHex != null) {
-    final descDigest = bytesToHex(
-      sha256Bytes(Uint8List.fromList(utf8.encode(descriptionRaw))),
-    );
-    if (descDigest != invoice.descriptionHashHex) return null;
+  if (invoice.descriptionHashHex != _descriptionHash(descriptionRaw)) {
+    return null;
   }
 
   final Event zapRequest;
@@ -462,6 +463,9 @@ VerifiedZapReceipt? verifyZapReceipt9735(
     targetAddress: targetAddress,
   );
 }
+
+String _descriptionHash(String description) =>
+    bytesToHex(sha256Bytes(Uint8List.fromList(utf8.encode(description))));
 
 String _validateEndpointUrl(
   String rawUrl, {

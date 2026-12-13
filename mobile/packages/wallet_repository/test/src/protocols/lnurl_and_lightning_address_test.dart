@@ -122,9 +122,9 @@ void main() {
 
     test('fetches metadata, encodes query safely, and refuses mismatched '
         'BOLT11 invoice amounts', () async {
-      final goodInvoice = _syntheticBolt11('lnbc210n'); // 21 sats
       final badInvoice = _syntheticBolt11('lnbc500n'); // 50 sats
       Uri? capturedCallbackUri;
+      var bindDescription = true;
 
       final client = LnurlZapClient(
         httpClient: MockClient((request) async {
@@ -143,6 +143,13 @@ void main() {
           }
           capturedCallbackUri = request.url;
           final returnBad = request.url.queryParameters['amount'] == '22000';
+          final description = request.url.queryParameters['nostr'];
+          final goodInvoice = _syntheticBolt11(
+            'lnbc210n',
+            descriptionHash32: bindDescription && description != null
+                ? sha256Bytes(utf8.encode(description))
+                : null,
+          );
           return http.Response(
             jsonEncode(<String, dynamic>{
               'pr': returnBad ? badInvoice : goodInvoice,
@@ -184,6 +191,16 @@ void main() {
       expect(result.decoded.matchesExactSats(21), isTrue);
       expect(capturedCallbackUri?.queryParameters['amount'], equals('21000'));
       expect(capturedCallbackUri?.queryParameters['nostr'], isNotNull);
+
+      bindDescription = false;
+      await expectLater(
+        client.requestVerifiedInvoice(
+          metadata: resolved.metadata,
+          amountSats: 21,
+          signedZapRequest9734: signedReq,
+        ),
+        throwsA(isA<LnurlZapException>()),
+      );
 
       // Mismatched invoice (50 sats when 22 sats requested) must throw.
       await expectLater(
