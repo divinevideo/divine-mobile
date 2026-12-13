@@ -975,6 +975,7 @@ class CashuWalletRepository implements WalletRepository {
       mintUrl: mintUrl,
       unit: 'sat',
       outputs: blinded.pending,
+      inputSecrets: token.proofs.map((proof) => proof.secret).toList(),
       createdAtMs: _clock().millisecondsSinceEpoch,
       amountSats: netAmount,
     );
@@ -1820,13 +1821,7 @@ class CashuWalletRepository implements WalletRepository {
         return _meltOutcome(op, PaymentOutcome.pending, eventId: eventId);
       }
       if (status.state == MeltQuoteState.unpaid) {
-        final ys = op.inputSecrets.map(computeProofYHex).toSet();
-        final proofStates = await client.checkProofStates(ys.toList());
-        final unspent = {
-          for (final proof in proofStates)
-            if (proof.state == ProofSpendState.unspent) proof.y.toLowerCase(),
-        };
-        if (ys.length == unspent.length && ys.containsAll(unspent)) {
+        if (await _inputsAreUnspent(client, op.inputSecrets)) {
           final now = _clock().millisecondsSinceEpoch;
           final firstUnpaid = op.firstEmptyRestoreAtMs;
           if (explicitRefusal ||
@@ -1862,8 +1857,7 @@ class CashuWalletRepository implements WalletRepository {
         };
         outputs = [
           for (final message in restored.outputs)
-            if (byBlindedPoint[message.b_.toLowerCase()] case final output?)
-              output,
+            ?byBlindedPoint[message.b_.toLowerCase()],
         ];
         if (outputs.toSet().length != restored.outputs.length) {
           return _meltOutcome(op, PaymentOutcome.unknown, eventId: eventId);
@@ -1925,6 +1919,22 @@ class CashuWalletRepository implements WalletRepository {
       // entry until it can verify the outcome and put any change back.
       return _meltOutcome(op, PaymentOutcome.unknown, eventId: eventId);
     }
+  }
+
+  Future<bool> _inputsAreUnspent(
+    CashuMintClient client,
+    List<String> inputSecrets,
+  ) async {
+    if (inputSecrets.isEmpty) return false;
+    final ys = inputSecrets.map(computeProofYHex).toSet();
+    final states = await client.checkProofStates(ys.toList());
+    final unspent = {
+      for (final proof in states)
+        if (proof.state == ProofSpendState.unspent) proof.y.toLowerCase(),
+    };
+    return states.length == ys.length &&
+        ys.length == unspent.length &&
+        ys.containsAll(unspent);
   }
 
   /// Recovers all unsettled WAL operations via NUT-09, including stranded
@@ -2021,10 +2031,6 @@ class CashuWalletRepository implements WalletRepository {
     if (opsForQuote.isEmpty) return current;
 
     final nowMs = _clock().millisecondsSinceEpoch;
-    var anyRecovered = false;
-    var anyUnanswered = false;
-    var anyStillInGrace = false;
-
     for (final op in opsForQuote) {
       final pastGrace =
           op.firstEmptyRestoreAtMs != null &&
@@ -2040,37 +2046,16 @@ class CashuWalletRepository implements WalletRepository {
           keepAfterGrace: true,
         );
         current = restored.state;
-        if (restored.recoveredAmount > 0) {
-          anyRecovered = true;
-          break;
-        }
-        final updated = current.pendingOperations
-            .where((o) => o.id == op.id)
-            .firstOrNull;
-        if (updated != null) {
-          final stillWaiting =
-              updated.firstEmptyRestoreAtMs == null ||
-              nowMs - updated.firstEmptyRestoreAtMs! <
-                  _config.emptyRestoreGrace.inMilliseconds;
-          if (stillWaiting) anyStillInGrace = true;
-        }
+        if (restored.recoveredAmount > 0) return current;
       } on CashuMintHttpException catch (error) {
-        anyUnanswered = true;
         if (error.isUnreachable) {
           unreachableCounts[mintUrl] = (unreachableCounts[mintUrl] ?? 0) + 1;
         }
       }
     }
 
-    // Clear all records for this quote once recovered, OR when ISSUED with
-    // every record answered empty and past grace.
-    if (anyRecovered ||
-        (quote.state == MintQuoteState.issued &&
-            !anyUnanswered &&
-            !anyStillInGrace)) {
-      current = _removeDepositAndQuoteOps(current, mintUrl, quoteId);
-      await _saveState(current);
-    }
+    // ISSUED only confirms that the mint signed the quote's outputs. Keep
+    // their blinding data until restore returns them.
     return current;
   }
 
@@ -2096,7 +2081,11 @@ class CashuWalletRepository implements WalletRepository {
       if (!keepAfterGrace &&
           op.kind != PendingOperationKind.deposit &&
           op.kind != PendingOperationKind.lightningAddressClaim &&
-          elapsed >= _config.emptyRestoreGrace.inMilliseconds) {
+          elapsed >= _config.emptyRestoreGrace.inMilliseconds &&
+          await _inputsAreUnspent(
+            _mintClientFor(op.mintUrl),
+            op.inputSecrets,
+          )) {
         final next = _removePendingOp(state, op.id);
         await _saveState(next);
         return (state: next, recoveredAmount: 0);
@@ -2130,6 +2119,9 @@ class CashuWalletRepository implements WalletRepository {
       orderedOutputs.add(matched);
     }
 
+    if (orderedOutputs.toSet().length != op.outputs.length) {
+      return (state: state, recoveredAmount: 0);
+    }
     final rebuilt = unblindPendingOutputs(
       pendingOutputs: orderedOutputs,
       signatures: restored.signatures,
@@ -2251,8 +2243,9 @@ class CashuWalletRepository implements WalletRepository {
 
     for (final event in result.events) {
       if (event.kind != WalletKind.walletToken ||
-          event.pubkey != _accountPubkey)
+          event.pubkey != _accountPubkey) {
         continue;
+      }
       if (!event.isValid || !(event.hasVerifiedSignature || event.isSigned)) {
         continue;
       }
@@ -2424,6 +2417,7 @@ class CashuWalletRepository implements WalletRepository {
           mintUrl: parsed.normalizedMintUrl,
           unit: 'sat',
           outputs: blinded.pending,
+          inputSecrets: signedInputs.map((proof) => proof.secret).toList(),
           createdAtMs: _clock().millisecondsSinceEpoch,
           nutzapEventId: parsed.event.id,
           amountSats: netAmount,
@@ -2485,9 +2479,10 @@ class CashuWalletRepository implements WalletRepository {
           } else if (error.isMintRefusal && !error.isPendingMintError) {
             final restored = await _attemptRestoreOperation(current, op);
             current = restored.state;
-            if (restored.recoveredAmount == 0) {
-              // Permanently refused (e.g. already spent or unsupported lock) ->
-              // stop retrying forever.
+            if (restored.recoveredAmount == 0 &&
+                error.mintErrorCode == CashuMintErrorCode.proofsAlreadySpent) {
+              // The mint refused this new swap because another transaction
+              // has already spent these incoming proofs.
               current = _removePendingOp(current, op.id).copyWith(
                 unredeemableNutzapIds: <String>{
                   ...current.unredeemableNutzapIds,

@@ -1699,8 +1699,7 @@ void main() {
         final goodMelt = await repo2.meltToInvoice(bolt11: _bolt11ForSats(10));
         expect(goodMelt.outcome, equals(PaymentOutcome.paid));
 
-        // NUT-09 empty-restore grace window: first restore stamps timestamp,
-        // second restore after grace expires drops a swap op cleanly.
+        // An empty NUT-09 restore can lag mint settlement.
         var clockNow = DateTime.fromMillisecondsSinceEpoch(1765520000 * 1000);
         final graceState = (await store.read(accountPub))!;
         final dummyOut = blindMessage(
@@ -1708,6 +1707,8 @@ void main() {
           amount: 2,
           keysetId: mint1.keysetId,
         );
+        const pendingInput = 'pending-test-swap';
+        final pendingY = computeProofYHex(pendingInput);
         await store.write(
           graceState.copyWith(
             pendingOperations: <PendingMintOperation>[
@@ -1716,6 +1717,7 @@ void main() {
                 kind: PendingOperationKind.swap,
                 mintUrl: 'https://mint-1.example.com',
                 unit: 'sat',
+                inputSecrets: const [pendingInput],
                 outputs: <PendingBlindedOutput>[
                   PendingBlindedOutput(
                     amount: 2,
@@ -1745,8 +1747,12 @@ void main() {
         // First refresh stamps firstEmptyRestoreAtMs and keeps record.
         await repo3.refresh();
         expect(repo3.currentSnapshot.unsettledOperationCount, equals(1));
-        // After 4 minutes (>3m grace), empty restore drops the swap record.
+        // The elapsed grace window cannot retire a swap with spent inputs.
         clockNow = clockNow.add(const Duration(minutes: 4));
+        mint1.spentYs.add(pendingY);
+        await repo3.refresh();
+        expect(repo3.currentSnapshot.unsettledOperationCount, equals(1));
+        mint1._signOutput(dummyOut.message);
         await repo3.refresh();
         expect(repo3.currentSnapshot.unsettledOperationCount, equals(0));
 
