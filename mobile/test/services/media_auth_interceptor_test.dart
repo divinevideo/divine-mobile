@@ -12,6 +12,7 @@ import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/media_auth_interceptor.dart';
 import 'package:openvine/services/media_viewer_auth_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class MockAgeVerificationService extends Mock
     implements AgeVerificationService {}
@@ -24,6 +25,23 @@ class MockMediaViewerAuthService extends Mock
 class MockBuildContext extends Mock implements BuildContext {}
 
 class FakeBuildContext extends Fake implements BuildContext {}
+
+/// Asserts the protected-minor branch ran, rather than the decline branch or
+/// the catch-all, both of which also return [ViewerAuthUnavailable].
+void _expectProtectedMinorLoggedNotDecline() {
+  final messages = LogCaptureService().getRecentLogs().map(
+    (entry) => entry.message,
+  );
+  expect(messages, contains(contains('Protected minor account')));
+  expect(
+    messages,
+    isNot(contains(contains('declined adult content verification'))),
+  );
+  expect(
+    messages,
+    isNot(contains(contains('Failed to handle unauthorized media'))),
+  );
+}
 
 void main() {
   late MockAgeVerificationService mockAgeVerificationService;
@@ -107,6 +125,7 @@ void main() {
       when(
         () => mockAgeVerificationService.verifyAdultContentAccess(any()),
       ).thenAnswer((_) async => false);
+      await LogCaptureService().clearAllLogs();
 
       final result = await interceptor.handleUnauthorizedMedia(
         context: mockContext,
@@ -118,6 +137,7 @@ void main() {
       verifyNever(
         () => mockAgeVerificationService.verifyAdultContentAccess(any()),
       );
+      _expectProtectedMinorLoggedNotDecline();
     });
 
     test('never asks for an 18+ confirmation on Apple platforms', () async {
