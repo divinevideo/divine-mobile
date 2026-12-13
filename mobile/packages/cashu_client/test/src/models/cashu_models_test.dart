@@ -260,6 +260,9 @@ void main() {
       final issued = MintQuote.fromJson(response);
       expect(issued.state, MintQuoteState.issued);
       expect(issued.claimableAmount, 0);
+
+      response['amount_issued'] = 9;
+      expect(() => MintQuote.fromJson(response), throwsFormatException);
     });
 
     test('MintInfo, CashuKeysetInfo, and CashuKeysetKeys edge cases', () {

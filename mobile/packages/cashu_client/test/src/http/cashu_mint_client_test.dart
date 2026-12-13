@@ -345,6 +345,7 @@ void main() {
         'verification', () async {
       final invoice21 = buildSyntheticBolt11(hrp: 'lnbc210n');
       final invoiceWrong = buildSyntheticBolt11(hrp: 'lnbc500n');
+      final invoice23 = buildSyntheticBolt11(hrp: 'lnbc230n');
       Map<String, dynamic>? quoteReqBody;
       Map<String, dynamic>? mintReqBody;
 
@@ -357,7 +358,11 @@ void main() {
             return http.Response(
               jsonEncode(<String, dynamic>{
                 'quote': InteropVectors.vector10QuoteId,
-                'request': requested == 21 ? invoice21 : invoiceWrong,
+                'request': switch (requested) {
+                  21 => invoice21,
+                  23 => invoice23,
+                  _ => invoiceWrong,
+                },
                 'state': 'PAID',
                 'amount': requested == 23 ? 50 : requested,
                 'unit': requested == 24 ? 'usd' : 'sat',
