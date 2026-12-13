@@ -402,7 +402,7 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
       episodeCountLabel: format.format(total),
       imageUrl: entry.list.imageUrl,
       firstEpisode: firstEpisode,
-      hideFirstEpisodeThumbnail:
+      withholdCover:
           communityWarned ||
           filterRestricted ||
           (firstEpisode?.warnLabels.isNotEmpty ?? false),
