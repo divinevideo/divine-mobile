@@ -282,6 +282,23 @@ definitions:
         python3 scripts/write_public_people_list_defines.py \
           --output build/shorebird/dart_defines.json --merge \
           --github-repository "$CM_REPO_SLUG"
+    - &write_zapstore_dart_defines
+      name: Write Zapstore dart-defines (Cashu wallet enabled)
+      script: |
+        set -euo pipefail
+        mkdir -p build/zapstore
+        ruby <<'RUBY'
+        require 'json'
+
+        defines = JSON.parse(File.read('build/shorebird/dart_defines.json'))
+        defines['ENABLE_ZAP_WALLET'] = 'true'
+        defines['ZAP_DEFAULT_MINT_URL'] = 'https://mint.minibits.cash/Bitcoin'
+        File.write(
+          'build/zapstore/dart_defines.json',
+          JSON.pretty_generate(defines) + "\n",
+        )
+        File.chmod(0o600, 'build/zapstore/dart_defines.json')
+        RUBY
     - &write_shorebird_public_key
       name: Write Shorebird patch public key
       script: |
@@ -461,7 +478,7 @@ definitions:
         # universal APK. These per-ABI APKs go to Zapstore / direct download,
         # so those installs are not patchable. Play (the AAB below) is.
         flutter build apk --release --split-per-abi --build-name=$SHOREBIRD_BUILD_NAME --build-number=$PROJECT_BUILD_NUMBER \
-          --dart-define-from-file=build/shorebird/dart_defines.json
+          --dart-define-from-file=build/zapstore/dart_defines.json
     - &build_aab
       name: Build Android AAB (Shorebird release)
       script: |
@@ -1297,6 +1314,7 @@ workflows:
       - *write_shorebird_dart_defines
       - *write_shorebird_concord_defines
       - *write_shorebird_people_list_defines
+      - *write_zapstore_dart_defines
       - *build_apk
       - *precache_shorebird_android_artifacts
       - *build_aab

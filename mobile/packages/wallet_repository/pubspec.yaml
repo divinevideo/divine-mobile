@@ -19,6 +19,7 @@ dependencies:
     path: ../nostr_client
   nostr_sdk:
     path: ../nostr_sdk
+  pointycastle: ^3.9.1
 
 dev_dependencies:
   flutter_test:

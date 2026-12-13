@@ -115,6 +115,8 @@ dependencies:
     path: packages/account_state_repository
   publishing_suggestions:
     path: packages/publishing_suggestions
+  wallet_repository:
+    path: packages/wallet_repository
   flutter:
     sdk: flutter
 
