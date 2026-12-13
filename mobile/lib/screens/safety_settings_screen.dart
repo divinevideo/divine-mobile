@@ -208,8 +208,7 @@ class _AgeVerificationTile extends StatelessWidget {
                     ? context.l10n.safetySettingsAgeRequiredWebNsfw
                     : context.l10n.safetySettingsAgeRequired,
                 value: !isLocked && isAgeVerified,
-                onChanged:
-                    isLocked || isAwaitingAccountStatus || isManagedOnWeb
+                onChanged: isLocked || isAwaitingAccountStatus || isManagedOnWeb
                     ? null
                     : (value) => context
                           .read<SafetySettingsCubit>()

@@ -756,6 +756,9 @@ void main() {
           when(
             () => ageService.isAdultContentVerified,
           ).thenAnswer((_) => answered);
+          when(
+            () => ageService.isMatureContentVerified,
+          ).thenAnswer((_) => answered);
           when(ageService.askForAccountStatus).thenAnswer((_) async {
             answered = true;
           });
@@ -772,6 +775,43 @@ void main() {
           SafetySettingsState(
             status: SafetySettingsStatus.ready,
             isAgeVerified: true,
+          ),
+        ],
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'marks web-confirmed 18+ as managed on web after Keycast answers on '
+        'an Apple storefront',
+        setUp: () {
+          debugUsesWebOnlyNsfwControlsOverride = true;
+          var answered = false;
+          when(
+            () => ageService.isAwaitingAccountStatus,
+          ).thenAnswer((_) => !answered);
+          when(
+            () => ageService.isAdultContentVerified,
+          ).thenAnswer((_) => answered);
+          when(
+            () => ageService.isMatureContentVerified,
+          ).thenAnswer((_) => answered);
+          when(ageService.askForAccountStatus).thenAnswer((_) async {
+            answered = true;
+          });
+        },
+        tearDown: () => debugUsesWebOnlyNsfwControlsOverride = null,
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) async => expect(await cubit.checkAccountStatus(), isFalse),
+        expect: () => const [
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAwaitingAccountStatus: true,
+            isCheckingAccountStatus: true,
+          ),
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAgeVerified: true,
+            isAgeVerificationManagedOnWeb: true,
           ),
         ],
       );
