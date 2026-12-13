@@ -9003,7 +9003,6 @@ void main() {
             olderRefresh,
             throwsA(isA<FunnelcakeTimeoutException>()),
           );
-          await Future<void>.delayed(const Duration(milliseconds: 50));
           expect(calls, equals(2));
         },
       );
@@ -9112,9 +9111,7 @@ void main() {
 
           when(
             () => funnelcakeApiClient.getVideosByIds(any()),
-          ).thenAnswer((invocation) async {
-            final ids = invocation.positionalArguments.first as List<String>;
-            expect(ids, unorderedEquals([bulkHitId, omittedId]));
+          ).thenAnswer((_) async {
             return [
               makeVideoStats(
                 id: bulkHitId,
@@ -9153,7 +9150,13 @@ void main() {
           };
           expect(byVideo[bulkHitId]?.videoTitle, equals('Bulk Hit'));
           expect(byVideo[omittedId]?.videoTitle, equals('Fallback Hit'));
-          verify(() => funnelcakeApiClient.getVideosByIds(any())).called(1);
+          final bulkCall = verify(
+            () => funnelcakeApiClient.getVideosByIds(captureAny()),
+          )..called(1);
+          expect(
+            bulkCall.captured.single,
+            unorderedEquals([bulkHitId, omittedId]),
+          );
           verify(() => funnelcakeApiClient.getVideoStats(omittedId)).called(1);
           verifyNever(() => funnelcakeApiClient.getVideoStats(bulkHitId));
         },
@@ -9195,6 +9198,7 @@ void main() {
           final item = page.items.single as VideoNotification;
           expect(item.videoTitle, equals('Edge Cached Title'));
           verify(() => videoMetadataApiClient.getVideoStats(videoId)).called(1);
+          verifyNever(() => videoMetadataApiClient.getVideosByIds(any()));
           verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
         },
       );
