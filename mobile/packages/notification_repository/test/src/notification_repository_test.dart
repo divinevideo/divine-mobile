@@ -164,6 +164,11 @@ void main() {
     when(
       () => funnelcakeApiClient.getVideoStats(any()),
     ).thenThrow(const FunnelcakeException('no stats'));
+    // Default: the bulk endpoint has no rows for any id, so multi-id pages
+    // fall back to the per-id getVideoStats stubs, as production does.
+    when(
+      () => funnelcakeApiClient.getVideosByIds(any()),
+    ).thenAnswer((_) async => const <VideoStats>[]);
     when(
       () =>
           profileRepository.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')),
