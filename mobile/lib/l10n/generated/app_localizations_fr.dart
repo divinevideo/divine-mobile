@@ -3526,6 +3526,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Verrouillé pour ton compte';
 
   @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Ton compte n\'est pas encore confirmé, ce réglage est donc en attente.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Réessayer';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Vérification...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Impossible de vérifier ton compte pour l\'instant. Réessaie dans un moment.';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override
@@ -5353,6 +5367,13 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'Rien de nouveau des personnes que tu suis.\nTrouve d\'autres créateurs que tu aimes et abonne-toi à eux.';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'Tu es à jour.\nTu as vu toutes les vidéos des personnes que tu suis.';
+
+  @override
+  String get feedFollowingShowSeen => 'Les revoir';
 
   @override
   String get feedLatestEmpty =>
@@ -9970,6 +9991,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Indisponible tant que de l\'audio est ajouté';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manuel';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Exposition manuelle';
 
@@ -10471,6 +10498,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectFlutedGlass => 'Verre cannelé';
+
+  @override
+  String get videoEditorEffectFrostedGlass => 'Verre dépoli';
 
   @override
   String get videoEditorEffectTunnel => 'Tunnel';
@@ -19143,4 +19173,138 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine ne tolère aucun contenu répréhensible ni aucun utilisateur abusif.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Astuces de 6 secondes';
+
+  @override
+  String get cameraTipsSheetTitle => 'Astuces de 6 secondes';
+
+  @override
+  String get cameraTipsAttribution => 'Tutos par @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Pour cet outil';
+
+  @override
+  String get cameraTipsMoreSection => 'Plus d\'astuces de 6 secondes';
+
+  @override
+  String get cameraTipsAllSection => 'Voir les tutos de 6 secondes';
+
+  @override
+  String get cameraTipsLoadErrorTitle =>
+      'Impossible de charger les tutos vidéo';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Réessayer';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Reviens bientôt pour de nouveaux tutos de 6 secondes de @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'En cours';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Lire le tuto';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Mettre le tuto en pause';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Couper le son du tuto';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Activer le son du tuto';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Fermer le lecteur du tuto';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Aperçu indisponible pour le moment';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Appuie ou maintiens le déclencheur pour filmer jusqu\'à 6 secondes, puis peaufine dans l\'éditeur.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Appuie sur le déclencheur pour capturer image par image et créer une animation en boucle.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Invite des amis à filmer ensemble une boucle de 6 secondes en écran partagé.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Appuie et maintiens n\'importe où sur l\'aperçu carré pour tourner des boucles instantanées de 6 secondes.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Chaque vidéo Divine est filmée dans l\'app pour garder un fil créé par des humains.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Découpe des clips, ajoute des sons, dessine ou pose des stickers — ton brouillon reste en sécurité.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Personnalise tes textes et glisse-les où tu veux sur l\'image.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Dessine directement sur ta vidéo, mets des moments en valeur ou masque des zones.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Ajoute des mentions, des thèmes ou des stickers de réponse pour inviter les autres dans ta boucle.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Superpose musique, sons personnalisés ou voix off et cale-les sur tes clips.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Organise tes clips en écran partagé ou détache-les en vignettes flottantes.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Combine effets visuels, filtres et réglages couleur pour donner un style unique à ta boucle.';
+
+  @override
+  String get videoRecorderModeHintCapture => 'Multi-clips avec sons et effets';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Capture une animation image par image';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Filme une boucle en écran partagé entre amis';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Maintiens n\'importe où pour une boucle carrée 6 s';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Pourquoi les vidéos Divine sont filmées dans l\'app';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Appuie ou maintiens pour filmer';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Appuie pour capturer une image';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Appuie et maintiens n\'importe où pour filmer';
 }

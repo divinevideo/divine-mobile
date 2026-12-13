@@ -21,6 +21,7 @@ import 'package:openvine/widgets/video_recorder/video_recorder_camera_settings.d
 import 'package:openvine/widgets/video_recorder/video_recorder_countdown_overlay.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_record_button.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_shutter_hint.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_zoom_indicator.dart';
 
 /// Bottom inset that lifts the zoom ruler clear of the record button:
@@ -145,6 +146,21 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
                     child: Padding(
                       padding: .fromLTRB(20, 0, 20, _zoomIndicatorBottomInset),
                       child: VideoRecorderZoomIndicator(),
+                    ),
+                  ),
+
+                  // First-time shutter hint — floats above the record button
+                  // until the user's first capture, hiding while zooming.
+                  Align(
+                    alignment: .bottomCenter,
+                    child: Padding(
+                      padding: const .fromLTRB(
+                        20,
+                        0,
+                        20,
+                        _zoomIndicatorBottomInset,
+                      ),
+                      child: VideoRecorderShutterHint(fromEditor: fromEditor),
                     ),
                   ),
 

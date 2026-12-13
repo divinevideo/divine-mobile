@@ -5,6 +5,20 @@ part of 'video_detail_cubit.dart';
 /// The progress or outcome of resolving a video link.
 enum VideoDetailStatus { searching, ready, hiddenBySettings, loadFailed }
 
+/// What the age notice does after Verify age.
+enum VerifyAgeOutcome {
+  /// Opens Content & Safety, where the viewer confirms 18+.
+  openSettings,
+
+  /// Keycast still has not said whether the account is a protected minor;
+  /// the notice offers to try again.
+  noAnswer,
+
+  /// Nothing for the notice to do: the answer changed what the screen shows,
+  /// a check is already running, or the screen is gone.
+  answered,
+}
+
 /// The search target, recovery progress, and resolved video.
 class VideoDetailState extends Equatable {
   const VideoDetailState({
@@ -18,6 +32,7 @@ class VideoDetailState extends Equatable {
     this.waitingForRelay = false,
     this.hasRetriedAfterRelayReady = false,
     this.overridden,
+    this.isVerifyingAge = false,
   });
 
   final VideoDetailStatus status;
@@ -39,6 +54,9 @@ class VideoDetailState extends Equatable {
 
   /// Whether the viewer chose to see [video] past the filter that hid it.
   bool get filterOverridden => overridden != null;
+
+  /// Whether Verify age is waiting for the account's protected-minor status.
+  final bool isVerifyingAge;
 
   /// Why an opened [video] is hidden now that the settings say [visibility]:
   /// null when nothing hides it, or only what the viewer already chose to see
@@ -63,6 +81,7 @@ class VideoDetailState extends Equatable {
     bool? waitingForRelay,
     bool? hasRetriedAfterRelayReady,
     VideoVisibility? overridden,
+    bool? isVerifyingAge,
   }) => VideoDetailState(
     status: status ?? this.status,
     video: video ?? this.video,
@@ -75,6 +94,7 @@ class VideoDetailState extends Equatable {
     hasRetriedAfterRelayReady:
         hasRetriedAfterRelayReady ?? this.hasRetriedAfterRelayReady,
     overridden: overridden ?? this.overridden,
+    isVerifyingAge: isVerifyingAge ?? this.isVerifyingAge,
   );
 
   @override
@@ -89,5 +109,6 @@ class VideoDetailState extends Equatable {
     waitingForRelay,
     hasRetriedAfterRelayReady,
     overridden,
+    isVerifyingAge,
   ];
 }

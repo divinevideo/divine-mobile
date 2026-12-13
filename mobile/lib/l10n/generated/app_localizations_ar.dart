@@ -3483,6 +3483,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'مقفل لحسابك';
 
   @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'لم يُؤكَّد حسابك بعد، لذا هذا الإعداد معلّق.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'إعادة المحاولة';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'جارٍ التحقق...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'تعذّر التحقق من حسابك الآن. يُرجى المحاولة بعد قليل.';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override
@@ -5277,6 +5291,13 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'لا جديد من المتابَعين.\nيمكن اكتشاف المزيد من صناع المحتوى المفضّلين ومتابعتهم.';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'لا جديد لمشاهدته.\nتمت مشاهدة كل الفيديوهات من المتابَعين.';
+
+  @override
+  String get feedFollowingShowSeen => 'إعادة المشاهدة';
 
   @override
   String get feedLatestEmpty => 'لا توجد مقاطع جديدة بعد.\nعد لاحقًا.';
@@ -9839,6 +9860,12 @@ class AppLocalizationsAr extends AppLocalizations {
       'غير متاح أثناء إضافة صوت';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'تلقائي';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'يدوي';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => 'التعريض اليدوي';
 
   @override
@@ -10335,6 +10362,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectFlutedGlass => 'زجاج مضلّع';
+
+  @override
+  String get videoEditorEffectFrostedGlass => 'زجاج مصنفر';
 
   @override
   String get videoEditorEffectTunnel => 'نفق';
@@ -18917,4 +18947,135 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' لا تتسامح Divine مطلقاً مع المحتوى المرفوض أو المستخدمين المسيئين.';
+
+  @override
+  String get cameraTipsOpenLabel => 'نصائح 6 ثوانٍ';
+
+  @override
+  String get cameraTipsSheetTitle => 'نصائح 6 ثوانٍ';
+
+  @override
+  String get cameraTipsAttribution => 'شروحات من @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'لهذه الأداة';
+
+  @override
+  String get cameraTipsMoreSection => 'المزيد من نصائح 6 ثوانٍ';
+
+  @override
+  String get cameraTipsAllSection => 'شاهد شروحات 6 ثوانٍ';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'تعذّر تحميل شروحات الفيديو';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'حاول مجدداً';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'عد قريباً لمشاهدة شروحات جديدة من 6 ثوانٍ من @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'قيد التشغيل';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'تشغيل الشرح';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'إيقاف الشرح مؤقتاً';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'كتم صوت الشرح';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'إلغاء كتم صوت الشرح';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'إغلاق مشغّل الشرح';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'المعاينة غير متاحة حالياً';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$secondsث';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'اضغط أو استمر بالضغط على زر التصوير لتسجيل مقاطع حتى 6 ثوانٍ، ثم عدّلها في المحرر.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'اضغط على زر التصوير لالتقاط لقطة واحدة في كل مرة وبناء حركة متكررة.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'ادعُ أصدقاءك لتصوير فيديو متكرر بشاشة مقسمة من 6 ثوانٍ معاً.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'اضغط مع الاستمرار في أي مكان على المعاينة المربعة لالتقاط مقاطع متكررة فورية من 6 ثوانٍ.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'يُصوَّر كل فيديو على Divine داخل التطبيق ليبقى المحتوى من صنع البشر.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'قصّ المقاطع، أضف الأصوات، ارسم، أو أضف الملصقات — مسودتك محفوظة أثناء الاستكشاف.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'نسّق النصوص واسحبها إلى أي مكان على الإطار.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'ارسم مباشرة فوق الفيديو، أبرز اللحظات، أو غطِّ الأجزاء التي تريد إخفاءها.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'أضف الإشارات أو التحديات أو ملصقات الرد ليشارك الآخرون في مقطعك.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'أضف الموسيقى أو الأصوات المخصصة أو التعليق الصوتي واضبط توقيتها مع مقاطعك.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'رتّب المقاطع في تخطيطات الشاشة المقسمة أو افصلها كطبقات عائمة.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'ادمج المؤثرات البصرية والفلاتر وتعديلات الألوان لمنح مقطعك طابعاً خاصاً.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'تصوير متعدد المقاطع مع أصوات ومؤثرات';
+
+  @override
+  String get videoRecorderModeHintStopMotion => 'التقط حركة إطاراً تلو الآخر';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'صوّر مقطعاً بشاشة مقسمة مع الأصدقاء';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'اضغط مطولاً في أي مكان لمقاطع مربعة 6ث';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'لماذا تُصوَّر فيديوهات Divine داخل التطبيق';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'اضغط أو استمر بالضغط للتصوير';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => 'اضغط لالتقاط إطار';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'اضغط مطولاً في أي مكان للتصوير';
 }

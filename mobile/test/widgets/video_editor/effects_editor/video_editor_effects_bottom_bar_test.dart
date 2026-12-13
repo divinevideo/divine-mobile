@@ -865,6 +865,7 @@ void main() {
           l10n.videoEditorEffectCrossStitch,
           l10n.videoEditorEffectBricks,
           l10n.videoEditorEffectPinch,
+          l10n.videoEditorEffectFrostedGlass,
           l10n.videoEditorEffectHeatHaze,
           l10n.videoEditorEffectShatteredGlass,
           l10n.videoEditorEffectHandheldSway,
@@ -1113,6 +1114,13 @@ void main() {
         isA<ShaderTile>()
             .having((tile) => tile.asset, 'asset', 'shaders/fisheye.frag')
             .having((tile) => tile.values, 'values', [-0.8, 0.5, 0.5, 0.5]),
+      );
+      // Frosted glass at full strength, frosted as much as by default.
+      expect(
+        shaderTileOf(EditorEffectType.frostedGlass),
+        isA<ShaderTile>()
+            .having((tile) => tile.asset, 'asset', 'shaders/frosted_glass.frag')
+            .having((tile) => tile.values, 'values', [1.0, 1.0]),
       );
       // The heat haze before its waves rise, at their default size.
       expect(shaderTileOf(EditorEffectType.heatHaze)!.values, [

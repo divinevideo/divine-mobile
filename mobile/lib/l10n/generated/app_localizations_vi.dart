@@ -3436,6 +3436,20 @@ class AppLocalizationsVi extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Đã khóa cho tài khoản của bạn';
 
   @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Tài khoản của bạn chưa được xác nhận, nên cài đặt này đang tạm dừng.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Thử lại';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Đang kiểm tra...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Hiện không kiểm tra được tài khoản của bạn. Thử lại sau một lát nhé.';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override
@@ -5227,6 +5241,13 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'Không có gì mới từ người bạn theo dõi.\nTìm thêm nhà sáng tạo bạn thích và theo dõi họ nhé.';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'Bạn đã xem hết rồi.\nBạn đã xem tất cả video từ những người bạn theo dõi.';
+
+  @override
+  String get feedFollowingShowSeen => 'Xem lại';
 
   @override
   String get feedLatestEmpty => 'Chưa có video mới.\nQuay lại sau nhé.';
@@ -9772,6 +9793,12 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không dùng được khi đã thêm âm thanh';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Tự động';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Thủ công';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Phơi sáng thủ công';
 
@@ -10269,6 +10296,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectFlutedGlass => 'Kính gân';
+
+  @override
+  String get videoEditorEffectFrostedGlass => 'Kính mờ';
 
   @override
   String get videoEditorEffectTunnel => 'Đường hầm';
@@ -18778,4 +18808,136 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine không dung thứ cho nội dung phản cảm hoặc người dùng lạm dụng.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Mẹo 6 giây';
+
+  @override
+  String get cameraTipsSheetTitle => 'Mẹo 6 giây';
+
+  @override
+  String get cameraTipsAttribution => 'Hướng dẫn bởi @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Cho công cụ này';
+
+  @override
+  String get cameraTipsMoreSection => 'Thêm mẹo 6 giây';
+
+  @override
+  String get cameraTipsAllSection => 'Xem hướng dẫn 6 giây';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Không thể tải video hướng dẫn';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Thử lại';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Hãy quay lại sớm để xem các hướng dẫn 6 giây mới từ @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Đang phát';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Phát hướng dẫn';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Tạm dừng hướng dẫn';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Tắt tiếng hướng dẫn';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Bật tiếng hướng dẫn';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Đóng trình phát hướng dẫn';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Hiện chưa xem trước được';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$seconds giây';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Chạm hoặc giữ nút chụp để quay các đoạn tối đa 6 giây, rồi chỉnh sửa trong trình biên tập.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Chạm nút chụp để chụp từng khung hình và tạo hoạt ảnh lặp lại.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Mời bạn bè cùng quay vòng lặp 6 giây chia đôi màn hình.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Chạm và giữ bất kỳ đâu trên khung xem trước vuông để quay vòng lặp 6 giây tức thì.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Mọi video Divine đều được quay trong ứng dụng để giữ bảng tin hoàn toàn do con người tạo ra.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Cắt clip, thêm âm thanh, vẽ hoặc dán nhãn — bản nháp của bạn luôn an toàn khi bạn khám phá.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Tùy chỉnh kiểu chữ và kéo đến bất kỳ vị trí nào trên khung hình.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Vẽ trực tiếp lên video, làm nổi bật khoảnh khắc hoặc che đi phần bạn muốn ẩn.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Thêm lượt nhắc, gợi ý hoặc nhãn trả lời để mọi người cùng tham gia vòng lặp của bạn.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Lồng nhạc, âm thanh riêng hoặc thuyết minh và căn chỉnh khớp với các clip.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Sắp xếp clip theo bố cục chia màn hình hoặc tách clip thành lớp phủ nổi.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Kết hợp hiệu ứng hình ảnh, bộ lọc hoặc chỉnh màu để tạo phong cách riêng cho vòng lặp.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Quay nhiều clip kèm âm thanh & hiệu ứng';
+
+  @override
+  String get videoRecorderModeHintStopMotion => 'Chụp hoạt ảnh từng khung hình';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Quay vòng lặp chia màn hình cùng bạn bè';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Giữ bất kỳ đâu để quay vòng lặp vuông 6 giây';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Vì sao video Divine được quay trong ứng dụng';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'Chạm hoặc giữ để quay';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Chạm để chụp một khung hình';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Chạm và giữ bất kỳ đâu để quay';
 }

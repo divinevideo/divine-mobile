@@ -3519,6 +3519,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get safetySettingsAgeLockedForMinor => 'Заключено за твоя акаунт';
 
   @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Профилът ти още не е потвърден, затова тази настройка е на изчакване.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Опитай пак';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Проверяваме...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Не можем да проверим профила ти в момента. Опитай пак след малко.';
+
+  @override
   String get safetySettingsDivine => 'Divine';
 
   @override
@@ -5323,6 +5337,13 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'Няма нищо ново от хората, които следваш.\nНамери още творци, които ти допадат, и ги последвай.';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'Всичко е видяно.\nВече видя всички видеа от хората, които следваш.';
+
+  @override
+  String get feedFollowingShowSeen => 'Гледай ги отново';
 
   @override
   String get feedLatestEmpty => 'Още няма нови видеа.\nПровери пак скоро.';
@@ -9903,6 +9924,12 @@ class AppLocalizationsBg extends AppLocalizations {
       'Не е налично, докато има добавено аудио';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Авто';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Ръчно';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Ръчна експозиция';
 
@@ -10402,6 +10429,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectFlutedGlass => 'Оребрено стъкло';
+
+  @override
+  String get videoEditorEffectFrostedGlass => 'Матово стъкло';
 
   @override
   String get videoEditorEffectTunnel => 'Тунел';
@@ -19006,4 +19036,138 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine има нулева толерантност към неприемливо съдържание и злоупотребяващи потребители.';
+
+  @override
+  String get cameraTipsOpenLabel => '6-секундни съвети';
+
+  @override
+  String get cameraTipsSheetTitle => '6-секундни съвети';
+
+  @override
+  String get cameraTipsAttribution => 'Уроци от @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'За този инструмент';
+
+  @override
+  String get cameraTipsMoreSection => 'Още 6-секундни съвети';
+
+  @override
+  String get cameraTipsAllSection => 'Гледай 6-секундни уроци';
+
+  @override
+  String get cameraTipsLoadErrorTitle =>
+      'Видео уроците не успяха да се заредят';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Опитай отново';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Провери отново скоро за нови 6-секундни уроци от @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Възпроизвежда се';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Пусни урока';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Паузирай урока';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Заглуши урока';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Включи звука на урока';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Затвори плейъра на урока';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Прегледът не е наличен в момента';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$secondsс';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Докосни или задръж бутона, за да заснемеш клипове до 6 секунди, после ги довърши в редактора.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Докосни бутона, за да снимаш кадър по кадър и да създадеш повтаряща се анимация.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Покани приятели да заснемете заедно 6-секунден цикъл на разделен екран.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Докосни и задръж някъде върху квадратния преглед за мигновени 6-секундни цикли.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Всяко видео в Divine се заснема в приложението, за да остане емисията създадена от хора.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Режи клипове, добавяй звуци, рисувай или слагай стикери — черновата ти остава защитена.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Оформяй текстови слоеве и ги влачи навсякъде в кадъра.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Рисувай директно върху видеото, подчертавай моменти или скривай избрани зони.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Добавяй споменавания, подкани или стикери за отговор, за да се включат и други.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Наслагвай музика, свои звуци или глас зад кадър и ги синхронизирай с клиповете.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Подреждай клипове на разделен екран или ги отделяй като плаващи наслагвания.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Комбинирай визуални ефекти, филтри и цветови настройки за уникална визия.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Заснемане на клипове със звуци и ефекти';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Снимай анимация кадър по кадър';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Заснеми цикъл на разделен екран с приятели';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Задръж някъде за квадратни 6-сек. цикли';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Защо видеата в Divine се снимат в приложението';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'Докосни или задръж за запис';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Докосни за да заснемеш кадър';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Докосни и задръж някъде за запис';
 }

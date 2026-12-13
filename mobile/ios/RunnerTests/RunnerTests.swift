@@ -590,11 +590,22 @@ final class DivineCameraSlowMotionTests: XCTestCase {
     XCTAssertEqual(SlowMotion.writerTime(frame, anchor: anchor, slowdown: 1), frame)
   }
 
+  func testWritesTakesInATimeScaleEveryRateDivides() {
+    // The committed take is already in this time scale, so the retime test
+    // cannot catch it changing: at the writer's default, 600, a 240 fps
+    // take's frames land 2 and 3 ticks apart.
+    for rate in SlowMotion.frameRates {
+      XCTAssertEqual(SlowMotion.mediaTimeScale % CMTimeScale(rate), 0, "\(rate) fps")
+    }
+  }
+
   func testRetimeSlowsAFileWithoutDroppingFrames() throws {
     let url = FileManager.default.temporaryDirectory
       .appendingPathComponent("slowmo-\(UUID().uuidString).mp4")
     defer { try? FileManager.default.removeItem(at: url) }
-    try writeClip(to: url, frames: 24, frameRate: 240)
+    try XCTUnwrap(
+      Data(base64Encoded: Self.takeBase64, options: .ignoreUnknownCharacters)
+    ).write(to: url)
 
     XCTAssertNil(SlowMotion.retime(fileAt: url, slowdown: 8))
 
@@ -617,55 +628,59 @@ final class DivineCameraSlowMotionTests: XCTestCase {
     XCTAssertEqual(try Data(contentsOf: url), Data("not a movie".utf8))
   }
 
-  /// Writes `frames` gray frames, `1 / frameRate` apart, as an H.264 file
-  /// the way the camera writes a slow-motion take.
-  private func writeClip(to url: URL, frames: Int, frameRate: Int32) throws {
-    let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-    let input = AVAssetWriterInput(
-      mediaType: .video,
-      outputSettings: [
-        AVVideoCodecKey: AVVideoCodecType.h264,
-        AVVideoWidthKey: 128,
-        AVVideoHeightKey: 128,
-        // As the camera writes a slow-motion take.
-        AVVideoCompressionPropertiesKey: [AVVideoAllowFrameReorderingKey: false],
-      ]
-    )
-    input.expectsMediaDataInRealTime = false
-    input.mediaTimeScale = SlowMotion.mediaTimeScale
-    let adaptor = AVAssetWriterInputPixelBufferAdaptor(
-      assetWriterInput: input,
-      sourcePixelBufferAttributes: [
-        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-        kCVPixelBufferWidthKey as String: 128,
-        kCVPixelBufferHeightKey as String: 128,
-      ]
-    )
-    writer.add(input)
-    XCTAssertTrue(writer.startWriting())
-    writer.startSession(atSourceTime: .zero)
-    for index in 0..<frames {
-      while !input.isReadyForMoreMediaData {
-        RunLoop.current.run(until: Date().addingTimeInterval(0.01))
-      }
-      var buffer: CVPixelBuffer?
-      CVPixelBufferPoolCreatePixelBuffer(nil, try XCTUnwrap(adaptor.pixelBufferPool), &buffer)
-      let frame = try XCTUnwrap(buffer)
-      CVPixelBufferLockBaseAddress(frame, [])
-      memset(
-        CVPixelBufferGetBaseAddress(frame), Int32(index * 8 % 256),
-        CVPixelBufferGetDataSize(frame))
-      CVPixelBufferUnlockBaseAddress(frame, [])
-      XCTAssertTrue(
-        adaptor.append(frame, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: frameRate)))
-    }
-    input.markAsFinished()
-    writer.endSession(atSourceTime: CMTime(value: CMTimeValue(frames), timescale: frameRate))
-    let finished = expectation(description: "clip written")
-    writer.finishWriting { finished.fulfill() }
-    wait(for: [finished], timeout: 10)
-    XCTAssertEqual(writer.status, .completed)
-  }
+  /// A 240 fps take as the camera writes one: 24 grey 64×64 H.264 frames,
+  /// 1/240 s apart in the 9600 media timescale, without frame reordering.
+  /// Committed rather than encoded per run: `AVAssetWriter` runs an offline
+  /// encode at utility priority, and on a busy CI simulator that encode made
+  /// no progress for minutes.
+  private static let takeBase64 = """
+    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
+    AAA2AAAAFHN0Y28AAAAAAAAAAQAAACw=
+    """
 
   /// The presentation times of `asset`'s video samples, in seconds, sorted.
   private func presentationTimes(in asset: AVAsset) throws -> [Double] {
@@ -2538,10 +2553,11 @@ final class DropsVideoEffectTests: XCTestCase {
 
 /// Light leak, light rays, anamorphic, prism, window light, spotlight, disco,
 /// laser, lightning, particles, the intros and outros, tilt-shift, swirl,
-/// ripple, fluted glass, the tunnels, zoom blur, spin blur, comic, 8-bit, 3D
-/// glasses, riso print, colour splash, watercolour, oil paint, pencil sketch,
-/// neon edges, stained glass, ASCII, thermal camera, night vision, X-ray, pop
-/// art, bricks, cross-stitch, paper cut and pixel sort are drawn with Metal
+/// ripple, fluted glass, frosted glass, the tunnels, zoom blur, spin blur,
+/// comic, 8-bit, 3D glasses, riso print, colour splash, watercolour, oil
+/// paint, pencil sketch, neon edges, stained glass, ASCII, thermal camera,
+/// night vision, X-ray, pop art, bricks, cross-stitch, paper cut and pixel
+/// sort are drawn with Metal
 /// kernels on iOS
 /// and macOS (`ShaderVideoEffect`), and with the same shaders in GLSL on
 /// Android and in the effects picker (`shaders/*.frag`). These tests check
@@ -3549,6 +3565,27 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testFrostedGlassDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, frost: Double)] = [
+      (1.0, 1), (0.45, 1), (0.8, 2.6), (1.0, 3),
+    ]
+    for (intensity, frost) in cases {
+      let effect = FrostedGlassVideoEffect(params: ["intensity": intensity, "frost": frost])
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.frostedGlass(px, py, intensity: intensity, frost: frost)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // The GPU and this copy part only where a read lands right on a cell
+      // edge, a few channels a frame. At full frost the reads reach 13 px past
+      // the frame's edges, which pins the mirror there.
+      XCTAssertLessThan(difference.share, 0.0005, "intensity \(intensity), frost \(frost)")
+      // A change to the milk or the sparkle moves each channel by less than
+      // the 0.01 the share counts, but moves the mean well past where the GPU's
+      // rounding leaves it.
+      XCTAssertLessThan(difference.mean, 0.0005, "intensity \(intensity), frost \(frost)")
+    }
+  }
+
   func testTunnelDrawsWhatTheAndroidShaderDraws() {
     let cases: [(spiral: Bool, intensity: Double, seconds: Double)] = [
       (false, 1.0, 0), (false, 0.45, 0.7), (true, 1.0, 0), (true, 0.6, 1.3),
@@ -4531,6 +4568,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       SwirlVideoEffect(params: ["intensity": 0]),
       RippleVideoEffect(params: ["intensity": 0]),
       FlutedGlassVideoEffect(params: ["intensity": 0]),
+      FrostedGlassVideoEffect(params: ["intensity": 0]),
       TunnelVideoEffect(spiral: false, params: ["intensity": 0]),
       TunnelVideoEffect(spiral: true, params: ["intensity": 0]),
       FisheyeVideoEffect(params: ["intensity": 0]),
@@ -4598,10 +4636,11 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(allThrough, 0.8)
   }
 
-  /// How far `effect`'s output is from `expected`: the worst channel, and the
-  /// share of channels off by more than 0.01.
+  /// How far `effect`'s output is from `expected`: the worst channel, the
+  /// share of channels off by more than 0.01, and the mean difference over
+  /// every channel.
   private func compare(_ effect: ShaderVideoEffect, seconds: Double, _ expected: [Double])
-    -> (worst: Double, share: Double)
+    -> (worst: Double, share: Double, mean: Double)
   {
     let effectTimeUs = Int64(seconds * 1_000_000)
     let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: effectTimeUs)
@@ -4614,17 +4653,20 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
     var worst: Double = 0
     var off = 0
+    var total: Double = 0
     for y in 0..<height {
       for x in 0..<width {
         for k in 0..<3 {
           let got = Double(drawn[((height - 1 - y) * width + x) * 4 + k])
           let difference: Double = abs(got - expected[(y * width + x) * 3 + k])
           worst = max(worst, difference)
+          total += difference
           if difference > 0.01 { off += 1 }
         }
       }
     }
-    return (worst, Double(off) / Double(width * height * 3))
+    let channels = Double(width * height * 3)
+    return (worst, Double(off) / channels, total / channels)
   }
 
   // MARK: The shaders on the CPU, for the RGB frame stored bottom row first.
@@ -6684,6 +6726,59 @@ final class ShaderVideoEffectTests: XCTestCase {
     let glint: Double = 1 - smoothstep(0, 0.15, abs(across + 0.22))
     var out = [Double](repeating: 0, count: 3)
     for k in 0..<3 { out[k] = clamp(color[k] * shade + 0.1 * intensity * glint) }
+    return out
+  }
+
+  /// The frosted glass's shader. Its grid and hash are worked out in single
+  /// precision, as on the GPU: the hash keeps only the fraction of numbers
+  /// in the hundreds, which double precision would move to another value.
+  private func frostedGlass(
+    _ px: Double, _ py: Double, intensity: Double, frost: Double
+  ) -> [Double] {
+    func fract(_ x: Float) -> Float { x - x.rounded(.down) }
+    func hash(_ x: Float, _ y: Float) -> [Float] {
+      let qx: Float = fract(x * 0.1031)
+      let qy: Float = fract(y * 0.1030)
+      let qz: Float = fract(x * 0.0973)
+      let dx: Float = qx * (qy + 3.33)
+      let dy: Float = qy * (qx + 3.33)
+      let dz: Float = qz * (qz + 3.33)
+      let d: Float = dx + dy + dz
+      let a: Float = qx + d
+      let b: Float = qy + d
+      let c: Float = qz + d
+      return [fract((a + b) * c), fract((a + c) * b), fract((b + c) * a)]
+    }
+    let w = Double(width)
+    let h = Double(height)
+    let s = Float(min(width, height))
+    let gx: Float = Float(px) * (540 / s)
+    let gy: Float = Float(py) * (540 / s)
+    let reach: Double = 0.03 * frost * intensity * Double(s)
+    var sum: [Double] = [0, 0, 0]
+    var sparkle: Double = 0
+    for i in 0..<8 {
+      let k = Float(i)
+      let cx: Float = (gx + fract(k * 0.7548777)).rounded(.down)
+      let cy: Float = (gy + fract(k * 0.5698403)).rounded(.down)
+      let r: [Float] = hash(cx + k * 61.37, cy + k * 37.61)
+      let a: Double = 6.2831853 * Double(r[0])
+      let far: Double = reach * Double(r[1])
+      let qx: Double = abs(px + far * cos(a))
+      let qy: Double = abs(py + far * sin(a))
+      let color: [Double] = tap(w - abs(w - qx), h - abs(h - qy))
+      for c in 0..<3 { sum[c] += color[c] }
+      sparkle += Double(r[2])
+    }
+    let haze: [Double] = sum.map { $0 / 8 }
+    let luma: Double = haze[0] * 0.299 + haze[1] * 0.587 + haze[2] * 0.114
+    let glint: Double = 0.1 * intensity * (sparkle / 8 - 0.5)
+    var out = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let washed: Double = haze[k] + (luma - haze[k]) * 0.3 * intensity
+      let milky: Double = washed + (1 - washed) * 0.14 * intensity
+      out[k] = clamp(milky + glint)
+    }
     return out
   }
 

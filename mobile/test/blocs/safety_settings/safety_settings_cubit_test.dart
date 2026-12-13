@@ -685,7 +685,167 @@ void main() {
       );
     });
 
+    group('checkAccountStatus', () {
+      const awaiting = SafetySettingsState(
+        status: SafetySettingsStatus.ready,
+        isAwaitingAccountStatus: true,
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'shows the check as busy until it ends without an answer',
+        setUp: () {
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+          when(ageService.askForAccountStatus).thenAnswer((_) async {});
+        },
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) async => expect(await cubit.checkAccountStatus(), isTrue),
+        expect: () => const [
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAwaitingAccountStatus: true,
+            isCheckingAccountStatus: true,
+          ),
+          awaiting,
+        ],
+        verify: (_) => verify(ageService.askForAccountStatus).called(1),
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'shows a verified adult their 18+ confirmation once Keycast answers',
+        setUp: () {
+          var answered = false;
+          when(
+            () => ageService.isAwaitingAccountStatus,
+          ).thenAnswer((_) => !answered);
+          when(
+            () => ageService.isAdultContentVerified,
+          ).thenAnswer((_) => answered);
+          when(ageService.askForAccountStatus).thenAnswer((_) async {
+            answered = true;
+          });
+        },
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) async => expect(await cubit.checkAccountStatus(), isFalse),
+        expect: () => const [
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAwaitingAccountStatus: true,
+            isCheckingAccountStatus: true,
+          ),
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAgeVerified: true,
+          ),
+        ],
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'keeps 18+ unticked when Keycast answers that the account is a '
+        'protected minor',
+        setUp: () {
+          var answered = false;
+          when(
+            () => ageService.isAwaitingAccountStatus,
+          ).thenAnswer((_) => !answered);
+          // A protected minor is never verified, whatever was saved before.
+          when(() => ageService.isAdultContentVerified).thenReturn(false);
+          when(ageService.askForAccountStatus).thenAnswer((_) async {
+            answered = true;
+          });
+        },
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) async => expect(await cubit.checkAccountStatus(), isFalse),
+        verify: (cubit) {
+          expect(cubit.state.isAgeVerified, isFalse);
+          expect(cubit.state.isCheckingAccountStatus, isFalse);
+        },
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'never shows 18+ as confirmed while the status is still unknown',
+        setUp: () {
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+          when(() => ageService.isAdultContentVerified).thenReturn(false);
+          when(ageService.askForAccountStatus).thenAnswer((_) async {});
+        },
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) => cubit.checkAccountStatus(),
+        verify: (cubit) => expect(cubit.state.isAgeVerified, isFalse),
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'asks once when tapped again while a check runs',
+        setUp: () {
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+          final pending = Completer<void>();
+          when(
+            ageService.askForAccountStatus,
+          ).thenAnswer((_) => pending.future);
+        },
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) {
+          unawaited(cubit.checkAccountStatus());
+          unawaited(cubit.checkAccountStatus());
+        },
+        verify: (_) => verify(ageService.askForAccountStatus).called(1),
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'does not ask when the status is already known',
+        setUp: () {
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(false);
+        },
+        build: buildCubit,
+        seed: () => const SafetySettingsState(
+          status: SafetySettingsStatus.ready,
+        ),
+        act: (cubit) async => expect(await cubit.checkAccountStatus(), isFalse),
+        expect: () => <SafetySettingsState>[],
+        verify: (_) => verifyNever(ageService.askForAccountStatus),
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'stops showing the check as busy when asking fails',
+        setUp: () {
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+          when(
+            ageService.askForAccountStatus,
+          ).thenAnswer((_) async => throw StateError('no session'));
+        },
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) async => expect(await cubit.checkAccountStatus(), isTrue),
+        expect: () => const [
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAwaitingAccountStatus: true,
+            isCheckingAccountStatus: true,
+          ),
+          awaiting,
+        ],
+        errors: () => [isA<StateError>()],
+      );
+    });
+
     group('closed mid-flight', () {
+      test('checkAccountStatus drops its result after close', () async {
+        when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+        final pending = Completer<void>();
+        when(ageService.askForAccountStatus).thenAnswer((_) => pending.future);
+
+        final cubit = buildCubit();
+        final checking = cubit.checkAccountStatus();
+        await cubit.close();
+        pending.complete();
+
+        await expectLater(checking, completion(isFalse));
+      });
+
       test('refreshAgeVerification does nothing after close', () async {
         when(() => ageService.isAwaitingAccountStatus).thenReturn(false);
         final cubit = buildCubit();
