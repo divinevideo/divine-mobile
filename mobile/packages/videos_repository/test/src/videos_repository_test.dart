@@ -5991,6 +5991,32 @@ void main() {
           );
 
           test(
+            'reports an event ID the content filter hides with missing media',
+            () async {
+              final api = availableApi();
+              final row = _createVideoStats(
+                id: videoIdFor(1),
+                pubkey: authorFor(1),
+                dTag: 'filtered',
+                videoUrl: '',
+              );
+              when(
+                () => api.getVideosByIds([row.id]),
+              ).thenAnswer((_) async => [row]);
+              final filteredIds = <String>[];
+
+              final result = await repositoryWith(
+                api,
+                contentFilter: (video) => video.id == row.id,
+              ).getVideosForList([row.id], onContentFiltered: filteredIds.add);
+
+              expect(result, isEmpty);
+              expect(filteredIds, [row.id]);
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+            },
+          );
+
+          test(
             'reports an event ID with known warnings and missing media',
             () async {
               final api = availableApi();
