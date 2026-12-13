@@ -48,8 +48,9 @@ double _coverWidthFor(double rowWidth) =>
     (rowWidth - _sidePadding - _coverGap * _coversAcross.floor()) /
     _coversAcross;
 
-/// Loads video metadata in one batch per visible row. The index's cover URLs
-/// lack the metadata needed to apply the viewer's preview policy.
+/// The covers the viewer's preview policy allows for one row's episodes, by
+/// video id, read in one batch. The index's cover URLs lack the metadata that
+/// policy needs, and an episode not by the series' creator gets no cover.
 final FutureProviderFamily<
   Map<String, String>,
   ({String? author, List<DiscoveredSeriesEpisode> episodes})
@@ -424,7 +425,7 @@ class _EpisodeCover extends StatelessWidget {
   }
 }
 
-/// The cover image, or a plain surface for an episode without one.
+/// The cover image, or a plain surface when there is no cover to show.
 class _CoverImage extends StatelessWidget {
   const _CoverImage({required this.thumbnailUrl, required this.width});
 

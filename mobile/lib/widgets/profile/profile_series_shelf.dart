@@ -21,7 +21,8 @@ import 'package:openvine/widgets/series/series_tap_target.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Builds the [SeriesShelfCubit] for [creatorPubkey], re-created when any of
-/// its dependencies changes identity (see rules/state_management.md).
+/// its dependencies changes identity (see rules/state_management.md) or when
+/// blocks, mutes or content settings change.
 ///
 /// A profile puts one above all its tabs, so the shelf on the Videos tab and
 /// the Lists tab, which leaves out the series the shelf shows, read the same
@@ -50,8 +51,7 @@ class SeriesShelfScope extends ConsumerWidget {
     final videosRepository = ref.watch(videosRepositoryProvider);
     final seenVideos = ref.watch(seenVideosServiceProvider);
     // Blocks, mutes and content settings decide which series and episodes
-    // the viewer sees, so they are read again when one changes, as the
-    // profile's videos grid and Explore's Series tab are.
+    // the viewer sees, so the shelf reads them again when one changes.
     final blocklistVersion = ref.watch(blocklistVersionProvider);
     final contentFilterVersion = ref.watch(contentFilterVersionProvider);
     final divineHostFilterVersion = ref.watch(divineHostFilterVersionProvider);
