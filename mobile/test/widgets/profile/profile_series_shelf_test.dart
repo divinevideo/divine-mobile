@@ -22,6 +22,7 @@ import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/series/series_shelf_card.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
+import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/go_router.dart';
@@ -99,6 +100,7 @@ void main() {
       bool enabled = true,
       CommunityContentLabelService? communityLabels,
       Listenable? reloads,
+      bool Function(VideoEvent)? hidesPreview,
     }) async {
       final shelf = ProfileSeriesShelf(creatorPubkey: _creator);
       await tester.pumpWidget(
@@ -114,6 +116,10 @@ void main() {
               ),
               videosRepositoryProvider.overrideWithValue(videosRepository),
               seenVideosServiceProvider.overrideWithValue(seenVideos),
+              curatedListThumbnailFilterProvider.overrideWith(
+                (_) =>
+                    (video) => hidesPreview?.call(video) ?? false,
+              ),
               if (communityLabels != null) ...[
                 isFeatureEnabledProvider(
                   FeatureFlag.communityContentWarnings,
@@ -159,6 +165,80 @@ void main() {
         verify(
           () => curatedListRepository.fetchPublicSeriesBy(_creator),
         ).called(2);
+      });
+
+      // The profile's videos grid drops a creator the viewer blocks or mutes
+      // as soon as they do, so the shelf above it must too.
+      testWidgets('reads the series again when the viewer blocks or mutes', (
+        tester,
+      ) async {
+        final reloads = ValueNotifier<int>(0);
+        addTearDown(reloads.dispose);
+        answerSeries([_series('story', 3)]);
+        await pumpShelf(tester, reloads: reloads);
+        expect(find.byType(SeriesShelfCard), findsOneWidget);
+
+        // The repository leaves out series by a blocked creator.
+        answerSeries(const []);
+        ProviderScope.containerOf(
+          tester.element(find.byType(ProfileSeriesShelf)),
+        ).read(blocklistVersionProvider.notifier).increment();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SeriesShelfCard), findsNothing);
+        verify(
+          () => curatedListRepository.fetchPublicSeriesBy(_creator),
+        ).called(2);
+      });
+
+      // Content settings reach the shelf through the videos repository,
+      // which is rebuilt when they change, so a new repository reads again.
+      testWidgets('reads the episodes again when the videos repository '
+          'changes', (tester) async {
+        final reloads = ValueNotifier<int>(0);
+        addTearDown(reloads.dispose);
+        answerSeries([_series('story', 3)]);
+        await pumpShelf(tester, reloads: reloads);
+
+        final previous = videosRepository;
+        videosRepository = _MockVideosRepository();
+        when(
+          () => videosRepository.getVideosForList(
+            any(),
+            includeFeedShape: false,
+          ),
+        ).thenAnswer((_) async => const []);
+        await pumpShelf(tester, reloads: reloads);
+
+        verify(
+          () => previous.getVideosForList(any(), includeFeedShape: false),
+        ).called(1);
+        verify(
+          () =>
+              videosRepository.getVideosForList(any(), includeFeedShape: false),
+        ).called(1);
+      });
+
+      testWidgets('recovers first-episode art when the capture-verified-only '
+          'filter is relaxed', (tester) async {
+        answerSeries([_series('story', 2)]);
+        await pumpShelf(tester);
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+
+        when(
+          () => videosRepository.getVideosForList(
+            any(),
+            includeFeedShape: false,
+          ),
+        ).thenAnswer((_) async => [_episode('story-1')]);
+        ProviderScope.containerOf(tester.element(find.byType(SeriesShelfCard)))
+            .read(videoProvenanceFilterVersionProvider.notifier)
+            .increment();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
       });
     });
 
@@ -313,6 +393,69 @@ void main() {
         expect(find.byType(VideoThumbnailWidget), findsOneWidget);
       });
 
+      for (final firstEpisodeVisible in [false, true]) {
+        testWidgets('shows series art only after resolving a visible first '
+            'episode ($firstEpisodeVisible)', (tester) async {
+          debugImageCacheOverride = createMockMediaCacheManager();
+          addTearDown(() => debugImageCacheOverride = null);
+          const coverUrl = 'https://example.com/series-cover.jpg';
+          answerSeries([_series('story', 2).copyWith(imageUrl: coverUrl)]);
+          final episodes = Completer<List<VideoEvent>>();
+          when(
+            () => videosRepository.getVideosForList(
+              any(),
+              includeFeedShape: false,
+            ),
+          ).thenAnswer((_) => episodes.future);
+
+          await pumpShelf(tester);
+          final cover = find.byWidgetPredicate(
+            (widget) =>
+                widget is VineCachedImage && widget.imageUrl == coverUrl,
+          );
+          expect(find.byType(SeriesShelfCard), findsOneWidget);
+          expect(cover, findsNothing);
+
+          episodes.complete([
+            if (firstEpisodeVisible) _episode('story-1'),
+            _episode('story-2'),
+          ]);
+          await tester.pump();
+          expect(find.byType(SeriesShelfCard), findsOneWidget);
+          expect(cover, firstEpisodeVisible ? findsOneWidget : findsNothing);
+        });
+      }
+
+      testWidgets('withdraws loaded shelf art when the preview policy '
+          'rejects its first episode', (tester) async {
+        debugImageCacheOverride = createMockMediaCacheManager();
+        addTearDown(() => debugImageCacheOverride = null);
+        const coverUrl = 'https://example.com/series-cover.jpg';
+        answerSeries([_series('story', 2).copyWith(imageUrl: coverUrl)]);
+        answerEpisodes(const []);
+        var hidden = false;
+
+        await pumpShelf(tester, hidesPreview: (_) => hidden);
+        final cover = find.byWidgetPredicate(
+          (widget) => widget is VineCachedImage && widget.imageUrl == coverUrl,
+        );
+        expect(cover, findsOneWidget);
+
+        hidden = true;
+        ProviderScope.containerOf(tester.element(find.byType(SeriesShelfCard)))
+            .invalidate(curatedListThumbnailFilterProvider);
+        await tester.pump();
+
+        expect(find.byType(SeriesShelfCard), findsOneWidget);
+        expect(cover, findsNothing);
+        verify(
+          () => videosRepository.getVideosForList(
+            any(),
+            includeFeedShape: false,
+          ),
+        ).called(1);
+      });
+
       testWidgets(
         'withholds a cover whose creator warning has a reason Divine has no '
         'label for',
@@ -440,6 +583,9 @@ void main() {
                   ),
                   videosRepositoryProvider.overrideWithValue(videosRepository),
                   seenVideosServiceProvider.overrideWithValue(seenVideos),
+                  curatedListThumbnailFilterProvider.overrideWithValue(
+                    (_) => false,
+                  ),
                 ],
                 home: Scaffold(
                   body: SingleChildScrollView(

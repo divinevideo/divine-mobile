@@ -117,6 +117,7 @@ CuratedListRepository _stubbedCuratedListRepository() {
     () => repository.discoverLists(
       limit: any(named: 'limit'),
       excludeAuthor: any(named: 'excludeAuthor'),
+      excludeSeries: any(named: 'excludeSeries'),
     ),
   ).thenAnswer((_) => Stream.value(const []));
   return repository;
