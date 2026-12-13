@@ -169,6 +169,7 @@ class _CachedVideoMetadata {
 
 const _videoMetadataCacheMaxEntries = 256;
 const _videoMetadataCacheTtl = Duration(minutes: 5);
+const _videoMetadataNotFoundCacheTtl = Duration(seconds: 45);
 
 class _NotificationFeed {
   _NotificationFeed({required this.filter})
@@ -885,6 +886,9 @@ class NotificationRepository {
         : cursorId ?? feed.lastCursorId;
     final isFirstPage = effectiveCursor == null;
     if (_readStateDao != null) await _readReady;
+    if (_closed || generation != feed.fetchGeneration) {
+      return (page: feed.snapshot.value, applied: false);
+    }
 
     try {
       final restStopwatch = Stopwatch()..start();
@@ -2534,8 +2538,10 @@ class NotificationRepository {
 
     for (final id in eventIds) {
       final cached = _videoMetadataCache[id];
-      if (cached != null &&
-          now.difference(cached.cachedAt) < _videoMetadataCacheTtl) {
+      final ttl = cached?.notFound == true
+          ? _videoMetadataNotFoundCacheTtl
+          : _videoMetadataCacheTtl;
+      if (cached != null && now.difference(cached.cachedAt) < ttl) {
         if (cached.stats != null) {
           map[id] = cached.stats!;
         } else if (cached.notFound) {
@@ -2551,6 +2557,7 @@ class NotificationRepository {
     }
 
     final remainingIds = <String>[];
+    var skipPerIdFallback = false;
     if (uncachedIds.length > 1) {
       final resolvedByBulk = <String>{};
       for (
@@ -2558,6 +2565,12 @@ class NotificationRepository {
         i < uncachedIds.length;
         i += FunnelcakeApiClient.maxVideosPerBulkRequest
       ) {
+        if (_closed) {
+          return _VideoMetadataLookup(
+            videosById: map,
+            notFoundIds: notFoundIds,
+          );
+        }
         final chunk = uncachedIds.sublist(
           i,
           math.min(
@@ -2569,6 +2582,12 @@ class NotificationRepository {
           final bulkVideos = await _videoMetadataApiClient.getVideosByIds(
             chunk,
           );
+          if (_closed) {
+            return _VideoMetadataLookup(
+              videosById: map,
+              notFoundIds: notFoundIds,
+            );
+          }
           for (final video in bulkVideos) {
             if (video.id.isNotEmpty) {
               map[video.id] = video;
@@ -2576,18 +2595,33 @@ class NotificationRepository {
               _cacheVideoMetadata(video.id, stats: video);
             }
           }
+        } on FunnelcakeTimeoutException {
+          // Do not amplify a timed-out bulk request into N retrying per-id
+          // lookups against the same host (would double render latency).
+          skipPerIdFallback = true;
+          break;
+        } on FunnelcakeNotConfiguredException {
+          skipPerIdFallback = true;
+          break;
         } on Object {
-          // Fall back to per-id getVideoStats below when bulk fails or is
-          // unavailable on the server.
+          // Fall back to per-id getVideoStats below when bulk fails with a
+          // non-timeout error (e.g. 404/405/501/5xx) where edge-cached
+          // per-video endpoints may still respond.
         }
       }
-      for (final id in uncachedIds) {
-        if (!resolvedByBulk.contains(id)) {
-          remainingIds.add(id);
+      if (!skipPerIdFallback) {
+        for (final id in uncachedIds) {
+          if (!resolvedByBulk.contains(id)) {
+            remainingIds.add(id);
+          }
         }
       }
     } else {
       remainingIds.addAll(uncachedIds);
+    }
+
+    if (_closed) {
+      return _VideoMetadataLookup(videosById: map, notFoundIds: notFoundIds);
     }
 
     if (remainingIds.isNotEmpty) {

@@ -9191,6 +9191,70 @@ void main() {
           verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
         },
       );
+
+      test(
+        'skips per-id getVideoStats fallback when bulk lookup times out',
+        () async {
+          final firstId = '1' * 64;
+          final secondId = '2' * 64;
+          when(
+            () => funnelcakeApiClient.getVideosByIds(any()),
+          ).thenThrow(const FunnelcakeTimeoutException());
+
+          stubNotifications([
+            makeNotification(
+              id: 'n_timeout_1',
+              sourceEventId: 'src_t1',
+              referencedEventId: firstId,
+            ),
+            makeNotification(
+              id: 'n_timeout_2',
+              sourceEventId: 'src_t2',
+              referencedEventId: secondId,
+            ),
+          ]);
+
+          final page = await repository.refresh();
+          expect(page.items, hasLength(2));
+          verify(() => funnelcakeApiClient.getVideosByIds(any())).called(1);
+          verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
+        },
+      );
+
+      test(
+        'skips per-id getVideoStats fallback when repository closes during '
+        'bulk lookup',
+        () async {
+          final firstId = '3' * 64;
+          final secondId = '4' * 64;
+          final bulkGate = Completer<List<VideoStats>>();
+          when(
+            () => funnelcakeApiClient.getVideosByIds(any()),
+          ).thenAnswer((_) => bulkGate.future);
+
+          stubNotifications([
+            makeNotification(
+              id: 'n_close_1',
+              sourceEventId: 'src_c1',
+              referencedEventId: firstId,
+            ),
+            makeNotification(
+              id: 'n_close_2',
+              sourceEventId: 'src_c2',
+              referencedEventId: secondId,
+            ),
+          ]);
+
+          final refreshFuture = repository.refresh();
+          await pumpEventQueue();
+          await repository.close();
+          bulkGate.complete(const []);
+          await refreshFuture;
+
+          verify(() => funnelcakeApiClient.getVideosByIds(any())).called(1);
+          verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
+        },
+      );
     });
   });
 }
