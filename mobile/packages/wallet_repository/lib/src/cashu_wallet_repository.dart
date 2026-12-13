@@ -1054,7 +1054,9 @@ class CashuWalletRepository implements WalletRepository {
       keysetsById: keysetsById,
     );
     state = await _commitProofMutation(
-      state: state,
+      state: state.copyWith(
+        clearPendingExport: state.pendingExportedToken == encodedToken.trim(),
+      ),
       mintUrl: mintUrl,
       unit: 'sat',
       addedProofs: proofs,
@@ -1083,7 +1085,7 @@ class CashuWalletRepository implements WalletRepository {
     var state = await _loadState();
     if (state.pendingExportedToken != null) {
       throw StateError(
-        'Dismiss the previous exported token before exporting another',
+        'The previous export is still outstanding',
       );
     }
     final targetMint = _resolveSpendMintUrl(state, mintUrl);
@@ -1184,11 +1186,28 @@ class CashuWalletRepository implements WalletRepository {
   String? get pendingExportedToken => _state?.pendingExportedToken;
 
   @override
-  Future<void> dismissExportedToken() => _enqueue(() async {
+  Future<bool> checkExportedToken() => _enqueue(() async {
     final state = await _loadState();
-    if (state.pendingExportedToken != null) {
-      await _saveState(state.copyWith(clearPendingExport: true));
-    }
+    final exported = state.pendingExportedToken;
+    if (exported == null) return true;
+
+    final mintUrl = normalizeMintUrl(
+      inspectCashuToken(exported).mint,
+      allowInsecureLocalhost: _config.allowInsecureLocalhost,
+    );
+    final client = _mintClientFor(mintUrl);
+    final keysets = await client.getKeysets();
+    final token = decodeCashuToken(
+      exported,
+      knownKeysetIds: keysets.map((keyset) => keyset.id),
+    );
+    final spent = await _inputsHaveSpendState(
+      client,
+      token.proofs.map((proof) => proof.secret),
+      ProofSpendState.spent,
+    );
+    if (spent) await _saveState(state.copyWith(clearPendingExport: true));
+    return spent;
   });
 
   @override
@@ -2021,17 +2040,23 @@ class CashuWalletRepository implements WalletRepository {
   Future<bool> _inputsAreUnspent(
     CashuMintClient client,
     List<String> inputSecrets,
+  ) => _inputsHaveSpendState(client, inputSecrets, ProofSpendState.unspent);
+
+  Future<bool> _inputsHaveSpendState(
+    CashuMintClient client,
+    Iterable<String> inputSecrets,
+    ProofSpendState expected,
   ) async {
     if (inputSecrets.isEmpty) return false;
     final ys = inputSecrets.map(computeProofYHex).toSet();
     final states = await client.checkProofStates(ys.toList());
-    final unspent = {
+    final matched = {
       for (final proof in states)
-        if (proof.state == ProofSpendState.unspent) proof.y.toLowerCase(),
+        if (proof.state == expected) proof.y.toLowerCase(),
     };
     return states.length == ys.length &&
-        ys.length == unspent.length &&
-        ys.containsAll(unspent);
+        ys.length == matched.length &&
+        ys.containsAll(matched);
   }
 
   /// Recovers all unsettled WAL operations via NUT-09, including stranded

@@ -555,7 +555,7 @@ class WalletLocalState extends Equatable {
   /// Pending user-initiated deposit quotes.
   final List<DepositQuote> activeDepositQuotes;
 
-  /// Encoded bearer token retained until the user dismisses the export.
+  /// Encoded bearer token retained until the mint confirms redemption.
   final String? pendingExportedToken;
 
   /// Last known `name@divine.video` Lightning address, if any.

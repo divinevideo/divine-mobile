@@ -30,12 +30,14 @@ class _FakeWalletRepository implements WalletRepository {
   @override
   String? pendingExportedToken;
 
-  Object? dismissError;
+  Object? exportCheckError;
+  bool exportRedeemed = false;
 
   @override
-  Future<void> dismissExportedToken() async {
-    if (dismissError case final error?) throw error;
-    pendingExportedToken = null;
+  Future<bool> checkExportedToken() async {
+    if (exportCheckError case final error?) throw error;
+    if (exportRedeemed) pendingExportedToken = null;
+    return exportRedeemed;
   }
 
   @override
@@ -275,7 +277,14 @@ void main() {
         await bloc.stream.firstWhere((s) => s.exportedToken != null);
         expect(bloc.state.exportedToken, 'cashuB_exported_21');
 
-        bloc.add(const WalletExportCleared());
+        bloc.add(const WalletExportChecked());
+        await bloc.stream.firstWhere(
+          (s) => s.feedback.kind == WalletFeedbackKind.paymentPending,
+        );
+        expect(bloc.state.exportedToken, 'cashuB_exported_21');
+
+        repo.exportRedeemed = true;
+        bloc.add(const WalletExportChecked());
         await bloc.stream.firstWhere((s) => s.exportedToken == null);
 
         bloc.add(const WalletAddMintRequested('https://mint2.example.com'));
@@ -302,10 +311,10 @@ void main() {
     );
 
     test(
-      'reports an error when dismissing the token hits a closed session',
+      'reports an error when checking the export hits a closed session',
       () async {
         final repo = _FakeWalletRepository()
-          ..dismissError = StateError('Wallet session ended');
+          ..exportCheckError = StateError('Wallet session ended');
         addTearDown(repo.dispose);
         final bloc = WalletBloc(walletRepository: repo);
         addTearDown(bloc.close);
@@ -314,7 +323,7 @@ void main() {
           (s) => s.status == WalletViewStatus.ready && !s.isBusy,
         );
 
-        bloc.add(const WalletExportCleared());
+        bloc.add(const WalletExportChecked());
         await bloc.stream.firstWhere(
           (s) => s.feedback.kind == WalletFeedbackKind.error,
         );

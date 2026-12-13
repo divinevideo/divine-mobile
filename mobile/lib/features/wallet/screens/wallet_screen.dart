@@ -130,7 +130,7 @@ class WalletView extends StatelessWidget {
       WalletFeedbackKind.withdrawPaid => l10n.walletFeedbackWithdrawPaid(
         feedback.amountSats,
       ),
-      WalletFeedbackKind.withdrawPending => l10n.walletFeedbackWithdrawPending,
+      WalletFeedbackKind.paymentPending => l10n.walletFeedbackWithdrawPending,
       WalletFeedbackKind.withdrawUncertain =>
         l10n.walletFeedbackWithdrawUncertain,
       WalletFeedbackKind.mintAdded => l10n.walletFeedbackMintAdded,
@@ -322,7 +322,9 @@ class _WalletReadyBody extends StatelessWidget {
             const SizedBox(height: 16),
             _ExportedTokenCard(
               token: state.exportedToken!,
-              onDismiss: () => bloc.add(const WalletExportCleared()),
+              onCheckPayment: state.isBusy
+                  ? null
+                  : () => bloc.add(const WalletExportChecked()),
             ),
           ],
           const SizedBox(height: 24),
@@ -777,10 +779,10 @@ class _DepositQuoteCard extends StatelessWidget {
 }
 
 class _ExportedTokenCard extends StatelessWidget {
-  const _ExportedTokenCard({required this.token, required this.onDismiss});
+  const _ExportedTokenCard({required this.token, required this.onCheckPayment});
 
   final String token;
-  final VoidCallback onDismiss;
+  final VoidCallback? onCheckPayment;
 
   @override
   Widget build(BuildContext context) {
@@ -831,11 +833,11 @@ class _ExportedTokenCard extends StatelessWidget {
               ),
               Expanded(
                 child: DivineButton(
-                  label: l10n.walletDismissAction,
+                  label: l10n.walletCheckPaymentAction,
                   type: DivineButtonType.secondary,
                   expanded: true,
                   size: DivineButtonSize.small,
-                  onPressed: onDismiss,
+                  onPressed: onCheckPayment,
                 ),
               ),
             ],

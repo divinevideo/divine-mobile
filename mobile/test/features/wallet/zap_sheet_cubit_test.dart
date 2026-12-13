@@ -36,7 +36,7 @@ class _StubWalletRepository implements WalletRepository {
   String? get pendingExportedToken => null;
 
   @override
-  Future<void> dismissExportedToken() async {}
+  Future<bool> checkExportedToken() async => true;
 
   @override
   bool get isEnabled => true;

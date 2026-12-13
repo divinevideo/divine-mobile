@@ -49,8 +49,8 @@ enum WalletFeedbackKind {
   /// BOLT11 withdrawal status is uncertain (do not blindly retry).
   withdrawUncertain,
 
-  /// BOLT11 withdrawal is pending confirmation.
-  withdrawPending,
+  /// Withdrawal or exported token redemption is pending confirmation.
+  paymentPending,
 
   /// New mint added to the wallet.
   mintAdded,
@@ -178,10 +178,10 @@ final class WalletExportTokenRequested extends WalletEvent {
   List<Object?> get props => <Object?>[amountSats, mintUrl, memo];
 }
 
-/// Clears the displayed exported `cashuB` token.
-final class WalletExportCleared extends WalletEvent {
-  /// Creates a [WalletExportCleared] event.
-  const WalletExportCleared();
+/// Checks whether the exported token has been redeemed.
+final class WalletExportChecked extends WalletEvent {
+  /// Creates a [WalletExportChecked] event.
+  const WalletExportChecked();
 }
 
 /// Pays an external BOLT11 invoice by melting ecash.
@@ -320,7 +320,7 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     on<WalletDepositDismissed>(_onDepositDismissed);
     on<WalletRedeemTokenRequested>(_onRedeemTokenRequested);
     on<WalletExportTokenRequested>(_onExportTokenRequested);
-    on<WalletExportCleared>(_onExportCleared);
+    on<WalletExportChecked>(_onExportChecked);
     on<WalletWithdrawInvoiceRequested>(_onWithdrawInvoiceRequested);
     on<WalletAddMintRequested>(_onAddMintRequested);
     on<WalletFeedbackCleared>(_onFeedbackCleared);
@@ -537,6 +537,7 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
         state.copyWith(
           snapshot: _repository.currentSnapshot,
           history: history,
+          clearExportedToken: _repository.pendingExportedToken == null,
           isBusy: false,
           feedback: WalletFeedback(
             kind: WalletFeedbackKind.tokenRedeemed,
@@ -589,16 +590,26 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     }
   }
 
-  Future<void> _onExportCleared(
-    WalletExportCleared event,
+  Future<void> _onExportChecked(
+    WalletExportChecked event,
     Emitter<WalletState> emit,
   ) async {
+    emit(state.copyWith(isBusy: true, feedback: WalletFeedback.none));
     try {
-      await _repository.dismissExportedToken();
-      emit(state.copyWith(clearExportedToken: true));
+      final spent = await _repository.checkExportedToken();
+      emit(
+        state.copyWith(
+          isBusy: false,
+          clearExportedToken: spent,
+          feedback: spent
+              ? WalletFeedback.none
+              : const WalletFeedback(kind: WalletFeedbackKind.paymentPending),
+        ),
+      );
     } on Object {
       emit(
         state.copyWith(
+          isBusy: false,
           feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
         ),
       );
@@ -624,7 +635,7 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
           amountSats: result.amountSats,
         ),
         PaymentOutcome.pending => WalletFeedback(
-          kind: WalletFeedbackKind.withdrawPending,
+          kind: WalletFeedbackKind.paymentPending,
           amountSats: result.amountSats,
         ),
         PaymentOutcome.unknown => WalletFeedback(

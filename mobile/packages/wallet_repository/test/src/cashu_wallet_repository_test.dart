@@ -1246,11 +1246,12 @@ void main() {
       expect(repo.currentSnapshot.totalSats, equals(54));
       expect((await store.read(accountPub))?.pendingExportedToken, exported);
 
-      await repo.dismissExportedToken();
-      expect((await store.read(accountPub))?.pendingExportedToken, isNull);
+      expect(await repo.checkExportedToken(), isFalse);
+      expect((await store.read(accountPub))?.pendingExportedToken, exported);
 
       final redeemed = await repo.redeemCashuToken(exported);
       expect(redeemed, equals(10));
+      expect((await store.read(accountPub))?.pendingExportedToken, isNull);
       expect(repo.currentSnapshot.totalSats, equals(64));
 
       // 3. Send NIP-61 Nutzap to recipient (same mint).
@@ -2081,9 +2082,7 @@ void main() {
         );
         expect(repo.currentSnapshot.unsettledOperationCount, 1);
 
-        await repo.dismissExportedToken();
         await repo.exportCashuToken(amountSats: 4);
-        await repo.dismissExportedToken();
         await refreshPastGrace();
 
         expect(repo.currentSnapshot.unsettledOperationCount, 0);
@@ -2344,12 +2343,27 @@ void main() {
       },
     );
 
+    test('keeps a saved export until all proofs are spent', () async {
+      await fund(16);
+      final exported = await repo.exportCashuToken(amountSats: 10);
+      final proofs = decodeCashuToken(exported).proofs;
+
+      mint.spentYs.add(computeProofYHex(proofs.first.secret));
+      expect(await repo.checkExportedToken(), isFalse);
+      expect(repo.pendingExportedToken, exported);
+
+      mint.spentYs.addAll(
+        proofs.map((proof) => computeProofYHex(proof.secret)),
+      );
+      expect(await repo.checkExportedToken(), isTrue);
+      expect((await store.read(accountPub))?.pendingExportedToken, isNull);
+    });
+
     test(
       'redeeming an already-spent token leaves no unsettled operation',
       () async {
         await fund(16);
         final token = await repo.exportCashuToken(amountSats: 8);
-        await repo.dismissExportedToken();
         expect(await repo.redeemCashuToken(token), 8);
 
         await expectLater(

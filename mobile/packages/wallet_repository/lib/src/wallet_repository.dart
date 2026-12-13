@@ -57,11 +57,12 @@ abstract class WalletRepository {
     String? memo,
   });
 
-  /// Last exported token awaiting dismissal, if any.
+  /// Last exported token awaiting confirmed redemption, if any.
   String? get pendingExportedToken;
 
-  /// Dismisses the locally retained copy of the last exported token.
-  Future<void> dismissExportedToken();
+  /// Returns whether there is no outstanding export, clearing the local copy
+  /// only after the mint confirms that every proof has been spent.
+  Future<bool> checkExportedToken();
 
   /// Melts ecash to pay an arbitrary BOLT11 Lightning invoice (withdraw).
   Future<ZapPaymentResult> meltToInvoice({
@@ -97,7 +98,7 @@ class DisabledWalletRepository implements WalletRepository {
   String? get pendingExportedToken => null;
 
   @override
-  Future<void> dismissExportedToken() async {}
+  Future<bool> checkExportedToken() async => true;
 
   @override
   bool get isEnabled => false;
