@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -9616,6 +9617,155 @@ void main() {
           verifyNever(() => funnelcakeApiClient.getVideoStats(ids.last));
         },
       );
+    });
+
+    group('first-page retries', () {
+      test('stops retrying when a newer refresh lands during the backoff', () {
+        fakeAsync((async) {
+          final newer = Completer<NotificationResponse>();
+          var calls = 0;
+          when(
+            () => funnelcakeApiClient.getNotifications(
+              pubkey: any(named: 'pubkey'),
+              cursor: any(named: 'cursor'),
+              cursorId: any(named: 'cursorId'),
+              types: any(named: 'types'),
+              requestUri: any(named: 'requestUri'),
+              authHeaders: any(named: 'authHeaders'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) {
+            calls++;
+            if (calls == 1) {
+              return Future.error(const FunnelcakeTimeoutException());
+            }
+            if (calls == 2) return newer.future;
+            return Completer<NotificationResponse>().future;
+          });
+
+          Object? olderError;
+          unawaited(
+            repository.refresh().then<void>(
+              (_) {},
+              onError: (Object error) => olderError = error,
+            ),
+          );
+          async.flushMicrotasks();
+          expect(calls, equals(1));
+
+          unawaited(repository.refresh());
+          async.flushMicrotasks();
+          expect(calls, equals(2));
+          newer.complete(
+            const NotificationResponse(
+              notifications: [],
+              unreadCount: 0,
+              hasMore: false,
+            ),
+          );
+          async.elapse(const Duration(seconds: 5));
+
+          expect(calls, equals(2));
+          expect(olderError, isA<FunnelcakeTimeoutException>());
+        });
+      });
+
+      test(
+        'sends nothing for a refresh superseded while read state loads',
+        () async {
+          final database = AppDatabase.test(NativeDatabase.memory());
+          addTearDown(database.close);
+          final dao = _HeldReadStateDao(database)..readGate = Completer<void>();
+          final repo = NotificationRepository(
+            funnelcakeApiClient: funnelcakeApiClient,
+            profileRepository: profileRepository,
+            notificationsDao: notificationsDao,
+            userPubkey: userPubkey,
+            readStateDao: dao,
+            hydrateOnStart: false,
+          );
+          addTearDown(repo.close);
+          var calls = 0;
+          when(
+            () => funnelcakeApiClient.getNotifications(
+              pubkey: any(named: 'pubkey'),
+              cursor: any(named: 'cursor'),
+              cursorId: any(named: 'cursorId'),
+              types: any(named: 'types'),
+              requestUri: any(named: 'requestUri'),
+              authHeaders: any(named: 'authHeaders'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) async {
+            calls++;
+            return const NotificationResponse(
+              notifications: [],
+              unreadCount: 0,
+              hasMore: false,
+            );
+          });
+
+          final older = repo.refresh();
+          final newer = repo.refresh();
+          await pumpEventQueue();
+          expect(calls, equals(0));
+
+          dao.readGate!.complete();
+          await (older, newer).wait;
+
+          expect(calls, equals(1));
+        },
+      );
+    });
+
+    group('bulk video metadata failures', () {
+      final firstId = '5' * 64;
+      final secondId = '6' * 64;
+
+      setUp(() {
+        stubNotifications([
+          makeNotification(
+            id: 'n_first',
+            sourceEventId: 'src_first',
+            referencedEventId: firstId,
+          ),
+          makeNotification(
+            id: 'n_second',
+            sourceEventId: 'src_second',
+            referencedEventId: secondId,
+          ),
+        ]);
+      });
+
+      test('falls back to per-id lookups after an HTTP error', () async {
+        when(() => funnelcakeApiClient.getVideosByIds(any())).thenThrow(
+          const FunnelcakeApiException(message: 'not allowed', statusCode: 405),
+        );
+        stubVideoStats(firstId, makeVideoStats(id: firstId, title: 'First'));
+        stubVideoStats(
+          secondId,
+          makeVideoStats(id: secondId, title: 'Second'),
+        );
+
+        final page = await repository.refresh();
+
+        final titles = {
+          for (final n in page.items.whereType<VideoNotification>())
+            n.videoEventId: n.videoTitle,
+        };
+        expect(titles, equals({firstId: 'First', secondId: 'Second'}));
+      });
+
+      test('skips per-id lookups when the API is not configured', () async {
+        when(
+          () => funnelcakeApiClient.getVideosByIds(any()),
+        ).thenThrow(const FunnelcakeNotConfiguredException());
+
+        final page = await repository.refresh();
+
+        expect(page.items, hasLength(2));
+        verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
+      });
     });
   });
 }
