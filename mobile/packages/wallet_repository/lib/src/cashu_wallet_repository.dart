@@ -1389,10 +1389,9 @@ class CashuWalletRepository implements WalletRepository {
       ...changeBlinded.pending,
     ];
     final inputSecrets = selection.selected.map((p) => p.secret).toList();
-    final recipientRelays = <String>{
-      _config.primaryRelayUrl,
-      ...recipientInfo.relays,
-    }.toList();
+    final recipientRelays = recipientInfo.relays.isEmpty
+        ? [_config.primaryRelayUrl]
+        : recipientInfo.relays;
 
     var op = PendingMintOperation(
       id: randomHex(16),
