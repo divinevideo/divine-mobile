@@ -50,16 +50,18 @@ class SeriesShelfScope extends ConsumerWidget {
     final curatedListRepository = ref.watch(curatedListRepositoryProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     final seenVideos = ref.watch(seenVideosServiceProvider);
-    // Blocks and mutes decide whose series the viewer sees, so the shelf
-    // reads them again when one changes. Content settings need no key of
-    // their own: they rebuild the videos repository, which is one.
+    // Blocks and mutes change which series are visible. The provenance
+    // preference can also restore a previously hidden episode without
+    // replacing the repository.
     final blocklistVersion = ref.watch(blocklistVersionProvider);
+    final provenanceVersion = ref.watch(videoProvenanceFilterVersionProvider);
     return BlocProvider<SeriesShelfCubit>(
       key: ValueKey((
         curatedListRepository,
         videosRepository,
         seenVideos,
         blocklistVersion,
+        provenanceVersion,
         creatorPubkey,
       )),
       create: (_) {
@@ -391,6 +393,13 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
                 .watch(contentFilterServiceProvider)
                 .getPreferenceForLabels(firstEpisode.contentWarningLabels) !=
             ContentFilterPreference.show;
+    // A creator's image may show the first episode. Keep it covered until
+    // that episode is available to the viewer.
+    final withholdCover =
+        firstEpisode == null ||
+        communityWarned ||
+        filterRestricted ||
+        ref.watch(curatedListThumbnailFilterProvider)(firstEpisode);
     return SeriesShelfCard(
       title: entry.list.name,
       meta: furthest == null
@@ -402,10 +411,7 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
       episodeCountLabel: format.format(total),
       imageUrl: entry.list.imageUrl,
       firstEpisode: firstEpisode,
-      // A creator's image may show the first episode. Keep it covered until
-      // that episode is available to the viewer.
-      withholdCover:
-          firstEpisode == null || communityWarned || filterRestricted,
+      withholdCover: withholdCover,
       progress: entry.progress,
       onTap: () => runDetached(
         _open(context),

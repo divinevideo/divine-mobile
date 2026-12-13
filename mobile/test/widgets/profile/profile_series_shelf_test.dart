@@ -100,6 +100,7 @@ void main() {
       bool enabled = true,
       CommunityContentLabelService? communityLabels,
       Listenable? reloads,
+      bool Function(VideoEvent)? hidesPreview,
     }) async {
       final shelf = ProfileSeriesShelf(creatorPubkey: _creator);
       await tester.pumpWidget(
@@ -115,6 +116,10 @@ void main() {
               ),
               videosRepositoryProvider.overrideWithValue(videosRepository),
               seenVideosServiceProvider.overrideWithValue(seenVideos),
+              curatedListThumbnailFilterProvider.overrideWith(
+                (_) =>
+                    (video) => hidesPreview?.call(video) ?? false,
+              ),
               if (communityLabels != null) ...[
                 isFeatureEnabledProvider(
                   FeatureFlag.communityContentWarnings,
@@ -213,6 +218,27 @@ void main() {
           () =>
               videosRepository.getVideosForList(any(), includeFeedShape: false),
         ).called(1);
+      });
+
+      testWidgets('recovers first-episode art when the capture-verified-only '
+          'filter is relaxed', (tester) async {
+        answerSeries([_series('story', 2)]);
+        await pumpShelf(tester);
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+
+        when(
+          () => videosRepository.getVideosForList(
+            any(),
+            includeFeedShape: false,
+          ),
+        ).thenAnswer((_) async => [_episode('story-1')]);
+        ProviderScope.containerOf(tester.element(find.byType(SeriesShelfCard)))
+            .read(videoProvenanceFilterVersionProvider.notifier)
+            .increment();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
       });
     });
 
@@ -400,6 +426,36 @@ void main() {
         });
       }
 
+      testWidgets('withdraws loaded shelf art when the preview policy '
+          'rejects its first episode', (tester) async {
+        debugImageCacheOverride = createMockMediaCacheManager();
+        addTearDown(() => debugImageCacheOverride = null);
+        const coverUrl = 'https://example.com/series-cover.jpg';
+        answerSeries([_series('story', 2).copyWith(imageUrl: coverUrl)]);
+        answerEpisodes(const []);
+        var hidden = false;
+
+        await pumpShelf(tester, hidesPreview: (_) => hidden);
+        final cover = find.byWidgetPredicate(
+          (widget) => widget is VineCachedImage && widget.imageUrl == coverUrl,
+        );
+        expect(cover, findsOneWidget);
+
+        hidden = true;
+        ProviderScope.containerOf(tester.element(find.byType(SeriesShelfCard)))
+            .invalidate(curatedListThumbnailFilterProvider);
+        await tester.pump();
+
+        expect(find.byType(SeriesShelfCard), findsOneWidget);
+        expect(cover, findsNothing);
+        verify(
+          () => videosRepository.getVideosForList(
+            any(),
+            includeFeedShape: false,
+          ),
+        ).called(1);
+      });
+
       testWidgets(
         'withholds a cover whose creator warning has a reason Divine has no '
         'label for',
@@ -527,6 +583,9 @@ void main() {
                   ),
                   videosRepositoryProvider.overrideWithValue(videosRepository),
                   seenVideosServiceProvider.overrideWithValue(seenVideos),
+                  curatedListThumbnailFilterProvider.overrideWithValue(
+                    (_) => false,
+                  ),
                 ],
                 home: Scaffold(
                   body: SingleChildScrollView(
