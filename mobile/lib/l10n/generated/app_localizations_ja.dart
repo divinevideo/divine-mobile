@@ -18308,6 +18308,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get walletFeedbackMintAdded => 'ミントを追加しました';
 
   @override
+  String get walletPaymentInsufficientBalance => '金額と手数料を支払うための sats が足りません。';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'この相手は Zap を受け取れません。';
+
+  @override
   String get walletGenericError => 'ウォレット操作に失敗しました';
 
   @override

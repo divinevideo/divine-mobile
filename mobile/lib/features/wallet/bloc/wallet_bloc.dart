@@ -65,7 +65,7 @@ class WalletFeedback extends Equatable {
   const WalletFeedback({
     required this.kind,
     this.amountSats = 0,
-    this.detail,
+    this.failure,
   });
 
   /// No feedback.
@@ -79,8 +79,8 @@ class WalletFeedback extends Equatable {
   /// Associated satoshi amount when applicable.
   final int amountSats;
 
-  /// Optional non-sensitive error or detail message.
-  final String? detail;
+  /// Typed cause of a payment failure, when available.
+  final WalletPaymentFailure? failure;
 
   /// Whether there is an active feedback item to show.
   bool get hasMessage => kind != WalletFeedbackKind.none;
@@ -91,7 +91,7 @@ class WalletFeedback extends Equatable {
       kind == WalletFeedbackKind.withdrawUncertain;
 
   @override
-  List<Object?> get props => <Object?>[kind, amountSats, detail];
+  List<Object?> get props => <Object?>[kind, amountSats, failure];
 }
 
 /// Base event for [WalletBloc].
@@ -388,10 +388,7 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
             status: WalletViewStatus.ready,
             snapshot: initResult.snapshot,
             isBusy: false,
-            feedback: WalletFeedback(
-              kind: WalletFeedbackKind.error,
-              detail: initResult.errorMessage,
-            ),
+            feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
           ),
         );
         return;
@@ -408,15 +405,12 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
           isBusy: false,
         ),
       );
-    } on Object catch (error) {
+    } on Object {
       emit(
         state.copyWith(
           status: WalletViewStatus.ready,
           isBusy: false,
-          feedback: WalletFeedback(
-            kind: WalletFeedbackKind.error,
-            detail: _friendlyError(error),
-          ),
+          feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
         ),
       );
     }
@@ -439,14 +433,11 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
           isBusy: false,
         ),
       );
-    } on Object catch (error) {
+    } on Object {
       emit(
         state.copyWith(
           isBusy: false,
-          feedback: WalletFeedback(
-            kind: WalletFeedbackKind.error,
-            detail: _friendlyError(error),
-          ),
+          feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
         ),
       );
     }
@@ -469,14 +460,11 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
           isBusy: false,
         ),
       );
-    } on Object catch (error) {
+    } on Object {
       emit(
         state.copyWith(
           isBusy: false,
-          feedback: WalletFeedback(
-            kind: WalletFeedbackKind.error,
-            detail: _friendlyError(error),
-          ),
+          feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
         ),
       );
     }
@@ -518,14 +506,11 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
           ),
         );
       }
-    } on Object catch (error) {
+    } on Object {
       emit(
         state.copyWith(
           isBusy: false,
-          feedback: WalletFeedback(
-            kind: WalletFeedbackKind.error,
-            detail: _friendlyError(error),
-          ),
+          feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
         ),
       );
     }
@@ -559,14 +544,11 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
           ),
         ),
       );
-    } on Object catch (error) {
+    } on Object {
       emit(
         state.copyWith(
           isBusy: false,
-          feedback: WalletFeedback(
-            kind: WalletFeedbackKind.error,
-            detail: _friendlyError(error),
-          ),
+          feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
         ),
       );
     }
@@ -597,14 +579,11 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
           ),
         ),
       );
-    } on Object catch (error) {
+    } on Object {
       emit(
         state.copyWith(
           isBusy: false,
-          feedback: WalletFeedback(
-            kind: WalletFeedbackKind.error,
-            detail: _friendlyError(error),
-          ),
+          feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
         ),
       );
     }
@@ -651,11 +630,10 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
         PaymentOutcome.unknown => WalletFeedback(
           kind: WalletFeedbackKind.withdrawUncertain,
           amountSats: result.amountSats,
-          detail: result.errorMessage,
         ),
         PaymentOutcome.failed => WalletFeedback(
           kind: WalletFeedbackKind.error,
-          detail: result.errorMessage,
+          failure: result.failure,
         ),
       };
       emit(
@@ -666,14 +644,11 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
           feedback: feedback,
         ),
       );
-    } on Object catch (error) {
+    } on Object {
       emit(
         state.copyWith(
           isBusy: false,
-          feedback: WalletFeedback(
-            kind: WalletFeedbackKind.error,
-            detail: _friendlyError(error),
-          ),
+          feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
         ),
       );
     }
@@ -692,20 +667,14 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
         state.copyWith(
           snapshot: snapshot,
           isBusy: false,
-          feedback: WalletFeedback(
-            kind: WalletFeedbackKind.mintAdded,
-            detail: mintUrl,
-          ),
+          feedback: const WalletFeedback(kind: WalletFeedbackKind.mintAdded),
         ),
       );
-    } on Object catch (error) {
+    } on Object {
       emit(
         state.copyWith(
           isBusy: false,
-          feedback: WalletFeedback(
-            kind: WalletFeedbackKind.error,
-            detail: _friendlyError(error),
-          ),
+          feedback: const WalletFeedback(kind: WalletFeedbackKind.error),
         ),
       );
     }
@@ -731,12 +700,6 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     } on Object {
       return state.history;
     }
-  }
-
-  String _friendlyError(Object error) {
-    if (error is FormatException) return error.message;
-    if (error is StateError) return error.message;
-    return error.toString();
   }
 
   @override

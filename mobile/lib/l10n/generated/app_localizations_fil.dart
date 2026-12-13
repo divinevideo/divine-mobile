@@ -19341,6 +19341,14 @@ class AppLocalizationsFil extends AppLocalizations {
   String get walletFeedbackMintAdded => 'Naidagdag ang mint';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'Kulang ang sats para sa halaga at mga bayarin.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Hindi makakatanggap ng Zaps ang taong ito.';
+
+  @override
   String get walletGenericError => 'Nabigo ang operasyon sa wallet';
 
   @override

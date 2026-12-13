@@ -7192,6 +7192,8 @@
   "walletFeedbackWithdrawPending": "Pembayaran menunggu konfirmasi.",
   "walletFeedbackWithdrawUncertain": "Status pembayaran tidak pasti — dana mungkin masih dalam proses. Segarkan dompet sebelum mencoba lagi.",
   "walletFeedbackMintAdded": "Mint ditambahkan",
+  "walletPaymentInsufficientBalance": "Sats tidak cukup untuk membayar jumlah dan biaya.",
+  "zapRecipientWalletUnavailable": "Penerima ini tidak dapat menerima Zap.",
   "walletGenericError": "Operasi dompet gagal",
   "walletNotReadyError": "Dompet belum siap. Buka Dompet di Pengaturan untuk menyelesaikan penyiapan.",
   "zapActionLabel": "Zap",

@@ -10046,6 +10046,8 @@
   "walletFeedbackWithdrawPending": "చెల్లింపు నిర్ధారణ కోసం వేచి ఉంది.",
   "walletFeedbackWithdrawUncertain": "చెల్లింపు స్థితి అనిశ్చితంగా ఉంది — నిధులు ఇంకా ప్రాసెస్‌లో ఉండవచ్చు. మళ్ళీ ప్రయత్నించే ముందు వాలెట్ రిఫ్రెష్ చేయండి.",
   "walletFeedbackMintAdded": "మింట్ జోడించబడింది",
+  "walletPaymentInsufficientBalance": "మొత్తం, రుసుములు చెల్లించడానికి సరిపడా sats లేవు.",
+  "zapRecipientWalletUnavailable": "ఈ వ్యక్తి Zaps స్వీకరించలేరు.",
   "walletGenericError": "వాలెట్ ఆపరేషన్ విఫలమైంది",
   "walletNotReadyError": "వాలెట్ ఇంకా సిద్ధంగా లేదు. సెటప్ పూర్తి చేయడానికి సెట్టింగ్‌లలో వాలెట్ తెరవండి.",
   "zapActionLabel": "Zap",

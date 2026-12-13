@@ -8437,6 +8437,8 @@
   "walletFeedbackWithdrawPending": "Thanh toán đang chờ xác nhận.",
   "walletFeedbackWithdrawUncertain": "Trạng thái thanh toán chưa chắc chắn — tiền có thể vẫn đang được xử lý. Hãy làm mới ví trước khi thử lại.",
   "walletFeedbackMintAdded": "Đã thêm mint",
+  "walletPaymentInsufficientBalance": "Không đủ sats để trả số tiền và phí.",
+  "zapRecipientWalletUnavailable": "Người này không thể nhận Zap.",
   "walletGenericError": "Thao tác ví thất bại",
   "walletNotReadyError": "Ví chưa sẵn sàng. Mở Ví trong Cài đặt để hoàn tất thiết lập.",
   "zapActionLabel": "Zap",

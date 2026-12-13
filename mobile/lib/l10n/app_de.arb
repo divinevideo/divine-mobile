@@ -7192,6 +7192,8 @@
   "walletFeedbackWithdrawPending": "Zahlung wartet auf Bestätigung.",
   "walletFeedbackWithdrawUncertain": "Zahlungsstatus unklar — Mittel sind möglicherweise noch unterwegs. Aktualisiere deine Wallet vor einem erneuten Versuch.",
   "walletFeedbackMintAdded": "Mint hinzugefügt",
+  "walletPaymentInsufficientBalance": "Es fehlen Sats für den Betrag und die Gebühren.",
+  "zapRecipientWalletUnavailable": "Diese Person kann keine Zaps empfangen.",
   "walletGenericError": "Wallet-Vorgang fehlgeschlagen",
   "walletNotReadyError": "Wallet ist noch nicht bereit. Öffne Wallet in den Einstellungen, um die Einrichtung abzuschließen.",
   "zapActionLabel": "Zap",

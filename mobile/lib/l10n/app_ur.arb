@@ -8437,6 +8437,8 @@
   "walletFeedbackWithdrawPending": "ادائیگی کی تصدیق زیر التوا ہے۔",
   "walletFeedbackWithdrawUncertain": "ادائیگی کی کیفیت غیر یقینی ہے — رقم ابھی عمل میں ہو سکتی ہے۔ دوبارہ کوشش سے پہلے والٹ ریفریش کریں۔",
   "walletFeedbackMintAdded": "منٹ شامل ہو گیا",
+  "walletPaymentInsufficientBalance": "رقم اور فیس ادا کرنے کے لیے کافی sats نہیں ہیں۔",
+  "zapRecipientWalletUnavailable": "یہ شخص Zaps وصول نہیں کر سکتا۔",
   "walletGenericError": "والٹ آپریشن ناکام ہو گیا",
   "walletNotReadyError": "والٹ ابھی تیار نہیں ہے۔ سیٹ اپ مکمل کرنے کے لیے سیٹنگز میں والٹ کھولیں۔",
   "zapActionLabel": "Zap",

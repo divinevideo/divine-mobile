@@ -7192,6 +7192,8 @@
   "walletFeedbackWithdrawPending": "Ödeme onay bekliyor.",
   "walletFeedbackWithdrawUncertain": "Ödeme durumu belirsiz — fonlar hâlâ yolda olabilir. Tekrar denemeden önce cüzdanını yenile.",
   "walletFeedbackMintAdded": "Mint eklendi",
+  "walletPaymentInsufficientBalance": "Tutarı ve ücretleri karşılayacak kadar sat yok.",
+  "zapRecipientWalletUnavailable": "Bu kişi Zap alamıyor.",
   "walletGenericError": "Cüzdan işlemi başarısız oldu",
   "walletNotReadyError": "Cüzdan henüz hazır değil. Kurulumu tamamlamak için Ayarlar'dan Cüzdan'ı aç.",
   "zapActionLabel": "Zap",

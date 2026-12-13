@@ -19086,6 +19086,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get walletFeedbackMintAdded => 'Mint eklendi';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'Tutarı ve ücretleri karşılayacak kadar sat yok.';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'Bu kişi Zap alamıyor.';
+
+  @override
   String get walletGenericError => 'Cüzdan işlemi başarısız oldu';
 
   @override

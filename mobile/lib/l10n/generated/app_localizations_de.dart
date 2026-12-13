@@ -19396,6 +19396,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get walletFeedbackMintAdded => 'Mint hinzugefügt';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'Es fehlen Sats für den Betrag und die Gebühren.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Diese Person kann keine Zaps empfangen.';
+
+  @override
   String get walletGenericError => 'Wallet-Vorgang fehlgeschlagen';
 
   @override

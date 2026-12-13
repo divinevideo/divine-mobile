@@ -19538,6 +19538,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get walletFeedbackMintAdded => 'Mint adăugat';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'Nu ai destui sats pentru a acoperi suma și comisioanele.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Această persoană nu poate primi Zap-uri.';
+
+  @override
   String get walletGenericError => 'Operațiunea portofelului a eșuat';
 
   @override

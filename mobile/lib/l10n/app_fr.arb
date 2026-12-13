@@ -7192,6 +7192,8 @@
   "walletFeedbackWithdrawPending": "Le paiement est en attente de confirmation.",
   "walletFeedbackWithdrawUncertain": "Le statut du paiement est incertain — les fonds peuvent être encore en cours d’envoi. Actualisez votre portefeuille avant de réessayer.",
   "walletFeedbackMintAdded": "Mint ajouté",
+  "walletPaymentInsufficientBalance": "Solde en sats insuffisant pour couvrir le montant et les frais.",
+  "zapRecipientWalletUnavailable": "Cette personne ne peut pas recevoir de Zaps.",
   "walletGenericError": "L’opération du portefeuille a échoué",
   "walletNotReadyError": "Le portefeuille n’est pas encore prêt. Ouvrez Portefeuille dans Paramètres pour terminer la configuration.",
   "zapActionLabel": "Zap",

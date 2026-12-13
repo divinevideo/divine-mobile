@@ -7245,6 +7245,8 @@
   "walletFeedbackWithdrawPending": "ክፍያው ማረጋገጫ እየጠበቀ ነው።",
   "walletFeedbackWithdrawUncertain": "የክፍያው ሁኔታ ግልጽ አይደለም — ገንዘቡ አሁንም በሂደት ላይ ሊሆን ይችላል። እንደገና ከመሞከርዎ በፊት ቦርሳዎን ያድሱ።",
   "walletFeedbackMintAdded": "ሚንት ተጨምሯል",
+  "walletPaymentInsufficientBalance": "ክፍያውንና ክፍያ አገልግሎት ወጪውን ለመሸፈን በቂ ሳቶች የሉም።",
+  "zapRecipientWalletUnavailable": "ተቀባዩ Zaps ሊቀበል አይችልም።",
   "walletGenericError": "የቦርሳ ክንውኑ አልተሳካም",
   "walletNotReadyError": "ቦርሳው ገና ዝግጁ አይደለም። ዝግጅቱን ለመጨረስ በቅንብሮች ውስጥ ቦርሳን ይክፈቱ።",
   "zapActionLabel": "Zap",

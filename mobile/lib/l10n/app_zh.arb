@@ -8437,6 +8437,8 @@
   "walletFeedbackWithdrawPending": "付款正在等待确认。",
   "walletFeedbackWithdrawUncertain": "付款状态不确定——资金可能仍在处理中。重试前请先刷新钱包。",
   "walletFeedbackMintAdded": "已添加铸币厂",
+  "walletPaymentInsufficientBalance": "余额不足，无法支付所需金额和手续费。",
+  "zapRecipientWalletUnavailable": "此接收者无法接收 Zap。",
   "walletGenericError": "钱包操作失败",
   "walletNotReadyError": "钱包尚未就绪。请在设置中打开钱包以完成配置。",
   "zapActionLabel": "Zap",

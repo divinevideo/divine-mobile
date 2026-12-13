@@ -18736,6 +18736,13 @@ class AppLocalizationsAm extends AppLocalizations {
   String get walletFeedbackMintAdded => 'ሚንት ተጨምሯል';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'ክፍያውንና ክፍያ አገልግሎት ወጪውን ለመሸፈን በቂ ሳቶች የሉም።';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'ተቀባዩ Zaps ሊቀበል አይችልም።';
+
+  @override
   String get walletGenericError => 'የቦርሳ ክንውኑ አልተሳካም';
 
   @override

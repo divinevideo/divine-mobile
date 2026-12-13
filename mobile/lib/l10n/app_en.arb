@@ -17254,6 +17254,14 @@
   "@walletFeedbackMintAdded": {
     "description": "Snackbar confirmation after adding a Cashu mint."
   },
+  "walletPaymentInsufficientBalance": "Not enough sats to cover the amount and fees.",
+  "@walletPaymentInsufficientBalance": {
+    "description": "A wallet payment failed because the mint balance cannot cover the amount and fees."
+  },
+  "zapRecipientWalletUnavailable": "This recipient can’t receive Zaps.",
+  "@zapRecipientWalletUnavailable": {
+    "description": "A Zap failed because the recipient has no compatible wallet or Lightning address."
+  },
   "walletGenericError": "Wallet operation failed",
   "@walletGenericError": {
     "description": "Fallback error message when a wallet operation fails."

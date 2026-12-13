@@ -7192,6 +7192,8 @@
   "walletFeedbackWithdrawPending": "El pago está pendiente de confirmación.",
   "walletFeedbackWithdrawUncertain": "El estado del pago es incierto: los fondos podrían seguir en tránsito. Actualiza tu billetera antes de reintentar.",
   "walletFeedbackMintAdded": "Mint añadido",
+  "walletPaymentInsufficientBalance": "No tienes suficientes sats para cubrir el importe y las comisiones.",
+  "zapRecipientWalletUnavailable": "Esta persona no puede recibir Zaps.",
   "walletGenericError": "La operación de la billetera falló",
   "walletNotReadyError": "La billetera aún no está lista. Abre Billetera en Ajustes para terminar la configuración.",
   "zapActionLabel": "Zap",

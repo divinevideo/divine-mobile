@@ -19102,6 +19102,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get walletFeedbackMintAdded => 'Đã thêm mint';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'Không đủ sats để trả số tiền và phí.';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'Người này không thể nhận Zap.';
+
+  @override
   String get walletGenericError => 'Thao tác ví thất bại';
 
   @override

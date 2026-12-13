@@ -19265,6 +19265,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get walletFeedbackMintAdded => 'تمت إضافة الجهة المصدرة';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'لا توجد ساتوشيات كافية لتغطية المبلغ والرسوم.';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'لا يمكن للمستلم تلقي Zaps.';
+
+  @override
   String get walletGenericError => 'فشلت عملية المحفظة';
 
   @override

@@ -7192,6 +7192,8 @@
   "walletFeedbackWithdrawPending": "Plata așteaptă confirmarea.",
   "walletFeedbackWithdrawUncertain": "Starea plății este incertă — fondurile pot fi încă în tranzit. Reîmprospătează portofelul înainte de a reîncerca.",
   "walletFeedbackMintAdded": "Mint adăugat",
+  "walletPaymentInsufficientBalance": "Nu ai destui sats pentru a acoperi suma și comisioanele.",
+  "zapRecipientWalletUnavailable": "Această persoană nu poate primi Zap-uri.",
   "walletGenericError": "Operațiunea portofelului a eșuat",
   "walletNotReadyError": "Portofelul nu este încă gata. Deschide Portofel din Setări pentru a finaliza configurarea.",
   "zapActionLabel": "Zap",

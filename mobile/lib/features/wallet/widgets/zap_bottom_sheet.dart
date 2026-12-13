@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/features/wallet/bloc/zap_sheet_cubit.dart';
+import 'package:openvine/features/wallet/wallet_payment_failure_message.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:wallet_repository/wallet_repository.dart';
@@ -154,12 +155,12 @@ class _AmountSelectionBody extends StatelessWidget {
         ),
         if (state.isWalletNotReady)
           Text(
-            state.errorMessage ?? l10n.walletNotReadyError,
+            l10n.walletNotReadyError,
             style: VineTheme.bodySmallFont(color: VineTheme.accentOrange),
           )
-        else if (state.errorMessage != null && state.errorMessage!.isNotEmpty)
+        else if (state.hasError)
           Text(
-            state.errorMessage!,
+            l10n.walletGenericError,
             style: VineTheme.bodySmallFont(color: VineTheme.accentOrange),
           ),
         if (!state.hasSufficientBalance) ...[
@@ -236,9 +237,9 @@ class _InlineDepositBody extends StatelessWidget {
             style: VineTheme.bodySmallFont(color: VineTheme.accentOrange),
             textAlign: TextAlign.center,
           ),
-        if (state.errorMessage != null && state.errorMessage!.isNotEmpty)
+        if (state.hasError)
           Text(
-            state.errorMessage!,
+            l10n.walletGenericError,
             style: VineTheme.bodySmallFont(color: VineTheme.accentOrange),
             textAlign: TextAlign.center,
           ),
@@ -406,12 +407,11 @@ class _ResultBody extends StatelessWidget {
             style: VineTheme.headlineSmallFont(color: colors.onSurface),
             textAlign: TextAlign.center,
           ),
-          if (result.errorMessage != null && result.errorMessage!.isNotEmpty)
-            Text(
-              result.errorMessage!,
-              style: VineTheme.bodyMediumFont(color: colors.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
+          Text(
+            walletPaymentFailureMessage(l10n, result.failure),
+            style: VineTheme.bodyMediumFont(color: colors.onSurfaceVariant),
+            textAlign: TextAlign.center,
+          ),
           Row(
             spacing: 8,
             children: [

@@ -7192,6 +7192,8 @@
   "walletFeedbackWithdrawPending": "Płatność oczekuje na potwierdzenie.",
   "walletFeedbackWithdrawUncertain": "Status płatności jest niepewny — środki mogą być nadal w drodze. Odśwież portfel przed ponowieniem próby.",
   "walletFeedbackMintAdded": "Dodano mint",
+  "walletPaymentInsufficientBalance": "Masz za mało satoshi, by pokryć kwotę i opłaty.",
+  "zapRecipientWalletUnavailable": "Ta osoba nie może otrzymywać Zapów.",
   "walletGenericError": "Operacja portfela nie powiodła się",
   "walletNotReadyError": "Portfel nie jest jeszcze gotowy. Otwórz Portfel w Ustawieniach, aby dokończyć konfigurację.",
   "zapActionLabel": "Zap",

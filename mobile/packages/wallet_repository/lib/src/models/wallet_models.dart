@@ -355,6 +355,15 @@ enum PaymentOutcome {
   pending,
 }
 
+/// A payment failure that the caller can explain without exposing server text.
+enum WalletPaymentFailure {
+  /// The selected mint cannot cover the payment and its fees.
+  insufficientBalance,
+
+  /// The recipient has no compatible wallet or Lightning address.
+  recipientUnavailable,
+}
+
 /// Result of sending a zap or melting a BOLT11 invoice.
 @immutable
 class ZapPaymentResult extends Equatable {
@@ -367,6 +376,7 @@ class ZapPaymentResult extends Equatable {
     this.eventId,
     this.paymentPreimage,
     this.errorMessage,
+    this.failure,
   });
 
   /// Payment outcome (`paid`, `failed`, `unknown`, `pending`).
@@ -387,8 +397,11 @@ class ZapPaymentResult extends Equatable {
   /// Lightning payment preimage (for settled melts).
   final String? paymentPreimage;
 
-  /// Optional user-safe error detail when [outcome] is not paid.
+  /// Diagnostic detail that may include a remote response. Keep out of UI.
   final String? errorMessage;
+
+  /// Typed reason for a failed payment, when available.
+  final WalletPaymentFailure? failure;
 
   @override
   List<Object?> get props => [
@@ -399,6 +412,7 @@ class ZapPaymentResult extends Equatable {
     eventId,
     paymentPreimage,
     errorMessage,
+    failure,
   ];
 }
 

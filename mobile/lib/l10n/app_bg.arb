@@ -7309,6 +7309,8 @@
   "walletFeedbackWithdrawPending": "Плащането очаква потвърждение.",
   "walletFeedbackWithdrawUncertain": "Статусът на плащането е несигурен — средствата може все още да се обработват. Обновете портфейла преди нов опит.",
   "walletFeedbackMintAdded": "Минтът е добавен",
+  "walletPaymentInsufficientBalance": "Няма достатъчно сатошита за сумата и таксите.",
+  "zapRecipientWalletUnavailable": "Получателят не може да приема Zaps.",
   "walletGenericError": "Операцията с портфейла не бе успешна",
   "walletNotReadyError": "Портфейлът все още не е готов. Отворете Портфейл в Настройки, за да завършите настройката.",
   "zapActionLabel": "Zap",

@@ -19284,6 +19284,14 @@ class AppLocalizationsNl extends AppLocalizations {
   String get walletFeedbackMintAdded => 'Mint toegevoegd';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'Je hebt te weinig sats voor het bedrag en de kosten.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Deze persoon kan geen Zaps ontvangen.';
+
+  @override
   String get walletGenericError => 'Portemonnee-bewerking mislukt';
 
   @override

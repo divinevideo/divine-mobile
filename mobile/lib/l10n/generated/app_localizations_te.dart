@@ -19576,6 +19576,13 @@ class AppLocalizationsTe extends AppLocalizations {
   String get walletFeedbackMintAdded => 'మింట్ జోడించబడింది';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'మొత్తం, రుసుములు చెల్లించడానికి సరిపడా sats లేవు.';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'ఈ వ్యక్తి Zaps స్వీకరించలేరు.';
+
+  @override
   String get walletGenericError => 'వాలెట్ ఆపరేషన్ విఫలమైంది';
 
   @override

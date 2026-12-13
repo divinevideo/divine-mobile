@@ -1276,8 +1276,7 @@ class CashuWalletRepository implements WalletRepository {
         return ZapPaymentResult(
           outcome: PaymentOutcome.failed,
           amountSats: amountSats,
-          errorMessage:
-              'Recipient has no compatible wallet or Lightning address',
+          failure: WalletPaymentFailure.recipientUnavailable,
         );
       }
 
@@ -1443,7 +1442,7 @@ class CashuWalletRepository implements WalletRepository {
         outcome: PaymentOutcome.failed,
         amountSats: amountSats,
         rail: ZapRail.nutzap,
-        errorMessage: 'Insufficient balance',
+        failure: WalletPaymentFailure.insufficientBalance,
       );
     }
 
@@ -1725,7 +1724,7 @@ class CashuWalletRepository implements WalletRepository {
         outcome: PaymentOutcome.failed,
         amountSats: amountSats,
         rail: ZapRail.lightningMelt,
-        errorMessage: 'Insufficient wallet balance',
+        failure: WalletPaymentFailure.insufficientBalance,
       );
     }
 
@@ -1785,7 +1784,7 @@ class CashuWalletRepository implements WalletRepository {
         outcome: PaymentOutcome.failed,
         amountSats: expectedAmountSats,
         rail: ZapRail.lightningMelt,
-        errorMessage: 'Insufficient balance to cover amount and fee reserve',
+        failure: WalletPaymentFailure.insufficientBalance,
       );
     }
 

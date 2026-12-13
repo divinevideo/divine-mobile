@@ -19053,6 +19053,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get walletFeedbackMintAdded => 'Mint ditambahkan';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'Sats tidak cukup untuk membayar jumlah dan biaya.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Penerima ini tidak dapat menerima Zap.';
+
+  @override
   String get walletGenericError => 'Operasi dompet gagal';
 
   @override

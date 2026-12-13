@@ -97,7 +97,24 @@ void main() {
         amountSats: 21,
         rail: ZapRail.nutzap,
       );
-      expect(pay.props, hasLength(7));
+      expect(
+        pay,
+        const ZapPaymentResult(
+          outcome: PaymentOutcome.paid,
+          amountSats: 21,
+          rail: ZapRail.nutzap,
+        ),
+      );
+      expect(
+        const ZapPaymentResult(outcome: PaymentOutcome.failed, amountSats: 21),
+        isNot(
+          const ZapPaymentResult(
+            outcome: PaymentOutcome.failed,
+            amountSats: 21,
+            failure: WalletPaymentFailure.insufficientBalance,
+          ),
+        ),
+      );
 
       const quote = DepositQuote(
         mintUrl: 'https://mint-1.example.com',

@@ -7192,6 +7192,8 @@
   "walletFeedbackWithdrawPending": "الدفع بانتظار التأكيد.",
   "walletFeedbackWithdrawUncertain": "حالة الدفع غير مؤكدة — قد تكون الأموال لا تزال قيد التحويل. حدّث محفظتك قبل إعادة المحاولة.",
   "walletFeedbackMintAdded": "تمت إضافة الجهة المصدرة",
+  "walletPaymentInsufficientBalance": "لا توجد ساتوشيات كافية لتغطية المبلغ والرسوم.",
+  "zapRecipientWalletUnavailable": "لا يمكن للمستلم تلقي Zaps.",
   "walletGenericError": "فشلت عملية المحفظة",
   "walletNotReadyError": "المحفظة ليست جاهزة بعد. افتح المحفظة في الإعدادات لإكمال الإعداد.",
   "zapActionLabel": "Zap",

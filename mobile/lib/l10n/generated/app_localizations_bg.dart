@@ -19337,6 +19337,14 @@ class AppLocalizationsBg extends AppLocalizations {
   String get walletFeedbackMintAdded => 'Минтът е добавен';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'Няма достатъчно сатошита за сумата и таксите.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Получателят не може да приема Zaps.';
+
+  @override
   String get walletGenericError => 'Операцията с портфейла не бе успешна';
 
   @override

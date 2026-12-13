@@ -7192,6 +7192,8 @@
   "walletFeedbackWithdrawPending": "Betalningen väntar på bekräftelse.",
   "walletFeedbackWithdrawUncertain": "Betalningsstatus är osäker — medlen kan fortfarande vara på väg. Uppdatera plånboken innan du försöker igen.",
   "walletFeedbackMintAdded": "Mint tillagd",
+  "walletPaymentInsufficientBalance": "Du har inte tillräckligt med sats för beloppet och avgifterna.",
+  "zapRecipientWalletUnavailable": "Den här personen kan inte ta emot Zaps.",
   "walletGenericError": "Plånboksåtgärden misslyckades",
   "walletNotReadyError": "Plånboken är inte redo än. Öppna Plånbok i Inställningar för att slutföra konfigurationen.",
   "zapActionLabel": "Zap",

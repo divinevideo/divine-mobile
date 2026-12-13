@@ -18325,6 +18325,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get walletFeedbackMintAdded => '민트가 추가되었습니다';
 
   @override
+  String get walletPaymentInsufficientBalance => '금액과 수수료를 내기에 sats가 부족해요.';
+
+  @override
+  String get zapRecipientWalletUnavailable => '이 상대는 Zap을 받을 수 없어요.';
+
+  @override
   String get walletGenericError => '지갑 작업에 실패했습니다';
 
   @override

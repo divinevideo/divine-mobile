@@ -19215,6 +19215,14 @@ class AppLocalizationsSv extends AppLocalizations {
   String get walletFeedbackMintAdded => 'Mint tillagd';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'Du har inte tillräckligt med sats för beloppet och avgifterna.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Den här personen kan inte ta emot Zaps.';
+
+  @override
   String get walletGenericError => 'Plånboksåtgärden misslyckades';
 
   @override

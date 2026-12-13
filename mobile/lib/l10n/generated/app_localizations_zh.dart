@@ -18060,6 +18060,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get walletFeedbackMintAdded => '已添加铸币厂';
 
   @override
+  String get walletPaymentInsufficientBalance => '余额不足，无法支付所需金额和手续费。';
+
+  @override
+  String get zapRecipientWalletUnavailable => '此接收者无法接收 Zap。';
+
+  @override
   String get walletGenericError => '钱包操作失败';
 
   @override

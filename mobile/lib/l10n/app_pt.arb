@@ -7192,6 +7192,8 @@
   "walletFeedbackWithdrawPending": "O pagamento aguarda confirmação.",
   "walletFeedbackWithdrawUncertain": "O status do pagamento é incerto — os fundos podem ainda estar em trânsito. Atualize sua carteira antes de tentar novamente.",
   "walletFeedbackMintAdded": "Mint adicionado",
+  "walletPaymentInsufficientBalance": "Não há sats suficientes para cobrir o valor e as taxas.",
+  "zapRecipientWalletUnavailable": "Esta pessoa não pode receber Zaps.",
   "walletGenericError": "A operação da carteira falhou",
   "walletNotReadyError": "A carteira ainda não está pronta. Abra Carteira em Configurações para concluir.",
   "zapActionLabel": "Zap",

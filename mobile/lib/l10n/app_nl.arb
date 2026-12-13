@@ -7192,6 +7192,8 @@
   "walletFeedbackWithdrawPending": "Betaling wacht op bevestiging.",
   "walletFeedbackWithdrawUncertain": "Betalingsstatus is onzeker — het bedrag kan nog onderweg zijn. Vernieuw je portemonnee voordat je het opnieuw probeert.",
   "walletFeedbackMintAdded": "Mint toegevoegd",
+  "walletPaymentInsufficientBalance": "Je hebt te weinig sats voor het bedrag en de kosten.",
+  "zapRecipientWalletUnavailable": "Deze persoon kan geen Zaps ontvangen.",
   "walletGenericError": "Portemonnee-bewerking mislukt",
   "walletNotReadyError": "Portemonnee is nog niet klaar. Open Portemonnee in Instellingen om de installatie af te ronden.",
   "zapActionLabel": "Zap",

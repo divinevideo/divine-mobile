@@ -7192,6 +7192,8 @@
   "walletFeedbackWithdrawPending": "支払いの確認待ちです。",
   "walletFeedbackWithdrawUncertain": "支払い状況が不明です。処理中の可能性があるため、再試行する前にウォレットを更新してください。",
   "walletFeedbackMintAdded": "ミントを追加しました",
+  "walletPaymentInsufficientBalance": "金額と手数料を支払うための sats が足りません。",
+  "zapRecipientWalletUnavailable": "この相手は Zap を受け取れません。",
   "walletGenericError": "ウォレット操作に失敗しました",
   "walletNotReadyError": "ウォレットの準備が完了していません。設定からウォレットを開いてセットアップを完了してください。",
   "zapActionLabel": "Zap",

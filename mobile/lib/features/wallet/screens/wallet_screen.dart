@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/wallet/bloc/wallet_bloc.dart';
+import 'package:openvine/features/wallet/wallet_payment_failure_message.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/router/route_paths.dart';
@@ -133,10 +134,10 @@ class WalletView extends StatelessWidget {
       WalletFeedbackKind.withdrawUncertain =>
         l10n.walletFeedbackWithdrawUncertain,
       WalletFeedbackKind.mintAdded => l10n.walletFeedbackMintAdded,
-      WalletFeedbackKind.error =>
-        (feedback.detail != null && feedback.detail!.isNotEmpty)
-            ? feedback.detail!
-            : l10n.walletGenericError,
+      WalletFeedbackKind.error => walletPaymentFailureMessage(
+        l10n,
+        feedback.failure,
+      ),
     };
   }
 }

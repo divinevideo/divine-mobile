@@ -32105,6 +32105,18 @@ abstract class AppLocalizations {
   /// **'Mint added'**
   String get walletFeedbackMintAdded;
 
+  /// A wallet payment failed because the mint balance cannot cover the amount and fees.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough sats to cover the amount and fees.'**
+  String get walletPaymentInsufficientBalance;
+
+  /// A Zap failed because the recipient has no compatible wallet or Lightning address.
+  ///
+  /// In en, this message translates to:
+  /// **'This recipient can’t receive Zaps.'**
+  String get zapRecipientWalletUnavailable;
+
   /// Fallback error message when a wallet operation fails.
   ///
   /// In en, this message translates to:

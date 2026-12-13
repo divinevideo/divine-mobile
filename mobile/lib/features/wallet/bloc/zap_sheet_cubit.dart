@@ -34,7 +34,7 @@ class ZapSheetState extends Equatable {
     this.phase = ZapSheetPhase.idle,
     this.depositQuote,
     this.lastResult,
-    this.errorMessage,
+    this.hasError = false,
     this.depositStillPending = false,
     this.isWalletNotReady = false,
   });
@@ -60,8 +60,8 @@ class ZapSheetState extends Equatable {
   /// Result from the most recent [ZapSheetCubit.sendZap] call.
   final ZapPaymentResult? lastResult;
 
-  /// Non-sensitive error message for inline errors.
-  final String? errorMessage;
+  /// Whether an inline action failed.
+  final bool hasError;
 
   /// Whether the last inline deposit check reported unpaid.
   final bool depositStillPending;
@@ -88,8 +88,7 @@ class ZapSheetState extends Equatable {
     bool clearDepositQuote = false,
     ZapPaymentResult? lastResult,
     bool clearLastResult = false,
-    String? errorMessage,
-    bool clearErrorMessage = false,
+    bool? hasError,
     bool? depositStillPending,
     bool? isWalletNotReady,
   }) => ZapSheetState(
@@ -102,9 +101,7 @@ class ZapSheetState extends Equatable {
         ? null
         : (depositQuote ?? this.depositQuote),
     lastResult: clearLastResult ? null : (lastResult ?? this.lastResult),
-    errorMessage: clearErrorMessage
-        ? null
-        : (errorMessage ?? this.errorMessage),
+    hasError: hasError ?? this.hasError,
     depositStillPending: depositStillPending ?? this.depositStillPending,
     isWalletNotReady: isWalletNotReady ?? this.isWalletNotReady,
   );
@@ -118,7 +115,7 @@ class ZapSheetState extends Equatable {
     phase,
     depositQuote,
     lastResult,
-    errorMessage,
+    hasError,
     depositStillPending,
     isWalletNotReady,
   ];
@@ -153,7 +150,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
     emit(
       state.copyWith(
         selectedAmountSats: amountSats,
-        clearErrorMessage: true,
+        hasError: false,
         clearLastResult: true,
         phase: state.phase == ZapSheetPhase.result
             ? ZapSheetPhase.idle
@@ -176,7 +173,8 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
     emitIfOpen(
       state.copyWith(
         phase: ZapSheetPhase.sending,
-        clearErrorMessage: true,
+        isWalletNotReady: false,
+        hasError: false,
         clearLastResult: true,
       ),
     );
@@ -189,7 +187,6 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
             phase: ZapSheetPhase.idle,
             snapshot: init.snapshot,
             isWalletNotReady: true,
-            errorMessage: init.errorMessage,
           ),
         );
         return;
@@ -205,16 +202,13 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
           phase: ZapSheetPhase.result,
           snapshot: _repository.currentSnapshot,
           lastResult: result,
-          errorMessage: result.outcome == PaymentOutcome.failed
-              ? result.errorMessage
-              : null,
         ),
       );
-    } on Object catch (error) {
+    } on Object {
       emitIfOpen(
         state.copyWith(
           phase: ZapSheetPhase.idle,
-          errorMessage: _friendlyError(error),
+          hasError: true,
         ),
       );
     }
@@ -231,7 +225,8 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
     emitIfOpen(
       state.copyWith(
         phase: ZapSheetPhase.depositing,
-        clearErrorMessage: true,
+        isWalletNotReady: false,
+        hasError: false,
         depositStillPending: false,
       ),
     );
@@ -244,7 +239,6 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
             phase: ZapSheetPhase.idle,
             snapshot: init.snapshot,
             isWalletNotReady: true,
-            errorMessage: init.errorMessage,
           ),
         );
         return;
@@ -260,12 +254,12 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
           depositStillPending: false,
         ),
       );
-    } on Object catch (error) {
+    } on Object {
       emitIfOpen(
         state.copyWith(
           phase: ZapSheetPhase.idle,
           clearDepositQuote: true,
-          errorMessage: _friendlyError(error),
+          hasError: true,
         ),
       );
     }
@@ -276,7 +270,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
     final quote = state.depositQuote;
     if (!_repository.isEnabled || quote == null) return;
     emitIfOpen(
-      state.copyWith(clearErrorMessage: true, depositStillPending: false),
+      state.copyWith(hasError: false, depositStillPending: false),
     );
     try {
       final minted = await _repository.claimDeposit(
@@ -295,19 +289,13 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
       } else {
         emitIfOpen(state.copyWith(depositStillPending: true));
       }
-    } on Object catch (error) {
+    } on Object {
       emitIfOpen(
         state.copyWith(
-          errorMessage: _friendlyError(error),
+          hasError: true,
         ),
       );
     }
-  }
-
-  String _friendlyError(Object error) {
-    if (error is FormatException) return error.message;
-    if (error is StateError) return error.message;
-    return error.toString();
   }
 
   /// Cancels the inline deposit panel and returns to amount selection.
@@ -317,7 +305,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
         phase: ZapSheetPhase.idle,
         clearDepositQuote: true,
         depositStillPending: false,
-        clearErrorMessage: true,
+        hasError: false,
       ),
     );
   }
@@ -330,7 +318,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState>
       state.copyWith(
         phase: ZapSheetPhase.idle,
         clearLastResult: true,
-        clearErrorMessage: true,
+        hasError: false,
       ),
     );
   }

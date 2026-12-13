@@ -19184,6 +19184,13 @@ class AppLocalizationsUr extends AppLocalizations {
   String get walletFeedbackMintAdded => 'منٹ شامل ہو گیا';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'رقم اور فیس ادا کرنے کے لیے کافی sats نہیں ہیں۔';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'یہ شخص Zaps وصول نہیں کر سکتا۔';
+
+  @override
   String get walletGenericError => 'والٹ آپریشن ناکام ہو گیا';
 
   @override

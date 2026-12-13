@@ -19566,6 +19566,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get walletFeedbackMintAdded => 'Dodano mint';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'Masz za mało satoshi, by pokryć kwotę i opłaty.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Ta osoba nie może otrzymywać Zapów.';
+
+  @override
   String get walletGenericError => 'Operacja portfela nie powiodła się';
 
   @override

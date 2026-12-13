@@ -19167,6 +19167,14 @@ class AppLocalizationsMs extends AppLocalizations {
   String get walletFeedbackMintAdded => 'Mint ditambah';
 
   @override
+  String get walletPaymentInsufficientBalance =>
+      'Sats tidak mencukupi untuk menampung amaun dan fi.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Penerima ini tidak boleh menerima Zap.';
+
+  @override
   String get walletGenericError => 'Operasi dompet gagal';
 
   @override

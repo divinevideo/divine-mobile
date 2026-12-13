@@ -6229,6 +6229,8 @@
   "walletFeedbackWithdrawPending": "Naghihintay ng kumpirmasyon ang bayad.",
   "walletFeedbackWithdrawUncertain": "Hindi tiyak ang status ng bayad — maaaring nasa proseso pa ang pondo. I-refresh muna ang wallet bago subukan muli.",
   "walletFeedbackMintAdded": "Naidagdag ang mint",
+  "walletPaymentInsufficientBalance": "Kulang ang sats para sa halaga at mga bayarin.",
+  "zapRecipientWalletUnavailable": "Hindi makakatanggap ng Zaps ang taong ito.",
   "walletGenericError": "Nabigo ang operasyon sa wallet",
   "walletNotReadyError": "Hindi pa handa ang wallet. Buksan ang Wallet sa Mga Setting para tapusin ang setup.",
   "zapActionLabel": "Zap",
