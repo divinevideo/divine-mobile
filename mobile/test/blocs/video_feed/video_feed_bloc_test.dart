@@ -77,7 +77,11 @@ class _WarmupVideosRepository extends _MockVideosRepository {
   }) async => HomeFeedResult(videos: videos);
 }
 
-class _MockBadgeVideoPager extends Mock implements BadgeVideoPager {}
+class _MockBadgeVideoPager extends Mock implements BadgeVideoPager {
+  // A real pager reports false until it leaves out a video already seen.
+  @override
+  bool get seenVideosHidden => false;
+}
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
 
@@ -4204,6 +4208,38 @@ void main() {
 
     group('VideoFeedModeChanged', () {
       feedBlocTest(
+        'selecting another source hides seen videos again',
+        setUp: () {
+          when(
+            () => mockVideosRepository.getNewVideos(
+              until: any(named: 'until'),
+              skipCache: any(named: 'skipCache'),
+              revalidate: any(named: 'revalidate'),
+            ),
+          ).thenAnswer(
+            (_) async => HomeFeedResult(
+              videos: createTestVideos(2),
+              hasMore: false,
+            ),
+          );
+        },
+        build: createBloc,
+        seed: () => VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          mode: FeedMode.following,
+          videos: createTestVideos(2),
+          includesSeenVideos: true,
+        ),
+        act: (bloc) => bloc.add(
+          const VideoFeedSourceChanged(VideoFeedSource.newVideos()),
+        ),
+        verify: (bloc) {
+          expect(bloc.state.source, const VideoFeedSource.newVideos());
+          expect(bloc.state.includesSeenVideos, isFalse);
+        },
+      );
+
+      feedBlocTest(
         'following fetches followed creators without subscribed list refs',
         setUp: () {
           when(
@@ -5578,6 +5614,38 @@ void main() {
 
     group('VideoFeedRefreshRequested', () {
       feedBlocTest(
+        'marks an empty Following that left out seen videos as caught up',
+        setUp: () {
+          when(() => mockFollowRepository.followingPubkeys).thenReturn(['a']);
+          when(
+            () => mockVideosRepository.getHomeFeedVideos(
+              authors: any(named: 'authors'),
+              userPubkey: any(named: 'userPubkey'),
+              cursor: any(named: 'cursor'),
+            ),
+          ).thenAnswer(
+            (_) async => const HomeFeedResult(
+              videos: [],
+              hasMore: false,
+              seenVideosHidden: true,
+            ),
+          );
+        },
+        build: createBloc,
+        seed: () => const VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          mode: FeedMode.following,
+        ),
+        act: (bloc) => bloc.add(const VideoFeedRefreshRequested()),
+        skip: 1,
+        expect: () => [
+          isA<VideoFeedBlocState>()
+              .having((s) => s.videos, 'videos', isEmpty)
+              .having((s) => s.isCaughtUp, 'isCaughtUp', isTrue),
+        ],
+      );
+
+      feedBlocTest(
         'clears videos and reloads from beginning',
         setUp: () {
           final freshVideos = createTestVideos(pageSize);
@@ -5658,6 +5726,57 @@ void main() {
               .having((s) => s.status, 'status', VideoFeedStatus.success)
               .having((s) => s.error, 'error', isNull),
         ],
+      );
+    });
+
+    group('VideoFeedSeenVideosRequested', () {
+      feedBlocTest(
+        'reloads Following with the videos the viewer has seen',
+        setUp: () {
+          when(() => mockFollowRepository.followingPubkeys).thenReturn(['a']);
+          when(
+            () => mockVideosRepository.getHomeFeedVideos(
+              authors: any(named: 'authors'),
+              userPubkey: any(named: 'userPubkey'),
+              cursor: any(named: 'cursor'),
+              hideSeen: false,
+            ),
+          ).thenAnswer(
+            (_) async => HomeFeedResult(
+              videos: createTestVideos(3),
+              hasMore: false,
+            ),
+          );
+        },
+        build: createBloc,
+        seed: () => const VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          mode: FeedMode.following,
+          hasMore: false,
+          seenVideosHidden: true,
+        ),
+        act: (bloc) => bloc.add(const VideoFeedSeenVideosRequested()),
+        expect: () => [
+          const VideoFeedBlocState(
+            mode: FeedMode.following,
+            seenVideosHidden: true,
+            includesSeenVideos: true,
+          ),
+          isA<VideoFeedBlocState>()
+              .having((s) => s.status, 'status', VideoFeedStatus.success)
+              .having((s) => s.videos.length, 'videos count', 3)
+              .having((s) => s.includesSeenVideos, 'includes seen', isTrue),
+        ],
+        verify: (_) {
+          verify(
+            () => mockVideosRepository.getHomeFeedVideos(
+              authors: any(named: 'authors'),
+              userPubkey: any(named: 'userPubkey'),
+              cursor: any(named: 'cursor'),
+              hideSeen: false,
+            ),
+          ).called(1);
+        },
       );
     });
 

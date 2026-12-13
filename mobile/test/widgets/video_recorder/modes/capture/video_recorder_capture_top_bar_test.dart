@@ -97,13 +97,17 @@ void main() {
     });
 
     group('idle state', () {
-      testWidgets('shows close and next buttons when not recording', (
+      testWidgets('shows close, tips, and next buttons when not recording', (
         tester,
       ) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
-        expect(find.byType(DivineIconButton), findsNWidgets(2));
+        expect(find.byType(DivineIconButton), findsNWidgets(3));
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.cameraTipsButton),
+          findsOneWidget,
+        );
       });
 
       testWidgets('close button announces that it closes the recorder', (
@@ -238,6 +242,12 @@ void main() {
         expect(
           find
               .bySemanticsIdentifier(SemanticIds.cameraCloseButton)
+              .hitTestable(),
+          findsNothing,
+        );
+        expect(
+          find
+              .bySemanticsIdentifier(SemanticIds.cameraTipsButton)
               .hitTestable(),
           findsNothing,
         );

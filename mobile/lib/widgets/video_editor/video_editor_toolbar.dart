@@ -23,6 +23,7 @@ class VideoEditorToolbar extends StatelessWidget {
     this.doneIcon = DivineIconName.check,
     this.closeType = DivineIconButtonType.ghostSecondary,
     this.center,
+    this.secondaryTrailing,
     this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 0),
     super.key,
   });
@@ -53,6 +54,9 @@ class VideoEditorToolbar extends StatelessWidget {
   /// Optional widget displayed between the close and done buttons.
   final Widget? center;
 
+  /// Optional secondary action rendered immediately before the done button.
+  final Widget? secondaryTrailing;
+
   /// Outer padding around the toolbar row.
   final EdgeInsetsGeometry padding;
 
@@ -77,15 +81,33 @@ class VideoEditorToolbar extends StatelessWidget {
               ),
             ),
             ?center,
-            Hero(
-              tag: VideoEditorConstants.heroToolbarTrailingId,
-              child: DivineIconButton(
-                icon: doneIcon,
-                semanticLabel: doneSemanticLabel,
-                size: .small,
-                onPressed: onDone,
+            if (secondaryTrailing != null)
+              Row(
+                mainAxisSize: .min,
+                spacing: 8,
+                children: [
+                  secondaryTrailing!,
+                  Hero(
+                    tag: VideoEditorConstants.heroToolbarTrailingId,
+                    child: DivineIconButton(
+                      icon: doneIcon,
+                      semanticLabel: doneSemanticLabel,
+                      size: .small,
+                      onPressed: onDone,
+                    ),
+                  ),
+                ],
+              )
+            else
+              Hero(
+                tag: VideoEditorConstants.heroToolbarTrailingId,
+                child: DivineIconButton(
+                  icon: doneIcon,
+                  semanticLabel: doneSemanticLabel,
+                  size: .small,
+                  onPressed: onDone,
+                ),
               ),
-            ),
           ],
         ),
       ),

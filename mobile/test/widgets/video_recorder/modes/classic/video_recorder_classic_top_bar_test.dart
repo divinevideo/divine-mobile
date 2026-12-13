@@ -77,11 +77,15 @@ void main() {
         expect(find.byType(VideoRecorderClassicTopBar), findsOneWidget);
       });
 
-      testWidgets('renders close and next buttons', (tester) async {
+      testWidgets('renders close, tips, and next buttons', (tester) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
-        expect(find.byType(DivineIconButton), findsNWidgets(2));
+        expect(find.byType(DivineIconButton), findsNWidgets(3));
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.cameraTipsButton),
+          findsOneWidget,
+        );
       });
 
       testWidgets('close button announces that it closes the recorder', (
