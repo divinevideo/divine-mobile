@@ -590,6 +590,15 @@ final class DivineCameraSlowMotionTests: XCTestCase {
     XCTAssertEqual(SlowMotion.writerTime(frame, anchor: anchor, slowdown: 1), frame)
   }
 
+  func testWritesTakesInATimeScaleEveryRateDivides() {
+    // The committed take is already in this time scale, so the retime test
+    // cannot catch it changing: at the writer's default, 600, a 240 fps
+    // take's frames land 2 and 3 ticks apart.
+    for rate in SlowMotion.frameRates {
+      XCTAssertEqual(SlowMotion.mediaTimeScale % CMTimeScale(rate), 0, "\(rate) fps")
+    }
+  }
+
   func testRetimeSlowsAFileWithoutDroppingFrames() throws {
     let url = FileManager.default.temporaryDirectory
       .appendingPathComponent("slowmo-\(UUID().uuidString).mp4")
