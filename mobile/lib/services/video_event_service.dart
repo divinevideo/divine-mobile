@@ -671,34 +671,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         : _applyVideoContentPreferences(video, service);
   }
 
-  /// Check if a VideoEvent contains adult content based on hashtags and tags
-  bool _isAdultContent(VideoEvent video) {
-    // Check for NSFW or adult hashtags
-    for (final hashtag in video.hashtags) {
-      final lowerHashtag = hashtag.toLowerCase();
-      if (lowerHashtag == 'nsfw' || lowerHashtag == 'adult') {
-        return true;
-      }
-    }
-
-    // Check for content-warning in rawTags
-    if (video.rawTags.containsKey('content-warning')) {
-      return true;
-    }
-
-    // Check for NIP-32 content-warning namespace tag
-    if (video.rawTags['L'] == 'content-warning') {
-      return true;
-    }
-
-    // Check isFlaggedContent flag
-    if (video.isFlaggedContent) {
-      return true;
-    }
-
-    return false;
-  }
-
   /// Reapplies the age-restricted content filters to existing video lists
   /// after the viewer withdraws their age confirmation.
   int filterAdultContentFromExistingVideos() {
@@ -724,7 +696,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           (video) => _applyVideoContentPreferences(video, service) == null,
         );
       } else {
-        eventList.removeWhere(_isAdultContent);
+        eventList.removeWhere(hasLegacyAdultContentWarning);
       }
       final removedFromList = beforeCount - eventList.length;
 

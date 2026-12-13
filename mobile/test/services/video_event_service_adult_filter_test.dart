@@ -176,18 +176,26 @@ void main() {
     });
 
     test(
-      'filterAdultContentFromExistingVideos removes flagged videos from all lists',
+      'legacy cache filtering removes flagged videos and retains others',
       () {
+        debugUsesWebOnlyNsfwControlsOverride = false;
+        addTearDown(() => debugUsesWebOnlyNsfwControlsOverride = null);
         when(
           () => mockContentFilterService.adultPlaybackPreference,
         ).thenReturn(ContentFilterPreference.hide);
         videoEventService.setContentFilterService(mockContentFilterService);
+        final flagged = _buildVideo(
+          id: '9' * 64,
+          rawTags: {'L': 'content-warning'},
+        );
+        final unflagged = _buildVideo(id: 'a' * 64);
+        videoEventService.injectTestVideos([flagged, unflagged]);
 
         final removedCount = videoEventService
             .filterAdultContentFromExistingVideos();
 
-        expect(removedCount, isA<int>());
-        expect(removedCount, greaterThanOrEqualTo(0));
+        expect(removedCount, 1);
+        expect(videoEventService.discoveryVideos, [unflagged]);
       },
     );
 
