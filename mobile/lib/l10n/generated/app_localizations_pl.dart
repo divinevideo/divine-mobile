@@ -10656,6 +10656,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectHologram => 'Hologram';
 
   @override
+  String get videoEditorEffectEmboss => 'Płaskorzeźba';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override
@@ -11090,6 +11093,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingOutline => 'Kontur';
+
+  @override
+  String get videoEditorEffectSettingDepth => 'Głębokość';
 
   @override
   String get videoEditorEffectSettingLevels => 'Poziomy';

@@ -9942,6 +9942,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectHologram => 'ホログラム';
 
   @override
+  String get videoEditorEffectEmboss => 'エンボス';
+
+  @override
   String get videoEditorEffectTealOrange => 'ティール＆オレンジ';
 
   @override
@@ -10368,6 +10371,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingOutline => '輪郭';
+
+  @override
+  String get videoEditorEffectSettingDepth => '深さ';
 
   @override
   String get videoEditorEffectSettingLevels => '階調';

@@ -253,6 +253,7 @@ String effectSettingLabel(
   EffectSettingLabel.wind => l10n.videoEditorEffectSettingWind,
   EffectSettingLabel.dotSize => l10n.videoEditorEffectSettingDotSize,
   EffectSettingLabel.outline => l10n.videoEditorEffectSettingOutline,
+  EffectSettingLabel.depth => l10n.videoEditorEffectSettingDepth,
   EffectSettingLabel.levels => l10n.videoEditorEffectSettingLevels,
   EffectSettingLabel.pixelSize => l10n.videoEditorEffectSettingPixelSize,
   EffectSettingLabel.offset => l10n.videoEditorEffectSettingOffset,

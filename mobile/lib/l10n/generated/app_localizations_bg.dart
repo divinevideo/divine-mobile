@@ -10515,6 +10515,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectHologram => 'Холограма';
 
   @override
+  String get videoEditorEffectEmboss => 'Релеф';
+
+  @override
   String get videoEditorEffectTealOrange => 'Тюркоаз и оранжево';
 
   @override
@@ -10949,6 +10952,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingOutline => 'Контур';
+
+  @override
+  String get videoEditorEffectSettingDepth => 'Дълбочина';
 
   @override
   String get videoEditorEffectSettingLevels => 'Нива';

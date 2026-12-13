@@ -1757,7 +1757,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(119));
+      expect(custom, hasLength(120));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2292,7 +2292,8 @@ void main() {
     });
 
     test('lists the paintings, drawing, prints, crafts, neon, characters, '
-        'camera views and the hologram under art, right after retro', () {
+        'camera views, the hologram and the emboss under art, right after '
+        'retro', () {
       expect(EditorEffectCategory.values.indexOf(EditorEffectCategory.art), 1);
       expect(EditorEffectCategory.art.types, [
         EditorEffectType.watercolor,
@@ -2311,6 +2312,7 @@ void main() {
         EditorEffectType.nightVision,
         EditorEffectType.xRay,
         EditorEffectType.hologram,
+        EditorEffectType.emboss,
       ]);
       for (final type in EditorEffectCategory.art.types) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
