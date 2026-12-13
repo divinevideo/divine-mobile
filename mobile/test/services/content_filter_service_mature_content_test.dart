@@ -96,14 +96,25 @@ void main() {
             ContentFilterPreference.hide,
           );
 
-          // Calling unlock before mature confirmation is a no-op.
+          // Calling unlock before mature confirmation must not write warn.
           await viewer.filters.unlockAdultCategories();
-          expect(
-            viewer.filters.allPreferences[ContentLabel.tobacco],
-            ContentFilterPreference.hide,
-          );
 
           await viewer.age.setMatureContentVerified(true);
+          for (final label in const [
+            ContentLabel.alcohol,
+            ContentLabel.tobacco,
+            ContentLabel.profanity,
+            ContentLabel.gambling,
+          ]) {
+            expect(
+              viewer.filters.getPreference(label),
+              ContentFilterPreference.hide,
+              reason:
+                  '${label.value} must still be hide after an unverified '
+                  'unlockAdultCategories call',
+            );
+          }
+
           await viewer.filters.unlockAdultCategories();
 
           for (final label in const [
