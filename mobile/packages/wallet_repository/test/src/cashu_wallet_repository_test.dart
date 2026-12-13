@@ -67,6 +67,8 @@ class _SyntheticMint {
   bool failMeltTransport = false;
   bool meltVerifyUnpaid = false;
   bool losePaidMeltResponse = false;
+  bool refuseMelt = false;
+  int? meltQuoteAmountOverride;
   bool paidMeltResponseLost = false;
   int meltCalls = 0;
   int _meltAmount = 0;
@@ -307,7 +309,7 @@ class _SyntheticMint {
     if (request.method == 'POST' && path == '/v1/melt/quote/bolt11') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       final decoded = decodeBolt11Invoice(body['request'] as String);
-      _meltAmount = decoded.amountSats!;
+      _meltAmount = meltQuoteAmountOverride ?? decoded.amountSats!;
       return http.Response(
         jsonEncode(<String, dynamic>{
           'quote': 'melt-q-1',
@@ -337,6 +339,15 @@ class _SyntheticMint {
       meltCalls++;
       if (failMeltTransport) {
         throw http.ClientException('melt network timeout');
+      }
+      if (refuseMelt) {
+        return http.Response(
+          jsonEncode(<String, dynamic>{
+            'detail': 'Lightning payment refused',
+            'code': 20000,
+          }),
+          400,
+        );
       }
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       final inputs = (body['inputs'] as List<dynamic>)
@@ -1790,7 +1801,7 @@ void main() {
     );
   });
 
-  group('CashuWalletRepository — refused and abandoned operations', () {
+  group('CashuWalletRepository — payment settlement guards', () {
     const mintUrl = 'https://mint-1.example.com';
     late _MockNostrClient nostr;
     late InMemoryWalletLocalStore store;
@@ -1881,6 +1892,91 @@ void main() {
         expect(saved?.activeDepositQuotes.map((q) => q.quoteId), [
           live.quoteId,
         ]);
+      },
+    );
+
+    test(
+      'refuses a melt quote for a different amount than the invoice',
+      () async {
+        await fund(32);
+        mint.meltQuoteAmountOverride = 30;
+
+        final result = await repo.meltToInvoice(bolt11: _bolt11ForSats(21));
+
+        expect(result.outcome, PaymentOutcome.failed);
+        expect(mint.meltCalls, 0);
+        expect(repo.currentSnapshot.totalSats, 32);
+      },
+    );
+
+    test(
+      'does not pay an invoice again while its first melt is unsettled',
+      () async {
+        // Enough balance for a second melt, so only the in-flight check stops
+        // it.
+        await fund(32);
+        await fund(32);
+        mint.failMeltTransport = true;
+        final first = await repo.meltToInvoice(bolt11: _bolt11ForSats(21));
+        expect(first.outcome, PaymentOutcome.unknown);
+
+        mint.failMeltTransport = false;
+        final second = await repo.meltToInvoice(bolt11: _bolt11ForSats(21));
+
+        expect(second.outcome, isNot(PaymentOutcome.paid));
+        expect(mint.meltCalls, 1);
+      },
+    );
+
+    test(
+      'keeps proofs held by an unsettled melt out of new spends',
+      () async {
+        await fund(32);
+        mint.failMeltTransport = true;
+        final melt = await repo.meltToInvoice(bolt11: _bolt11ForSats(21));
+        expect(melt.outcome, PaymentOutcome.unknown);
+        final swapsBefore = mint.swapCalls;
+
+        await expectLater(
+          repo.exportCashuToken(amountSats: 8),
+          throwsA(isA<CashuException>()),
+        );
+        expect(mint.swapCalls, swapsBefore);
+      },
+    );
+
+    test(
+      'reports a refused melt as failed when its inputs are unspent',
+      () async {
+        await fund(32);
+        mint
+          ..refuseMelt = true
+          ..meltVerifyUnpaid = true;
+
+        final result = await repo.meltToInvoice(bolt11: _bolt11ForSats(21));
+
+        expect(result.outcome, PaymentOutcome.failed);
+        expect(repo.currentSnapshot.unsettledOperationCount, 0);
+        expect(repo.currentSnapshot.totalSats, 32);
+      },
+    );
+
+    test(
+      'never reports a refused melt as failed once its inputs are spent',
+      () async {
+        await fund(32);
+        final held = (await store.read(
+          accountPub,
+        ))!.proofsByBucket[WalletLocalState.bucketKey(mintUrl, 'sat')]!;
+        mint
+          ..refuseMelt = true
+          ..meltVerifyUnpaid = true
+          ..spentYs.addAll(held.map((p) => computeProofYHex(p.secret)));
+
+        final result = await repo.meltToInvoice(bolt11: _bolt11ForSats(21));
+
+        expect(result.outcome, PaymentOutcome.unknown);
+        expect(repo.currentSnapshot.unsettledOperationCount, 1);
       },
     );
 
