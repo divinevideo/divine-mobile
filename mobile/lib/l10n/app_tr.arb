@@ -7200,7 +7200,7 @@
   "zapSheetTitle": "{recipient} kişisine Zap gönder",
   "zapSheetTitleFallback": "Zap gönder",
   "zapCustomAmountLabel": "Özel tutar (sats)",
-  "zapCommentLabel": "Not (isteğe bağlı)",
+  "zapCommentLabel": "Not (herkese açık olabilir)",
   "zapSendButton": "{count, plural, one{{count} sat Zap gönder} other{{count} sats Zap gönder}}",
   "zapInsufficientBalance": "Yetersiz bakiye. Devam etmek için Lightning ile sats yatır.",
   "zapAddSatsAction": "Lightning ile sats ekle",

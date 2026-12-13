@@ -32156,7 +32156,7 @@ abstract class AppLocalizations {
   /// Input field label for an optional zap comment.
   ///
   /// In en, this message translates to:
-  /// **'Note (optional)'**
+  /// **'Note (may be public)'**
   String get zapCommentLabel;
 
   /// Primary submit button label in the Zap bottom sheet.

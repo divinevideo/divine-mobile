@@ -6753,7 +6753,7 @@
   "zapSheetTitle": "{recipient}님에게 Zap",
   "zapSheetTitleFallback": "Zap 보내기",
   "zapCustomAmountLabel": "직접 입력 (sats)",
-  "zapCommentLabel": "메모 (선택 사항)",
+  "zapCommentLabel": "메모(공개될 수 있어요)",
   "zapSendButton": "{count, plural, other{{count} sats Zap 보내기}}",
   "zapInsufficientBalance": "잔액이 부족합니다. 계속하려면 Lightning으로 sats를 입금하세요.",
   "zapAddSatsAction": "Lightning으로 sats 추가",

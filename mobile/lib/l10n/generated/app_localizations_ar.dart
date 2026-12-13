@@ -19293,7 +19293,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get zapCustomAmountLabel => 'مبلغ مخصص (sats)';
 
   @override
-  String get zapCommentLabel => 'ملاحظة (اختياري)';
+  String get zapCommentLabel => 'ملاحظة (قد تكون علنية)';
 
   @override
   String zapSendButton(int count) {

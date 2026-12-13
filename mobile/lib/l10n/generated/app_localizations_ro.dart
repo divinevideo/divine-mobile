@@ -19567,7 +19567,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get zapCustomAmountLabel => 'Sumă personalizată (sats)';
 
   @override
-  String get zapCommentLabel => 'Notă (opțional)';
+  String get zapCommentLabel => 'Notă (poate fi publică)';
 
   @override
   String zapSendButton(int count) {

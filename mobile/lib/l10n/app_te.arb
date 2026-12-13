@@ -10054,7 +10054,7 @@
   "zapSheetTitle": "{recipient} కు Zap పంపండి",
   "zapSheetTitleFallback": "Zap పంపండి",
   "zapCustomAmountLabel": "కస్టమ్ మొత్తం (sats)",
-  "zapCommentLabel": "గమనిక (ఐచ్ఛికం)",
+  "zapCommentLabel": "గమనిక (అందరికీ కనిపించవచ్చు)",
   "zapSendButton": "{count, plural, one{{count} sat Zap పంపండి} other{{count} sats Zap పంపండి}}",
   "zapInsufficientBalance": "తగినంత బ్యాలెన్స్ లేదు. కొనసాగడానికి Lightning ద్వారా sats డిపాజిట్ చేయండి.",
   "zapAddSatsAction": "Lightning ద్వారా sats జోడించండి",

@@ -18351,7 +18351,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get zapCustomAmountLabel => '직접 입력 (sats)';
 
   @override
-  String get zapCommentLabel => '메모 (선택 사항)';
+  String get zapCommentLabel => '메모(공개될 수 있어요)';
 
   @override
   String zapSendButton(int count) {

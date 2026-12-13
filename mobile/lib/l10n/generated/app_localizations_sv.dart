@@ -19244,7 +19244,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get zapCustomAmountLabel => 'Eget belopp (sats)';
 
   @override
-  String get zapCommentLabel => 'Notering (valfritt)';
+  String get zapCommentLabel => 'Meddelande (kan bli offentligt)';
 
   @override
   String zapSendButton(int count) {

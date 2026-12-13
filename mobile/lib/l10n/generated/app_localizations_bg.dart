@@ -19366,7 +19366,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get zapCustomAmountLabel => 'Персонализирана сума (sats)';
 
   @override
-  String get zapCommentLabel => 'Бележка (по избор)';
+  String get zapCommentLabel => 'Бележка (може да е публична)';
 
   @override
   String zapSendButton(int count) {

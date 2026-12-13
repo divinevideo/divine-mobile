@@ -8445,7 +8445,7 @@
   "zapSheetTitle": "{recipient} کو Zap بھیجیں",
   "zapSheetTitleFallback": "Zap بھیجیں",
   "zapCustomAmountLabel": "مخصوص رقم (sats)",
-  "zapCommentLabel": "نوٹ (اختیاری)",
+  "zapCommentLabel": "نوٹ (عوامی ہو سکتا ہے)",
   "zapSendButton": "{count, plural, one{{count} sat کا Zap بھیجیں} other{{count} sats کا Zap بھیجیں}}",
   "zapInsufficientBalance": "ناکافی بیلنس۔ جاری رکھنے کے لیے Lightning کے ذریعے sats جمع کریں۔",
   "zapAddSatsAction": "Lightning کے ذریعے sats شامل کریں",

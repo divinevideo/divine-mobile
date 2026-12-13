@@ -7200,7 +7200,7 @@
   "zapSheetTitle": "Wyślij Zap do {recipient}",
   "zapSheetTitleFallback": "Wyślij Zap",
   "zapCustomAmountLabel": "Własna kwota (sats)",
-  "zapCommentLabel": "Notatka (opcjonalnie)",
+  "zapCommentLabel": "Notatka (może być publiczna)",
   "zapSendButton": "{count, plural, one{Wyślij {count} sat} few{Wyślij {count} sats} many{Wyślij {count} sats} other{Wyślij {count} sats}}",
   "zapInsufficientBalance": "Niewystarczające saldo. Wpłać sats przez Lightning, aby kontynuować.",
   "zapAddSatsAction": "Dodaj sats przez Lightning",

@@ -19114,7 +19114,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get zapCustomAmountLabel => 'Özel tutar (sats)';
 
   @override
-  String get zapCommentLabel => 'Not (isteğe bağlı)';
+  String get zapCommentLabel => 'Not (herkese açık olabilir)';
 
   @override
   String zapSendButton(int count) {

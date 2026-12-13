@@ -19130,7 +19130,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get zapCustomAmountLabel => 'Số lượng tùy chỉnh (sats)';
 
   @override
-  String get zapCommentLabel => 'Ghi chú (tùy chọn)';
+  String get zapCommentLabel => 'Lời nhắn (có thể công khai)';
 
   @override
   String zapSendButton(int count) {

@@ -19425,7 +19425,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get zapCustomAmountLabel => 'Eigener Betrag (Sats)';
 
   @override
-  String get zapCommentLabel => 'Notiz (optional)';
+  String get zapCommentLabel => 'Notiz (kann öffentlich sein)';
 
   @override
   String zapSendButton(int count) {

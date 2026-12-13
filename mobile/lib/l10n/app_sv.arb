@@ -7200,7 +7200,7 @@
   "zapSheetTitle": "Zappa {recipient}",
   "zapSheetTitleFallback": "Skicka en Zap",
   "zapCustomAmountLabel": "Eget belopp (sats)",
-  "zapCommentLabel": "Notering (valfritt)",
+  "zapCommentLabel": "Meddelande (kan bli offentligt)",
   "zapSendButton": "{count, plural, one{Zappa {count} sat} other{Zappa {count} sats}}",
   "zapInsufficientBalance": "Otillräckligt saldo. Sätt in sats via Lightning för att fortsätta.",
   "zapAddSatsAction": "Lägg till sats via Lightning",

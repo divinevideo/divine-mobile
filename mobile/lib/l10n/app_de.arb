@@ -7200,7 +7200,7 @@
   "zapSheetTitle": "{recipient} zappen",
   "zapSheetTitleFallback": "Zap senden",
   "zapCustomAmountLabel": "Eigener Betrag (Sats)",
-  "zapCommentLabel": "Notiz (optional)",
+  "zapCommentLabel": "Notiz (kann öffentlich sein)",
   "zapSendButton": "{count, plural, one{{count} Sat zappen} other{{count} Sats zappen}}",
   "zapInsufficientBalance": "Nicht genug Guthaben. Zahle Sats über Lightning ein, um fortzufahren.",
   "zapAddSatsAction": "Sats über Lightning hinzufügen",

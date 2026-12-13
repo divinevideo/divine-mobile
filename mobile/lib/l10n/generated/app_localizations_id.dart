@@ -19082,7 +19082,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get zapCustomAmountLabel => 'Jumlah khusus (sats)';
 
   @override
-  String get zapCommentLabel => 'Catatan (opsional)';
+  String get zapCommentLabel => 'Catatan (mungkin dapat dilihat publik)';
 
   @override
   String zapSendButton(int count) {

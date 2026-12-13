@@ -19212,7 +19212,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get zapCustomAmountLabel => 'مخصوص رقم (sats)';
 
   @override
-  String get zapCommentLabel => 'نوٹ (اختیاری)';
+  String get zapCommentLabel => 'نوٹ (عوامی ہو سکتا ہے)';
 
   @override
   String zapSendButton(int count) {

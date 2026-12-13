@@ -7200,7 +7200,7 @@
   "zapSheetTitle": "Trimite Zap lui {recipient}",
   "zapSheetTitleFallback": "Trimite un Zap",
   "zapCustomAmountLabel": "Sumă personalizată (sats)",
-  "zapCommentLabel": "Notă (opțional)",
+  "zapCommentLabel": "Notă (poate fi publică)",
   "zapSendButton": "{count, plural, one{Trimite {count} sat} few{Trimite {count} sats} other{Trimite {count} sats}}",
   "zapInsufficientBalance": "Sold insuficient. Depune sats prin Lightning pentru a continua.",
   "zapAddSatsAction": "Adaugă sats prin Lightning",

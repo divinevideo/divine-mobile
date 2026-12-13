@@ -19604,7 +19604,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get zapCustomAmountLabel => 'కస్టమ్ మొత్తం (sats)';
 
   @override
-  String get zapCommentLabel => 'గమనిక (ఐచ్ఛికం)';
+  String get zapCommentLabel => 'గమనిక (అందరికీ కనిపించవచ్చు)';
 
   @override
   String zapSendButton(int count) {

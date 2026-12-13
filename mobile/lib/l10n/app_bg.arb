@@ -7317,7 +7317,7 @@
   "zapSheetTitle": "Изпрати Zap на {recipient}",
   "zapSheetTitleFallback": "Изпрати Zap",
   "zapCustomAmountLabel": "Персонализирана сума (sats)",
-  "zapCommentLabel": "Бележка (по избор)",
+  "zapCommentLabel": "Бележка (може да е публична)",
   "zapSendButton": "{count, plural, one{Изпрати {count} sat} other{Изпрати {count} sats}}",
   "zapInsufficientBalance": "Недостатъчен баланс. Депозирайте sats чрез Lightning, за да продължите.",
   "zapAddSatsAction": "Добави sats чрез Lightning",

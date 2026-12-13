@@ -19467,7 +19467,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get zapCustomAmountLabel => 'Importo personalizzato (sats)';
 
   @override
-  String get zapCommentLabel => 'Nota (facoltativa)';
+  String get zapCommentLabel => 'Nota (potrebbe essere pubblica)';
 
   @override
   String zapSendButton(int count) {

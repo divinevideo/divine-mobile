@@ -8445,7 +8445,7 @@
   "zapSheetTitle": "Zap cho {recipient}",
   "zapSheetTitleFallback": "Gửi Zap",
   "zapCustomAmountLabel": "Số lượng tùy chỉnh (sats)",
-  "zapCommentLabel": "Ghi chú (tùy chọn)",
+  "zapCommentLabel": "Lời nhắn (có thể công khai)",
   "zapSendButton": "{count, plural, other{Zap {count} sats}}",
   "zapInsufficientBalance": "Số dư không đủ. Nạp sats qua Lightning để tiếp tục.",
   "zapAddSatsAction": "Thêm sats qua Lightning",

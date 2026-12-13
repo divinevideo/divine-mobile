@@ -7253,7 +7253,7 @@
   "zapSheetTitle": "ለ{recipient} Zap ላክ",
   "zapSheetTitleFallback": "Zap ላክ",
   "zapCustomAmountLabel": "ብጁ መጠን (sats)",
-  "zapCommentLabel": "ማስታወሻ (አማራጭ)",
+  "zapCommentLabel": "ማስታወሻ (ይፋ ሊሆን ይችላል)",
   "zapSendButton": "{count, plural, one{{count} sat Zap ላክ} other{{count} sats Zap ላክ}}",
   "zapInsufficientBalance": "በቂ ቀሪ ሂሳብ የለም። ለመቀጠል በLightning sats ገቢ ያድርጉ።",
   "zapAddSatsAction": "በLightning sats ጨምር",

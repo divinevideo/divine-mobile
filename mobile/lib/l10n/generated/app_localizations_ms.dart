@@ -19196,7 +19196,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get zapCustomAmountLabel => 'Jumlah tersuai (sats)';
 
   @override
-  String get zapCommentLabel => 'Nota (pilihan)';
+  String get zapCommentLabel => 'Nota (mungkin dapat dilihat umum)';
 
   @override
   String zapSendButton(int count) {

@@ -17291,7 +17291,7 @@
   "@zapCustomAmountLabel": {
     "description": "Input field label for entering a custom zap amount in sats."
   },
-  "zapCommentLabel": "Note (optional)",
+  "zapCommentLabel": "Note (may be public)",
   "@zapCommentLabel": {
     "description": "Input field label for an optional zap comment."
   },

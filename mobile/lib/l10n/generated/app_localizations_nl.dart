@@ -19313,7 +19313,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get zapCustomAmountLabel => 'Aangepast bedrag (sats)';
 
   @override
-  String get zapCommentLabel => 'Notitie (optioneel)';
+  String get zapCommentLabel => 'Bericht (kan openbaar zijn)';
 
   @override
   String zapSendButton(int count) {

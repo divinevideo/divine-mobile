@@ -7200,7 +7200,7 @@
   "zapSheetTitle": "أرسل Zap إلى {recipient}",
   "zapSheetTitleFallback": "أرسل Zap",
   "zapCustomAmountLabel": "مبلغ مخصص (sats)",
-  "zapCommentLabel": "ملاحظة (اختياري)",
+  "zapCommentLabel": "ملاحظة (قد تكون علنية)",
   "zapSendButton": "{count, plural, zero{أرسل {count} sats} one{أرسل {count} sat} two{أرسل {count} sats} few{أرسل {count} sats} many{أرسل {count} sats} other{أرسل {count} sats}}",
   "zapInsufficientBalance": "الرصيد غير كافٍ. أودِع sats عبر Lightning للمتابعة.",
   "zapAddSatsAction": "إضافة sats عبر Lightning",

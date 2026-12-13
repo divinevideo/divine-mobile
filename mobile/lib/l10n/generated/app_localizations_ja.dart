@@ -18335,7 +18335,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get zapCustomAmountLabel => 'カスタム金額 (sats)';
 
   @override
-  String get zapCommentLabel => 'メモ（任意）';
+  String get zapCommentLabel => 'メモ（公開される場合があります）';
 
   @override
   String zapSendButton(int count) {

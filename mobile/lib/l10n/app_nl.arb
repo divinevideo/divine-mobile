@@ -7200,7 +7200,7 @@
   "zapSheetTitle": "Zap {recipient}",
   "zapSheetTitleFallback": "Stuur een Zap",
   "zapCustomAmountLabel": "Aangepast bedrag (sats)",
-  "zapCommentLabel": "Notitie (optioneel)",
+  "zapCommentLabel": "Bericht (kan openbaar zijn)",
   "zapSendButton": "{count, plural, one{Zap {count} sat} other{Zap {count} sats}}",
   "zapInsufficientBalance": "Onvoldoende saldo. Stort sats via Lightning om door te gaan.",
   "zapAddSatsAction": "Sats toevoegen via Lightning",

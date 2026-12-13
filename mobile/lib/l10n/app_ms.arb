@@ -8445,7 +8445,7 @@
   "zapSheetTitle": "Zap {recipient}",
   "zapSheetTitleFallback": "Hantar Zap",
   "zapCustomAmountLabel": "Jumlah tersuai (sats)",
-  "zapCommentLabel": "Nota (pilihan)",
+  "zapCommentLabel": "Nota (mungkin dapat dilihat umum)",
   "zapSendButton": "{count, plural, other{Zap {count} sats}}",
   "zapInsufficientBalance": "Baki tidak mencukupi. Deposit sats melalui Lightning untuk meneruskan.",
   "zapAddSatsAction": "Tambah sats melalui Lightning",

@@ -7200,7 +7200,7 @@
   "zapSheetTitle": "Zap {recipient}",
   "zapSheetTitleFallback": "Kirim Zap",
   "zapCustomAmountLabel": "Jumlah khusus (sats)",
-  "zapCommentLabel": "Catatan (opsional)",
+  "zapCommentLabel": "Catatan (mungkin dapat dilihat publik)",
   "zapSendButton": "{count, plural, other{Zap {count} sats}}",
   "zapInsufficientBalance": "Saldo tidak cukup. Setor sats via Lightning untuk melanjutkan.",
   "zapAddSatsAction": "Tambah sats via Lightning",

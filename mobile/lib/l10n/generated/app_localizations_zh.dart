@@ -18086,7 +18086,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get zapCustomAmountLabel => '自定义金额 (sats)';
 
   @override
-  String get zapCommentLabel => '附言（可选）';
+  String get zapCommentLabel => '留言（可能会公开）';
 
   @override
   String zapSendButton(int count) {

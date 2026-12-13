@@ -18764,7 +18764,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get zapCustomAmountLabel => 'ብጁ መጠን (sats)';
 
   @override
-  String get zapCommentLabel => 'ማስታወሻ (አማራጭ)';
+  String get zapCommentLabel => 'ማስታወሻ (ይፋ ሊሆን ይችላል)';
 
   @override
   String zapSendButton(int count) {

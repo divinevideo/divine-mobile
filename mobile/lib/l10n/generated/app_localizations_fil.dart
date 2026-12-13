@@ -19370,7 +19370,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get zapCustomAmountLabel => 'Custom na halaga (sats)';
 
   @override
-  String get zapCommentLabel => 'Mensahe (opsyonal)';
+  String get zapCommentLabel => 'Tala (maaaring makita ng publiko)';
 
   @override
   String zapSendButton(int count) {

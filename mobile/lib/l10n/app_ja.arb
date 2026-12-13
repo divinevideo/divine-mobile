@@ -7200,7 +7200,7 @@
   "zapSheetTitle": "{recipient} にZap",
   "zapSheetTitleFallback": "Zapを送る",
   "zapCustomAmountLabel": "カスタム金額 (sats)",
-  "zapCommentLabel": "メモ（任意）",
+  "zapCommentLabel": "メモ（公開される場合があります）",
   "zapSendButton": "{count, plural, other{{count} sats をZap}}",
   "zapInsufficientBalance": "残高が不足しています。続けるにはLightningでsatsを入金してください。",
   "zapAddSatsAction": "Lightningでsatsを追加",

@@ -6237,7 +6237,7 @@
   "zapSheetTitle": "Mag-Zap kay {recipient}",
   "zapSheetTitleFallback": "Magpadala ng Zap",
   "zapCustomAmountLabel": "Custom na halaga (sats)",
-  "zapCommentLabel": "Mensahe (opsyonal)",
+  "zapCommentLabel": "Tala (maaaring makita ng publiko)",
   "zapSendButton": "{count, plural, one{Mag-Zap ng {count} sat} other{Mag-Zap ng {count} sats}}",
   "zapInsufficientBalance": "Kulang ang balanse. Magdeposito ng sats sa Lightning para magpatuloy.",
   "zapAddSatsAction": "Magdagdag ng sats sa Lightning",
