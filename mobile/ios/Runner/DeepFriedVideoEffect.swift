@@ -81,7 +81,8 @@ final class DeepFriedVideoEffect: ShaderVideoEffect {
   /// block's own dither rather than at 0.5. The colour is in JPEG's YCbCr. The
   /// picture is pushed towards the cast colour by multiplying it by 0.7–1.3,
   /// its contrast and saturation raised by 1.55 and 2, and posterized into
-  /// seven levels.
+  /// seven levels. `j` never drops below one of the frame's pixels, as no
+  /// re-save of the video could have finer blocks.
   static let source = """
     static float deepFriedHash(float2 q) {
       float3 p = fract(q.xyx * 0.1031);

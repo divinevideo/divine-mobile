@@ -21,6 +21,8 @@
 // `k[i]` holds 1, cos a, cos 2a and cos 3a for the block's pixel `i` at
 // a = (2i + 1)π/16; `m0`–`m3` sum each row's brightness times them, so
 // `mv[u]` is the block's coefficient at u across and v up, before its scale.
+// `j` never drops below one of the frame's pixels, as no re-save of the video
+// could have finer blocks.
 
 #include <flutter/runtime_effect.glsl>
 

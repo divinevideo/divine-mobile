@@ -1758,7 +1758,10 @@ const _pixelSortSettings = <EffectSetting>[
 /// The colour the deep fried look pushes the picture towards, red-orange by
 /// default; how large its compression blocks are, from half to three times
 /// the default of 45 across the shorter side; and how much grain it adds, up
-/// to three times the default. See the native `DeepFriedVideoEffect`.
+/// to three times the default. A block never gets smaller than 8 of the
+/// video's own pixels, as no re-save of the video could have finer blocks, so
+/// on a 480p classic Vine the sizes below 0.75 draw the same blocks. See the
+/// native `DeepFriedVideoEffect`.
 const _deepFriedSettings = <EffectSetting>[
   EffectColorSetting(
     key: EffectSettingKeys.color,

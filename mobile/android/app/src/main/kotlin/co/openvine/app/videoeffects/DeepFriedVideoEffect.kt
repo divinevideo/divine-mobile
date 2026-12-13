@@ -72,7 +72,9 @@ class DeepFriedVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGME
         // the colour's means round with the block's own dither rather than at
         // 0.5. The colour is in JPEG's YCbCr. The picture is pushed towards
         // `uColor` by multiplying it by 0.7–1.3, its contrast and saturation
-        // raised by 1.55 and 2, and posterized into seven levels.
+        // raised by 1.55 and 2, and posterized into seven levels. `j` never
+        // drops below one of the frame's pixels, as no re-save of the video
+        // could have finer blocks.
         private const val FRAGMENT_SHADER = ShaderVideoEffect.PRELUDE + """
 uniform float uIntensity;
 uniform vec3 uColor;
