@@ -16,7 +16,7 @@ import 'package:openvine/features/wallet/widgets/wallet_settings_tile.dart';
 import 'package:openvine/features/wallet/widgets/zap_bottom_sheet.dart';
 import 'package:openvine/features/wallet/widgets/zap_profile_action.dart';
 import 'package:openvine/features/wallet/widgets/zap_video_action.dart';
-import 'package:openvine/l10n/generated/app_localizations.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:wallet_repository/wallet_repository.dart';
 
 class _TestWalletRepository implements WalletRepository {
@@ -112,7 +112,7 @@ class _TestWalletRepository implements WalletRepository {
 Widget _wrap(Widget child) => ProviderScope(
   child: MaterialApp(
     theme: VineTheme.theme,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    localizationsDelegates: appLocalizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(body: child),
   ),

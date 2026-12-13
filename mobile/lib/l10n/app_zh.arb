@@ -8444,7 +8444,7 @@
   "zapSheetTitleFallback": "发送 Zap",
   "zapCustomAmountLabel": "自定义金额 (sats)",
   "zapCommentLabel": "附言（可选）",
-  "zapSendButton": "{count, plural, other{Zap {count} sats}}",
+  "zapSendButton": "{count, plural, other{发送 {count} sats Zap}}",
   "zapInsufficientBalance": "余额不足。请通过 Lightning 充值 sats 后继续。",
   "zapAddSatsAction": "通过 Lightning 充值 sats",
   "zapSendingLabel": "正在发送 Zap...",

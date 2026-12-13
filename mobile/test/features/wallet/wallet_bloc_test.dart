@@ -182,7 +182,7 @@ void main() {
       addTearDown(bloc.close);
 
       bloc.add(const WalletStarted());
-      await Future<void>.delayed(Duration.zero);
+      await pumpEventQueue();
 
       expect(bloc.state.status, WalletViewStatus.disabled);
     });

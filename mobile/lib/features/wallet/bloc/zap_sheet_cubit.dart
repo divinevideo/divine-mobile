@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openvine/blocs/close_guard.dart';
 import 'package:wallet_repository/wallet_repository.dart';
 
 /// Phase of the Zap bottom sheet flow.
@@ -124,7 +125,8 @@ class ZapSheetState extends Equatable {
 }
 
 /// Cubit driving the Zap bottom sheet on videos and profiles.
-class ZapSheetCubit extends Cubit<ZapSheetState> {
+class ZapSheetCubit extends Cubit<ZapSheetState>
+    with CloseGuardedEmit<ZapSheetState> {
   /// Creates a [ZapSheetCubit].
   ZapSheetCubit({
     required WalletRepository walletRepository,
@@ -138,9 +140,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState> {
          ),
        ) {
     _snapshotSubscription = _repository.snapshotStream.listen((snapshot) {
-      if (!isClosed) {
-        emit(state.copyWith(snapshot: snapshot));
-      }
+      emitIfOpen(state.copyWith(snapshot: snapshot));
     });
   }
 
@@ -173,7 +173,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState> {
     if (state.selectedAmountSats <= 0) return;
     if (state.phase == ZapSheetPhase.sending) return;
 
-    emit(
+    emitIfOpen(
       state.copyWith(
         phase: ZapSheetPhase.sending,
         clearErrorMessage: true,
@@ -184,7 +184,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState> {
     try {
       final init = await _repository.ensureInitialized(userInitiated: true);
       if (!init.isReady) {
-        emit(
+        emitIfOpen(
           state.copyWith(
             phase: ZapSheetPhase.idle,
             snapshot: init.snapshot,
@@ -200,7 +200,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState> {
         amountSats: state.selectedAmountSats,
         comment: state.comment.trim(),
       );
-      emit(
+      emitIfOpen(
         state.copyWith(
           phase: ZapSheetPhase.result,
           snapshot: _repository.currentSnapshot,
@@ -211,7 +211,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState> {
         ),
       );
     } on Object catch (error) {
-      emit(
+      emitIfOpen(
         state.copyWith(
           phase: ZapSheetPhase.idle,
           errorMessage: _friendlyError(error),
@@ -228,7 +228,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState> {
         : state.selectedAmountSats;
     if (amountToFund <= 0) return;
 
-    emit(
+    emitIfOpen(
       state.copyWith(
         phase: ZapSheetPhase.depositing,
         clearErrorMessage: true,
@@ -239,7 +239,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState> {
     try {
       final init = await _repository.ensureInitialized(userInitiated: true);
       if (!init.isReady) {
-        emit(
+        emitIfOpen(
           state.copyWith(
             phase: ZapSheetPhase.idle,
             snapshot: init.snapshot,
@@ -253,7 +253,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState> {
       final quote = await _repository.createDepositQuote(
         amountSats: amountToFund,
       );
-      emit(
+      emitIfOpen(
         state.copyWith(
           phase: ZapSheetPhase.depositing,
           depositQuote: quote,
@@ -261,7 +261,7 @@ class ZapSheetCubit extends Cubit<ZapSheetState> {
         ),
       );
     } on Object catch (error) {
-      emit(
+      emitIfOpen(
         state.copyWith(
           phase: ZapSheetPhase.idle,
           clearDepositQuote: true,
@@ -275,14 +275,16 @@ class ZapSheetCubit extends Cubit<ZapSheetState> {
   Future<void> checkInlineDeposit() async {
     final quote = state.depositQuote;
     if (!_repository.isEnabled || quote == null) return;
-    emit(state.copyWith(clearErrorMessage: true, depositStillPending: false));
+    emitIfOpen(
+      state.copyWith(clearErrorMessage: true, depositStillPending: false),
+    );
     try {
       final minted = await _repository.claimDeposit(
         mintUrl: quote.mintUrl,
         quoteId: quote.quoteId,
       );
       if (minted > 0) {
-        emit(
+        emitIfOpen(
           state.copyWith(
             phase: ZapSheetPhase.idle,
             snapshot: _repository.currentSnapshot,
@@ -291,10 +293,10 @@ class ZapSheetCubit extends Cubit<ZapSheetState> {
           ),
         );
       } else {
-        emit(state.copyWith(depositStillPending: true));
+        emitIfOpen(state.copyWith(depositStillPending: true));
       }
     } on Object catch (error) {
-      emit(
+      emitIfOpen(
         state.copyWith(
           errorMessage: _friendlyError(error),
         ),

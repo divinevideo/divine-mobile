@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openvine/blocs/close_guard.dart';
 import 'package:wallet_repository/wallet_repository.dart';
 
 /// Lifecycle status of [WalletBloc].
@@ -339,7 +340,7 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
 
     await _snapshotSubscription?.cancel();
     _snapshotSubscription = _repository.snapshotStream.listen(
-      (snapshot) => add(_WalletSnapshotUpdated(snapshot)),
+      (snapshot) => addIfOpen(_WalletSnapshotUpdated(snapshot)),
     );
 
     emit(

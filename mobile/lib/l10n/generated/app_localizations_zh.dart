@@ -18087,7 +18087,7 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Zap $count sats',
+      other: '发送 $count sats Zap',
     );
     return '$_temp0';
   }
