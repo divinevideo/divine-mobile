@@ -165,6 +165,7 @@ void main() {
       expect(resolved.metadata.allowsNostr, isTrue);
 
       final signer = LocalNostrSigner(senderPriv);
+      final lnurl = Zap.encodeLnurlLink(resolved.endpointUrl);
       const vidId =
           'cccccccccccccccccccccccccccccccc'
           'cccccccccccccccccccccccccccccccc';
@@ -179,6 +180,7 @@ void main() {
         amountSats: 21,
         relays: const <String>['wss://relay.divine.video'],
         comment: 'a&b=c#d+e',
+        lnurl: lnurl,
       );
       final signedReq = await signer.signEvent(zapReq);
 
@@ -191,6 +193,8 @@ void main() {
       expect(result.decoded.matchesExactSats(21), isTrue);
       expect(capturedCallbackUri?.queryParameters['amount'], equals('21000'));
       expect(capturedCallbackUri?.queryParameters['nostr'], isNotNull);
+      expect(capturedCallbackUri?.queryParameters['lnurl'], lnurl);
+      expect(decodeLud06Url(lnurl), resolved.endpointUrl);
 
       bindDescription = false;
       await expectLater(

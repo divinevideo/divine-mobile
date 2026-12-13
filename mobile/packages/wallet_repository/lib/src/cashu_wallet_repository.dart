@@ -1590,7 +1590,7 @@ class CashuWalletRepository implements WalletRepository {
         amountSats: amountSats,
         relays: relays,
         comment: comment,
-        lnurl: target.recipientLud06,
+        lnurl: Zap.encodeLnurlLink(resolved.endpointUrl),
       );
       try {
         signed9734 = await _signer.signEvent(unsigned);

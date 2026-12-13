@@ -265,6 +265,13 @@ class LnurlZapClient {
     if (signedZapRequest9734 != null && metadata.allowsNostr) {
       zapRequestJson = jsonEncode(signedZapRequest9734.toJson());
       params.add('nostr=${Uri.encodeQueryComponent(zapRequestJson)}');
+      final lnurl = signedZapRequest9734.tags
+          .where((tag) => tag.length >= 2 && tag.first == 'lnurl')
+          .map((tag) => tag[1])
+          .firstOrNull;
+      if (lnurl != null) {
+        params.add('lnurl=${Uri.encodeQueryComponent(lnurl)}');
+      }
     } else if (comment.isNotEmpty && metadata.commentAllowed > 0) {
       final clipped = comment.length > metadata.commentAllowed
           ? comment.substring(0, metadata.commentAllowed)
