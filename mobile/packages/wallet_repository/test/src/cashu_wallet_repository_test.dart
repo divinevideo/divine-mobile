@@ -1561,7 +1561,26 @@ void main() {
             'incoming zap',
           ),
         ))!;
-        incomingNutzapEvents.add(nutzapEvent);
+        final unverifiedProof = CashuProof(
+          id: lockedProof.id,
+          amount: lockedProof.amount,
+          secret: lockedProof.secret,
+          c: lockedProof.c,
+        );
+        final missingDleq = (await senderSigner.signEvent(
+          Event(
+            recipientPub,
+            WalletKind.nutzap,
+            buildNutzapTags(
+              lockedProofs: [unverifiedProof],
+              recipientMintRawUrl: 'https://mint-1.example.com/',
+              recipientPubkey: accountPub,
+              relayHint: 'wss://relay.divine.video',
+            ),
+            '',
+          ),
+        ))!;
+        incomingNutzapEvents.addAll([missingDleq, nutzapEvent]);
 
         // Seed a remote 7375 token event (8 sats) + superseded old event.
         final remoteOut = blindMessage(
@@ -1599,6 +1618,10 @@ void main() {
         // refresh() syncs remote 7375 (8 sats) + collects 9321 (16 sats).
         await repo.refresh();
         expect(repo.currentSnapshot.totalSats, equals(24));
+        expect(mint1.swapCalls, 1);
+        expect((await store.read(accountPub))?.processedNutzapIds, {
+          nutzapEvent.id,
+        });
 
         // Mark 8-sat proof spent at mint -> NUT-07 drops it on refresh().
         mint1.spentYs.add(computeProofYHex(remoteProof.secret));

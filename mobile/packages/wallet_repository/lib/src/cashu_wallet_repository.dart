@@ -2172,8 +2172,16 @@ class CashuWalletRepository implements WalletRepository {
     // Deposit, Lightning-address claim, swap, or nutzap collection: atomically
     // remove spent inputs and add restored outputs in one write.
     final total = rebuilt.fold<int>(0, (s, p) => s + p.amount);
+    final redeemedNutzapId = op.nutzapEventId;
     final nextState = await _commitProofMutation(
-      state: state,
+      state: redeemedNutzapId == null
+          ? state
+          : state.copyWith(
+              processedNutzapIds: {
+                ...state.processedNutzapIds,
+                redeemedNutzapId,
+              },
+            ),
       mintUrl: op.mintUrl,
       unit: op.unit,
       addedProofs: rebuilt,
@@ -2349,7 +2357,14 @@ class CashuWalletRepository implements WalletRepository {
           ev,
           allowInsecureLocalhost: _config.allowInsecureLocalhost,
         );
-        if (parsed == null || parsed.unit != 'sat') continue;
+        if (parsed == null ||
+            parsed.unit != 'sat' ||
+            parsed.recipientPubkey != _accountPubkey) {
+          continue;
+        }
+        if (current.pendingOperations.any((op) => op.nutzapEventId == ev.id)) {
+          continue;
+        }
         if (!configuredMints.contains(parsed.normalizedMintUrl)) continue;
         if ((unreachableCounts[parsed.normalizedMintUrl] ?? 0) >=
             _config.maxUnreachableFailuresPerMint) {
@@ -2359,9 +2374,26 @@ class CashuWalletRepository implements WalletRepository {
         // Enforce NUT-09 restore support before claiming.
         if (!await _mintSupportsNut09(parsed.normalizedMintUrl)) continue;
 
+        final Map<String, CashuKeysetKeys> keysets;
+        try {
+          keysets = await _ensureKeysetsLoaded(
+            parsed.normalizedMintUrl,
+            parsed.proofs.map((proof) => proof.id).toSet().toList(),
+          );
+        } on CashuException {
+          continue;
+        }
         final signedInputs = <CashuProof>[];
         var allOwnedAndValid = true;
+        final seenSecrets = <String>{};
         for (final proof in parsed.proofs) {
+          final key = keysets[proof.id.toLowerCase()]?.keys[proof.amount];
+          if (key == null ||
+              !seenSecrets.add(proof.secret) ||
+              !verifyDleqOnProof(proof: proof, mintPublicKeyHex: key)) {
+            allOwnedAndValid = false;
+            break;
+          }
           final matchingPriv = _findMatchingClaimPrivkey(proof, claimKeys);
           if (matchingPriv == null) {
             allOwnedAndValid = false;
