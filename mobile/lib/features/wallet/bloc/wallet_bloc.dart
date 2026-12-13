@@ -617,7 +617,7 @@ class WalletBloc extends Bloc<WalletEvent, WalletState> {
     try {
       await _repository.dismissExportedToken();
       emit(state.copyWith(clearExportedToken: true));
-    } on Exception {
+    } on Object {
       emit(
         state.copyWith(
           feedback: const WalletFeedback(kind: WalletFeedbackKind.error),

@@ -30,8 +30,11 @@ class _FakeWalletRepository implements WalletRepository {
   @override
   String? pendingExportedToken;
 
+  Object? dismissError;
+
   @override
   Future<void> dismissExportedToken() async {
+    if (dismissError case final error?) throw error;
     pendingExportedToken = null;
   }
 
@@ -295,6 +298,26 @@ void main() {
           (s) => s.feedback.kind == WalletFeedbackKind.withdrawUncertain,
         );
         expect(bloc.state.feedback.isError, isTrue);
+      },
+    );
+
+    test(
+      'reports an error when dismissing the token hits a closed session',
+      () async {
+        final repo = _FakeWalletRepository()
+          ..dismissError = StateError('Wallet session ended');
+        addTearDown(repo.dispose);
+        final bloc = WalletBloc(walletRepository: repo);
+        addTearDown(bloc.close);
+        bloc.add(const WalletStarted());
+        await bloc.stream.firstWhere(
+          (s) => s.status == WalletViewStatus.ready && !s.isBusy,
+        );
+
+        bloc.add(const WalletExportCleared());
+        await bloc.stream.firstWhere(
+          (s) => s.feedback.kind == WalletFeedbackKind.error,
+        );
       },
     );
   });
