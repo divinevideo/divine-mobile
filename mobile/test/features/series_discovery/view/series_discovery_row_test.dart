@@ -1,8 +1,11 @@
 // ABOUTME: Tests for one series row on Explore's Series tab: its markers, its
 // ABOUTME: covers, and what screen readers and keyboards reach in it.
 
+import 'dart:async';
+
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -139,30 +142,50 @@ void main() {
               widget is VineCachedImage &&
               (url == null || widget.imageUrl == url);
 
-      Widget buildCoveredRow(DiscoveredSeries series) => testMaterialApp(
-        theme: VineTheme.theme,
-        additionalOverrides: [
-          userProfileReactiveProvider.overrideWith(
-            (ref, pubkey) => Stream.value(null),
+      Widget buildCoveredRow(
+        DiscoveredSeries series, {
+        Future<void>? policyLoaded,
+        ValueListenable<bool>? shown,
+      }) {
+        final row = SeriesDiscoveryRow(
+          series: series,
+          watchedVideoIds: const {},
+          nextEpisodeNumber: null,
+          onOpenSeries: () {},
+          onOpenEpisode: (_) {},
+        );
+        return testMaterialApp(
+          theme: VineTheme.theme,
+          additionalOverrides: [
+            userProfileReactiveProvider.overrideWith(
+              (ref, pubkey) => Stream.value(null),
+            ),
+            videosRepositoryProvider.overrideWithValue(videos),
+            curatedListThumbnailFilterProvider.overrideWith(
+              (ref) =>
+                  (video) => false,
+            ),
+            curatedListThumbnailPolicyInitializedProvider.overrideWith(
+              (ref) => policyLoaded ?? Future<void>.value(),
+            ),
+          ],
+          home: Scaffold(
+            body: shown == null
+                ? row
+                : ValueListenableBuilder<bool>(
+                    valueListenable: shown,
+                    builder: (context, isShown, _) =>
+                        isShown ? row : const SizedBox.shrink(),
+                  ),
           ),
-          videosRepositoryProvider.overrideWithValue(videos),
-          curatedListThumbnailFilterProvider.overrideWith(
-            (ref) =>
-                (video) => false,
-          ),
-          curatedListThumbnailPolicyInitializedProvider.overrideWith(
-            (ref) async {},
-          ),
-        ],
-        home: Scaffold(
-          body: SeriesDiscoveryRow(
-            series: series,
-            watchedVideoIds: const {},
-            nextEpisodeNumber: null,
-            onOpenSeries: () {},
-            onOpenEpisode: (_) {},
-          ),
-        ),
+        );
+      }
+
+      const firstEpisode = DiscoveredSeriesEpisode(
+        number: 1,
+        videoId: 'e1',
+        title: 'Market one',
+        thumbnailUrl: indexUrl,
       );
 
       testWidgets('show no cover for an episode posted by someone other '
@@ -194,6 +217,88 @@ void main() {
 
         expect(inCover('e1', coverImage(coverUrlOf('e1'))), findsOneWidget);
         expect(inCover('e2', coverImage()), findsNothing);
+      });
+
+      testWidgets('show no cover, not even the index preview, when the '
+          'episode metadata cannot be read', (tester) async {
+        when(
+          () => readMetadata(['e1']),
+        ).thenAnswer((_) async => throw Exception('relays unreachable'));
+
+        await tester.pumpWidget(
+          buildCoveredRow(seriesWith(const [firstEpisode])),
+        );
+        // Past Riverpod's automatic retries, which end after about 38 s.
+        await tester.pump(const Duration(minutes: 1));
+        await tester.pump();
+
+        expect(find.text('Market one'), findsOneWidget);
+        expect(inCover('e1', coverImage()), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('read episode metadata only once the thumbnail policy '
+          'has loaded', (tester) async {
+        final policyLoaded = Completer<void>();
+        when(
+          () => readMetadata(['e1']),
+        ).thenAnswer((_) async => [metadataFor('e1')]);
+
+        await tester.pumpWidget(
+          buildCoveredRow(
+            seriesWith(const [firstEpisode]),
+            policyLoaded: policyLoaded.future,
+          ),
+        );
+        await tester.pump();
+        verifyNever(() => readMetadata(['e1']));
+
+        policyLoaded.complete();
+        await tester.pump();
+        await tester.pump();
+
+        verify(() => readMetadata(['e1'])).called(1);
+        expect(inCover('e1', coverImage(coverUrlOf('e1'))), findsOneWidget);
+      });
+
+      testWidgets('read no episode metadata for a row that is gone before '
+          'the thumbnail policy loads', (tester) async {
+        final policyLoaded = Completer<void>();
+        final shown = ValueNotifier(true);
+        addTearDown(shown.dispose);
+
+        await tester.pumpWidget(
+          buildCoveredRow(
+            seriesWith(const [firstEpisode]),
+            policyLoaded: policyLoaded.future,
+            shown: shown,
+          ),
+        );
+        shown.value = false;
+        await tester.pump();
+        policyLoaded.complete();
+        await tester.pump();
+
+        verifyNever(() => readMetadata(['e1']));
+      });
+
+      testWidgets('read metadata only for episodes the index has a cover '
+          'for', (tester) async {
+        when(
+          () => readMetadata(['e1']),
+        ).thenAnswer((_) async => [metadataFor('e1')]);
+
+        await tester.pumpWidget(
+          buildCoveredRow(
+            seriesWith(const [
+              firstEpisode,
+              DiscoveredSeriesEpisode(number: 2, videoId: 'e2'),
+            ]),
+          ),
+        );
+        await tester.pump();
+
+        verify(() => readMetadata(['e1'])).called(1);
       });
     });
 
