@@ -175,19 +175,36 @@ class WatermarkDownloadService {
   /// never returns [WatermarkDownloadPermissionDenied], and [onProgress]
   /// never reports [WatermarkDownloadStage.saving]. The copy is swept from
   /// the temporary directory by a later render, like every watermark render.
+  ///
+  /// When [isCancelled] answers true once the video is downloaded, the copy is
+  /// not rendered and a [WatermarkDownloadFailure] is returned. A copy already
+  /// rendering is stopped by [cancelWatermarkedCopy].
   Future<WatermarkDownloadResult> renderWatermarkedCopy({
     required VideoEvent video,
     required String watermarkText,
     required ValueChanged<WatermarkDownloadStage> onProgress,
+    bool Function()? isCancelled,
   }) => _reportingFailures(
     () => _renderWatermarked(
       operation: 'renderWatermarkedCopy',
-      renderTaskId: '${video.id}_watermarked_copy',
+      renderTaskId: _watermarkedCopyTaskId(video),
       video: video,
       watermarkText: watermarkText,
       onProgress: onProgress,
+      isCancelled: isCancelled,
     ),
   );
+
+  /// Stops a [renderWatermarkedCopy] of [video] that is rendering; it then
+  /// returns a [WatermarkDownloadFailure].
+  ///
+  /// A [downloadWithWatermark] of the same video renders under another task
+  /// id and keeps running.
+  Future<void> cancelWatermarkedCopy(VideoEvent video) =>
+      VideoEditorRenderService.cancelTask(_watermarkedCopyTaskId(video));
+
+  static String _watermarkedCopyTaskId(VideoEvent video) =>
+      '${video.id}_watermarked_copy';
 
   Future<WatermarkDownloadResult> _reportingFailures(
     Future<WatermarkDownloadResult> Function() operation,
@@ -225,6 +242,7 @@ class WatermarkDownloadService {
     required VideoEvent video,
     required String watermarkText,
     required ValueChanged<WatermarkDownloadStage> onProgress,
+    bool Function()? isCancelled,
   }) async {
     Log.info(
       '$operation started: videoId=${video.id}',
@@ -274,6 +292,15 @@ class WatermarkDownloadService {
       videoHeight: videoHeight,
       watermarkText: watermarkText,
     );
+
+    if (isCancelled?.call() ?? false) {
+      Log.info(
+        '$operation cancelled before rendering: videoId=${video.id}',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return const WatermarkDownloadFailure('Cancelled before rendering');
+    }
 
     final outputPath = await _renderWithWatermark(
       videoFile: videoFile,

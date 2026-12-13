@@ -32,6 +32,9 @@ void main() {
     setUp(() {
       watermarkDownloadService = _MockWatermarkDownloadService();
       instagramStoryShareService = _MockInstagramStoryShareService();
+      when(
+        () => watermarkDownloadService.cancelWatermarkedCopy(any()),
+      ).thenAnswer((_) async {});
     });
 
     InstagramStoryShareCubit buildCubit() => InstagramStoryShareCubit(
@@ -50,6 +53,7 @@ void main() {
           video: any(named: 'video'),
           watermarkText: any(named: 'watermarkText'),
           onProgress: any(named: 'onProgress'),
+          isCancelled: any(named: 'isCancelled'),
         ),
       ).thenAnswer((invocation) {
         final onProgress =
@@ -99,6 +103,7 @@ void main() {
               video: any(named: 'video'),
               watermarkText: '@user',
               onProgress: any(named: 'onProgress'),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).called(1);
           verify(
@@ -179,10 +184,29 @@ void main() {
             video: any(named: 'video'),
             watermarkText: any(named: 'watermarkText'),
             onProgress: any(named: 'onProgress'),
+            isCancelled: any(named: 'isCancelled'),
           ),
         ).called(1);
         verifyNever(() => instagramStoryShareService.shareVideo(any()));
       });
+
+      test(
+        'stops the render when closed while the copy is rendering',
+        () async {
+          final render = Completer<WatermarkDownloadResult>();
+          stubRender(() => render.future);
+          final cubit = buildCubit();
+
+          final started = cubit.start();
+          await cubit.close();
+
+          verify(
+            () => watermarkDownloadService.cancelWatermarkedCopy(any()),
+          ).called(1);
+          render.complete(const WatermarkDownloadFailure('render cancelled'));
+          await started;
+        },
+      );
     });
 
     group('cancel', () {
@@ -194,6 +218,7 @@ void main() {
             video: any(named: 'video'),
             watermarkText: any(named: 'watermarkText'),
             onProgress: any(named: 'onProgress'),
+            isCancelled: any(named: 'isCancelled'),
           ),
         ).called(1);
       }
@@ -220,6 +245,36 @@ void main() {
           cubit.state.status,
           equals(InstagramStoryShareStatus.cancelled),
         );
+      });
+
+      test('stops the render, before it starts and while it runs', () async {
+        final render = Completer<WatermarkDownloadResult>();
+        late bool Function() isCancelled;
+        when(
+          () => watermarkDownloadService.renderWatermarkedCopy(
+            video: any(named: 'video'),
+            watermarkText: any(named: 'watermarkText'),
+            onProgress: any(named: 'onProgress'),
+            isCancelled: any(named: 'isCancelled'),
+          ),
+        ).thenAnswer((invocation) {
+          isCancelled =
+              invocation.namedArguments[#isCancelled] as bool Function();
+          return render.future;
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        final started = cubit.start();
+        expect(isCancelled(), isFalse);
+        cubit.cancel();
+
+        expect(isCancelled(), isTrue);
+        verify(
+          () => watermarkDownloadService.cancelWatermarkedCopy(any()),
+        ).called(1);
+        render.complete(const WatermarkDownloadFailure('render cancelled'));
+        await started;
       });
 
       test('stays cancelled when the render then fails', () async {
@@ -249,6 +304,7 @@ void main() {
             video: any(named: 'video'),
             watermarkText: any(named: 'watermarkText'),
             onProgress: any(named: 'onProgress'),
+            isCancelled: any(named: 'isCancelled'),
           ),
         ).thenAnswer((invocation) {
           reportStage =
@@ -289,6 +345,24 @@ void main() {
         handoff.complete();
         await started;
         expect(cubit.state.status, equals(InstagramStoryShareStatus.opened));
+      });
+
+      test('leaves the render alone once the video is on its way to '
+          'Instagram', () async {
+        stubRender(() async => watermarked);
+        when(
+          () => instagramStoryShareService.shareVideo(any()),
+        ).thenAnswer((_) async {});
+        final cubit = buildCubit();
+
+        await cubit.start();
+        expect(cubit.state.status, equals(InstagramStoryShareStatus.opened));
+        cubit.cancel();
+        await cubit.close();
+
+        verifyNever(
+          () => watermarkDownloadService.cancelWatermarkedCopy(any()),
+        );
       });
 
       blocTest<InstagramStoryShareCubit, InstagramStoryShareState>(

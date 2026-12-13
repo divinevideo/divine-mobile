@@ -7,6 +7,7 @@ import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/services/instagram_story_share_service.dart';
 import 'package:openvine/services/watermark_download_service.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 part 'instagram_story_share_state.dart';
@@ -40,6 +41,8 @@ class InstagramStoryShareCubit extends Cubit<InstagramStoryShareState>
     final rendered = await _watermarkDownloadService.renderWatermarkedCopy(
       video: _video,
       watermarkText: _watermarkText,
+      isCancelled: () =>
+          isClosed || state.status == InstagramStoryShareStatus.cancelled,
       onProgress: (stage) {
         // Nothing is saved to the gallery here, so `saving` never arrives.
         // A cancelled share stays cancelled, whatever the render reports.
@@ -79,13 +82,29 @@ class InstagramStoryShareCubit extends Cubit<InstagramStoryShareState>
   /// stopped. From [InstagramStoryShareStatus.opening] on the video is
   /// already on its way to Instagram, and this does nothing.
   void cancel() {
-    final status = state.status;
-    if (status != InstagramStoryShareStatus.downloading &&
-        status != InstagramStoryShareStatus.watermarking) {
-      return;
-    }
+    if (!_isPreparing) return;
     _emitStatus(InstagramStoryShareStatus.cancelled);
+    _stopRender();
   }
+
+  @override
+  Future<void> close() {
+    // A sheet removed without a pop, as by a sign-out redirect, closes the
+    // cubit while its copy may still be rendering.
+    if (_isPreparing) _stopRender();
+    return super.close();
+  }
+
+  bool get _isPreparing =>
+      state.status == InstagramStoryShareStatus.downloading ||
+      state.status == InstagramStoryShareStatus.watermarking;
+
+  void _stopRender() => runDetached(
+    _watermarkDownloadService.cancelWatermarkedCopy(_video),
+    'stop rendering the Instagram Stories copy',
+    logName: _logName,
+    category: LogCategory.video,
+  );
 
   void _emitStatus(InstagramStoryShareStatus status) {
     emitIfOpen(InstagramStoryShareState(status: status));
