@@ -83,6 +83,7 @@ class CashuWalletRepository implements WalletRepository {
     http.Client? httpClient,
     DateTime Function()? clock,
     bool Function()? isSessionActive,
+    Future<void>? previousSessionClosed,
   }) : _accountPubkey = accountPubkey.toLowerCase(),
        _signer = signer,
        _nostrClient = nostrClient,
@@ -119,7 +120,8 @@ class CashuWalletRepository implements WalletRepository {
            config.lightningAddressApiBaseUrl != null &&
            config.lightningAddressApiBaseUrl!.isNotEmpty,
        _clock = clock ?? DateTime.now,
-       _isSessionActive = isSessionActive;
+       _isSessionActive = isSessionActive,
+       _queue = previousSessionClosed ?? Future<void>.value();
 
   final String _accountPubkey;
   final NostrSigner _signer;
@@ -147,7 +149,7 @@ class CashuWalletRepository implements WalletRepository {
     isEnabled: true,
     isInitialized: false,
   );
-  Future<void> _queue = Future<void>.value();
+  Future<void> _queue;
   bool _disposed = false;
   int _recoveryOffset = 0;
 

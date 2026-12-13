@@ -26,6 +26,8 @@ final walletEnabledProvider = Provider<bool>((ref) {
   return ref.watch(nostrSessionProvider).isReadyForActiveClient;
 });
 
+final _closingWalletsProvider = Provider((ref) => <String, Future<void>>{});
+
 /// Account-scoped [WalletRepository].
 ///
 /// Uses a compile-time `if (!kZapWalletCompiled)` branch so iOS, macOS, and
@@ -49,12 +51,14 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
 
   final secureStorage = ref.watch(flutterSecureStorageProvider);
   final localStore = SecureWalletLocalStore(secureStorage: secureStorage);
+  final closingWallets = ref.read(_closingWalletsProvider);
 
   final repository = CashuWalletRepository(
     accountPubkey: pubkey,
     signer: nostrClient.signer,
     nostrClient: nostrClient,
     localStore: localStore,
+    previousSessionClosed: closingWallets[pubkey],
     isSessionActive: () =>
         ref.mounted &&
         ref.read(walletEnabledProvider) &&
@@ -89,7 +93,21 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
   );
 
   ref.onDispose(() {
-    unawaited(repository.dispose());
+    final closing = repository.dispose().catchError((Object error) {
+      Log.warning(
+        'Wallet disposal failed (${error.runtimeType})',
+        name: 'WalletProviders',
+        category: LogCategory.system,
+      );
+    });
+    closingWallets[pubkey] = closing;
+    unawaited(
+      closing.whenComplete(() {
+        if (identical(closingWallets[pubkey], closing)) {
+          closingWallets.remove(pubkey);
+        }
+      }),
+    );
   });
   return repository;
 });
