@@ -166,18 +166,18 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
     final open = emitIfOpen(
       state.copyWith(
         isCheckingAccountStatus: false,
-        isAgeVerified: _ageVerificationService.isAdultContentVerified,
+        isAgeVerified: _ageVerificationService.isMatureContentVerified,
+        isAgeVerificationManagedOnWeb: _isAgeVerificationManagedOnWeb,
         isAwaitingAccountStatus: stillUnknown,
       ),
     );
     return open && stillUnknown;
   }
 
-  /// Confirm/un-confirm adult-content age verification.
+  /// Saves or withdraws the in-app 18+ confirmation.
   ///
-  /// On confirm: persist + unlock adult categories.
-  /// On un-confirm: persist + lock adult categories + filter the existing
-  /// feed (kept to mirror `_setAgeVerified` pre-migration behavior).
+  /// Updates the categories this storefront lets the viewer unlock. After
+  /// withdrawal, reapplies the filters to existing videos.
   ///
   /// Emits optimistically so the row moves on the tap frame; see
   /// [setPeopleIFollowEnabled] for why.

@@ -52,6 +52,7 @@ import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/services/video_source_visibility_policy.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/log_tag_sanitizer.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:video_event_cache/video_event_cache.dart';
@@ -698,12 +699,15 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     return false;
   }
 
-  /// Filter adult content from all existing video lists
-  /// Call this when user changes preference to "Never show"
-  /// Returns the count of removed videos
+  /// Reapplies the age-restricted content filters to existing video lists
+  /// after the viewer withdraws their age confirmation.
   int filterAdultContentFromExistingVideos() {
-    // If not hiding adult content, don't filter anything
-    if (!shouldFilterAdultContent) {
+    final service = _contentFilterService;
+    // On Apple, withdrawing the in-app confirmation only changes the mature
+    // categories. The generic NSFW playback policy cannot tell which videos
+    // their labels hide.
+    final useCategoryFilters = usesWebOnlyNsfwControls && service != null;
+    if (!useCategoryFilters && !shouldFilterAdultContent) {
       return 0;
     }
 
@@ -715,7 +719,13 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       if (eventList == null || eventList.isEmpty) continue;
 
       final beforeCount = eventList.length;
-      eventList.removeWhere(_isAdultContent);
+      if (useCategoryFilters) {
+        eventList.removeWhere(
+          (video) => _applyVideoContentPreferences(video, service) == null,
+        );
+      } else {
+        eventList.removeWhere(_isAdultContent);
+      }
       final removedFromList = beforeCount - eventList.length;
 
       if (removedFromList > 0) {

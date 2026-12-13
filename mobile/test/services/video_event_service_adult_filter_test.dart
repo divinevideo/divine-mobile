@@ -11,6 +11,10 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
+
+import '../helpers/synced_viewer.dart';
+import '../helpers/test_pubkeys.dart';
 
 class MockNostrService extends Mock implements NostrClient {}
 
@@ -22,6 +26,7 @@ class _MockAgeVerificationService extends Mock
 VideoEvent _buildVideo({
   required String id,
   List<String> moderationLabels = const [],
+  Map<String, String> rawTags = const {},
 }) {
   return VideoEvent(
     id: id,
@@ -32,6 +37,7 @@ VideoEvent _buildVideo({
     title: 'Test Video',
     videoUrl: 'https://example.com/$id.mp4',
     moderationLabels: moderationLabels,
+    rawTags: rawTags,
   );
 }
 
@@ -197,6 +203,45 @@ void main() {
             .filterAdultContentFromExistingVideos();
 
         expect(removedCount, equals(0));
+      },
+    );
+
+    test(
+      'withdrawing Apple confirmation reapplies the category filters',
+      () async {
+        debugUsesWebOnlyNsfwControlsOverride = true;
+        addTearDown(() => debugUsesWebOnlyNsfwControlsOverride = null);
+        final viewer = await createSyncedViewer(pubkey: testPubkeyFromSeed(1));
+        await viewer.age.setMatureContentVerified(true);
+        await viewer.filters.setPreference(
+          ContentLabel.alcohol,
+          ContentFilterPreference.show,
+        );
+        await viewer.filters.setPreference(
+          ContentLabel.spoiler,
+          ContentFilterPreference.show,
+        );
+        videoEventService.setContentFilterService(viewer.filters);
+        final alcohol = _buildVideo(
+          id: '7' * 64,
+          moderationLabels: ['alcohol'],
+        );
+        final spoiler = _buildVideo(
+          id: '8' * 64,
+          moderationLabels: ['spoiler'],
+          rawTags: {'L': 'content-warning'},
+        );
+        videoEventService.injectTestVideos([alcohol, spoiler]);
+        expect(
+          videoEventService.discoveryVideos,
+          unorderedEquals([alcohol, spoiler]),
+        );
+
+        await viewer.age.setMatureContentVerified(false);
+        await viewer.filters.lockAdultCategories();
+        videoEventService.filterAdultContentFromExistingVideos();
+
+        expect(videoEventService.discoveryVideos, [spoiler]);
       },
     );
 
