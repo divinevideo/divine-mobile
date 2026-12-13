@@ -2766,7 +2766,8 @@ void main() {
         content: 'wrong lock key',
       );
       // Fill the rest of page 1 (50 events total) with malformed/invalid 9321
-      // events to simulate a spam burst pushing an older valid Nutzap to page 2.
+      // events to simulate a spam burst pushing an older valid Nutzap to
+      // page 2.
       final fillerInvalidEvents = <Event>[
         for (var i = 0; i < 48; i++)
           Event(
@@ -2847,7 +2848,7 @@ void main() {
           defaultMintUrl: mintUrl,
           nutzapsEnabled: true,
         ),
-        isSenderBlocked: (pubkey) => blockedSenders.contains(pubkey),
+        isSenderBlocked: blockedSenders.contains,
         clock: () => now,
         mintClientFactory: (url) =>
             CashuMintClient(url, httpClient: mint.createHttpClient()),

@@ -322,6 +322,7 @@ void main() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Take back'));
         await tester.pumpAndSettle();
         expect(repo.redeemedTokens, equals(['cashuB_pending_reclaim']));
