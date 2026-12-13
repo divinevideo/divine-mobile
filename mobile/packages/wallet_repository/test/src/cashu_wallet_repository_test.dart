@@ -2392,6 +2392,38 @@ void main() {
       expect((await store.read(accountPub))?.pendingExportedToken, isNull);
     });
 
+    test('reports a fee shortfall as insufficient balance', () async {
+      // 21 sats cannot cover a 21-sat invoice plus the mint's fee reserve.
+      await fund(21);
+
+      final result = await repo.meltToInvoice(bolt11: _bolt11ForSats(21));
+
+      expect(result.outcome, PaymentOutcome.failed);
+      expect(result.failure, WalletPaymentFailure.insufficientBalance);
+      expect(mint.meltCalls, 0);
+    });
+
+    test('reports a recipient without a wallet as unavailable', () async {
+      await fund(16);
+
+      final result = await repo.sendZap(
+        target: const ZapTarget(recipientPubkey: recipientPub),
+        amountSats: 5,
+      );
+
+      expect(result.outcome, PaymentOutcome.failed);
+      expect(result.failure, WalletPaymentFailure.recipientUnavailable);
+    });
+
+    test('does not hold a paid withdrawal as an unacknowledged Zap', () async {
+      await fund(32);
+
+      final result = await repo.meltToInvoice(bolt11: _bolt11ForSats(21));
+
+      expect(result.outcome, PaymentOutcome.paid);
+      expect((await store.read(accountPub))?.unacknowledgedZaps, isEmpty);
+    });
+
     test(
       'redeeming an already-spent token leaves no unsettled operation',
       () async {
