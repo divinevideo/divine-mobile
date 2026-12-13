@@ -149,7 +149,7 @@ class CashuWalletRepository implements WalletRepository {
   int _recoveryOffset = 0;
 
   @override
-  bool get isEnabled => true;
+  bool get isEnabled => !_disposed;
 
   @override
   Stream<WalletSnapshot> get snapshotStream => _snapshotController.stream;
@@ -161,6 +161,7 @@ class CashuWalletRepository implements WalletRepository {
     final completer = Completer<T>();
     _queue = _queue.then((_) async {
       try {
+        if (_disposed) throw StateError('Wallet session ended');
         completer.complete(await action());
       } on Object catch (error, stackTrace) {
         completer.completeError(error, stackTrace);
@@ -1176,14 +1177,6 @@ class CashuWalletRepository implements WalletRepository {
         amountSats: 0,
         errorMessage: 'Zap amount must be positive',
       );
-    }
-
-    // Fast non-queued check: block if an unsettled nutzap to this target is
-    // already in progress (states 1, 2, or 3), independent of current balance.
-    final quickState = _state ?? await _loadState();
-    final blockingOp = _findBlockingNutzapOp(quickState, target.targetLockKey);
-    if (blockingOp != null) {
-      return _enqueue(() => _settleBlockingNutzap(blockingOp));
     }
 
     return _enqueue(() async {
@@ -2717,7 +2710,11 @@ class CashuWalletRepository implements WalletRepository {
 
   @override
   Future<void> dispose() async {
+    if (_disposed) return;
     _disposed = true;
+    // Let an already-sent payment settle its durable record before closing
+    // clients. Queued operations that have not started fail closed.
+    await _queue;
     for (final client in _mintClients.values) {
       client.close();
     }
