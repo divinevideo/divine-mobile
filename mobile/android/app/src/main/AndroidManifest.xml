@@ -317,8 +317,8 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        <!-- Serves the one video handed to Instagram's story composer; see
-             InstagramStorySharePlugin. -->
+        <!-- Serves the copy of a video made for each share to Instagram's
+             story composer; see InstagramStorySharePlugin. -->
         <provider
             android:name=".InstagramStoryShareFileProvider"
             android:authorities="${applicationId}.instagram_story_share"

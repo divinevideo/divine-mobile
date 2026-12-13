@@ -136,8 +136,8 @@ abstract final class TempRenderDirectories {
   static const soundRecordings = 'sound_recordings';
 
   /// Copies of videos shared to Instagram Stories on Android, in the folder
-  /// `InstagramStorySharePlugin` serves. A share removes only the copies more
-  /// than five minutes old, so the latest copy stays until a later share.
+  /// `InstagramStorySharePlugin` serves. A share removes only expired copies,
+  /// so the latest copy stays until a later share.
   static const instagramStoryShare = 'instagram_story_share';
 
   /// Every directory name that is safe to count and clear wholesale.

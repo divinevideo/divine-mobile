@@ -37,6 +37,8 @@ class InstagramStoryShareCubit extends Cubit<InstagramStoryShareState>
 
   static const _logName = 'InstagramStoryShareCubit';
 
+  /// Renders the watermarked copy, then hands it to Instagram unless the
+  /// share was cancelled or closed first.
   Future<void> start() async {
     final rendered = await _watermarkDownloadService.renderWatermarkedCopy(
       video: _video,

@@ -1,5 +1,5 @@
-// ABOUTME: Orchestrates downloading a video, applying a watermark overlay, and saving to gallery
-// ABOUTME: Emits progress updates for UI feedback during the multi-step process
+// ABOUTME: Downloads a video and renders a watermark onto it, then saves it to
+// ABOUTME: the gallery or leaves a temporary copy for another app, with progress
 
 import 'dart:io';
 
@@ -44,7 +44,7 @@ sealed class WatermarkDownloadResult {
 }
 
 /// The watermarked video is ready: saved to the gallery, or rendered to a
-/// temporary copy by `renderWatermarkedCopy`.
+/// temporary copy by [WatermarkDownloadService.renderWatermarkedCopy].
 class WatermarkDownloadSuccess extends WatermarkDownloadResult {
   /// Creates a [WatermarkDownloadSuccess] with the output [filePath].
   const WatermarkDownloadSuccess(this.filePath);
@@ -88,8 +88,8 @@ const _maxWatermarkFrameRate = 60;
 String _redownloadCacheKey(String videoId) =>
     '$videoId-redownload-${DateTime.now().microsecondsSinceEpoch}';
 
-/// Service that downloads a video, applies a Divine watermark, and saves
-/// the result to the device gallery.
+/// Service that downloads a video and applies a Divine watermark, saving the
+/// result to the device gallery or rendering a temporary copy to hand on.
 class WatermarkDownloadService {
   /// Creates a [WatermarkDownloadService] with required dependencies.
   ///
@@ -531,9 +531,10 @@ class WatermarkDownloadService {
   }
 
   /// Deletes leftover `watermarked_*.mp4` renders in [tempDir] from previous
-  /// saves that are older than [TempRenderJanitor.staleRenderAge]. Called before each new
-  /// render so the temp directory stays bounded to roughly the last hour of
-  /// renders instead of leaking one full-size video per save.
+  /// saves and shares that are older than [TempRenderJanitor.staleRenderAge].
+  /// Called before each new render so the temp directory stays bounded to
+  /// roughly the last hour of renders instead of leaking one full-size video
+  /// per save or share.
   /// Best-effort: never throws.
   @visibleForTesting
   void deleteStaleWatermarkRenders(Directory tempDir) =>

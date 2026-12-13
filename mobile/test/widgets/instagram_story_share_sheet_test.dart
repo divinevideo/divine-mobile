@@ -35,7 +35,7 @@ class _FakeVideoEvent extends Fake implements VideoEvent {}
 /// Pumps a root page with [page] pushed over it.
 ///
 /// The sheet under test then sits two routes up, so a pop that takes the
-/// wrong route removes [page] and shows.
+/// wrong route removes [page], which the test can see.
 Future<void> _pumpPageAboveRoot(
   WidgetTester tester, {
   required Widget page,
