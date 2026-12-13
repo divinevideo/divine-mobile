@@ -724,6 +724,26 @@ void main() {
           expect(find.text(l10n.shareSheetInstagramStories), findsNothing);
         });
 
+        testWidgets('asks again each time the share sheet opens', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await pumpSheet(tester, instagramAvailable: false);
+          expect(find.text(l10n.shareSheetInstagramStories), findsNothing);
+
+          Navigator.of(tester.element(find.text(l10n.shareSheetShareVia)))
+              .pop();
+          await tester.pumpAndSettle();
+          // Instagram installed while the share sheet was closed.
+          when(
+            instagramStoryShareService.isAvailable,
+          ).thenAnswer((_) async => true);
+          await tester.tap(find.byType(GestureDetector));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.shareSheetInstagramStories), findsOneWidget);
+        });
+
         testWidgets('tapping it closes the share sheet and prepares the '
             'video for Instagram', (tester) async {
           final l10n = lookupAppLocalizations(const Locale('en'));

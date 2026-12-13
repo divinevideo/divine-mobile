@@ -75,6 +75,11 @@ class _HeldProVideoEditor extends _FakeProVideoEditor {
   /// The task id of each render, as it reaches the native side.
   late final StreamIterator<String> starts = StreamIterator(_starts.stream);
 
+  Future<void> close() async {
+    await starts.cancel();
+    await _starts.close();
+  }
+
   void releaseAll() {
     for (final render in _held.values) {
       if (!render.isCompleted) render.complete();
@@ -532,6 +537,7 @@ void main() {
       test('leaves a Save Video that is still rendering the same video '
           'alone', () async {
         final editor = _HeldProVideoEditor();
+        addTearDown(editor.close);
         _arrangeWatermarkRender(
           tempPrefix: 'watermark-concurrent-test',
           mockCache: mockCache,
@@ -628,6 +634,7 @@ void main() {
       test('stops the copy that is rendering and leaves a Save Video of the '
           'same video rendering', () async {
         final editor = _HeldProVideoEditor();
+        addTearDown(editor.close);
         _arrangeWatermarkRender(
           tempPrefix: 'watermark-copy-cancel-test',
           mockCache: mockCache,
