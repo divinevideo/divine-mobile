@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
@@ -9494,6 +9495,125 @@ void main() {
           verify(() => funnelcakeApiClient.getVideoStats(videoId)).called(1);
           verifyNever(() => funnelcakeApiClient.getVideoStats(parentCommentId));
           verifyNever(() => funnelcakeApiClient.getVideosByIds(any()));
+        },
+      );
+    });
+
+    group('video metadata cache', () {
+      final videoId = 'e' * 64;
+
+      setUp(() {
+        stubNotifications([
+          makeNotification(id: 'n_like', referencedEventId: videoId),
+        ]);
+      });
+
+      test('looks a not-found video up again after 45 seconds', () async {
+        var lookups = 0;
+        when(() => funnelcakeApiClient.getVideoStats(videoId)).thenAnswer((
+          _,
+        ) async {
+          lookups++;
+          return null;
+        });
+        var now = DateTime(2026);
+
+        await withClock(Clock(() => now), () async {
+          await repository.refresh();
+          expect(lookups, equals(1));
+
+          now = now.add(const Duration(seconds: 44));
+          await repository.refresh();
+          expect(lookups, equals(1));
+
+          now = now.add(const Duration(seconds: 1));
+          await repository.refresh();
+          expect(lookups, equals(2));
+        });
+      });
+
+      test('looks resolved metadata up again after five minutes', () async {
+        var lookups = 0;
+        when(() => funnelcakeApiClient.getVideoStats(videoId)).thenAnswer((
+          _,
+        ) async {
+          lookups++;
+          return makeVideoStats(id: videoId);
+        });
+        var now = DateTime(2026);
+
+        await withClock(Clock(() => now), () async {
+          await repository.refresh();
+          expect(lookups, equals(1));
+
+          now = now.add(const Duration(minutes: 4, seconds: 59));
+          await repository.refresh();
+          expect(lookups, equals(1));
+
+          now = now.add(const Duration(seconds: 1));
+          await repository.refresh();
+          expect(lookups, equals(2));
+        });
+      });
+
+      test('does not cache a lookup that failed', () async {
+        var lookups = 0;
+        when(() => funnelcakeApiClient.getVideoStats(videoId)).thenAnswer((
+          _,
+        ) async {
+          lookups++;
+          if (lookups == 1) {
+            throw const FunnelcakeApiException(
+              message: 'unavailable',
+              statusCode: 503,
+            );
+          }
+          return makeVideoStats(
+            id: videoId,
+            thumbnail: 'https://cdn.example.com/second.jpg',
+          );
+        });
+
+        await repository.refresh();
+        final page = await repository.refresh();
+
+        expect(lookups, equals(2));
+        expect(
+          (page.items.single as VideoNotification).videoThumbnailUrl,
+          equals('https://cdn.example.com/second.jpg'),
+        );
+      });
+
+      test(
+        'evicts the oldest entry past 256 and fetches it again by itself',
+        () async {
+          final ids = [
+            for (var i = 0; i < 257; i++) i.toRadixString(16).padLeft(64, '0'),
+          ];
+          final bulkChunkSizes = <int>[];
+          when(() => funnelcakeApiClient.getVideosByIds(any())).thenAnswer((
+            invocation,
+          ) async {
+            final chunk = invocation.positionalArguments.first as List<String>;
+            bulkChunkSizes.add(chunk.length);
+            return [for (final id in chunk) makeVideoStats(id: id)];
+          });
+          stubNotifications([
+            for (final id in ids)
+              makeNotification(
+                id: 'n_$id',
+                sourceEventId: 'src_$id',
+                referencedEventId: id,
+              ),
+          ]);
+
+          await repository.refresh();
+          expect(bulkChunkSizes, equals([100, 100, 57]));
+
+          await repository.refresh();
+          expect(bulkChunkSizes, hasLength(3));
+          verify(() => funnelcakeApiClient.getVideoStats(ids.first)).called(1);
+          verifyNever(() => funnelcakeApiClient.getVideoStats(ids.last));
         },
       );
     });

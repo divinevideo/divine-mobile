@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:meta/meta.dart';
@@ -155,21 +156,33 @@ class _VideoMetadataResult {
   final bool notFound;
 }
 
+/// Bounds of the in-memory video metadata cache.
+abstract class _VideoMetadataCacheConfig {
+  /// Entries kept before the oldest write is evicted.
+  static const maxEntries = 256;
+
+  /// How long resolved metadata is reused.
+  static const ttl = Duration(minutes: 5);
+
+  /// How long a confirmed not-found is reused. Shorter than [ttl] so an id
+  /// that 404s, such as a video not indexed yet, is asked about again soon.
+  static const notFoundTtl = Duration(seconds: 45);
+}
+
+/// One cached lookup: resolved [stats], or a confirmed not-found when [stats]
+/// is null. Transient failures are never cached.
 class _CachedVideoMetadata {
-  const _CachedVideoMetadata({
-    required this.cachedAt,
-    this.stats,
-    this.notFound = false,
-  });
+  const _CachedVideoMetadata({required this.cachedAt, required this.stats});
 
   final DateTime cachedAt;
   final VideoStats? stats;
-  final bool notFound;
-}
 
-const _videoMetadataCacheMaxEntries = 256;
-const _videoMetadataCacheTtl = Duration(minutes: 5);
-const _videoMetadataNotFoundCacheTtl = Duration(seconds: 45);
+  bool isFreshAt(DateTime now) =>
+      now.difference(cachedAt) <
+      (stats == null
+          ? _VideoMetadataCacheConfig.notFoundTtl
+          : _VideoMetadataCacheConfig.ttl);
+}
 
 class _NotificationFeed {
   _NotificationFeed({required this.filter})
@@ -2501,19 +2514,16 @@ class NotificationRepository {
         .toList();
   }
 
-  void _cacheVideoMetadata(
-    String id, {
-    VideoStats? stats,
-    bool notFound = false,
-  }) {
+  /// Caches resolved [stats] for [id], or a confirmed not-found when [stats]
+  /// is null.
+  void _cacheVideoMetadata(String id, VideoStats? stats) {
     _videoMetadataCache.remove(id);
-    if (_videoMetadataCache.length >= _videoMetadataCacheMaxEntries) {
+    if (_videoMetadataCache.length >= _VideoMetadataCacheConfig.maxEntries) {
       _videoMetadataCache.remove(_videoMetadataCache.keys.first);
     }
     _videoMetadataCache[id] = _CachedVideoMetadata(
-      cachedAt: DateTime.now(),
+      cachedAt: clock.now(),
       stats: stats,
-      notFound: notFound,
     );
   }
 
@@ -2534,17 +2544,14 @@ class NotificationRepository {
     final map = <String, VideoStats>{};
     final notFoundIds = <String>{};
     final uncachedIds = <String>[];
-    final now = DateTime.now();
+    final now = clock.now();
 
     for (final id in eventIds) {
       final cached = _videoMetadataCache[id];
-      final ttl = cached?.notFound == true
-          ? _videoMetadataNotFoundCacheTtl
-          : _videoMetadataCacheTtl;
-      if (cached != null && now.difference(cached.cachedAt) < ttl) {
-        if (cached.stats != null) {
-          map[id] = cached.stats!;
-        } else if (cached.notFound) {
+      if (cached != null && cached.isFreshAt(now)) {
+        if (cached.stats case final stats?) {
+          map[id] = stats;
+        } else {
           notFoundIds.add(id);
         }
       } else {
@@ -2592,7 +2599,7 @@ class NotificationRepository {
             if (video.id.isNotEmpty) {
               map[video.id] = video;
               resolvedByBulk.add(video.id);
-              _cacheVideoMetadata(video.id, stats: video);
+              _cacheVideoMetadata(video.id, video);
             }
           }
         } on FunnelcakeTimeoutException catch (e, s) {
@@ -2649,10 +2656,10 @@ class NotificationRepository {
         final stats = result.stats;
         if (stats != null) {
           map[result.id] = stats;
-          _cacheVideoMetadata(result.id, stats: stats);
+          _cacheVideoMetadata(result.id, stats);
         } else if (result.notFound) {
           notFoundIds.add(result.id);
-          _cacheVideoMetadata(result.id, notFound: true);
+          _cacheVideoMetadata(result.id, null);
         }
       }
     }
