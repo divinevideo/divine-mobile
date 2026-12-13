@@ -52,6 +52,9 @@ void main() {
     when(
       () => mockAgeVerificationService.isAwaitingAccountStatus,
     ).thenReturn(false);
+    when(
+      () => mockAgeVerificationService.isProtectedMinor,
+    ).thenReturn(false);
     when(() => mockContentFilterService.initialized).thenAnswer((_) async {});
   });
 

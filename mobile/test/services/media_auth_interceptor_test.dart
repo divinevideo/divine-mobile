@@ -12,6 +12,7 @@ import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/media_auth_interceptor.dart';
 import 'package:openvine/services/media_viewer_auth_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class MockAgeVerificationService extends Mock
     implements AgeVerificationService {}
@@ -24,6 +25,23 @@ class MockMediaViewerAuthService extends Mock
 class MockBuildContext extends Mock implements BuildContext {}
 
 class FakeBuildContext extends Fake implements BuildContext {}
+
+/// Asserts the protected-minor branch ran, rather than the decline branch or
+/// the catch-all, both of which also return [ViewerAuthUnavailable].
+void _expectProtectedMinorLoggedNotDecline() {
+  final messages = LogCaptureService().getRecentLogs().map(
+    (entry) => entry.message,
+  );
+  expect(messages, contains(contains('Protected minor account')));
+  expect(
+    messages,
+    isNot(contains(contains('declined adult content verification'))),
+  );
+  expect(
+    messages,
+    isNot(contains(contains('Failed to handle unauthorized media'))),
+  );
+}
 
 void main() {
   late MockAgeVerificationService mockAgeVerificationService;
@@ -54,6 +72,9 @@ void main() {
     when(() => mockAgeVerificationService.initialized).thenAnswer((_) async {});
     when(
       () => mockAgeVerificationService.isAwaitingAccountStatus,
+    ).thenReturn(false);
+    when(
+      () => mockAgeVerificationService.isProtectedMinor,
     ).thenReturn(false);
     when(() => mockContentFilterService.initialized).thenAnswer((_) async {});
   });
@@ -92,6 +113,32 @@ void main() {
         );
       },
     );
+
+    test('never asks a protected minor for an 18+ confirmation', () async {
+      when(() => mockContext.mounted).thenReturn(true);
+      when(
+        () => mockAgeVerificationService.isProtectedMinor,
+      ).thenReturn(true);
+      when(
+        () => mockAgeVerificationService.isAdultContentVerified,
+      ).thenReturn(false);
+      when(
+        () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+      ).thenAnswer((_) async => false);
+      await LogCaptureService().clearAllLogs();
+
+      final result = await interceptor.handleUnauthorizedMedia(
+        context: mockContext,
+        sha256Hash: 'abc123',
+        category: 'nudity',
+      );
+
+      expect(result, isA<ViewerAuthUnavailable>());
+      verifyNever(
+        () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+      );
+      _expectProtectedMinorLoggedNotDecline();
+    });
 
     test('never asks for an 18+ confirmation on Apple platforms', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
@@ -386,6 +433,39 @@ void main() {
             serverUrl: any(named: 'serverUrl'),
           ),
         );
+      });
+
+      test('does not ask for an 18+ confirmation once asking finds a '
+          'protected minor', () async {
+        var protectedMinor = false;
+        when(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).thenAnswer((_) async {
+          awaitingAccountStatus = false;
+          protectedMinor = true;
+        });
+        when(
+          () => mockAgeVerificationService.isProtectedMinor,
+        ).thenAnswer((_) => protectedMinor);
+        when(
+          () => mockAgeVerificationService.isAdultContentVerified,
+        ).thenReturn(false);
+        await LogCaptureService().clearAllLogs();
+
+        final result = await interceptor.handleUnauthorizedMedia(
+          context: mockContext,
+          sha256Hash: 'abc123',
+          category: 'nudity',
+        );
+
+        expect(result, isA<ViewerAuthUnavailable>());
+        verify(
+          () => mockAgeVerificationService.askForAccountStatus(),
+        ).called(1);
+        verifyNever(
+          () => mockAgeVerificationService.verifyAdultContentAccess(any()),
+        );
+        _expectProtectedMinorLoggedNotDecline();
       });
 
       test('lets a verified adult in once asking brings the status', () async {

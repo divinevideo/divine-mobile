@@ -48,7 +48,8 @@ class ViewerAuthAccountStatusUnknown extends ViewerAuthResult {
 
 /// No viewer-auth headers could be created for any other reason: the user is not
 /// authenticated, the signature came back empty, the request shape is
-/// unsupported, or the viewer declined/was blocked upstream.
+/// unsupported, the viewer is a protected minor, or the viewer declined/was
+/// blocked upstream.
 class ViewerAuthUnavailable extends ViewerAuthResult {
   const ViewerAuthUnavailable();
 }
