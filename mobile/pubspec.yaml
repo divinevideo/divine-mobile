@@ -36,6 +36,7 @@ workspace:
   - packages/bookmarks_repository
   - packages/cache_sync
   - packages/caption_generator
+  - packages/cashu_client
   - packages/categories_repository
   - packages/collaborator_repository
   - packages/comments_repository
