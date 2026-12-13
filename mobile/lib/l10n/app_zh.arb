@@ -318,6 +318,7 @@
   "contentFiltersSubstances": "酒精与药物",
   "contentFiltersOther": "其他",
   "contentFiltersAgeGateMessage": "在“安全与隐私”设置中完成年龄验证，即可解锁成人内容过滤",
+  "contentFiltersAgeGateWebNsfwMessage": "要解锁这些筛选项，请在“{settingsPage}”中确认你已年满 18 周岁。NSFW 内容设置可在 divine.video 上管理。",
   "contentFiltersShow": "显示",
   "contentFiltersWarn": "提醒",
   "contentFiltersFilterOut": "过滤",
@@ -1606,6 +1607,7 @@
   "safetySettingsAgeVerification": "年龄验证",
   "safetySettingsAgeConfirmation": "我确认我已年满 18 岁",
   "safetySettingsAgeRequired": "查看成人内容前必须完成验证",
+  "safetySettingsAgeRequiredWebNsfw": "解锁酒精、烟草、毒品、粗口和赌博内容的筛选项。NSFW 内容设置可在 divine.video 上管理。",
   "safetySettingsAgeLockedForMinor": "你的账号已锁定此项",
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"

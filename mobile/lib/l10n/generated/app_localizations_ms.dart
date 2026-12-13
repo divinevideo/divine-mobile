@@ -494,8 +494,9 @@ class AppLocalizationsMs extends AppLocalizations {
       'Sahkan umur anda dalam tetapan Keselamatan & Privasi untuk membuka kunci penapis kandungan dewasa';
 
   @override
-  String get contentFiltersAgeGateWebNsfwMessage =>
-      'Confirm you\'re 18 or older in Safety & Privacy settings to unlock these filters. NSFW settings live on divine.video.';
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'Sahkan di “$settingsPage” bahawa anda berumur 18 tahun ke atas untuk membuka kunci penapis ini. Tetapan kandungan NSFW diuruskan di divine.video.';
+  }
 
   @override
   String get contentFiltersShow => 'Tunjuk';
@@ -3458,7 +3459,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get safetySettingsAgeRequiredWebNsfw =>
-      'Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW settings live on divine.video.';
+      'Membuka kunci penapis alkohol, tembakau, dadah, bahasa kasar dan perjudian. Tetapan kandungan NSFW diuruskan di divine.video.';
 
   @override
   String get safetySettingsAgeLockedForMinor => 'Dikunci untuk akaun anda';

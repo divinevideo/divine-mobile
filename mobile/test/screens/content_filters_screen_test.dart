@@ -207,7 +207,11 @@ void main() {
 
         final l10n = l10nOf(tester);
         expect(
-          find.text(l10n.contentFiltersAgeGateWebNsfwMessage),
+          find.text(
+            l10n.contentFiltersAgeGateWebNsfwMessage(
+              l10n.settingsContentSafetyTitle,
+            ),
+          ),
           findsOneWidget,
         );
         expect(find.text(l10n.contentFiltersAgeGateMessage), findsNothing);
@@ -223,7 +227,11 @@ void main() {
 
         final l10n = l10nOf(tester);
         expect(
-          find.text(l10n.contentFiltersAgeGateWebNsfwMessage),
+          find.text(
+            l10n.contentFiltersAgeGateWebNsfwMessage(
+              l10n.settingsContentSafetyTitle,
+            ),
+          ),
           findsNothing,
         );
         final row = find.byKey(

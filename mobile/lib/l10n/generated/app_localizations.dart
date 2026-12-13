@@ -910,8 +910,8 @@ abstract class AppLocalizations {
   /// Banner on Content Filters on storefronts where NSFW settings are managed on the website. The in-app 18+ confirmation unlocks only the alcohol, tobacco, drugs, profanity and gambling filters.
   ///
   /// In en, this message translates to:
-  /// **'Confirm you\'re 18 or older in Safety & Privacy settings to unlock these filters. NSFW settings live on divine.video.'**
-  String get contentFiltersAgeGateWebNsfwMessage;
+  /// **'Confirm you\'re 18 or older in {settingsPage} to unlock these filters. NSFW content settings are managed on divine.video.'**
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage);
 
   /// No description provided for @contentFiltersShow.
   ///
@@ -5750,7 +5750,7 @@ abstract class AppLocalizations {
   /// Subtitle under the 18+ confirmation in Safety settings on storefronts where NSFW settings are managed on the website.
   ///
   /// In en, this message translates to:
-  /// **'Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW settings live on divine.video.'**
+  /// **'Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW content settings are managed on divine.video.'**
   String get safetySettingsAgeRequiredWebNsfw;
 
   /// Subtitle on the disabled adult-content toggle for protected minors

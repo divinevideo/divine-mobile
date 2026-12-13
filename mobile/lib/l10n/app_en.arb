@@ -379,9 +379,15 @@
   "contentFiltersSubstances": "SUBSTANCES",
   "contentFiltersOther": "OTHER",
   "contentFiltersAgeGateMessage": "Verify your age in Safety & Privacy settings to unlock adult content filters",
-  "contentFiltersAgeGateWebNsfwMessage": "Confirm you're 18 or older in Safety & Privacy settings to unlock these filters. NSFW settings live on divine.video.",
+  "contentFiltersAgeGateWebNsfwMessage": "Confirm you're 18 or older in {settingsPage} to unlock these filters. NSFW content settings are managed on divine.video.",
   "@contentFiltersAgeGateWebNsfwMessage": {
-    "description": "Banner on Content Filters on storefronts where NSFW settings are managed on the website. The in-app 18+ confirmation unlocks only the alcohol, tobacco, drugs, profanity and gambling filters."
+    "description": "Banner on Content Filters on storefronts where NSFW settings are managed on the website. The in-app 18+ confirmation unlocks only the alcohol, tobacco, drugs, profanity and gambling filters.",
+    "placeholders": {
+      "settingsPage": {
+        "type": "String",
+        "description": "Localized title of the Content & Safety settings screen."
+      }
+    }
   },
   "contentFiltersShow": "Show",
   "contentFiltersWarn": "Warn",
@@ -2746,7 +2752,7 @@
   "safetySettingsAgeVerification": "AGE VERIFICATION",
   "safetySettingsAgeConfirmation": "I confirm I am 18 years or older",
   "safetySettingsAgeRequired": "Required to view adult content",
-  "safetySettingsAgeRequiredWebNsfw": "Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW settings live on divine.video.",
+  "safetySettingsAgeRequiredWebNsfw": "Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW content settings are managed on divine.video.",
   "@safetySettingsAgeRequiredWebNsfw": {
     "description": "Subtitle under the 18+ confirmation in Safety settings on storefronts where NSFW settings are managed on the website."
   },

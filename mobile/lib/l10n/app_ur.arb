@@ -318,6 +318,7 @@
   "contentFiltersSubstances": "منشیات",
   "contentFiltersOther": "دیگر",
   "contentFiltersAgeGateMessage": "بالغ مواد فلٹرز کھولنے کے لیے حفاظت اور رازداری ترتیبات میں اپنی عمر کی تصدیق کریں",
+  "contentFiltersAgeGateWebNsfwMessage": "ان فلٹرز کو کھولنے کے لیے ”{settingsPage}“ میں تصدیق کریں کہ آپ کی عمر 18 سال یا اس سے زیادہ ہے۔ NSFW مواد کی ترتیبات divine.video پر منظم کی جاتی ہیں۔",
   "contentFiltersShow": "دکھائیں",
   "contentFiltersWarn": "انتباہ",
   "contentFiltersFilterOut": "فلٹر کریں",
@@ -1606,6 +1607,7 @@
   "safetySettingsAgeVerification": "عمر کی تصدیق",
   "safetySettingsAgeConfirmation": "میں تصدیق کرتا ہوں کہ میری عمر 18 سال یا اس سے زیادہ ہے",
   "safetySettingsAgeRequired": "بالغ مواد دیکھنے کے لیے درکار",
+  "safetySettingsAgeRequiredWebNsfw": "شراب، تمباکو، منشیات، گالم گلوچ اور جوئے کے فلٹرز کھل جاتے ہیں۔ NSFW مواد کی ترتیبات divine.video پر منظم کی جاتی ہیں۔",
   "safetySettingsAgeLockedForMinor": "آپ کے اکاؤنٹ کے لیے مقفل",
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"

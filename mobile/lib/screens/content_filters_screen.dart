@@ -197,7 +197,9 @@ class _AgeGateBanner extends StatelessWidget {
           Expanded(
             child: Text(
               usesWebOnlyNsfwControls
-                  ? context.l10n.contentFiltersAgeGateWebNsfwMessage
+                  ? context.l10n.contentFiltersAgeGateWebNsfwMessage(
+                      context.l10n.settingsContentSafetyTitle,
+                    )
                   : context.l10n.contentFiltersAgeGateMessage,
               style: VineTheme.bodySmallFont(
                 color: context.vineColors.secondaryText,
