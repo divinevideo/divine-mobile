@@ -10452,6 +10452,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Vidrio acanalado';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Vidrio esmerilado';
+
+  @override
   String get videoEditorEffectTunnel => 'Túnel';
 
   @override

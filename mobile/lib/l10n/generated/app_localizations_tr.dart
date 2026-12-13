@@ -10261,6 +10261,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Yivli Cam';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Buzlu Cam';
+
+  @override
   String get videoEditorEffectTunnel => 'Tünel';
 
   @override

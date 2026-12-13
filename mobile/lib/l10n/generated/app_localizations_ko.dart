@@ -9875,6 +9875,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => '플루티드 글라스';
 
   @override
+  String get videoEditorEffectFrostedGlass => '젖빛 유리';
+
+  @override
   String get videoEditorEffectTunnel => '터널';
 
   @override

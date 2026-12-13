@@ -17358,6 +17358,12 @@ abstract class AppLocalizations {
   /// **'Fluted Glass'**
   String get videoEditorEffectFlutedGlass;
 
+  /// Name of a video effect: the picture is seen through frosted (sandblasted, milky) glass, which scatters its detail into a soft, grainy haze.
+  ///
+  /// In en, this message translates to:
+  /// **'Frosted Glass'**
+  String get videoEditorEffectFrostedGlass;
+
   /// Name of a video effect: the picture holds a smaller copy of itself in its middle, which holds another, and so on, and the picture keeps zooming into them, like flying down an endless tunnel.
   ///
   /// In en, this message translates to:

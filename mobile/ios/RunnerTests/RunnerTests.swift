@@ -2553,10 +2553,11 @@ final class DropsVideoEffectTests: XCTestCase {
 
 /// Light leak, light rays, anamorphic, prism, window light, spotlight, disco,
 /// laser, lightning, particles, the intros and outros, tilt-shift, swirl,
-/// ripple, fluted glass, the tunnels, zoom blur, spin blur, comic, 8-bit, 3D
-/// glasses, riso print, colour splash, watercolour, oil paint, pencil sketch,
-/// neon edges, stained glass, ASCII, thermal camera, night vision, X-ray, pop
-/// art, bricks, cross-stitch, paper cut and pixel sort are drawn with Metal
+/// ripple, fluted glass, frosted glass, the tunnels, zoom blur, spin blur,
+/// comic, 8-bit, 3D glasses, riso print, colour splash, watercolour, oil
+/// paint, pencil sketch, neon edges, stained glass, ASCII, thermal camera,
+/// night vision, X-ray, pop art, bricks, cross-stitch, paper cut and pixel
+/// sort are drawn with Metal
 /// kernels on iOS
 /// and macOS (`ShaderVideoEffect`), and with the same shaders in GLSL on
 /// Android and in the effects picker (`shaders/*.frag`). These tests check
@@ -3564,6 +3565,27 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testFrostedGlassDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, frost: Double)] = [
+      (1.0, 1), (0.45, 1), (0.8, 2.6), (1.0, 3),
+    ]
+    for (intensity, frost) in cases {
+      let effect = FrostedGlassVideoEffect(params: ["intensity": intensity, "frost": frost])
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.frostedGlass(px, py, intensity: intensity, frost: frost)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // The GPU and this copy part only where a read lands right on a cell
+      // edge, a few channels a frame. At full frost the reads reach 13 px past
+      // the frame's edges, which pins the mirror there.
+      XCTAssertLessThan(difference.share, 0.0005, "intensity \(intensity), frost \(frost)")
+      // A change to the milk or the sparkle moves each channel by less than
+      // the 0.01 the share counts, but moves the mean well past where the GPU's
+      // rounding leaves it.
+      XCTAssertLessThan(difference.mean, 0.0005, "intensity \(intensity), frost \(frost)")
+    }
+  }
+
   func testTunnelDrawsWhatTheAndroidShaderDraws() {
     let cases: [(spiral: Bool, intensity: Double, seconds: Double)] = [
       (false, 1.0, 0), (false, 0.45, 0.7), (true, 1.0, 0), (true, 0.6, 1.3),
@@ -4512,6 +4534,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       SwirlVideoEffect(params: ["intensity": 0]),
       RippleVideoEffect(params: ["intensity": 0]),
       FlutedGlassVideoEffect(params: ["intensity": 0]),
+      FrostedGlassVideoEffect(params: ["intensity": 0]),
       TunnelVideoEffect(spiral: false, params: ["intensity": 0]),
       TunnelVideoEffect(spiral: true, params: ["intensity": 0]),
       FisheyeVideoEffect(params: ["intensity": 0]),
@@ -4578,10 +4601,11 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(allThrough, 0.8)
   }
 
-  /// How far `effect`'s output is from `expected`: the worst channel, and the
-  /// share of channels off by more than 0.01.
+  /// How far `effect`'s output is from `expected`: the worst channel, the
+  /// share of channels off by more than 0.01, and the mean difference over
+  /// every channel.
   private func compare(_ effect: ShaderVideoEffect, seconds: Double, _ expected: [Double])
-    -> (worst: Double, share: Double)
+    -> (worst: Double, share: Double, mean: Double)
   {
     let effectTimeUs = Int64(seconds * 1_000_000)
     let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: effectTimeUs)
@@ -4594,17 +4618,20 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
     var worst: Double = 0
     var off = 0
+    var total: Double = 0
     for y in 0..<height {
       for x in 0..<width {
         for k in 0..<3 {
           let got = Double(drawn[((height - 1 - y) * width + x) * 4 + k])
           let difference: Double = abs(got - expected[(y * width + x) * 3 + k])
           worst = max(worst, difference)
+          total += difference
           if difference > 0.01 { off += 1 }
         }
       }
     }
-    return (worst, Double(off) / Double(width * height * 3))
+    let channels = Double(width * height * 3)
+    return (worst, Double(off) / channels, total / channels)
   }
 
   // MARK: The shaders on the CPU, for the RGB frame stored bottom row first.
@@ -6664,6 +6691,59 @@ final class ShaderVideoEffectTests: XCTestCase {
     let glint: Double = 1 - smoothstep(0, 0.15, abs(across + 0.22))
     var out = [Double](repeating: 0, count: 3)
     for k in 0..<3 { out[k] = clamp(color[k] * shade + 0.1 * intensity * glint) }
+    return out
+  }
+
+  /// The frosted glass's shader. Its grid and hash are worked out in single
+  /// precision, as on the GPU: the hash keeps only the fraction of numbers
+  /// in the hundreds, which double precision would move to another value.
+  private func frostedGlass(
+    _ px: Double, _ py: Double, intensity: Double, frost: Double
+  ) -> [Double] {
+    func fract(_ x: Float) -> Float { x - x.rounded(.down) }
+    func hash(_ x: Float, _ y: Float) -> [Float] {
+      let qx: Float = fract(x * 0.1031)
+      let qy: Float = fract(y * 0.1030)
+      let qz: Float = fract(x * 0.0973)
+      let dx: Float = qx * (qy + 3.33)
+      let dy: Float = qy * (qx + 3.33)
+      let dz: Float = qz * (qz + 3.33)
+      let d: Float = dx + dy + dz
+      let a: Float = qx + d
+      let b: Float = qy + d
+      let c: Float = qz + d
+      return [fract((a + b) * c), fract((a + c) * b), fract((b + c) * a)]
+    }
+    let w = Double(width)
+    let h = Double(height)
+    let s = Float(min(width, height))
+    let gx: Float = Float(px) * (540 / s)
+    let gy: Float = Float(py) * (540 / s)
+    let reach: Double = 0.03 * frost * intensity * Double(s)
+    var sum: [Double] = [0, 0, 0]
+    var sparkle: Double = 0
+    for i in 0..<8 {
+      let k = Float(i)
+      let cx: Float = (gx + fract(k * 0.7548777)).rounded(.down)
+      let cy: Float = (gy + fract(k * 0.5698403)).rounded(.down)
+      let r: [Float] = hash(cx + k * 61.37, cy + k * 37.61)
+      let a: Double = 6.2831853 * Double(r[0])
+      let far: Double = reach * Double(r[1])
+      let qx: Double = abs(px + far * cos(a))
+      let qy: Double = abs(py + far * sin(a))
+      let color: [Double] = tap(w - abs(w - qx), h - abs(h - qy))
+      for c in 0..<3 { sum[c] += color[c] }
+      sparkle += Double(r[2])
+    }
+    let haze: [Double] = sum.map { $0 / 8 }
+    let luma: Double = haze[0] * 0.299 + haze[1] * 0.587 + haze[2] * 0.114
+    let glint: Double = 0.1 * intensity * (sparkle / 8 - 0.5)
+    var out = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let washed: Double = haze[k] + (luma - haze[k]) * 0.3 * intensity
+      let milky: Double = washed + (1 - washed) * 0.14 * intensity
+      out[k] = clamp(milky + glint)
+    }
     return out
   }
 

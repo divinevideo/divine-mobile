@@ -10298,6 +10298,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Kính gân';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Kính mờ';
+
+  @override
   String get videoEditorEffectTunnel => 'Đường hầm';
 
   @override

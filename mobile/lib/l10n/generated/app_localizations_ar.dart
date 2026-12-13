@@ -10364,6 +10364,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'زجاج مضلّع';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'زجاج مصنفر';
+
+  @override
   String get videoEditorEffectTunnel => 'نفق';
 
   @override

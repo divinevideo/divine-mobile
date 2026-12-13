@@ -10608,6 +10608,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'ఫ్లూటెడ్ గ్లాస్';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'మసక గాజు';
+
+  @override
   String get videoEditorEffectTunnel => 'సొరంగం';
 
   @override
