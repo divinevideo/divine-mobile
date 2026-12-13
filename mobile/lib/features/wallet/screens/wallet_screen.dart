@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/wallet/bloc/wallet_bloc.dart';
+import 'package:openvine/features/wallet/copy_wallet_value.dart';
 import 'package:openvine/features/wallet/wallet_payment_failure_message.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/wallet_providers.dart';
@@ -636,16 +637,11 @@ class _BalanceCard extends StatelessWidget {
           ),
           if (lightningAddress != null && lightningAddress.isNotEmpty)
             InkWell(
-              onTap: () {
-                unawaited(
-                  Clipboard.setData(ClipboardData(text: lightningAddress)),
-                );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  DivineSnackbarContainer.snackBar(
-                    l10n.walletLightningAddressCopied,
-                  ),
-                );
-              },
+              onTap: () => copyWalletValue(
+                context,
+                lightningAddress,
+                successMessage: l10n.walletLightningAddressCopied,
+              ),
               borderRadius: BorderRadius.circular(8),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -744,16 +740,11 @@ class _DepositQuoteCard extends StatelessWidget {
                   type: DivineButtonType.secondary,
                   expanded: true,
                   size: DivineButtonSize.small,
-                  onPressed: () {
-                    unawaited(
-                      Clipboard.setData(ClipboardData(text: quote.bolt11)),
-                    );
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      DivineSnackbarContainer.snackBar(
-                        l10n.walletInvoiceCopied,
-                      ),
-                    );
-                  },
+                  onPressed: () => copyWalletValue(
+                    context,
+                    quote.bolt11,
+                    successMessage: l10n.walletInvoiceCopied,
+                  ),
                 ),
               ),
               Expanded(
@@ -816,19 +807,11 @@ class _ExportedTokenCard extends StatelessWidget {
                   label: l10n.walletCopyTokenAction,
                   expanded: true,
                   size: DivineButtonSize.small,
-                  onPressed: () async {
-                    String message;
-                    try {
-                      await Clipboard.setData(ClipboardData(text: token));
-                      message = l10n.walletTokenCopied;
-                    } on PlatformException {
-                      message = l10n.walletGenericError;
-                    }
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      DivineSnackbarContainer.snackBar(message),
-                    );
-                  },
+                  onPressed: () => copyWalletValue(
+                    context,
+                    token,
+                    successMessage: l10n.walletTokenCopied,
+                  ),
                 ),
               ),
               Expanded(

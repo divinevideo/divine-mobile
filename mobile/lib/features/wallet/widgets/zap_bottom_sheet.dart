@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/features/wallet/bloc/zap_sheet_cubit.dart';
+import 'package:openvine/features/wallet/copy_wallet_value.dart';
 import 'package:openvine/features/wallet/wallet_payment_failure_message.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -261,14 +262,11 @@ class _InlineDepositBody extends StatelessWidget {
                 type: DivineButtonType.secondary,
                 expanded: true,
                 size: DivineButtonSize.small,
-                onPressed: () {
-                  unawaited(
-                    Clipboard.setData(ClipboardData(text: quote.bolt11)),
-                  );
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    DivineSnackbarContainer.snackBar(l10n.walletInvoiceCopied),
-                  );
-                },
+                onPressed: () => copyWalletValue(
+                  context,
+                  quote.bolt11,
+                  successMessage: l10n.walletInvoiceCopied,
+                ),
               ),
             ),
             Expanded(
