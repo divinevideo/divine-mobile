@@ -2856,6 +2856,68 @@ void main() {
       expect(published.where((ev) => ev.kind == WalletKind.deletion), isEmpty);
     });
 
+    test('retractReceiveEndpoints with no stored wallet retracts without '
+        'creating one', () async {
+      // A marked minor on a new phone: no wallet file here, but a Lightning
+      // address or 10019 from another device or app may still be live.
+      final emptyStore = InMemoryWalletLocalStore();
+      final signer = LocalNostrSigner(accountPriv);
+      var deleteWalletCalls = 0;
+      final lnAddrClient = LightningAddressClient(
+        baseUrl: 'https://names.divine.video',
+        signer: signer,
+        expectedAccountPubkey: accountPub,
+        httpClient: MockClient((request) async {
+          if (request.method == 'DELETE' &&
+              request.url.path == '/api/lightning/wallet') {
+            deleteWalletCalls++;
+            return http.Response(jsonEncode({'ok': true}), 200);
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+      final published = <Event>[];
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.nutzapInfo,
+          pubkey: accountPub,
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenThrow(Exception('relays unreachable'));
+      when(
+        () => nostr.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
+        ),
+      ).thenAnswer((call) async {
+        final ev = call.positionalArguments.first as Event;
+        published.add(ev);
+        return okPublish(ev);
+      });
+      final retractingRepo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: signer,
+        nostrClient: nostr,
+        localStore: emptyStore,
+        lightningAddressClient: lnAddrClient,
+        clock: () => now,
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+      );
+      addTearDown(retractingRepo.dispose);
+
+      await retractingRepo.retractReceiveEndpoints();
+
+      expect(deleteWalletCalls, 1);
+      expect(
+        published.where((ev) => ev.kind == WalletKind.deletion),
+        hasLength(1),
+      );
+      // A file here would make the app treat the account as having a wallet.
+      expect(await emptyStore.read(accountPub), isNull);
+    });
+
     test('nutzapsEnabled false skips auto-collection, blocked senders are '
         'skipped during auto-collection but can be claimed manually, and '
         'unowned/invalid 9321 events are marked unredeemable so pagination '

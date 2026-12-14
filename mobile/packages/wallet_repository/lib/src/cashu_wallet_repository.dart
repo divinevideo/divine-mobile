@@ -2646,11 +2646,16 @@ class CashuWalletRepository implements WalletRepository {
       }
     }
 
-    state = state.copyWith(
-      clearLocalNutzapInfo: true,
-      clearLightningAddress: true,
-    );
-    await _saveState(state);
+    // Write only when something is cached. Saving an account with no stored
+    // wallet would create a wallet file, and the app reads that as a wallet.
+    if (state.localNutzapInfoEventJson != null ||
+        state.lightningAddress != null) {
+      state = state.copyWith(
+        clearLocalNutzapInfo: true,
+        clearLightningAddress: true,
+      );
+      await _saveState(state);
+    }
   });
 
   @override
