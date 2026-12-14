@@ -2111,7 +2111,10 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// An effect that fades in or out also gets its fades and how long its window
 /// lasts, all on the time its renderer counts in, under
 /// [EditorVideoEffect.fadeInParam], [EditorVideoEffect.fadeOutParam] and
-/// [EditorVideoEffect.durationParam]; see [renderedEffectFades].
+/// [EditorVideoEffect.durationParam]; see [renderedEffectFades]. The window
+/// of one that moves over it (see [loopingEffectWindowUs]) ends where the
+/// export stops at the latest, as the one it moves over does, so it moves and
+/// fades in the preview as in the export.
 ///
 /// An effect that follows the sound (see [EditorVideoEffect.soundBand]) also
 /// gets how loud its band is, from [soundLevels], under
@@ -2142,7 +2145,9 @@ Map<String, Object?>? customVideoEffectRenderParams(
   if (params == null || EditorEffectType.custom(effect.id).isIntroOutro) {
     return params;
   }
-  final (start: _, :end) = _outputWindow(effect, timelineMap);
+  final (start: _, :end) = _loopingVideoEffectIds.contains(effect.id)
+      ? _windowToExportEnd(effect, timelineMap)
+      : _outputWindow(effect, timelineMap);
   final fades = renderedEffectFades(
     fadeIn: effectFadeOf(effect.params[EditorVideoEffect.fadeInParam]),
     fadeOut: effectFadeOf(effect.params[EditorVideoEffect.fadeOutParam]),
@@ -2766,11 +2771,7 @@ int loopingEffectWindowUs(
   TransitionTimelineMap timelineMap, {
   Duration Function(Duration editorTime)? toPlayer,
 }) {
-  final (:start, end: windowEnd) = _outputWindow(effect, timelineMap);
-  final exportEnd = timelineMap.exportEnd;
-  final end = start < exportEnd && windowEnd > exportEnd
-      ? exportEnd
-      : windowEnd;
+  final (:start, :end) = _windowToExportEnd(effect, timelineMap);
   final output = end - start;
   return (
     output: output,
@@ -2778,6 +2779,22 @@ int loopingEffectWindowUs(
         ? output
         : toPlayer(timelineMap.outputToEditor(end)) -
               toPlayer(effect.startTime ?? Duration.zero),
+  );
+}
+
+/// The window of [effect] on the exported video, ending where the video loops
+/// at the latest and where the export stops at the latest, also on a map
+/// [TransitionTimelineMap.throughAllClips]; one that starts past where the
+/// export stops runs to where the clips end.
+({Duration start, Duration end}) _windowToExportEnd(
+  CustomVideoEffect effect,
+  TransitionTimelineMap timelineMap,
+) {
+  final (:start, end: windowEnd) = _outputWindow(effect, timelineMap);
+  final exportEnd = timelineMap.exportEnd;
+  return (
+    start: start,
+    end: start < exportEnd && windowEnd > exportEnd ? exportEnd : windowEnd,
   );
 }
 

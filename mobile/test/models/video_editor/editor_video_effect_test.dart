@@ -2831,12 +2831,14 @@ void main() {
         EditorEffectType type, {
         Duration? end = const Duration(seconds: 4),
         bool onBeat = false,
+        int fadeInMs = 0,
         int fadeOutMs = 0,
       }) => CustomVideoEffect(
         id: type.customId!,
         params: {
           EditorVideoEffect.intensityParam: 0.7,
           if (onBeat) EditorVideoEffect.onBeatParam: true,
+          if (fadeInMs > 0) EditorVideoEffect.fadeInParam: fadeInMs * 1000,
           if (fadeOutMs > 0) EditorVideoEffect.fadeOutParam: fadeOutMs * 1000,
         },
         startTime: const Duration(seconds: 1),
@@ -2919,6 +2921,50 @@ void main() {
 
         expect(params?[EditorVideoEffect.durationParam], 3000000);
         expect(params?[EditorVideoEffect.fadeOutParam], 500000);
+      });
+
+      test('ends the window of one that fades where the export stops on a '
+          'map through all clips, so the preview moves and fades as the '
+          'export does', () {
+        final exported = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        for (final type in [
+          EditorEffectType.handheldSway,
+          EditorEffectType.speedLines,
+          EditorEffectType.hologram,
+          EditorEffectType.filmBurn,
+          EditorEffectType.firelight,
+          EditorEffectType.slowZoom,
+        ]) {
+          final effect = looping(
+            type,
+            end: null,
+            fadeInMs: 500,
+            fadeOutMs: 500,
+          );
+          final onExport = customVideoEffectRenderParams(
+            effect,
+            exported,
+            const [],
+          );
+
+          // From 1 s to where the export stops at 6.3 s.
+          expect(
+            onExport?[EditorVideoEffect.durationParam],
+            5300000,
+            reason: type.name,
+          );
+          expect(
+            customVideoEffectRenderParams(
+              effect,
+              exported.throughAllClips,
+              const [],
+            ),
+            onExport,
+            reason: type.name,
+          );
+        }
       });
 
       test('hands speed lines on the beat their beats instead', () {
