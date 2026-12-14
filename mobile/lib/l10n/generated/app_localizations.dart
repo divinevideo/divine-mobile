@@ -17295,7 +17295,7 @@ abstract class AppLocalizations {
   /// Name of a video effect: a few white folded paper planes glide across the picture on gently curving paths, tilting into their turns, each casting a soft shadow.
   ///
   /// In en, this message translates to:
-  /// **'Paper planes'**
+  /// **'Paper Planes'**
   String get videoEditorEffectPaperPlanes;
 
   /// Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look.

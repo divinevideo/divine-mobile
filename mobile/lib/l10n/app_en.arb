@@ -8144,7 +8144,7 @@
   "@videoEditorEffectShootingStars": {
     "description": "Name of a video effect: now and then a meteor streaks diagonally across the picture, a bright head trailing a fading tail, like a shooting star in the night sky."
   },
-  "videoEditorEffectPaperPlanes": "Paper planes",
+  "videoEditorEffectPaperPlanes": "Paper Planes",
   "@videoEditorEffectPaperPlanes": {
     "description": "Name of a video effect: a few white folded paper planes glide across the picture on gently curving paths, tilting into their turns, each casting a soft shadow."
   },
