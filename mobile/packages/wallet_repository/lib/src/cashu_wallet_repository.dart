@@ -143,6 +143,7 @@ class CashuWalletRepository implements WalletRepository {
   final bool _ownsLightningAddressClient;
   final DateTime Function() _clock;
   final bool Function()? _isSessionActive;
+  int? _lastNutzapRetractionAt;
   final bool Function()? _canSendZaps;
   final Future<Event?> Function(Event)? _signRetractionEvent;
   final bool Function(String senderPubkey)? _isSenderBlocked;
@@ -568,6 +569,7 @@ class CashuWalletRepository implements WalletRepository {
 
     final retractionAt = state.nutzapRetractionAt;
     final needsPublish =
+        read is CurrentVersionAbsent ||
         retractionAt != null ||
         local10019 == null ||
         existingInfo == null ||
@@ -578,9 +580,6 @@ class CashuWalletRepository implements WalletRepository {
         !existingInfo.relays.contains(_config.primaryRelayUrl);
 
     if (!needsPublish) {
-      if (read is CurrentVersionAbsent && winning10019 != null) {
-        await _publishWalletEvent(winning10019);
-      }
       return;
     }
 
@@ -592,15 +591,23 @@ class CashuWalletRepository implements WalletRepository {
     );
     final now = _clock().millisecondsSinceEpoch ~/ 1000;
     final lastEventAt = math.max(
-      retractionAt ?? 0,
+      math.max(retractionAt ?? 0, _lastNutzapRetractionAt ?? 0),
       winning10019?.createdAt ?? 0,
     );
+    // When relays affirmatively report absence even though a cached 10019
+    // exists (e.g. a retraction ran while local storage was unreadable, or
+    // another device retracted the coordinate), never replay the old event
+    // verbatim and bump past `now` as well so a same-second NIP-09 coordinate
+    // deletion cannot reject the fresh advertisement.
+    final createdAt = read is CurrentVersionAbsent && local10019 != null
+        ? math.max(now + 1, lastEventAt + 1)
+        : math.max(now, lastEventAt + 1);
     final unsigned = Event(
       _accountPubkey,
       WalletKind.nutzapInfo,
       tags,
       '',
-      createdAt: math.max(now, lastEventAt + 1),
+      createdAt: createdAt,
     );
     final signed = await _signWalletEvent(unsigned);
     if (signed == null) return;
@@ -613,8 +620,11 @@ class CashuWalletRepository implements WalletRepository {
       signed,
       targetRelays: retractionAt == null ? null : _nostrClient.writableRelays,
     );
-    if (retractionAt != null && outcome.acceptedByAll) {
-      await _saveState(updated.copyWith(clearNutzapRetraction: true));
+    if (outcome.acceptedByAll) {
+      _lastNutzapRetractionAt = null;
+      if (retractionAt != null) {
+        await _saveState(updated.copyWith(clearNutzapRetraction: true));
+      }
     }
   }
 
@@ -777,7 +787,8 @@ class CashuWalletRepository implements WalletRepository {
       // Collect incoming NIP-61 kind 9321 nutzaps only when enabled and not
       // in withdraw-only posture.
       if (_config.nutzapsEnabled && (_canSendZaps?.call() ?? true)) {
-        if (state.nutzapRetractionAt != null) {
+        if (state.nutzapRetractionAt != null ||
+            _lastNutzapRetractionAt != null) {
           await _ensureNutzapInfoSynced(state);
           state = await _loadState();
         }
@@ -2650,6 +2661,7 @@ class CashuWalletRepository implements WalletRepository {
             WalletKind.deletion,
             deleteTags,
             'retract nutzap receive info',
+            createdAt: _clock().millisecondsSinceEpoch ~/ 1000,
           ),
           sign: _signRetractionEvent,
         );
@@ -2657,6 +2669,10 @@ class CashuWalletRepository implements WalletRepository {
         // which can make a partial retraction appear complete.
         final targets = _nostrClient.writableRelays;
         if (signedDelete != null && targets.isNotEmpty) {
+          _lastNutzapRetractionAt = math.max(
+            _lastNutzapRetractionAt ?? 0,
+            signedDelete.createdAt,
+          );
           if (state != null &&
               (state.walletPrivkeyHex != null || localEvent != null)) {
             // A relay can apply the deletion even if its acknowledgement
