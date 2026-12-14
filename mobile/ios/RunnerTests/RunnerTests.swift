@@ -6021,9 +6021,9 @@ final class ShaderVideoEffectTests: XCTestCase {
   }
 
   /// What an intro or outro is at a moment: how far it covers the picture,
-  /// the structure of its look, how far a curtain's bottom trails behind, how
-  /// far through its window it is, the seconds since it started, and the shape
-  /// the circle opens and closes in.
+  /// the structure of its look, how far a curtain's or the blinds' bottom
+  /// trails behind, how far through its window it is, the seconds since it
+  /// started, and the shape the circle opens and closes in.
   private struct IntroOutroLook {
     let amount: Double
     let shape: Double
