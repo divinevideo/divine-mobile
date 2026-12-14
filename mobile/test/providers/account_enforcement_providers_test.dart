@@ -538,6 +538,56 @@ void main() {
   });
 
   group('lastConfirmedRestrictionProvider', () {
+    test('does not carry a restriction onto the next account', () async {
+      final authService = _MockAuthService();
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      final firstStatus = Completer<FunnelcakeAccountStatus>();
+      final nextStatus = Completer<FunnelcakeAccountStatus>();
+      final client = _ControlledStatusClient([firstStatus, nextStatus]);
+      final active = NotifierProvider<_ActivePubkey, String?>(
+        _ActivePubkey.new,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          currentAuthRpcCapabilityProvider.overrideWithValue(
+            AuthRpcCapability.rpcReady,
+          ),
+          authServiceProvider.overrideWithValue(authService),
+          accountEnforcementRepositoryProvider.overrideWithValue(
+            AccountEnforcementRepository(apiClient: client),
+          ),
+          activeEnforcementPubkeyProvider.overrideWith(
+            (ref) => ref.watch(active),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(
+        lastConfirmedRestrictionProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      firstStatus.complete(FunnelcakeAccountStatus.suspended);
+      await container.read(accountEnforcementStatusProvider.future);
+      expect(subscription.read()?.kind, AccountEnforcementKind.suspended);
+
+      container.read(active.notifier).switchTo(_pubkeyB);
+      final whileLoading = subscription.read();
+      final read = container.read(accountEnforcementStatusProvider.future);
+      final failure = expectLater(read, throwsA(_failedRead));
+      nextStatus.completeError(
+        const AccountStatusApiException(
+          AccountStatusApiFailureKind.unavailable,
+          'offline',
+        ),
+      );
+      await failure;
+
+      expect(whileLoading, isNull);
+      expect(subscription.read(), isNull);
+    });
+
     // The launch notice lets go of the status once it answers, so the next
     // reader starts a fresh read that may fail with nothing cached.
     test(
@@ -578,6 +628,53 @@ void main() {
           container.read(lastConfirmedRestrictionProvider)?.kind,
           AccountEnforcementKind.suspended,
         );
+      },
+    );
+  });
+
+  group('isAccountEnforcementClearedProvider', () {
+    test(
+      'requires a fresh unrestricted result after an account switch',
+      () async {
+        final authService = _MockAuthService();
+        when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+        final firstStatus = Completer<FunnelcakeAccountStatus>();
+        final nextStatus = Completer<FunnelcakeAccountStatus>();
+        final client = _ControlledStatusClient([firstStatus, nextStatus]);
+        final active = NotifierProvider<_ActivePubkey, String?>(
+          _ActivePubkey.new,
+        );
+        final container = ProviderContainer(
+          overrides: [
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            currentAuthRpcCapabilityProvider.overrideWithValue(
+              AuthRpcCapability.rpcReady,
+            ),
+            authServiceProvider.overrideWithValue(authService),
+            accountEnforcementRepositoryProvider.overrideWithValue(
+              AccountEnforcementRepository(apiClient: client),
+            ),
+            activeEnforcementPubkeyProvider.overrideWith(
+              (ref) => ref.watch(active),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final subscription = container.listen(
+          isAccountEnforcementClearedProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        expect(subscription.read(), isFalse);
+        firstStatus.complete(FunnelcakeAccountStatus.active);
+        await container.read(accountEnforcementStatusProvider.future);
+        expect(subscription.read(), isTrue);
+
+        container.read(active.notifier).switchTo(_pubkeyB);
+        expect(subscription.read(), isFalse);
+        nextStatus.complete(FunnelcakeAccountStatus.active);
+        await container.read(accountEnforcementStatusProvider.future);
+        expect(subscription.read(), isTrue);
       },
     );
   });

@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
-import 'package:openvine/models/account_enforcement_status.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -251,15 +250,6 @@ final _retractedReceiveSessionsProvider = Provider<Map<String, Object>>(
   (ref) => {},
 );
 
-/// Whether Funnelcake has confirmed `noRestrictionReported` for the active
-/// account and no restriction is held in memory (fail-closed on startup).
-final _accountEnforcementClearedProvider = Provider<bool>((ref) {
-  if (ref.watch(lastConfirmedRestrictionProvider) != null) return false;
-  final asyncStatus = ref.watch(accountEnforcementStatusProvider);
-  return asyncStatus.value?.kind ==
-      AccountEnforcementKind.noRestrictionReported;
-});
-
 /// Whether the current authenticated session must retract public receiving
 /// endpoints (Lightning address and NIP-61 kind `10019`).
 final _walletShouldRetractProvider = Provider<bool>((ref) {
@@ -270,7 +260,7 @@ final _walletShouldRetractProvider = Provider<bool>((ref) {
   final isNostrSessionReady =
       session.isReadyForActiveClient &&
       session.pubkey != null &&
-      session.client != null;
+      session.pubkey == ref.watch(activeEnforcementPubkeyProvider);
   return shouldRetractWalletReceiveEndpoints(
     isAuthenticated: isAuthenticated,
     isNostrSessionReady: isNostrSessionReady,
@@ -288,7 +278,9 @@ final walletAccessModeProvider = Provider<WalletAccessMode>((ref) {
   final pubkey = session.pubkey;
   final nostrClient = session.client;
   final isNostrSessionReady =
-      session.isReadyForActiveClient && pubkey != null && nostrClient != null;
+      session.isReadyForActiveClient &&
+      pubkey != null &&
+      pubkey == ref.watch(activeEnforcementPubkeyProvider);
 
   final isProtectedMinor = ref.watch(isProtectedMinorProvider);
   final isProtectedMinorCleared = ref.watch(protectedMinorClearanceProvider);
@@ -296,7 +288,7 @@ final walletAccessModeProvider = Provider<WalletAccessMode>((ref) {
       pubkey != null &&
       (ref.watch(walletHasLocalStateProvider(pubkey)).value ?? false);
   final isAccountEnforced = ref.watch(isAccountEnforcedProvider);
-  final isEnforcementCleared = ref.watch(_accountEnforcementClearedProvider);
+  final isEnforcementCleared = ref.watch(isAccountEnforcementClearedProvider);
   final shouldRetract = ref.watch(_walletShouldRetractProvider);
 
   final mode = resolveWalletAccessMode(

@@ -155,19 +155,29 @@ final Provider<bool> isAccountEnforcedProvider = Provider.autoDispose<bool>(
 /// The restriction this session last confirmed for the active account, or
 /// null when it knows of none.
 ///
-/// The status's own value while it holds one, through a reload or a failed
-/// read; otherwise the restriction memory, which outlives the status
-/// provider, as when the launch notice lets go of it before Account Status
-/// opens.
+/// Use the freshly resolved status, or fall back to memory for this pubkey
+/// during a reload or failed read. An async value can retain the previous
+/// account's result when the account changes.
 final Provider<AccountEnforcementStatus?> lastConfirmedRestrictionProvider =
     Provider.autoDispose<AccountEnforcementStatus?>((ref) {
       final pubkey = ref.watch(activeEnforcementPubkeyProvider);
       if (pubkey == null) return null;
-      final asyncStatus = ref.watch(accountEnforcementStatusProvider);
-      final current = asyncStatus.hasValue ? asyncStatus.value : null;
+      final current = ref
+          .watch(accountEnforcementStatusProvider)
+          .unwrapPrevious()
+          .value;
       if (current != null) return current.isEnforced ? current : null;
       return ref.read(accountRestrictionMemoryProvider).read(pubkey);
     });
+
+/// Whether the active account has a current unrestricted Funnelcake result.
+final isAccountEnforcementClearedProvider = Provider.autoDispose<bool>((ref) {
+  final status = ref
+      .watch(accountEnforcementStatusProvider)
+      .unwrapPrevious()
+      .value;
+  return status?.kind == AccountEnforcementKind.noRestrictionReported;
+});
 
 void refreshAccountEnforcementAfterRestriction(ProviderContainer container) {
   container.invalidate(accountEnforcementStatusProvider);
