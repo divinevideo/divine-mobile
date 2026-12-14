@@ -1,11 +1,12 @@
 // ABOUTME: Riverpod DI providers wiring the Cashu wallet and Zap feature.
-// ABOUTME: Enforces build gating, minor/enforcement withdraw-only mode, and deletion guards.
+// ABOUTME: Enforces build gating, withdraw-only mode, receive-endpoint policy, and deletion guards.
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
@@ -91,14 +92,213 @@ final FutureProviderFamily<bool, String> walletHasLocalStateProvider =
       return ref.watch(walletLocalStoreProvider).hasLocalWallet(pubkey);
     });
 
+/// Maps the inputs that decide wallet access to a [WalletAccessMode].
+///
+/// Pure, so the mapping is tested with the wallet compiled out, as CI runs.
+/// [hasLocalWallet] is null until the wallet file check answers.
+/// [enforcementCleared] is true only once the status read for this account
+/// reported no restriction: until then the wallet stays disabled, so it never
+/// sends or advertises an address before an enforcement is known.
+WalletAccessMode resolveWalletAccessMode({
+  required bool sessionReady,
+  required bool isProtectedMinor,
+  required bool? hasLocalWallet,
+  required bool clearedMinor,
+  required bool isEnforced,
+  required bool enforcementCleared,
+}) {
+  if (!sessionReady) return WalletAccessMode.disabled;
+  if (isProtectedMinor) {
+    return (hasLocalWallet ?? false)
+        ? WalletAccessMode.withdrawOnly
+        : WalletAccessMode.disabled;
+  }
+  if (!clearedMinor) return WalletAccessMode.disabled;
+  if (isEnforced) return WalletAccessMode.withdrawOnly;
+  if (!enforcementCleared) return WalletAccessMode.disabled;
+  return WalletAccessMode.full;
+}
+
+/// What the receive-endpoint policy does about the account's public receive
+/// endpoints: its Lightning address registration and its kind `10019`.
+enum WalletReceiveEndpointAction {
+  /// Leave them as they are.
+  none,
+
+  /// Withdraw them through the account's withdraw-only wallet.
+  retract,
+
+  /// Withdraw them for a marked minor with no wallet file on this device, as
+  /// after a reinstall or on a new phone, where an earlier registration can
+  /// still be live.
+  retractWithoutWallet,
+
+  /// Start the full wallet, which registers and publishes them again, after
+  /// this session withdrew them.
+  restore,
+}
+
+/// Decides [WalletReceiveEndpointAction] from the account's posture.
+///
+/// Pure, so the decision is tested with the wallet compiled out. Only a
+/// withdraw-only wallet or a marked minor ever has endpoints withdrawn; an
+/// unmarked account that is merely disabled is left alone.
+WalletReceiveEndpointAction resolveWalletReceiveEndpointAction({
+  required WalletAccessMode mode,
+  required bool sessionReady,
+  required bool isProtectedMinor,
+  required bool? hasLocalWallet,
+  required bool withdrawnThisSession,
+}) {
+  switch (mode) {
+    case WalletAccessMode.withdrawOnly:
+      return WalletReceiveEndpointAction.retract;
+    case WalletAccessMode.disabled:
+      if (sessionReady && isProtectedMinor && hasLocalWallet == false) {
+        return WalletReceiveEndpointAction.retractWithoutWallet;
+      }
+      return WalletReceiveEndpointAction.none;
+    case WalletAccessMode.full:
+      return withdrawnThisSession
+          ? WalletReceiveEndpointAction.restore
+          : WalletReceiveEndpointAction.none;
+  }
+}
+
+/// Withdraws [pubkey]'s receive endpoints without a local wallet.
+typedef WalletReceiveRetractor = Future<void> Function({
+  required String pubkey,
+  required NostrClient client,
+});
+
+/// Retracts receive endpoints for an account with no wallet file here.
+///
+/// The repository writes no wallet file when there is nothing cached to
+/// clear, so the account stays without a wallet on this device.
+final walletReceiveRetractorProvider = Provider<WalletReceiveRetractor>((ref) {
+  if (!kZapWalletCompiled) {
+    return ({required pubkey, required client}) async {};
+  }
+  return ({required pubkey, required client}) async {
+    final repository = CashuWalletRepository(
+      accountPubkey: pubkey,
+      signer: client.signer,
+      nostrClient: client,
+      localStore: ref.read(walletLocalStoreProvider),
+      config: _walletConfig(),
+    );
+    try {
+      await repository.retractReceiveEndpoints();
+    } finally {
+      await repository.dispose();
+    }
+  };
+});
+
+/// Keeps the account's public receive endpoints in line with its posture
+/// (divine-mobile#12091): an enforced account or a marked minor can't be
+/// paid, and an account whose enforcement lifts can be again.
+///
+/// Activated from the app root, so it runs without the person opening the
+/// wallet. With the wallet compiled out it does nothing.
+final walletReceiveEndpointPolicyProvider = Provider<void>((ref) {
+  if (!kZapWalletCompiled) return;
+  applyWalletReceiveEndpointPolicy(ref);
+});
+
+/// Accounts whose receive endpoints this process withdrew through a
+/// withdraw-only wallet, so the full wallet republishes them when the
+/// restriction lifts.
+final _receiveWithdrawnPubkeysProvider = Provider<Set<String>>(
+  (ref) => <String>{},
+);
+
+/// Wallets already asked to retract, so a rebuild for an unrelated change
+/// doesn't retract again.
+final Expando<bool> _retractedWallets = Expando<bool>('retracted wallet');
+
+/// Accounts retracted without a wallet, per client, so a rebuild doesn't
+/// repeat it while a new sign-in does.
+final Expando<Set<String>> _retractedWithoutWallet = Expando<Set<String>>(
+  'retracted without wallet',
+);
+
+/// Body of [walletReceiveEndpointPolicyProvider], callable with the wallet
+/// compiled out so tests can reach it.
+@visibleForTesting
+void applyWalletReceiveEndpointPolicy(Ref ref) {
+  final mode = ref.watch(walletAccessModeProvider);
+  final session = ref.watch(nostrSessionProvider);
+  final pubkey = session.pubkey;
+  final client = session.client;
+  if (pubkey == null) return;
+  final isProtectedMinor = ref.watch(isProtectedMinorProvider);
+  final withdrawn = ref.read(_receiveWithdrawnPubkeysProvider);
+  final action = resolveWalletReceiveEndpointAction(
+    mode: mode,
+    sessionReady: session.isReadyForActiveClient && client != null,
+    isProtectedMinor: isProtectedMinor,
+    // Read only for a marked minor, so no other account pays for the check.
+    hasLocalWallet: isProtectedMinor
+        ? ref.watch(walletHasLocalStateProvider(pubkey)).value
+        : null,
+    withdrawnThisSession: withdrawn.contains(pubkey),
+  );
+
+  switch (action) {
+    case WalletReceiveEndpointAction.none:
+      return;
+    case WalletReceiveEndpointAction.retract:
+      withdrawn.add(pubkey);
+      final repository = ref.watch(walletRepositoryProvider);
+      if (_retractedWallets[repository] ?? false) return;
+      _retractedWallets[repository] = true;
+      unawaited(
+        repository.retractReceiveEndpoints().catchError(_logRetractFailure),
+      );
+    case WalletReceiveEndpointAction.retractWithoutWallet:
+      final done = _retractedWithoutWallet[client!] ??= <String>{};
+      if (!done.add(pubkey)) return;
+      unawaited(
+        ref
+            .read(walletReceiveRetractorProvider)(
+              pubkey: pubkey,
+              client: client,
+            )
+            .catchError(_logRetractFailure),
+      );
+    case WalletReceiveEndpointAction.restore:
+      // Building the wallet in full mode registers the Lightning address and
+      // publishes the 10019 again.
+      ref.watch(walletRepositoryProvider);
+  }
+}
+
+void _logRetractFailure(Object error) {
+  Log.warning(
+    'Receive endpoint retraction failed (${error.runtimeType})',
+    name: 'WalletProviders',
+    category: LogCategory.system,
+  );
+}
+
+CashuWalletConfig _walletConfig() => CashuWalletConfig(
+  defaultMintUrl: configuredZapDefaultMintUrl(),
+  lightningAddressApiBaseUrl: configuredZapLightningAddressApiBaseUrl(),
+  nutzapsEnabled: configuredZapNutzapsEnabled(),
+);
+
 /// Effective wallet access mode for the current session.
 ///
 /// - [WalletAccessMode.disabled]: compiled out, signed out, unverified minor
-///   clearance (fail-closed), or confirmed minor with no existing local wallet.
+///   clearance (fail-closed), confirmed minor with no existing local wallet,
+///   or enforcement status not yet confirmed for this account (fail-closed:
+///   cold start, or the status read failed).
 /// - [WalletAccessMode.withdrawOnly]: enforced account (suspended/banned/
 ///   age-review-closed) or confirmed minor with existing local wallet state
 ///   (receive endpoints retracted, sending Zaps blocked, withdraw/export open).
-/// - [WalletAccessMode.full]: cleared adult account with no active enforcement.
+/// - [WalletAccessMode.full]: cleared adult account the status confirmed has
+///   no active enforcement.
 final walletAccessModeProvider = Provider<WalletAccessMode>((ref) {
   if (!kZapWalletCompiled) return WalletAccessMode.disabled;
   final authState = ref.watch(currentAuthStateProvider);
@@ -109,19 +309,17 @@ final walletAccessModeProvider = Provider<WalletAccessMode>((ref) {
     return WalletAccessMode.disabled;
   }
 
-  if (ref.watch(isProtectedMinorProvider)) {
-    final hasLocal =
-        ref.watch(walletHasLocalStateProvider(pubkey)).value ?? false;
-    return hasLocal ? WalletAccessMode.withdrawOnly : WalletAccessMode.disabled;
-  }
-
-  final clearedMinor = ref.watch(protectedMinorClearanceProvider);
-  if (!clearedMinor) return WalletAccessMode.disabled;
-
-  if (ref.watch(isAccountEnforcedProvider)) {
-    return WalletAccessMode.withdrawOnly;
-  }
-  return WalletAccessMode.full;
+  final isProtectedMinor = ref.watch(isProtectedMinorProvider);
+  return resolveWalletAccessMode(
+    sessionReady: true,
+    isProtectedMinor: isProtectedMinor,
+    hasLocalWallet: isProtectedMinor
+        ? ref.watch(walletHasLocalStateProvider(pubkey)).value
+        : null,
+    clearedMinor: ref.watch(protectedMinorClearanceProvider),
+    isEnforced: ref.watch(isAccountEnforcedProvider),
+    enforcementCleared: ref.watch(isAccountConfirmedUnrestrictedProvider),
+  );
 });
 
 /// Whether the Cashu wallet hub is accessible for the current session
@@ -244,11 +442,7 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
     isSenderBlocked: (senderPubkey) =>
         ref.mounted &&
         ref.read(contentBlocklistRepositoryProvider).isBlocked(senderPubkey),
-    config: CashuWalletConfig(
-      defaultMintUrl: configuredZapDefaultMintUrl(),
-      lightningAddressApiBaseUrl: configuredZapLightningAddressApiBaseUrl(),
-      nutzapsEnabled: configuredZapNutzapsEnabled(),
-    ),
+    config: _walletConfig(),
   );
   activeWallets[pubkey] = repository;
 
@@ -274,17 +468,12 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
           }),
     );
   } else {
-    // Withdraw-only mode: never create a new wallet. If the account was marked
-    // as a protected minor after setup, immediately retract receive endpoints
-    // (Lightning address + kind 10019) while keeping local proofs spendable.
-    final isProtectedMinor = ref.read(isProtectedMinorProvider);
+    // Withdraw-only mode: never create a new wallet, and keep local proofs
+    // spendable. walletReceiveEndpointPolicyProvider retracts the receive
+    // endpoints (Lightning address + kind 10019); refresh here neither
+    // collects payments nor registers the address in this mode.
     unawaited(
-      Future<void>(() async {
-        if (isProtectedMinor) {
-          await repository.retractReceiveEndpoints();
-        }
-        await repository.refresh();
-      }).catchError((Object error) {
+      repository.refresh().then<void>((_) {}).catchError((Object error) {
         Log.warning(
           'Withdraw-only wallet sync skipped (${error.runtimeType})',
           name: 'WalletProviders',

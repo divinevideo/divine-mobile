@@ -23,6 +23,7 @@ import 'package:openvine/providers/scheduled_posts_providers.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/router/providers/page_context_provider.dart';
 import 'package:openvine/router/providers/route_normalization_provider.dart';
 import 'package:openvine/router/providers/support_route_trail_provider.dart';
@@ -105,7 +106,11 @@ void main() {
     void Function()? onPushNotificationSyncBuilt,
     void Function()? onNotificationActivityBuilt,
     void Function(String?)? onDmVideoStoreBuilt,
+    void Function()? onWalletReceivePolicyBuilt,
   }) => [
+    walletReceiveEndpointPolicyProvider.overrideWith((ref) {
+      onWalletReceivePolicyBuilt?.call();
+    }),
     authServiceProvider.overrideWithValue(authService),
     analyticsIdentityCoordinatorProvider.overrideWithValue(
       AnalyticsIdentityCoordinator(
@@ -162,6 +167,26 @@ void main() {
   ];
 
   group(AppRootSideEffects, () {
+    testWidgets(
+      'activates the wallet receive-endpoint policy without the shell mounted',
+      (tester) async {
+        // An enforced account may never reach the shell, and its receive
+        // endpoints still have to come down.
+        var walletReceivePolicy = false;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: baseOverrides(
+              onWalletReceivePolicyBuilt: () => walletReceivePolicy = true,
+            ),
+            child: const AppRootSideEffects(child: SizedBox.shrink()),
+          ),
+        );
+        await tester.pump();
+
+        expect(walletReceivePolicy, isTrue);
+      },
+    );
+
     testWidgets('activates kept-video cleanup before any chat opens and on '
         'account changes', (tester) async {
       when(() => authService.authState).thenReturn(AuthState.authenticated);
@@ -453,6 +478,7 @@ void main() {
       'blocklistSyncBridgeProvider',
       'blockedFollowReconcilerProvider',
       'blockedCommenterReconcilerProvider',
+      'walletReceiveEndpointPolicyProvider',
     ];
 
     for (final path in const [

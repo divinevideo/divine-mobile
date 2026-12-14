@@ -18,6 +18,7 @@ import 'package:openvine/providers/scheduled_posts_providers.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/router/providers/route_normalization_provider.dart';
 import 'package:openvine/router/providers/support_route_trail_provider.dart';
 
@@ -117,6 +118,13 @@ class AppRootSideEffects extends ConsumerWidget {
     ref.watch(notificationPreferencesDirtySyncBridgeProvider);
     ref.watch(pushNotificationSyncProvider);
     ref.watch(notificationActivitySyncProvider);
+
+    // Takes down an enforced or marked-minor account's Lightning address and
+    // kind 10019, and republishes them when an enforcement lifts. It must run
+    // whether or not the person reaches the shell or opens the wallet. With
+    // the wallet compiled out (every App Store and Play build) it returns
+    // before reading anything.
+    ref.watch(walletReceiveEndpointPolicyProvider);
 
     return child;
   }
