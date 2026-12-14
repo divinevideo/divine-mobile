@@ -26,6 +26,10 @@ abstract final class EffectSettingKeys {
   /// frame its streaks cover, as a share of the frame along them.
   static const reach = 'reach';
 
+  /// How strongly and how far the black light's glow spreads around what
+  /// fluoresces, as a share of the default: 0 leaves no glow.
+  static const glow = 'glow';
+
   /// How hard a hit rattles the picture, how far it punches in and how far
   /// the shockwave splits the colours: 1 is the effect's own, 0 leaves it
   /// out and 2 doubles it.
@@ -213,6 +217,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       policeLightsVideoEffectId => _policeLightsSettings,
       auroraVideoEffectId => _auroraSettings,
       firelightVideoEffectId => _firelightSettings,
+      blackLightVideoEffectId => _blackLightSettings,
       snowVideoEffectId ||
       confettiVideoEffectId ||
       heartsVideoEffectId ||
@@ -1145,6 +1150,18 @@ const _firelightSettings = <EffectSetting>[
     max: 2,
   ),
   _lightSpeed,
+];
+
+/// How strongly and how far the glow around what fluoresces spreads, from
+/// none to twice the default; see the native `BlackLightVideoEffect`.
+const _blackLightSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.glow,
+    label: EffectSettingLabel.glow,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
 ];
 
 /// Every kind of particle: how large, how fast they fall or rise, and how

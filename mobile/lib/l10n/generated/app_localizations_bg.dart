@@ -10341,6 +10341,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectFirelight => 'Светлина от огън';
 
   @override
+  String get videoEditorEffectBlackLight => 'Черна светлина';
+
+  @override
   String get videoEditorEffectSnow => 'Сняг';
 
   @override
@@ -11054,6 +11057,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'Трептене';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'Сияние';
 
   @override
   String get videoEditorEffectSettingVignette => 'Винетка';

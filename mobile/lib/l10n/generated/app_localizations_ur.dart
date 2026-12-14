@@ -10252,6 +10252,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectFirelight => 'آگ کی روشنی';
 
   @override
+  String get videoEditorEffectBlackLight => 'بلیک لائٹ';
+
+  @override
   String get videoEditorEffectSnow => 'برف';
 
   @override
@@ -10965,6 +10968,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'جھلملاہٹ';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'دمک';
 
   @override
   String get videoEditorEffectSettingVignette => 'وگنیٹ';

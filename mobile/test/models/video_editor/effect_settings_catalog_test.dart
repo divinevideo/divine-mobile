@@ -29,6 +29,19 @@ void main() {
       }
     });
 
+    test('gives the black light one glow slider, from none to twice the '
+        'default, stored under the key the native renderers read', () {
+      final settings = effectSettingsOf(EditorEffectType.blackLight);
+      expect(settings, hasLength(1));
+      final glow = settings.single as EffectSliderSetting;
+      expect(glow.key, 'glow');
+      expect(glow.label, EffectSettingLabel.glow);
+      expect(glow.defaultValue, 1);
+      expect(glow.min, 0);
+      expect(glow.max, 2);
+      expect(glow.read(3), 2);
+    });
+
     test('starts the effects that hit at their own timing, within the '
         'range the hits are planned with', () {
       for (final type in EditorEffectType.values) {

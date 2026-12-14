@@ -3028,6 +3028,43 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testBlackLightDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, glow: Double)] = [
+      (1.0, 1), (0.45, 1), (0.8, 2), (1.0, 0),
+    ]
+    for (intensity, glow) in cases {
+      let effect = BlackLightVideoEffect(params: ["intensity": intensity, "glow": glow])
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.blackLight(px, py, intensity: intensity, glow: glow)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // Half-float textures round to about 0.0005; a change to the grade, the
+      // colours or the glow moves far more.
+      XCTAssertLessThan(difference.worst, 0.004, "intensity \(intensity), glow \(glow)")
+    }
+  }
+
+  func testBlackLightKeepsTheDarkVioletAndMakesTheBlueSquaresGlow() {
+    // At the bottom left the frame is near black, apart from the
+    // checkerboard's blue squares, which are bright and vivid.
+    let plain = drawn(BlackLightVideoEffect(params: ["intensity": 1.0, "glow": 0]))
+    func at(_ x: Int, _ y: Int) -> [Double] {
+      let i: Int = (y * width + x) * 3
+      return Array(plain[i..<(i + 3)])
+    }
+    let dark: [Double] = at(6, 6)
+    XCTAssertGreaterThan(dark[2], 0.1, "dark parts stay visible")
+    XCTAssertGreaterThan(dark[2], dark[0], "dark parts turn violet")
+    XCTAssertGreaterThan(dark[0], dark[1], "dark parts turn violet")
+    let blue: [Double] = at(18, 6)
+    XCTAssertGreaterThan(blue[2], 0.9, "a vivid blue fluoresces")
+    XCTAssertGreaterThan(blue[2], dark[2] + 0.5, "a vivid blue fluoresces")
+    // The glow spills from the blue square onto the dark one beside it.
+    let glowing = drawn(BlackLightVideoEffect(params: ["intensity": 1.0, "glow": 2]))
+    let i: Int = (6 * width + 10) * 3
+    XCTAssertGreaterThan(glowing[i + 2], plain[i + 2] + 0.05)
+  }
+
   func testIntroOutroDrawsWhatTheAndroidShaderDraws() {
     let cases: [(Bool, Double, Double)] = [
       (false, 0.0, 0.3), (true, 0.45, 0.6), (true, 1.0, 1.15), (false, 0.8, 0.05),
@@ -4643,6 +4680,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       LaserVideoEffect(params: ["intensity": 0]),
       AuroraVideoEffect(params: ["intensity": 0]),
       FirelightVideoEffect(params: ["intensity": 0]),
+      BlackLightVideoEffect(params: ["intensity": 0]),
       LightningVideoEffect(params: [
         "intensity": 0, "strikesUs": [0],
         "bolts": [Double](repeating: 0.5, count: LightningStrikes.boltValues),
@@ -6092,6 +6130,72 @@ final class ShaderVideoEffectTests: XCTestCase {
     let qy: Double = (py - fy) / (ry * reachNow)
     let flickering: [Double] = firelit(base, ambient, qx, qy, lick: lick, color: color)
     return limitFireFlicker(mix(base, steady, intensity), mix(base, flickering, intensity))
+  }
+
+  /// How the black light makes `c` fluoresce: the colour it glows in, and
+  /// how strongly, 0 to 1.
+  private func fluoresce(_ c: [Double]) -> (neon: [Double], amount: Double) {
+    let hi: Double = max(max(c[0], c[1]), c[2])
+    let lo: Double = min(min(c[0], c[1]), c[2])
+    let chroma: Double = hi - lo
+    let level: Double = c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114
+    let white: Double = smoothstep(0.55, 0.95, level)
+    let vivid: Double = smoothstep(0.4, 0.9, hi) * smoothstep(0.25, 0.65, chroma)
+    let hue: [Double] = c.map { (channel: Double) -> Double in
+      (channel - lo) / max(chroma, 0.001)
+    }
+    let lean: Double = smoothstep(0.1, 0.4, chroma)
+    let pink: Double = hue[0] * (1 - hue[1])
+    let green: Double = hue[1] * hue[1] * (1 - hue[2])
+    let blue: Double = hue[2] * (1 - hue[0])
+    let violet: [Double] = [0.55, 0.3, 1.0]
+    let pinkColor: [Double] = [1.0, 0.2, 0.7]
+    let greenColor: [Double] = [0.3, 1.0, 0.25]
+    let blueColor: [Double] = [0.25, 0.45, 1.0]
+    let weight: Double = 0.15 + pink + green + blue
+    var neon = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let sum: Double =
+        0.15 * violet[k] + pink * pinkColor[k] + green * greenColor[k] + blue * blueColor[k]
+      neon[k] = sum / weight
+    }
+    neon = mix(violet, neon, lean)
+    neon = mix(neon, [0.75, 0.75, 1.0], 0.5 * white * (1 - lean))
+    return (neon, max(white, vivid))
+  }
+
+  /// The black light's shader.
+  private func blackLight(_ px: Double, _ py: Double, intensity: Double, glow: Double)
+    -> [Double]
+  {
+    let s = Double(min(width, height))
+    let color: [Double] = tap(px, py)
+    let level: Double = color[0] * 0.299 + color[1] * 0.587 + color[2] * 0.114
+    let own = fluoresce(color)
+    let shadow: [Double] = [0.06, 0.02, 0.13]
+    let tone: [Double] = [0.22, 0.08, 0.4]
+    let reach: Double = s * (0.035 + 0.025 * glow)
+    let spin: Double = 6.2832 * noise(px, py)
+    var halo = [Double](repeating: 0, count: 3)
+    for k in 0..<3 { halo[k] = own.amount * own.amount * own.neon[k] }
+    var total: Double = 1
+    for i in 0..<32 {
+      let n = Double(i)
+      let r: Double = ((n + 0.5) / 32).squareRoot()
+      let angle: Double = n * 2.399963 + spin
+      let g = fluoresce(tap(px + reach * r * cos(angle), py + reach * r * sin(angle)))
+      let w: Double = exp(-3 * r * r)
+      for k in 0..<3 { halo[k] += w * g.amount * g.amount * g.neon[k] }
+      total += w
+    }
+    var black = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let dark: Double = shadow[k] + level * (0.3 + 0.7 * level) * tone[k]
+      let lit: Double = 1 - (1 - dark) * (1 - own.amount * own.neon[k])
+      let bloom: Double = clamp(0.7 * glow * halo[k] / total)
+      black[k] = 1 - (1 - lit) * (1 - bloom)
+    }
+    return mix(color, black, intensity)
   }
 
   private func hash3(_ px: Double, _ py: Double) -> [Double] {

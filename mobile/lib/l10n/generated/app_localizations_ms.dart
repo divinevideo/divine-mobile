@@ -10256,6 +10256,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectFirelight => 'Cahaya api';
 
   @override
+  String get videoEditorEffectBlackLight => 'Lampu UV';
+
+  @override
   String get videoEditorEffectSnow => 'Salji';
 
   @override
@@ -10968,6 +10971,9 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'Kerlipan';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'Sinaran';
 
   @override
   String get videoEditorEffectSettingVignette => 'Vignet';

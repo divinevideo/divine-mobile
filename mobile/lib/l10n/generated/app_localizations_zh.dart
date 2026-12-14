@@ -9669,6 +9669,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectFirelight => '火光';
 
   @override
+  String get videoEditorEffectBlackLight => '黑光';
+
+  @override
   String get videoEditorEffectSnow => '雪花';
 
   @override
@@ -10373,6 +10376,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => '闪烁';
+
+  @override
+  String get videoEditorEffectSettingGlow => '辉光';
 
   @override
   String get videoEditorEffectSettingVignette => '暗角';

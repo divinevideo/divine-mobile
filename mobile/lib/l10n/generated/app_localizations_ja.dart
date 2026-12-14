@@ -9768,6 +9768,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectFirelight => '焚き火の明かり';
 
   @override
+  String get videoEditorEffectBlackLight => 'ブラックライト';
+
+  @override
   String get videoEditorEffectSnow => '雪';
 
   @override
@@ -10473,6 +10476,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'ちらつき';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'グロー';
 
   @override
   String get videoEditorEffectSettingVignette => '周辺減光';

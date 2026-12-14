@@ -10343,6 +10343,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectFirelight => 'Firelight';
 
   @override
+  String get videoEditorEffectBlackLight => 'Black Light';
+
+  @override
   String get videoEditorEffectSnow => 'Snow';
 
   @override
@@ -11055,6 +11058,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'Flicker';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'Glow';
 
   @override
   String get videoEditorEffectSettingVignette => 'Vignette';
