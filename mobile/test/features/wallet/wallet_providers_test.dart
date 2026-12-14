@@ -221,70 +221,121 @@ void main() {
       },
     );
 
-    testWidgets(
-      'retries retraction on a restricted session without a wallet consumer',
-      (tester) async {
-        final signer = LocalNostrSigner(
-          '1111111111111111111111111111111111111111111111111111111111111111',
-        );
-        final account = (await signer.getPublicKey())!;
-        final client = MockNostrClient();
-        final walletStore = _MockWalletStore();
-        final auth = _MockWalletAuthService();
-        final amber = _MockAndroidSigner();
-        registerFallbackValue(Event(account, WalletKind.deletion, [], ''));
-        when(() => auth.currentPublicKeyHex).thenReturn(account);
-        when(() => auth.currentIdentity).thenReturn(
-          AmberNostrIdentity(pubkey: account, amberSigner: amber),
-        );
-        when(() => amber.signEventWithoutUserInteraction(any())).thenAnswer(
-          (call) => signer.signEvent(call.positionalArguments.single as Event),
-        );
-        when(() => walletStore.read(account)).thenAnswer((_) async => null);
-        when(() => client.signer).thenReturn(signer);
-        when(() => client.writableRelays).thenReturn(
-          const ['wss://relay.example.com'],
-        );
-        when(() => client.hasKeys).thenReturn(true);
-        when(() => client.publicKey).thenReturn(account);
-        when(
-          () => client.readCurrentVersion(
-            kind: WalletKind.nutzapInfo,
-            pubkey: account,
-          ),
-        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
-        var attempts = 0;
-        when(
-          () => client.publishEventAwaitOk(
-            any(),
-            targetRelays: any(named: 'targetRelays'),
-            canPublish: any(named: 'canPublish'),
-          ),
-        ).thenAnswer((invocation) async {
-          attempts++;
-          final event = invocation.positionalArguments.first as Event;
-          return PublishOutcome(
-            eventId: event.id,
-            acceptedBy: attempts > 1 ? const ['wss://relay.example.com'] : [],
-            rejectedBy: const {},
-            noResponseFrom: attempts == 1
-                ? const ['wss://relay.example.com']
-                : [],
+    // Enforced accounts and marked minors both stop receiving, whether or not
+    // a wallet screen is open.
+    for (final (label, isMinor, isEnforced) in [
+      ('a protected minor', true, false),
+      ('an enforced account', false, true),
+    ]) {
+      testWidgets(
+        'retries retraction for $label without a wallet consumer',
+        (tester) async {
+          final signer = LocalNostrSigner(
+            '1111111111111111111111111111111111111111111111111111111111111111',
           );
-        });
+          final account = (await signer.getPublicKey())!;
+          final client = MockNostrClient();
+          final walletStore = _MockWalletStore();
+          final auth = _MockWalletAuthService();
+          final amber = _MockAndroidSigner();
+          registerFallbackValue(Event(account, WalletKind.deletion, [], ''));
+          when(() => auth.currentPublicKeyHex).thenReturn(account);
+          when(() => auth.currentIdentity).thenReturn(
+            AmberNostrIdentity(pubkey: account, amberSigner: amber),
+          );
+          when(() => amber.signEventWithoutUserInteraction(any())).thenAnswer(
+            (call) =>
+                signer.signEvent(call.positionalArguments.single as Event),
+          );
+          when(() => walletStore.read(account)).thenAnswer((_) async => null);
+          when(() => client.signer).thenReturn(signer);
+          when(() => client.writableRelays).thenReturn(
+            const ['wss://relay.example.com'],
+          );
+          when(() => client.hasKeys).thenReturn(true);
+          when(() => client.publicKey).thenReturn(account);
+          when(
+            () => client.readCurrentVersion(
+              kind: WalletKind.nutzapInfo,
+              pubkey: account,
+            ),
+          ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+          var attempts = 0;
+          when(
+            () => client.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).thenAnswer((invocation) async {
+            attempts++;
+            final event = invocation.positionalArguments.first as Event;
+            return PublishOutcome(
+              eventId: event.id,
+              acceptedBy: attempts > 1 ? const ['wss://relay.example.com'] : [],
+              rejectedBy: const {},
+              noResponseFrom: attempts == 1
+                  ? const ['wss://relay.example.com']
+                  : [],
+            );
+          });
+          final container = ProviderContainer(
+            overrides: [
+              currentAuthStateProvider.overrideWithValue(
+                AuthState.authenticated,
+              ),
+              authServiceProvider.overrideWithValue(auth),
+              activeEnforcementPubkeyProvider.overrideWithValue(account),
+              isProtectedMinorProvider.overrideWithValue(isMinor),
+              isAccountEnforcedProvider.overrideWithValue(isEnforced),
+              isAppInForegroundProvider.overrideWithValue(true),
+              walletLocalStoreProvider.overrideWithValue(walletStore),
+              nostrSessionProvider.overrideWith(
+                () => FixedNostrSession(
+                  NostrSessionReadiness.nostrReady(
+                    pubkey: account,
+                    client: client,
+                  ),
+                ),
+              ),
+            ],
+          );
+          addTearDown(container.dispose);
+          container.listen(walletReceiveEndpointRetractionProvider, (_, _) {});
+          await tester.pump();
+          expect(attempts, 1);
+
+          await tester.pump(const Duration(minutes: 2));
+          expect(attempts, 2);
+
+          await tester.pump(const Duration(minutes: 2));
+          expect(attempts, 2);
+          verifyNever(() => amber.signEvent(any()));
+        },
+      );
+    }
+
+    test(
+      'stays disabled while the session and the enforcement status belong to '
+      'different accounts',
+      () {
+        final client = MockNostrClient();
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.publicKey).thenReturn(pubkey);
+        // During an account switch the Nostr session can already be the new
+        // account while the cleared status still describes the old one.
         final container = ProviderContainer(
           overrides: [
             currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
-            authServiceProvider.overrideWithValue(auth),
-            activeEnforcementPubkeyProvider.overrideWithValue(account),
-            isProtectedMinorProvider.overrideWithValue(true),
+            activeEnforcementPubkeyProvider.overrideWithValue(otherPubkey),
+            isProtectedMinorProvider.overrideWithValue(false),
+            protectedMinorClearanceProvider.overrideWithValue(true),
             isAccountEnforcedProvider.overrideWithValue(false),
-            isAppInForegroundProvider.overrideWithValue(true),
-            walletLocalStoreProvider.overrideWithValue(walletStore),
+            isAccountEnforcementClearedProvider.overrideWithValue(true),
             nostrSessionProvider.overrideWith(
               () => FixedNostrSession(
                 NostrSessionReadiness.nostrReady(
-                  pubkey: account,
+                  pubkey: pubkey,
                   client: client,
                 ),
               ),
@@ -292,16 +343,11 @@ void main() {
           ],
         );
         addTearDown(container.dispose);
-        container.listen(walletReceiveEndpointRetractionProvider, (_, _) {});
-        await tester.pump();
-        expect(attempts, 1);
 
-        await tester.pump(const Duration(minutes: 2));
-        expect(attempts, 2);
-
-        await tester.pump(const Duration(minutes: 2));
-        expect(attempts, 2);
-        verifyNever(() => amber.signEvent(any()));
+        expect(
+          container.read(walletAccessModeProvider),
+          WalletAccessMode.disabled,
+        );
       },
     );
   });

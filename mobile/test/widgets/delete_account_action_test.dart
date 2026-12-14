@@ -1172,5 +1172,117 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'after a forfeit, a balance that arrives before confirmation still '
+      'aborts deletion',
+      (tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final sharedPreferences = await SharedPreferences.getInstance();
+        // The person accepts losing a pending export, then a deposit lands
+        // while they type DELETE. The primary reason does not change, so only
+        // a comparison of the whole block can catch the new balance.
+        var currentBlock = const WalletAccountDeletionBlock(
+          reason: WalletAccountDeletionBlockReason.hasPendingExport,
+          hasPendingExport: true,
+        );
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+            authServiceProvider.overrideWithValue(authService),
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            currentAuthRpcCapabilityProvider.overrideWithValue(
+              AuthRpcCapability.rpcReady,
+            ),
+            accountDeletionServiceProvider.overrideWithValue(deletionService),
+            accountDeletionRecoveryRepositoryProvider.overrideWithValue(
+              repository,
+            ),
+            ownedDivineUsernameProvider.overrideWith(
+              (ref) async => const DivineUsernameNotFound(),
+            ),
+            fetchUserProfileProvider(
+              _pubkeyHex,
+            ).overrideWith((ref) async => null),
+            walletAccountDeletionGuardProvider.overrideWithValue(
+              (_) async => currentBlock,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => ElevatedButton(
+                    key: const Key('delete'),
+                    onPressed: () => startAccountDeletionFlow(
+                      context: context,
+                      ref: ref,
+                      screenName: 'Test',
+                    ),
+                    child: const Text('Delete'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: router,
+            ),
+          ),
+        );
+
+        await tester.tap(find.byKey(const Key('delete')));
+        await tester.pumpAndSettle();
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(find.text(l10n.walletDeleteAccountAnywayAction));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text(l10n.walletDeleteAccountConfirmForfeitAction),
+        );
+        await tester.pumpAndSettle();
+
+        currentBlock = const WalletAccountDeletionBlock(
+          reason: WalletAccountDeletionBlockReason.hasPendingExport,
+          hasPendingExport: true,
+          balanceSats: 21,
+        );
+
+        await tester.enterText(find.byType(TextField), 'DELETE');
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(
+            DivineButton,
+            l10n.deleteAccountDeleteAllContentButton,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        verifyNever(
+          () => deletionService.deleteAccount(
+            onProgress: any(named: 'onProgress'),
+            expectedPubkey: any(named: 'expectedPubkey'),
+          ),
+        );
+        expect(
+          find.text(l10n.walletDeleteAccountBlockedExport),
+          findsOneWidget,
+        );
+        // The second warning offers no forfeit; the person starts over.
+        expect(find.text(l10n.walletDeleteAccountAnywayAction), findsNothing);
+      },
+    );
   });
 }
