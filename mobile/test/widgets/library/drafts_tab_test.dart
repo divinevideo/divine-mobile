@@ -295,12 +295,13 @@ void main() {
             ),
             GoRoute(
               path: VideoEditorScreen.draftPathWithId,
-              builder: (context, state) => Scaffold(
-                body: Text(
-                  'Editor ${state.pathParameters['draftId']} '
-                  '${state.uri.queryParameters['from']}',
-                ),
-              ),
+              builder: (context, state) {
+                final draftId = state.pathParameters['draftId'];
+                final origin = state
+                    .uri
+                    .queryParameters[VideoEditorScreen.originQueryParameter];
+                return Scaffold(body: Text('Editor $draftId $origin'));
+              },
             ),
           ],
         );
@@ -318,7 +319,10 @@ void main() {
         );
         await tester.tap(find.byType(DraftListTile));
         await tester.pumpAndSettle();
-        expect(find.text('Editor draft1 library'), findsOneWidget);
+        expect(
+          find.text('Editor draft1 ${VideoEditorScreen.libraryOrigin}'),
+          findsOneWidget,
+        );
         expect(publisher.clearRequests, [true]);
         return router;
       }
@@ -336,7 +340,10 @@ void main() {
           showLibrary.value = false;
           await tester.pumpAndSettle();
           expect(find.byType(DraftsTab, skipOffstage: false), findsNothing);
-          expect(find.text('Editor draft1 library'), findsOneWidget);
+          expect(
+            find.text('Editor draft1 ${VideoEditorScreen.libraryOrigin}'),
+            findsOneWidget,
+          );
           router.pop();
           await tester.pumpAndSettle();
 
