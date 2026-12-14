@@ -33,6 +33,12 @@ When labelling, judge the moment the detector flags, not a thumbnail of the
 video: a fast stage strobe is easy to miss in small frames. A per-frame
 luminance trace of the busiest part of the picture settles doubtful cases.
 
+Two differences between training and the app are known. Training windows
+are cut from frames resampled by ffmpeg, the app squeezes its own 128-wide
+frames; they agree on 228 of 235 labelled videos. And a window that starts
+before the first frame wraps to the end of the video in training, while the
+app, which does not know the end yet, repeats the first frame.
+
 ## Steps
 
 ```bash
@@ -60,14 +66,25 @@ Variant `a` lets synthetic cuts return to an earlier picture and adds no frame
 inserts; variant `b` keeps every synthetic cut new, inserts white, black and
 negative frames, and adds pictures swapped back and forth as flashes.
 
+## When the detector asks
+
+`FlashDetector` asks the classifier about the first two frames of each run of
+frames above a threshold, again every 1.5 s while a run lasts, and at once
+for a run that starts after half a second below the thresholds, at most 12
+times a video. Out of fold this kept as many flashing videos as asking about
+the first eight frames only, flagged one changing picture fewer, needed half
+as many calls, and still judges a strobe that follows a dismissed run.
+
 ## Results of the shipped networks
 
 Out of fold, on videos the detector flags without a classifier (95 that flash
-light, 140 that do not):
+light, 140 that do not, of which 111 cross a threshold with motion
+compensation):
 
 | | flashing light flagged | changing pictures flagged |
 |---|---|---|
 | WCAG thresholds alone | 95 | 139 |
-| with the classifier | 83 | 19 |
+| with the classifier | 85 | 12 |
 
-On 587 stop-motion posts, 8 are still flagged; on 310 random posts, 1.
+On 587 stop-motion posts, 8 are still flagged; on 310 random posts, 1
+(measured with the first eight frames asked).

@@ -46,7 +46,12 @@ import 'package:flash_detector/src/flash_thresholds.dart';
 /// looks at the second that ends at that frame and must judge it flashing
 /// light above [minFlashScore]. A second it judges a changing picture, such
 /// as stop-motion or a camera swinging past a window, is passed over and the
-/// check goes on, up to [maxClassifications] times.
+/// check goes on. It judges the first two frames of each run of frames
+/// above a threshold, a run starting after half a second below them, and
+/// again every second and a half while a run lasts, up to
+/// [maxClassifications] times a video. Flashing faster than the
+/// classifier's [FlashClassifier.framesPerSecond] can show is flagged
+/// without it.
 ///
 /// ```dart
 /// final detector = FlashDetector();
@@ -68,7 +73,7 @@ class FlashDetector {
     this.thresholds = const FlashThresholds(),
     this.classifier,
     this.minFlashScore = 0.5,
-    this.maxClassifications = 8,
+    this.maxClassifications = 12,
   });
 
   /// The limits the frames are held to.
@@ -89,6 +94,11 @@ class FlashDetector {
   final _recent = <({int micros, Uint8List frame})>[];
   var _classifications = 0;
   var _dismissed = 0;
+  // The last frame above a threshold and the last one judged, and how many
+  // of the current run were judged since the last pause.
+  int? _lastCrossing;
+  late int _lastJudged;
+  var _judgedInRun = 0;
 
   final _times = <int>[];
 
@@ -110,6 +120,7 @@ class FlashDetector {
   late final _SpotChanges _redSpots;
   late final _FieldChanges _generalFields;
   late final _FieldChanges _redFields;
+  late final int _fastSpan = _fastSpanOf(thresholds.hazardousChangeCount);
   FlashKind? _kind;
   Duration? _flaggedAt;
 
@@ -247,6 +258,7 @@ class FlashDetector {
       times: _times,
       since: since,
       together: together,
+      fastSpan: _fastSpan,
     );
     final redFlash = _redFields.update(
       _redSpots,
@@ -254,9 +266,11 @@ class FlashDetector {
       times: _times,
       since: since,
       together: together,
+      fastSpan: _fastSpan,
     );
     if (!generalFlash && !redFlash) return;
-    if (!_confirmed(micros)) return;
+    final tooFast = _generalFields.fast || _redFields.fast;
+    if (!tooFast && !_confirmed(micros)) return;
     _kind = generalFlash ? FlashKind.general : FlashKind.red;
     _flaggedAt = Duration(microseconds: micros);
   }
@@ -271,12 +285,24 @@ class FlashDetector {
   }
 
   /// Whether the [classifier], if any, judges the second that ends at
-  /// [micros] flashing.
+  /// [micros] flashing, at a frame above a threshold. A frame it does not
+  /// judge, as described on [FlashDetector], does not flash.
   bool _confirmed(int micros) {
     final classifier = this.classifier;
     if (classifier == null) return true;
+    final lastCrossing = _lastCrossing;
+    _lastCrossing = micros;
+    if (lastCrossing == null || micros - lastCrossing > _runPause) {
+      _judgedInRun = 0;
+    }
+    if (_judgedInRun >= _judgedPerRun) {
+      if (micros - _lastJudged < _judgeAgainAfter) return false;
+      _judgedInRun = 0;
+    }
     if (_classifications >= maxClassifications) return false;
     _classifications++;
+    _judgedInRun++;
+    _lastJudged = micros;
     if (classifier.score(_secondEnding(micros)) > minFlashScore) return true;
     _dismissed++;
     return false;
@@ -755,10 +781,15 @@ class _FieldChanges {
   late final Uint8List _next;
   late final Uint8List _filled;
 
+  /// Whether a field that flashes hazardously at the last [update] made its
+  /// last [changeCount] changes within its `fastSpan`.
+  bool fast = false;
+
   /// Moves every field on to frame [frame] from the changes of [spots], at
   /// [times] of the frames, and returns whether a field flashes
   /// hazardously now: its last [changeCount] changes all happened at frame
-  /// times after [since].
+  /// times after [since]. Sets [fast] when such a field made them within
+  /// [fastSpan].
   ///
   /// A spot's change takes part in a field change while it happened at
   /// [together] or later and after the field's previous change.
@@ -768,9 +799,11 @@ class _FieldChanges {
     required List<int> times,
     required int since,
     required int together,
+    required int fastSpan,
   }) {
     final columns = _frames.columns;
     var any = false;
+    fast = false;
     for (var top = 0; top < _down; top++) {
       for (var left = 0; left < _across; left++) {
         final field = top * _across + left;
@@ -808,9 +841,12 @@ class _FieldChanges {
 
         // Once the ring is full, the slot written next holds the oldest of
         // the last changeCount changes.
-        if (_filled[field] == changeCount &&
-            times[_changes[field * changeCount + _next[field]]] > since) {
-          any = true;
+        if (_filled[field] == changeCount) {
+          final oldest = times[_changes[field * changeCount + _next[field]]];
+          if (oldest > since) {
+            any = true;
+            if (times[_changedAt[field]] - oldest < fastSpan) fast = true;
+          }
         }
       }
     }
@@ -819,6 +855,20 @@ class _FieldChanges {
 }
 
 const int _second = Duration.microsecondsPerSecond;
+
+// How the classifier is asked: the first frames of a run above a threshold,
+// a run starting after a pause, and again while it lasts.
+const int _judgedPerRun = 2;
+const int _runPause = _second ~/ 2;
+const int _judgeAgainAfter = _second * 3 ~/ 2;
+
+/// A field's last changes span less than this when they come faster, on
+/// average, than 0.8 of the classifier's frame spacing: resampled for the
+/// classifier, such flashing falls between its frames, so the classifier
+/// cannot judge it.
+int _fastSpanOf(int changeCount) =>
+    ((changeCount - 1) * _second * 0.8 / FlashClassifier.framesPerSecond)
+        .round();
 
 /// sRGB-encoded byte to linear light, 0 to 1.
 final Float32List _linear = Float32List.fromList([
