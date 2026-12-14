@@ -1,5 +1,5 @@
 // ABOUTME: Riverpod infrastructure exposing Funnelcake enforcement status for the active account.
-// ABOUTME: Retains only confirmed restrictions so unavailable refreshes cannot erase warnings.
+// ABOUTME: Retains confirmed restrictions and clearances, so a failed refresh changes neither.
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,14 +38,23 @@ final accountRestrictionMemoryProvider = Provider<AccountRestrictionMemory>(
 
 class AccountRestrictionMemory {
   final Map<String, AccountEnforcementStatus> _byPubkey = {};
+  final Set<String> _unrestricted = {};
 
   AccountEnforcementStatus? read(String pubkey) => _byPubkey[pubkey];
+
+  /// Whether Funnelcake reported [pubkey] active in this session, with no
+  /// restriction confirmed since.
+  bool isConfirmedUnrestricted(String pubkey) => _unrestricted.contains(pubkey);
 
   void record(String pubkey, AccountEnforcementStatus status) {
     if (status.isEnforced) {
       _byPubkey[pubkey] = status;
+      _unrestricted.remove(pubkey);
     } else {
       _byPubkey.remove(pubkey);
+      if (status.kind == AccountEnforcementKind.noRestrictionReported) {
+        _unrestricted.add(pubkey);
+      }
     }
   }
 }
@@ -167,6 +176,26 @@ final Provider<AccountEnforcementStatus?> lastConfirmedRestrictionProvider =
       final current = asyncStatus.hasValue ? asyncStatus.value : null;
       if (current != null) return current.isEnforced ? current : null;
       return ref.read(accountRestrictionMemoryProvider).read(pubkey);
+    });
+
+/// Whether Funnelcake has confirmed, this session, that the active account has
+/// no restriction.
+///
+/// For gates that must stay closed until the status arrives, such as wallet
+/// receiving (divine-mobile#12091): false at cold start, while the status
+/// loads and when the read fails. Read from the memory rather than the status
+/// value, because the status provider keeps the previous account's value (or
+/// the signed-out placeholder) while the next account's status loads.
+final Provider<bool> isAccountConfirmedUnrestrictedProvider =
+    Provider.autoDispose<bool>((ref) {
+      final pubkey = ref.watch(activeEnforcementPubkeyProvider);
+      if (pubkey == null) return false;
+      // Watched so this recomputes when a read settles; the answer itself
+      // comes from the memory, keyed by the account it was read for.
+      ref.watch(accountEnforcementStatusProvider);
+      return ref
+          .read(accountRestrictionMemoryProvider)
+          .isConfirmedUnrestricted(pubkey);
     });
 
 void refreshAccountEnforcementAfterRestriction(ProviderContainer container) {

@@ -1,5 +1,5 @@
 // ABOUTME: Tests all-account Funnelcake enforcement provider behavior.
-// ABOUTME: Covers signer gating, account isolation, and retained restrictions.
+// ABOUTME: Covers signer gating, account isolation, retained restrictions, and clearance.
 
 import 'dart:async';
 
@@ -584,6 +584,178 @@ void main() {
 
   // Settings and the profile header read this flag while Account Status reads
   // the restriction itself, so the two must agree.
+  group('isAccountConfirmedUnrestrictedProvider', () {
+    test('is false until Funnelcake reports the account active', () async {
+      final authService = _MockAuthService();
+      when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      final client = _QueueStatusClient([FunnelcakeAccountStatus.active]);
+      final container = _container(authService: authService, client: client);
+      addTearDown(container.dispose);
+
+      final wallet = container.listen(
+        isAccountConfirmedUnrestrictedProvider,
+        (_, _) {},
+      );
+      addTearDown(wallet.close);
+      final whileLoading = container.read(
+        isAccountConfirmedUnrestrictedProvider,
+      );
+      await container.read(accountEnforcementStatusProvider.future);
+
+      expect(whileLoading, isFalse);
+      expect(container.read(isAccountConfirmedUnrestrictedProvider), isTrue);
+    });
+
+    test('stays false when the status read fails', () async {
+      final authService = _MockAuthService();
+      when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      final client = _QueueStatusClient([
+        const AccountStatusApiException(
+          AccountStatusApiFailureKind.unavailable,
+          'offline',
+        ),
+      ]);
+      final container = _container(authService: authService, client: client);
+      addTearDown(container.dispose);
+
+      final wallet = container.listen(
+        isAccountConfirmedUnrestrictedProvider,
+        (_, _) {},
+      );
+      addTearDown(wallet.close);
+      await expectLater(
+        container.read(accountEnforcementStatusProvider.future),
+        throwsA(_failedRead),
+      );
+
+      expect(container.read(isAccountConfirmedUnrestrictedProvider), isFalse);
+    });
+
+    test('is false for a restricted account', () async {
+      final authService = _MockAuthService();
+      when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      final client = _QueueStatusClient([FunnelcakeAccountStatus.suspended]);
+      final container = _container(authService: authService, client: client);
+      addTearDown(container.dispose);
+
+      final wallet = container.listen(
+        isAccountConfirmedUnrestrictedProvider,
+        (_, _) {},
+      );
+      addTearDown(wallet.close);
+      await container.read(accountEnforcementStatusProvider.future);
+
+      expect(container.read(isAccountConfirmedUnrestrictedProvider), isFalse);
+    });
+
+    test('stays true when a later refresh fails', () async {
+      final authService = _MockAuthService();
+      when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      final client = _QueueStatusClient([
+        FunnelcakeAccountStatus.active,
+        const AccountStatusApiException(
+          AccountStatusApiFailureKind.unavailable,
+          'offline',
+        ),
+      ]);
+      final container = _container(authService: authService, client: client);
+      addTearDown(container.dispose);
+      final wallet = container.listen(
+        isAccountConfirmedUnrestrictedProvider,
+        (_, _) {},
+      );
+      addTearDown(wallet.close);
+      await container.read(accountEnforcementStatusProvider.future);
+
+      container.invalidate(accountEnforcementStatusProvider);
+      await expectLater(
+        container.read(accountEnforcementStatusProvider.future),
+        throwsA(_failedRead),
+      );
+
+      expect(container.read(isAccountConfirmedUnrestrictedProvider), isTrue);
+    });
+
+    test("does not carry one account's answer to the next", () async {
+      final authService = _MockAuthService();
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      final pendingB = Completer<FunnelcakeAccountStatus>();
+      final client = _ControlledStatusClient([
+        Completer<FunnelcakeAccountStatus>()
+          ..complete(FunnelcakeAccountStatus.active),
+        pendingB,
+      ]);
+      final active = NotifierProvider<_ActivePubkey, String?>(
+        _ActivePubkey.new,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          currentAuthRpcCapabilityProvider.overrideWithValue(
+            AuthRpcCapability.rpcReady,
+          ),
+          authServiceProvider.overrideWithValue(authService),
+          accountEnforcementRepositoryProvider.overrideWithValue(
+            AccountEnforcementRepository(apiClient: client),
+          ),
+          activeEnforcementPubkeyProvider.overrideWith(
+            (ref) => ref.watch(active),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final wallet = container.listen(
+        isAccountConfirmedUnrestrictedProvider,
+        (_, _) {},
+      );
+      addTearDown(wallet.close);
+      await container.read(accountEnforcementStatusProvider.future);
+      expect(container.read(isAccountConfirmedUnrestrictedProvider), isTrue);
+
+      // The status provider keeps account A's answer while B's loads.
+      container.read(active.notifier).switchTo(_pubkeyB);
+      await container.pump();
+
+      expect(container.read(isAccountConfirmedUnrestrictedProvider), isFalse);
+      pendingB.complete(FunnelcakeAccountStatus.active);
+      await container.read(accountEnforcementStatusProvider.future);
+      expect(container.read(isAccountConfirmedUnrestrictedProvider), isTrue);
+    });
+
+    test('only an active report confirms an account', () {
+      final memory = AccountRestrictionMemory()
+        ..record(
+          _pubkeyA,
+          const AccountEnforcementStatus(
+            kind: AccountEnforcementKind.signedOut,
+          ),
+        );
+      expect(memory.isConfirmedUnrestricted(_pubkeyA), isFalse);
+    });
+
+    test('a restriction withdraws an earlier confirmation', () {
+      final memory = AccountRestrictionMemory()
+        ..record(
+          _pubkeyA,
+          const AccountEnforcementStatus(
+            kind: AccountEnforcementKind.noRestrictionReported,
+          ),
+        );
+      expect(memory.isConfirmedUnrestricted(_pubkeyA), isTrue);
+      expect(memory.isConfirmedUnrestricted(_pubkeyB), isFalse);
+
+      memory.record(
+        _pubkeyA,
+        const AccountEnforcementStatus(kind: AccountEnforcementKind.banned),
+      );
+      expect(memory.isConfirmedUnrestricted(_pubkeyA), isFalse);
+    });
+  });
+
   group('isAccountEnforcedProvider', () {
     test('stays set when the read after a release fails', () async {
       final authService = _MockAuthService();
