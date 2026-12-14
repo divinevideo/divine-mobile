@@ -2599,8 +2599,8 @@ class CashuWalletRepository implements WalletRepository {
     // Retract any published NIP-61 kind 10019 receive info via NIP-09 deletion.
     // Include the current and cached event IDs (`e`) and the replaceable
     // coordinate (`a`: `10019:<pubkey>:`) so relays that support coordinate
-    // deletion can also drop copies missed by our read. Publish unless relays affirmatively confirmed absence
-    // and the readable local wallet has no cached event ID.
+    // deletion can also drop copies missed by our read. Publish unless relays
+    // confirmed absence and the readable local wallet has no cached event ID.
     final existingIds = <String>{};
     var confirmedAbsent = false;
     try {
@@ -2637,8 +2637,14 @@ class CashuWalletRepository implements WalletRepository {
             'retract nutzap receive info',
           ),
         );
-        if (signedDelete != null) {
-          final outcome = await _publishWalletEvent(signedDelete);
+        // Implicit publishing omits relays that were already disconnected,
+        // which can make a partial retraction appear complete.
+        final targets = _nostrClient.writableRelays;
+        if (signedDelete != null && targets.isNotEmpty) {
+          final outcome = await _publishWalletEvent(
+            signedDelete,
+            targetRelays: targets,
+          );
           nutzapRetracted = outcome.acceptedByAll;
         }
       } on Object {

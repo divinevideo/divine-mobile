@@ -1994,6 +1994,9 @@ void main() {
 
     setUp(() async {
       nostr = _MockNostrClient();
+      when(() => nostr.writableRelays).thenReturn(
+        const ['wss://relay.divine.video'],
+      );
       store = InMemoryWalletLocalStore();
       mint = _SyntheticMint();
       now = DateTime.utc(2027);
@@ -2656,6 +2659,11 @@ void main() {
           return http.Response('not found', 404);
         }),
       );
+      const connectedRelay = 'wss://relay.divine.video';
+      const offlineRelay = 'wss://relay.example.com';
+      when(() => nostr.writableRelays).thenReturn(
+        const [connectedRelay, offlineRelay],
+      );
       final published = <Event>[];
       when(
         () => nostr.readCurrentVersion(
@@ -2673,14 +2681,17 @@ void main() {
       ).thenAnswer((call) async {
         final ev = call.positionalArguments.first as Event;
         published.add(ev);
-        return servicesReady
-            ? okPublish(ev)
-            : PublishOutcome(
-                eventId: ev.id,
-                acceptedBy: const [],
-                rejectedBy: const {},
-                noResponseFrom: const ['wss://relay.divine.video'],
-              );
+        final targets = call.namedArguments[#targetRelays] as List<String>?;
+        final offlineTargeted = targets?.contains(offlineRelay) ?? false;
+        return PublishOutcome(
+          eventId: ev.id,
+          acceptedBy: [connectedRelay, if (servicesReady) offlineRelay],
+          rejectedBy: const {},
+          noResponseFrom: const [],
+          unreachableTargets: [
+            if (offlineTargeted && !servicesReady) offlineRelay,
+          ],
+        );
       });
 
       final retractingRepo = CashuWalletRepository(

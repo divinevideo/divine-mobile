@@ -230,6 +230,9 @@ void main() {
         when(() => auth.currentPublicKeyHex).thenReturn(account);
         when(() => walletStore.read(account)).thenAnswer((_) async => null);
         when(() => client.signer).thenReturn(signer);
+        when(() => client.writableRelays).thenReturn(
+          const ['wss://relay.example.com'],
+        );
         when(() => client.hasKeys).thenReturn(true);
         when(() => client.publicKey).thenReturn(account);
         when(
