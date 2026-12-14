@@ -15,11 +15,13 @@ import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/settings_account/settings_account_cubit.dart';
+import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/wallet/widgets/wallet_settings_tile.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
@@ -545,6 +547,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     semanticIdentifier: SemanticIds.settingsAccountRow,
                     onTap: () => context.push(RoutePaths.settingsAccount),
                   ),
+                  if (kZapWalletCompiled) const WalletSettingsTile(),
                   DivineListTile(
                     icon: DivineIconName.play,
                     title: SettingsSearchItem.settingsWhatYouSeeTitle.title(

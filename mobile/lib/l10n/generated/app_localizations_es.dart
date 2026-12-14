@@ -19253,4 +19253,358 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'Tocá y mantené donde sea para filmar';
+
+  @override
+  String get walletTitle => 'Billetera';
+
+  @override
+  String get walletSettingsSubtitle => 'Ecash Cashu y Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      many: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'La billetera no está disponible para esta cuenta.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Aprobar configuración de billetera';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Tu firmante necesita permiso para configurar tu billetera Cashu.';
+
+  @override
+  String get walletApprovalNeededAction => 'Intentar de nuevo';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Comprobando un pago anterior en segundo plano. Actualiza si tu saldo parece incompleto.';
+
+  @override
+  String get walletRefreshTooltip => 'Actualizar billetera';
+
+  @override
+  String get walletDepositAction => 'Depositar';
+
+  @override
+  String get walletWithdrawAction => 'Retirar';
+
+  @override
+  String get walletReceiveTokenAction => 'Recibir token';
+
+  @override
+  String get walletSendTokenAction => 'Enviar token';
+
+  @override
+  String get walletDepositTitle => 'Depositar vía Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Cantidad (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Crear factura';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Factura Lightning';
+
+  @override
+  String get walletCopyInvoiceAction => 'Copiar factura';
+
+  @override
+  String get walletInvoiceCopied => 'Factura copiada al portapapeles';
+
+  @override
+  String get walletCheckPaymentAction => 'Comprobar pago';
+
+  @override
+  String get walletDismissAction => 'Cerrar';
+
+  @override
+  String get walletWithdrawTitle => 'Pagar factura Lightning';
+
+  @override
+  String get walletInvoiceInputLabel => 'Factura BOLT11';
+
+  @override
+  String get walletPayInvoiceAction => 'Pagar factura';
+
+  @override
+  String get walletReceiveTokenTitle => 'Canjear token Cashu';
+
+  @override
+  String get walletTokenInputLabel => 'Token Cashu (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Canjear';
+
+  @override
+  String get walletSendTokenTitle => 'Crear token Cashu';
+
+  @override
+  String get walletExportTokenAction => 'Crear token';
+
+  @override
+  String get walletExportedTokenTitle => 'Token Cashu listo';
+
+  @override
+  String get walletCopyTokenAction => 'Copiar token';
+
+  @override
+  String get walletTokenCopied => 'Token copiado al portapapeles';
+
+  @override
+  String get walletLightningAddressCopied => 'Dirección Lightning copiada';
+
+  @override
+  String get walletMintsSectionTitle => 'Mints';
+
+  @override
+  String get walletNoMintsConfigured => 'Aún no hay mints configurados.';
+
+  @override
+  String get walletAddMintAction => 'Añadir mint';
+
+  @override
+  String get walletAddMintTitle => 'Añadir mint Cashu';
+
+  @override
+  String get walletMintUrlLabel => 'URL del mint';
+
+  @override
+  String get walletHistorySectionTitle => 'Actividad reciente';
+
+  @override
+  String get walletHistoryEmpty => 'Aún no hay actividad en la billetera.';
+
+  @override
+  String get walletHistoryReceived => 'Recibido';
+
+  @override
+  String get walletHistorySent => 'Enviado';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Se añadieron $count sats a tu billetera',
+      many: 'Se añadieron $count sats a tu billetera',
+      one: 'Se añadió $count sat a tu billetera',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Factura aún no pagada. Paga la factura y vuelve a comprobar.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Se canjearon $count sats',
+      many: 'Se canjearon $count sats',
+      one: 'Se canjeó $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Se creó un token de $count sats',
+      many: 'Se creó un token de $count sats',
+      one: 'Se creó un token de $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Se pagaron $count sats',
+      many: 'Se pagaron $count sats',
+      one: 'Se pagó $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending =>
+      'El pago está pendiente de confirmación.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'El estado del pago es incierto: los fondos podrían seguir en tránsito. Actualiza tu billetera antes de reintentar.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint añadido';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'No tienes suficientes sats para cubrir el importe y las comisiones.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Esta persona no puede recibir Zaps.';
+
+  @override
+  String get walletGenericError => 'La operación de la billetera falló';
+
+  @override
+  String get walletNotReadyError =>
+      'La billetera aún no está lista. Abre Billetera en Ajustes para terminar la configuración.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Enviar Zap a $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Enviar un Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Cantidad personalizada (sats)';
+
+  @override
+  String get zapCommentLabel => 'Nota (puede ser pública)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Enviar $count sats',
+      many: 'Enviar $count sats',
+      one: 'Enviar $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Saldo insuficiente. Deposita sats vía Lightning para continuar.';
+
+  @override
+  String get zapAddSatsAction => 'Añadir sats vía Lightning';
+
+  @override
+  String get zapSendingLabel => 'Enviando Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Enviaste $count sats',
+      many: 'Enviaste $count sats',
+      one: 'Enviaste $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap pendiente de confirmación';
+
+  @override
+  String get zapUncertainTitle => 'Estado del Zap incierto';
+
+  @override
+  String get zapUncertainBody =>
+      'Este pago puede seguir en tránsito. No reintentes a ciegas: actualiza tu billetera para verificar antes de enviar de nuevo.';
+
+  @override
+  String get zapFailedTitle => 'Error al enviar Zap';
+
+  @override
+  String get zapDoneAction => 'Listo';
+
+  @override
+  String get zapRetryAction => 'Intentar de nuevo';
+
+  @override
+  String get zapCancelAction => 'Cancelar';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'El envío de Zaps está desactivado para esta cuenta.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Comprueba la factura o el token e inténtalo de nuevo.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Mueve primero los fondos de tu billetera';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Tu billetera todavía tiene sats en ecash. Retira o exporta tu saldo antes de eliminar esta cuenta — las claves de firma eliminadas no se pueden recuperar.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Un pago de la billetera aún se está completando en segundo plano. Abre tu billetera y actualiza hasta que termine antes de eliminar esta cuenta.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Tienes un token de Cashu exportado que aún no se ha cobrado. Comprueba su estado o recupéralo antes de eliminar esta cuenta.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Existe un archivo local de billetera en este dispositivo, pero no se pudo leer su clave de cifrado. Revisa tu billetera antes de eliminar esta cuenta.';
+
+  @override
+  String get walletOpenWalletAction => 'Abrir billetera';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Los saldos de ecash los custodia tu mint de Cashu, no Divine. Divine no puede recuperar fondos si un mint cierra o deja de aceptar tokens.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'El envío de Zaps y los nuevos depósitos están desactivados para esta cuenta. Aún puedes retirar o exportar tu saldo restante.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Recuperar';
+
+  @override
+  String get walletReviewPaymentAction => 'Revisar pago';
+
+  @override
+  String get walletReviewTokenAction => 'Revisar token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Importe';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Reserva máxima de comisión';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Editar';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Este token proviene de un mint desconocido ($mintHost). Canjea tokens solo de mints en los que confíes.';
+  }
 }

@@ -19131,4 +19131,350 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'Tik & houd overal vast om te filmen';
+
+  @override
+  String get walletTitle => 'Portemonnee';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu-ecash en Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'Portemonnee is niet beschikbaar voor dit account.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Portemonnee-instelling goedkeuren';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Je signer heeft toestemming nodig om je Cashu-portemonnee in te stellen.';
+
+  @override
+  String get walletApprovalNeededAction => 'Opnieuw proberen';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Eerdere betaling wordt op de achtergrond gecontroleerd. Vernieuw als je saldo onvolledig lijkt.';
+
+  @override
+  String get walletRefreshTooltip => 'Portemonnee vernieuwen';
+
+  @override
+  String get walletDepositAction => 'Storten';
+
+  @override
+  String get walletWithdrawAction => 'Opnemen';
+
+  @override
+  String get walletReceiveTokenAction => 'Token ontvangen';
+
+  @override
+  String get walletSendTokenAction => 'Token versturen';
+
+  @override
+  String get walletDepositTitle => 'Storten via Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Bedrag (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Factuur maken';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning-factuur';
+
+  @override
+  String get walletCopyInvoiceAction => 'Factuur kopiëren';
+
+  @override
+  String get walletInvoiceCopied => 'Factuur gekopieerd naar klembord';
+
+  @override
+  String get walletCheckPaymentAction => 'Betaling controleren';
+
+  @override
+  String get walletDismissAction => 'Sluiten';
+
+  @override
+  String get walletWithdrawTitle => 'Lightning-factuur betalen';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11-factuur';
+
+  @override
+  String get walletPayInvoiceAction => 'Factuur betalen';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashu-token verzilveren';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu-token (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Verzilveren';
+
+  @override
+  String get walletSendTokenTitle => 'Cashu-token maken';
+
+  @override
+  String get walletExportTokenAction => 'Token maken';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu-token gereed';
+
+  @override
+  String get walletCopyTokenAction => 'Token kopiëren';
+
+  @override
+  String get walletTokenCopied => 'Token gekopieerd naar klembord';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning-adres gekopieerd';
+
+  @override
+  String get walletMintsSectionTitle => 'Mints';
+
+  @override
+  String get walletNoMintsConfigured => 'Nog geen mints ingesteld.';
+
+  @override
+  String get walletAddMintAction => 'Mint toevoegen';
+
+  @override
+  String get walletAddMintTitle => 'Cashu-mint toevoegen';
+
+  @override
+  String get walletMintUrlLabel => 'Mint-URL';
+
+  @override
+  String get walletHistorySectionTitle => 'Recente activiteit';
+
+  @override
+  String get walletHistoryEmpty => 'Nog geen portemonnee-activiteit.';
+
+  @override
+  String get walletHistoryReceived => 'Ontvangen';
+
+  @override
+  String get walletHistorySent => 'Verzonden';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats toegevoegd aan je portemonnee',
+      one: '$count sat toegevoegd aan je portemonnee',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Factuur is nog niet betaald. Betaal de factuur en controleer opnieuw.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats verzilverd',
+      one: '$count sat verzilverd',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Token van $count sats gemaakt',
+      one: 'Token van $count sat gemaakt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats betaald',
+      one: '$count sat betaald',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'Betaling wacht op bevestiging.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Betalingsstatus is onzeker — het bedrag kan nog onderweg zijn. Vernieuw je portemonnee voordat je het opnieuw probeert.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint toegevoegd';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Je hebt te weinig sats voor het bedrag en de kosten.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Deze persoon kan geen Zaps ontvangen.';
+
+  @override
+  String get walletGenericError => 'Portemonnee-bewerking mislukt';
+
+  @override
+  String get walletNotReadyError =>
+      'Portemonnee is nog niet klaar. Open Portemonnee in Instellingen om de installatie af te ronden.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Zap $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Stuur een Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Aangepast bedrag (sats)';
+
+  @override
+  String get zapCommentLabel => 'Bericht (kan openbaar zijn)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zap $count sats',
+      one: 'Zap $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Onvoldoende saldo. Stort sats via Lightning om door te gaan.';
+
+  @override
+  String get zapAddSatsAction => 'Sats toevoegen via Lightning';
+
+  @override
+  String get zapSendingLabel => 'Zap versturen...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats gezapt',
+      one: '$count sat gezapt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap wacht op bevestiging';
+
+  @override
+  String get zapUncertainTitle => 'Zap-status onzeker';
+
+  @override
+  String get zapUncertainBody =>
+      'Deze betaling kan nog onderweg zijn. Probeer niet blind opnieuw — vernieuw eerst je portemonnee.';
+
+  @override
+  String get zapFailedTitle => 'Zap mislukt';
+
+  @override
+  String get zapDoneAction => 'Klaar';
+
+  @override
+  String get zapRetryAction => 'Opnieuw proberen';
+
+  @override
+  String get zapCancelAction => 'Annuleren';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Zaps verzenden is uitgeschakeld voor dit account.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Controleer de factuur of token en probeer het opnieuw.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Verplaats eerst je wallet-saldo';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Je wallet bevat nog ecash-sats. Neem je saldo op of exporteer het voordat je dit account verwijdert — verwijderde ondertekeningssleutels kunnen niet worden hersteld.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Een wallet-betaling wordt nog op de achtergrond afgerond. Open je wallet en vernieuw tot deze klaar is voordat je dit account verwijdert.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Je hebt een geëxporteerde Cashu-token die nog niet is opgeëist. Controleer de status of neem hem terug voordat je dit account verwijdert.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Er staat een lokaal wallet-bestand op dit apparaat, maar de versleutelingssleutel kon niet worden gelezen. Controleer je wallet voordat je dit account verwijdert.';
+
+  @override
+  String get walletOpenWalletAction => 'Wallet openen';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ecash-saldi worden bewaard door je Cashu-mint, niet door Divine. Divine kan geen tegoeden herstellen als een mint sluit of stopt met het inwisselen van tokens.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Zaps verzenden en nieuwe stortingen zijn uitgeschakeld voor dit account. Je kunt je resterende saldo nog steeds opnemen of exporteren.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Terugnemen';
+
+  @override
+  String get walletReviewPaymentAction => 'Betaling controleren';
+
+  @override
+  String get walletReviewTokenAction => 'Token controleren';
+
+  @override
+  String get walletPreviewAmountLabel => 'Bedrag';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Max. kostenreserve';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Bewerken';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Deze token komt van een onbekende mint ($mintHost). Wissel alleen tokens in van mints die je vertrouwt.';
+  }
 }

@@ -18162,4 +18162,336 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderShutterHintClassic => '画面のどこでも長押しして撮影';
+
+  @override
+  String get walletTitle => 'ウォレット';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash と Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'このアカウントではウォレットを利用できません。';
+
+  @override
+  String get walletApprovalNeededTitle => 'ウォレット設定を承認';
+
+  @override
+  String get walletApprovalNeededBody => 'Cashuウォレットを設定するには署名アプリの許可が必要です。';
+
+  @override
+  String get walletApprovalNeededAction => '再試行';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      '以前の支払いをバックグラウンドで確認しています。残高が不足している場合は更新してください。';
+
+  @override
+  String get walletRefreshTooltip => 'ウォレットを更新';
+
+  @override
+  String get walletDepositAction => '入金';
+
+  @override
+  String get walletWithdrawAction => '出金';
+
+  @override
+  String get walletReceiveTokenAction => 'トークン受取';
+
+  @override
+  String get walletSendTokenAction => 'トークン送信';
+
+  @override
+  String get walletDepositTitle => 'Lightningで入金';
+
+  @override
+  String get walletAmountSatsLabel => '金額 (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'インボイス作成';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightningインボイス';
+
+  @override
+  String get walletCopyInvoiceAction => 'インボイスをコピー';
+
+  @override
+  String get walletInvoiceCopied => 'インボイスをコピーしました';
+
+  @override
+  String get walletCheckPaymentAction => '支払いを確認';
+
+  @override
+  String get walletDismissAction => '閉じる';
+
+  @override
+  String get walletWithdrawTitle => 'Lightningインボイスを支払う';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11インボイス';
+
+  @override
+  String get walletPayInvoiceAction => '支払う';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashuトークンを受け取る';
+
+  @override
+  String get walletTokenInputLabel => 'Cashuトークン (cashuB...)';
+
+  @override
+  String get walletRedeemAction => '受け取る';
+
+  @override
+  String get walletSendTokenTitle => 'Cashuトークンを作成';
+
+  @override
+  String get walletExportTokenAction => 'トークン作成';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashuトークンの準備完了';
+
+  @override
+  String get walletCopyTokenAction => 'トークンをコピー';
+
+  @override
+  String get walletTokenCopied => 'トークンをコピーしました';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightningアドレスをコピーしました';
+
+  @override
+  String get walletMintsSectionTitle => 'ミント';
+
+  @override
+  String get walletNoMintsConfigured => 'ミントがまだ設定されていません。';
+
+  @override
+  String get walletAddMintAction => 'ミントを追加';
+
+  @override
+  String get walletAddMintTitle => 'Cashuミントを追加';
+
+  @override
+  String get walletMintUrlLabel => 'ミントURL';
+
+  @override
+  String get walletHistorySectionTitle => '最近の履歴';
+
+  @override
+  String get walletHistoryEmpty => 'ウォレットの履歴はまだありません。';
+
+  @override
+  String get walletHistoryReceived => '受取';
+
+  @override
+  String get walletHistorySent => '送金';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ウォレットに $count sats を追加しました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'インボイスはまだ支払われていません。支払い後に再確認してください。';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats を受け取りました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats のトークンを作成しました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats を支払いました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => '支払いの確認待ちです。';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      '支払い状況が不明です。処理中の可能性があるため、再試行する前にウォレットを更新してください。';
+
+  @override
+  String get walletFeedbackMintAdded => 'ミントを追加しました';
+
+  @override
+  String get walletPaymentInsufficientBalance => '金額と手数料を支払うための sats が足りません。';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'この相手は Zap を受け取れません。';
+
+  @override
+  String get walletGenericError => 'ウォレット操作に失敗しました';
+
+  @override
+  String get walletNotReadyError =>
+      'ウォレットの準備が完了していません。設定からウォレットを開いてセットアップを完了してください。';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '$recipient にZap';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zapを送る';
+
+  @override
+  String get zapCustomAmountLabel => 'カスタム金額 (sats)';
+
+  @override
+  String get zapCommentLabel => 'メモ（公開される場合があります）';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats をZap',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      '残高が不足しています。続けるにはLightningでsatsを入金してください。';
+
+  @override
+  String get zapAddSatsAction => 'Lightningでsatsを追加';
+
+  @override
+  String get zapSendingLabel => 'Zapを送信中...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats をZapしました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap確認待ち';
+
+  @override
+  String get zapUncertainTitle => 'Zapの状況が不明です';
+
+  @override
+  String get zapUncertainBody =>
+      'この支払いはまだ処理中の可能性があります。すぐに再送せず、ウォレットを更新して確認してください。';
+
+  @override
+  String get zapFailedTitle => 'Zapに失敗しました';
+
+  @override
+  String get zapDoneAction => '完了';
+
+  @override
+  String get zapRetryAction => '再試行';
+
+  @override
+  String get zapCancelAction => 'キャンセル';
+
+  @override
+  String get walletPaymentSendingDisabled => 'このアカウントではZapの送信が無効になっています。';
+
+  @override
+  String get walletPaymentInvalidInput => 'インボイスまたはトークンを確認して、もう一度お試しください。';
+
+  @override
+  String get walletDeleteAccountBlockedTitle => '先にウォレットの残高を移動してください';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'ウォレットにecashのsatが残っています。アカウントを削除する前に残高を出金またはエクスポートしてください — 削除した署名鍵は復元できません。';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'ウォレットの支払いがバックグラウンドで処理中です。アカウントを削除する前に、ウォレットを開いて完了するまで更新してください。';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'まだ受け取られていないエクスポート済みのCashuトークンがあります。アカウントを削除する前に状態を確認するか取り戻してください。';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'この端末にローカルウォレットファイルが存在しますが、暗号化キーを読み取れませんでした。アカウントを削除する前にウォレットを確認してください。';
+
+  @override
+  String get walletOpenWalletAction => 'ウォレットを開く';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'ecash残高はDivineではなくお使いのCashuミントによって保管されます。ミントが停止したりトークンの換金を中止した場合、Divineは資金を復旧できません。';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'このアカウントではZapの送信と新規入金が無効です。残っている残高の出金とエクスポートは引き続き行えます。';
+
+  @override
+  String get walletTakeBackTokenAction => '取り戻す';
+
+  @override
+  String get walletReviewPaymentAction => '支払いを確認';
+
+  @override
+  String get walletReviewTokenAction => 'トークンを確認';
+
+  @override
+  String get walletPreviewAmountLabel => '金額';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => '最大手数料リザーブ';
+
+  @override
+  String get walletPreviewMintLabel => 'ミント';
+
+  @override
+  String get walletEditInputAction => '編集';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'このトークンは未登録のミント（$mintHost）から発行されています。信頼できるミントのトークンのみ受け取ってください。';
+  }
 }

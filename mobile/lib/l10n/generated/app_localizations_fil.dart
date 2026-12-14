@@ -19187,4 +19187,351 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'I-tap at hawakan kahit saan para mag-film';
+
+  @override
+  String get walletTitle => 'Wallet';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash at mga Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'Hindi available ang wallet para sa account na ito.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Aprubahan ang setup ng wallet';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Kailangan ng pahintulot ng iyong signer para i-setup ang iyong Cashu wallet.';
+
+  @override
+  String get walletApprovalNeededAction => 'Subukan muli';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Sinusuri ang nakaraang bayad sa background. I-refresh kung mukhang kulang ang balanse mo.';
+
+  @override
+  String get walletRefreshTooltip => 'I-refresh ang wallet';
+
+  @override
+  String get walletDepositAction => 'Magdeposito';
+
+  @override
+  String get walletWithdrawAction => 'Mag-withdraw';
+
+  @override
+  String get walletReceiveTokenAction => 'Tumanggap ng token';
+
+  @override
+  String get walletSendTokenAction => 'Magpadala ng token';
+
+  @override
+  String get walletDepositTitle => 'Magdeposito sa Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Halaga (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Gumawa ng invoice';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning invoice';
+
+  @override
+  String get walletCopyInvoiceAction => 'Kopyahin ang invoice';
+
+  @override
+  String get walletInvoiceCopied => 'Nakopya ang invoice sa clipboard';
+
+  @override
+  String get walletCheckPaymentAction => 'Suriin ang bayad';
+
+  @override
+  String get walletDismissAction => 'Isara';
+
+  @override
+  String get walletWithdrawTitle => 'Magbayad ng Lightning invoice';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 invoice';
+
+  @override
+  String get walletPayInvoiceAction => 'Bayaran ang invoice';
+
+  @override
+  String get walletReceiveTokenTitle => 'I-redeem ang Cashu token';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu token (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'I-redeem';
+
+  @override
+  String get walletSendTokenTitle => 'Gumawa ng Cashu token';
+
+  @override
+  String get walletExportTokenAction => 'Gumawa ng token';
+
+  @override
+  String get walletExportedTokenTitle => 'Handa na ang Cashu token';
+
+  @override
+  String get walletCopyTokenAction => 'Kopyahin ang token';
+
+  @override
+  String get walletTokenCopied => 'Nakopya ang token sa clipboard';
+
+  @override
+  String get walletLightningAddressCopied => 'Nakopya ang Lightning address';
+
+  @override
+  String get walletMintsSectionTitle => 'Mga Mint';
+
+  @override
+  String get walletNoMintsConfigured => 'Wala pang naka-configure na mint.';
+
+  @override
+  String get walletAddMintAction => 'Magdagdag ng mint';
+
+  @override
+  String get walletAddMintTitle => 'Magdagdag ng Cashu mint';
+
+  @override
+  String get walletMintUrlLabel => 'URL ng mint';
+
+  @override
+  String get walletHistorySectionTitle => 'Kamakailang aktibidad';
+
+  @override
+  String get walletHistoryEmpty => 'Wala pang aktibidad sa wallet.';
+
+  @override
+  String get walletHistoryReceived => 'Natanggap';
+
+  @override
+  String get walletHistorySent => 'Ipinadala';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nagdagdag ng $count sats sa iyong wallet',
+      one: 'Nagdagdag ng $count sat sa iyong wallet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Hindi pa nababayaran ang invoice. Bayaran ito at suriin muli.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Na-redeem ang $count sats',
+      one: 'Na-redeem ang $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nakagawa ng $count sats na token',
+      one: 'Nakagawa ng $count sat na token',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nabayaran ang $count sats',
+      one: 'Nabayaran ang $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending =>
+      'Naghihintay ng kumpirmasyon ang bayad.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Hindi tiyak ang status ng bayad — maaaring nasa proseso pa ang pondo. I-refresh muna ang wallet bago subukan muli.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Naidagdag ang mint';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Kulang ang sats para sa halaga at mga bayarin.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Hindi makakatanggap ng Zaps ang taong ito.';
+
+  @override
+  String get walletGenericError => 'Nabigo ang operasyon sa wallet';
+
+  @override
+  String get walletNotReadyError =>
+      'Hindi pa handa ang wallet. Buksan ang Wallet sa Mga Setting para tapusin ang setup.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Mag-Zap kay $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Magpadala ng Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Custom na halaga (sats)';
+
+  @override
+  String get zapCommentLabel => 'Tala (maaaring makita ng publiko)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mag-Zap ng $count sats',
+      one: 'Mag-Zap ng $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Kulang ang balanse. Magdeposito ng sats sa Lightning para magpatuloy.';
+
+  @override
+  String get zapAddSatsAction => 'Magdagdag ng sats sa Lightning';
+
+  @override
+  String get zapSendingLabel => 'Nagpapadala ng Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nag-Zap ng $count sats',
+      one: 'Nag-Zap ng $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Naghihintay ng kumpirmasyon ang Zap';
+
+  @override
+  String get zapUncertainTitle => 'Hindi tiyak ang status ng Zap';
+
+  @override
+  String get zapUncertainBody =>
+      'Maaaring nasa proseso pa ang bayad na ito. Huwag basta subukan muli — i-refresh muna ang iyong wallet.';
+
+  @override
+  String get zapFailedTitle => 'Nabigo ang Zap';
+
+  @override
+  String get zapDoneAction => 'Tapos na';
+
+  @override
+  String get zapRetryAction => 'Subukan muli';
+
+  @override
+  String get zapCancelAction => 'Kanselahin';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Naka-disable ang pagpapadala ng Zaps para sa account na ito.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Pakitingnan ang invoice o token at subukang muli.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Ilipat muna ang pondo ng iyong wallet';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'May natitira pang ecash sats sa iyong wallet. I-withdraw o i-export muna ang iyong balanse bago burahin ang account na ito — hindi na maibabalik ang naburang signing keys.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'May bayad sa wallet na tinatapos pa sa background. Buksan ang iyong wallet at i-refresh hanggang matapos bago burahin ang account na ito.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'May na-export kang Cashu token na hindi pa nakukuha. Tingnan ang status nito o bawiin muna bago burahin ang account na ito.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'May lokal na wallet file sa device na ito, ngunit hindi mabasa ang encryption key nito. Suriin muna ang iyong wallet bago burahin ang account na ito.';
+
+  @override
+  String get walletOpenWalletAction => 'Buksan ang Wallet';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ang mga balanse ng ecash ay hawak ng iyong Cashu mint, hindi ng Divine. Hindi maibabalik ng Divine ang pondo kung magsara o huminto ang isang mint sa pagtanggap ng mga token.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Naka-disable ang pagpapadala ng Zaps at bagong deposito para sa account na ito. Maaari mo pa ring i-withdraw o i-export ang natitira mong balanse.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Bawiin';
+
+  @override
+  String get walletReviewPaymentAction => 'Suriin ang bayad';
+
+  @override
+  String get walletReviewTokenAction => 'Suriin ang token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Halaga';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Max na reserbang bayarin';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'I-edit';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Ang token na ito ay mula sa hindi pamilyar na mint ($mintHost). Mag-redeem lamang ng mga token mula sa mga mint na pinagkakatiwalaan mo.';
+  }
 }

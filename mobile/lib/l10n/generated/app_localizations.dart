@@ -31882,6 +31882,540 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap & hold anywhere to film'**
   String get videoRecorderShutterHintClassic;
+
+  /// Title of the Cashu wallet screen and Settings tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet'**
+  String get walletTitle;
+
+  /// Subtitle on the Wallet tile in Settings when balance is unavailable or zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Cashu ecash and Zaps'**
+  String get walletSettingsSubtitle;
+
+  /// Formatted satoshi balance.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} sat} other{{count} sats}}'**
+  String walletBalanceSats(int count);
+
+  /// Shown if the wallet screen is opened while wallet access is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet is unavailable for this account.'**
+  String get walletDisabledMessage;
+
+  /// Heading when an external signer declined automatic wallet initialization.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve wallet setup'**
+  String get walletApprovalNeededTitle;
+
+  /// Explanation shown when signer approval is required to initialize the wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Your signer needs permission to set up your Cashu wallet.'**
+  String get walletApprovalNeededBody;
+
+  /// Button to retry wallet initialization.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get walletApprovalNeededAction;
+
+  /// Banner shown when NUT-09 WAL recovery entries are still pending.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking a previous payment in the background. Refresh if your balance looks incomplete.'**
+  String get walletPendingRecoveryNotice;
+
+  /// Tooltip and semantic label for the wallet refresh action.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh wallet'**
+  String get walletRefreshTooltip;
+
+  /// Button label to deposit sats via Lightning.
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit'**
+  String get walletDepositAction;
+
+  /// Button label to withdraw sats by paying a BOLT11 invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw'**
+  String get walletWithdrawAction;
+
+  /// Button label to redeem a pasted Cashu token.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive token'**
+  String get walletReceiveTokenAction;
+
+  /// Button label to export a Cashu bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Send token'**
+  String get walletSendTokenAction;
+
+  /// Bottom sheet title for creating a Lightning deposit invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit via Lightning'**
+  String get walletDepositTitle;
+
+  /// Input field label for an amount in satoshis.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount (sats)'**
+  String get walletAmountSatsLabel;
+
+  /// Button label to generate a Lightning deposit invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Create invoice'**
+  String get walletCreateInvoiceAction;
+
+  /// Card heading for an active Lightning deposit invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Lightning invoice'**
+  String get walletInvoiceReadyTitle;
+
+  /// Button label to copy the BOLT11 invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy invoice'**
+  String get walletCopyInvoiceAction;
+
+  /// Snackbar confirmation when a BOLT11 invoice is copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice copied to clipboard'**
+  String get walletInvoiceCopied;
+
+  /// Button label to check and claim a Lightning deposit invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Check payment'**
+  String get walletCheckPaymentAction;
+
+  /// Button label to dismiss a card or notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get walletDismissAction;
+
+  /// Bottom sheet title for melting ecash to a BOLT11 invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay Lightning invoice'**
+  String get walletWithdrawTitle;
+
+  /// Input field label for a BOLT11 Lightning invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'BOLT11 invoice'**
+  String get walletInvoiceInputLabel;
+
+  /// Button label to pay the pasted BOLT11 invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay invoice'**
+  String get walletPayInvoiceAction;
+
+  /// Bottom sheet title for redeeming a Cashu bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Redeem Cashu token'**
+  String get walletReceiveTokenTitle;
+
+  /// Input field label for a Cashu bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Cashu token (cashuB...)'**
+  String get walletTokenInputLabel;
+
+  /// Button label to redeem a Cashu token.
+  ///
+  /// In en, this message translates to:
+  /// **'Redeem'**
+  String get walletRedeemAction;
+
+  /// Bottom sheet title for exporting a Cashu bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Cashu token'**
+  String get walletSendTokenTitle;
+
+  /// Button label to create a Cashu bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Create token'**
+  String get walletExportTokenAction;
+
+  /// Card heading for an exported Cashu bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Cashu token ready'**
+  String get walletExportedTokenTitle;
+
+  /// Button label to copy the exported Cashu token.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy token'**
+  String get walletCopyTokenAction;
+
+  /// Snackbar confirmation when an exported Cashu token is copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Token copied to clipboard'**
+  String get walletTokenCopied;
+
+  /// Snackbar confirmation when the user's Lightning address is copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Lightning address copied'**
+  String get walletLightningAddressCopied;
+
+  /// Section heading listing configured Cashu mints.
+  ///
+  /// In en, this message translates to:
+  /// **'Mints'**
+  String get walletMintsSectionTitle;
+
+  /// Empty state text when no Cashu mints are configured.
+  ///
+  /// In en, this message translates to:
+  /// **'No mints configured yet.'**
+  String get walletNoMintsConfigured;
+
+  /// Button label to add a Cashu mint URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Add mint'**
+  String get walletAddMintAction;
+
+  /// Bottom sheet title for adding a Cashu mint URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Cashu mint'**
+  String get walletAddMintTitle;
+
+  /// Input field label for a Cashu mint HTTPS URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Mint URL'**
+  String get walletMintUrlLabel;
+
+  /// Section heading for NIP-60 wallet history.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent activity'**
+  String get walletHistorySectionTitle;
+
+  /// Empty state text when the wallet has no history entries.
+  ///
+  /// In en, this message translates to:
+  /// **'No wallet activity yet.'**
+  String get walletHistoryEmpty;
+
+  /// Label for an incoming wallet transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get walletHistoryReceived;
+
+  /// Label for an outgoing wallet transaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get walletHistorySent;
+
+  /// Snackbar message after claiming a Lightning deposit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Added {count} sat to your wallet} other{Added {count} sats to your wallet}}'**
+  String walletFeedbackDepositClaimed(int count);
+
+  /// Snackbar message when a deposit quote is still unpaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice not paid yet. Pay the invoice and check again.'**
+  String get walletFeedbackDepositPending;
+
+  /// Snackbar message after redeeming a Cashu token.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Redeemed {count} sat} other{Redeemed {count} sats}}'**
+  String walletFeedbackTokenRedeemed(int count);
+
+  /// Snackbar message after exporting a Cashu token.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Created a {count} sat token} other{Created a {count} sats token}}'**
+  String walletFeedbackTokenExported(int count);
+
+  /// Snackbar message after paying a BOLT11 invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Paid {count} sat} other{Paid {count} sats}}'**
+  String walletFeedbackWithdrawPaid(int count);
+
+  /// Snackbar message when a Lightning melt is pending.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment is pending confirmation.'**
+  String get walletFeedbackWithdrawPending;
+
+  /// Warning message when a Lightning melt outcome is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment status is uncertain — funds may still be in flight. Refresh your wallet before retrying.'**
+  String get walletFeedbackWithdrawUncertain;
+
+  /// Snackbar confirmation after adding a Cashu mint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mint added'**
+  String get walletFeedbackMintAdded;
+
+  /// A wallet payment failed because the mint balance cannot cover the amount and fees.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough sats to cover the amount and fees.'**
+  String get walletPaymentInsufficientBalance;
+
+  /// A Zap failed because the recipient has no compatible wallet or Lightning address.
+  ///
+  /// In en, this message translates to:
+  /// **'This recipient can’t receive Zaps.'**
+  String get zapRecipientWalletUnavailable;
+
+  /// Fallback error message when a wallet operation fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet operation failed'**
+  String get walletGenericError;
+
+  /// Error message when attempting to zap before wallet initialization completes.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet is not ready yet. Open Wallet in Settings to finish setup.'**
+  String get walletNotReadyError;
+
+  /// Action label and semantic label for the Zap button on videos and profiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Zap'**
+  String get zapActionLabel;
+
+  /// Heading of the Zap bottom sheet naming the recipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Zap {recipient}'**
+  String zapSheetTitle(String recipient);
+
+  /// Fallback heading of the Zap bottom sheet when recipient name is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a Zap'**
+  String get zapSheetTitleFallback;
+
+  /// Input field label for entering a custom zap amount in sats.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom amount (sats)'**
+  String get zapCustomAmountLabel;
+
+  /// Input field label for an optional zap comment.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (may be public)'**
+  String get zapCommentLabel;
+
+  /// Primary submit button label in the Zap bottom sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Zap {count} sat} other{Zap {count} sats}}'**
+  String zapSendButton(int count);
+
+  /// Notice shown when wallet balance is lower than the selected zap amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough balance. Deposit sats via Lightning to continue.'**
+  String get zapInsufficientBalance;
+
+  /// Button label to create an inline Lightning deposit invoice inside the Zap sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add sats via Lightning'**
+  String get zapAddSatsAction;
+
+  /// Progress label while a zap payment is in flight.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending Zap...'**
+  String get zapSendingLabel;
+
+  /// Confirmation heading after a zap succeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Zapped {count} sat} other{Zapped {count} sats}}'**
+  String zapSuccessTitle(int count);
+
+  /// Heading when a zap payment is pending settlement.
+  ///
+  /// In en, this message translates to:
+  /// **'Zap pending confirmation'**
+  String get zapPendingTitle;
+
+  /// Warning heading when a zap melt outcome is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Zap status uncertain'**
+  String get zapUncertainTitle;
+
+  /// Warning explanation when a zap outcome is uncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment may still be in flight. Do not retry blindly — refresh your wallet to verify before sending again.'**
+  String get zapUncertainBody;
+
+  /// Error heading when a zap payment fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Zap failed'**
+  String get zapFailedTitle;
+
+  /// Button label to close the Zap sheet after completion.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get zapDoneAction;
+
+  /// Button label to retry a failed zap.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get zapRetryAction;
+
+  /// Button label to cancel an inline deposit or sheet action.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get zapCancelAction;
+
+  /// Error shown when an enforced or restricted account attempts to send a Zap
+  ///
+  /// In en, this message translates to:
+  /// **'Sending Zaps is disabled for this account.'**
+  String get walletPaymentSendingDisabled;
+
+  /// Error shown when a pasted BOLT11 invoice or Cashu token is malformed or unsupported
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the invoice or token and try again.'**
+  String get walletPaymentInvalidInput;
+
+  /// Title of bottom sheet blocking account deletion when wallet still holds funds or pending state
+  ///
+  /// In en, this message translates to:
+  /// **'Move your wallet funds first'**
+  String get walletDeleteAccountBlockedTitle;
+
+  /// Explanation shown when account deletion is blocked because the wallet still holds ecash sats
+  ///
+  /// In en, this message translates to:
+  /// **'Your wallet still holds ecash sats. Withdraw or export your balance before deleting this account — deleted signing keys cannot be recovered.'**
+  String get walletDeleteAccountBlockedBalance;
+
+  /// Explanation shown when account deletion is blocked because a wallet payment is still settling
+  ///
+  /// In en, this message translates to:
+  /// **'A wallet payment is still settling in the background. Open your wallet and refresh until it finishes before deleting this account.'**
+  String get walletDeleteAccountBlockedPending;
+
+  /// Explanation shown when account deletion is blocked because an exported Cashu token has not been claimed
+  ///
+  /// In en, this message translates to:
+  /// **'You have an exported Cashu token that has not been claimed yet. Check its status or take it back before deleting this account.'**
+  String get walletDeleteAccountBlockedExport;
+
+  /// Explanation shown when account deletion is blocked because a local encrypted wallet file could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'A local wallet file exists on this device, but its encryption key could not be read. Check your wallet before deleting this account.'**
+  String get walletDeleteAccountBlockedUnreadable;
+
+  /// Button label that navigates to the Wallet screen
+  ///
+  /// In en, this message translates to:
+  /// **'Open Wallet'**
+  String get walletOpenWalletAction;
+
+  /// Short disclosure explaining that Cashu ecash balances are held by the mint, not by Divine
+  ///
+  /// In en, this message translates to:
+  /// **'Ecash balances are held by your Cashu mint, not by Divine. Divine cannot recover funds if a mint shuts down or stops honoring tokens.'**
+  String get walletCustodyDisclosure;
+
+  /// Banner explaining that the wallet is in withdraw-only mode
+  ///
+  /// In en, this message translates to:
+  /// **'Sending Zaps and new deposits are disabled for this account. You can still withdraw or export your remaining balance.'**
+  String get walletWithdrawOnlyNotice;
+
+  /// Button label to reclaim an unspent exported Cashu bearer token back into the user's wallet
+  ///
+  /// In en, this message translates to:
+  /// **'Take back'**
+  String get walletTakeBackTokenAction;
+
+  /// Primary button label to preview a Lightning invoice amount and fee reserve before paying
+  ///
+  /// In en, this message translates to:
+  /// **'Review payment'**
+  String get walletReviewPaymentAction;
+
+  /// Primary button label to inspect a pasted Cashu token offline before redeeming
+  ///
+  /// In en, this message translates to:
+  /// **'Review token'**
+  String get walletReviewTokenAction;
+
+  /// Row label for the amount shown in a withdrawal or token preview
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get walletPreviewAmountLabel;
+
+  /// Row label for the maximum Lightning routing fee reserve shown before melting ecash
+  ///
+  /// In en, this message translates to:
+  /// **'Max fee reserve'**
+  String get walletWithdrawFeeReserveLabel;
+
+  /// Row label for the Cashu mint shown in a withdrawal or token preview
+  ///
+  /// In en, this message translates to:
+  /// **'Mint'**
+  String get walletPreviewMintLabel;
+
+  /// Secondary button label to return from a preview step to edit the pasted invoice or token
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get walletEditInputAction;
+
+  /// Warning shown when redeeming a Cashu token issued by a mint not in the user's configured mint list
+  ///
+  /// In en, this message translates to:
+  /// **'This token is from an unfamiliar mint ({mintHost}). Only redeem tokens from mints you trust.'**
+  String walletUnfamiliarMintWarning(String mintHost);
 }
 
 class _AppLocalizationsDelegate

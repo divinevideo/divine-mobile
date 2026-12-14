@@ -101,4 +101,18 @@ abstract final class InteropVectors {
       '01992203e0d82c7a83c7b3a48a5d1fa18833ce928caec5afcde9d3353051e33cb2';
   static const vector7CashuBV2 =
       'cashuBo2FteBpodHRwczovL21pbnQtMS5leGFtcGxlLmNvbWF1Y3NhdGF0gaJhaUgBlR3Kp4feB2FwgaNhYQhhc3hANDA3OTE1YmMyMTJiZTYxYTc3ZTNlNmQyYWViNGM3Mjc5ODBiZGE1MWNkMDZhNmFmYzI5ZTI4NjE3NjhhNzgzN2FjWCEC5JPb8cENgPNYHkkEkwsUBMxsE5AO4HWEdPqUq-jEzRM';
+
+  // Vector 10 — NUT-20 signature for collecting a Lightning-address payment.
+  static const vector10QuoteId = '9d745270-1405-46de-b5c5-e2762b4f5e00';
+  static const vector10KeysetId = '004cc88c4e270576';
+  static const vector10Output1BPrime =
+      '022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4';
+  static const vector10Output2BPrime =
+      '025cbdf0646e5db4eaa398f365f2ea7a0e3d419b7e0330e39ce92bddedcac4f9bc';
+  static const vector10ExpectedMessage =
+      '9d745270-1405-46de-b5c5-e2762b4f5e00022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4025cbdf0646e5db4eaa398f365f2ea7a0e3d419b7e0330e39ce92bddedcac4f9bc';
+  static const vector10ExpectedDigest =
+      '3897c531bf4ed421bec14c7a5ec121d613e740c5f43b91c877fc29789a6d7068';
+  static const vector10ZeroAuxSignature =
+      '43d57f85acf88ce819962c77c4ec9f82a4a614c2152ca137fd8e23287e76949e26cc6d34696812358aa3323a9e36a29b5dc07d33232ae09bb91d7b8902d847cf';
 }

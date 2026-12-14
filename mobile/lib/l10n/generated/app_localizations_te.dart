@@ -19422,4 +19422,350 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'చిత్రీకరించడానికి ఎక్కడైనా ట్యాప్ చేసి పట్టుకోండి';
+
+  @override
+  String get walletTitle => 'వాలెట్';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash మరియు Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'ఈ ఖాతాకు వాలెట్ అందుబాటులో లేదు.';
+
+  @override
+  String get walletApprovalNeededTitle => 'వాలెట్ సెటప్ ఆమోదించండి';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'మీ Cashu వాలెట్ సెటప్ చేయడానికి మీ సైనర్‌కు అనుమతి అవసరం.';
+
+  @override
+  String get walletApprovalNeededAction => 'మళ్ళీ ప్రయత్నించండి';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'మునుపటి చెల్లింపు నేపథ్యంలో తనిఖీ చేయబడుతోంది. బ్యాలెన్స్ అసంపూర్ణంగా కనిపిస్తే రిఫ్రెష్ చేయండి.';
+
+  @override
+  String get walletRefreshTooltip => 'వాలెట్ రిఫ్రెష్ చేయండి';
+
+  @override
+  String get walletDepositAction => 'డిపాజిట్';
+
+  @override
+  String get walletWithdrawAction => 'విత్‌డ్రా';
+
+  @override
+  String get walletReceiveTokenAction => 'టోకెన్ పొందండి';
+
+  @override
+  String get walletSendTokenAction => 'టోకెన్ పంపండి';
+
+  @override
+  String get walletDepositTitle => 'Lightning ద్వారా డిపాజిట్';
+
+  @override
+  String get walletAmountSatsLabel => 'మొత్తం (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'ఇన్వాయిస్ సృష్టించండి';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning ఇన్వాయిస్';
+
+  @override
+  String get walletCopyInvoiceAction => 'ఇన్వాయిస్ కాపీ చేయండి';
+
+  @override
+  String get walletInvoiceCopied => 'ఇన్వాయిస్ క్లిప్‌బోర్డ్‌కు కాపీ చేయబడింది';
+
+  @override
+  String get walletCheckPaymentAction => 'చెల్లింపు తనిఖీ చేయండి';
+
+  @override
+  String get walletDismissAction => 'మూసివేయండి';
+
+  @override
+  String get walletWithdrawTitle => 'Lightning ఇన్వాయిస్ చెల్లించండి';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 ఇన్వాయిస్';
+
+  @override
+  String get walletPayInvoiceAction => 'ఇన్వాయిస్ చెల్లించండి';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashu టోకెన్ రిడీమ్ చేయండి';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu టోకెన్ (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'రిడీమ్ చేయండి';
+
+  @override
+  String get walletSendTokenTitle => 'Cashu టోకెన్ సృష్టించండి';
+
+  @override
+  String get walletExportTokenAction => 'టోకెన్ సృష్టించండి';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu టోకెన్ సిద్ధంగా ఉంది';
+
+  @override
+  String get walletCopyTokenAction => 'టోకెన్ కాపీ చేయండి';
+
+  @override
+  String get walletTokenCopied => 'టోకెన్ క్లిప్‌బోర్డ్‌కు కాపీ చేయబడింది';
+
+  @override
+  String get walletLightningAddressCopied =>
+      'Lightning చిరునామా కాపీ చేయబడింది';
+
+  @override
+  String get walletMintsSectionTitle => 'మింట్లు';
+
+  @override
+  String get walletNoMintsConfigured => 'ఇంకా మింట్లు కాన్ఫిగర్ చేయబడలేదు.';
+
+  @override
+  String get walletAddMintAction => 'మింట్ జోడించండి';
+
+  @override
+  String get walletAddMintTitle => 'Cashu మింట్ జోడించండి';
+
+  @override
+  String get walletMintUrlLabel => 'మింట్ URL';
+
+  @override
+  String get walletHistorySectionTitle => 'ఇటీవలి కార్యకలాపం';
+
+  @override
+  String get walletHistoryEmpty => 'ఇంకా వాలెట్ కార్యకలాపం లేదు.';
+
+  @override
+  String get walletHistoryReceived => 'స్వీకరించబడింది';
+
+  @override
+  String get walletHistorySent => 'పంపబడింది';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'మీ వాలెట్‌లో $count sats జోడించబడ్డాయి',
+      one: 'మీ వాలెట్‌లో $count sat జోడించబడింది',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'ఇన్వాయిస్ ఇంకా చెల్లించబడలేదు. చెల్లించి మళ్ళీ తనిఖీ చేయండి.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats రిడీమ్ చేయబడ్డాయి',
+      one: '$count sat రిడీమ్ చేయబడింది',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats టోకెన్ సృష్టించబడింది',
+      one: '$count sat టోకెన్ సృష్టించబడింది',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats చెల్లించబడ్డాయి',
+      one: '$count sat చెల్లించబడింది',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending =>
+      'చెల్లింపు నిర్ధారణ కోసం వేచి ఉంది.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'చెల్లింపు స్థితి అనిశ్చితంగా ఉంది — నిధులు ఇంకా ప్రాసెస్‌లో ఉండవచ్చు. మళ్ళీ ప్రయత్నించే ముందు వాలెట్ రిఫ్రెష్ చేయండి.';
+
+  @override
+  String get walletFeedbackMintAdded => 'మింట్ జోడించబడింది';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'మొత్తం, రుసుములు చెల్లించడానికి సరిపడా sats లేవు.';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'ఈ వ్యక్తి Zaps స్వీకరించలేరు.';
+
+  @override
+  String get walletGenericError => 'వాలెట్ ఆపరేషన్ విఫలమైంది';
+
+  @override
+  String get walletNotReadyError =>
+      'వాలెట్ ఇంకా సిద్ధంగా లేదు. సెటప్ పూర్తి చేయడానికి సెట్టింగ్‌లలో వాలెట్ తెరవండి.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '$recipient కు Zap పంపండి';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zap పంపండి';
+
+  @override
+  String get zapCustomAmountLabel => 'కస్టమ్ మొత్తం (sats)';
+
+  @override
+  String get zapCommentLabel => 'గమనిక (అందరికీ కనిపించవచ్చు)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap పంపండి',
+      one: '$count sat Zap పంపండి',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'తగినంత బ్యాలెన్స్ లేదు. కొనసాగడానికి Lightning ద్వారా sats డిపాజిట్ చేయండి.';
+
+  @override
+  String get zapAddSatsAction => 'Lightning ద్వారా sats జోడించండి';
+
+  @override
+  String get zapSendingLabel => 'Zap పంపుతోంది...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap పంపబడ్డాయి',
+      one: '$count sat Zap పంపబడింది',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap నిర్ధారణ కోసం వేచి ఉంది';
+
+  @override
+  String get zapUncertainTitle => 'Zap స్థితి అనిశ్చితం';
+
+  @override
+  String get zapUncertainBody =>
+      'ఈ చెల్లింపు ఇంకా ప్రాసెస్‌లో ఉండవచ్చు. వెంటనే మళ్ళీ ప్రయత్నించవద్దు — ముందుగా మీ వాలెట్ రిఫ్రెష్ చేయండి.';
+
+  @override
+  String get zapFailedTitle => 'Zap విఫలమైంది';
+
+  @override
+  String get zapDoneAction => 'పూర్తయింది';
+
+  @override
+  String get zapRetryAction => 'మళ్ళీ ప్రయత్నించండి';
+
+  @override
+  String get zapCancelAction => 'రద్దు చేయండి';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'ఈ ఖాతాకు Zaps పంపడం నిలిపివేయబడింది.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'దయచేసి ఇన్‌వాయిస్ లేదా టోకెన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'ముందుగా మీ వాలెట్ నిధులను తరలించండి';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'మీ వాలెట్‌లో ఇంకా ecash sats ఉన్నాయి. ఈ ఖాతాను తొలగించే ముందు మీ బ్యాలెన్స్‌ను విత్‌డ్రా చేయండి లేదా ఎగుమతి చేయండి — తొలగించిన సైనింగ్ కీలను తిరిగి పొందలేము.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'వాలెట్ చెల్లింపు ఇంకా నేపథ్యంలో పూర్తవుతోంది. ఈ ఖాతాను తొలగించే ముందు మీ వాలెట్‌ను తెరిచి అది పూర్తయ్యే వరకు రిఫ్రెష్ చేయండి.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'ఇంకా క్లెయిమ్ చేయబడని ఎగుమతి చేసిన Cashu టోకెన్ మీ వద్ద ఉంది. ఈ ఖాతాను తొలగించే ముందు దాని స్థితిని తనిఖీ చేయండి లేదా వెనక్కి తీసుకోండి.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'ఈ పరికరంలో స్థానిక వాలెట్ ఫైల్ ఉంది, కానీ దాని ఎన్‌క్రిప్షన్ కీని చదవడం సాధ్యం కాలేదు. ఈ ఖాతాను తొలగించే ముందు మీ వాలెట్‌ను తనిఖీ చేయండి.';
+
+  @override
+  String get walletOpenWalletAction => 'వాలెట్ తెరవండి';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'ecash బ్యాలెన్స్‌లు Divine వద్ద కాకుండా మీ Cashu మింట్ వద్ద ఉంచబడతాయి. ఒక మింట్ మూసివేయబడితే లేదా టోకెన్‌లను ఆమోదించడం ఆపివేస్తే Divine నిధులను తిరిగి పొందలేదు.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'ఈ ఖాతాకు Zaps పంపడం మరియు కొత్త డిపాజిట్లు నిలిపివేయబడ్డాయి. మీరు ఇప్పటికీ మీ మిగిలిన బ్యాలెన్స్‌ను విత్‌డ్రా చేయవచ్చు లేదా ఎగుమతి చేయవచ్చు.';
+
+  @override
+  String get walletTakeBackTokenAction => 'వెనక్కి తీసుకోండి';
+
+  @override
+  String get walletReviewPaymentAction => 'చెల్లింపును సమీక్షించండి';
+
+  @override
+  String get walletReviewTokenAction => 'టోకెన్‌ను సమీక్షించండి';
+
+  @override
+  String get walletPreviewAmountLabel => 'మొత్తం';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'గరిష్ట రుసుము రిజర్వ్';
+
+  @override
+  String get walletPreviewMintLabel => 'మింట్';
+
+  @override
+  String get walletEditInputAction => 'సవరించండి';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'ఈ టోకెన్ తెలియని మింట్ ($mintHost) నుండి వచ్చింది. మీరు నమ్మే మింట్‌ల నుండి మాత్రమే టోకెన్‌లను రిడీమ్ చేయండి.';
+  }
 }

@@ -18955,4 +18955,341 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'Chạm và giữ bất kỳ đâu để quay';
+
+  @override
+  String get walletTitle => 'Ví';
+
+  @override
+  String get walletSettingsSubtitle => 'Ecash Cashu và Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'Ví không khả dụng cho tài khoản này.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Phê duyệt thiết lập ví';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Trình ký của bạn cần quyền để thiết lập ví Cashu.';
+
+  @override
+  String get walletApprovalNeededAction => 'Thử lại';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Đang kiểm tra giao dịch trước ở chế độ nền. Làm mới nếu số dư có vẻ chưa đủ.';
+
+  @override
+  String get walletRefreshTooltip => 'Làm mới ví';
+
+  @override
+  String get walletDepositAction => 'Nạp';
+
+  @override
+  String get walletWithdrawAction => 'Rút';
+
+  @override
+  String get walletReceiveTokenAction => 'Nhận token';
+
+  @override
+  String get walletSendTokenAction => 'Gửi token';
+
+  @override
+  String get walletDepositTitle => 'Nạp qua Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Số lượng (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Tạo hóa đơn';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Hóa đơn Lightning';
+
+  @override
+  String get walletCopyInvoiceAction => 'Sao chép hóa đơn';
+
+  @override
+  String get walletInvoiceCopied => 'Đã sao chép hóa đơn vào bộ nhớ tạm';
+
+  @override
+  String get walletCheckPaymentAction => 'Kiểm tra thanh toán';
+
+  @override
+  String get walletDismissAction => 'Đóng';
+
+  @override
+  String get walletWithdrawTitle => 'Thanh toán hóa đơn Lightning';
+
+  @override
+  String get walletInvoiceInputLabel => 'Hóa đơn BOLT11';
+
+  @override
+  String get walletPayInvoiceAction => 'Thanh toán hóa đơn';
+
+  @override
+  String get walletReceiveTokenTitle => 'Đổi token Cashu';
+
+  @override
+  String get walletTokenInputLabel => 'Token Cashu (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Đổi';
+
+  @override
+  String get walletSendTokenTitle => 'Tạo token Cashu';
+
+  @override
+  String get walletExportTokenAction => 'Tạo token';
+
+  @override
+  String get walletExportedTokenTitle => 'Token Cashu đã sẵn sàng';
+
+  @override
+  String get walletCopyTokenAction => 'Sao chép token';
+
+  @override
+  String get walletTokenCopied => 'Đã sao chép token vào bộ nhớ tạm';
+
+  @override
+  String get walletLightningAddressCopied => 'Đã sao chép địa chỉ Lightning';
+
+  @override
+  String get walletMintsSectionTitle => 'Mint';
+
+  @override
+  String get walletNoMintsConfigured => 'Chưa cấu hình mint nào.';
+
+  @override
+  String get walletAddMintAction => 'Thêm mint';
+
+  @override
+  String get walletAddMintTitle => 'Thêm mint Cashu';
+
+  @override
+  String get walletMintUrlLabel => 'URL mint';
+
+  @override
+  String get walletHistorySectionTitle => 'Hoạt động gần đây';
+
+  @override
+  String get walletHistoryEmpty => 'Chưa có hoạt động ví.';
+
+  @override
+  String get walletHistoryReceived => 'Đã nhận';
+
+  @override
+  String get walletHistorySent => 'Đã gửi';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã thêm $count sats vào ví của bạn',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Hóa đơn chưa được thanh toán. Thanh toán rồi kiểm tra lại.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã đổi $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã tạo token $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã thanh toán $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'Thanh toán đang chờ xác nhận.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Trạng thái thanh toán chưa chắc chắn — tiền có thể vẫn đang được xử lý. Hãy làm mới ví trước khi thử lại.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Đã thêm mint';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Không đủ sats để trả số tiền và phí.';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'Người này không thể nhận Zap.';
+
+  @override
+  String get walletGenericError => 'Thao tác ví thất bại';
+
+  @override
+  String get walletNotReadyError =>
+      'Ví chưa sẵn sàng. Mở Ví trong Cài đặt để hoàn tất thiết lập.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Zap cho $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Gửi Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Số lượng tùy chỉnh (sats)';
+
+  @override
+  String get zapCommentLabel => 'Lời nhắn (có thể công khai)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zap $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Số dư không đủ. Nạp sats qua Lightning để tiếp tục.';
+
+  @override
+  String get zapAddSatsAction => 'Thêm sats qua Lightning';
+
+  @override
+  String get zapSendingLabel => 'Đang gửi Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã Zap $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap đang chờ xác nhận';
+
+  @override
+  String get zapUncertainTitle => 'Trạng thái Zap chưa chắc chắn';
+
+  @override
+  String get zapUncertainBody =>
+      'Thanh toán này có thể vẫn đang được xử lý. Đừng thử lại vội — hãy làm mới ví để kiểm tra trước.';
+
+  @override
+  String get zapFailedTitle => 'Zap thất bại';
+
+  @override
+  String get zapDoneAction => 'Xong';
+
+  @override
+  String get zapRetryAction => 'Thử lại';
+
+  @override
+  String get zapCancelAction => 'Hủy';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Tính năng gửi Zap đã bị tắt cho tài khoản này.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Vui lòng kiểm tra hóa đơn hoặc token rồi thử lại.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Hãy chuyển tiền trong ví trước';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Ví của bạn vẫn còn sats ecash. Hãy rút hoặc xuất số dư trước khi xóa tài khoản này — khóa ký đã xóa không thể khôi phục.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Một giao dịch ví vẫn đang xử lý ở nền. Hãy mở ví và làm mới cho đến khi hoàn tất trước khi xóa tài khoản này.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Bạn có một token Cashu đã xuất nhưng chưa có ai nhận. Hãy kiểm tra trạng thái hoặc thu hồi lại trước khi xóa tài khoản này.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Có tệp ví cục bộ trên thiết bị này nhưng không thể đọc khóa mã hóa của tệp. Hãy kiểm tra ví trước khi xóa tài khoản này.';
+
+  @override
+  String get walletOpenWalletAction => 'Mở ví';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Số dư ecash được giữ bởi mint Cashu của bạn, không phải Divine. Divine không thể khôi phục tiền nếu một mint ngừng hoạt động hoặc ngừng chấp nhận token.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Tính năng gửi Zap và nạp mới đã bị tắt cho tài khoản này. Bạn vẫn có thể rút hoặc xuất số dư còn lại.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Thu hồi lại';
+
+  @override
+  String get walletReviewPaymentAction => 'Xem lại thanh toán';
+
+  @override
+  String get walletReviewTokenAction => 'Xem lại token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Số tiền';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Dự phòng phí tối đa';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Chỉnh sửa';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Token này đến từ một mint lạ ($mintHost). Chỉ nhận token từ các mint bạn tin tưởng.';
+  }
 }

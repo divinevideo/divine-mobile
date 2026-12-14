@@ -3,9 +3,12 @@
 
 import 'dart:convert';
 
+import 'package:cashu_client/src/codecs/bolt11_decoder.dart';
 import 'package:cashu_client/src/codecs/cashu_json.dart';
 import 'package:cashu_client/src/codecs/mint_url.dart';
+import 'package:cashu_client/src/crypto/hex_utils.dart';
 import 'package:cashu_client/src/crypto/keyset_id.dart';
+import 'package:cashu_client/src/crypto/p2pk.dart';
 import 'package:cashu_client/src/crypto/secp256k1_utils.dart';
 import 'package:cashu_client/src/exceptions/cashu_exception.dart';
 import 'package:cashu_client/src/models/blind_signature.dart';
@@ -26,14 +29,16 @@ class CashuMintClient {
     String mintUrl, {
     http.Client? httpClient,
     bool allowInsecureLocalhost = false,
-    Duration timeout = const Duration(seconds: 15),
+    Duration timeout = const Duration(seconds: 60),
+    Duration meltTimeout = const Duration(minutes: 5),
   }) : mintUrl = normalizeMintUrl(
          mintUrl,
          allowInsecureLocalhost: allowInsecureLocalhost,
        ),
        _httpClient = httpClient ?? http.Client(),
        _ownsHttpClient = httpClient == null,
-       _timeout = timeout;
+       _timeout = timeout,
+       _meltTimeout = meltTimeout;
 
   /// Normalized mint base URL (no trailing slash).
   final String mintUrl;
@@ -41,6 +46,7 @@ class CashuMintClient {
   final http.Client _httpClient;
   final bool _ownsHttpClient;
   final Duration _timeout;
+  final Duration _meltTimeout;
 
   static const Map<String, String> _jsonHeaders = <String, String>{
     'Content-Type': 'application/json',
@@ -167,47 +173,69 @@ class CashuMintClient {
     }
   }
 
-  /// Requests a Lightning mint quote (`POST /v1/mint/quote/bolt11`, NUT-04).
+  /// Requests a Lightning mint quote (`POST /v1/mint/quote/bolt11`, NUT-04 +
+  /// optional NUT-20 [pubkey] lock).
   Future<MintQuote> requestMintQuote({
     required int amount,
     String unit = 'sat',
+    String? pubkey,
   }) async {
     if (amount <= 0) {
       throw ArgumentError.value(amount, 'amount', 'Must be positive');
     }
-    final json = await _postJson(
+    final normalizedUnit = unit.toLowerCase();
+    final json = await _postJson('/v1/mint/quote/bolt11', <String, dynamic>{
+      'amount': amount,
+      'unit': normalizedUnit,
+      if (pubkey != null) 'pubkey': normalizeP2pkLockPubkey(pubkey),
+    });
+    final quote = _parseModel(
       '/v1/mint/quote/bolt11',
-      <String, dynamic>{
-        'amount': amount,
-        'unit': unit.toLowerCase(),
-      },
+      () => MintQuote.fromJson(json),
     );
-    return _parseModel('/v1/mint/quote/bolt11', () => MintQuote.fromJson(json));
+    _verifyMintQuoteInvoiceAmount(
+      quote,
+      expectedAmount: amount,
+      fallbackUnit: normalizedUnit,
+    );
+    return quote;
   }
 
   /// Checks a Lightning mint quote state (`GET /v1/mint/quote/bolt11/{quote}`,
-  /// NUT-04).
+  /// NUT-04 + NUT-20).
   Future<MintQuote> checkMintQuote(String quoteId) async {
     final path = '/v1/mint/quote/bolt11/${Uri.encodeComponent(quoteId)}';
     final json = await _getJson(path);
-    return _parseModel(path, () => MintQuote.fromJson(json));
+    final quote = _parseModel(path, () => MintQuote.fromJson(json));
+    _verifyMintQuoteInvoiceAmount(quote);
+    return quote;
   }
 
-  /// Mints blind signatures for a paid quote (`POST /v1/mint/bolt11`, NUT-04).
+  /// Mints blind signatures for a paid quote (`POST /v1/mint/bolt11`, NUT-04 +
+  /// optional NUT-20 [signature]).
   ///
   /// Validates all output keyset IDs against Decision D12 (`00`/`01` only).
   Future<List<BlindSignature>> mintTokens({
     required String quoteId,
     required List<BlindedMessage> outputs,
+    String? signature,
   }) async {
     _validateOutputs(outputs, blank: false);
-    final json = await _postJson(
-      '/v1/mint/bolt11',
-      <String, dynamic>{
-        'quote': quoteId,
-        'outputs': outputs.map((o) => o.toJson()).toList(),
-      },
-    );
+    String? normalizedSignature;
+    if (signature != null) {
+      normalizedSignature = signature.trim().toLowerCase();
+      if (normalizedSignature.length != 128 ||
+          !isValidHex(normalizedSignature)) {
+        throw const CashuP2pkException(
+          'NUT-20 mint signature must be 64-byte hex',
+        );
+      }
+    }
+    final json = await _postJson('/v1/mint/bolt11', <String, dynamic>{
+      'quote': quoteId,
+      'outputs': outputs.map((o) => o.toJson()).toList(),
+      'signature': ?normalizedSignature,
+    });
     return _parseSignatures(json, '/v1/mint/bolt11');
   }
 
@@ -216,13 +244,10 @@ class CashuMintClient {
     required String request,
     String unit = 'sat',
   }) async {
-    final json = await _postJson(
-      '/v1/melt/quote/bolt11',
-      <String, dynamic>{
-        'request': request,
-        'unit': unit.toLowerCase(),
-      },
-    );
+    final json = await _postJson('/v1/melt/quote/bolt11', <String, dynamic>{
+      'request': request,
+      'unit': unit.toLowerCase(),
+    });
     return _parseModel('/v1/melt/quote/bolt11', () => MeltQuote.fromJson(json));
   }
 
@@ -255,7 +280,11 @@ class CashuMintClient {
       if (outputs.isNotEmpty)
         'outputs': outputs.map((o) => o.toJson()).toList(),
     };
-    final json = await _postJson('/v1/melt/bolt11', body);
+    final json = await _postJson(
+      '/v1/melt/bolt11',
+      body,
+      timeoutOverride: _meltTimeout,
+    );
     return _parseModel('/v1/melt/bolt11', () => MeltQuote.fromJson(json));
   }
 
@@ -273,13 +302,10 @@ class CashuMintClient {
       assertSupportedKeysetId(input.id);
     }
     _validateOutputs(outputs, blank: false);
-    final json = await _postJson(
-      '/v1/swap',
-      <String, dynamic>{
-        'inputs': inputs.map((p) => p.toMintJson()).toList(),
-        'outputs': outputs.map((o) => o.toJson()).toList(),
-      },
-    );
+    final json = await _postJson('/v1/swap', <String, dynamic>{
+      'inputs': inputs.map((p) => p.toMintJson()).toList(),
+      'outputs': outputs.map((o) => o.toJson()).toList(),
+    });
     return _parseSignatures(json, '/v1/swap');
   }
 
@@ -299,12 +325,9 @@ class CashuMintClient {
   /// Checks proof spendability states (`POST /v1/checkstate`, NUT-07) using
   /// compressed `Y = hash_to_curve(secret)` hex points.
   Future<List<ProofStateCheck>> checkProofStates(List<String> ys) async {
-    final json = await _postJson(
-      '/v1/checkstate',
-      <String, dynamic>{
-        'Ys': ys.map((y) => y.toLowerCase()).toList(),
-      },
-    );
+    final json = await _postJson('/v1/checkstate', <String, dynamic>{
+      'Ys': ys.map((y) => y.toLowerCase()).toList(),
+    });
     final rawStates = json['states'];
     if (rawStates is! List) {
       throw const CashuMintHttpException(
@@ -316,6 +339,43 @@ class CashuMintClient {
       '/v1/checkstate',
       ProofStateCheck.fromJson,
     );
+  }
+
+  /// Restores previously issued blind signatures for [outputs]
+  /// (`POST /v1/restore`, NUT-09).
+  ///
+  /// Sends all [outputs] in a single call and intentionally does not gate on
+  /// active keyset state so rotated keysets remain recoverable.
+  Future<RestoreResult> restore(List<BlindedMessage> outputs) async {
+    if (outputs.isEmpty) {
+      throw ArgumentError.value(outputs, 'outputs', 'Must not be empty');
+    }
+    final json = await _postJson('/v1/restore', <String, dynamic>{
+      'outputs': outputs.map((o) => o.toJson()).toList(),
+    });
+    final rawOutputs = json['outputs'];
+    final rawSignatures = json['signatures'];
+    if (rawOutputs is! List || rawSignatures is! List) {
+      throw const CashuMintHttpException(
+        'Mint /v1/restore response missing outputs or signatures array',
+      );
+    }
+    if (rawOutputs.length != rawSignatures.length) {
+      throw const CashuMintHttpException(
+        'Mint /v1/restore outputs and signatures length mismatch',
+      );
+    }
+    final parsedOutputs = _parseObjectList(
+      rawOutputs,
+      '/v1/restore',
+      BlindedMessage.fromJson,
+    );
+    final parsedSignatures = _parseObjectList(
+      rawSignatures,
+      '/v1/restore',
+      BlindSignature.fromJson,
+    );
+    return RestoreResult(outputs: parsedOutputs, signatures: parsedSignatures);
   }
 
   /// Closes the underlying [http.Client] if owned by this instance.
@@ -342,8 +402,10 @@ class CashuMintClient {
 
   Future<Map<String, dynamic>> _postJson(
     String path,
-    Map<String, dynamic> body,
-  ) async {
+    Map<String, dynamic> body, {
+    Duration? timeoutOverride,
+  }) async {
+    final effectiveTimeout = timeoutOverride ?? _timeout;
     final uri = Uri.parse('$mintUrl$path');
     final request = http.Request('POST', uri)
       ..followRedirects = false
@@ -351,12 +413,54 @@ class CashuMintClient {
       ..body = jsonEncode(body);
     final http.Response response;
     try {
-      final streamed = await _httpClient.send(request).timeout(_timeout);
-      response = await http.Response.fromStream(streamed).timeout(_timeout);
+      final streamed = await _httpClient
+          .send(request)
+          .timeout(effectiveTimeout);
+      response = await http.Response.fromStream(
+        streamed,
+      ).timeout(effectiveTimeout);
     } on Object catch (error) {
       throw CashuMintHttpException('POST $path failed', cause: error);
     }
     return _decodeResponse(path, response);
+  }
+
+  void _verifyMintQuoteInvoiceAmount(
+    MintQuote quote, {
+    int? expectedAmount,
+    String? fallbackUnit,
+  }) {
+    final unit = (quote.unit ?? fallbackUnit ?? 'sat').toLowerCase();
+    if (fallbackUnit != null && unit != fallbackUnit) {
+      throw const CashuMintHttpException(
+        'Mint quote unit does not match the requested unit',
+      );
+    }
+    if (expectedAmount != null &&
+        quote.amount != null &&
+        quote.amount != expectedAmount) {
+      throw const CashuMintHttpException(
+        'Mint quote amount does not match the requested amount',
+      );
+    }
+    if (unit != 'sat' && unit != 'msat') return;
+    final quoteAmount = expectedAmount ?? quote.amount;
+    if (quoteAmount == null) return;
+    final Bolt11Invoice invoice;
+    try {
+      invoice = decodeBolt11Invoice(quote.request);
+    } on CashuException catch (error) {
+      throw CashuMintHttpException(
+        'Mint quote returned invalid BOLT11 invoice',
+        cause: error,
+      );
+    }
+    final expectedMsat = unit == 'sat' ? quoteAmount * 1000 : quoteAmount;
+    if (invoice.amountMsat != expectedMsat) {
+      throw const CashuMintHttpException(
+        'Mint quote invoice amount does not match the quote',
+      );
+    }
   }
 
   Map<String, dynamic> _decodeResponse(String path, http.Response response) {

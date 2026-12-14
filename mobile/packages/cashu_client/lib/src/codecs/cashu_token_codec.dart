@@ -138,6 +138,7 @@ CashuTokenMetadata inspectCashuToken(String encoded) {
       throw const CashuTokenCodecException('Malformed cashuB token structure');
     }
     final keysetIds = <String>[];
+    var totalAmount = 0;
     for (final entry in rawEntries) {
       if (entry is! Map) {
         throw const CashuTokenCodecException('Malformed cashuB token entry');
@@ -149,12 +150,27 @@ CashuTokenMetadata inspectCashuToken(String encoded) {
         );
       }
       keysetIds.add(bytesToHex(rawId));
+      final rawProofs = entry['p'];
+      if (rawProofs is List) {
+        for (final rawProof in rawProofs) {
+          if (rawProof is Map && rawProof['a'] is int) {
+            final amount = rawProof['a'] as int;
+            if (amount <= 0) {
+              throw const CashuTokenCodecException(
+                'cashuB proof amount must be positive',
+              );
+            }
+            totalAmount += amount;
+          }
+        }
+      }
     }
     return CashuTokenMetadata(
       mint: mint,
       unit: unit is String ? unit : 'sat',
       memo: memo is String ? memo : null,
       keysetIds: List<String>.unmodifiable(keysetIds),
+      totalAmount: totalAmount,
     );
   }
   if (trimmed.startsWith('cashuA')) {
@@ -169,11 +185,23 @@ CashuTokenMetadata inspectCashuToken(String encoded) {
       throw const CashuTokenCodecException('cashuA token missing mint');
     }
     final keysetIds = <String>{};
+    var totalAmount = 0;
     final rawProofs = first['proofs'];
     if (rawProofs is List) {
       for (final rawProof in rawProofs) {
-        if (rawProof is Map && rawProof['id'] is String) {
-          keysetIds.add((rawProof['id'] as String).toLowerCase());
+        if (rawProof is Map) {
+          if (rawProof['id'] is String) {
+            keysetIds.add((rawProof['id'] as String).toLowerCase());
+          }
+          if (rawProof['amount'] is int) {
+            final amount = rawProof['amount'] as int;
+            if (amount <= 0) {
+              throw const CashuTokenCodecException(
+                'cashuA proof amount must be positive',
+              );
+            }
+            totalAmount += amount;
+          }
         }
       }
     }
@@ -182,6 +210,7 @@ CashuTokenMetadata inspectCashuToken(String encoded) {
       unit: obj['unit'] is String ? obj['unit'] as String : 'sat',
       memo: obj['memo'] is String ? obj['memo'] as String : null,
       keysetIds: List<String>.unmodifiable(keysetIds),
+      totalAmount: totalAmount,
     );
   }
   throw const CashuTokenCodecException(

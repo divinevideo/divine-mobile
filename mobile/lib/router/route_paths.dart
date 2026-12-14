@@ -142,6 +142,7 @@ abstract final class RoutePaths {
   static const videoRecorder = '/video-recorder';
   static const videoRepliesBase = '/video-replies';
   static const videoReplies = '$videoRepliesBase/:videoId';
+  static const wallet = '/wallet';
   static const welcome = '/welcome';
   static const welcomeLoginOptions = '/welcome/login-options';
   static const welcomeResetPassword = '$welcomeLoginOptions/reset-password';

@@ -19061,4 +19061,351 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'Tryck och håll var som helst för att filma';
+
+  @override
+  String get walletTitle => 'Plånbok';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu-ecash och Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'Plånboken är inte tillgänglig för det här kontot.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Godkänn plånboksinställning';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Din signerare behöver behörighet för att konfigurera din Cashu-plånbok.';
+
+  @override
+  String get walletApprovalNeededAction => 'Försök igen';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Kontrollerar en tidigare betalning i bakgrunden. Uppdatera om ditt saldo verkar ofullständigt.';
+
+  @override
+  String get walletRefreshTooltip => 'Uppdatera plånbok';
+
+  @override
+  String get walletDepositAction => 'Sätt in';
+
+  @override
+  String get walletWithdrawAction => 'Ta ut';
+
+  @override
+  String get walletReceiveTokenAction => 'Ta emot token';
+
+  @override
+  String get walletSendTokenAction => 'Skicka token';
+
+  @override
+  String get walletDepositTitle => 'Sätt in via Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Belopp (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Skapa faktura';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning-faktura';
+
+  @override
+  String get walletCopyInvoiceAction => 'Kopiera faktura';
+
+  @override
+  String get walletInvoiceCopied => 'Faktura kopierad till urklipp';
+
+  @override
+  String get walletCheckPaymentAction => 'Kontrollera betalning';
+
+  @override
+  String get walletDismissAction => 'Stäng';
+
+  @override
+  String get walletWithdrawTitle => 'Betala Lightning-faktura';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11-faktura';
+
+  @override
+  String get walletPayInvoiceAction => 'Betala faktura';
+
+  @override
+  String get walletReceiveTokenTitle => 'Lös in Cashu-token';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu-token (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Lös in';
+
+  @override
+  String get walletSendTokenTitle => 'Skapa Cashu-token';
+
+  @override
+  String get walletExportTokenAction => 'Skapa token';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu-token redo';
+
+  @override
+  String get walletCopyTokenAction => 'Kopiera token';
+
+  @override
+  String get walletTokenCopied => 'Token kopierad till urklipp';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning-adress kopierad';
+
+  @override
+  String get walletMintsSectionTitle => 'Mints';
+
+  @override
+  String get walletNoMintsConfigured => 'Inga mints konfigurerade än.';
+
+  @override
+  String get walletAddMintAction => 'Lägg till mint';
+
+  @override
+  String get walletAddMintTitle => 'Lägg till Cashu-mint';
+
+  @override
+  String get walletMintUrlLabel => 'Mint-URL';
+
+  @override
+  String get walletHistorySectionTitle => 'Senaste aktivitet';
+
+  @override
+  String get walletHistoryEmpty => 'Ingen plånboksaktivitet än.';
+
+  @override
+  String get walletHistoryReceived => 'Mottaget';
+
+  @override
+  String get walletHistorySent => 'Skickat';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Lade till $count sats i din plånbok',
+      one: 'Lade till $count sat i din plånbok',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Fakturan är inte betald än. Betala fakturan och kontrollera igen.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Löste in $count sats',
+      one: 'Löste in $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skapade en token på $count sats',
+      one: 'Skapade en token på $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Betalade $count sats',
+      one: 'Betalade $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending =>
+      'Betalningen väntar på bekräftelse.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Betalningsstatus är osäker — medlen kan fortfarande vara på väg. Uppdatera plånboken innan du försöker igen.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint tillagd';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Du har inte tillräckligt med sats för beloppet och avgifterna.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Den här personen kan inte ta emot Zaps.';
+
+  @override
+  String get walletGenericError => 'Plånboksåtgärden misslyckades';
+
+  @override
+  String get walletNotReadyError =>
+      'Plånboken är inte redo än. Öppna Plånbok i Inställningar för att slutföra konfigurationen.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Zappa $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Skicka en Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Eget belopp (sats)';
+
+  @override
+  String get zapCommentLabel => 'Meddelande (kan bli offentligt)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zappa $count sats',
+      one: 'Zappa $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Otillräckligt saldo. Sätt in sats via Lightning för att fortsätta.';
+
+  @override
+  String get zapAddSatsAction => 'Lägg till sats via Lightning';
+
+  @override
+  String get zapSendingLabel => 'Skickar Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zappade $count sats',
+      one: 'Zappade $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap väntar på bekräftelse';
+
+  @override
+  String get zapUncertainTitle => 'Zap-status osäker';
+
+  @override
+  String get zapUncertainBody =>
+      'Betalningen kan fortfarande vara på väg. Försök inte igen blint — uppdatera plånboken först.';
+
+  @override
+  String get zapFailedTitle => 'Zap misslyckades';
+
+  @override
+  String get zapDoneAction => 'Klar';
+
+  @override
+  String get zapRetryAction => 'Försök igen';
+
+  @override
+  String get zapCancelAction => 'Avbryt';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Att skicka Zaps är inaktiverat för det här kontot.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Kontrollera fakturan eller tokenet och försök igen.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Flytta dina plånboksmedel först';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Din plånbok innehåller fortfarande ecash-sats. Ta ut eller exportera ditt saldo innan du raderar det här kontot — raderade signeringsnycklar kan inte återställas.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'En plånboksbetalning håller fortfarande på att slutföras i bakgrunden. Öppna plånboken och uppdatera tills den är klar innan du raderar det här kontot.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Du har ett exporterat Cashu-token som ännu inte har lösts in. Kontrollera dess status eller ta tillbaka det innan du raderar det här kontot.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Det finns en lokal plånboksfil på den här enheten, men dess krypteringsnyckel kunde inte läsas. Kontrollera din plånbok innan du raderar det här kontot.';
+
+  @override
+  String get walletOpenWalletAction => 'Öppna plånbok';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ecash-saldon hålls av din Cashu-mint, inte av Divine. Divine kan inte återställa medel om en mint stänger ner eller slutar lösa in tokens.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Att skicka Zaps och nya insättningar är inaktiverade för det här kontot. Du kan fortfarande ta ut eller exportera ditt återstående saldo.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Ta tillbaka';
+
+  @override
+  String get walletReviewPaymentAction => 'Granska betalning';
+
+  @override
+  String get walletReviewTokenAction => 'Granska token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Belopp';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Max avgiftsreserv';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Redigera';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Det här tokenet kommer från en okänd mint ($mintHost). Lös bara in tokens från mints du litar på.';
+  }
 }

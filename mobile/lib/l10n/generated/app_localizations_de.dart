@@ -19243,4 +19243,350 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'Irgendwo tippen & halten zum Filmen';
+
+  @override
+  String get walletTitle => 'Wallet';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu-Ecash und Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Sats',
+      one: '$count Sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'Wallet ist für dieses Konto nicht verfügbar.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Wallet-Einrichtung bestätigen';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Dein Signer benötigt eine Berechtigung, um deine Cashu-Wallet einzurichten.';
+
+  @override
+  String get walletApprovalNeededAction => 'Erneut versuchen';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Eine frühere Zahlung wird im Hintergrund geprüft. Aktualisiere, falls dein Guthaben unvollständig wirkt.';
+
+  @override
+  String get walletRefreshTooltip => 'Wallet aktualisieren';
+
+  @override
+  String get walletDepositAction => 'Einzahlen';
+
+  @override
+  String get walletWithdrawAction => 'Auszahlen';
+
+  @override
+  String get walletReceiveTokenAction => 'Token empfangen';
+
+  @override
+  String get walletSendTokenAction => 'Token senden';
+
+  @override
+  String get walletDepositTitle => 'Über Lightning einzahlen';
+
+  @override
+  String get walletAmountSatsLabel => 'Betrag (Sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Rechnung erstellen';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning-Rechnung';
+
+  @override
+  String get walletCopyInvoiceAction => 'Rechnung kopieren';
+
+  @override
+  String get walletInvoiceCopied => 'Rechnung in die Zwischenablage kopiert';
+
+  @override
+  String get walletCheckPaymentAction => 'Zahlung prüfen';
+
+  @override
+  String get walletDismissAction => 'Schließen';
+
+  @override
+  String get walletWithdrawTitle => 'Lightning-Rechnung bezahlen';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11-Rechnung';
+
+  @override
+  String get walletPayInvoiceAction => 'Rechnung bezahlen';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashu-Token einlösen';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu-Token (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Einlösen';
+
+  @override
+  String get walletSendTokenTitle => 'Cashu-Token erstellen';
+
+  @override
+  String get walletExportTokenAction => 'Token erstellen';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu-Token bereit';
+
+  @override
+  String get walletCopyTokenAction => 'Token kopieren';
+
+  @override
+  String get walletTokenCopied => 'Token in die Zwischenablage kopiert';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning-Adresse kopiert';
+
+  @override
+  String get walletMintsSectionTitle => 'Mints';
+
+  @override
+  String get walletNoMintsConfigured => 'Noch keine Mints eingerichtet.';
+
+  @override
+  String get walletAddMintAction => 'Mint hinzufügen';
+
+  @override
+  String get walletAddMintTitle => 'Cashu-Mint hinzufügen';
+
+  @override
+  String get walletMintUrlLabel => 'Mint-URL';
+
+  @override
+  String get walletHistorySectionTitle => 'Letzte Aktivitäten';
+
+  @override
+  String get walletHistoryEmpty => 'Noch keine Wallet-Aktivitäten.';
+
+  @override
+  String get walletHistoryReceived => 'Empfangen';
+
+  @override
+  String get walletHistorySent => 'Gesendet';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Sats zu deiner Wallet hinzugefügt',
+      one: '$count Sat zu deiner Wallet hinzugefügt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Rechnung noch nicht bezahlt. Bezahle sie und prüfe erneut.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Sats eingelöst',
+      one: '$count Sat eingelöst',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Token über $count Sats erstellt',
+      one: 'Token über $count Sat erstellt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Sats bezahlt',
+      one: '$count Sat bezahlt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'Zahlung wartet auf Bestätigung.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Zahlungsstatus unklar — Mittel sind möglicherweise noch unterwegs. Aktualisiere deine Wallet vor einem erneuten Versuch.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint hinzugefügt';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Es fehlen Sats für den Betrag und die Gebühren.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Diese Person kann keine Zaps empfangen.';
+
+  @override
+  String get walletGenericError => 'Wallet-Vorgang fehlgeschlagen';
+
+  @override
+  String get walletNotReadyError =>
+      'Wallet ist noch nicht bereit. Öffne Wallet in den Einstellungen, um die Einrichtung abzuschließen.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '$recipient zappen';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zap senden';
+
+  @override
+  String get zapCustomAmountLabel => 'Eigener Betrag (Sats)';
+
+  @override
+  String get zapCommentLabel => 'Notiz (kann öffentlich sein)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Sats zappen',
+      one: '$count Sat zappen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Nicht genug Guthaben. Zahle Sats über Lightning ein, um fortzufahren.';
+
+  @override
+  String get zapAddSatsAction => 'Sats über Lightning hinzufügen';
+
+  @override
+  String get zapSendingLabel => 'Zap wird gesendet...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Sats gezappt',
+      one: '$count Sat gezappt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap wartet auf Bestätigung';
+
+  @override
+  String get zapUncertainTitle => 'Zap-Status unklar';
+
+  @override
+  String get zapUncertainBody =>
+      'Diese Zahlung ist möglicherweise noch unterwegs. Versuche es nicht blind erneut — aktualisiere zuerst deine Wallet.';
+
+  @override
+  String get zapFailedTitle => 'Zap fehlgeschlagen';
+
+  @override
+  String get zapDoneAction => 'Fertig';
+
+  @override
+  String get zapRetryAction => 'Erneut versuchen';
+
+  @override
+  String get zapCancelAction => 'Abbrechen';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Das Senden von Zaps ist für dieses Konto deaktiviert.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Bitte prüfe die Rechnung oder den Token und versuche es erneut.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Verschiebe zuerst dein Wallet-Guthaben';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Deine Wallet enthält noch Ecash-Sats. Hebe dein Guthaben ab oder exportiere es, bevor du dieses Konto löschst — gelöschte Signierschlüssel können nicht wiederhergestellt werden.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Eine Wallet-Zahlung wird noch im Hintergrund abgeschlossen. Öffne deine Wallet und aktualisiere sie bis zum Abschluss, bevor du dieses Konto löschst.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Du hast einen exportierten Cashu-Token, der noch nicht eingelöst wurde. Prüfe seinen Status oder hole ihn zurück, bevor du dieses Konto löschst.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Auf diesem Gerät existiert eine lokale Wallet-Datei, aber ihr Verschlüsselungsschlüssel konnte nicht gelesen werden. Prüfe deine Wallet, bevor du dieses Konto löschst.';
+
+  @override
+  String get walletOpenWalletAction => 'Wallet öffnen';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ecash-Guthaben werden von deiner Cashu-Mint verwahrt, nicht von Divine. Divine kann keine Mittel wiederherstellen, falls eine Mint schließt oder Token nicht mehr einlöst.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Das Senden von Zaps und neue Einzahlungen sind für dieses Konto deaktiviert. Du kannst dein verbleibendes Guthaben weiterhin abheben oder exportieren.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Zurückholen';
+
+  @override
+  String get walletReviewPaymentAction => 'Zahlung prüfen';
+
+  @override
+  String get walletReviewTokenAction => 'Token prüfen';
+
+  @override
+  String get walletPreviewAmountLabel => 'Betrag';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Max. Gebührenreserve';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Bearbeiten';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Dieser Token stammt von einer unbekannten Mint ($mintHost). Löse nur Token von Mints ein, denen du vertraust.';
+  }
 }

@@ -47,6 +47,7 @@ const _sharedValueExemptKeys = <String>{
   'categoryScienceFiction', // "SF" is the usual term in both ja and ko.
   'categoryTelevision', // "TV" is the usual term in both ko and sv.
   'rgbColorSemanticLabel', // "RGB" plus CJK punctuation in both ja and zh.
+  'walletBalanceSats', // "sats" is the Bitcoin unit abbreviation shared across ja/ko/zh/id/ms/vi.
 };
 
 void main() {

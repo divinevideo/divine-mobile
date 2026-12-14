@@ -50,6 +50,27 @@ class CashuTokenCodecException extends CashuException {
   const CashuTokenCodecException(super.message, [super.cause]);
 }
 
+/// Standard Cashu NUT-00 protocol error codes returned by mints.
+abstract final class CashuMintErrorCode {
+  /// Inputs (proofs) have already been spent at the mint.
+  static const int proofsAlreadySpent = 11001;
+
+  /// Inputs (proofs) are currently pending in an in-flight operation.
+  static const int proofsPending = 11002;
+
+  /// Outputs (`B_`) have already been signed by the mint.
+  static const int outputsAlreadySigned = 11003;
+
+  /// Outputs (`B_`) are currently pending in an in-flight operation.
+  static const int outputsPending = 11004;
+
+  /// Mint quote has already been issued.
+  static const int quoteAlreadyIssued = 20002;
+
+  /// Mint or melt quote is currently pending.
+  static const int quotePending = 20005;
+}
+
 /// Thrown when a Cashu mint HTTP request fails or returns a mint error payload.
 class CashuMintHttpException extends CashuException {
   /// Creates a [CashuMintHttpException].
@@ -69,4 +90,27 @@ class CashuMintHttpException extends CashuException {
 
   /// Cashu protocol error detail string, if returned by the mint.
   final String? detail;
+
+  /// Whether the mint explicitly refused this request with an HTTP 4xx
+  /// response or a structured Cashu protocol error code.
+  bool get isMintRefusal =>
+      mintErrorCode != null ||
+      (statusCode != null && statusCode! >= 400 && statusCode! < 500);
+
+  /// Whether the mint reported a transient "pending" error code (`11002`,
+  /// `11004`, or `20005`), meaning an earlier copy of the request may still be
+  /// settling.
+  bool get isPendingMintError =>
+      mintErrorCode == CashuMintErrorCode.proofsPending ||
+      mintErrorCode == CashuMintErrorCode.outputsPending ||
+      mintErrorCode == CashuMintErrorCode.quotePending;
+
+  /// Whether this error indicates the mint could not be reached (no HTTP
+  /// response / timeout / 502 / 503 / 504), as opposed to a per-request mint
+  /// error.
+  bool get isUnreachable =>
+      statusCode == null ||
+      statusCode == 502 ||
+      statusCode == 503 ||
+      statusCode == 504;
 }

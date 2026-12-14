@@ -97,9 +97,11 @@ void main() {
         throwsFormatException,
       );
       expect(
-        () => DleqProof.fromJson(
-          const <String, dynamic>{'e': 'aa', 's': 'bb', 'r': 123},
-        ),
+        () => DleqProof.fromJson(const <String, dynamic>{
+          'e': 'aa',
+          's': 'bb',
+          'r': 123,
+        }),
         throwsFormatException,
       );
     });
@@ -158,10 +160,7 @@ void main() {
       expect(MintQuoteState.parse('OTHER'), equals(MintQuoteState.unknown));
       expect(MeltQuoteState.parse('PENDING'), equals(MeltQuoteState.pending));
       expect(MeltQuoteState.parse('OTHER'), equals(MeltQuoteState.unknown));
-      expect(
-        ProofSpendState.parse('PENDING'),
-        equals(ProofSpendState.pending),
-      );
+      expect(ProofSpendState.parse('PENDING'), equals(ProofSpendState.pending));
       expect(ProofSpendState.parse('OTHER'), equals(ProofSpendState.unknown));
 
       final legacyMintPaid = MintQuote.fromJson(const <String, dynamic>{
@@ -170,7 +169,7 @@ void main() {
         'paid': true,
       });
       expect(legacyMintPaid.state, equals(MintQuoteState.paid));
-      expect(legacyMintPaid.props, hasLength(6));
+      expect(legacyMintPaid.claimableAmount, isNull);
 
       final legacyMintUnpaid = MintQuote.fromJson(const <String, dynamic>{
         'quote': 'q2',
@@ -241,6 +240,30 @@ void main() {
         }
       },
     );
+
+    test('MintQuote prefers NUT-23 amounts over the legacy state', () {
+      final response = <String, dynamic>{
+        'quote': 'quote-1',
+        'request': 'synthetic-invoice',
+        'amount': 8,
+        'amount_paid': 8,
+        'amount_issued': 3,
+        'state': 'UNPAID',
+      };
+      final partial = MintQuote.fromJson(response);
+      expect(partial.state, MintQuoteState.paid);
+      expect(partial.claimableAmount, 5);
+
+      response
+        ..remove('state')
+        ..['amount_issued'] = 8;
+      final issued = MintQuote.fromJson(response);
+      expect(issued.state, MintQuoteState.issued);
+      expect(issued.claimableAmount, 0);
+
+      response['amount_issued'] = 9;
+      expect(() => MintQuote.fromJson(response), throwsFormatException);
+    });
 
     test('MintInfo, CashuKeysetInfo, and CashuKeysetKeys edge cases', () {
       final info = MintInfo.fromJson(const <String, dynamic>{
@@ -333,10 +356,7 @@ void main() {
         normalizeMintUrl('https://[::1]:8443/'),
         equals('https://[::1]:8443'),
       );
-      expect(
-        normalizeMintUrl('https://[::1]/'),
-        equals('https://[::1]'),
-      );
+      expect(normalizeMintUrl('https://[::1]/'), equals('https://[::1]'));
       expect(
         () => normalizeMintUrl('https://[::1'),
         throwsA(isA<InvalidMintUrlException>()),

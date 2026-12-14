@@ -223,6 +223,10 @@ const _notLocations = {
   // to welcome or the home feed, `notifications` to /notifications/0.
   'notifications',
   'root',
+  // Compile-time gated behind kZapWalletCompiled (ENABLE_ZAP_WALLET=true).
+  // Absent from the default route table so App Store / Play builds tree-shake
+  // the wallet feature out.
+  'wallet',
 };
 
 void main() {

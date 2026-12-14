@@ -18934,4 +18934,348 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'Çekmek için herhangi bir yere dokun ve basılı tut';
+
+  @override
+  String get walletTitle => 'Cüzdan';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash ve Zap\'ler';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'Cüzdan bu hesap için kullanılamıyor.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Cüzdan kurulumunu onayla';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Cashu cüzdanını kurmak için imzalayıcının izni gerekiyor.';
+
+  @override
+  String get walletApprovalNeededAction => 'Tekrar dene';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Önceki bir ödeme arka planda kontrol ediliyor. Bakiyen eksik görünüyorsa yenile.';
+
+  @override
+  String get walletRefreshTooltip => 'Cüzdanı yenile';
+
+  @override
+  String get walletDepositAction => 'Yatır';
+
+  @override
+  String get walletWithdrawAction => 'Çek';
+
+  @override
+  String get walletReceiveTokenAction => 'Token al';
+
+  @override
+  String get walletSendTokenAction => 'Token gönder';
+
+  @override
+  String get walletDepositTitle => 'Lightning ile yatır';
+
+  @override
+  String get walletAmountSatsLabel => 'Tutar (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Fatura oluştur';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning faturası';
+
+  @override
+  String get walletCopyInvoiceAction => 'Faturayı kopyala';
+
+  @override
+  String get walletInvoiceCopied => 'Fatura panoya kopyalandı';
+
+  @override
+  String get walletCheckPaymentAction => 'Ödemeyi kontrol et';
+
+  @override
+  String get walletDismissAction => 'Kapat';
+
+  @override
+  String get walletWithdrawTitle => 'Lightning faturası öde';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 faturası';
+
+  @override
+  String get walletPayInvoiceAction => 'Faturayı öde';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashu token kullan';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu token (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Kullan';
+
+  @override
+  String get walletSendTokenTitle => 'Cashu token oluştur';
+
+  @override
+  String get walletExportTokenAction => 'Token oluştur';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu token hazır';
+
+  @override
+  String get walletCopyTokenAction => 'Tokeni kopyala';
+
+  @override
+  String get walletTokenCopied => 'Token panoya kopyalandı';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning adresi kopyalandı';
+
+  @override
+  String get walletMintsSectionTitle => 'Mintler';
+
+  @override
+  String get walletNoMintsConfigured => 'Henüz yapılandırılmış mint yok.';
+
+  @override
+  String get walletAddMintAction => 'Mint ekle';
+
+  @override
+  String get walletAddMintTitle => 'Cashu mint ekle';
+
+  @override
+  String get walletMintUrlLabel => 'Mint URL';
+
+  @override
+  String get walletHistorySectionTitle => 'Son etkinlikler';
+
+  @override
+  String get walletHistoryEmpty => 'Henüz cüzdan etkinliği yok.';
+
+  @override
+  String get walletHistoryReceived => 'Alındı';
+
+  @override
+  String get walletHistorySent => 'Gönderildi';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cüzdanına $count sats eklendi',
+      one: 'Cüzdanına $count sat eklendi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Fatura henüz ödenmedi. Faturayı ödeyip tekrar kontrol et.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats kullanıldı',
+      one: '$count sat kullanıldı',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats tutarında token oluşturuldu',
+      one: '$count sat tutarında token oluşturuldu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ödendi',
+      one: '$count sat ödendi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'Ödeme onay bekliyor.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Ödeme durumu belirsiz — fonlar hâlâ yolda olabilir. Tekrar denemeden önce cüzdanını yenile.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint eklendi';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Tutarı ve ücretleri karşılayacak kadar sat yok.';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'Bu kişi Zap alamıyor.';
+
+  @override
+  String get walletGenericError => 'Cüzdan işlemi başarısız oldu';
+
+  @override
+  String get walletNotReadyError =>
+      'Cüzdan henüz hazır değil. Kurulumu tamamlamak için Ayarlar\'dan Cüzdan\'ı aç.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '$recipient kişisine Zap gönder';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zap gönder';
+
+  @override
+  String get zapCustomAmountLabel => 'Özel tutar (sats)';
+
+  @override
+  String get zapCommentLabel => 'Not (herkese açık olabilir)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap gönder',
+      one: '$count sat Zap gönder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Yetersiz bakiye. Devam etmek için Lightning ile sats yatır.';
+
+  @override
+  String get zapAddSatsAction => 'Lightning ile sats ekle';
+
+  @override
+  String get zapSendingLabel => 'Zap gönderiliyor...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap gönderildi',
+      one: '$count sat Zap gönderildi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap onay bekliyor';
+
+  @override
+  String get zapUncertainTitle => 'Zap durumu belirsiz';
+
+  @override
+  String get zapUncertainBody =>
+      'Bu ödeme hâlâ yolda olabilir. Körlemesine tekrar deneme — tekrar göndermeden önce cüzdanını yenile.';
+
+  @override
+  String get zapFailedTitle => 'Zap başarısız oldu';
+
+  @override
+  String get zapDoneAction => 'Bitti';
+
+  @override
+  String get zapRetryAction => 'Tekrar dene';
+
+  @override
+  String get zapCancelAction => 'İptal';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Bu hesap için Zap gönderme devre dışı bırakıldı.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Lütfen faturayı veya jetonu kontrol edip tekrar deneyin.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Önce cüzdan bakiyenizi taşıyın';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Cüzdanınızda hâlâ ecash sat bulunuyor. Bu hesabı silmeden önce bakiyenizi çekin veya dışa aktarın — silinen imzalama anahtarları geri alınamaz.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Bir cüzdan ödemesi arka planda hâlâ sonuçlanıyor. Bu hesabı silmeden önce cüzdanınızı açıp işlem bitene kadar yenileyin.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Henüz alınmamış, dışa aktarılmış bir Cashu jetonunuz var. Bu hesabı silmeden önce durumunu kontrol edin veya geri alın.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Bu cihazda yerel bir cüzdan dosyası var ancak şifreleme anahtarı okunamadı. Bu hesabı silmeden önce cüzdanınızı kontrol edin.';
+
+  @override
+  String get walletOpenWalletAction => 'Cüzdanı Aç';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ecash bakiyeleri Divine tarafından değil Cashu darphaneniz tarafından tutulur. Bir darphane kapanırsa veya jetonları kabul etmeyi bırakırsa Divine fonları kurtaramaz.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Bu hesap için Zap gönderme ve yeni yatırma işlemleri devre dışı. Kalan bakiyenizi yine de çekebilir veya dışa aktarabilirsiniz.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Geri al';
+
+  @override
+  String get walletReviewPaymentAction => 'Ödemeyi incele';
+
+  @override
+  String get walletReviewTokenAction => 'Jetonu incele';
+
+  @override
+  String get walletPreviewAmountLabel => 'Tutar';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Maks. ücret rezervi';
+
+  @override
+  String get walletPreviewMintLabel => 'Darphane';
+
+  @override
+  String get walletEditInputAction => 'Düzenle';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Bu jeton tanınmayan bir darphaneden ($mintHost) geliyor. Yalnızca güvendiğiniz darphanelerin jetonlarını kullanın.';
+  }
 }

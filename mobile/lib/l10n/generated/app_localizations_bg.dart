@@ -19185,4 +19185,349 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'Докосни и задръж някъде за запис';
+
+  @override
+  String get walletTitle => 'Портфейл';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash и Zap-ове';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'Портфейлът не е наличен за този акаунт.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Одобрете настройката на портфейла';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Вашият подписващ клиент се нуждае от разрешение, за да настрои вашия Cashu портфейл.';
+
+  @override
+  String get walletApprovalNeededAction => 'Опитайте отново';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Проверява се предишно плащане във фонов режим. Обновете, ако балансът изглежда непълен.';
+
+  @override
+  String get walletRefreshTooltip => 'Обновяване на портфейла';
+
+  @override
+  String get walletDepositAction => 'Депозит';
+
+  @override
+  String get walletWithdrawAction => 'Теглене';
+
+  @override
+  String get walletReceiveTokenAction => 'Получи токен';
+
+  @override
+  String get walletSendTokenAction => 'Изпрати токен';
+
+  @override
+  String get walletDepositTitle => 'Депозит чрез Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Сума (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Създай фактура';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning фактура';
+
+  @override
+  String get walletCopyInvoiceAction => 'Копирай фактурата';
+
+  @override
+  String get walletInvoiceCopied => 'Фактурата е копирана в клипборда';
+
+  @override
+  String get walletCheckPaymentAction => 'Провери плащането';
+
+  @override
+  String get walletDismissAction => 'Затвори';
+
+  @override
+  String get walletWithdrawTitle => 'Плати Lightning фактура';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 фактура';
+
+  @override
+  String get walletPayInvoiceAction => 'Плати фактурата';
+
+  @override
+  String get walletReceiveTokenTitle => 'Осребри Cashu токен';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu токен (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Осребри';
+
+  @override
+  String get walletSendTokenTitle => 'Създай Cashu токен';
+
+  @override
+  String get walletExportTokenAction => 'Създай токен';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu токенът е готов';
+
+  @override
+  String get walletCopyTokenAction => 'Копирай токена';
+
+  @override
+  String get walletTokenCopied => 'Токенът е копиран в клипборда';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning адресът е копиран';
+
+  @override
+  String get walletMintsSectionTitle => 'Минтове';
+
+  @override
+  String get walletNoMintsConfigured => 'Все още няма настроени минтове.';
+
+  @override
+  String get walletAddMintAction => 'Добави минт';
+
+  @override
+  String get walletAddMintTitle => 'Добави Cashu минт';
+
+  @override
+  String get walletMintUrlLabel => 'URL на минта';
+
+  @override
+  String get walletHistorySectionTitle => 'Скорошна активност';
+
+  @override
+  String get walletHistoryEmpty => 'Все още няма активност в портфейла.';
+
+  @override
+  String get walletHistoryReceived => 'Получено';
+
+  @override
+  String get walletHistorySent => 'Изпратено';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добавени са $count sats към портфейла ви',
+      one: 'Добавен е $count sat към портфейла ви',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Фактурата все още не е платена. Платете я и проверете отново.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Осребрени са $count sats',
+      one: 'Осребрен е $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Създаден е токен за $count sats',
+      one: 'Създаден е токен за $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Платени са $count sats',
+      one: 'Платен е $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'Плащането очаква потвърждение.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Статусът на плащането е несигурен — средствата може все още да се обработват. Обновете портфейла преди нов опит.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Минтът е добавен';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Няма достатъчно сатошита за сумата и таксите.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Получателят не може да приема Zaps.';
+
+  @override
+  String get walletGenericError => 'Операцията с портфейла не бе успешна';
+
+  @override
+  String get walletNotReadyError =>
+      'Портфейлът все още не е готов. Отворете Портфейл в Настройки, за да завършите настройката.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Изпрати Zap на $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Изпрати Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Персонализирана сума (sats)';
+
+  @override
+  String get zapCommentLabel => 'Бележка (може да е публична)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Изпрати $count sats',
+      one: 'Изпрати $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Недостатъчен баланс. Депозирайте sats чрез Lightning, за да продължите.';
+
+  @override
+  String get zapAddSatsAction => 'Добави sats чрез Lightning';
+
+  @override
+  String get zapSendingLabel => 'Изпращане на Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Изпратени са $count sats',
+      one: 'Изпратен е $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap очаква потвърждение';
+
+  @override
+  String get zapUncertainTitle => 'Несигурен статус на Zap';
+
+  @override
+  String get zapUncertainBody =>
+      'Това плащане може все още да се обработва. Не опитвайте отново на сляпо — обновете портфейла си първо.';
+
+  @override
+  String get zapFailedTitle => 'Zap не бе успешен';
+
+  @override
+  String get zapDoneAction => 'Готово';
+
+  @override
+  String get zapRetryAction => 'Опитайте отново';
+
+  @override
+  String get zapCancelAction => 'Отказ';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Изпращането на Zaps е деактивирано за този акаунт.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Моля, проверете фактурата или токена и опитайте отново.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Първо преместете средствата от портфейла';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Портфейлът ви все още съдържа ecash сатоши. Изтеглете или експортирайте баланса си, преди да изтриете този акаунт — изтритите ключове за подписване не могат да бъдат възстановени.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Плащане от портфейла все още се обработва във фонов режим. Отворете портфейла си и опреснете, докато приключи, преди да изтриете този акаунт.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Имате експортиран Cashu токен, който все още не е осребрен. Проверете статуса му или го върнете обратно, преди да изтриете този акаунт.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'На това устройство има локален файл на портфейла, но ключът му за шифроване не можа да бъде прочетен. Проверете портфейла си, преди да изтриете този акаунт.';
+
+  @override
+  String get walletOpenWalletAction => 'Отвори портфейла';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Балансите в ecash се съхраняват от вашия Cashu mint, а не от Divine. Divine не може да възстанови средства, ако даден mint спре работа или престане да приема токени.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Изпращането на Zaps и новите депозити са деактивирани за този акаунт. Все още можете да изтеглите или експортирате оставащия си баланс.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Върни обратно';
+
+  @override
+  String get walletReviewPaymentAction => 'Преглед на плащането';
+
+  @override
+  String get walletReviewTokenAction => 'Преглед на токена';
+
+  @override
+  String get walletPreviewAmountLabel => 'Сума';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Макс. резерв за такса';
+
+  @override
+  String get walletPreviewMintLabel => 'Минт';
+
+  @override
+  String get walletEditInputAction => 'Редактирай';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Този токен е от непознат mint ($mintHost). Осребрявайте токени само от mint-ове, на които имате доверие.';
+  }
 }

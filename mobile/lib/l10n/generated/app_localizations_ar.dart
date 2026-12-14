@@ -19093,4 +19093,374 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'اضغط مطولاً في أي مكان للتصوير';
+
+  @override
+  String get walletTitle => 'المحفظة';
+
+  @override
+  String get walletSettingsSubtitle => 'نقد Cashu الإلكتروني وZaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      many: '$count sats',
+      few: '$count sats',
+      two: '$count sats',
+      one: '$count sat',
+      zero: '$count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'المحفظة غير متوفرة لهذا الحساب.';
+
+  @override
+  String get walletApprovalNeededTitle => 'الموافقة على إعداد المحفظة';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'يحتاج الموقّع الخاص بك إلى إذن لإعداد محفظة Cashu.';
+
+  @override
+  String get walletApprovalNeededAction => 'حاول مجدداً';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'جارٍ التحقق من دفعة سابقة في الخلفية. حدّث المحفظة إذا بدا الرصيد غير مكتمل.';
+
+  @override
+  String get walletRefreshTooltip => 'تحديث المحفظة';
+
+  @override
+  String get walletDepositAction => 'إيداع';
+
+  @override
+  String get walletWithdrawAction => 'سحب';
+
+  @override
+  String get walletReceiveTokenAction => 'استلام رمز';
+
+  @override
+  String get walletSendTokenAction => 'إرسال رمز';
+
+  @override
+  String get walletDepositTitle => 'الإيداع عبر Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'المبلغ (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'إنشاء فاتورة';
+
+  @override
+  String get walletInvoiceReadyTitle => 'فاتورة Lightning';
+
+  @override
+  String get walletCopyInvoiceAction => 'نسخ الفاتورة';
+
+  @override
+  String get walletInvoiceCopied => 'تم نسخ الفاتورة إلى الحافظة';
+
+  @override
+  String get walletCheckPaymentAction => 'التحقق من الدفع';
+
+  @override
+  String get walletDismissAction => 'إغلاق';
+
+  @override
+  String get walletWithdrawTitle => 'دفع فاتورة Lightning';
+
+  @override
+  String get walletInvoiceInputLabel => 'فاتورة BOLT11';
+
+  @override
+  String get walletPayInvoiceAction => 'دفع الفاتورة';
+
+  @override
+  String get walletReceiveTokenTitle => 'استرداد رمز Cashu';
+
+  @override
+  String get walletTokenInputLabel => 'رمز Cashu (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'استرداد';
+
+  @override
+  String get walletSendTokenTitle => 'إنشاء رمز Cashu';
+
+  @override
+  String get walletExportTokenAction => 'إنشاء رمز';
+
+  @override
+  String get walletExportedTokenTitle => 'رمز Cashu جاهز';
+
+  @override
+  String get walletCopyTokenAction => 'نسخ الرمز';
+
+  @override
+  String get walletTokenCopied => 'تم نسخ الرمز إلى الحافظة';
+
+  @override
+  String get walletLightningAddressCopied => 'تم نسخ عنوان Lightning';
+
+  @override
+  String get walletMintsSectionTitle => 'الجهات المصدرة';
+
+  @override
+  String get walletNoMintsConfigured => 'لم يتم إعداد أي جهة مصدرة بعد.';
+
+  @override
+  String get walletAddMintAction => 'إضافة جهة مصدرة';
+
+  @override
+  String get walletAddMintTitle => 'إضافة جهة Cashu مصدرة';
+
+  @override
+  String get walletMintUrlLabel => 'رابط الجهة المصدرة';
+
+  @override
+  String get walletHistorySectionTitle => 'النشاط الأخير';
+
+  @override
+  String get walletHistoryEmpty => 'لا يوجد نشاط في المحفظة بعد.';
+
+  @override
+  String get walletHistoryReceived => 'مستلم';
+
+  @override
+  String get walletHistorySent => 'مرسل';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تمت إضافة $count sats إلى محفظتك',
+      many: 'تمت إضافة $count sats إلى محفظتك',
+      few: 'تمت إضافة $count sats إلى محفظتك',
+      two: 'تمت إضافة $count sats إلى محفظتك',
+      one: 'تمت إضافة $count sat إلى محفظتك',
+      zero: 'تمت إضافة $count sats إلى محفظتك',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'لم يتم دفع الفاتورة بعد. ادفع الفاتورة وتحقق مرة أخرى.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم استرداد $count sats',
+      many: 'تم استرداد $count sats',
+      few: 'تم استرداد $count sats',
+      two: 'تم استرداد $count sats',
+      one: 'تم استرداد $count sat',
+      zero: 'تم استرداد $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم إنشاء رمز بقيمة $count sats',
+      many: 'تم إنشاء رمز بقيمة $count sats',
+      few: 'تم إنشاء رمز بقيمة $count sats',
+      two: 'تم إنشاء رمز بقيمة $count sats',
+      one: 'تم إنشاء رمز بقيمة $count sat',
+      zero: 'تم إنشاء رمز بقيمة $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم دفع $count sats',
+      many: 'تم دفع $count sats',
+      few: 'تم دفع $count sats',
+      two: 'تم دفع $count sats',
+      one: 'تم دفع $count sat',
+      zero: 'تم دفع $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'الدفع بانتظار التأكيد.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'حالة الدفع غير مؤكدة — قد تكون الأموال لا تزال قيد التحويل. حدّث محفظتك قبل إعادة المحاولة.';
+
+  @override
+  String get walletFeedbackMintAdded => 'تمت إضافة الجهة المصدرة';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'لا توجد ساتوشيات كافية لتغطية المبلغ والرسوم.';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'لا يمكن للمستلم تلقي Zaps.';
+
+  @override
+  String get walletGenericError => 'فشلت عملية المحفظة';
+
+  @override
+  String get walletNotReadyError =>
+      'المحفظة ليست جاهزة بعد. افتح المحفظة في الإعدادات لإكمال الإعداد.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'أرسل Zap إلى $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'أرسل Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'مبلغ مخصص (sats)';
+
+  @override
+  String get zapCommentLabel => 'ملاحظة (قد تكون علنية)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أرسل $count sats',
+      many: 'أرسل $count sats',
+      few: 'أرسل $count sats',
+      two: 'أرسل $count sats',
+      one: 'أرسل $count sat',
+      zero: 'أرسل $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'الرصيد غير كافٍ. أودِع sats عبر Lightning للمتابعة.';
+
+  @override
+  String get zapAddSatsAction => 'إضافة sats عبر Lightning';
+
+  @override
+  String get zapSendingLabel => 'جارٍ إرسال Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم إرسال $count sats',
+      many: 'تم إرسال $count sats',
+      few: 'تم إرسال $count sats',
+      two: 'تم إرسال $count sats',
+      one: 'تم إرسال $count sat',
+      zero: 'تم إرسال $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap بانتظار التأكيد';
+
+  @override
+  String get zapUncertainTitle => 'حالة Zap غير مؤكدة';
+
+  @override
+  String get zapUncertainBody =>
+      'قد تكون هذه الدفعة لا تزال قيد التحويل. لا تعِد المحاولة دون التحقق — حدّث محفظتك أولاً.';
+
+  @override
+  String get zapFailedTitle => 'فشل Zap';
+
+  @override
+  String get zapDoneAction => 'تم';
+
+  @override
+  String get zapRetryAction => 'حاول مجدداً';
+
+  @override
+  String get zapCancelAction => 'إلغاء';
+
+  @override
+  String get walletPaymentSendingDisabled => 'تم تعطيل إرسال Zaps لهذا الحساب.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'يرجى التحقق من الفاتورة أو الرمز والمحاولة مرة أخرى.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle => 'انقل أموال محفظتك أولاً';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'لا تزال محفظتك تحتوي على رصيد ecash. اسحب رصيدك أو صدّره قبل حذف هذا الحساب — لا يمكن استعادة مفاتيح التوقيع المحذوفة.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'لا تزال هناك دفعة محفظة قيد التسوية في الخلفية. افتح محفظتك وحدّثها حتى تكتمل قبل حذف هذا الحساب.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'لديك رمز Cashu مُصدَّر لم يُسترد بعد. تحقق من حالته أو استعده قبل حذف هذا الحساب.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'يوجد ملف محفظة محلي على هذا الجهاز، لكن تعذرت قراءة مفتاح التشفير الخاص به. تحقق من محفظتك قبل حذف هذا الحساب.';
+
+  @override
+  String get walletOpenWalletAction => 'افتح المحفظة';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'تُحفظ أرصدة ecash لدى مزوّد Cashu الخاص بك وليس لدى Divine. لا يمكن لـ Divine استرداد الأموال إذا أغلق المزوّد أو توقف عن صرف الرموز.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'تم تعطيل إرسال Zaps والإيداعات الجديدة لهذا الحساب. لا يزال بإمكانك سحب رصيدك المتبقي أو تصديره.';
+
+  @override
+  String get walletTakeBackTokenAction => 'استعادة الرمز';
+
+  @override
+  String get walletReviewPaymentAction => 'مراجعة الدفع';
+
+  @override
+  String get walletReviewTokenAction => 'مراجعة الرمز';
+
+  @override
+  String get walletPreviewAmountLabel => 'المبلغ';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'الحد الأقصى لاحتياطي الرسوم';
+
+  @override
+  String get walletPreviewMintLabel => 'المزوّد';
+
+  @override
+  String get walletEditInputAction => 'تعديل';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'هذا الرمز صادر من مزوّد غير معروف ($mintHost). استرد الرموز فقط من المزوّدين الذين تثق بهم.';
+  }
 }

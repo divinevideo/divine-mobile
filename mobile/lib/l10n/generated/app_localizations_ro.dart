@@ -19380,4 +19380,357 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoRecorderShutterHintClassic =>
       'Atinge și ține apăsat oriunde ca să filmezi';
+
+  @override
+  String get walletTitle => 'Portofel';
+
+  @override
+  String get walletSettingsSubtitle => 'Ecash Cashu și Zap-uri';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      few: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'Portofelul nu este disponibil pentru acest cont.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Aprobă configurarea portofelului';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Semnatarul tău are nevoie de permisiune pentru a configura portofelul Cashu.';
+
+  @override
+  String get walletApprovalNeededAction => 'Încearcă din nou';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Se verifică o plată anterioară în fundal. Reîmprospătează dacă soldul pare incomplet.';
+
+  @override
+  String get walletRefreshTooltip => 'Reîmprospătează portofelul';
+
+  @override
+  String get walletDepositAction => 'Depune';
+
+  @override
+  String get walletWithdrawAction => 'Retrage';
+
+  @override
+  String get walletReceiveTokenAction => 'Primește token';
+
+  @override
+  String get walletSendTokenAction => 'Trimite token';
+
+  @override
+  String get walletDepositTitle => 'Depune prin Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Sumă (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Creează factură';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Factură Lightning';
+
+  @override
+  String get walletCopyInvoiceAction => 'Copiază factura';
+
+  @override
+  String get walletInvoiceCopied => 'Factura a fost copiată în clipboard';
+
+  @override
+  String get walletCheckPaymentAction => 'Verifică plata';
+
+  @override
+  String get walletDismissAction => 'Închide';
+
+  @override
+  String get walletWithdrawTitle => 'Plătește factură Lightning';
+
+  @override
+  String get walletInvoiceInputLabel => 'Factură BOLT11';
+
+  @override
+  String get walletPayInvoiceAction => 'Plătește factura';
+
+  @override
+  String get walletReceiveTokenTitle => 'Revendică token Cashu';
+
+  @override
+  String get walletTokenInputLabel => 'Token Cashu (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Revendică';
+
+  @override
+  String get walletSendTokenTitle => 'Creează token Cashu';
+
+  @override
+  String get walletExportTokenAction => 'Creează token';
+
+  @override
+  String get walletExportedTokenTitle => 'Token Cashu gata';
+
+  @override
+  String get walletCopyTokenAction => 'Copiază token';
+
+  @override
+  String get walletTokenCopied => 'Tokenul a fost copiat în clipboard';
+
+  @override
+  String get walletLightningAddressCopied => 'Adresa Lightning a fost copiată';
+
+  @override
+  String get walletMintsSectionTitle => 'Mint-uri';
+
+  @override
+  String get walletNoMintsConfigured => 'Nu există mint-uri configurate încă.';
+
+  @override
+  String get walletAddMintAction => 'Adaugă mint';
+
+  @override
+  String get walletAddMintTitle => 'Adaugă mint Cashu';
+
+  @override
+  String get walletMintUrlLabel => 'URL mint';
+
+  @override
+  String get walletHistorySectionTitle => 'Activitate recentă';
+
+  @override
+  String get walletHistoryEmpty => 'Nicio activitate în portofel încă.';
+
+  @override
+  String get walletHistoryReceived => 'Primit';
+
+  @override
+  String get walletHistorySent => 'Trimis';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'S-au adăugat $count sats în portofel',
+      few: 'S-au adăugat $count sats în portofel',
+      one: 'S-a adăugat $count sat în portofel',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Factura nu este încă plătită. Plătește factura și verifică din nou.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'S-au revendicat $count sats',
+      few: 'S-au revendicat $count sats',
+      one: 'S-a revendicat $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'S-a creat un token de $count sats',
+      few: 'S-a creat un token de $count sats',
+      one: 'S-a creat un token de $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'S-au plătit $count sats',
+      few: 'S-au plătit $count sats',
+      one: 'S-a plătit $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'Plata așteaptă confirmarea.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Starea plății este incertă — fondurile pot fi încă în tranzit. Reîmprospătează portofelul înainte de a reîncerca.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint adăugat';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Nu ai destui sats pentru a acoperi suma și comisioanele.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Această persoană nu poate primi Zap-uri.';
+
+  @override
+  String get walletGenericError => 'Operațiunea portofelului a eșuat';
+
+  @override
+  String get walletNotReadyError =>
+      'Portofelul nu este încă gata. Deschide Portofel din Setări pentru a finaliza configurarea.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Trimite Zap lui $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Trimite un Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Sumă personalizată (sats)';
+
+  @override
+  String get zapCommentLabel => 'Notă (poate fi publică)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Trimite $count sats',
+      few: 'Trimite $count sats',
+      one: 'Trimite $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Sold insuficient. Depune sats prin Lightning pentru a continua.';
+
+  @override
+  String get zapAddSatsAction => 'Adaugă sats prin Lightning';
+
+  @override
+  String get zapSendingLabel => 'Se trimite Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ai trimis $count sats',
+      few: 'Ai trimis $count sats',
+      one: 'Ai trimis $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap în așteptarea confirmării';
+
+  @override
+  String get zapUncertainTitle => 'Stare Zap incertă';
+
+  @override
+  String get zapUncertainBody =>
+      'Această plată poate fi încă în tranzit. Nu reîncerca orbește — reîmprospătează portofelul înainte de a trimite din nou.';
+
+  @override
+  String get zapFailedTitle => 'Zap eșuat';
+
+  @override
+  String get zapDoneAction => 'Gata';
+
+  @override
+  String get zapRetryAction => 'Încearcă din nou';
+
+  @override
+  String get zapCancelAction => 'Anulează';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Trimiterea de Zaps este dezactivată pentru acest cont.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Verifică factura sau tokenul și încearcă din nou.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Mută mai întâi fondurile din portofel';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Portofelul tău conține încă sats ecash. Retrage sau exportă soldul înainte de a șterge acest cont — cheile de semnare șterse nu pot fi recuperate.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'O plată din portofel este încă în curs de decontare în fundal. Deschide portofelul și reîmprospătează până se finalizează înainte de a șterge acest cont.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Ai un token Cashu exportat care nu a fost încă revendicat. Verifică-i starea sau recuperează-l înainte de a șterge acest cont.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Există un fișier local de portofel pe acest dispozitiv, dar cheia sa de criptare nu a putut fi citită. Verifică portofelul înainte de a șterge acest cont.';
+
+  @override
+  String get walletOpenWalletAction => 'Deschide portofelul';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Soldurile ecash sunt păstrate de mint-ul tău Cashu, nu de Divine. Divine nu poate recupera fonduri dacă un mint se închide sau nu mai onorează tokenurile.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Trimiterea de Zaps și depunerile noi sunt dezactivate pentru acest cont. Poți în continuare să retragi sau să exporți soldul rămas.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Ia înapoi';
+
+  @override
+  String get walletReviewPaymentAction => 'Verifică plata';
+
+  @override
+  String get walletReviewTokenAction => 'Verifică tokenul';
+
+  @override
+  String get walletPreviewAmountLabel => 'Sumă';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Rezervă max. comision';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Editează';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Acest token provine de la un mint necunoscut ($mintHost). Revendică doar tokenuri de la mint-uri de încredere.';
+  }
 }

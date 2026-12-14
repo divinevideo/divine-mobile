@@ -42,6 +42,7 @@ import 'package:openvine/providers/sound_library_service_provider.dart';
 import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/services/analytics_ingest_client.dart';
 import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/clip_library_service.dart';
@@ -937,6 +938,10 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
           await requiredCleanup(
             'removedMessageIds',
             () => db.removedMessageIdsDao.clearAllForUser(userPubkey),
+          );
+          await requiredCleanup(
+            'walletLocalStore',
+            () => ref.read(walletAccountCleanupProvider)(userPubkey),
           );
         }
         // Queued kind 22236 views wait for their account's next session to
