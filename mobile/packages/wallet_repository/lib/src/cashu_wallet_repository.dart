@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:bip340/bip340.dart' as bip340;
 import 'package:cashu_client/cashu_client.dart';
@@ -559,7 +560,10 @@ class CashuWalletRepository implements WalletRepository {
       if (existingInfo != null) ...existingInfo.relays,
     }.toList();
 
+    final retractionAt = state.nutzapRetractionAt;
     final needsPublish =
+        retractionAt != null ||
+        local10019 == null ||
         existingInfo == null ||
         existingInfo.pubkeyXOnly != expectedXOnly ||
         !usableLocalMints.every(
@@ -580,7 +584,18 @@ class CashuWalletRepository implements WalletRepository {
       relayUrls: mergedRelays,
       allowInsecureLocalhost: _config.allowInsecureLocalhost,
     );
-    final unsigned = Event(_accountPubkey, WalletKind.nutzapInfo, tags, '');
+    final now = _clock().millisecondsSinceEpoch ~/ 1000;
+    final lastEventAt = math.max(
+      retractionAt ?? 0,
+      winning10019?.createdAt ?? 0,
+    );
+    final unsigned = Event(
+      _accountPubkey,
+      WalletKind.nutzapInfo,
+      tags,
+      '',
+      createdAt: math.max(now, lastEventAt + 1),
+    );
     final signed = await _signWalletEvent(unsigned);
     if (signed == null) return;
 
@@ -588,7 +603,13 @@ class CashuWalletRepository implements WalletRepository {
       localNutzapInfoEventJson: jsonEncode(signed.toJson()),
     );
     await _saveState(updated);
-    await _publishWalletEvent(signed);
+    final outcome = await _publishWalletEvent(
+      signed,
+      targetRelays: retractionAt == null ? null : _nostrClient.writableRelays,
+    );
+    if (retractionAt != null && outcome.acceptedByAll) {
+      await _saveState(updated.copyWith(clearNutzapRetraction: true));
+    }
   }
 
   @override
@@ -750,6 +771,10 @@ class CashuWalletRepository implements WalletRepository {
       // Collect incoming NIP-61 kind 9321 nutzaps only when enabled and not
       // in withdraw-only posture.
       if (_config.nutzapsEnabled && (_canSendZaps?.call() ?? true)) {
+        if (state.nutzapRetractionAt != null) {
+          await _ensureNutzapInfoSynced(state);
+          state = await _loadState();
+        }
         state = await _collectIncomingNutzaps(state);
       }
       // Register and collect D14 Lightning-address quotes if configured and
@@ -2624,6 +2649,18 @@ class CashuWalletRepository implements WalletRepository {
         // which can make a partial retraction appear complete.
         final targets = _nostrClient.writableRelays;
         if (signedDelete != null && targets.isNotEmpty) {
+          if (state != null &&
+              (state.walletPrivkeyHex != null || localEvent != null)) {
+            // A relay can apply the deletion even if its acknowledgement
+            // never arrives. Persist the cutoff before sending the request.
+            state = state.copyWith(
+              nutzapRetractionAt: math.max(
+                state.nutzapRetractionAt ?? 0,
+                signedDelete.createdAt,
+              ),
+            );
+            await _saveState(state);
+          }
           final outcome = await _publishWalletEvent(
             signedDelete,
             targetRelays: targets,

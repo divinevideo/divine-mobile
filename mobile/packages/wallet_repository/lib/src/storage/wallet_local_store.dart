@@ -510,6 +510,7 @@ class WalletLocalState extends Equatable {
     this.pendingHistoryEntries = const <PendingHistoryEntry>[],
     this.localWalletEventJson,
     this.localNutzapInfoEventJson,
+    this.nutzapRetractionAt,
     this.decryptedTokenCache = const <String, CachedTokenEvent>{},
     this.pendingOperations = const <PendingMintOperation>[],
     this.processedNutzapIds = const <String>{},
@@ -588,6 +589,7 @@ class WalletLocalState extends Equatable {
               .toList(),
       localWalletEventJson: json['localWalletEventJson'] as String?,
       localNutzapInfoEventJson: json['localNutzapInfoEventJson'] as String?,
+      nutzapRetractionAt: json['nutzapRetractionAt'] as int?,
       decryptedTokenCache: decryptedTokenCache,
       pendingOperations:
           (json['pendingOperations'] as List<dynamic>? ?? const [])
@@ -680,6 +682,9 @@ class WalletLocalState extends Equatable {
   /// Local signed `10019` event JSON saved before publishing.
   final String? localNutzapInfoEventJson;
 
+  /// New advertisements must be newer than this NIP-09 deletion timestamp.
+  final int? nutzapRetractionAt;
+
   /// Decrypt-once cache of immutable `7375` events keyed by event ID.
   final Map<String, CachedTokenEvent> decryptedTokenCache;
 
@@ -725,6 +730,8 @@ class WalletLocalState extends Equatable {
     String? localWalletEventJson,
     String? localNutzapInfoEventJson,
     bool clearLocalNutzapInfo = false,
+    int? nutzapRetractionAt,
+    bool clearNutzapRetraction = false,
     Map<String, CachedTokenEvent>? decryptedTokenCache,
     List<PendingMintOperation>? pendingOperations,
     Set<String>? processedNutzapIds,
@@ -749,6 +756,9 @@ class WalletLocalState extends Equatable {
     localNutzapInfoEventJson: clearLocalNutzapInfo
         ? null
         : (localNutzapInfoEventJson ?? this.localNutzapInfoEventJson),
+    nutzapRetractionAt: clearNutzapRetraction
+        ? null
+        : nutzapRetractionAt ?? this.nutzapRetractionAt,
     decryptedTokenCache: decryptedTokenCache ?? this.decryptedTokenCache,
     pendingOperations: pendingOperations ?? this.pendingOperations,
     processedNutzapIds: processedNutzapIds ?? this.processedNutzapIds,
@@ -785,6 +795,7 @@ class WalletLocalState extends Equatable {
           .toList(),
     'localWalletEventJson': ?localWalletEventJson,
     'localNutzapInfoEventJson': ?localNutzapInfoEventJson,
+    'nutzapRetractionAt': ?nutzapRetractionAt,
     if (decryptedTokenCache.isNotEmpty)
       'decryptedTokenCache': <String, dynamic>{
         for (final entry in decryptedTokenCache.entries)
@@ -837,6 +848,7 @@ class WalletLocalState extends Equatable {
     pendingHistoryEntries,
     localWalletEventJson,
     localNutzapInfoEventJson,
+    nutzapRetractionAt,
     decryptedTokenCache,
     pendingOperations,
     processedNutzapIds,

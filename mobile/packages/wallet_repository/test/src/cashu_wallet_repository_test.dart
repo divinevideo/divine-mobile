@@ -2859,6 +2859,106 @@ void main() {
       },
     );
 
+    test(
+      'publishes a newer advertisement after a partial retraction',
+      () async {
+        final signer = LocalNostrSigner(accountPriv);
+        final oldAdvertisement = (await signer.signEvent(
+          Event(
+            accountPub,
+            WalletKind.nutzapInfo,
+            buildNutzapInfoTags(
+              walletPubkeyXOnly: xOnlyPubkeyFromPrivateKey(accountPriv),
+              mintUrls: const [mintUrl],
+              relayUrls: const ['wss://relay.divine.video'],
+            ),
+            '',
+          ),
+        ))!;
+        final saved = (await store.read(accountPub))!;
+        await store.write(
+          saved.copyWith(
+            localNutzapInfoEventJson: jsonEncode(oldAdvertisement.toJson()),
+          ),
+        );
+        const connected = 'wss://relay.divine.video';
+        const other = 'wss://relay.example.com';
+        when(() => nostr.writableRelays).thenReturn(const [connected, other]);
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer((_) async => CurrentVersionFound(oldAdvertisement));
+        final sent = <Event>[];
+        when(
+          () => nostr.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final event = call.positionalArguments.single as Event;
+          sent.add(event);
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: [
+              connected,
+              if (event.kind != WalletKind.deletion) other,
+            ],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+            unreachableTargets: [
+              if (event.kind == WalletKind.deletion) other,
+            ],
+          );
+        });
+        var canSend = false;
+        final repository = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+          canSendZaps: () => canSend,
+          config: const CashuWalletConfig(
+            defaultMintUrl: mintUrl,
+            nutzapsEnabled: true,
+          ),
+          clock: () => DateTime.fromMillisecondsSinceEpoch(
+            oldAdvertisement.createdAt * 1000,
+          ),
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+        addTearDown(repository.dispose);
+
+        await expectLater(
+          repository.retractReceiveEndpoints(),
+          throwsA(isA<CashuException>()),
+        );
+        final deletion = sent.single;
+        final restricted = (await store.read(accountPub))!;
+        expect(
+          WalletLocalState.fromJsonString(
+            restricted.toJsonString(),
+          ).nutzapRetractionAt,
+          deletion.createdAt,
+        );
+        expect(restricted.localNutzapInfoEventJson, isNotNull);
+
+        canSend = true;
+        await repository.refresh();
+
+        final newAdvertisement = sent.singleWhere(
+          (event) => event.kind == WalletKind.nutzapInfo,
+        );
+        expect(newAdvertisement.createdAt, greaterThan(deletion.createdAt));
+        expect(newAdvertisement.id, isNot(oldAdvertisement.id));
+        expect((await store.read(accountPub))?.nutzapRetractionAt, isNull);
+      },
+    );
+
     test('withdraw-only refresh skips both Lightning address sync and '
         'incoming Nutzap collection', () async {
       final signer = LocalNostrSigner(accountPriv);
