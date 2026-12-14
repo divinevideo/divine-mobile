@@ -7,6 +7,7 @@ import 'package:nostr_sdk/nip19/nip19.dart';
 import 'package:nostr_sdk/nip19/nip19_tlv.dart';
 import 'package:openvine/services/deep_link_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 import '../helpers/test_pubkeys.dart';
@@ -681,9 +682,6 @@ void main() {
         final peopleListNaddr = NIP19Tlv.encodeNaddr(
           Naddr(id: 'crew', author: syntheticTestPubkey, kind: 30000),
         );
-        final reservedPeopleListNaddr = NIP19Tlv.encodeNaddr(
-          Naddr(id: 'mute', author: syntheticTestPubkey, kind: 30000),
-        );
 
         final videoLink = DeepLinkService.parseDeepLink(
           'https://divine.video/$videoNaddr',
@@ -704,11 +702,29 @@ void main() {
         expect(peopleLink.type, equals(DeepLinkType.peopleList));
         expect(peopleLink.listPubkey, equals(syntheticTestPubkey));
         expect(peopleLink.listId, equals('crew'));
+      });
 
-        final reservedLink = DeepLinkService.parseDeepLink(
-          'https://divine.video/$reservedPeopleListNaddr',
-        );
-        expect(reservedLink.type, equals(DeepLinkType.unknown));
+      test('keeps root naddr links to reserved people lists unroutable', () {
+        for (final id in const [
+          ...Nip51PeopleListCodec.reservedDTags,
+          ...Nip51PeopleListCodec.machineryDTags,
+          'allow',
+          'pinned',
+          'bookmarks',
+        ]) {
+          final naddr = NIP19Tlv.encodeNaddr(
+            Naddr(
+              id: id,
+              author: syntheticTestPubkey,
+              kind: Nip51PeopleListCodec.kind,
+            ),
+          );
+          expect(
+            DeepLinkService.parseDeepLink('https://divine.video/$naddr').type,
+            equals(DeepLinkType.unknown),
+            reason: id,
+          );
+        }
       });
 
       test('keeps non-NIP-19 root paths like /exit unknown', () {

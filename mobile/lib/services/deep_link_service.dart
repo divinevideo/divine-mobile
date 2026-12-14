@@ -18,6 +18,8 @@ import 'package:openvine/utils/people_list_owner.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/utils/relay_url_utils.dart';
 import 'package:openvine/utils/sensitive_uri_for_logs.dart';
+import 'package:people_lists_repository/people_lists_repository.dart'
+    show Nip51PeopleListCodec;
 import 'package:openvine/utils/short_link_url.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -664,7 +666,8 @@ class DeepLinkService {
   };
 
   static const _reservedPeopleListDTags = <String>{
-    'mute',
+    ...Nip51PeopleListCodec.reservedDTags,
+    ...Nip51PeopleListCodec.machineryDTags,
     'allow',
     'pinned',
     'bookmarks',
@@ -725,7 +728,7 @@ class DeepLinkService {
           listId: decoded.id,
         );
       }
-      if (decoded.kind == 30000 &&
+      if (decoded.kind == Nip51PeopleListCodec.kind &&
           !_reservedPeopleListDTags.contains(decoded.id.toLowerCase())) {
         return DeepLink(
           type: DeepLinkType.peopleList,
