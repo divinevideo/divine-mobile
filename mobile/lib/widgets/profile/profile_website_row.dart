@@ -2,8 +2,11 @@
 // ABOUTME: Renders the Kind-0 `website` field with a globe icon.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/utils/divine_username_profile_lookup.dart';
+import 'package:openvine/utils/external_link_launcher.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Pluggable URL launcher for tests.
@@ -22,6 +25,7 @@ class ProfileWebsiteRow extends StatelessWidget {
     required this.url,
     super.key,
     this.launcher = _defaultLauncher,
+    this.lookupNip05Pubkey,
   });
 
   /// The raw website URL from the Kind-0 `website` field.
@@ -29,6 +33,9 @@ class ProfileWebsiteRow extends StatelessWidget {
 
   /// URL launcher hook for tests.
   final WebsiteUrlLauncher launcher;
+
+  /// Optional NIP-05 lookup hook for tests resolving Divine username URLs.
+  final DivineNip05PubkeyLookup? lookupNip05Pubkey;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +76,25 @@ class ProfileWebsiteRow extends StatelessWidget {
   }
 
   Future<void> _onTap(BuildContext context, Uri uri) async {
+    if (GoRouter.maybeOf(context) != null) {
+      final resolution = await resolveDivineInAppRouteGuarded(
+        context,
+        uri,
+        lookupNip05Pubkey: lookupNip05Pubkey,
+      );
+      switch (resolution.outcome) {
+        case DivineRouteResolutionOutcome.resolved:
+          if (context.mounted) {
+            await pushDivineInAppRoute(context, resolution.route!);
+          }
+          return;
+        case DivineRouteResolutionOutcome.aborted:
+          return;
+        case DivineRouteResolutionOutcome.externalFallback:
+          break;
+      }
+    }
+
     final launched = await launcher(uri);
     if (!launched && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

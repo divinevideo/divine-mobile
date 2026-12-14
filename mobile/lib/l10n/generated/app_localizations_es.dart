@@ -10425,6 +10425,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'Estrellas fugaces';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'Aviones de papel';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override

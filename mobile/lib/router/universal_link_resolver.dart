@@ -11,19 +11,23 @@ import 'package:openvine/screens/saved_videos_screen.dart';
 import 'package:openvine/screens/search_results/view/search_results_page.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/deep_link_service.dart';
+import 'package:openvine/utils/divine_profile_url.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 
 /// Converts a Divine web URL into an internal drill-down route path.
 ///
 /// Unlike [universalLinkToRouterPath], this helper includes video links
-/// because callers such as DM bubbles want to `push` the detail page on top
-/// of the current stack rather than defer to the app-wide deep-link listener.
+/// because callers such as DM bubbles and linkified text want to `push` the
+/// detail page on top of the current stack rather than defer to the app-wide
+/// deep-link listener. Username profile URLs (`DeepLinkType.profileUsername`)
+/// return `null` here so in-app tap handlers resolve them via NIP-05 and fall
+/// back to the browser when unregistered.
 String? divineUrlToPushRoute(Uri uri) {
-  if (!uri.scheme.startsWith('http')) return null;
-  final host = uri.host.toLowerCase();
-  if (host != 'divine.video' && host != 'www.divine.video') return null;
+  if (!isHttpOrHttpsUri(uri)) return null;
+  if (!isDivineContentHost(uri.host)) return null;
 
   final deepLink = DeepLinkService.parseDeepLink(uri.toString());
+  if (deepLink.type == DeepLinkType.profileUsername) return null;
   return deepLinkRouterPath(deepLink) ?? _invalidPeopleListRoute(uri, deepLink);
 }
 
@@ -61,6 +65,13 @@ String? deepLinkRouterPath(DeepLink deepLink) {
         return ProfileScreenRouter.pathForIndex(npub, index);
       }
       return ProfileScreenRouter.pathForNpub(npub);
+    case DeepLinkType.profileUsername:
+      final username = deepLink.username;
+      final canonical = username == null
+          ? null
+          : validateRoutableDivineUsername(username);
+      if (canonical == null) return null;
+      return RoutePaths.profileUsernameFor(canonical);
     case DeepLinkType.hashtag:
       final tag = deepLink.hashtag;
       if (tag == null || tag.isEmpty) return null;
@@ -79,6 +90,7 @@ String? deepLinkRouterPath(DeepLink deepLink) {
       return CuratedListByAuthorScreen.pathFor(
         pubkey: listPubkey,
         listId: listId,
+        play: deepLink.index,
       );
     case DeepLinkType.peopleList:
       return peopleListDeepLinkToRouterPath(deepLink);
@@ -114,9 +126,12 @@ String? customSchemeToRouterPath(Uri uri) {
   // divineSchemeRedirectTarget.
   if (uri.host.isNotEmpty) return null;
 
-  final segments = uri.pathSegments
-      .where((segment) => segment.isNotEmpty)
-      .toList();
+  final List<String> segments;
+  try {
+    segments = uri.pathSegments.where((segment) => segment.isNotEmpty).toList();
+  } on FormatException {
+    return null;
+  }
   // Every allow-listed prefix is a `/prefix/value` shape, so a bare prefix
   // names no destination and must not fall through to the matcher.
   if (segments.length < 2 ||
@@ -144,9 +159,13 @@ String? customSchemeToRouterPath(Uri uri) {
   );
   final canonicalLink = DeepLinkService.parseDeepLink(canonical.toString());
   final mapped = deepLinkRouterPath(canonicalLink);
-  // Challenge and series routes require a validated identifier; do not send
-  // malformed or unrelated links to the raw fallback.
-  if (segments.first == 'challenges' || segments.first == 'series') {
+  // Challenge, series, short-link, and username-profile routes require a
+  // validated identifier; do not send malformed or unrelated links to the raw
+  // fallback.
+  if (segments.first == 'challenges' ||
+      segments.first == 'series' ||
+      segments.first == 'l' ||
+      segments.first == 'u') {
     return mapped;
   }
   // A people-list path the https parser rejects names the viewer's own list
@@ -180,25 +199,37 @@ String? customSchemeToRouterPath(Uri uri) {
 /// back-navigation returns to the main screen. Rewriting in the router
 /// redirect would replace the stack instead of stacking on top.
 ///
-/// Only canonical Divine web hosts are accepted here, mirroring
-/// [DeepLinkService.parseDeepLink]. Paths on `login.divine.video`
-/// (OAuth callbacks) already match internal GoRoutes by coincidence of path
-/// (e.g. `/reset-password`, `/verify-email`) so no rewrite is needed for them.
+/// Accepts the apex, `www`, and creator subdomains. OAuth callback paths on
+/// `login.divine.video` already match internal routes by path.
 String? universalLinkToRouterPath(Uri uri) {
-  if (!uri.scheme.startsWith('http')) return null;
-  final host = uri.host.toLowerCase();
-  if (host != 'divine.video' && host != 'www.divine.video') return null;
+  if (!isHttpOrHttpsUri(uri)) return null;
+  if (!isDivineContentHost(uri.host)) return null;
 
   final deepLink = DeepLinkService.parseDeepLink(uri.toString());
   final route = deepLinkRouterPath(deepLink);
   switch (deepLink.type) {
     case DeepLinkType.video:
+      // Canonical `/video/:id` already matches the registered GoRoute, so
+      // defer to the deep-link listener (which stacks it on top of home).
+      // Alias shapes such as `/v/:legacyVineId` and root video NIP-19 links
+      // have no GoRoute of their own and must rewrite to `/video/:id`.
+      final List<String> segments;
+      try {
+        segments = uri.pathSegments;
+      } on FormatException {
+        return null;
+      }
+      if (segments.isNotEmpty && segments.first == 'video') {
+        return null;
+      }
+      return route;
     case DeepLinkType.savedVideos:
     case DeepLinkType.signerCallback:
     case DeepLinkType.unknown:
       return _invalidPeopleListRoute(uri, deepLink);
     case DeepLinkType.challenge:
     case DeepLinkType.profile:
+    case DeepLinkType.profileUsername:
     case DeepLinkType.hashtag:
     case DeepLinkType.search:
     case DeepLinkType.list:

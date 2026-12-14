@@ -1,9 +1,18 @@
 // ABOUTME: Widget tests for ProfileWebsiteRow — render, tap, snackbar on failure.
 
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/widgets/profile/profile_website_row.dart';
+
+import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
   localizationsDelegates: appLocalizationsDelegates,
@@ -106,5 +115,142 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets('routes Divine links in-app instead of calling launcher', (
+      tester,
+    ) async {
+      Uri? launched;
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => Scaffold(
+              body: Column(
+                children: [
+                  ProfileWebsiteRow(
+                    url: 'https://alice.divine.video',
+                    launcher: (uri) async {
+                      launched = uri;
+                      return true;
+                    },
+                    lookupNip05Pubkey: (nip05) async =>
+                        nip05 == '_@alice.divine.video'
+                        ? syntheticTestPubkey
+                        : null,
+                  ),
+                  ProfileWebsiteRow(
+                    url: 'https://missing.divine.video',
+                    launcher: (uri) async {
+                      launched = uri;
+                      return true;
+                    },
+                    lookupNip05Pubkey: (_) async => null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          GoRoute(
+            path: OtherProfileScreen.pathWithNpub,
+            builder: (_, state) =>
+                Scaffold(body: Text('profile:${state.pathParameters['npub']}')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authServiceProvider.overrideWithValue(
+              createMockAuthService(currentPublicKeyHex: testPubkeyFromSeed(9)),
+            ),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('alice.divine.video'));
+      await tester.pumpAndSettle();
+      expect(find.text('profile:$syntheticTestNpub'), findsOneWidget);
+      expect(launched, isNull);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('missing.divine.video'));
+      await tester.pumpAndSettle();
+      expect(launched, equals(Uri.parse('https://missing.divine.video')));
+    });
+
+    testWidgets(
+      'aborts without calling launcher if unmounted during NIP-05 lookup',
+      (tester) async {
+        final lookup = Completer<String?>();
+        Uri? launched;
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => Scaffold(
+                body: ProfileWebsiteRow(
+                  url: 'https://alice.divine.video',
+                  launcher: (uri) async {
+                    launched = uri;
+                    return true;
+                  },
+                  lookupNip05Pubkey: (_) => lookup.future,
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/away',
+              builder: (_, _) => const Scaffold(body: Text('away')),
+            ),
+            GoRoute(
+              path: OtherProfileScreen.pathWithNpub,
+              builder: (_, _) => const Scaffold(body: Text('profile')),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authServiceProvider.overrideWithValue(
+                createMockAuthService(
+                  currentPublicKeyHex: testPubkeyFromSeed(9),
+                ),
+              ),
+            ],
+            child: MaterialApp.router(
+              routerConfig: router,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('alice.divine.video'));
+        await tester.pump();
+
+        router.go('/away');
+        await tester.pumpAndSettle();
+
+        lookup.complete(syntheticTestPubkey);
+        await tester.pumpAndSettle();
+
+        expect(find.text('away'), findsOneWidget);
+        expect(find.text('profile'), findsNothing);
+        expect(launched, isNull);
+      },
+    );
   });
 }

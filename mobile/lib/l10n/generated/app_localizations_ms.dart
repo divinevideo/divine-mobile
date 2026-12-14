@@ -10319,6 +10319,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'Tahi bintang';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'Kapal terbang kertas';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
 
   @override

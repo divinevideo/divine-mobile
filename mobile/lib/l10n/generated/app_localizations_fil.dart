@@ -10388,6 +10388,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'Mga bulalakaw';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'Mga eroplanong papel';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
 
   @override
