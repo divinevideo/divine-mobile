@@ -2694,6 +2694,10 @@ void main() {
       expect(deletion.tags, contains(equals(['e', nutzapInfo.id])));
       expect(
         deletion.tags,
+        contains(equals(['a', '${WalletKind.nutzapInfo}:$accountPub:'])),
+      );
+      expect(
+        deletion.tags,
         contains(equals(['k', WalletKind.nutzapInfo.toString()])),
       );
       final after = (await store.read(accountPub))!;
@@ -2701,6 +2705,120 @@ void main() {
       expect(after.localNutzapInfoEventJson, isNull);
       // Local proofs remain intact for withdrawal.
       expect(retractingRepo.currentSnapshot.totalSats, 16);
+
+      // When relays fail to answer and no local 10019 exists, retraction still
+      // publishes coordinate deletion (`a` + `k`) so unseen copies are deleted.
+      published.clear();
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.nutzapInfo,
+          pubkey: accountPub,
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+      await retractingRepo.retractReceiveEndpoints();
+      expect(deleteWalletCalls, 2);
+      final fallbackDeletion = published.singleWhere(
+        (ev) => ev.kind == WalletKind.deletion,
+      );
+      expect(
+        fallbackDeletion.tags,
+        contains(equals(['a', '${WalletKind.nutzapInfo}:$accountPub:'])),
+      );
+      expect(
+        fallbackDeletion.tags,
+        contains(equals(['k', WalletKind.nutzapInfo.toString()])),
+      );
+
+      // When relays confirm CurrentVersionAbsent and no local 10019 exists,
+      // skip publishing an unnecessary kind-5 deletion (still deletes LN addr).
+      published.clear();
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.nutzapInfo,
+          pubkey: accountPub,
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
+      await retractingRepo.retractReceiveEndpoints();
+      expect(deleteWalletCalls, 3);
+      expect(published.where((ev) => ev.kind == WalletKind.deletion), isEmpty);
+    });
+
+    test('withdraw-only refresh skips both Lightning address sync and '
+        'incoming Nutzap collection', () async {
+      final signer = LocalNostrSigner(accountPriv);
+      final senderSigner = LocalNostrSigner(recipientPriv);
+      final walletXOnly = xOnlyPubkeyFromPrivateKey(accountPriv);
+      final out = blindMessage(
+        secret: createP2pkSecret('02$walletXOnly'),
+        amount: 8,
+        keysetId: mint.keysetId,
+      );
+      final proof = unblindSignature(
+        signature: mint._signOutput(out.message),
+        output: out,
+        mintPublicKeyHex: mint._pubKeys[8]!,
+      );
+      final incomingNutzap = (await senderSigner.signEvent(
+        Event(
+          recipientPub,
+          WalletKind.nutzap,
+          buildNutzapTags(
+            lockedProofs: [proof],
+            recipientMintRawUrl: mintUrl,
+            recipientPubkey: accountPub,
+            relayHint: 'wss://relay.divine.video',
+          ),
+          'incoming',
+        ),
+      ))!;
+      when(
+        () => nostr.readEvents(any(), useCache: any(named: 'useCache')),
+      ).thenAnswer((call) async {
+        final filters = call.positionalArguments.first as List<Filter>;
+        final wantsNutzaps = filters.any(
+          (f) => f.kinds?.contains(WalletKind.nutzap) ?? false,
+        );
+        return QueryResult(
+          events: wantsNutzaps ? [incomingNutzap] : const [],
+          endedBy: QueryEnd.complete,
+        );
+      });
+
+      var lightningSyncCalls = 0;
+      final lnAddrClient = LightningAddressClient(
+        baseUrl: 'https://names.divine.video',
+        signer: signer,
+        expectedAccountPubkey: accountPub,
+        httpClient: MockClient((request) async {
+          lightningSyncCalls++;
+          return http.Response(jsonEncode({'ok': true}), 200);
+        }),
+      );
+
+      final withdrawOnlyRepo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: signer,
+        nostrClient: nostr,
+        localStore: store,
+        config: const CashuWalletConfig(
+          defaultMintUrl: mintUrl,
+          nutzapsEnabled: true,
+        ),
+        canSendZaps: () => false,
+        lightningAddressClient: lnAddrClient,
+        clock: () => now,
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+      );
+      addTearDown(withdrawOnlyRepo.dispose);
+
+      await withdrawOnlyRepo.refresh();
+
+      expect(lightningSyncCalls, 0);
+      expect(mint.swapCalls, 0);
+      expect(withdrawOnlyRepo.currentSnapshot.totalSats, 0);
     });
 
     test('nutzapsEnabled false skips auto-collection, blocked senders are '
