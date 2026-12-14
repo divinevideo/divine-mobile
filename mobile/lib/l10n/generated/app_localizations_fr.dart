@@ -10470,6 +10470,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'Étoiles filantes';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'Avions en papier';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override

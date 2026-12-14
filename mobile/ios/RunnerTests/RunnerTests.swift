@@ -6125,6 +6125,11 @@ final class ShaderVideoEffectTests: XCTestCase {
         color, px, py, s: s, scale: scale, speed: speed, wind: wind, seconds: t,
         chance: 0.9 * intensity)
     }
+    if look.style == 20 {
+      return paperPlanes(
+        color, px, py, s: s, scale: scale, speed: speed, wind: wind, seconds: t,
+        intensity: intensity)
+    }
     // The flames' sparks die out a little above them.
     let reach: Double = 0.08 + 0.22 * intensity
     var sparks: Double = 1
@@ -6466,6 +6471,143 @@ final class ShaderVideoEffectTests: XCTestCase {
       var light: [Double] = [0, 0, 0]
       for c in 0..<3 { light[c] = (tint[c] * streak + head + haze[c] * halo) * flare }
       out = glow(out, light)
+    }
+    return out
+  }
+
+  /// Signed distance to the triangle (ax, ay), (bx, by), (cx, cy).
+  private func planeTriangle(
+    _ px: Double, _ py: Double, _ ax: Double, _ ay: Double, _ bx: Double, _ by: Double,
+    _ cx: Double, _ cy: Double
+  ) -> Double {
+    let e0x: Double = bx - ax
+    let e0y: Double = by - ay
+    let e1x: Double = cx - bx
+    let e1y: Double = cy - by
+    let e2x: Double = ax - cx
+    let e2y: Double = ay - cy
+    let v0x: Double = px - ax
+    let v0y: Double = py - ay
+    let v1x: Double = px - bx
+    let v1y: Double = py - by
+    let v2x: Double = px - cx
+    let v2y: Double = py - cy
+    let h0: Double = clamp((v0x * e0x + v0y * e0y) / (e0x * e0x + e0y * e0y))
+    let h1: Double = clamp((v1x * e1x + v1y * e1y) / (e1x * e1x + e1y * e1y))
+    let h2: Double = clamp((v2x * e2x + v2y * e2y) / (e2x * e2x + e2y * e2y))
+    let q0x: Double = v0x - e0x * h0
+    let q0y: Double = v0y - e0y * h0
+    let q1x: Double = v1x - e1x * h1
+    let q1y: Double = v1y - e1y * h1
+    let q2x: Double = v2x - e2x * h2
+    let q2y: Double = v2y - e2y * h2
+    let o: Double = sign(e0x * e2y - e0y * e2x)
+    let s0: Double = o * (v0x * e0y - v0y * e0x)
+    let s1: Double = o * (v1x * e1y - v1y * e1x)
+    let s2: Double = o * (v2x * e2y - v2y * e2x)
+    let d0: Double = q0x * q0x + q0y * q0y
+    let d1: Double = q1x * q1x + q1y * q1y
+    let d2: Double = q2x * q2x + q2y * q2y
+    let d: Double = min(min(d0, d1), d2)
+    let inside: Double = min(min(s0, s1), s2)
+    return -d.squareRoot() * sign(inside)
+  }
+
+  /// Signed distance to a paper plane one unit long, its nose ahead at x =
+  /// 0.55 and its wings `left` and `right` as wide as when level, notched at
+  /// the back.
+  private func paperPlane(_ qx: Double, _ qy: Double, _ left: Double, _ right: Double)
+    -> Double
+  {
+    let tipLeft: Double = 0.28 * left
+    let tipRight: Double = -0.28 * right
+    let body: Double = planeTriangle(qx, qy, 0.55, 0, -0.45, tipLeft, -0.45, tipRight)
+    let notch: Double = planeTriangle(qx, qy, -0.45, tipLeft, -0.38, 0, -0.45, tipRight)
+    return max(body, -notch)
+  }
+
+  /// Paper planes: each of six lanes sends one plane after another across
+  /// the picture on a winding way a hash picks, the plane banking into its
+  /// turns over a soft shadow.
+  private func paperPlanes(
+    _ color: [Double], _ px: Double, _ py: Double, s: Double, scale: Double, speed: Double,
+    wind: Double, seconds t: Double, intensity: Double
+  ) -> [Double] {
+    let lightX: Double = -0.4056
+    let lightY: Double = 0.5070
+    let lightZ: Double = 0.7605
+    let w = Double(width)
+    let h = Double(height)
+    var out: [Double] = color
+    for i in 0..<6 {
+      let lane = Double(i)
+      let rank: Double = lane < 2 ? lane + 4 : lane - 2
+      if rank > 0.5 && rank >= 6 * intensity * intensity { continue }
+      let altitude: Double = (lane + 0.5) / 6
+      let len: Double = 0.17 * s * scale * (0.8 + 0.4 * altitude)
+      let lift: Double = len * (0.25 + 0.5 * altitude)
+      let blur: Double = 0.04 + 0.1 * altitude
+      let reach: Double = (0.5 * w + 0.62 * len + lift + 0.03 * s) / 0.9394
+      let way: Double = 2 * reach
+      let pace: Double = 0.38 * s * (0.85 + 0.3 * fract(0.3 + 0.754877 * lane))
+      let travelled: Double = pace * speed * t + fract(0.5 + 0.381966 * rank) * way
+      let flight: Double = (travelled / way).rounded(.down)
+      let along: Double = travelled - flight * way - reach
+      let k: [Double] = hash3(flight, 3 + 7 * lane)
+      let r: [Double] = hash3(flight, 5 + 7 * lane)
+      let side: Double = k[0] < 0.5 + 0.5 * wind ? 1 : -1
+      let tilt: Double = 0.7 * (k[1] - 0.5)
+      let dirX: Double = side * cos(tilt)
+      let dirY: Double = sin(tilt)
+      let swing: Double = s * (0.03 + 0.05 * r[0])
+      let wave: Double = 6.2832 / (s * (0.8 + 0.7 * r[1]))
+      let phase: Double = wave * along + 6.2832 * r[2]
+      let slope: Double = swing * wave * cos(phase)
+      let offset: Double = swing * sin(phase)
+      let ex: Double = px - 0.5 * w - dirX * along + dirY * offset
+      let ey: Double = py - (0.12 + 0.76 * k[2]) * h - dirY * along - dirX * offset
+      let bound: Double = (0.55 + blur) * len + 0.86 * lift
+      if ex * ex + ey * ey > bound * bound { continue }
+      let headX: Double = dirX - dirY * slope
+      let headY: Double = dirY + dirX * slope
+      let headLength: Double = hypot(headX, headY)
+      let aheadX: Double = headX / headLength
+      let aheadY: Double = headY / headLength
+      let leftX: Double = -aheadY
+      let leftY: Double = aheadX
+      let bend: Double = pow(1 + slope * slope, 1.5)
+      let turning: Double = -0.3 * s * swing * wave * wave * sin(phase) / bend
+      let bank: Double = 0.5 * turning / (1 + turning * turning).squareRoot()
+      let raiseLeft: Double = 0.3 - bank
+      let raiseRight: Double = 0.3 + bank
+      let wideLeft: Double = cos(raiseLeft)
+      let wideRight: Double = cos(raiseRight)
+      let gx: Double = ex - 0.533 * lift
+      let gy: Double = ey + 0.667 * lift
+      let sx: Double = (gx * aheadX + gy * aheadY) / len
+      let sy: Double = (gx * leftX + gy * leftY) / len
+      let shadow: Double = paperPlane(sx, sy, wideLeft, wideRight)
+      let shade: Double = (0.3 - 0.1 * altitude) * (1 - smoothstep(-blur, blur, shadow))
+      out = scaled(out, 1 - shade)
+      let qx: Double = (ex * aheadX + ey * aheadY) / len
+      let qy: Double = (ex * leftX + ey * leftY) / len
+      let d: Double = paperPlane(qx, qy, wideLeft, wideRight)
+      let pixel: Double = 0.8 / len
+      if d >= pixel { continue }
+      let towards: Double = lightX * leftX + lightY * leftY
+      let litLeft: Double = max(cos(raiseLeft) * lightZ - sin(raiseLeft) * towards, 0)
+      let litRight: Double = max(cos(raiseRight) * lightZ + sin(raiseRight) * towards, 0)
+      let onLeft: Double = smoothstep(-pixel, pixel, qy)
+      let lit: Double = litRight + (litLeft - litRight) * onLeft
+      let crease: Double = 1 - 0.22 * exp(-abs(qy) / 0.02)
+      let layerLeft: Double = segment(qx, qy, 0.55, 0, -0.4, 0.1 * wideLeft)
+      let layerRight: Double = segment(qx, qy, 0.55, 0, -0.4, -0.1 * wideRight)
+      let layerEdge: Double = smoothstep(0, 0.012, min(layerLeft, layerRight))
+      let layer: Double = 1 - 0.12 * (1 - layerEdge)
+      let rim: Double = 1 - 0.25 * (1 - smoothstep(0, 0.035, -d))
+      let tone: Double = (0.62 + 0.4 * lit) * crease * layer * rim
+      let paper: [Double] = [min(0.98 * tone, 1), min(0.98 * tone, 1), min(0.96 * tone, 1)]
+      out = mix(out, paper, 1 - smoothstep(-pixel, pixel, d))
     }
     return out
   }
