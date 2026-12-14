@@ -2815,6 +2815,102 @@ void main() {
     );
 
     test(
+      'retracts a cached advertisement even when relays report none',
+      () async {
+        // A relay read can miss an advertisement this device published, so
+        // the cached copy still gets its own deletion.
+        final signer = LocalNostrSigner(accountPriv);
+        final cached = (await signer.signEvent(
+          Event(
+            accountPub,
+            WalletKind.nutzapInfo,
+            buildNutzapInfoTags(
+              walletPubkeyXOnly: xOnlyPubkeyFromPrivateKey(accountPriv),
+              mintUrls: const [mintUrl],
+              relayUrls: const ['wss://relay.divine.video'],
+            ),
+            '',
+          ),
+        ))!;
+        await store.write(
+          WalletLocalState(
+            accountPubkey: accountPub,
+            localNutzapInfoEventJson: jsonEncode(cached.toJson()),
+          ),
+        );
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionAbsent());
+        final repository = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+        );
+        addTearDown(repository.dispose);
+
+        await repository.retractReceiveEndpoints();
+
+        final deletion =
+            verify(
+                  () => nostr.publishEventAwaitOk(
+                    captureAny(),
+                    targetRelays: any(named: 'targetRelays'),
+                    canPublish: any(named: 'canPublish'),
+                  ),
+                ).captured.single
+                as Event;
+        expect(deletion.kind, WalletKind.deletion);
+        expect(deletion.tags, contains(equals(['e', cached.id])));
+      },
+    );
+
+    test(
+      'signs the Lightning address removal with the background signer',
+      () async {
+        await store.delete(accountPub);
+        final signer = LocalNostrSigner(accountPriv);
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+        final lightningAddressClient = LightningAddressClient(
+          baseUrl: 'https://names.example.com',
+          signer: signer,
+          expectedAccountPubkey: accountPub,
+          httpClient: MockClient((_) async => http.Response('{}', 200)),
+        );
+        final backgroundSigned = <int>[];
+        final repository = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+          lightningAddressClient: lightningAddressClient,
+          signRetractionEvent: (event) {
+            backgroundSigned.add(event.kind);
+            return signer.signEvent(event);
+          },
+        );
+        addTearDown(repository.dispose);
+
+        await repository.retractReceiveEndpoints();
+
+        // Background retraction must not open the signer's approval UI, so
+        // both the NIP-98 request and the NIP-09 deletion use the callback.
+        expect(
+          backgroundSigned,
+          unorderedEquals([WalletKind.httpAuth, WalletKind.deletion]),
+        );
+      },
+    );
+
+    test(
       'retracts public receiving endpoints when local wallet is unreadable',
       () async {
         final unreadableStore = _MockWalletLocalStore();
