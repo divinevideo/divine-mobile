@@ -5,15 +5,30 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:openvine/features/wallet/wallet_payment_failure_message.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/account_enforcement_providers.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
+import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/wallet_providers.dart';
+import 'package:openvine/services/auth_service.dart';
 import 'package:wallet_repository/wallet_repository.dart';
+
+import '../../helpers/test_provider_overrides.dart';
+
+class _MockWalletStore extends Mock implements SecureWalletLocalStore {}
+
+class _MockWalletAuthService extends Mock implements AuthService {}
 
 class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
 
@@ -155,6 +170,125 @@ void main() {
       'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
   const otherPubkey =
       'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+  if (kZapWalletCompiled) {
+    test(
+      'checks the newly created wallet when an account becomes protected',
+      () async {
+        final client = MockNostrClient();
+        final walletStore = _MockWalletStore();
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.publicKey).thenReturn(pubkey);
+        var hasWallet = false;
+        var isProtected = false;
+        when(() => walletStore.hasLocalWallet(pubkey))
+            .thenAnswer((_) async => hasWallet);
+        final container = ProviderContainer(
+          overrides: [
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            activeEnforcementPubkeyProvider.overrideWithValue(pubkey),
+            isProtectedMinorProvider.overrideWith((_) => isProtected),
+            protectedMinorClearanceProvider.overrideWithValue(true),
+            isAccountEnforcedProvider.overrideWithValue(false),
+            isAccountEnforcementClearedProvider.overrideWithValue(true),
+            walletLocalStoreProvider.overrideWithValue(walletStore),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: pubkey,
+                  client: client,
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final mode = container.listen(walletAccessModeProvider, (_, _) {});
+        expect(mode.read(), WalletAccessMode.full);
+        verifyNever(() => walletStore.hasLocalWallet(pubkey));
+
+        hasWallet = true;
+        isProtected = true;
+        container.invalidate(isProtectedMinorProvider);
+        expect(mode.read(), WalletAccessMode.disabled);
+        await container.read(walletHasLocalStateProvider(pubkey).future);
+        expect(mode.read(), WalletAccessMode.withdrawOnly);
+      },
+    );
+
+    testWidgets(
+      'retries retraction on a restricted session without a wallet consumer',
+      (tester) async {
+        final signer = LocalNostrSigner(
+          '1111111111111111111111111111111111111111111111111111111111111111',
+        );
+        final account = (await signer.getPublicKey())!;
+        final client = MockNostrClient();
+        final walletStore = _MockWalletStore();
+        final auth = _MockWalletAuthService();
+        registerFallbackValue(Event(account, WalletKind.deletion, [], ''));
+        when(() => auth.currentPublicKeyHex).thenReturn(account);
+        when(() => walletStore.read(account)).thenAnswer((_) async => null);
+        when(() => client.signer).thenReturn(signer);
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.publicKey).thenReturn(account);
+        when(
+          () => client.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: account,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+        var attempts = 0;
+        when(
+          () => client.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((invocation) async {
+          attempts++;
+          final event = invocation.positionalArguments.first as Event;
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: attempts > 1 ? const ['wss://relay.example.com'] : [],
+            rejectedBy: const {},
+            noResponseFrom: attempts == 1
+                ? const ['wss://relay.example.com']
+                : [],
+          );
+        });
+        final container = ProviderContainer(
+          overrides: [
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            authServiceProvider.overrideWithValue(auth),
+            activeEnforcementPubkeyProvider.overrideWithValue(account),
+            isProtectedMinorProvider.overrideWithValue(true),
+            isAccountEnforcedProvider.overrideWithValue(false),
+            isAppInForegroundProvider.overrideWithValue(true),
+            walletLocalStoreProvider.overrideWithValue(walletStore),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: account,
+                  client: client,
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.listen(walletReceiveEndpointRetractionProvider, (_, _) {});
+        await tester.pump();
+        expect(attempts, 1);
+
+        await tester.pump(const Duration(minutes: 2));
+        expect(attempts, 2);
+
+        await tester.pump(const Duration(minutes: 2));
+        expect(attempts, 2);
+      },
+    );
+  }
 
   group('resolveWalletAccessMode & shouldRetractWalletReceiveEndpoints', () {
     test('returns disabled when signed out or Nostr session is not ready', () {

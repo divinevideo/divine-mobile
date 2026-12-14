@@ -2617,7 +2617,7 @@ void main() {
       expect(melted.outcome, PaymentOutcome.paid);
     });
 
-    test('retractReceiveEndpoints deletes Lightning address and kind 10019 '
+    test('retractReceiveEndpoints retries failed deletions '
         'while preserving local proofs', () async {
       await fund(16);
       final signer = LocalNostrSigner(accountPriv);
@@ -2642,6 +2642,7 @@ void main() {
       );
 
       var deleteWalletCalls = 0;
+      var servicesReady = false;
       final lnAddrClient = LightningAddressClient(
         baseUrl: 'https://names.divine.video',
         signer: signer,
@@ -2650,7 +2651,7 @@ void main() {
           if (request.method == 'DELETE' &&
               request.url.path == '/api/lightning/wallet') {
             deleteWalletCalls++;
-            return http.Response(jsonEncode({'ok': true}), 200);
+            return http.Response('{}', servicesReady ? 200 : 503);
           }
           return http.Response('not found', 404);
         }),
@@ -2672,7 +2673,14 @@ void main() {
       ).thenAnswer((call) async {
         final ev = call.positionalArguments.first as Event;
         published.add(ev);
-        return okPublish(ev);
+        return servicesReady
+            ? okPublish(ev)
+            : PublishOutcome(
+                eventId: ev.id,
+                acceptedBy: const [],
+                rejectedBy: const {},
+                noResponseFrom: const ['wss://relay.divine.video'],
+              );
       });
 
       final retractingRepo = CashuWalletRepository(
@@ -2687,9 +2695,21 @@ void main() {
       );
       addTearDown(retractingRepo.dispose);
 
+      await expectLater(
+        retractingRepo.retractReceiveEndpoints(),
+        throwsA(isA<CashuException>()),
+      );
+      expect(
+        (await store.read(accountPub))?.localNutzapInfoEventJson,
+        isNotNull,
+      );
+      expect((await store.read(accountPub))?.lightningAddress, isNotNull);
+
+      published.clear();
+      servicesReady = true;
       await retractingRepo.retractReceiveEndpoints();
 
-      expect(deleteWalletCalls, 1);
+      expect(deleteWalletCalls, 2);
       final deletion = published.singleWhere(
         (ev) => ev.kind == WalletKind.deletion,
       );
@@ -2719,7 +2739,7 @@ void main() {
         ),
       ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
       await retractingRepo.retractReceiveEndpoints();
-      expect(deleteWalletCalls, 2);
+      expect(deleteWalletCalls, 3);
       final fallbackDeletion = published.singleWhere(
         (ev) => ev.kind == WalletKind.deletion,
       );
@@ -2743,7 +2763,7 @@ void main() {
         ),
       ).thenAnswer((_) async => const CurrentVersionAbsent());
       await retractingRepo.retractReceiveEndpoints();
-      expect(deleteWalletCalls, 3);
+      expect(deleteWalletCalls, 4);
       expect(published.where((ev) => ev.kind == WalletKind.deletion), isEmpty);
     });
 

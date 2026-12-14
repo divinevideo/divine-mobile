@@ -12,6 +12,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -266,38 +267,13 @@ final walletLocalStoreProvider = Provider<SecureWalletLocalStore>((ref) {
 /// Used so an account marked as a protected minor after wallet creation keeps
 /// withdraw-only access to move existing funds rather than stranding them.
 final FutureProviderFamily<bool, String> walletHasLocalStateProvider =
-    FutureProvider.family<bool, String>((
+    FutureProvider.autoDispose.family<bool, String>((
       ref,
       pubkey,
     ) async {
       if (!kZapWalletCompiled) return false;
       return ref.watch(walletLocalStoreProvider).hasLocalWallet(pubkey);
     });
-
-/// Tracks `(pubkey -> nostrClient)` pairs whose receive endpoints have already
-/// been retracted during the current session.
-final _retractedReceiveSessionsProvider = Provider<Map<String, Object>>(
-  (ref) => {},
-);
-
-/// Whether the current authenticated session must retract public receiving
-/// endpoints (Lightning address and NIP-61 kind `10019`).
-final _walletShouldRetractProvider = Provider<bool>((ref) {
-  if (!kZapWalletCompiled) return false;
-  final isAuthenticated =
-      ref.watch(currentAuthStateProvider) == AuthState.authenticated;
-  final session = ref.watch(nostrSessionProvider);
-  final isNostrSessionReady =
-      session.isReadyForActiveClient &&
-      session.pubkey != null &&
-      session.pubkey == ref.watch(activeEnforcementPubkeyProvider);
-  return shouldRetractWalletReceiveEndpoints(
-    isAuthenticated: isAuthenticated,
-    isNostrSessionReady: isNostrSessionReady,
-    isProtectedMinor: ref.watch(isProtectedMinorProvider),
-    isAccountEnforced: ref.watch(isAccountEnforcedProvider),
-  );
-});
 
 /// Effective wallet access mode for the current session.
 final walletAccessModeProvider = Provider<WalletAccessMode>((ref) {
@@ -306,73 +282,124 @@ final walletAccessModeProvider = Provider<WalletAccessMode>((ref) {
       ref.watch(currentAuthStateProvider) == AuthState.authenticated;
   final session = ref.watch(nostrSessionProvider);
   final pubkey = session.pubkey;
-  final nostrClient = session.client;
-  final isNostrSessionReady =
+  final ready =
+      isAuthenticated &&
       session.isReadyForActiveClient &&
       pubkey != null &&
       pubkey == ref.watch(activeEnforcementPubkeyProvider);
+  if (!ready) return WalletAccessMode.disabled;
 
   final isProtectedMinor = ref.watch(isProtectedMinorProvider);
   final isProtectedMinorCleared = ref.watch(protectedMinorClearanceProvider);
-  final hasLocalWallet =
-      pubkey != null &&
-      (ref.watch(walletHasLocalStateProvider(pubkey)).value ?? false);
   final isAccountEnforced = ref.watch(isAccountEnforcedProvider);
   final isEnforcementCleared = ref.watch(isAccountEnforcementClearedProvider);
-  final shouldRetract = ref.watch(_walletShouldRetractProvider);
+  // Read the file only when its presence affects the result. In full mode an
+  // account can create its first wallet after this provider has already run.
+  final needsLocalWallet =
+      isProtectedMinor ||
+      (isProtectedMinorCleared && !isAccountEnforced && !isEnforcementCleared);
+  final hasLocalWallet =
+      needsLocalWallet &&
+      (ref.watch(walletHasLocalStateProvider(pubkey)).value ?? false);
 
-  final mode = resolveWalletAccessMode(
+  return resolveWalletAccessMode(
     isAuthenticated: isAuthenticated,
-    isNostrSessionReady: isNostrSessionReady,
+    isNostrSessionReady: ready,
     isProtectedMinor: isProtectedMinor,
     isProtectedMinorCleared: isProtectedMinorCleared,
     hasLocalWallet: hasLocalWallet,
     isEnforcementCleared: isEnforcementCleared,
     isAccountEnforced: isAccountEnforced,
   );
-
-  if (mode == WalletAccessMode.full && pubkey != null) {
-    // Allow future retraction if enforcement or minor status is applied later.
-    ref.read(_retractedReceiveSessionsProvider).remove(pubkey);
-  } else if (shouldRetract && pubkey != null && nostrClient != null) {
-    // Retract previously published receive endpoints even when no screen is
-    // watching [walletRepositoryProvider] (e.g., feed-only session or a
-    // confirmed protected minor on a fresh install with no local wallet file).
-    // Defer to a microtask so any watching [walletRepositoryProvider] claims
-    // retraction on its live repository first.
-    unawaited(
-      Future<void>.microtask(() {
-        if (!ref.mounted) return;
-        _scheduleBackgroundEndpointRetractionIfNeeded(
-          ref,
-          pubkey: pubkey,
-          nostrClient: nostrClient,
-        );
-      }),
-    );
-  }
-  return mode;
 });
 
-void _scheduleBackgroundEndpointRetractionIfNeeded(
-  Ref ref, {
-  required String pubkey,
-  required NostrClient nostrClient,
-}) {
-  final retractedSessions = ref.read(_retractedReceiveSessionsProvider);
-  if (identical(retractedSessions[pubkey], nostrClient)) return;
-  if (ref.read(_activeWalletsProvider)[pubkey] != null) return;
-  retractedSessions[pubkey] = nostrClient;
+/// A pending or completed retraction for the signer-backed session.
+final _receiveRetractionsProvider =
+    Provider<Map<String, ({NostrClient client, Future<void> task})>>(
+      (ref) => {},
+    );
 
-  final localStore = ref.read(walletLocalStoreProvider);
+/// Runs on the signed-in app session even before a wallet screen is opened.
+final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
+  if (!kZapWalletCompiled) return;
+  final auth = ref.watch(currentAuthStateProvider);
+  final session = ref.watch(nostrSessionProvider);
+  final pubkey = session.pubkey;
+  final client = session.client;
+  if (auth != AuthState.authenticated || pubkey == null || client == null) {
+    ref.read(_receiveRetractionsProvider).clear();
+    return;
+  }
+  if (!session.isReadyForActiveClient ||
+      pubkey != ref.watch(activeEnforcementPubkeyProvider)) {
+    return;
+  }
+
+  final shouldRetract = shouldRetractWalletReceiveEndpoints(
+    isAuthenticated: true,
+    isNostrSessionReady: true,
+    isProtectedMinor: ref.watch(isProtectedMinorProvider),
+    isAccountEnforced: ref.watch(isAccountEnforcedProvider),
+  );
+  final retractions = ref.read(_receiveRetractionsProvider);
+  if (!shouldRetract) {
+    retractions.remove(pubkey);
+    return;
+  }
+  if (!ref.watch(isAppInForegroundProvider)) return;
+
+  Timer? retry;
+  ref.onDispose(() => retry?.cancel());
+  Future<void> retract() async {
+    if (!ref.mounted) return;
+    Future<void>? task;
+    try {
+      final existing = retractions[pubkey];
+      if (identical(existing?.client, client)) {
+        task = existing!.task;
+      } else {
+        task = _retractWalletReceiveEndpoints(ref, pubkey, client);
+        retractions[pubkey] = (client: client, task: task);
+      }
+      await task;
+    } on Object catch (error) {
+      if (identical(retractions[pubkey]?.task, task)) {
+        retractions.remove(pubkey);
+      }
+      if (!ref.mounted) return;
+      Log.warning(
+        'Wallet endpoint retraction incomplete (${error.runtimeType})',
+        name: 'WalletProviders',
+        category: LogCategory.system,
+      );
+      // Allow temporarily unavailable servers and relays to recover before
+      // trying again. The foreground transition also retries immediately.
+      retry = Timer(const Duration(minutes: 2), () => unawaited(retract()));
+    }
+  }
+
+  // Let wallet repository listeners process the new access mode before starting
+  // a retraction, so it can join the current repository's serialized queue.
+  unawaited(Future<void>.microtask(retract));
+});
+
+Future<void> _retractWalletReceiveEndpoints(
+  Ref ref,
+  String pubkey,
+  NostrClient client,
+) {
+  final active = ref.read(_activeWalletsProvider)[pubkey];
+  if (active != null && active.isEnabled) {
+    return active.retractReceiveEndpoints();
+  }
+
   final closingWallets = ref.read(_closingWalletsProvider);
   final authService = ref.read(authServiceProvider);
-
-  final tempRepo = CashuWalletRepository(
+  final repository = CashuWalletRepository(
     accountPubkey: pubkey,
-    signer: nostrClient.signer,
-    nostrClient: nostrClient,
-    localStore: localStore,
+    signer: client.signer,
+    nostrClient: client,
+    localStore: ref.read(walletLocalStoreProvider),
     previousSessionClosed: closingWallets[pubkey],
     isSessionActive: () => authService.currentPublicKeyHex == pubkey,
     canSendZaps: () => false,
@@ -381,27 +408,21 @@ void _scheduleBackgroundEndpointRetractionIfNeeded(
       lightningAddressApiBaseUrl: configuredZapLightningAddressApiBaseUrl(),
     ),
   );
-  final task = Future<void>(() async {
-    try {
-      await tempRepo.retractReceiveEndpoints();
-    } on Object catch (error) {
-      Log.warning(
-        'Background wallet endpoint retraction skipped (${error.runtimeType})',
-        name: 'WalletProviders',
-        category: LogCategory.system,
-      );
-    } finally {
-      await tempRepo.dispose();
-    }
-  });
-  closingWallets[pubkey] = task;
+  final task = repository.retractReceiveEndpoints().whenComplete(
+    repository.dispose,
+  );
+  // Cleanup and replacement repositories wait for the writer to drain even
+  // when the retraction itself failed and needs a retry.
+  final closing = task.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+  closingWallets[pubkey] = closing;
   unawaited(
-    task.whenComplete(() {
+    closing.whenComplete(() {
       closingWallets.removeWhere(
-        (key, value) => key == pubkey && identical(value, task),
+        (key, value) => key == pubkey && identical(value, closing),
       );
     }),
   );
+  return task;
 }
 
 /// Whether the Cashu wallet hub is accessible for the current session
@@ -477,7 +498,6 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
   if (accessMode == WalletAccessMode.disabled) {
     return const DisabledWalletRepository();
   }
-  final shouldRetract = ref.watch(_walletShouldRetractProvider);
 
   final session = ref.watch(nostrSessionProvider);
   final pubkey = session.pubkey;
@@ -489,7 +509,6 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
   final localStore = ref.watch(walletLocalStoreProvider);
   final activeWallets = ref.read(_activeWalletsProvider);
   final closingWallets = ref.read(_closingWalletsProvider);
-  final retractedSessions = ref.read(_retractedReceiveSessionsProvider);
 
   final repository = CashuWalletRepository(
     accountPubkey: pubkey,
@@ -515,8 +534,6 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
   activeWallets[pubkey] = repository;
 
   if (accessMode == WalletAccessMode.full) {
-    // Allow future retraction if enforcement or minor status is applied later.
-    retractedSessions.remove(pubkey);
     // Trigger idempotent zero-setup initialization once per authenticated
     // session (Decision D3 / D3a / D13).
     unawaited(
@@ -524,6 +541,9 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
           .ensureInitialized()
           .then((result) {
             if (result.isReady) {
+              if (ref.mounted) {
+                ref.invalidate(walletHasLocalStateProvider(pubkey));
+              }
               return repository.refresh();
             }
             return result.snapshot;
@@ -538,28 +558,18 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
           }),
     );
   } else {
-    // Withdraw-only mode: never create a new wallet. Whenever the account is
-    // confirmed enforced or a marked protected minor, retract public receive
-    // endpoints (Lightning address + kind 10019) while keeping local proofs
-    // spendable for withdrawal.
-    final needsRetraction =
-        shouldRetract && !identical(retractedSessions[pubkey], nostrClient);
-    if (needsRetraction) {
-      retractedSessions[pubkey] = nostrClient;
-    }
+    // Withdraw-only access loads existing funds without creating a wallet.
     unawaited(
-      Future<void>(() async {
-        if (needsRetraction) {
-          await repository.retractReceiveEndpoints();
-        }
-        await repository.refresh();
-      }).catchError((Object error) {
-        Log.warning(
-          'Withdraw-only wallet sync skipped (${error.runtimeType})',
-          name: 'WalletProviders',
-          category: LogCategory.system,
-        );
-      }),
+      repository.refresh().then<void>(
+        (_) {},
+        onError: (Object error, StackTrace _) {
+          Log.warning(
+            'Withdraw-only wallet sync skipped (${error.runtimeType})',
+            name: 'WalletProviders',
+            category: LogCategory.system,
+          );
+        },
+      ),
     );
   }
 

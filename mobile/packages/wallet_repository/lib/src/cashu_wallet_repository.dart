@@ -2587,20 +2587,19 @@ class CashuWalletRepository implements WalletRepository {
       // endpoints still need to be retracted.
     }
     final api = _lightningAddressClient;
+    var lightningRetracted = api == null;
     if (api != null) {
       try {
-        await api.deleteWallet();
+        lightningRetracted = await api.deleteWallet();
       } on Object {
-        // Best-effort server retraction; still clear local registration and
-        // attempt NIP-61 retraction below.
+        // A Lightning outage must not prevent the NIP-61 attempt below.
       }
     }
 
     // Retract any published NIP-61 kind 10019 receive info via NIP-09 deletion.
-    // Include both every visible event ID (`e`) AND the replaceable coordinate
-    // (`a`: `10019:<pubkey>:`) so relays that support coordinate deletion drop
-    // copies missed by our read while relays that honor `e`-tag deletion drop
-    // the visible event. Publish unless relays affirmatively confirmed absence
+    // Include the current and cached event IDs (`e`) and the replaceable
+    // coordinate (`a`: `10019:<pubkey>:`) so relays that support coordinate
+    // deletion can also drop copies missed by our read. Publish unless relays affirmatively confirmed absence
     // and the readable local wallet has no cached event ID.
     final existingIds = <String>{};
     var confirmedAbsent = false;
@@ -2621,7 +2620,9 @@ class CashuWalletRepository implements WalletRepository {
     if (localEvent != null && localEvent.id.isNotEmpty) {
       existingIds.add(localEvent.id);
     }
-    if (existingIds.isNotEmpty || !confirmedAbsent || state == null) {
+    var nutzapRetracted =
+        existingIds.isEmpty && confirmedAbsent && state != null;
+    if (!nutzapRetracted) {
       try {
         final deleteTags = <List<String>>[
           for (final id in existingIds) <String>['e', id],
@@ -2637,21 +2638,27 @@ class CashuWalletRepository implements WalletRepository {
           ),
         );
         if (signedDelete != null) {
-          await _publishWalletEvent(signedDelete);
+          final outcome = await _publishWalletEvent(signedDelete);
+          nutzapRetracted = outcome.acceptedByAll;
         }
       } on Object {
-        // Best-effort relay retraction.
+        // Keep the cached ID for a retry if publishing could not finish.
       }
     }
 
     if (state != null &&
-        (state.localNutzapInfoEventJson != null ||
-            state.lightningAddress != null)) {
+        ((nutzapRetracted && state.localNutzapInfoEventJson != null) ||
+            (lightningRetracted && state.lightningAddress != null))) {
       await _saveState(
         state.copyWith(
-          clearLocalNutzapInfo: true,
-          clearLightningAddress: true,
+          clearLocalNutzapInfo: nutzapRetracted,
+          clearLightningAddress: lightningRetracted,
         ),
+      );
+    }
+    if (!lightningRetracted || !nutzapRetracted) {
+      throw const CashuException(
+        'Wallet receive endpoint retraction incomplete',
       );
     }
   });

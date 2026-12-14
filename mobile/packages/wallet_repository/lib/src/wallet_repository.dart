@@ -84,7 +84,8 @@ abstract class WalletRepository {
 
   /// Retracts public receiving endpoints (D14 Lightning address registration
   /// and NIP-61 kind `10019` receive advertisement) while keeping local proofs
-  /// intact for withdrawal/export.
+  /// intact for withdrawal/export. Unconfirmed retractions throw so the
+  /// caller can retry.
   Future<void> retractReceiveEndpoints();
 
   /// Explicitly claims a single incoming NIP-61 kind `9321` Nutzap event by

@@ -171,13 +171,14 @@ final Provider<AccountEnforcementStatus?> lastConfirmedRestrictionProvider =
     });
 
 /// Whether the active account has a current unrestricted Funnelcake result.
-final isAccountEnforcementClearedProvider = Provider.autoDispose<bool>((ref) {
-  final status = ref
-      .watch(accountEnforcementStatusProvider)
-      .unwrapPrevious()
-      .value;
-  return status?.kind == AccountEnforcementKind.noRestrictionReported;
-});
+final Provider<bool> isAccountEnforcementClearedProvider =
+    Provider.autoDispose<bool>((ref) {
+      final status = ref
+          .watch(accountEnforcementStatusProvider)
+          .unwrapPrevious()
+          .value;
+      return status?.kind == AccountEnforcementKind.noRestrictionReported;
+    });
 
 void refreshAccountEnforcementAfterRestriction(ProviderContainer container) {
   container.invalidate(accountEnforcementStatusProvider);
