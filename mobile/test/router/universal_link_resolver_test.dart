@@ -280,6 +280,15 @@ void main() {
           isNull,
         );
       });
+
+      test('keeps the author hint when rewriting a legacy Vine video link', () {
+        final uri = Uri.parse(
+          'https://divine.video/v/vine123?author=$syntheticTestPubkey',
+        );
+        const expected = '/video/vine123?author=$syntheticTestPubkey';
+        expect(universalLinkToRouterPath(uri), expected);
+        expect(divineUrlToPushRoute(uri), expected);
+      });
     });
 
     group('search', () {

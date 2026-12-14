@@ -315,9 +315,7 @@ class DeepLinkService {
           (pathSegments[0] == 'video' || pathSegments[0] == 'v') &&
           pathSegments[1].isNotEmpty) {
         final videoRef = pathSegments[1];
-        final author = pathSegments[0] == 'video'
-            ? uri.queryParameters[divineVideoAuthorQueryParameter]
-            : null;
+        final author = uri.queryParameters[divineVideoAuthorQueryParameter];
         final videoAuthor = NostrHexUtils.isValidPubkey(author)
             ? author!.toLowerCase()
             : null;
