@@ -35,9 +35,10 @@ luminance trace of the busiest part of the picture settles doubtful cases.
 
 Two differences between training and the app are known. Training windows
 are cut from frames resampled by ffmpeg, the app squeezes its own 128-wide
-frames; they agree on 228 of 235 labelled videos. And a window that starts
-before the first frame wraps to the end of the video in training, while the
-app, which does not know the end yet, repeats the first frame.
+frames; judging the same frames, the two reach the same decision on 231 of
+235 labelled videos. And a window that starts before the first frame wraps
+to the end of the video in training, while the app, which does not know the
+end yet, repeats the first frame.
 
 ## Steps
 
@@ -69,11 +70,14 @@ negative frames, and adds pictures swapped back and forth as flashes.
 ## When the detector asks
 
 `FlashDetector` asks the classifier about the first two frames of each run of
-frames above a threshold, again every 1.5 s while a run lasts, and at once
-for a run that starts after half a second below the thresholds, at most 12
-times a video. Out of fold this kept as many flashing videos as asking about
-the first eight frames only, flagged one changing picture fewer, needed half
-as many calls, and still judges a strobe that follows a dismissed run.
+frames above a threshold, a run starting after half a second below them.
+Within a run it asks about one frame again once all the changes behind the
+crossing came after the last frame it asked about, and that second must
+score above 0.7; at most 12 times a video. The rule was chosen by simulating
+it on out-of-fold scores of every crossing in the labelled set: asking again
+at 0.5 flagged 19 changing pictures instead of 12 without finding a flash
+more, at 0.7 it flags 10. `train.py` reports a quick check over the first
+eight crossings instead.
 
 ## Results of the shipped networks
 
@@ -84,7 +88,7 @@ compensation):
 | | flashing light flagged | changing pictures flagged |
 |---|---|---|
 | WCAG thresholds alone | 95 | 139 |
-| with the classifier | 85 | 12 |
+| with the classifier | 84 | 10 |
 
 On 587 stop-motion posts, 8 are still flagged; on 310 random posts, 1
 (measured with the first eight frames asked).

@@ -94,6 +94,8 @@ for step in range(1, args.steps + 1):
     with torch.no_grad():
         for pe, pm in zip(ema.parameters(), m.parameters()): pe.mul_(0.995).add_(pm, alpha=0.005)
     if step % 500 == 0: print(f'  step {step} loss {np.mean(losses[-500:]):.3f} {time.time()-t0:.0f}s', flush=True)
+# A quick check over the first eight crossings; the app asks differently,
+# see "When the detector asks" in the README.
 ema.eval(); res = {}
 with torch.no_grad():
     for k in test:

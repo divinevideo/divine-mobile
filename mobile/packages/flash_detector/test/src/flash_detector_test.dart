@@ -78,6 +78,7 @@ FlashDetector _classified(
   int fps = 30,
   int maxClassifications = 12,
   double minFlashScore = 0.5,
+  double minRejudgeScore = 0.7,
   bool Function(int frame)? paused,
 }) {
   const width = 32;
@@ -86,6 +87,7 @@ FlashDetector _classified(
     classifier: classifier,
     maxClassifications: maxClassifications,
     minFlashScore: minFlashScore,
+    minRejudgeScore: minRejudgeScore,
   );
   for (var f = 0; f < frameCount; f++) {
     final rgb = Uint8List(width * height * 3);
@@ -624,18 +626,18 @@ void main() {
         final result = _classified(classifier).result;
 
         expect(result.exceedsThreshold, isFalse);
-        expect(result.dismissedCount, 2);
-        expect(result.toString(), contains('dismissedCount: 2'));
+        expect(result.dismissedCount, 3);
+        expect(result.toString(), contains('dismissedCount: 3'));
       });
 
-      test('judges two frames, then two again every second and a half', () {
+      test('judges two frames, then one whenever all changes are new', () {
         final classifier = _FakeClassifier((_) => 0);
         _classified(classifier, frameCount: 120);
 
-        // Above the threshold from frame 21 on: frames 22 and 67 are 1.5 s
-        // apart, as are 68 and 113.
+        // Above the threshold from frame 21 on, changing every third frame:
+        // the seven changes after frame 22 end at frame 42, and so on.
         expect(classifier.seconds.map((s) => _indexOf(s.last)), [
-          for (final f in [21, 22, 67, 68, 113, 114]) f % 64,
+          for (final f in [21, 22, 42, 63, 84, 105]) f % 64,
         ]);
       });
 
@@ -647,10 +649,10 @@ void main() {
           paused: (f) => f >= 24 && f < 45,
         );
 
-        // The first run stays above the threshold until frame 35; the
-        // second crosses at frame 66, sooner than 1.5 s after frame 22.
+        // The first run stays above the threshold until frame 35, and the
+        // second crosses at frame 66; its changes are new again by 87.
         expect(classifier.seconds.map((s) => _indexOf(s.last)), [
-          for (final f in [21, 22, 66, 67]) f % 64,
+          for (final f in [21, 22, 66, 67, 87]) f % 64,
         ]);
       });
 
@@ -660,8 +662,27 @@ void main() {
         final result = _classified(classifier, frameCount: 120).result;
 
         expect(result.kind, FlashKind.general);
-        expect(result.flaggedAt, const Duration(microseconds: 2233333));
+        expect(result.flaggedAt, const Duration(microseconds: 1400000));
         expect(result.dismissedCount, 2);
+      });
+
+      test('needs minRejudgeScore for a second judged again', () {
+        var asked = 0;
+        final classifier = _FakeClassifier((_) => ++asked > 2 ? 0.6 : 0);
+
+        expect(
+          _classified(classifier, frameCount: 120).result.exceedsThreshold,
+          isFalse,
+        );
+        asked = 0;
+        expect(
+          _classified(
+            classifier,
+            frameCount: 120,
+            minRejudgeScore: 0.5,
+          ).result.flaggedAt,
+          const Duration(microseconds: 1400000),
+        );
       });
 
       test('asks no more than maxClassifications times', () {
@@ -681,7 +702,7 @@ void main() {
         final result = _classified(classifier, minFlashScore: 0.7).result;
 
         expect(result.exceedsThreshold, isFalse);
-        expect(result.dismissedCount, 2);
+        expect(result.dismissedCount, 3);
       });
 
       test('flags flashing too fast for the classifier without it', () {
@@ -813,6 +834,19 @@ void main() {
 
           expect(result.kind, FlashKind.general);
           expect(result.flaggedAt, greaterThan(const Duration(seconds: 2)));
+          expect(result.dismissedCount, greaterThan(0));
+        });
+
+        test('flags a strobe right after a run it dismissed', () {
+          const steps = [90, 160, 100, 170, 110, 180, 120, 190];
+          final result = trained(120, (f, x) {
+            if (f >= 48) return 0;
+            if (f >= 24) return _on(f - 24, 5) ? 255 : 0;
+            if (x >= 48) return 100;
+            return steps[f ~/ 3];
+          });
+
+          expect(result.kind, FlashKind.general);
           expect(result.dismissedCount, greaterThan(0));
         });
 

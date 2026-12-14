@@ -47,11 +47,13 @@ import 'package:flash_detector/src/flash_thresholds.dart';
 /// light above [minFlashScore]. A second it judges a changing picture, such
 /// as stop-motion or a camera swinging past a window, is passed over and the
 /// check goes on. It judges the first two frames of each run of frames
-/// above a threshold, a run starting after half a second below them, and
-/// again every second and a half while a run lasts, up to
-/// [maxClassifications] times a video. Flashing faster than the
-/// classifier's [FlashClassifier.framesPerSecond] can show is flagged
-/// without it.
+/// above a threshold, a run starting after half a second below them. Within
+/// a run it judges one frame again once the changes behind the crossing all
+/// came after the last frame it judged, and that second must score above
+/// [minRejudgeScore]: each look at a changing picture is another chance for
+/// it to look like light. It judges up to [maxClassifications] times a
+/// video. Flashing faster than the classifier's
+/// [FlashClassifier.framesPerSecond] can show is flagged without it.
 ///
 /// ```dart
 /// final detector = FlashDetector();
@@ -73,6 +75,7 @@ class FlashDetector {
     this.thresholds = const FlashThresholds(),
     this.classifier,
     this.minFlashScore = 0.5,
+    this.minRejudgeScore = 0.7,
     this.maxClassifications = 12,
   });
 
@@ -86,6 +89,10 @@ class FlashDetector {
   /// The [classifier]'s score a second must exceed to count as flashing.
   final double minFlashScore;
 
+  /// The [classifier]'s score a second judged again within a run, after it
+  /// dismissed the run's first frames, must exceed to count as flashing.
+  final double minRejudgeScore;
+
   /// How many seconds the [classifier] judges at most; a video that crosses
   /// a threshold more often without one judged flashing is not flagged.
   final int maxClassifications;
@@ -94,11 +101,13 @@ class FlashDetector {
   final _recent = <({int micros, Uint8List frame})>[];
   var _classifications = 0;
   var _dismissed = 0;
-  // The last frame above a threshold and the last one judged, and how many
-  // of the current run were judged since the last pause.
+  // The last frame above a threshold and the last one judged, how many
+  // frames were judged since the run started or was judged again, and
+  // whether it was.
   int? _lastCrossing;
   late int _lastJudged;
   var _judgedInRun = 0;
+  var _judgingAgain = false;
 
   final _times = <int>[];
 
@@ -270,7 +279,16 @@ class FlashDetector {
     );
     if (!generalFlash && !redFlash) return;
     final tooFast = _generalFields.fast || _redFields.fast;
-    if (!tooFast && !_confirmed(micros)) return;
+    if (!tooFast &&
+        !_confirmed(
+          micros,
+          changedSince: math.max(
+            _generalFields.freshest,
+            _redFields.freshest,
+          ),
+        )) {
+      return;
+    }
     _kind = generalFlash ? FlashKind.general : FlashKind.red;
     _flaggedAt = Duration(microseconds: micros);
   }
@@ -285,25 +303,30 @@ class FlashDetector {
   }
 
   /// Whether the [classifier], if any, judges the second that ends at
-  /// [micros] flashing, at a frame above a threshold. A frame it does not
-  /// judge, as described on [FlashDetector], does not flash.
-  bool _confirmed(int micros) {
+  /// [micros] flashing, at a frame above a threshold whose crossing rests on
+  /// changes made from [changedSince] on. A frame it does not judge, as
+  /// described on [FlashDetector], does not flash.
+  bool _confirmed(int micros, {required int changedSince}) {
     final classifier = this.classifier;
     if (classifier == null) return true;
     final lastCrossing = _lastCrossing;
     _lastCrossing = micros;
     if (lastCrossing == null || micros - lastCrossing > _runPause) {
       _judgedInRun = 0;
+      _judgingAgain = false;
     }
-    if (_judgedInRun >= _judgedPerRun) {
-      if (micros - _lastJudged < _judgeAgainAfter) return false;
+    if (_judgedInRun >= (_judgingAgain ? 1 : _judgedPerRun)) {
+      // The last second judged showed some of these changes already.
+      if (changedSince <= _lastJudged) return false;
       _judgedInRun = 0;
+      _judgingAgain = true;
     }
     if (_classifications >= maxClassifications) return false;
     _classifications++;
     _judgedInRun++;
     _lastJudged = micros;
-    if (classifier.score(_secondEnding(micros)) > minFlashScore) return true;
+    final needed = _judgingAgain ? minRejudgeScore : minFlashScore;
+    if (classifier.score(_secondEnding(micros)) > needed) return true;
     _dismissed++;
     return false;
   }
@@ -785,6 +808,11 @@ class _FieldChanges {
   /// last [changeCount] changes within its `fastSpan`.
   bool fast = false;
 
+  /// The latest time at which the oldest of the last [changeCount] changes
+  /// of a field that flashes hazardously at the last [update] happened, or
+  /// -1 when none does.
+  int freshest = -1;
+
   /// Moves every field on to frame [frame] from the changes of [spots], at
   /// [times] of the frames, and returns whether a field flashes
   /// hazardously now: its last [changeCount] changes all happened at frame
@@ -804,6 +832,7 @@ class _FieldChanges {
     final columns = _frames.columns;
     var any = false;
     fast = false;
+    freshest = -1;
     for (var top = 0; top < _down; top++) {
       for (var left = 0; left < _across; left++) {
         final field = top * _across + left;
@@ -846,6 +875,7 @@ class _FieldChanges {
           if (oldest > since) {
             any = true;
             if (times[_changedAt[field]] - oldest < fastSpan) fast = true;
+            if (oldest > freshest) freshest = oldest;
           }
         }
       }
@@ -856,11 +886,10 @@ class _FieldChanges {
 
 const int _second = Duration.microsecondsPerSecond;
 
-// How the classifier is asked: the first frames of a run above a threshold,
-// a run starting after a pause, and again while it lasts.
+// The classifier judges this many frames of a run above a threshold, a run
+// starting after this pause.
 const int _judgedPerRun = 2;
 const int _runPause = _second ~/ 2;
-const int _judgeAgainAfter = _second * 3 ~/ 2;
 
 /// A field's last changes span less than this when they come faster, on
 /// average, than 0.8 of the classifier's frame spacing: resampled for the
