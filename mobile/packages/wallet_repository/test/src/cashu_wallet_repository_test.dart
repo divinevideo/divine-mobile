@@ -15,6 +15,8 @@ import 'package:wallet_repository/wallet_repository.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
+class _MockWalletLocalStore extends Mock implements WalletLocalStore {}
+
 class _RefusingSigner implements NostrSigner {
   @override
   Future<String?> getPublicKey() async =>
@@ -2744,6 +2746,87 @@ void main() {
       expect(deleteWalletCalls, 3);
       expect(published.where((ev) => ev.kind == WalletKind.deletion), isEmpty);
     });
+
+    test(
+      'retracts public receiving endpoints without creating a wallet',
+      () async {
+        await store.delete(accountPub);
+        final signer = LocalNostrSigner(accountPriv);
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+        final freshInstall = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: store,
+        );
+        addTearDown(freshInstall.dispose);
+
+        await freshInstall.retractReceiveEndpoints();
+
+        final published =
+            verify(
+                  () => nostr.publishEventAwaitOk(
+                    captureAny(),
+                    targetRelays: any(named: 'targetRelays'),
+                    canPublish: any(named: 'canPublish'),
+                  ),
+                ).captured.single
+                as Event;
+        expect(published.kind, WalletKind.deletion);
+        expect(published.tags, contains(equals(['a', '10019:$accountPub:'])));
+        expect(await store.read(accountPub), isNull);
+      },
+    );
+
+    test(
+      'retracts public receiving endpoints when local wallet is unreadable',
+      () async {
+        final unreadableStore = _MockWalletLocalStore();
+        when(
+          () => unreadableStore.read(accountPub),
+        ).thenThrow(StateError('Wallet encryption key unavailable'));
+        final signer = LocalNostrSigner(accountPriv);
+        var lightningAddressDeletes = 0;
+        final lightningAddressClient = LightningAddressClient(
+          baseUrl: 'https://names.example.com',
+          signer: signer,
+          expectedAccountPubkey: accountPub,
+          httpClient: MockClient((request) async {
+            expect(request.method, 'DELETE');
+            lightningAddressDeletes++;
+            return http.Response('{}', 200);
+          }),
+        );
+        final repository = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: signer,
+          nostrClient: nostr,
+          localStore: unreadableStore,
+          lightningAddressClient: lightningAddressClient,
+        );
+        addTearDown(repository.dispose);
+
+        await repository.retractReceiveEndpoints();
+
+        expect(lightningAddressDeletes, 1);
+        final deletion =
+            verify(
+                  () => nostr.publishEventAwaitOk(
+                    captureAny(),
+                    targetRelays: any(named: 'targetRelays'),
+                    canPublish: any(named: 'canPublish'),
+                  ),
+                ).captured.single
+                as Event;
+        expect(deletion.kind, WalletKind.deletion);
+        expect(deletion.tags, contains(equals(['a', '10019:$accountPub:'])));
+      },
+    );
 
     test('withdraw-only refresh skips both Lightning address sync and '
         'incoming Nutzap collection', () async {

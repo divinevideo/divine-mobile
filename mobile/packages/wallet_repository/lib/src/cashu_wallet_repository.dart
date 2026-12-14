@@ -2579,7 +2579,13 @@ class CashuWalletRepository implements WalletRepository {
 
   @override
   Future<void> retractReceiveEndpoints() => _enqueue(() async {
-    var state = await _loadState();
+    WalletLocalState? state;
+    try {
+      state = await _loadState();
+    } on Object {
+      // An unreadable wallet cannot supply cached event IDs, but the public
+      // endpoints still need to be retracted.
+    }
     final api = _lightningAddressClient;
     if (api != null) {
       try {
@@ -2595,7 +2601,7 @@ class CashuWalletRepository implements WalletRepository {
     // (`a`: `10019:<pubkey>:`) so relays that support coordinate deletion drop
     // copies missed by our read while relays that honor `e`-tag deletion drop
     // the visible event. Publish unless relays affirmatively confirmed absence
-    // and no local cache exists.
+    // and the readable local wallet has no cached event ID.
     final existingIds = <String>{};
     var confirmedAbsent = false;
     try {
@@ -2611,19 +2617,11 @@ class CashuWalletRepository implements WalletRepository {
     } on Object {
       // Relay read threw — still publish coordinate deletion below.
     }
-    if (state.localNutzapInfoEventJson != null) {
-      try {
-        final localEvent = Event.fromJson(
-          jsonDecode(state.localNutzapInfoEventJson!) as Map<String, dynamic>,
-        );
-        if (localEvent.id.isNotEmpty) {
-          existingIds.add(localEvent.id);
-        }
-      } on Object {
-        // Ignore malformed local cache.
-      }
+    final localEvent = _tryParseEventJson(state?.localNutzapInfoEventJson);
+    if (localEvent != null && localEvent.id.isNotEmpty) {
+      existingIds.add(localEvent.id);
     }
-    if (existingIds.isNotEmpty || !confirmedAbsent) {
+    if (existingIds.isNotEmpty || !confirmedAbsent || state == null) {
       try {
         final deleteTags = <List<String>>[
           for (final id in existingIds) <String>['e', id],
@@ -2646,11 +2644,16 @@ class CashuWalletRepository implements WalletRepository {
       }
     }
 
-    state = state.copyWith(
-      clearLocalNutzapInfo: true,
-      clearLightningAddress: true,
-    );
-    await _saveState(state);
+    if (state != null &&
+        (state.localNutzapInfoEventJson != null ||
+            state.lightningAddress != null)) {
+      await _saveState(
+        state.copyWith(
+          clearLocalNutzapInfo: true,
+          clearLightningAddress: true,
+        ),
+      );
+    }
   });
 
   @override
