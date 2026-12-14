@@ -354,9 +354,9 @@ class _DraftsList extends ConsumerWidget {
       category: LogCategory.video,
     );
 
-    await ref
-        .read(videoPublishProvider.notifier)
-        .clearAll(keepAutosavedDraft: true);
+    // Resolve the app-scoped cleanup owner before this library can unmount.
+    final publisher = ref.read(videoPublishProvider.notifier);
+    await publisher.clearAll(keepAutosavedDraft: true);
 
     if (!context.mounted) return;
 
@@ -365,9 +365,7 @@ class _DraftsList extends ConsumerWidget {
       from: VideoEditorScreen.libraryOrigin,
     ).push<void>(context);
 
-    await ref
-        .read(videoPublishProvider.notifier)
-        .clearAll(keepAutosavedDraft: true);
+    await publisher.clearAll(keepAutosavedDraft: true);
 
     // Reload drafts after returning
     if (context.mounted) {
