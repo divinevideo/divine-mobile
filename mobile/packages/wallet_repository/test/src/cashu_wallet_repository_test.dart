@@ -2692,6 +2692,12 @@ void main() {
         (ev) => ev.kind == WalletKind.deletion,
       );
       expect(deletion.tags, contains(equals(['e', nutzapInfo.id])));
+      // NIP-09: an `a` tag deletes every version of the replaceable event,
+      // including copies on relays the read above did not reach.
+      expect(
+        deletion.tags,
+        contains(equals(['a', '${WalletKind.nutzapInfo}:$accountPub:'])),
+      );
       expect(
         deletion.tags,
         contains(equals(['k', WalletKind.nutzapInfo.toString()])),
@@ -2701,6 +2707,92 @@ void main() {
       expect(after.localNutzapInfoEventJson, isNull);
       // Local proofs remain intact for withdrawal.
       expect(retractingRepo.currentSnapshot.totalSats, 16);
+    });
+
+    test('retractReceiveEndpoints still deletes kind 10019 when no version '
+        'is known', () async {
+      // A retry after a failed attempt: the relays can't be read and the
+      // earlier attempt already cleared the cached 10019.
+      await fund(16);
+      final signer = LocalNostrSigner(accountPriv);
+      final published = <Event>[];
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.nutzapInfo,
+          pubkey: accountPub,
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenThrow(Exception('relays unreachable'));
+      when(
+        () => nostr.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
+        ),
+      ).thenAnswer((call) async {
+        final ev = call.positionalArguments.first as Event;
+        published.add(ev);
+        return okPublish(ev);
+      });
+      final retractingRepo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: signer,
+        nostrClient: nostr,
+        localStore: store,
+        clock: () => now,
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+      );
+      addTearDown(retractingRepo.dispose);
+
+      await retractingRepo.retractReceiveEndpoints();
+
+      final deletion = published.singleWhere(
+        (ev) => ev.kind == WalletKind.deletion,
+      );
+      expect(
+        deletion.tags,
+        contains(equals(['a', '${WalletKind.nutzapInfo}:$accountPub:'])),
+      );
+    });
+
+    test('retractReceiveEndpoints publishes nothing when relays confirm no '
+        'kind 10019', () async {
+      await fund(16);
+      final signer = LocalNostrSigner(accountPriv);
+      final published = <Event>[];
+      when(
+        () => nostr.readCurrentVersion(
+          kind: WalletKind.nutzapInfo,
+          pubkey: accountPub,
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
+      when(
+        () => nostr.publishEventAwaitOk(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
+        ),
+      ).thenAnswer((call) async {
+        final ev = call.positionalArguments.first as Event;
+        published.add(ev);
+        return okPublish(ev);
+      });
+      final retractingRepo = CashuWalletRepository(
+        accountPubkey: accountPub,
+        signer: signer,
+        nostrClient: nostr,
+        localStore: store,
+        clock: () => now,
+        mintClientFactory: (url) =>
+            CashuMintClient(url, httpClient: mint.createHttpClient()),
+      );
+      addTearDown(retractingRepo.dispose);
+
+      await retractingRepo.retractReceiveEndpoints();
+
+      expect(published.where((ev) => ev.kind == WalletKind.deletion), isEmpty);
     });
 
     test('nutzapsEnabled false skips auto-collection, blocked senders are '

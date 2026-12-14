@@ -2590,9 +2590,10 @@ class CashuWalletRepository implements WalletRepository {
       }
     }
 
-    // Retract any published NIP-61 kind 10019 receive info via NIP-09 e-tag
-    // deletion (Funnelcake honors e-tag deletion on replaceable kinds).
+    // Retract any published NIP-61 kind 10019 receive info with a NIP-09
+    // deletion request naming the known versions and the replaceable address.
     final existingIds = <String>{};
+    var relayStateUnknown = false;
     try {
       final current = await _nostrClient.readCurrentVersion(
         kind: WalletKind.nutzapInfo,
@@ -2600,9 +2601,12 @@ class CashuWalletRepository implements WalletRepository {
       );
       if (current is CurrentVersionFound) {
         existingIds.add(current.event.id);
+      } else if (current is! CurrentVersionAbsent) {
+        relayStateUnknown = true;
       }
     } on Object {
       // Fall back to any cached local 10019 event ID if relays are unreachable.
+      relayStateUnknown = true;
     }
     if (state.localNutzapInfoEventJson != null) {
       try {
@@ -2616,10 +2620,14 @@ class CashuWalletRepository implements WalletRepository {
         // Ignore malformed local cache.
       }
     }
-    if (existingIds.isNotEmpty) {
+    // The `a` tag deletes every version (NIP-09), so a retry still retracts
+    // when the relays can't be read and no ID is cached. Skip only when the
+    // relays confirmed there is nothing to delete.
+    if (existingIds.isNotEmpty || relayStateUnknown) {
       try {
         final deleteTags = <List<String>>[
           for (final id in existingIds) <String>['e', id],
+          <String>['a', '${WalletKind.nutzapInfo}:$_accountPubkey:'],
           const <String>['k', '10019'],
         ];
         final signedDelete = await _signWalletEvent(
