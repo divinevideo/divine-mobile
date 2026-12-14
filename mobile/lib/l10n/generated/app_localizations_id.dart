@@ -10110,6 +10110,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectDeepFried => 'Deep Fried';
 
   @override
+  String get videoEditorEffectPixelStretch => 'Peregangan Piksel';
+
+  @override
   String get videoEditorEffectFisheye => 'Mata Ikan';
 
   @override

@@ -9734,6 +9734,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectDeepFried => '딥프라이드';
 
   @override
+  String get videoEditorEffectPixelStretch => '픽셀 늘이기';
+
+  @override
   String get videoEditorEffectFisheye => '피시아이';
 
   @override

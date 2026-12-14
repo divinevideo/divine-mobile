@@ -1757,7 +1757,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(121));
+      expect(custom, hasLength(122));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1955,8 +1955,8 @@ void main() {
       );
     });
 
-    test('lists the datamosh, the pixel sort and deep fried under glitch, '
-        'after the built-in glitches', () {
+    test('lists the datamosh, the pixel sort, deep fried and the pixel '
+        'stretch under glitch, after the built-in glitches', () {
       expect(EditorEffectCategory.glitch.types, [
         const EditorEffectType.builtIn(VideoEffectType.glitch),
         const EditorEffectType.builtIn(VideoEffectType.rgbSplit),
@@ -1966,6 +1966,7 @@ void main() {
         EditorEffectType.datamosh,
         EditorEffectType.pixelSort,
         EditorEffectType.deepFried,
+        EditorEffectType.pixelStretch,
       ]);
     });
 
@@ -2179,6 +2180,29 @@ void main() {
       expect(firelight.supportsOnBeat, isFalse);
       expect(firelight.exclusiveGroup, isNull);
       expect(firelight.placement, EditorEffectPlacement.wholeVideo);
+    });
+
+    test('lets the pixel stretch drift its cut line without counting as '
+        'flashing, so it needs no content warning', () {
+      const stretch = EditorEffectType.pixelStretch;
+      expect(stretch.customId, 'divine.pixelStretch');
+      expect(stretch.category, EditorEffectCategory.glitch);
+      expect(stretch.isFlashing, isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: pixelStretchVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(stretch.exclusiveGroup, isNull);
+      expect(stretch.placement, EditorEffectPlacement.wholeVideo);
+      expect(stretch.canFade, isTrue);
     });
 
     test('plays the camcorder, the handheld screen, the film burn, the LED '
@@ -2775,14 +2799,16 @@ void main() {
       );
 
       test('hands the handheld sway, the speed lines, the hologram, the '
-          'film burn and the firelight how long their window lasts, which '
-          'they repeat, burn through or blend their flicker back over', () {
+          'film burn, the firelight and the pixel stretch how long their '
+          'window lasts, which they repeat, burn through or blend their '
+          'flicker or drift back over', () {
         for (final type in [
           EditorEffectType.handheldSway,
           EditorEffectType.speedLines,
           EditorEffectType.hologram,
           EditorEffectType.filmBurn,
           EditorEffectType.firelight,
+          EditorEffectType.pixelStretch,
         ]) {
           expect(
             customVideoEffectRenderParams(looping(type), plain, const []),

@@ -10201,6 +10201,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectDeepFried => 'ڈیپ فرائیڈ';
 
   @override
+  String get videoEditorEffectPixelStretch => 'پکسل کھنچاؤ';
+
+  @override
   String get videoEditorEffectFisheye => 'فش آئی';
 
   @override

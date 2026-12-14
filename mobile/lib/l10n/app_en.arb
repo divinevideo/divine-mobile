@@ -7996,6 +7996,10 @@
   "@videoEditorEffectDeepFried": {
     "description": "Name of a video effect (the 'deep-fried meme' look, internet slang): the picture looks like a meme saved as a low-quality JPEG over and over, with blown-out colours, a red-orange cast, bright halos on its edges and blocky compression. Keep the English term where your language's internet uses it; keep it short."
   },
+  "videoEditorEffectPixelStretch": "Pixel Stretch",
+  "@videoEditorEffectPixelStretch": {
+    "description": "Name of a video effect ('pixel stretch' or 'pixel drag', a glitch-art technique): past a line across the picture, the pixels of that one line smear in long streaks to the edge of the frame. Keep it short."
+  },
   "videoEditorEffectFisheye": "Fisheye",
   "@videoEditorEffectFisheye": {
     "description": "Name of a video effect: the middle of the picture bulges out, as through a fisheye (very wide-angle) lens."

@@ -864,6 +864,23 @@ ShaderTile? shaderTileOf(
       ]),
     ],
   ),
+  // A still holds the cut line where the reach puts it: at its start, with no
+  // window to drift over. At the default direction the streaks run down.
+  pixelStretchVideoEffectId => (
+    asset: 'shaders/pixel_stretch.frag',
+    values: [
+      1.0,
+      0.0,
+      0.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.reach,
+        EffectSettingKeys.speed,
+      ]),
+      0.0,
+      -1.0,
+      1.0,
+    ],
+  ),
   fisheyeVideoEffectId => (
     asset: 'shaders/fisheye.frag',
     values: [0.8, ..._settingDefaults(type, _centerAndSize)],
@@ -1829,6 +1846,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     datamoshVideoEffectId => context.l10n.videoEditorEffectDatamosh,
     pixelSortVideoEffectId => context.l10n.videoEditorEffectPixelSort,
     deepFriedVideoEffectId => context.l10n.videoEditorEffectDeepFried,
+    pixelStretchVideoEffectId => context.l10n.videoEditorEffectPixelStretch,
     fisheyeVideoEffectId => context.l10n.videoEditorEffectFisheye,
     pinchVideoEffectId => context.l10n.videoEditorEffectPinch,
     dropsVideoEffectId => context.l10n.videoEditorEffectDrops,

@@ -842,6 +842,7 @@ void main() {
           l10n.videoEditorEffectDatamosh,
           l10n.videoEditorEffectPixelSort,
           l10n.videoEditorEffectDeepFried,
+          l10n.videoEditorEffectPixelStretch,
           l10n.videoEditorEffectEightBit,
           l10n.videoEditorEffectAnaglyph,
           l10n.videoEditorEffectCamcorder,
@@ -1403,6 +1404,16 @@ void main() {
 
       expect(tile.asset, 'shaders/deep_fried.frag');
       expect(tile.values, [1.0, 1.0, 89 / 255, 20 / 255, 1.0, 1.0]);
+    });
+
+    // The native PixelStretchVideoEffect reads the time and the window after
+    // the intensity, then the reach, the speed and the streaks' axis.
+    test('holds the cut line of the pixel stretch tile halfway down, its '
+        'streaks running down from it', () {
+      final tile = shaderTileOf(EditorEffectType.pixelStretch)!;
+
+      expect(tile.asset, 'shaders/pixel_stretch.frag');
+      expect(tile.values, [1.0, 0.0, 0.0, 0.5, 1.0, 0.0, -1.0, 1.0]);
     });
 
     // The clone trail tile's subject stands at 72% of the width, and its

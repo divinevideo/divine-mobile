@@ -9972,6 +9972,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectDeepFried => 'ዲፕ ፍራይድ';
 
   @override
+  String get videoEditorEffectPixelStretch => 'የፒክሰል መለጠጥ';
+
+  @override
   String get videoEditorEffectFisheye => 'ፊሽአይ';
 
   @override

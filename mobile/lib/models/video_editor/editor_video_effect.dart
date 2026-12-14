@@ -53,6 +53,11 @@ const pixelSortVideoEffectId = 'divine.pixelSort';
 /// by the native `DeepFriedVideoEffect` on Android, iOS and macOS.
 const deepFriedVideoEffectId = 'divine.deepFried';
 
+/// The id Divine's pixel stretch is registered under with pro_video_editor,
+/// by the native `PixelStretchVideoEffect` on Android, iOS and macOS. Its cut
+/// line drifts over its window and back; see [loopingEffectWindowUs].
+const pixelStretchVideoEffectId = 'divine.pixelStretch';
+
 /// The id Divine's fisheye is registered under with pro_video_editor, by the
 /// native `FisheyeVideoEffect` on Android, iOS and macOS.
 const fisheyeVideoEffectId = 'divine.fisheye';
@@ -663,6 +668,13 @@ class EditorEffectType {
   /// still: nothing in it flickers.
   static const deepFried = EditorEffectType.custom(deepFriedVideoEffectId);
 
+  /// Pixel stretch: past a cut line across the picture, one line of its
+  /// pixels smears in long streaks to the edge of the frame. The cut line
+  /// drifts slowly back and forth, smoothly, so nothing in it flickers.
+  static const pixelStretch = EditorEffectType.custom(
+    pixelStretchVideoEffectId,
+  );
+
   /// The fisheye: the middle of the picture bulges out, as through a
   /// wide-angle lens.
   static const fisheye = EditorEffectType.custom(fisheyeVideoEffectId);
@@ -1126,6 +1138,7 @@ class EditorEffectType {
     datamosh,
     pixelSort,
     deepFried,
+    pixelStretch,
     fisheye,
     pinch,
     drops,
@@ -1372,7 +1385,8 @@ class EditorEffectType {
       tapeRewindVideoEffectId => EditorEffectCategory.time,
       datamoshVideoEffectId ||
       pixelSortVideoEffectId ||
-      deepFriedVideoEffectId => EditorEffectCategory.glitch,
+      deepFriedVideoEffectId ||
+      pixelStretchVideoEffectId => EditorEffectCategory.glitch,
       snowVideoEffectId ||
       rainVideoEffectId ||
       leavesVideoEffectId ||
@@ -2414,15 +2428,17 @@ List<Duration> _spacedForFireworks(List<Duration> beats) {
 /// The custom effects timed to their window when they play all through it:
 /// the handheld sway, the speed lines and the hologram, which repeat over it,
 /// so one over the whole video ends where it began and loops without a jump,
-/// the film burn, which burns through once over it, and the firelight, whose
-/// flicker blends back into its start over the window's last second; see
-/// [loopingEffectWindowUs].
+/// the film burn, which burns through once over it, the firelight, whose
+/// flicker blends back into its start over the window's last second, and the
+/// pixel stretch, whose cut line drifts back to where it began over the
+/// window; see [loopingEffectWindowUs].
 const Set<String> _loopingVideoEffectIds = {
   handheldSwayVideoEffectId,
   speedLinesVideoEffectId,
   hologramVideoEffectId,
   filmBurnVideoEffectId,
   firelightVideoEffectId,
+  pixelStretchVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the
@@ -2674,7 +2690,9 @@ int introOutroDurationUs(
 /// `HandheldSway`), the speed lines fit a whole number of rushes into it, and
 /// the hologram a whole number of passes of its band (see the native
 /// `Hologram`). The film burn spreads from its first spots at the window's
-/// start to its widest at its end.
+/// start to its widest at its end. The pixel stretch's cut line blends back
+/// over it to where it began, and drifts less far in a window shorter than
+/// 3 s (see the native `PixelStretchVideoEffect`).
 /// The window ends where the export stops at the latest, also in a preview
 /// that plays past it, so a sway or speed lines over the whole video end
 /// where they began and loop without a jump, and each of the three moves in

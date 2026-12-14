@@ -10292,6 +10292,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectDeepFried => 'Deep Fried';
 
   @override
+  String get videoEditorEffectPixelStretch => 'Pixel Stretch';
+
+  @override
   String get videoEditorEffectFisheye => 'Fisheye';
 
   @override

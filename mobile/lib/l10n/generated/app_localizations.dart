@@ -17070,6 +17070,12 @@ abstract class AppLocalizations {
   /// **'Deep Fried'**
   String get videoEditorEffectDeepFried;
 
+  /// Name of a video effect ('pixel stretch' or 'pixel drag', a glitch-art technique): past a line across the picture, the pixels of that one line smear in long streaks to the edge of the frame. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel Stretch'**
+  String get videoEditorEffectPixelStretch;
+
   /// Name of a video effect: the middle of the picture bulges out, as through a fisheye (very wide-angle) lens.
   ///
   /// In en, this message translates to:

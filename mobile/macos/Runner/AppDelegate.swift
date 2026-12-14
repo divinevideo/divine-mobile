@@ -16,6 +16,7 @@ class AppDelegate: FlutterAppDelegate {
     TimeVideoEffects.register()
     PixelSortVideoEffect.register()
     DeepFriedVideoEffect.register()
+    PixelStretchVideoEffect.register()
     FisheyeVideoEffect.register()
     DropsVideoEffect.register()
     LightLeakVideoEffect.register()

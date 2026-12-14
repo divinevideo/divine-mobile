@@ -4600,6 +4600,37 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testPixelStretchDrawsWhatTheAndroidShaderDraws() {
+    // The direction's axis, as the Android shader reads it: down, up, right
+    // and left. The cases cover each direction, a cut line that has drifted
+    // and one at the end of its window, back where it began.
+    let axes: [[Double]] = [[0, -1, 1], [0, 1, 0], [1, 0, 0], [-1, 0, 1]]
+    let cases: [(intensity: Double, seconds: Double, settings: [String: Any])] = [
+      (1.0, 0, [:]), (0.7, 2.4, ["reach": 0.3, "direction": 2, "durationUs": 4_000_000]),
+      (1.0, 5.1, ["reach": 0.75, "speed": 2, "direction": 1, "durationUs": 6_300_000]),
+      (0.8, 1.3, ["speed": 0.5, "direction": 3, "durationUs": 1_500_000]),
+      (1.0, 4.0, ["reach": 0.6, "speed": 1.7, "durationUs": 4_000_000]),
+    ]
+    for (intensity, seconds, settings) in cases {
+      let effect = PixelStretchVideoEffect(
+        params: settings.merging(["intensity": intensity]) { $1 })
+      let direction = (settings["direction"] as? Int) ?? 0
+      let loop = ((settings["durationUs"] as? NSNumber)?.doubleValue ?? 6_300_000) / 1_000_000
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.pixelStretch(
+          px, py, intensity: intensity, seconds: seconds, loop: loop,
+          reach: self.setting(settings, "reach", 0.5), speed: self.setting(settings, "speed", 1),
+          axis: axes[direction])
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // A pixel right on the cut line can fall on either side of it on the
+      // GPU and here; a change to where the cut line lies or drifts, or to
+      // the streaks' colours, moves far more.
+      XCTAssertLessThan(
+        difference.share, 0.01, "intensity \(intensity), \(seconds) s, \(settings)")
+    }
+  }
+
   func testLeavesTheFrameAloneAtNoIntensity() {
     let effects: [ShaderVideoEffect] = [
       LightLeakVideoEffect(params: ["intensity": 0]),
@@ -4667,6 +4698,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       PaperCutVideoEffect(params: ["intensity": 0]),
       PixelSortVideoEffect(params: ["intensity": 0]),
       DeepFriedVideoEffect(params: ["intensity": 0]),
+      PixelStretchVideoEffect(params: ["intensity": 0]),
     ]
     for effect in effects {
       let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 1_000_000)
@@ -4926,6 +4958,39 @@ final class ShaderVideoEffectTests: XCTestCase {
       fried[i] = min(max(level / 6, 0), 1)
     }
     return mix(tap(px, py), fried, intensity)
+  }
+
+  /// The pixel stretch's shader: past the drifting cut line, the line's
+  /// colours averaged along the streaks by a tent of 17 taps.
+  private func pixelStretch(
+    _ px: Double, _ py: Double, intensity: Double, seconds: Double, loop: Double,
+    reach: Double, speed: Double, axis: [Double]
+  ) -> [Double] {
+    func drift(_ t: Double) -> Double {
+      0.65 * sin(t * 0.8975979) + 0.35 * sin(t * 2.0268536)
+    }
+    let w = Double(width)
+    let h = Double(height)
+    let own = tap(px, py)
+    let extent: Double = abs(w * axis[0] + h * axis[1])
+    let along: Double = ((px / w) * axis[0] + (py / h) * axis[1] + axis[2]) * extent
+    let t: Double = seconds * speed
+    let x: Double = min(max(seconds / loop, 0), 1)
+    let blend: Double = x * x * (3 - 2 * x)
+    let wander: Double = drift(t) + (drift(t - loop * speed) - drift(t)) * blend
+    let reachOfDrift: Double = 0.05 * min(max(loop / 3, 0), 1)
+    let cut: Double = (1 - reach - reachOfDrift * wander) * extent
+    guard along > cut else { return own }
+    let qx: Double = px + (cut - along) * axis[0]
+    let qy: Double = py + (cut - along) * axis[1]
+    let gap: Double = extent * 0.02 / 9
+    var streak: [Double] = [0, 0, 0]
+    for k in -8...8 {
+      let weight = Double(9 - abs(k)) / 81
+      let c = tap(qx + Double(k) * gap * axis[0], qy + Double(k) * gap * axis[1])
+      for i in 0..<3 { streak[i] += weight * c[i] }
+    }
+    return mix(own, streak, intensity)
   }
 
   private func sign(_ x: Double) -> Double { x > 0 ? 1 : (x < 0 ? -1 : 0) }
