@@ -2320,15 +2320,17 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     XCTAssertEqual(overlay.rate, 0, "a pending speed change must not restart the overlay")
     let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
     let sought = expectation(description: "the winning seek answers after restoring transport")
+    var videoRateWhenAnswered: Float = 0
     var overlayRateWhenAnswered: Float = 0
     handler(Self.codec.encode(FlutterMethodCall(
       methodName: "seekTo", arguments: ["positionMs": 400]
     ))) { _ in
+      videoRateWhenAnswered = video.rate
       overlayRateWhenAnswered = overlay.rate
       sought.fulfill()
     }
     wait(for: [sought], timeout: Self.mediaTimeout)
-    XCTAssertGreaterThan(video.rate, 0)
+    XCTAssertGreaterThan(videoRateWhenAnswered, 0)
     XCTAssertGreaterThan(
       overlayRateWhenAnswered, 0, "the winning seek must resync/reactivate the audio transport"
     )

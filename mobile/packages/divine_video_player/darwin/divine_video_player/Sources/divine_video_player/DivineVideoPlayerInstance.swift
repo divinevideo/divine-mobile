@@ -732,10 +732,12 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     self.safePreroll(at: startTime)
                 }
 
-                self.currentStatus = "ready"
+                if seekingItem?.status != .failed {
+                    self.currentStatus = "ready"
+                    self.errorMessage = nil
+                    self.errorCode = nil
+                }
                 self.playsWhenLeavingEnd = false
-                self.errorMessage = nil
-                self.errorCode = nil
                 self.clearSetClipsTimeout()
                 self.startClipAudioLoop()
                 // After the direct start: a download already complete answers
@@ -1485,6 +1487,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private func resumeAfterCompletedSeek() {
         guard pendingSeek?.generation == seekGeneration else { return }
         pendingSeek = nil
+        if currentStatus == "completed" { currentStatus = "ready" }
         let shouldResume = playsWhenLeavingEnd || resumesAfterLoopingRebuild
         playsWhenLeavingEnd = false
         resumesAfterLoopingRebuild = false
@@ -1574,9 +1577,12 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             return
         }
         speed = spd
+        if spd == 0 {
+            playsWhenLeavingEnd = false
+            resumesSeekOnForeground = false
+        }
         if defersPlaybackForSeek {
             resumesAfterLoopingRebuild = spd != 0
-            if spd == 0 { playsWhenLeavingEnd = false }
         } else {
             if spd != 0 { cancelPendingPreroll() }
             player?.rate = Float(spd)
@@ -1620,6 +1626,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         }
         playsWhenLeavingEnd = false
         resumesSeekOnForeground = false
+        if currentStatus == "completed" { currentStatus = "ready" }
         let targetPositionMs = Int64((clipOffsets[index] * 1000).rounded())
         reportedPositionOverrideMs = targetPositionMs
         let targetTime = CMTime(seconds: clipOffsets[index], preferredTimescale: 600)
@@ -2089,7 +2096,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // restoration seek is even sent if preparing its outputs holds main.
         player.pause()
         audioOverlayManager.pauseAndDeactivateAll()
-        currentStatus = "ready"
         configureQueue(with: item)
         guard let seekingItem = player.currentItem, seekingItem.status != .failed else {
             // No seek can own this gate. Do not hold future transport commands
@@ -2097,6 +2103,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             invalidatePendingSeek()
             return
         }
+        if currentStatus != "error" { currentStatus = "ready" }
         player.seek(to: resumeTime, toleranceBefore: .zero, toleranceAfter: .zero) {
             [weak self, weak player, weak seekingItem] finished in
             Self.onMain {
