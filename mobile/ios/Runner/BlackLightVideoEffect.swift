@@ -13,11 +13,11 @@ import pro_video_editor
 /// black so dark parts stay visible.
 ///
 /// The glow is what fluoresces around each pixel, read at 32 points spread
-/// evenly over a disc, the brightest counting most, and laid over the picture
-/// with a screen blend. The points lie on a golden-angle spiral that
-/// interleaved gradient noise turns from pixel to pixel, so they leave a fine
-/// grain rather than ghost copies of hard edges. It holds still: nothing
-/// depends on time, so it cannot flash.
+/// evenly over a disc, what fluoresces most strongly and what lies nearest
+/// counting most, and laid over the picture with a screen blend. The points
+/// lie on a golden-angle spiral that interleaved gradient noise turns from
+/// pixel to pixel, so they leave a fine grain rather than ghost copies of hard
+/// edges. It holds still: nothing depends on time, so it cannot flash.
 ///
 /// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
 /// far the picture turns into the black light) and `glow` (0–2: how strongly

@@ -11,11 +11,11 @@
 // colour leans towards green or yellow, or towards red or magenta. The rest
 // of the picture keeps only its brightness, in deep violet, lifted above
 // black so dark parts stay visible. The glow is what fluoresces around each
-// pixel, read at 32 points spread evenly over a disc, the brightest counting
-// most, and laid over the picture with a screen blend. The points lie on a
-// golden-angle spiral that interleaved gradient noise turns from pixel to
-// pixel, so they leave a fine grain rather than ghost copies of hard edges.
-// It holds still.
+// pixel, read at 32 points spread evenly over a disc, what fluoresces most
+// strongly and what lies nearest counting most, and laid over the picture with
+// a screen blend. The points lie on a golden-angle spiral that interleaved
+// gradient noise turns from pixel to pixel, so they leave a fine grain rather
+// than ghost copies of hard edges. It holds still.
 //
 // Distances are in pixels with y up, from the bottom left, as natively;
 // Flutter counts y down, so it is flipped on the way in. `s` is the shorter
