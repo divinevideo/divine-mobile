@@ -125,6 +125,53 @@ void main() {
       expect(launcher.launched.single.url, 'https://example.com/pay');
     });
 
+    testWidgets('keeps profile playback links in the browser', (tester) async {
+      const links = [
+        'https://divine.video/u/$syntheticTestNpub/play#3',
+        'https://www.divine.video/u/alice/play?start=4',
+        'https://alice.divine.video/play/',
+        'https://divine.video/profile/$syntheticTestNpub/play#2',
+        'https://divine.video/u/alice?play=compilation&start=4',
+      ];
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, _) => Scaffold(
+              body: Column(
+                children: [
+                  for (final (index, link) in links.indexed)
+                    TextButton(
+                      onPressed: () => openExternalLink(
+                        context,
+                        link,
+                        lookupNip05Pubkey: (_) async => syntheticTestPubkey,
+                      ),
+                      child: Text('Open $index'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          GoRoute(
+            path: OtherProfileScreen.pathWithNpub,
+            builder: (_, _) => const Scaffold(body: Text('profile grid')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      for (final (index, link) in links.indexed) {
+        await tester.tap(find.text('Open $index'));
+        await tester.pumpAndSettle();
+        expect(launcher.launched, hasLength(index + 1));
+        expect(launcher.launched.last.url, link);
+        expect(find.text('profile grid'), findsNothing);
+      }
+    });
+
     testWidgets(
       'routes creator subdomain and /u/ profile links in-app via NIP-05 lookup',
       (tester) async {

@@ -139,6 +139,26 @@ bool isDivineContentHost(String host) {
       _creatorSubdomainForHost(lower) != null;
 }
 
+/// Whether a web URL requests profile compilation playback.
+bool isDivineProfilePlaybackUrl(Uri uri) {
+  if (!isHttpOrHttpsUri(uri)) return false;
+  try {
+    final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    final hasPlaySuffix = segments.isNotEmpty && segments.last == 'play';
+    if (hasPlaySuffix) segments.removeLast();
+
+    final host = uri.host;
+    final isProfile = host == 'divine.video' || host == 'www.divine.video'
+        ? segments.length == 2 &&
+              (segments.first == 'u' || segments.first == 'profile')
+        : segments.isEmpty && _creatorSubdomainForHost(host) != null;
+    return isProfile &&
+        (hasPlaySuffix || uri.queryParameters['play'] == 'compilation');
+  } on FormatException {
+    return false;
+  }
+}
+
 /// Extracts a Divine username from a profile URL that needs NIP-05 lookup:
 /// - `https://<username>.divine.video` (root or `/play`)
 /// - `https://divine.video/u/<username>` (or `/u/<username>/play`)

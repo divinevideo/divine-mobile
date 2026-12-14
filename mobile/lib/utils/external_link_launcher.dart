@@ -59,6 +59,15 @@ resolveDivineInAppRouteGuarded(
   Uri uri, {
   DivineNip05PubkeyLookup? lookupNip05Pubkey,
 }) async {
+  // The profile route opens a grid. Keep the full compilation URL with the
+  // browser until the app can honor the requested playback.
+  if (isDivineProfilePlaybackUrl(uri)) {
+    return (
+      outcome: DivineRouteResolutionOutcome.externalFallback,
+      route: null,
+    );
+  }
+
   final directRoute = divineUrlToPushRoute(uri);
   if (directRoute != null) {
     return (
