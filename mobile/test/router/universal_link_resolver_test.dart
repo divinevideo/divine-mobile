@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/universal_link_resolver.dart';
+import 'package:openvine/utils/divine_profile_url.dart';
 import 'package:openvine/screens/hashtag_screen_router.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
 import 'package:openvine/screens/search_results/view/search_results_page.dart';
@@ -177,10 +178,6 @@ void main() {
           Uri.parse('https://www.divine.video/u/alice/play'),
         ),
         equals('alice'),
-      );
-      expect(
-        divineProfileNip05ForUri(Uri.parse('https://alice.divine.video')),
-        equals('_@alice.divine.video'),
       );
     });
 

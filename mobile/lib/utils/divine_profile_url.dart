@@ -176,10 +176,3 @@ String? divineProfileUsernameForUri(Uri uri) {
 
   return null;
 }
-
-/// Returns the canonical Divine NIP-05 (`_@<username>.divine.video`) for a
-/// username profile URL, or null if [uri] is not one.
-String? divineProfileNip05ForUri(Uri uri) {
-  final username = divineProfileUsernameForUri(uri);
-  return username == null ? null : '_@$username.divine.video';
-}

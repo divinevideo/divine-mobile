@@ -14,13 +14,6 @@ import 'package:openvine/services/deep_link_service.dart';
 import 'package:openvine/utils/divine_profile_url.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 
-export 'package:openvine/utils/divine_profile_url.dart'
-    show
-        divineProfileNip05ForUri,
-        divineProfileUsernameForUri,
-        isDivineContentHost,
-        validateRoutableDivineUsername;
-
 /// Converts a Divine web URL into an internal drill-down route path.
 ///
 /// Unlike [universalLinkToRouterPath], this helper includes video links

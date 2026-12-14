@@ -6,6 +6,7 @@ import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/divine_username_profile_lookup.dart';
 import 'package:openvine/utils/external_link_launcher.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:unified_logger/unified_logger.dart';

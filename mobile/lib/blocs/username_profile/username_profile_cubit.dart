@@ -3,13 +3,9 @@
 
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
-import 'package:nostr_sdk/nip05/nip05_validor.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/utils/divine_profile_url.dart';
-import 'package:openvine/utils/external_link_launcher.dart'
-    show DivineNip05PubkeyLookup;
-import 'package:openvine/utils/nostr_key_utils.dart';
-import 'package:openvine/utils/public_identifier_normalizer.dart';
+import 'package:openvine/utils/divine_username_profile_lookup.dart';
 
 sealed class UsernameProfileState extends Equatable {
   const UsernameProfileState();
@@ -40,10 +36,10 @@ final class UsernameProfileFailed extends UsernameProfileState {
 class UsernameProfileCubit extends Cubit<UsernameProfileState>
     with CloseGuardedEmit<UsernameProfileState> {
   UsernameProfileCubit({DivineNip05PubkeyLookup? lookupNip05Pubkey})
-    : _lookupNip05Pubkey = lookupNip05Pubkey ?? Nip05Validor.getPubkey,
+    : _lookupNip05Pubkey = lookupNip05Pubkey,
       super(const UsernameProfileLoading());
 
-  final DivineNip05PubkeyLookup _lookupNip05Pubkey;
+  final DivineNip05PubkeyLookup? _lookupNip05Pubkey;
   int _generation = 0;
 
   Future<void> resolve(String username) async {
@@ -59,25 +55,13 @@ class UsernameProfileCubit extends Cubit<UsernameProfileState>
       return;
     }
 
-    try {
-      final rawPubkey = await _lookupNip05Pubkey('_@$normalized.divine.video');
-      if (isClosed || generation != _generation) return;
-      if (rawPubkey == null || rawPubkey.isEmpty) {
-        emitIfOpen(const UsernameProfileFailed());
-        return;
-      }
-      final parsed = normalizePublicIdentifier(rawPubkey);
-      if (parsed == null) {
-        emitIfOpen(const UsernameProfileFailed());
-        return;
-      }
-      emitIfOpen(
-        UsernameProfileReady(NostrKeyUtils.encodePubKey(parsed.hexPubkey)),
-      );
-    } on Object {
-      if (!isClosed && generation == _generation) {
-        emitIfOpen(const UsernameProfileFailed());
-      }
-    }
+    final npub = await resolveDivineUsernameNpub(
+      normalized,
+      lookupNip05Pubkey: _lookupNip05Pubkey,
+    );
+    if (generation != _generation) return;
+    emitIfOpen(
+      npub == null ? const UsernameProfileFailed() : UsernameProfileReady(npub),
+    );
   }
 }

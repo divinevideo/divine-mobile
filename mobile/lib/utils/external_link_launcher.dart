@@ -5,22 +5,18 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nostr_sdk/nip05/nip05_validor.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/universal_link_resolver.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
-import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/utils/divine_profile_url.dart';
+import 'package:openvine/utils/divine_username_profile_lookup.dart';
 import 'package:openvine/utils/npub_hex.dart';
-import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Looks up the hex pubkey for a NIP-05 identifier (injectable for tests).
-typedef DivineNip05PubkeyLookup = Future<String?> Function(String nip05);
-
-/// Active NIP-05 link resolutions keyed by canonical NIP-05 identifier so
+/// Active NIP-05 link resolutions keyed by canonical username so
 /// rapid double-taps during a slow lookup neither issue duplicate fetches nor
 /// push duplicate routes.
 final Set<String> _inFlightDivineLinkResolutions = <String>{};
@@ -36,34 +32,6 @@ bool isTrustedExternalLinkHost(String host) {
   return _trustedDomains.any(
     (domain) => lower == domain || lower.endsWith('.$domain'),
   );
-}
-
-/// Resolves a Divine URL to an in-app GoRouter path, including username
-/// profile URLs (`https://<user>.divine.video` and `https://divine.video/u/<user>`)
-/// resolved via NIP-05 lookup.
-Future<String?> resolveDivineInAppRoute(
-  Uri uri, {
-  DivineNip05PubkeyLookup? lookupNip05Pubkey,
-}) async {
-  final directRoute = divineUrlToPushRoute(uri);
-  if (directRoute != null) return directRoute;
-
-  final nip05 = divineProfileNip05ForUri(uri);
-  if (nip05 == null) return null;
-
-  try {
-    final rawPubkey = await (lookupNip05Pubkey ?? Nip05Validor.getPubkey)(
-      nip05,
-    );
-    if (rawPubkey == null || rawPubkey.isEmpty) return null;
-    final normalized = normalizePublicIdentifier(rawPubkey);
-    if (normalized == null) return null;
-    return ProfileScreenRouter.pathForNpub(
-      Uri.encodeComponent(NostrKeyUtils.encodePubKey(normalized.hexPubkey)),
-    );
-  } on Object {
-    return null;
-  }
 }
 
 /// Result of attempting to resolve a Divine URL while guarding against
@@ -99,30 +67,30 @@ resolveDivineInAppRouteGuarded(
     );
   }
 
-  final nip05 = divineProfileNip05ForUri(uri);
-  if (nip05 == null) {
+  final username = divineProfileUsernameForUri(uri);
+  if (username == null) {
     return (
       outcome: DivineRouteResolutionOutcome.externalFallback,
       route: null,
     );
   }
 
-  if (!_inFlightDivineLinkResolutions.add(nip05)) {
+  if (!_inFlightDivineLinkResolutions.add(username)) {
     return (outcome: DivineRouteResolutionOutcome.aborted, route: null);
   }
 
   try {
-    final appRoute = await resolveDivineInAppRoute(
-      uri,
+    final npub = await resolveDivineUsernameNpub(
+      username,
       lookupNip05Pubkey: lookupNip05Pubkey,
     );
     if (!context.mounted || ModalRoute.isCurrentOf(context) != true) {
       return (outcome: DivineRouteResolutionOutcome.aborted, route: null);
     }
-    if (appRoute != null) {
+    if (npub != null) {
       return (
         outcome: DivineRouteResolutionOutcome.resolved,
-        route: appRoute,
+        route: ProfileScreenRouter.pathForNpub(npub),
       );
     }
     return (
@@ -130,7 +98,7 @@ resolveDivineInAppRouteGuarded(
       route: null,
     );
   } finally {
-    _inFlightDivineLinkResolutions.remove(nip05);
+    _inFlightDivineLinkResolutions.remove(username);
   }
 }
 
@@ -168,7 +136,7 @@ bool isSignedInProfileNpub(BuildContext context, String npub) {
   return routeIdentifiesUser(npub, currentHex);
 }
 
-/// Pushes an internal Divine route resolved by [resolveDivineInAppRoute].
+/// Pushes an internal Divine route resolved by [resolveDivineInAppRouteGuarded].
 ///
 /// Profile routes (`/profile/:npub` and `/profile/:npub/:index`) switch to the
 /// Profile tab via `go` when targeting the signed-in user (preventing a
