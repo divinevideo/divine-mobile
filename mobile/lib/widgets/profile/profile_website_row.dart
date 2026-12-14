@@ -76,13 +76,21 @@ class ProfileWebsiteRow extends StatelessWidget {
 
   Future<void> _onTap(BuildContext context, Uri uri) async {
     if (GoRouter.maybeOf(context) != null) {
-      final appRoute = await resolveDivineInAppRoute(
+      final resolution = await resolveDivineInAppRouteGuarded(
+        context,
         uri,
         lookupNip05Pubkey: lookupNip05Pubkey,
       );
-      if (appRoute != null && context.mounted) {
-        await pushDivineInAppRoute(context, appRoute);
-        return;
+      switch (resolution.outcome) {
+        case DivineRouteResolutionOutcome.resolved:
+          if (context.mounted) {
+            await pushDivineInAppRoute(context, resolution.route!);
+          }
+          return;
+        case DivineRouteResolutionOutcome.aborted:
+          return;
+        case DivineRouteResolutionOutcome.externalFallback:
+          break;
       }
     }
 

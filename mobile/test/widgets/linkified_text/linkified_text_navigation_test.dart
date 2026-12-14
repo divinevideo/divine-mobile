@@ -664,6 +664,81 @@ void main() {
           expect(find.text('open sheet'), findsOneWidget);
         },
       );
+
+      testWidgets(
+        'aborts cleanly when modal is dismissed during async NIP-05 lookup',
+        (tester) async {
+          final lookup = Completer<String?>();
+          var beforeNavigateCalls = 0;
+
+          final router = GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => Scaffold(
+                  body: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () => showModalBottomSheet<void>(
+                        context: context,
+                        builder: (sheetContext) => TextButton(
+                          onPressed: () => LinkifiedTextNavigation.handleUrlTap(
+                            'https://alice.divine.video',
+                            context: sheetContext,
+                            dismissModalBeforeNavigation: true,
+                            beforeNavigate: () => beforeNavigateCalls++,
+                            lookupNip05Pubkey: (_) => lookup.future,
+                          ),
+                          child: const Text('tap-subdomain'),
+                        ),
+                      ),
+                      child: const Text('open sheet'),
+                    ),
+                  ),
+                ),
+              ),
+              GoRoute(
+                path: OtherProfileScreen.pathWithNpub,
+                builder: (_, _) => const Scaffold(body: Text('profile')),
+              ),
+            ],
+          );
+          addTearDown(router.dispose);
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                authServiceProvider.overrideWithValue(
+                  createMockAuthService(
+                    currentPublicKeyHex: testPubkeyFromSeed(9),
+                  ),
+                ),
+              ],
+              child: MaterialApp.router(
+                routerConfig: router,
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+              ),
+            ),
+          );
+          await tester.tap(find.text('open sheet'));
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('tap-subdomain'));
+          await tester.pump();
+
+          // Dismiss the modal before lookup finishes.
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+
+          lookup.complete(syntheticTestPubkey);
+          await tester.pumpAndSettle();
+
+          expect(find.text('open sheet'), findsOneWidget);
+          expect(find.text('profile'), findsNothing);
+          expect(beforeNavigateCalls, equals(0));
+          expect(launcher.launched, isEmpty);
+        },
+      );
     });
   });
 }

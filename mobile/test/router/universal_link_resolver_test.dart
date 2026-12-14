@@ -177,27 +177,33 @@ void main() {
       );
     });
 
-    test(
-      'returns null for reserved hosts, content subpaths, and other domains',
-      () {
-        for (final raw in const [
-          'https://about.divine.video',
-          'https://media.divine.video',
-          'https://login.divine.video',
-          'https://www.divine.video',
-          'https://alice.divine.video/video/abc123',
-          'https://a.b.divine.video',
-          'https://divine.video/u/about',
-          'https://example.com/u/alice',
-        ]) {
-          expect(
-            divineProfileUsernameForUri(Uri.parse(raw)),
-            isNull,
-            reason: raw,
-          );
-        }
-      },
-    );
+    test('returns null for reserved hosts, NIP-19 keys, content subpaths, and other domains', () {
+      const sampleNsec =
+          'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
+      for (final raw in const [
+        'https://about.divine.video',
+        'https://badges.divine.video',
+        'https://apps.divine.video',
+        'https://crossposter.divine.video',
+        'https://media.divine.video',
+        'https://login.divine.video',
+        'https://www.divine.video',
+        'https://alice.divine.video/video/abc123',
+        'https://a.b.divine.video',
+        'https://divine.video/u/about',
+        'https://divine.video/u/badges',
+        'https://$sampleNsec.divine.video',
+        'https://divine.video/u/$sampleNsec',
+        'https://divine.video/u/$syntheticTestNpub/',
+        'https://example.com/u/alice',
+      ]) {
+        expect(
+          divineProfileUsernameForUri(Uri.parse(raw)),
+          isNull,
+          reason: raw,
+        );
+      }
+    });
   });
 
   group('universalLinkToRouterPath', () {
@@ -642,8 +648,25 @@ void main() {
           customSchemeToRouterPath(Uri.parse('divine:///l/notvalid123')),
           isNull,
         );
+        expect(
+          customSchemeToRouterPath(Uri.parse('divine:///l/%FF')),
+          isNull,
+        );
       },
     );
+
+    test('rewrites legacy /v/:id universal links to /video/:id', () {
+      expect(
+        universalLinkToRouterPath(Uri.parse('https://divine.video/v/vine123')),
+        equals('/video/vine123'),
+      );
+      expect(
+        universalLinkToRouterPath(
+          Uri.parse('https://divine.video/video/abc123'),
+        ),
+        isNull,
+      );
+    });
 
     test('returns null for a divine.video universal link', () {
       expect(

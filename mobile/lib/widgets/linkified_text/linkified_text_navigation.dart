@@ -141,52 +141,41 @@ final class LinkifiedTextNavigation {
     if (context != null &&
         context.mounted &&
         GoRouter.maybeOf(context) != null) {
-      final appRoute = await resolveDivineInAppRoute(
+      final resolution = await resolveDivineInAppRouteGuarded(
+        context,
         uri,
         lookupNip05Pubkey: lookupNip05Pubkey,
       );
-      if (appRoute != null && context.mounted) {
-        final profileNpub = gridProfileNpubForRoute(appRoute);
-        if (dismissModalBeforeNavigation) {
-          if (profileNpub != null) {
-            final route = OtherProfileRouteData(npub: profileNpub);
+      switch (resolution.outcome) {
+        case DivineRouteResolutionOutcome.aborted:
+          return;
+        case DivineRouteResolutionOutcome.externalFallback:
+          break;
+        case DivineRouteResolutionOutcome.resolved:
+          final appRoute = resolution.route!;
+          if (!context.mounted) return;
+          if (dismissModalBeforeNavigation) {
             _afterModalPop(
               context,
               beforeNavigate: beforeNavigate,
               navigate: (hostContext) => runDetached(
-                route.push<void>(hostContext),
+                pushDivineInAppRoute(hostContext, appRoute).then<void>((_) {}),
                 'navigate after linkified text modal dismissal',
                 logName: 'LinkifiedTextNavigation',
                 category: LogCategory.ui,
               ),
             );
-          } else {
-            _pushAfterModalPop(
-              context,
-              appRoute,
-              beforeNavigate: beforeNavigate,
-            );
+            return;
           }
-          return;
-        }
 
-        beforeNavigate?.call();
-        if (profileNpub != null) {
-          final route = OtherProfileRouteData(npub: profileNpub);
+          beforeNavigate?.call();
           runDetached(
-            route.push<void>(context),
-            'navigate to Divine profile link',
+            pushDivineInAppRoute(context, appRoute).then<void>((_) {}),
+            'navigate to Divine link',
             logName: 'LinkifiedTextNavigation',
             category: LogCategory.ui,
           );
-        } else {
-          _pushDetached(
-            context,
-            appRoute,
-            description: 'navigate to Divine link',
-          );
-        }
-        return;
+          return;
       }
     }
 

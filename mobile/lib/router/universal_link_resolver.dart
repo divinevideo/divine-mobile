@@ -21,17 +21,27 @@ const _reservedDivineSubdomains = <String>{
   'www',
   'login',
   'api',
+  'api-relay-prod',
+  'api-relay-staging',
   'media',
+  'media-b2',
   'relay',
   'about',
   'docs',
   'status',
   'app',
+  'apps',
+  'announcements',
+  'badges',
   'staging',
   'cdn',
   'blossom',
+  'chat-reports',
+  'crossposter',
+  'gateway',
   'invite',
   'support',
+  'supporters',
   'blog',
   'help',
   'mail',
@@ -45,7 +55,10 @@ const _reservedDivineSubdomains = <String>{
   'sso',
   'keycast',
   'funnelcake',
+  'moderation-api',
+  'proofsign',
   'short',
+  'stream',
   'links',
   'assets',
   'static',
@@ -69,6 +82,9 @@ const _reservedDivineSubdomains = <String>{
   'trust',
   'mod',
   'moderation',
+  'verifier',
+  'verify',
+  'verifyer',
   'webmail',
   'ns1',
   'ns2',
@@ -79,6 +95,22 @@ const _reservedDivineSubdomains = <String>{
   'pop',
 };
 
+/// NIP-19 entity prefixes that must never be treated as Divine usernames
+/// (in particular, 63-char `nsec1...` private keys pass DNS-label validation
+/// and must never be queried via NIP-05 / DNS / TLS SNI).
+const _nip19EntityPrefixes = <String>[
+  'nsec1',
+  'ncryptsec1',
+  'npub1',
+  'nprofile1',
+  'note1',
+  'nevent1',
+  'naddr1',
+];
+
+bool _looksLikeNip19Entity(String value) =>
+    _nip19EntityPrefixes.any(value.startsWith);
+
 /// Returns the normalized creator username if [host] is a creator subdomain
 /// (`<username>.divine.video`), or null otherwise.
 String? _creatorSubdomainForHost(String host) {
@@ -88,6 +120,7 @@ String? _creatorSubdomainForHost(String host) {
   final label = lower.substring(0, lower.length - suffix.length);
   if (label.isEmpty || label.contains('.')) return null;
   if (_reservedDivineSubdomains.contains(label)) return null;
+  if (_looksLikeNip19Entity(label)) return null;
   final validation = validateDivineUsername(label);
   return validation is DivineUsernameValid ? validation.normalized : null;
 }
@@ -132,6 +165,7 @@ String? divineProfileUsernameForUri(Uri uri) {
       segments.first == 'u') {
     final candidate = segments[1].toLowerCase();
     if (_reservedDivineSubdomains.contains(candidate)) return null;
+    if (_looksLikeNip19Entity(candidate)) return null;
     final validation = validateDivineUsername(candidate);
     if (validation is DivineUsernameValid) {
       return validation.normalized;
@@ -249,9 +283,12 @@ String? customSchemeToRouterPath(Uri uri) {
   // divineSchemeRedirectTarget.
   if (uri.host.isNotEmpty) return null;
 
-  final segments = uri.pathSegments
-      .where((segment) => segment.isNotEmpty)
-      .toList();
+  final List<String> segments;
+  try {
+    segments = uri.pathSegments.where((segment) => segment.isNotEmpty).toList();
+  } on FormatException {
+    return null;
+  }
   // Every allow-listed prefix is a `/prefix/value` shape, so a bare prefix
   // names no destination and must not fall through to the matcher.
   if (segments.length < 2 ||
@@ -330,6 +367,20 @@ String? universalLinkToRouterPath(Uri uri) {
   final route = deepLinkRouterPath(deepLink);
   switch (deepLink.type) {
     case DeepLinkType.video:
+      // Canonical `/video/:id` already matches the registered GoRoute, so
+      // defer to the deep-link listener (which stacks it on top of home).
+      // Alias shapes such as `/v/:legacyVineId` and root `/{note|nevent|naddr}`
+      // have no GoRoute of their own and must rewrite to `/video/:id`.
+      final List<String> segments;
+      try {
+        segments = uri.pathSegments;
+      } on FormatException {
+        return null;
+      }
+      if (segments.isNotEmpty && segments.first == 'video') {
+        return null;
+      }
+      return route;
     case DeepLinkType.savedVideos:
     case DeepLinkType.signerCallback:
     case DeepLinkType.unknown:

@@ -664,20 +664,20 @@ class DeepLinkService {
 
     if (lower.startsWith('nevent1')) {
       final decoded = NIP19Tlv.decodeNevent(lower);
-      if (decoded == null || decoded.id.isEmpty) return null;
+      if (decoded == null || decoded.id.length != 64) return null;
       return DeepLink(type: DeepLinkType.video, videoRef: lower);
     }
 
     if (lower.startsWith('naddr1')) {
       final decoded = NIP19Tlv.decodeNaddr(lower);
       if (decoded == null || decoded.id.isEmpty) return null;
-      if (decoded.kind == 34235 || decoded.kind == 34236) {
-        return DeepLink(type: DeepLinkType.video, videoRef: lower);
-      }
       final author = normalizePublicIdentifier(
         decoded.author,
       )?.hexPubkey.toLowerCase();
       if (author == null) return null;
+      if (decoded.kind == 34235 || decoded.kind == 34236) {
+        return DeepLink(type: DeepLinkType.video, videoRef: lower);
+      }
       if (decoded.kind == 30005) {
         return DeepLink(
           type: DeepLinkType.list,

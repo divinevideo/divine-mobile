@@ -1,6 +1,8 @@
 // ABOUTME: Tests for shared outbound external-link launch policy.
 // ABOUTME: Covers trusted hosts, mailto normalization, scheme prepending, and confirmation.
 
+import 'dart:async';
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
+import 'package:openvine/screens/profile_screen_router.dart';
 import 'package:openvine/utils/external_link_launcher.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
@@ -131,17 +134,32 @@ void main() {
               path: '/',
               builder: (_, _) => Scaffold(
                 body: Builder(
-                  builder: (context) => TextButton(
-                    key: _Harness.openButtonKey,
-                    onPressed: () => openExternalLink(
-                      context,
-                      'https://alice.divine.video',
-                      lookupNip05Pubkey: (nip05) async =>
-                          nip05 == '_@alice.divine.video'
-                          ? syntheticTestPubkey
-                          : null,
-                    ),
-                    child: const Text('Open'),
+                  builder: (context) => Column(
+                    children: [
+                      TextButton(
+                        key: _Harness.openButtonKey,
+                        onPressed: () => openExternalLink(
+                          context,
+                          'https://alice.divine.video',
+                          lookupNip05Pubkey: (nip05) async =>
+                              nip05 == '_@alice.divine.video'
+                              ? syntheticTestPubkey
+                              : null,
+                        ),
+                        child: const Text('OpenSubdomain'),
+                      ),
+                      TextButton(
+                        onPressed: () => openExternalLink(
+                          context,
+                          'https://divine.video/u/alice',
+                          lookupNip05Pubkey: (nip05) async =>
+                              nip05 == '_@alice.divine.video'
+                              ? syntheticTestPubkey
+                              : null,
+                        ),
+                        child: const Text('OpenUPath'),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -176,8 +194,159 @@ void main() {
 
         await tester.tap(find.byKey(_Harness.openButtonKey));
         await tester.pumpAndSettle();
-
         expect(find.text('profile:$syntheticTestNpub'), findsOneWidget);
+        expect(launcher.launched, isEmpty);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('OpenUPath'));
+        await tester.pumpAndSettle();
+        expect(find.text('profile:$syntheticTestNpub'), findsOneWidget);
+        expect(launcher.launched, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'routes own-profile grid and indexed URLs via go to Profile tab (#11097)',
+      (tester) async {
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => Scaffold(
+                body: Builder(
+                  builder: (context) => Column(
+                    children: [
+                      TextButton(
+                        onPressed: () => openExternalLink(
+                          context,
+                          'https://divine.video/profile/$syntheticTestNpub/3',
+                        ),
+                        child: const Text('OwnIndexed'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: ProfileScreenRouter.pathWithIndex,
+              builder: (_, state) => Scaffold(
+                body: Text(
+                  'own-tab:${state.pathParameters['npub']}:'
+                  '${state.pathParameters['index']}',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: OtherProfileScreen.pathWithNpub,
+              builder: (_, state) => Scaffold(
+                body: Text('other:${state.pathParameters['npub']}'),
+              ),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authServiceProvider.overrideWithValue(
+                createMockAuthService(currentPublicKeyHex: syntheticTestPubkey),
+              ),
+            ],
+            child: MaterialApp.router(
+              routerConfig: router,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('OwnIndexed'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('own-tab:$syntheticTestNpub:3'), findsOneWidget);
+        expect(find.text('other:$syntheticTestNpub'), findsNothing);
+        expect(
+          router.routerDelegate.currentConfiguration.matches,
+          hasLength(1),
+        );
+        expect(launcher.launched, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'aborts without launching browser when unmounted during NIP-05 lookup and deduplicates double-taps',
+      (tester) async {
+        final lookupCompleter = Completer<String?>();
+        var lookupCalls = 0;
+
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => openExternalLink(
+                      context,
+                      'https://alice.divine.video',
+                      lookupNip05Pubkey: (_) {
+                        lookupCalls++;
+                        return lookupCompleter.future;
+                      },
+                    ),
+                    child: const Text('TapUser'),
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/away',
+              builder: (_, _) => const Scaffold(body: Text('away')),
+            ),
+            GoRoute(
+              path: OtherProfileScreen.pathWithNpub,
+              builder: (_, _) => const Scaffold(body: Text('profile')),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authServiceProvider.overrideWithValue(
+                createMockAuthService(
+                  currentPublicKeyHex: testPubkeyFromSeed(9),
+                ),
+              ),
+            ],
+            child: MaterialApp.router(
+              routerConfig: router,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('TapUser'));
+        await tester.tap(find.text('TapUser'));
+        await tester.pump();
+        expect(lookupCalls, equals(1));
+
+        router.go('/away');
+        await tester.pumpAndSettle();
+
+        lookupCompleter.complete(syntheticTestPubkey);
+        await tester.pumpAndSettle();
+
+        expect(find.text('away'), findsOneWidget);
+        expect(find.text('profile'), findsNothing);
         expect(launcher.launched, isEmpty);
       },
     );
