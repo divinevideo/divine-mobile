@@ -18,9 +18,9 @@ import 'package:openvine/utils/people_list_owner.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/utils/relay_url_utils.dart';
 import 'package:openvine/utils/sensitive_uri_for_logs.dart';
+import 'package:openvine/utils/short_link_url.dart';
 import 'package:people_lists_repository/people_lists_repository.dart'
     show Nip51PeopleListCodec;
-import 'package:openvine/utils/short_link_url.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Types of deep links supported by the app
