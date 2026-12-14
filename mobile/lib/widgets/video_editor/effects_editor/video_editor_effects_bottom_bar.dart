@@ -1027,6 +1027,13 @@ ShaderTile? shaderTileOf(
       ]),
     ],
   ),
+  blackLightVideoEffectId => (
+    asset: 'shaders/black_light.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.glow]),
+    ],
+  ),
   snowVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 0.0, ..._particleDefaults(type)],
@@ -1849,6 +1856,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     policeLightsVideoEffectId => context.l10n.videoEditorEffectPoliceLights,
     auroraVideoEffectId => context.l10n.videoEditorEffectAurora,
     firelightVideoEffectId => context.l10n.videoEditorEffectFirelight,
+    blackLightVideoEffectId => context.l10n.videoEditorEffectBlackLight,
     snowVideoEffectId => context.l10n.videoEditorEffectSnow,
     confettiVideoEffectId => context.l10n.videoEditorEffectConfetti,
     heartsVideoEffectId => context.l10n.videoEditorEffectHearts,

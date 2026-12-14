@@ -288,6 +288,7 @@ String effectSettingLabel(
   EffectSettingLabel.grainSize => l10n.videoEditorEffectSettingGrainSize,
   EffectSettingLabel.sepia => l10n.videoEditorEffectSettingSepia,
   EffectSettingLabel.flicker => l10n.videoEditorEffectSettingFlicker,
+  EffectSettingLabel.glow => l10n.videoEditorEffectSettingGlow,
   EffectSettingLabel.vignette => l10n.videoEditorEffectSettingVignette,
   EffectSettingLabel.tempo => l10n.videoEditorEffectSettingTempo,
   EffectSettingLabel.wavelength => l10n.videoEditorEffectSettingWavelength,

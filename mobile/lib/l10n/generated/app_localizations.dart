@@ -17166,6 +17166,12 @@ abstract class AppLocalizations {
   /// **'Firelight'**
   String get videoEditorEffectFirelight;
 
+  /// Name of a video effect: the picture looks lit by a UV black light at a party, dark violet, with whites and bright colours glowing violet, blue, neon green or pink. Use the term your language uses for an ultraviolet party lamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Black Light'**
+  String get videoEditorEffectBlackLight;
+
   /// Name of a video effect: snowflakes fall over the picture.
   ///
   /// In en, this message translates to:
@@ -18545,6 +18551,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Flicker'**
   String get videoEditorEffectSettingFlicker;
+
+  /// Slider label in the Black light video effect's settings: how strongly and how far the soft glow around the glowing parts of the picture spreads.
+  ///
+  /// In en, this message translates to:
+  /// **'Glow'**
+  String get videoEditorEffectSettingGlow;
 
   /// Slider label in a video effect's settings: how dark the corners of the picture get.
   ///

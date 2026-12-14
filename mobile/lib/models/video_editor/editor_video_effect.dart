@@ -119,6 +119,10 @@ const auroraVideoEffectId = 'divine.aurora';
 /// the native `FirelightVideoEffect` on Android, iOS and macOS.
 const firelightVideoEffectId = 'divine.firelight';
 
+/// The id Divine's black light is registered under with pro_video_editor, by
+/// the native `BlackLightVideoEffect` on Android, iOS and macOS.
+const blackLightVideoEffectId = 'divine.blackLight';
+
 /// The ids Divine's falling and floating particles are registered under with
 /// pro_video_editor, one per style, all drawn by the native
 /// `ParticlesVideoEffect` on Android, iOS and macOS.
@@ -737,6 +741,12 @@ class EditorEffectType {
   /// and saturated-red flashes.
   static const firelight = EditorEffectType.custom(firelightVideoEffectId);
 
+  /// Black light: the picture as under a UV lamp at a party. It darkens to a
+  /// deep violet, while whites and light, vivid colours fluoresce, violet and
+  /// blue, neon green or pink where the colour leans that way, with a soft
+  /// glow around the brightest parts. It holds still.
+  static const blackLight = EditorEffectType.custom(blackLightVideoEffectId);
+
   /// Snow: soft flakes fall over the picture.
   static const snow = EditorEffectType.custom(snowVideoEffectId);
 
@@ -1149,6 +1159,7 @@ class EditorEffectType {
     policeLights,
     aurora,
     firelight,
+    blackLight,
     snow,
     rain,
     fog,
@@ -1359,7 +1370,8 @@ class EditorEffectType {
       lensFlareVideoEffectId ||
       policeLightsVideoEffectId ||
       auroraVideoEffectId ||
-      firelightVideoEffectId => EditorEffectCategory.light,
+      firelightVideoEffectId ||
+      blackLightVideoEffectId => EditorEffectCategory.light,
       handheldSwayVideoEffectId ||
       zoomBlurVideoEffectId ||
       spinBlurVideoEffectId ||

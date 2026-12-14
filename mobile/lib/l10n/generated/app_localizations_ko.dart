@@ -9782,6 +9782,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectFirelight => '모닥불 빛';
 
   @override
+  String get videoEditorEffectBlackLight => '블랙라이트';
+
+  @override
   String get videoEditorEffectSnow => '눈';
 
   @override
@@ -10489,6 +10492,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => '깜빡임';
+
+  @override
+  String get videoEditorEffectSettingGlow => '글로우';
 
   @override
   String get videoEditorEffectSettingVignette => '비네트';

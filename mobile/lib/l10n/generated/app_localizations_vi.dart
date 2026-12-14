@@ -10205,6 +10205,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectFirelight => 'Ánh lửa';
 
   @override
+  String get videoEditorEffectBlackLight => 'Đèn UV';
+
+  @override
   String get videoEditorEffectSnow => 'Tuyết';
 
   @override
@@ -10916,6 +10919,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'Nhấp nháy';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'Quầng sáng';
 
   @override
   String get videoEditorEffectSettingVignette => 'Viền tối';

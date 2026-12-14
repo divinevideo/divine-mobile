@@ -10407,6 +10407,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectFirelight => 'Lueur du feu';
 
   @override
+  String get videoEditorEffectBlackLight => 'Lumière noire';
+
+  @override
   String get videoEditorEffectSnow => 'Neige';
 
   @override
@@ -11122,6 +11125,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'Scintillement';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'Lueur';
 
   @override
   String get videoEditorEffectSettingVignette => 'Vignettage';

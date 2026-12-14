@@ -1757,7 +1757,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(122));
+      expect(custom, hasLength(123));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2012,8 +2012,8 @@ void main() {
     });
 
     test('lists the light rays, anamorphic, prism, window light, spotlight, '
-        'disco, laser, lightning, lens flare, police lights, aurora and '
-        'firelight under light, after the light leak', () {
+        'disco, laser, lightning, lens flare, police lights, aurora, '
+        'firelight and black light under light, after the light leak', () {
       expect(EditorEffectCategory.light.types, [
         const EditorEffectType.builtIn(VideoEffectType.strobe),
         const EditorEffectType.builtIn(VideoEffectType.negativeFlash),
@@ -2032,6 +2032,7 @@ void main() {
         EditorEffectType.policeLights,
         EditorEffectType.aurora,
         EditorEffectType.firelight,
+        EditorEffectType.blackLight,
       ]);
     });
 
@@ -2192,6 +2193,30 @@ void main() {
       expect(firelight.supportsOnBeat, isFalse);
       expect(firelight.exclusiveGroup, isNull);
       expect(firelight.placement, EditorEffectPlacement.wholeVideo);
+    });
+
+    test('holds the black light still, so it needs no content warning and '
+        'plays all through its window without being timed to it', () {
+      const blackLight = EditorEffectType.blackLight;
+      expect(blackLight.customId, 'divine.blackLight');
+      expect(blackLight.category, EditorEffectCategory.light);
+      expect(blackLight.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(blackLightVideoEffectId), isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: blackLightVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(blackLight.supportsOnBeat, isFalse);
+      expect(blackLight.exclusiveGroup, isNull);
+      expect(blackLight.placement, EditorEffectPlacement.wholeVideo);
     });
 
     test('plays the camcorder, the handheld screen, the film burn, the LED '

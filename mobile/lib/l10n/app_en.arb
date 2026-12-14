@@ -8060,6 +8060,10 @@
   "@videoEditorEffectFirelight": {
     "description": "Name of a video effect: the picture is lit warm and orange by a campfire just below its bottom edge, darker towards the corners, and the light flickers gently."
   },
+  "videoEditorEffectBlackLight": "Black Light",
+  "@videoEditorEffectBlackLight": {
+    "description": "Name of a video effect: the picture looks lit by a UV black light at a party, dark violet, with whites and bright colours glowing violet, blue, neon green or pink. Use the term your language uses for an ultraviolet party lamp."
+  },
   "videoEditorEffectSnow": "Snow",
   "@videoEditorEffectSnow": {
     "description": "Name of a video effect: snowflakes fall over the picture."
@@ -9023,6 +9027,10 @@
   "videoEditorEffectSettingFlicker": "Flicker",
   "@videoEditorEffectSettingFlicker": {
     "description": "Slider label in a video effect's settings: how much the old film effect's brightness flickers."
+  },
+  "videoEditorEffectSettingGlow": "Glow",
+  "@videoEditorEffectSettingGlow": {
+    "description": "Slider label in the Black light video effect's settings: how strongly and how far the soft glow around the glowing parts of the picture spreads."
   },
   "videoEditorEffectSettingVignette": "Vignette",
   "@videoEditorEffectSettingVignette": {
