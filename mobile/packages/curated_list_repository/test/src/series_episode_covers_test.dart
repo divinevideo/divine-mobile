@@ -235,29 +235,106 @@ void main() {
         expect(cached(['e1', 'e2']), isNull);
       });
 
-      test('reads again after the policy changes', () async {
-        await read(['e1']);
-        policy = Object();
-        hiddenByPolicy = {'e1'};
+      test(
+        'reads again after the policy changes and clears prior entries',
+        () async {
+          await read(['e1']);
+          await read(['e2']);
+          final previousPolicy = policy;
+          policy = Object();
+          hiddenByPolicy = {'e1'};
 
-        expect(cached(['e1']), isNull);
-        expect((await read(['e1'])).hiddenVideoIds, {'e1'});
-        expect(reads, hasLength(2));
-      });
+          expect(cached(['e1']), isNull);
+          // Changing policy clears every prior entry, even ones not re-queried.
+          policy = previousPolicy;
+          expect(cached(['e2']), isNull);
 
-      test('does not keep a read the policy changed under', () async {
-        final answer = Completer<List<VideoEvent>>();
-        repository = createRepository(
-          reader: (ids, {required onContentFiltered}) => answer.future,
-        );
+          policy = Object();
+          expect((await read(['e1'])).hiddenVideoIds, {'e1'});
+          expect(reads, hasLength(3));
+        },
+      );
 
-        final pending = read(['e1']);
-        policy = Object();
-        answer.complete([video('e1')]);
-        await pending;
+      test(
+        'fails closed and does not cache when policy returns null',
+        () async {
+          Object? nullablePolicy = Object();
+          repository = CuratedListRepository(
+            nostrClient: _MockNostrClient(),
+            funnelcakeApiClient: _MockFunnelcakeApiClient(),
+            blockFilter: (pubkey) => pubkey == blocked,
+            videoFilter: (video) => hiddenByPolicy.contains(video.id),
+            videosReader: (ids, {required onContentFiltered}) async {
+              reads.add(ids);
+              return [for (final id in ids) ?videos[id]];
+            },
+            videoPolicy: () => nullablePolicy,
+          );
 
-        expect(cached(['e1']), isNull);
-      });
+          await read(['e1']);
+          expect(cached(['e1']), isNotNull);
+
+          nullablePolicy = null;
+          expect(cached(['e1']), isNull);
+          await read(['e1']);
+          expect(cached(['e1']), isNull);
+        },
+      );
+
+      test(
+        'clears cached covers on clearSeriesEpisodeCovers and dispose',
+        () async {
+          await read(['e1']);
+          expect(cached(['e1']), isNotNull);
+
+          repository.clearSeriesEpisodeCovers();
+          expect(cached(['e1']), isNull);
+
+          await read(['e1']);
+          expect(cached(['e1']), isNotNull);
+
+          await repository.dispose();
+          expect(cached(['e1']), isNull);
+        },
+      );
+
+      test(
+        'normalizes author case in cache key and separates null from "null"',
+        () async {
+          await read(['e1'], author: creator.toUpperCase());
+          expect(cached(['e1']), isNotNull);
+          expect(reads, hasLength(1));
+
+          videos['e1'] = video('e1', pubkey: 'null');
+          final withLiteralNull = await read(['e1'], author: 'null');
+          final withAbsentAuthor = await repository.readSeriesEpisodeCovers(
+            author: null,
+            episodes: episodes(['e1']),
+          );
+          expect(withLiteralNull.thumbnailUrls, contains('e1'));
+          expect(withAbsentAuthor.hiddenVideoIds, {'e1'});
+        },
+      );
+
+      test(
+        'does not keep a read the policy changed under and filters live',
+        () async {
+          final answer = Completer<List<VideoEvent>>();
+          repository = createRepository(
+            reader: (ids, {required onContentFiltered}) => answer.future,
+          );
+
+          final pending = read(['e1']);
+          policy = Object();
+          hiddenByPolicy = {'e1'};
+          answer.complete([video('e1')]);
+          final result = await pending;
+
+          expect(result.thumbnailUrls, isEmpty);
+          expect(result.hiddenVideoIds, {'e1'});
+          expect(cached(['e1']), isNull);
+        },
+      );
 
       test('does not keep a read that left an episode unanswered', () async {
         videos.remove('e2');

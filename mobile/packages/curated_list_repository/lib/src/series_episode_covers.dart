@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:clock/clock.dart';
 import 'package:curated_list_repository/src/discovered_series.dart';
 import 'package:equatable/equatable.dart';
@@ -46,7 +48,6 @@ class SeriesEpisodeCovers extends Equatable {
 
 typedef _CachedCovers = ({
   SeriesEpisodeCovers covers,
-  Object? policy,
   DateTime readAt,
 });
 
@@ -60,7 +61,8 @@ class SeriesEpisodeCoverReader {
   /// Creates a reader that hides every video [hidesPreview] rejects.
   ///
   /// [currentPolicy] identifies the policy that applies now: a lookup kept
-  /// under one is not served under another.
+  /// under one is not served under another. Returning `null` when a callback
+  /// is configured fails closed and disables caching.
   SeriesEpisodeCoverReader({
     required bool Function(VideoEvent video) hidesPreview,
     CuratedListVideosReader? readVideos,
@@ -73,6 +75,13 @@ class SeriesEpisodeCoverReader {
   final CuratedListVideosReader? _readVideos;
   final Object? Function()? _currentPolicy;
   final Map<String, _CachedCovers> _cache = {};
+  Object? _policy;
+
+  /// Clears all cached episode covers and drops the retained policy token.
+  void clear() {
+    _cache.clear();
+    _policy = null;
+  }
 
   /// The covers of [episodes] without a read, or null when one is needed.
   SeriesEpisodeCovers? cached({
@@ -81,10 +90,10 @@ class SeriesEpisodeCoverReader {
   }) {
     final ids = _idsWithCover(episodes);
     if (ids.isEmpty) return const SeriesEpisodeCovers();
+    if (!_syncPolicy(_currentPolicy?.call())) return null;
     final key = _keyFor(author, ids);
     final entry = _cache.remove(key);
     if (entry == null ||
-        !identical(entry.policy, _currentPolicy?.call()) ||
         clock.now().difference(entry.readAt) >= kSeriesEpisodeCoversTtl) {
       return null;
     }
@@ -122,18 +131,34 @@ class SeriesEpisodeCoverReader {
     );
 
     final answered = {...hidden, for (final video in videos) video.id};
+    final latestPolicy = _currentPolicy?.call();
+    final policyValid = _currentPolicy == null || policy != null;
     // A read that the policy changed under mixes two policies.
-    if (answered.containsAll(ids) &&
-        identical(policy, _currentPolicy?.call())) {
-      _keep(_keyFor(author, ids), covers, policy);
+    if (policyValid &&
+        answered.containsAll(ids) &&
+        identical(policy, latestPolicy) &&
+        _syncPolicy(latestPolicy)) {
+      _keep(_keyFor(author, ids), covers);
     }
     return covers;
   }
 
-  void _keep(String key, SeriesEpisodeCovers covers, Object? policy) {
+  bool _syncPolicy(Object? current) {
+    if (_currentPolicy != null && current == null) {
+      clear();
+      return false;
+    }
+    if (!identical(_policy, current)) {
+      _cache.clear();
+      _policy = current;
+    }
+    return true;
+  }
+
+  void _keep(String key, SeriesEpisodeCovers covers) {
     _cache
       ..remove(key)
-      ..[key] = (covers: covers, policy: policy, readAt: clock.now());
+      ..[key] = (covers: covers, readAt: clock.now());
     if (_cache.length > kMaxCachedSeriesEpisodeCovers) {
       _cache.remove(_cache.keys.first);
     }
@@ -145,5 +170,5 @@ class SeriesEpisodeCoverReader {
   ];
 
   static String _keyFor(String? author, List<String> ids) =>
-      [author, ...ids].join(',');
+      jsonEncode([author?.toLowerCase(), ...ids]);
 }

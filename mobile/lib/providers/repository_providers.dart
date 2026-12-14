@@ -456,10 +456,15 @@ CuratedListRepository curatedListRepository(Ref ref) {
                 onContentFiltered: onContentFiltered,
               )
         : const [],
-    // Every policy change builds a new filter.
+    // Lightweight token per policy version so the repository cache never holds
+    // a strong reference to retired filter closures and their VideosRepository.
     videoPolicy: () =>
-        ref.mounted ? ref.read(curatedListThumbnailFilterProvider) : null,
+        ref.mounted ? ref.read(curatedListThumbnailPolicyTokenProvider) : null,
   );
+
+  ref.listen(curatedListThumbnailPolicyTokenProvider, (_, _) {
+    repository.clearSeriesEpisodeCovers();
+  });
 
   // Bridge: push curated list updates from legacy service into repository
   ref.listen(curatedListsStateProvider, (_, next) {
@@ -493,6 +498,15 @@ class VideoDeletionVersion extends Notifier<int> {
     return 0;
   }
 }
+
+/// Lightweight identity token that changes whenever
+/// [curatedListThumbnailFilterProvider] rebuilds, letting long-lived caches
+/// invalidate on policy changes without retaining filter closures or retired
+/// [VideosRepository] instances.
+final curatedListThumbnailPolicyTokenProvider = Provider<Object>((ref) {
+  ref.watch(curatedListThumbnailFilterProvider);
+  return Object();
+});
 
 /// Shared preview policy for My Lists and public list search.
 ///

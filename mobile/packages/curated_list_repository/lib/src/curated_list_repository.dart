@@ -695,6 +695,9 @@ class CuratedListRepository {
     required List<DiscoveredSeriesEpisode> episodes,
   }) => _episodeCoverReader.cached(author: author, episodes: episodes);
 
+  /// Drops all cached series episode covers and the retained policy token.
+  void clearSeriesEpisodeCovers() => _episodeCoverReader.clear();
+
   /// [card] as a series summary, previewing only its creator's videos.
   static DiscoveredSeries _seriesFrom(PublicListCard card) {
     final owner = card.pubkey.toLowerCase();
@@ -1283,6 +1286,7 @@ class CuratedListRepository {
   ///
   /// Idempotent — safe to call multiple times.
   Future<void> dispose() async {
+    _episodeCoverReader.clear();
     _hasCompleteSubscriptionSnapshot = false;
     _subscriptionSnapshot = CuratedListSubscriptionSnapshot(
       lists: getSubscribedLists(),
