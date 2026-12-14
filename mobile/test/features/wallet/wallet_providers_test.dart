@@ -405,7 +405,7 @@ void main() {
     });
 
     test(
-      'blocks on unexpired deposit quote and allows expired quote',
+      'warns about both unexpired and expired but unreconciled deposits',
       () async {
         final store = InMemoryWalletLocalStore();
         final now = DateTime.utc(2026, 12, 14, 12);
@@ -459,7 +459,12 @@ void main() {
           localStore: store,
           clock: () => now,
         );
-        expect(expiredBlock, isNull);
+        expect(
+          expiredBlock,
+          const WalletAccountDeletionBlock(
+            reason: WalletAccountDeletionBlockReason.hasPendingRecovery,
+          ),
+        );
       },
     );
 

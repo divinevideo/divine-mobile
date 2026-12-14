@@ -171,7 +171,8 @@ Future<WalletAccountDeletionBlock?> evaluateWalletDeletionBlock({
   }
 
   final nowSec = (clock ?? DateTime.now)().millisecondsSinceEpoch ~/ 1000;
-  final unexpiredDeposits = (local?.activeDepositQuotes ?? const [])
+  final savedDeposits = local?.activeDepositQuotes ?? const <DepositQuote>[];
+  final unexpiredDeposits = savedDeposits
       .where((quote) => quote.expiresAt == null || quote.expiresAt! > nowSec)
       .toList();
   if (unexpiredDeposits.isNotEmpty) {
@@ -182,6 +183,15 @@ Future<WalletAccountDeletionBlock?> evaluateWalletDeletionBlock({
     return WalletAccountDeletionBlock(
       reason: WalletAccountDeletionBlockReason.hasPendingDeposit,
       balanceSats: depositTotal,
+    );
+  }
+
+  // Invoice expiry prevents new payments, but a paid quote can still be
+  // claimed. Refresh removes quotes once the mint confirms they are settled
+  // or expired unpaid. Until then there may be funds to recover.
+  if (savedDeposits.isNotEmpty) {
+    return const WalletAccountDeletionBlock(
+      reason: WalletAccountDeletionBlockReason.hasPendingRecovery,
     );
   }
 
@@ -397,7 +407,7 @@ final _closingWalletsProvider = Provider<Map<String, Future<void>>>(
 /// Guard invoked by the account deletion flow before destructive confirmation.
 ///
 /// Returns a non-null [WalletAccountDeletionBlock] when deleting signing keys
-/// now would strand ecash funds, an unexpired deposit quote, or an unsettled
+/// now would strand ecash funds, an unreconciled deposit, or an unsettled
 /// payment.
 final walletAccountDeletionGuardProvider =
     Provider<Future<WalletAccountDeletionBlock?> Function(String pubkey)>(

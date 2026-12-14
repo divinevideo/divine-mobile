@@ -283,7 +283,9 @@ Future<bool> _confirmWalletForfeitSheet({
 }) async {
   final l10n = context.l10n;
   final colors = context.vineColors;
-  final warning = block.balanceSats > 0
+  final warning =
+      block.reason == WalletAccountDeletionBlockReason.hasBalance &&
+          block.balanceSats > 0
       ? l10n.walletDeleteAccountForfeitWarningAmount(block.balanceSats)
       : l10n.walletDeleteAccountForfeitWarning;
   var confirmed = false;
