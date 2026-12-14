@@ -97,6 +97,7 @@ String? deepLinkRouterPath(DeepLink deepLink) {
       return CuratedListByAuthorScreen.pathFor(
         pubkey: listPubkey,
         listId: listId,
+        play: deepLink.index,
       );
     case DeepLinkType.peopleList:
       return peopleListDeepLinkToRouterPath(deepLink);

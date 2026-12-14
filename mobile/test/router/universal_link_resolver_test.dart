@@ -87,18 +87,10 @@ void main() {
       );
     });
 
-    test('maps legacy /v/, /list/.../play, and root /{npub} links', () {
+    test('maps legacy /v/ and root /{npub} links', () {
       expect(
         divineUrlToPushRoute(Uri.parse('https://divine.video/v/vine123')),
         equals('/video/vine123'),
-      );
-      expect(
-        divineUrlToPushRoute(
-          Uri.parse(
-            'https://divine.video/list/$syntheticTestPubkey/loops/play',
-          ),
-        ),
-        equals('/list/$syntheticTestPubkey/loops'),
       );
       expect(
         divineUrlToPushRoute(
@@ -106,6 +98,21 @@ void main() {
         ),
         equals('/profile/$syntheticTestNpub'),
       );
+    });
+
+    test('maps web list playback links to the requested video index', () {
+      const path = '/list/$syntheticTestPubkey/loops';
+      for (final (suffix, destination) in const [
+        ('', path),
+        ('/play', '$path?play=0'),
+        ('/play#3', '$path?play=2'),
+        ('/play?start=4', '$path?play=4'),
+        ('/play?start=4#3', '$path?play=2'),
+      ]) {
+        final uri = Uri.parse('https://divine.video$path$suffix');
+        expect(divineUrlToPushRoute(uri), destination, reason: suffix);
+        expect(universalLinkToRouterPath(uri), destination, reason: suffix);
+      }
     });
 
     test(

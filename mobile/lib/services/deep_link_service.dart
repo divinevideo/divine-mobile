@@ -102,7 +102,7 @@ class DeepLink {
   /// Query-qualified internal-shaped links may address the roster or picker.
   final PeopleListLinkView peopleListView;
   final String? signerCallbackRelay;
-  final int? index; // Optional video index for feed view
+  final int? index; // Optional starting video index for playback.
 
   /// When true the video detail screen should open the comments section
   /// automatically (e.g. navigating from a reply notification).
@@ -135,7 +135,7 @@ class DeepLink {
       case DeepLinkType.list:
         return 'DeepLink(type: list, '
             'listPubkey: ${pubkeyForLogs(listPubkey)}, '
-            'listId: ${_forLogs(listId)})';
+            'listId: ${_forLogs(listId)}$indexStr)';
       case DeepLinkType.peopleList:
         return 'DeepLink(type: peopleList, '
             'listPubkey: ${pubkeyForLogs(listPubkey)}, '
@@ -470,6 +470,7 @@ class DeepLinkService {
           type: DeepLinkType.list,
           listPubkey: listPubkey,
           listId: listId,
+          index: pathSegments.length == 4 ? _webListPlaybackIndex(uri) : null,
         );
       }
 
@@ -668,6 +669,18 @@ class DeepLinkService {
     'pinned',
     'bookmarks',
   };
+
+  static int _webListPlaybackIndex(Uri uri) {
+    // Web compilation links use a one-based fragment (e.g. #1 is the first
+    // video); the legacy start query and the mobile route are zero-based.
+    final fragment = uri.fragment;
+    if (RegExp(r'^[1-9][0-9]*$').hasMatch(fragment)) {
+      final position = int.tryParse(fragment);
+      if (position != null) return position - 1;
+    }
+    final start = int.tryParse(uri.queryParameters['start'] ?? '');
+    return start != null && start >= 0 ? start : 0;
+  }
 
   static DeepLink? _parseRootNip19Segment(String segment) {
     final lower = segment.toLowerCase();
