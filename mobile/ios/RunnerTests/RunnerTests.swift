@@ -4373,6 +4373,40 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(RainbowCycle.turnsPerSecond(speed: 1, loopSeconds: 0.5), 0.2, accuracy: 1e-12)
   }
 
+  func testRainbowCycleShowsAHueHeldStillAtFullStrengthWithoutItsFadesOrTheSound() {
+    // Faded in over 0.1 s, a 0.3 s red loop would start each loop on the red
+    // and turn away from it, a red change at every loop. Held still, neither
+    // the fades nor the sound move it.
+    let params: [String: Any] = [
+      "intensity": 1.0, "speed": 3, "durationUs": 300_000, "fadeInUs": 100_000,
+      "fadeOutUs": 100_000, "soundLevels": [0.0, 1.0, 0.0, 1.0], "soundLevelStepUs": 100_000,
+    ]
+    XCTAssertEqual(EffectFade.read(params).at(0), 0)
+    let short = RainbowCycleVideoEffect(params: params)
+    for effectTimeUs: Int64 in [0, 50_000, 150_000, 250_000, 299_000] {
+      XCTAssertEqual(short.values(effectTimeUs: effectTimeUs)?[0] ?? 0, 1, "\(effectTimeUs) µs")
+    }
+    // A turning hue still fades in and out.
+    let turning = RainbowCycleVideoEffect(params: [
+      "intensity": 1.0, "durationUs": 2_000_000, "fadeInUs": 100_000, "fadeOutUs": 100_000,
+    ])
+    XCTAssertNil(turning.values(effectTimeUs: 0))
+    XCTAssertEqual(turning.values(effectTimeUs: 50_000)?[0] ?? 0, 0.5, accuracy: 1e-9)
+    XCTAssertEqual(turning.values(effectTimeUs: 1_000_000)?[0] ?? 0, 1, accuracy: 1e-12)
+  }
+
+  func testRainbowCycleFitsTheTurnsAndroidFitsOnARoundingBoundary() {
+    // 1.92 times the default pace over 3.90625 s holds exactly one and a half
+    // turns, which round to two; `RainbowCycleSettingsTest` holds Android to
+    // the same. One turn would stand half a turn round at the window's middle.
+    XCTAssertEqual(
+      RainbowCycle.turnsPerSecond(speed: 1.92, loopSeconds: 3.90625), 2 / 3.90625, accuracy: 1e-12)
+    let effect = RainbowCycleVideoEffect(
+      params: ["intensity": 1.0, "speed": 1.92, "durationUs": 3_906_250])
+    let middle = effect.values(effectTimeUs: 1_953_125)?[1] ?? .nan
+    XCTAssertEqual(cos(middle), 1, accuracy: 1e-9)
+  }
+
   func testPaintDrawsWhatTheAndroidShaderDraws() {
     // Each of the 49 taps is slow on the CPU, so each style runs once.
     let cases: [(PaintVideoEffect.Style, Double, [String: Any])] = [

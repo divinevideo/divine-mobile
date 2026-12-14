@@ -2765,8 +2765,8 @@ int introOutroDurationUs(
 /// blends back over it to where it began (and drifts less far in a window
 /// shorter than 3 s; see the native `PixelStretchVideoEffect`), and the
 /// rainbow cycle fits a whole number of turns into it where that stays under
-/// its flash cap, and holds its hues still in a window shorter than half a
-/// second (see the native `RainbowCycle`).
+/// its flash cap, and holds its hues still, unfaded, in a window shorter than
+/// half a second (see the native `RainbowCycle`).
 /// The window ends where the export stops at the latest, also in a preview
 /// that plays past it, so a sway or speed lines over the whole video end
 /// where they began and loop without a jump, and each of these effects moves

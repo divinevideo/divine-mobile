@@ -118,6 +118,15 @@ double _angleAt(double seconds, double turnsPerSecond) {
   return 2 * math.pi * (turns - turns.floorToDouble());
 }
 
+/// How much of the effect's strength shows [seconds] into a window faded in
+/// over [fadeInSeconds], with the eased ramp `EffectFade` gives the native
+/// effects.
+double _fadedIn(double seconds, double fadeInSeconds) {
+  if (fadeInSeconds <= 0) return 1;
+  final x = (seconds / fadeInSeconds).clamp(0.0, 1.0);
+  return x * x * (3 - 2 * x);
+}
+
 EffectSliderSetting get _speed =>
     effectSettingOf(EditorEffectType.rainbowCycle, EffectSettingKeys.speed)!
         as EffectSliderSetting;
@@ -154,11 +163,18 @@ Uint8List _rgb(Uint8List bytes) => Uint8List.fromList([
 /// verdict with the widest luminance swing and colour change any pixel
 /// showed. A rate of 0 holds the hues [_stillTurn] round, as the native
 /// effects do.
+///
+/// The effect fades in over [fadeInSeconds] at the start of each loop where
+/// its hues turn; held still it shows at full strength, as
+/// `RainbowCycle.strengthAt` (Android) and `RainbowCycle.strength` (iOS,
+/// macOS) show it, unless [fadesWhenStill] fades it in there too.
 Future<({bool flashes, double swing, int colorChange})> _play(
   ui.FragmentProgram program,
   ui.Image picture, {
   required double turnsPerSecond,
   required double seconds,
+  double fadeInSeconds = 0,
+  bool fadesWhenStill = false,
 }) async {
   final pixels = picture.width * picture.height;
   final detector = FlashDetector();
@@ -169,12 +185,16 @@ Future<({bool flashes, double swing, int colorChange})> _play(
   var colorChange = 0;
   final frames = (seconds * _framesPerSecond).round();
   for (var frame = 0; frame < frames; frame++) {
+    final time = frame / _framesPerSecond;
     final bytes = await _render(
       program,
       picture,
       angle: turnsPerSecond > 0
-          ? _angleAt(frame / _framesPerSecond, turnsPerSecond)
+          ? _angleAt(time, turnsPerSecond)
           : 2 * math.pi * _stillTurn,
+      intensity: turnsPerSecond > 0 || fadesWhenStill
+          ? _fadedIn(time, fadeInSeconds)
+          : 1,
     );
     final luminance = _luminance(bytes);
     for (var i = 0; i < pixels; i++) {
@@ -301,6 +321,60 @@ void main() {
             );
             expect(still.flashes, isFalse);
             expect(still.colorChange, greaterThan(100));
+          } finally {
+            picture.dispose();
+          }
+        });
+      });
+
+      testWidgets('shows the hues held still on a video too short to turn at '
+          'full strength, since fading them in at every loop would flash a '
+          'red', (tester) async {
+        await tester.runAsync(() async {
+          final picture = (await _pictures(64, 36))['red']!;
+          try {
+            // Each loop would start on the red and turn away from it within
+            // a tenth of a second, a red change at every loop.
+            final faded = await _play(
+              program,
+              picture,
+              turnsPerSecond: 0,
+              seconds: 0.3,
+              fadeInSeconds: 0.1,
+              fadesWhenStill: true,
+            );
+            expect(faded.flashes, isTrue);
+            final held = await _play(
+              program,
+              picture,
+              turnsPerSecond: 0,
+              seconds: 0.3,
+              fadeInSeconds: 0.1,
+            );
+            expect(held.flashes, isFalse);
+            expect(held.colorChange, greaterThan(100));
+          } finally {
+            picture.dispose();
+          }
+        });
+      });
+
+      testWidgets('fades a turning red in over the shortest window it turns '
+          'in at its fastest without a flash', (tester) async {
+        await tester.runAsync(() async {
+          final picture = (await _pictures(64, 36))['red']!;
+          try {
+            // Half a second holds 0.3 turns at the fastest pace, too few to
+            // fit a whole one, so it keeps that pace and jumps back to the
+            // picture as it is at every loop, where the fade in starts.
+            final played = await _play(
+              program,
+              picture,
+              turnsPerSecond: _speed.max * _turnsPerSecond,
+              seconds: 0.5,
+              fadeInSeconds: 0.1,
+            );
+            expect(played.flashes, isFalse);
           } finally {
             picture.dispose();
           }

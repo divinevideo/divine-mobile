@@ -20,16 +20,17 @@ import pro_video_editor
 /// fall of the red the flash detector follows. It flags seven such
 /// changes within a second, so ``RainbowCycle/maxTurnsPerSecond`` keeps the
 /// cycle far below that, however its speed and window are set, and a window
-/// shorter than ``RainbowCycle/minCycleSeconds`` holds the hues still. The
-/// angle is worked out on the CPU from the effect's own time, so the preview
-/// and the export turn alike.
+/// shorter than ``RainbowCycle/minCycleSeconds`` holds the hues still, at full
+/// strength. The angle is worked out on the CPU from the effect's own time, so
+/// the preview and the export turn alike.
 ///
 /// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
 /// much of the turned colours is mixed over the picture) and `speed`
 /// (0.25–3: how fast the hues turn, as a share of
 /// ``RainbowCycle/turnsPerSecond``). `fadeInUs`, `fadeOutUs` and `durationUs`
-/// fade its strength in and out, and `durationUs` is the window a whole number
-/// of turns is fitted into.
+/// fade its strength in and out, as the sound levels scale it, except in a
+/// window too short to turn (see ``RainbowCycle``), and `durationUs` is the
+/// window a whole number of turns is fitted into.
 final class RainbowCycleVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.rainbowCycle"
@@ -58,7 +59,9 @@ final class RainbowCycleVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    let intensity = self.intensity * fade.at(effectTimeUs)
+    let strength = RainbowCycle.strength(
+      fade: fade, effectTimeUs: effectTimeUs, turnsPerSecond: turnsPerSecond)
+    let intensity = self.intensity * strength
     return intensity > 0
       ? [intensity, RainbowCycle.angle(effectTimeUs: effectTimeUs, turnsPerSecond: turnsPerSecond)]
       : nil
@@ -129,7 +132,8 @@ enum RainbowCycle {
   /// A video that short loops more than twice a second, and a hue that turned
   /// would swing back at every loop: on a saturated red, where a turn of a
   /// single degree is a red change, three loops a second already make a
-  /// flash. Held still, the effect shows through the loop like any other look.
+  /// flash. Held still, the effect shows through the loop like any other look,
+  /// and at full strength; see ``strength(fade:effectTimeUs:turnsPerSecond:)``.
   static let minCycleSeconds = 0.5
 
   /// How far round the colour wheel the hues stand in a window too short to
@@ -155,6 +159,22 @@ enum RainbowCycle {
     let turns =
       nearest / loopSeconds <= maxTurnsPerSecond ? nearest : (loopSeconds * wanted).rounded(.down)
     return turns >= 1 ? turns / loopSeconds : wanted
+  }
+
+  /// How much of the effect's intensity shows `effectTimeUs` into its window:
+  /// what `fade` leaves of it, its fades and the sound levels, while the hues
+  /// turn, and all of it at a `turnsPerSecond` of 0, in a window too short to
+  /// turn them.
+  ///
+  /// A hue held still and faded in would swing the reds just as turning does,
+  /// at every loop of a video that short: the first frames of each loop show
+  /// the picture as it is and the next ones the turned hues. A 0.3 s video of
+  /// a saturated red faded in over 0.1 s flashes. Where the hues turn, a fade
+  /// is safe: they turn from where the picture is, and a window at least
+  /// ``minCycleSeconds`` long loops at most twice a second, so its reds rise
+  /// and fall at most once a loop either way.
+  static func strength(fade: EffectFade, effectTimeUs: Int64, turnsPerSecond: Double) -> Double {
+    turnsPerSecond > 0 ? fade.at(effectTimeUs) : 1
   }
 
   /// How far round the colour wheel the hues have turned `effectTimeUs` after

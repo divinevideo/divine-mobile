@@ -26,15 +26,16 @@ import kotlin.math.roundToLong
  * fall of the red the flash detector follows. It flags seven such
  * changes within a second, so [RainbowCycle.MAX_TURNS_PER_SECOND] keeps the
  * cycle far below that, however its speed and window are set, and a window
- * shorter than [RainbowCycle.MIN_CYCLE_SECONDS] holds the hues still. The
- * angle is worked out on the CPU from the effect's own time, so the preview
- * and the export turn alike.
+ * shorter than [RainbowCycle.MIN_CYCLE_SECONDS] holds the hues still, at full
+ * strength. The angle is worked out on the CPU from the effect's own time, so
+ * the preview and the export turn alike.
  *
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
  * much of the turned colours is mixed over the picture) and those
  * [RainbowCycleSettings] reads. `fadeInUs`, `fadeOutUs` and `durationUs` fade
- * its strength in and out, and `durationUs` is the window a whole number of
- * turns is fitted into.
+ * its strength in and out, as the sound levels scale it, except in a window
+ * too short to turn (see [RainbowCycle.strengthAt]), and `durationUs` is the
+ * window a whole number of turns is fitted into.
  */
 class RainbowCycleVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
@@ -45,7 +46,10 @@ class RainbowCycleVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRA
     private val turnsPerSecond = RainbowCycleSettings(params).turnsPerSecond
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
+        shader.setFloat(
+            "uIntensity",
+            intensity * RainbowCycle.strengthAt(fade, effectTimeUs, turnsPerSecond),
+        )
         shader.setFloat("uAngle", RainbowCycle.angleAt(effectTimeUs, turnsPerSecond))
     }
 
@@ -109,9 +113,14 @@ class RainbowCycleSettings(params: Map<String, Any?>) {
 
     /**
      * How fast the hues turn, from `speed` (0.25–3), as a share of
-     * [RainbowCycle.TURNS_PER_SECOND].
+     * [RainbowCycle.TURNS_PER_SECOND]. It stays a Double, as on iOS and macOS,
+     * so both fit the same whole number of turns into a window: in a Float a
+     * speed of 1.92 over 3.90625 s holds just under one and a half turns
+     * instead of exactly that, and rounds to one turn instead of two.
      */
-    val speed = ShaderVideoEffect.numberOf(params, "speed", 1f, 0.25f, 3f)
+    val speed: Double =
+        (params["speed"] as? Number)?.toDouble()?.takeUnless { it.isNaN() }?.coerceIn(0.25, 3.0)
+            ?: 1.0
 
     /**
      * How long the effect's window lasts, from `durationUs`, in seconds; 0
@@ -122,7 +131,7 @@ class RainbowCycleSettings(params: Map<String, Any?>) {
             .coerceAtLeast(0.0)
 
     /** How many turns a second the hues make; see [RainbowCycle.turnsPerSecond]. */
-    val turnsPerSecond = RainbowCycle.turnsPerSecond(speed.toDouble(), loopSeconds)
+    val turnsPerSecond = RainbowCycle.turnsPerSecond(speed, loopSeconds)
 }
 
 /** How fast and how far the rainbow cycle turns the hues. */
@@ -144,7 +153,7 @@ object RainbowCycle {
      * turned would swing back at every loop: on a saturated red, where a turn
      * of a single degree is a red change, three loops a second already make a
      * flash. Held still, the effect shows through the loop like any other
-     * look.
+     * look, and at full strength; see [strengthAt].
      */
     const val MIN_CYCLE_SECONDS = 0.5
 
@@ -179,6 +188,23 @@ object RainbowCycle {
         }
         return if (turns >= 1) turns / loopSeconds else wanted
     }
+
+    /**
+     * How much of the effect's intensity shows [effectTimeUs] into its
+     * window: what [fade] leaves of it, its fades and the sound levels, while
+     * the hues turn, and all of it at a [turnsPerSecond] of 0, in a window too
+     * short to turn them.
+     *
+     * A hue held still and faded in would swing the reds just as turning
+     * does, at every loop of a video that short: the first frames of each
+     * loop show the picture as it is and the next ones the turned hues. A
+     * 0.3 s video of a saturated red faded in over 0.1 s flashes. Where the
+     * hues turn, a fade is safe: they turn from where the picture is, and a
+     * window at least [MIN_CYCLE_SECONDS] long loops at most twice a second,
+     * so its reds rise and fall at most once a loop either way.
+     */
+    fun strengthAt(fade: EffectFade, effectTimeUs: Long, turnsPerSecond: Double): Float =
+        if (turnsPerSecond > 0.0) fade.at(effectTimeUs) else 1f
 
     /**
      * How far round the colour wheel the hues have turned [effectTimeUs]

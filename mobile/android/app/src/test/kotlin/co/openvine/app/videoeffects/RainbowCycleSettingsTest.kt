@@ -12,16 +12,28 @@ class RainbowCycleSettingsTest {
     fun aRainbowCycleWithoutSettingsTurnsOnceEveryFiveSeconds() {
         val settings = RainbowCycleSettings(mapOf("intensity" to 0.7))
 
-        assertEquals(1f, settings.speed)
+        assertEquals(1.0, settings.speed, 0.0)
         assertEquals(0.0, settings.loopSeconds, 0.0)
         assertEquals(0.2, settings.turnsPerSecond, 1e-12)
     }
 
     @Test
     fun readsTheSpeedUnderTheKeyTheDartCatalogStoresItAndKeepsItInRange() {
-        assertEquals(2.5f, RainbowCycleSettings(mapOf("speed" to 2.5)).speed)
-        assertEquals(0.25f, RainbowCycleSettings(mapOf("speed" to 0.0)).speed)
-        assertEquals(3f, RainbowCycleSettings(mapOf("speed" to 10.0)).speed)
+        assertEquals(2.5, RainbowCycleSettings(mapOf("speed" to 2.5)).speed, 0.0)
+        assertEquals(0.25, RainbowCycleSettings(mapOf("speed" to 0.0)).speed, 0.0)
+        assertEquals(3.0, RainbowCycleSettings(mapOf("speed" to 10.0)).speed, 0.0)
+        assertEquals(1.0, RainbowCycleSettings(mapOf("speed" to Double.NaN)).speed, 0.0)
+    }
+
+    @Test
+    fun keepsTheSpeedADoubleSoItFitsTheTurnsIOSFitsOnARoundingBoundary() {
+        // 1.92 times the default pace over 3.90625 s holds exactly one and a
+        // half turns, which round to two, as on iOS and macOS. Read as a
+        // Float, 1.92 is 1.9199999570846558: just under one and a half turns,
+        // rounded to one, half a turn behind iOS at the window's middle.
+        val settings = RainbowCycleSettings(mapOf("speed" to 1.92, "durationUs" to 3_906_250))
+        assertEquals(1.92, settings.speed, 0.0)
+        assertEquals(2 / 3.90625, settings.turnsPerSecond, 1e-12)
     }
 
     @Test
@@ -68,6 +80,39 @@ class RainbowCycleSettingsTest {
         assertEquals(0.0, RainbowCycle.turnsPerSecond(1.0, 0.499), 0.0)
         // From half a second on it turns again.
         assertEquals(0.2, RainbowCycle.turnsPerSecond(1.0, 0.5), 1e-12)
+    }
+
+    @Test
+    fun showsAHueHeldStillAtFullStrengthWithoutItsFadesOrTheSound() {
+        // Faded in over 0.1 s, a 0.3 s red loop would start each loop on the
+        // red and turn away from it, a red change at every loop. Held still,
+        // neither the fades nor the sound move it.
+        val params = mapOf(
+            "durationUs" to 300_000,
+            "fadeInUs" to 100_000,
+            "fadeOutUs" to 100_000,
+            "soundLevels" to listOf(0.0, 1.0, 0.0, 1.0),
+            "soundLevelStepUs" to 100_000,
+            "speed" to 3.0,
+        )
+        val short = RainbowCycleSettings(params)
+        val fade = EffectFade.of(params)
+        assertEquals(0f, fade.at(0), 0f)
+        for (effectTimeUs in longArrayOf(0, 50_000, 150_000, 250_000, 299_000)) {
+            assertEquals(1f, RainbowCycle.strengthAt(fade, effectTimeUs, short.turnsPerSecond), 0f)
+        }
+    }
+
+    @Test
+    fun fadesATurningHueInAndOut() {
+        val params = mapOf("durationUs" to 2_000_000, "fadeInUs" to 100_000, "fadeOutUs" to 100_000)
+        val turning = RainbowCycleSettings(params)
+        val fade = EffectFade.of(params)
+        assertTrue(turning.turnsPerSecond > 0.0)
+        assertEquals(0f, RainbowCycle.strengthAt(fade, 0, turning.turnsPerSecond), 0f)
+        assertEquals(0.5f, RainbowCycle.strengthAt(fade, 50_000, turning.turnsPerSecond), 1e-6f)
+        assertEquals(1f, RainbowCycle.strengthAt(fade, 1_000_000, turning.turnsPerSecond), 0f)
+        assertEquals(0f, RainbowCycle.strengthAt(fade, 2_000_000, turning.turnsPerSecond), 0f)
     }
 
     @Test
