@@ -49,6 +49,7 @@ class WalletAccountDeletionBlock extends Equatable {
   const WalletAccountDeletionBlock({
     required this.reason,
     this.balanceSats = 0,
+    this.otherBalances = const {},
     this.pendingDepositSats = 0,
     this.pendingDeposits = 0,
     this.pendingOperations = 0,
@@ -61,6 +62,9 @@ class WalletAccountDeletionBlock extends Equatable {
 
   /// Satoshi balance confirmed in the local store or live snapshot.
   final int balanceSats;
+
+  /// Balance by unit for wallet proofs denominated in anything other than sats.
+  final Map<String, int> otherBalances;
 
   /// Face value of saved, unreconciled deposit quotes.
   final int pendingDepositSats;
@@ -81,6 +85,7 @@ class WalletAccountDeletionBlock extends Equatable {
   List<Object> get props => [
     reason,
     balanceSats,
+    otherBalances,
     pendingDepositSats,
     pendingDeposits,
     pendingOperations,
@@ -191,13 +196,16 @@ Future<WalletAccountDeletionBlock?> evaluateWalletDeletionBlock({
   final hasUnexpiredDeposit = savedDeposits.any(
     (quote) => quote.expiresAt == null || quote.expiresAt! > nowSec,
   );
-  final balanceSats = math.max(
-    local?.proofsByBucket.values
-            .expand((proofs) => proofs)
-            .fold<int>(0, (sum, proof) => sum + proof.amount) ??
-        0,
-    repository?.currentSnapshot.totalSats ?? 0,
+  final localByUnit = _balanceByUnit(local?.balances ?? const []);
+  final liveByUnit = _balanceByUnit(
+    repository?.currentSnapshot.balances ?? const [],
   );
+  final balanceSats = math.max(localByUnit['sat'] ?? 0, liveByUnit['sat'] ?? 0);
+  final otherBalances = Map<String, int>.unmodifiable({
+    for (final unit in {...localByUnit.keys, ...liveByUnit.keys})
+      if (unit != 'sat')
+        unit: math.max(localByUnit[unit] ?? 0, liveByUnit[unit] ?? 0),
+  });
 
   final hasUncertainWallet =
       refreshIncomplete &&
@@ -212,7 +220,8 @@ Future<WalletAccountDeletionBlock?> evaluateWalletDeletionBlock({
     // Expiry prevents new payments, but the mint may still owe a paid quote.
     if (savedDeposits.isNotEmpty && !hasUnexpiredDeposit)
       WalletAccountDeletionBlockReason.hasPendingRecovery,
-    if (balanceSats > 0) WalletAccountDeletionBlockReason.hasBalance,
+    if (balanceSats > 0 || otherBalances.isNotEmpty)
+      WalletAccountDeletionBlockReason.hasBalance,
     if (hasUncertainWallet) WalletAccountDeletionBlockReason.hasPendingRecovery,
   ];
   final reason = reasons.firstOrNull;
@@ -221,6 +230,7 @@ Future<WalletAccountDeletionBlock?> evaluateWalletDeletionBlock({
   return WalletAccountDeletionBlock(
     reason: reason,
     balanceSats: balanceSats,
+    otherBalances: otherBalances,
     pendingDepositSats: savedDeposits.fold<int>(
       0,
       (sum, quote) => sum + quote.amountSats,
@@ -230,6 +240,20 @@ Future<WalletAccountDeletionBlock?> evaluateWalletDeletionBlock({
     hasPendingExport: hasPendingExport,
     hasUncertainWallet: hasUncertainWallet,
   );
+}
+
+Map<String, int> _balanceByUnit(List<WalletUnitBalance> balances) {
+  final totals = <String, int>{};
+  for (final balance in balances) {
+    if (balance.amount > 0) {
+      totals.update(
+        balance.unit,
+        (amount) => amount + balance.amount,
+        ifAbsent: () => balance.amount,
+      );
+    }
+  }
+  return totals;
 }
 
 /// Drains any active or closing wallet repository for [pubkey] and wipes the

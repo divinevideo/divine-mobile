@@ -7,6 +7,7 @@ import 'package:cashu_client/cashu_client.dart';
 import 'package:equatable/equatable.dart';
 import 'package:meta/meta.dart';
 import 'package:wallet_repository/src/models/wallet_models.dart';
+import 'package:wallet_repository/src/protocols/nip60_codec.dart';
 
 /// Kind of in-flight mint operation tracked in the pre-send WAL for NUT-09
 /// crash/lost-response recovery.
@@ -653,6 +654,28 @@ class WalletLocalState extends Equatable {
   /// Local signed `17375` event JSON saved before publishing (survives relay
   /// write-to-read visibility lag).
   final String? localWalletEventJson;
+
+  /// Spendable proofs grouped by mint and unit, with duplicate proofs removed.
+  List<WalletUnitBalance> get balances {
+    final balances = <WalletUnitBalance>[];
+    for (final entry in proofsByBucket.entries) {
+      final parts = entry.key.split('|');
+      if (parts.length != 2) continue;
+      final deduped = deduplicateProofsBySecret(entry.value);
+      final total = deduped.fold<int>(0, (sum, p) => sum + p.amount);
+      if (total > 0) {
+        balances.add(
+          WalletUnitBalance(
+            mintUrl: parts[0],
+            unit: parts[1],
+            amount: total,
+            proofCount: deduped.length,
+          ),
+        );
+      }
+    }
+    return List<WalletUnitBalance>.unmodifiable(balances);
+  }
 
   /// Local signed `10019` event JSON saved before publishing.
   final String? localNutzapInfoEventJson;

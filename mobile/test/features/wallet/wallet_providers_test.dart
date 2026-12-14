@@ -506,6 +506,46 @@ void main() {
       },
     );
 
+    test('keeps other units separate from the satoshi balance', () async {
+      final store = InMemoryWalletLocalStore();
+      final backup = WalletLocalState.fromJson(<String, dynamic>{
+        'accountPubkey': pubkey,
+        'proofsByBucket': {
+          'https://mint.example.com|sat': [
+            {
+              'id': '009a1f293253e41e',
+              'amount': 21,
+              'secret': 'test-sat',
+              'C': '021111111111111111111111111111111111111111111111111111111111111111',
+            },
+          ],
+          'https://mint.example.com|usd': [
+            {
+              'id': '009a1f293253e41e',
+              'amount': 100,
+              'secret': 'test-usd',
+              'C': '021111111111111111111111111111111111111111111111111111111111111111',
+            },
+          ],
+        },
+      });
+      await store.write(backup);
+
+      final block = await evaluateWalletDeletionBlock(
+        pubkey: pubkey,
+        localStore: store,
+      );
+
+      expect(
+        block,
+        const WalletAccountDeletionBlock(
+          reason: WalletAccountDeletionBlockReason.hasBalance,
+          balanceSats: 21,
+          otherBalances: {'usd': 100},
+        ),
+      );
+    });
+
     test('refreshes repository and blocks on live snapshot balance even when '
         'local store is empty', () async {
       final store = InMemoryWalletLocalStore();

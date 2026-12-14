@@ -286,6 +286,7 @@ Future<bool> _confirmWalletForfeitSheet({
   final warning =
       block.reason == WalletAccountDeletionBlockReason.hasBalance &&
           !block.hasUncertainWallet &&
+          block.otherBalances.isEmpty &&
           block.balanceSats > 0
       ? l10n.walletDeleteAccountForfeitWarningAmount(block.balanceSats)
       : l10n.walletDeleteAccountForfeitWarning;
@@ -332,7 +333,9 @@ String _walletDeletionBlockMessage(
   WalletAccountDeletionBlock block,
 ) => switch (block.reason) {
   WalletAccountDeletionBlockReason.hasBalance =>
-    !block.hasUncertainWallet && block.balanceSats > 0
+    block.otherBalances.isNotEmpty
+        ? l10n.walletDeleteAccountForfeitWarning
+        : !block.hasUncertainWallet && block.balanceSats > 0
         ? l10n.walletDeleteAccountBlockedBalanceAmount(block.balanceSats)
         : l10n.walletDeleteAccountBlockedBalance,
   WalletAccountDeletionBlockReason.hasPendingRecovery =>

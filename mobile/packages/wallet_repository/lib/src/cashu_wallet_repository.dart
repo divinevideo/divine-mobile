@@ -229,23 +229,6 @@ class CashuWalletRepository implements WalletRepository {
   }
 
   void _emitSnapshot(WalletLocalState state) {
-    final balances = <WalletUnitBalance>[];
-    for (final entry in state.proofsByBucket.entries) {
-      final parts = entry.key.split('|');
-      if (parts.length != 2) continue;
-      final deduped = deduplicateProofsBySecret(entry.value);
-      final total = deduped.fold<int>(0, (sum, p) => sum + p.amount);
-      if (total > 0) {
-        balances.add(
-          WalletUnitBalance(
-            mintUrl: parts[0],
-            unit: parts[1],
-            amount: total,
-            proofCount: deduped.length,
-          ),
-        );
-      }
-    }
     final privkey = state.walletPrivkeyHex;
     final xOnly = privkey != null && privkey.length == 64
         ? bip340.getPublicKey(privkey).toLowerCase()
@@ -255,7 +238,7 @@ class CashuWalletRepository implements WalletRepository {
       isInitialized: privkey != null,
       walletPubkeyXOnly: xOnly,
       mints: List<String>.unmodifiable(state.mints),
-      balances: List<WalletUnitBalance>.unmodifiable(balances),
+      balances: state.balances,
       lightningAddress: state.lightningAddress,
       unsettledOperationCount: state.pendingOperations.length,
       nutzapsEnabled: _config.nutzapsEnabled,
