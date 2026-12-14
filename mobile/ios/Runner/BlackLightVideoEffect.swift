@@ -57,8 +57,8 @@ final class BlackLightVideoEffect: ShaderVideoEffect {
   /// `p` is in pixels with y up, from the bottom left; `s` is the shorter
   /// side and `reach` the glow's radius, a share of it. `hue` is the colour
   /// stretched to span 0 to 1, so how far it leans towards pink, green or
-  /// blue does not depend on how bright it is; a grey's lean is dropped
-  /// before its hue is read.
+  /// blue does not depend on how bright it is; where there is little
+  /// colour, as in a grey, the colour its hue picks fades back to violet.
   static let source = """
     static float luma(float3 c) {
       return dot(c, float3(0.299, 0.587, 0.114));

@@ -53,8 +53,9 @@ class BlackLightVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGM
         // `p` is in pixels with y up, from the bottom left; `s` is the
         // shorter side and `reach` the glow's radius, a share of it. `hue` is
         // the colour stretched to span 0 to 1, so how far it leans towards
-        // pink, green or blue does not depend on how bright it is; a grey's
-        // lean is dropped before its hue is read.
+        // pink, green or blue does not depend on how bright it is; where there
+        // is little colour, as in a grey, the colour its hue picks fades back to
+        // violet.
         private const val FRAGMENT_SHADER = ShaderVideoEffect.PRELUDE + """
 uniform float uIntensity;
 uniform float uGlow;

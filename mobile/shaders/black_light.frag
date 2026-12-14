@@ -21,8 +21,8 @@
 // Flutter counts y down, so it is flipped on the way in. `s` is the shorter
 // side and `reach` the glow's radius, a share of it. `hue` is the colour
 // stretched to span 0 to 1, so how far it leans towards pink, green or blue
-// does not depend on how bright it is; a grey's lean is dropped before its
-// hue is read.
+// does not depend on how bright it is; where there is little colour, as in a
+// grey, the colour its hue picks fades back to violet.
 
 #include <flutter/runtime_effect.glsl>
 
