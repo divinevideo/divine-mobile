@@ -219,7 +219,7 @@ class _LookSection extends StatelessWidget {
           container: true,
           label: l10n.videoEditorTextLook,
           child: SizedBox(
-            height: _LookTile.height,
+            height: _LookTile.heightOf(context),
             child: ListView.separated(
               scrollDirection: .horizontal,
               padding: inset,
@@ -299,9 +299,21 @@ class _LookTile extends StatelessWidget {
 
   static const double _sampleSize = 56;
   static const double _width = 64;
+  static const double _gap = 4;
 
-  /// The height of the row of tiles.
-  static const double height = _sampleSize + 4 + 16;
+  static TextStyle _labelStyle({Color? color}) =>
+      VineTheme.labelSmallFont(color: color);
+
+  /// The height of the row of tiles: the sample, and the name beneath it at
+  /// the text size the system asks for, so a larger size does not cut the
+  /// name off.
+  static double heightOf(BuildContext context) {
+    final style = _labelStyle();
+    final lineHeight =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+        (style.height ?? 1);
+    return _sampleSize + _gap + lineHeight.ceilToDouble();
+  }
 
   final TextLayerEffect? look;
   final String label;
@@ -323,7 +335,7 @@ class _LookTile extends StatelessWidget {
           width: _width,
           child: Column(
             mainAxisSize: .min,
-            spacing: 4,
+            spacing: _gap,
             children: [
               Container(
                 width: _sampleSize,
@@ -347,7 +359,7 @@ class _LookTile extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: .ellipsis,
-                  style: VineTheme.labelSmallFont(
+                  style: _labelStyle(
                     color: selected
                         ? context.vineColors.primaryText
                         : context.vineColors.secondaryText,

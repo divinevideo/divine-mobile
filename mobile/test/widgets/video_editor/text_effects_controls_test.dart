@@ -25,12 +25,19 @@ void main() {
       WidgetTester tester, {
       TextEffects effects = TextEffects.none,
       bool showLook = false,
+      double textScale = 1,
     }) {
       return tester.pumpWidget(
         MaterialApp(
           theme: VineTheme.theme,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
           home: Scaffold(
             body: SingleChildScrollView(
               child: TextEffectsControls(
@@ -269,6 +276,18 @@ void main() {
         expect(changes.last.look?.intensity, greaterThan(neon.lookIntensity));
         expect(changes.last.look?.type, TextLayerEffectType.neon);
       });
+
+      for (final textScale in [1.3, 2.0]) {
+        testWidgets('fits the names of the looks at text size $textScale', (
+          tester,
+        ) async {
+          await pumpControls(tester, showLook: true, textScale: textScale);
+
+          // A tile's name that does not fit overflows its column.
+          expect(tester.takeException(), isNull);
+          expect(find.text(l10n.videoEditorTextLookShine), findsOneWidget);
+        });
+      }
     });
   });
 }
