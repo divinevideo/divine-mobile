@@ -1,6 +1,6 @@
-// ABOUTME: Text style panel of the text editor — formatting, outline and
-// ABOUTME: shadow — shown in place of the keyboard; keeps the bloc and the
-// ABOUTME: live TextEditor in step (#9558).
+// ABOUTME: Text style panel of the text editor — formatting, look, outline
+// ABOUTME: and shadow — shown in place of the keyboard; keeps the bloc and the
+// ABOUTME: live TextEditor in step (#9558, #11945).
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +11,7 @@ import 'package:openvine/widgets/video_editor/text_editor/text_formatting_contro
 import 'package:openvine/widgets/video_editor/text_editor/video_text_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/text_effects_controls.dart';
 
-/// The formatting, outline and shadow controls of the text editor.
+/// The formatting, look, outline and shadow controls of the text editor.
 ///
 /// Every change is written to the [TextEditorState] behind
 /// [VideoTextEditorScope], so the text being typed shows it at once and the
@@ -25,7 +25,8 @@ class VideoEditorTextEffectsPanel extends StatelessWidget {
     final editor = VideoTextEditorScope.of(context).editor;
     editor
       ..setOutline(width: effects.outlineWidth, color: effects.outlineColor)
-      ..setTextStyle(effects.applyToStyle(editor.selectedTextStyle));
+      ..setTextStyle(effects.applyToStyle(editor.selectedTextStyle))
+      ..setEffect(effects.look);
     context.read<VideoEditorTextBloc>().add(
       VideoEditorTextEffectsChanged(effects),
     );
@@ -70,6 +71,7 @@ class VideoEditorTextEffectsPanel extends StatelessWidget {
           ),
           TextEffectsControls(
             horizontalPadding: 16,
+            showLook: true,
             effects: effects,
             onChanged: (effects) => _applyEffects(context, effects),
           ),

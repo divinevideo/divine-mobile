@@ -417,6 +417,63 @@ void main() {
       });
     });
 
+    group('Look', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final neon = TextEffects.none.withLookType(TextLayerEffectType.neon);
+
+      TextEditorState editor(WidgetTester tester) =>
+          tester.state<TextEditorState>(find.byType(TextEditor));
+
+      testWidgets('dispatches the look of the edited layer', (tester) async {
+        final layer = neon.applyTo(
+          TextLayer(text: 'Test', textStyle: const TextStyle()),
+        );
+
+        await tester.pumpWidget(buildWidget(layer: layer));
+        await tester.pump();
+
+        final captured = verify(
+          () => mockBloc.add(
+            captureAny(that: isA<VideoEditorTextInitFromLayer>()),
+          ),
+        ).captured;
+        final event = captured.first as VideoEditorTextInitFromLayer;
+        expect(event.effects.look, neon.look);
+        expect(editor(tester).effect, neon.look);
+      });
+
+      testWidgets('writes a look from the panel to the live editor', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            state: const VideoEditorTextState(showEffectsPanel: true),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final tile = find.text(l10n.videoEditorCaptionsPresetNeon);
+        await scrollUntilTappable(
+          tester,
+          tile,
+          100,
+          scrollable: find
+              .descendant(
+                of: find.byType(VideoEditorTextEffectsPanel),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.tap(tile);
+        await tester.pump();
+
+        expect(editor(tester).effect, neon.look);
+        verify(
+          () => mockBloc.add(VideoEditorTextEffectsChanged(neon)),
+        ).called(1);
+      });
+    });
+
     group('Formatting', () {
       final l10n = lookupAppLocalizations(const Locale('en'));
 

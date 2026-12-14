@@ -11616,6 +11616,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorTextShadowColor => 'لون الظل';
 
   @override
+  String get videoEditorTextLook => 'التأثير';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'لمعان';
+
+  @override
+  String get videoEditorTextLookStrength => 'قوة التأثير';
+
+  @override
+  String get videoEditorTextLookColor => 'لون التأثير';
+
+  @override
   String get videoEditorTextLineHeight => 'ارتفاع السطر';
 
   @override

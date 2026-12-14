@@ -10987,6 +10987,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTextShadowColor => '阴影颜色';
 
   @override
+  String get videoEditorTextLook => '效果';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => '流光';
+
+  @override
+  String get videoEditorTextLookStrength => '效果强度';
+
+  @override
+  String get videoEditorTextLookColor => '效果颜色';
+
+  @override
   String get videoEditorTextLineHeight => '行高';
 
   @override

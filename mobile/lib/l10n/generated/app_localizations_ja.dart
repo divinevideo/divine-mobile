@@ -11094,6 +11094,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorTextShadowColor => '影の色';
 
   @override
+  String get videoEditorTextLook => 'エフェクト';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'シャイン';
+
+  @override
+  String get videoEditorTextLookStrength => 'エフェクトの強さ';
+
+  @override
+  String get videoEditorTextLookColor => 'エフェクトの色';
+
+  @override
   String get videoEditorTextLineHeight => '行の高さ';
 
   @override

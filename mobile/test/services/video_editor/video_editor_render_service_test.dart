@@ -812,6 +812,64 @@ void main() {
       expect(built.audioVisualizer!.bandCount, data.bandCount);
     });
 
+    group('a text whose effect plays', () {
+      pie.ExportedLayer glitching({List<Uint8List>? effectFrames}) =>
+          pie.ExportedLayer(
+            layer: pie.TextLayer(
+              text: 'Glitch',
+              startTime: const Duration(seconds: 1),
+              endTime: const Duration(seconds: 3),
+              effect: const pie.TextLayerEffect(
+                type: pie.TextLayerEffectType.glitch,
+              ),
+            ),
+            bytes: Uint8List.fromList(const [3]),
+            logicalSize: const Size(10, 20),
+            effectFrames:
+                effectFrames ??
+                [
+                  for (var i = 0; i < 24; i++) Uint8List.fromList([i]),
+                ],
+          );
+
+      test('loops the frames of the effect from one layer', () {
+        final layers = VideoEditorRenderService.buildImageLayers(
+          capturedLayers: [glitching()],
+          bodySize: const Size(100, 200),
+          videoSize: const Size(300, 600),
+          targetAspectRatio: vertical,
+          timelineMap: TransitionTimelineMap.fromClips(noTransitionClips),
+        )!;
+
+        final sequence = layers.single;
+        expect(sequence.frames.map((f) => f.image.byteArray!.single), [
+          for (var i = 0; i < 24; i++) i,
+        ]);
+        // 12 frames a second, as in the editor.
+        expect(
+          sequence.frames.map((f) => f.duration).toSet(),
+          {const Duration(microseconds: 83333)},
+        );
+        expect(sequence.loop, isTrue);
+        expect(sequence.startTime, const Duration(seconds: 1));
+        expect(sequence.endTime, const Duration(seconds: 3));
+      });
+
+      test('exports the captured image when the effect does not play', () {
+        final layers = VideoEditorRenderService.buildImageLayers(
+          capturedLayers: [glitching(effectFrames: const [])],
+          bodySize: const Size(100, 200),
+          videoSize: const Size(300, 600),
+          targetAspectRatio: vertical,
+          timelineMap: TransitionTimelineMap.fromClips(noTransitionClips),
+        )!;
+
+        final layer = layers.single;
+        expect(layer.frames, isEmpty);
+        expect(layer.image.byteArray, [3]);
+      });
+    });
+
     group('word-highlighted captions', () {
       pie.ExportedLayer karaoke() => pie.ExportedLayer(
         layer: pie.TextLayer(
