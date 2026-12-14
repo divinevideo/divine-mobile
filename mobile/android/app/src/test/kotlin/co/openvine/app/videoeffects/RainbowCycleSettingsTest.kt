@@ -63,9 +63,13 @@ class RainbowCycleSettingsTest {
     }
 
     @Test
-    fun keepsTheAskedPaceInAWindowTooShortForAWholeTurn() {
-        assertEquals(0.6, RainbowCycle.turnsPerSecond(3.0, 1.0), 1e-12)
-        assertEquals(0.05, RainbowCycle.turnsPerSecond(0.25, 6.3), 1e-12)
+    fun turnsOnceAtLeastWhereTheAskedPaceFitsNoWholeTurn() {
+        // 6.3 s at the slowest pace would hold 0.315 turns and jump back at
+        // the loop; it turns once instead.
+        assertEquals(1 / 6.3, RainbowCycle.turnsPerSecond(0.25, 6.3), 1e-12)
+        assertEquals(0.5, RainbowCycle.turnsPerSecond(1.0, 2.0), 1e-12)
+        // A second holds no whole turn within the cap at any pace.
+        assertEquals(0.0, RainbowCycle.turnsPerSecond(3.0, 1.0), 0.0)
     }
 
     @Test
@@ -78,8 +82,11 @@ class RainbowCycleSettingsTest {
         assertEquals(still, RainbowCycle.angleAt(0, short.turnsPerSecond), 1e-6f)
         assertEquals(still, RainbowCycle.angleAt(299_000, short.turnsPerSecond), 1e-6f)
         assertEquals(0.0, RainbowCycle.turnsPerSecond(1.0, 0.499), 0.0)
-        // From half a second on it turns again.
-        assertEquals(0.2, RainbowCycle.turnsPerSecond(1.0, 0.5), 1e-12)
+        // Up to a second and two thirds, one whole turn would pass the cap;
+        // from there on it turns.
+        assertEquals(1 / 0.6, RainbowCycle.MIN_CYCLE_SECONDS, 1e-12)
+        assertEquals(0.0, RainbowCycle.turnsPerSecond(3.0, 1.666), 0.0)
+        assertEquals(0.6, RainbowCycle.turnsPerSecond(1.0, RainbowCycle.MIN_CYCLE_SECONDS), 1e-12)
     }
 
     @Test
@@ -150,9 +157,12 @@ class RainbowCycleSettingsTest {
                 assertTrue("$speed at $windowMs ms: $rate", rate <= RainbowCycle.MAX_TURNS_PER_SECOND + 1e-12)
                 assertEquals(
                     "$speed at $windowMs ms: $rate",
-                    windowMs >= 500,
+                    windowMs >= 1667,
                     rate > 0,
                 )
+                // Whole turns only, so the window ends where it began.
+                val turns = rate * windowMs / 1000.0
+                assertEquals("$speed at $windowMs ms: $turns turns", Math.rint(turns), turns, 1e-9)
             }
         }
         assertEquals(RainbowCycle.MAX_TURNS_PER_SECOND, fastest, 1e-12)

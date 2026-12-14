@@ -25,10 +25,11 @@ import kotlin.math.roundToLong
  * saturated red picture the reds come and go once a turn, one rise and one
  * fall of the red the flash detector follows. It flags seven such
  * changes within a second, so [RainbowCycle.MAX_TURNS_PER_SECOND] keeps the
- * cycle far below that, however its speed and window are set, and a window
- * shorter than [RainbowCycle.MIN_CYCLE_SECONDS] holds the hues still, at full
- * strength. The angle is worked out on the CPU from the effect's own time, so
- * the preview and the export turn alike.
+ * cycle far below that, however its speed and window are set. It only turns
+ * in whole turns, which end where they began, and a window too short for one
+ * at that pace, shorter than [RainbowCycle.MIN_CYCLE_SECONDS], holds the hues
+ * still, at full strength. The angle is worked out on the CPU from the
+ * effect's own time, so the preview and the export turn alike.
  *
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
  * much of the turned colours is mixed over the picture) and those
@@ -149,14 +150,20 @@ object RainbowCycle {
     const val MAX_TURNS_PER_SECOND = 3 * TURNS_PER_SECOND
 
     /**
-     * Windows shorter than this hold the hues still instead of turning them.
-     * A video that short loops more than twice a second, and a hue that
-     * turned would swing back at every loop: on a saturated red, where a turn
-     * of a single degree is a red change, three loops a second already make a
-     * flash. Held still, the effect shows through the loop like any other
-     * look, and at full strength; see [strengthAt].
+     * The shortest window the hues turn in: one whole turn at
+     * [MAX_TURNS_PER_SECOND], a second and two thirds. A shorter window holds
+     * them still instead, at full strength (see [strengthAt]), like any other
+     * look.
+     *
+     * A window that fits no whole turn would jump back at its loop. The flash
+     * detector counts the red changes of the whole frame together, so on a
+     * picture half red and half magenta one half turning away from red, the
+     * other turning into it and out again, and the first jumping back make
+     * four a loop, and a loop of 0.7 s or less flags. On a saturated red a
+     * turn of a single degree is already a red change, so no turn is small
+     * enough to hide that jump.
      */
-    const val MIN_CYCLE_SECONDS = 0.5
+    const val MIN_CYCLE_SECONDS = 1.0 / MAX_TURNS_PER_SECOND
 
     /**
      * How far round the colour wheel the hues stand in a window too short to
@@ -169,35 +176,32 @@ object RainbowCycle {
      * The turns a second at [speed] times the default, over a window
      * [loopSeconds] long, 0 when it is not known.
      *
-     * Where a whole number of turns fits into the window, the nearest one is
-     * taken, so an effect over the whole video ends where it began and loops
-     * without a jump. Rounding up must not turn it faster than
-     * [MAX_TURNS_PER_SECOND], so the whole number below is taken then; a
-     * window too short for a single turn at that pace keeps the pace asked
-     * for and jumps back once at the loop. A window shorter than
-     * [MIN_CYCLE_SECONDS] gets 0: it does not turn at all.
+     * A whole number of turns is fitted into the window, so an effect ends
+     * where it began and a video loops without a jump: the nearest one to the
+     * pace asked for, or the one below where rounding up would turn faster
+     * than [MAX_TURNS_PER_SECOND], and at least one, which may turn faster
+     * than a slow pace asks for. A window shorter than [MIN_CYCLE_SECONDS],
+     * too short for a whole turn within the cap, gets 0: it does not turn at
+     * all.
      */
     fun turnsPerSecond(speed: Double, loopSeconds: Double): Double {
-        if (loopSeconds > 0.0 && loopSeconds < MIN_CYCLE_SECONDS) return 0.0
         val wanted = (TURNS_PER_SECOND * speed).coerceIn(0.0, MAX_TURNS_PER_SECOND)
         if (loopSeconds <= 0.0) return wanted
+        if (loopSeconds < MIN_CYCLE_SECONDS) return 0.0
         val nearest = (loopSeconds * wanted).roundToLong()
         val turns = if (nearest / loopSeconds <= MAX_TURNS_PER_SECOND) {
             nearest
         } else {
             floor(loopSeconds * wanted).toLong()
         }
-        return if (turns >= 1) turns / loopSeconds else wanted
+        return turns.coerceAtLeast(1) / loopSeconds
     }
 
     /**
      * The fades in [params], without the sound levels: the rainbow cycle does
      * not follow the sound, and the Dart editor offers it no sound to follow.
-     * On a window too short for a whole turn the hues turn away from the
-     * picture and jump back at every loop, two red changes a loop; the
-     * sound's pulses, at most two a second, could add two more a loop, and a
-     * half-second loop then changes a saturated red eight times a second,
-     * past the seven the flash detector flags.
+     * The sound's pulses, up to two a second, would swing the turned colours
+     * in and out on top of the turn, a red change at each rise and fall.
      */
     fun fadeOf(params: Map<String, Any?>): EffectFade =
         EffectFade.of(params - EffectFade.SOUND_LEVELS_PARAM)
@@ -211,9 +215,8 @@ object RainbowCycle {
      * does, at every loop of a video that short: the first frames of each
      * loop show the picture as it is and the next ones the turned hues. A
      * 0.3 s video of a saturated red faded in over 0.1 s flashes. Where the
-     * hues turn, a fade is safe: they turn from where the picture is, and a
-     * window at least [MIN_CYCLE_SECONDS] long loops at most twice a second,
-     * so its reds rise and fall at most once a loop either way.
+     * hues turn, a fade is unseen: whole turns start and end on the picture
+     * as it is, where the fades show it.
      */
     fun strengthAt(fade: EffectFade, effectTimeUs: Long, turnsPerSecond: Double): Float =
         if (turnsPerSecond > 0.0) fade.at(effectTimeUs) else 1f

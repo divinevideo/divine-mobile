@@ -27,12 +27,29 @@ const _turnsPerSecond = 0.2;
 
 /// How far round the hues stand in a window too short to turn them, as
 /// `RainbowCycle.STILL_TURN` (Android) and `RainbowCycle.stillTurn` (iOS,
-/// macOS) hold them below `MIN_CYCLE_SECONDS`, half a second.
+/// macOS) hold them below `MIN_CYCLE_SECONDS`, a second and two thirds.
 const double _stillTurn = 1 / 3;
+
+/// The turns a second the native effects make at [speed] over a window
+/// [loopSeconds] long, as `RainbowCycle.turnsPerSecond` fits them: a whole
+/// number of turns, at least one, no faster than 0.6 a second, and none in a
+/// window too short for a whole turn at that pace.
+double _fittedTurnsPerSecond(double speed, double loopSeconds) {
+  final fastest = _speed.max * _turnsPerSecond;
+  final wanted = (speed * _turnsPerSecond).clamp(0.0, fastest);
+  if (loopSeconds < 1 / fastest) return 0;
+  final nearest = (loopSeconds * wanted).roundToDouble();
+  final turns = nearest / loopSeconds <= fastest
+      ? nearest
+      : (loopSeconds * wanted).floorToDouble();
+  return math.max(1, turns) / loopSeconds;
+}
 
 /// The pictures the effect is checked on, each [width] × [height]: the six
 /// saturated primaries and secondaries filling the frame, a ramp round the
-/// colour wheel, and a grey, which has no hue to turn.
+/// colour wheel, a grey, which has no hue to turn, and frames split into
+/// saturated halves or thirds, whose parts the flash detector counts
+/// together.
 Future<Map<String, ui.Image>> _pictures(int width, int height) async => {
   for (final (name, color) in const [
     ('red', ui.Color(0xFFFF0000)),
@@ -63,7 +80,30 @@ Future<Map<String, ui.Image>> _pictures(int width, int height) async => {
         const [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6, 1],
       ),
   ),
+  for (final (name, colors) in const [
+    ('red | magenta', [ui.Color(0xFFFF0000), ui.Color(0xFFFF00FF)]),
+    ('red | yellow', [ui.Color(0xFFFF0000), ui.Color(0xFFFFFF00)]),
+    (
+      'red | magenta | blue',
+      [ui.Color(0xFFFF0000), ui.Color(0xFFFF00FF), ui.Color(0xFF0000FF)],
+    ),
+  ])
+    name: await _drawStripes(width, height, colors),
 };
+
+/// A [width] × [height] frame of upright stripes of [colors], side by side.
+Future<ui.Image> _drawStripes(int width, int height, List<ui.Color> colors) {
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  final stripe = width / colors.length;
+  for (var i = 0; i < colors.length; i++) {
+    canvas.drawRect(
+      ui.Rect.fromLTWH(stripe * i, 0, stripe, height.toDouble()),
+      ui.Paint()..color = colors[i],
+    );
+  }
+  return recorder.endRecording().toImage(width, height);
+}
 
 Future<ui.Image> _draw(int width, int height, ui.Paint paint) {
   final recorder = ui.PictureRecorder();
@@ -304,6 +344,74 @@ void main() {
         });
       });
 
+      testWidgets('turns only in whole turns, since a turn cut short jumps '
+          'back at its loop and a frame half red and half magenta then '
+          'flashes', (tester) async {
+        final fastest = _speed.max * _turnsPerSecond;
+        await tester.runAsync(() async {
+          final pictures = await _pictures(64, 36);
+          try {
+            // Cut short at the fastest pace, one half turns away from red as
+            // the other turns into it and out again, and the first jumps back
+            // at the loop: four red changes a loop of the whole frame.
+            for (final seconds in const [0.5, 0.6, 0.7]) {
+              final cut = await _play(
+                program,
+                pictures['red | magenta']!,
+                turnsPerSecond: fastest,
+                seconds: seconds,
+              );
+              expect(cut.flashes, isTrue, reason: '$seconds s');
+              expect(_fittedTurnsPerSecond(_speed.max, seconds), 0);
+            }
+            // The whole turns the native effects fit into a window never
+            // flash, from the shortest one they turn in up to the longest
+            // video, at every speed.
+            for (final name in const [
+              'red',
+              'hue ramp',
+              'red | magenta',
+              'red | yellow',
+              'red | magenta | blue',
+            ]) {
+              for (final seconds in [
+                1 / fastest,
+                1.7,
+                2.0,
+                2.5,
+                3.2,
+                5.0,
+                6.3,
+              ]) {
+                for (final speed in const [0.25, 1.0, 2.0, 3.0]) {
+                  final rate = _fittedTurnsPerSecond(speed, seconds);
+                  expect(rate, greaterThan(0));
+                  expect(rate, lessThanOrEqualTo(fastest + 1e-12));
+                  // A whole number of turns over the window.
+                  final turns = rate * seconds;
+                  expect(turns, closeTo(turns.roundToDouble(), 1e-9));
+                  final played = await _play(
+                    program,
+                    pictures[name]!,
+                    turnsPerSecond: rate,
+                    seconds: seconds,
+                  );
+                  expect(
+                    played.flashes,
+                    isFalse,
+                    reason: '$name, $seconds s at $speed',
+                  );
+                }
+              }
+            }
+          } finally {
+            for (final picture in pictures.values) {
+              picture.dispose();
+            }
+          }
+        });
+      });
+
       testWidgets('holds the hues still on a video too short to loop a turning '
           'red safely, which turning would flash', (tester) async {
         await tester.runAsync(() async {
@@ -369,14 +477,19 @@ void main() {
         await tester.runAsync(() async {
           final picture = (await _pictures(64, 36))['red']!;
           try {
-            // Half a second holds 0.3 turns at the fastest pace, too few to
-            // fit a whole one, so it keeps that pace and jumps back to the
-            // picture as it is at every loop, where the fade in starts.
+            // A second and two thirds holds one whole turn at the fastest
+            // pace, which starts and ends on the picture as it is, where the
+            // fade in starts.
+            final fastest = _speed.max * _turnsPerSecond;
+            expect(
+              _fittedTurnsPerSecond(_speed.max, 1 / fastest),
+              closeTo(fastest, 1e-12),
+            );
             final played = await _play(
               program,
               picture,
-              turnsPerSecond: _speed.max * _turnsPerSecond,
-              seconds: 0.5,
+              turnsPerSecond: fastest,
+              seconds: 1 / fastest,
               fadeInSeconds: 0.1,
             );
             expect(played.flashes, isFalse);
@@ -387,34 +500,40 @@ void main() {
       });
 
       testWidgets('does not follow the sound, whose pulses on top of a turn '
-          'too short to fit a whole one would flash a red', (tester) async {
+          'would flash a red', (tester) async {
         expect(EditorEffectType.rainbowCycle.canFollowSound, isFalse);
         await tester.runAsync(() async {
           final picture = (await _pictures(64, 36))['red']!;
           try {
-            // Half a second at the fastest pace turns the red away and jumps
-            // back at every loop. A sound loud at the loop's start, sinking
-            // over 0.4 s and rising again just before its end, as the
-            // envelope allows twice a second, turns it back to the red and
-            // away again in between: four red changes a loop.
-            double sound(double seconds) => seconds < 0.4
-                ? 1 - seconds / 0.4
-                : seconds < 0.43
-                ? 0
-                : 1;
+            // Two seconds at the top speed hold one whole turn. A sound loud
+            // at the start of every half second, sinking over 0.4 s and
+            // rising again just before the next, as the envelope allows,
+            // swings the turned colours out and back in twice a second, a
+            // red change at each rise and fall.
+            double sound(double seconds) {
+              final into = seconds % 0.5;
+              return into < 0.4
+                  ? 1 - into / 0.4
+                  : into < 0.43
+                  ? 0
+                  : 1;
+            }
+
+            final rate = _fittedTurnsPerSecond(_speed.max, 2);
+            expect(rate, closeTo(0.5, 1e-12));
             final followed = await _play(
               program,
               picture,
-              turnsPerSecond: _speed.max * _turnsPerSecond,
-              seconds: 0.5,
+              turnsPerSecond: rate,
+              seconds: 2,
               level: sound,
             );
             expect(followed.flashes, isTrue);
             final unfollowed = await _play(
               program,
               picture,
-              turnsPerSecond: _speed.max * _turnsPerSecond,
-              seconds: 0.5,
+              turnsPerSecond: rate,
+              seconds: 2,
             );
             expect(unfollowed.flashes, isFalse);
           } finally {

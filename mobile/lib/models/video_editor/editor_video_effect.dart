@@ -446,10 +446,11 @@ const vaporwaveVideoEffectId = 'divine.vaporwave';
 
 /// The id Divine's rainbow cycle is registered under with pro_video_editor,
 /// by the native `RainbowCycleVideoEffect` on Android, iOS and macOS. Its
-/// hues turn a whole number of times over its window where they can (see
-/// [loopingEffectWindowUs]), and stand still in a window shorter than half a
-/// second, which would loop too fast; its luminance never moves and it turns
-/// too slowly for its reds to flash, so it is not a flashing effect.
+/// hues turn a whole number of times over its window (see
+/// [loopingEffectWindowUs]), and stand still in a window too short for a
+/// whole turn, shorter than a second and two thirds, since a turn cut short
+/// would jump back at every loop; its luminance never moves and it turns too
+/// slowly for its reds to flash, so it is not a flashing effect.
 const rainbowCycleVideoEffectId = 'divine.rainbowCycle';
 
 /// A group of effects the effects picker lists together, by what they do to
@@ -2767,9 +2768,10 @@ int introOutroDurationUs(
 /// its start over the window's last second, the pixel stretch's cut line
 /// blends back over it to where it began (and drifts less far in a window
 /// shorter than 3 s; see the native `PixelStretchVideoEffect`), and the
-/// rainbow cycle fits a whole number of turns into it where that stays under
-/// its flash cap, and holds its hues still, unfaded, in a window shorter than
-/// half a second (see the native `RainbowCycle`).
+/// rainbow cycle fits a whole number of turns into it, at least one and no
+/// faster than its flash cap, and holds its hues still, unfaded, in a window
+/// too short for one, shorter than a second and two thirds (see the native
+/// `RainbowCycle`).
 /// The window ends where the export stops at the latest, also in a preview
 /// that plays past it, so a sway or speed lines over the whole video end
 /// where they began and loop without a jump, and each of these effects moves

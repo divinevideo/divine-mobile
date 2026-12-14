@@ -4343,9 +4343,9 @@ final class ShaderVideoEffectTests: XCTestCase {
     // At the fastest pace 3.2 s holds 1.92 turns; two would pass the cap.
     XCTAssertEqual(
       RainbowCycle.turnsPerSecond(speed: 3, loopSeconds: 3.2), 1 / 3.2, accuracy: 1e-12)
-    // Too short a window for a whole turn keeps the pace asked for.
+    // Where the pace asked for fits no whole turn, it turns once.
     XCTAssertEqual(
-      RainbowCycle.turnsPerSecond(speed: 0.25, loopSeconds: 6.3), 0.05, accuracy: 1e-12)
+      RainbowCycle.turnsPerSecond(speed: 0.25, loopSeconds: 6.3), 1 / 6.3, accuracy: 1e-12)
     var fastest: Double = 0
     for windowMs in stride(from: 1, through: 10_000, by: 3) {
       for step in 0...44 {
@@ -4354,7 +4354,10 @@ final class ShaderVideoEffectTests: XCTestCase {
           speed: speed, loopSeconds: Double(windowMs) / 1000)
         fastest = max(fastest, rate)
         XCTAssertLessThanOrEqual(rate, RainbowCycle.maxTurnsPerSecond + 1e-12, "\(speed), \(windowMs) ms")
-        XCTAssertEqual(rate > 0, windowMs >= 500, "\(speed), \(windowMs) ms: \(rate)")
+        XCTAssertEqual(rate > 0, windowMs >= 1667, "\(speed), \(windowMs) ms: \(rate)")
+        // Whole turns only, so the window ends where it began.
+        let turns: Double = rate * Double(windowMs) / 1000
+        XCTAssertEqual(turns, turns.rounded(), accuracy: 1e-9, "\(speed), \(windowMs) ms")
       }
     }
     XCTAssertEqual(fastest, RainbowCycle.maxTurnsPerSecond, accuracy: 1e-12)
@@ -4370,7 +4373,13 @@ final class ShaderVideoEffectTests: XCTestCase {
       XCTAssertEqual(
         short.values(effectTimeUs: effectTimeUs)?[1] ?? 0, 2 * Double.pi / 3, accuracy: 1e-12)
     }
-    XCTAssertEqual(RainbowCycle.turnsPerSecond(speed: 1, loopSeconds: 0.5), 0.2, accuracy: 1e-12)
+    // Up to a second and two thirds, one whole turn would pass the cap; from
+    // there on it turns.
+    XCTAssertEqual(RainbowCycle.minCycleSeconds, 1 / 0.6, accuracy: 1e-12)
+    XCTAssertEqual(RainbowCycle.turnsPerSecond(speed: 3, loopSeconds: 1.666), 0)
+    XCTAssertEqual(
+      RainbowCycle.turnsPerSecond(speed: 1, loopSeconds: RainbowCycle.minCycleSeconds), 0.6,
+      accuracy: 1e-12)
   }
 
   func testRainbowCycleShowsAHueHeldStillAtFullStrengthWithoutItsFadesOrTheSound() {
