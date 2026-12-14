@@ -174,7 +174,9 @@ void main() {
   const otherPubkey =
       'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
-  if (kZapWalletCompiled) {
+  group('wallet session lifecycle', () {
+    if (!kZapWalletCompiled) return;
+
     test(
       'checks the newly created wallet when an account becomes protected',
       () async {
@@ -302,7 +304,7 @@ void main() {
         verifyNever(() => amber.signEvent(any()));
       },
     );
-  }
+  });
 
   group('resolveWalletAccessMode & shouldRetractWalletReceiveEndpoints', () {
     test('returns disabled when signed out or Nostr session is not ready', () {
