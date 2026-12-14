@@ -10486,6 +10486,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Jumlah Bilah Rana';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Jumlah Bilah Kerai';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -10541,6 +10544,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Rana Tertutup';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Kerai Terbuka';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Kerai Tertutup';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Alami';

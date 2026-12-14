@@ -17802,6 +17802,12 @@ abstract class AppLocalizations {
   /// **'Number of blades'**
   String get videoEditorEffectShapeShutterBlades;
 
+  /// Screen reader label of the slider while a blinds intro or outro is picked: it sets how many slats the venetian blinds have, from six to twenty.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of slats'**
+  String get videoEditorEffectShapeBlindsSlats;
+
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
   /// In en, this message translates to:
@@ -17915,6 +17921,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shutter Close'**
   String get videoEditorEffectShutterClose;
+
+  /// Name of an intro effect in the video effects picker: the dark slats of venetian blinds turn open, the top ones first, until they are thin lines and vanish, revealing the picture at the start of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Blinds Open'**
+  String get videoEditorEffectBlindsOpen;
+
+  /// Name of an outro effect in the video effects picker: the dark slats of venetian blinds turn shut over the picture, the top ones first, at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Blinds Close'**
+  String get videoEditorEffectBlindsClose;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///

@@ -11,15 +11,16 @@ import pro_video_editor
 /// off into a glowing line and a dot with a thin to wide glow, the countdown
 /// is a film leader counting 3, 2, 1, clean to worn, the glitch breaks it into
 /// black blocks, square to thin slices, the pixelate breaks it into fine to
-/// coarse pixels, and the shutter spins five to twelve dark blades shut on it,
-/// like a camera's aperture.
+/// coarse pixels, the shutter spins five to twelve dark blades shut on it,
+/// like a camera's aperture, and the blinds turn six to twenty dark slats shut
+/// over it, the top ones first.
 ///
 /// Each style has an intro id, and all but the countdown an outro id. The
 /// kernel knows how far the picture is covered and how far a moving curtain's
-/// bottom trails behind its top, which ``IntroOutroProgress`` works out from
-/// the time since the effect started, the structure of the look, how far
-/// through its window the effect is, the seconds since it started, and the
-/// shape the circle opens and closes in.
+/// or the blinds' bottom trails behind its top, which ``IntroOutroProgress``
+/// works out from the time since the effect started, the structure of the
+/// look, how far through its window the effect is, the seconds since it
+/// started, and the shape the circle opens and closes in.
 ///
 /// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: the
 /// structure of the look, which the editor's slider sets), `durationUs` (how
@@ -39,6 +40,7 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
     case glitch = 7
     case pixelate = 8
     case shutter = 9
+    case blinds = 10
 
     /// The id the Dart `CustomVideoEffect` names for the intro.
     var introId: String {
@@ -53,6 +55,7 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
       case .glitch: return "divine.introGlitch"
       case .pixelate: return "divine.introPixelate"
       case .shutter: return "divine.introShutter"
+      case .blinds: return "divine.introBlinds"
       }
     }
 
@@ -70,6 +73,7 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
       case .glitch: return "divine.outroGlitch"
       case .pixelate: return "divine.outroPixelate"
       case .shutter: return "divine.outroShutter"
+      case .blinds: return "divine.outroBlinds"
       }
     }
 
@@ -270,6 +274,34 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
       return mix(under, plate, clamp(depth + 0.5, 0.0, 1.0));
     }
 
+    // How far slat `i` of the blinds' `count`, counted from the top, is closed
+    // when they are closed by `k`, the lower slats trailing behind the top one by
+    // `swing`; 0 above the top slat and below the bottom one, where there is none.
+    static float blindsClosed(float i, float count, float k, float swing) {
+      if (i < 0.0 || i > count - 1.0) return 0.0;
+      return clamp(k - 0.3 * swing * i / (count - 1.0), 0.0, 1.0);
+    }
+
+    // A slat of the blinds laid over `under`, closed by `closed`, as far either
+    // side of its middle as `extent`, for the pixel `y` above its middle: a dark
+    // strip lit from above, lighter towards its upper edge, which catches the
+    // light as it turns, and darker along its lower one. `dim` darkens it towards
+    // the sides of the frame.
+    static float3 blindsSlat(float3 under, float y, float extent, float closed, float s, float dim) {
+      float cover = clamp(min(y + 0.5, extent) - max(y - 0.5, -extent), 0.0, 1.0);
+      float v = clamp(y / max(extent, 0.001), -1.0, 1.0);
+      float angle = 1.5707963 * (1.0 - closed) + 0.5 * v;
+      float lit = max(0.6 * sin(angle) + 0.8 * cos(angle), 0.0);
+      float line = max(1.0, 0.003 * s);
+      float top = max(extent - y, 0.0);
+      float bottom = max(y + extent, 0.0);
+      float glint = (clamp(line + 0.5 - top, 0.0, 1.0) + 0.25 * exp(-top / (0.01 * s))) * clamp(extent / (3.0 * line), 0.0, 1.0);
+      float3 slat = float3(0.92, 0.95, 1.0) * (0.06 + 0.16 * lit * lit) * dim;
+      slat = mix(slat, float3(0.6, 0.62, 0.66) * dim, min(glint * (0.35 + 0.45 * (1.0 - closed)), 1.0));
+      slat *= 1.0 - 0.5 * clamp(line + 0.5 - bottom, 0.0, 1.0);
+      return mix(under, slat, cover);
+    }
+
     kernel void divineIntroOutro(
       texture2d<float, access::sample> frame [[texture(0)]],
       texture2d<float, access::write> target [[texture(1)]],
@@ -424,7 +456,7 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
           }
           color = sum / 16.0;
         }
-      } else {
+      } else if (style < 9.5) {
         float wedge = 6.2831853 / (5.0 + floor(7.0 * shape + 0.5));
         float rim = 0.05 * s;
         float a = (length(c) + rim + 3.0) * (1.0 - k) - 2.0;
@@ -443,6 +475,23 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
         color = shutterBlade(color, d, a, n0, n1, s, dim);
         color = shutterBlade(color, d, a, n1, n2, s, dim);
         color = shutterBlade(color, d, a, n2, n3, s, dim);
+      } else {
+        float count = 6.0 + floor(14.0 * shape + 0.5);
+        float band = f.size.y / count;
+        float u = (f.size.y - p.y) / band - 0.5;
+        float i = floor(u);
+        float below = (u - i) * band;
+        float closedA = blindsClosed(i, count, k, swing);
+        float closedB = blindsClosed(i + 1.0, count, k, swing);
+        float extentA = 0.5 * (band + 2.0) * sin(1.5707963 * closedA);
+        float extentB = 0.5 * (band + 2.0) * sin(1.5707963 * closedB);
+        float rim = 0.15 * band;
+        float near = 0.4 * closedA * exp(-max(below - extentA, 0.0) / rim) + 0.2 * closedB * exp(-max(band - below - extentB, 0.0) / rim);
+        float side = p.x / c.x - 1.0;
+        float dim = 1.0 - 0.3 * side * side;
+        color = tap(frame, f, p) * (1.0 - min(near, 0.6));
+        color = blindsSlat(color, band - below, extentB, closedB, s, dim);
+        color = blindsSlat(color, -below, extentA, closedA, s, dim);
       }
       target.write(float4(color, 1.0), gid);
     }
@@ -473,7 +522,8 @@ enum IntroOutroProgress {
   /// 0.8 while the curtain closes, then turns negative about three quarters
   /// of the way through and dips to about -0.2 as the cloth swings past; an
   /// intro is the mirror image. It trails most while the curtain speeds up
-  /// and swings a little past as it stops.
+  /// and swings a little past as it stops. The blinds' lower slats trail
+  /// behind the top one by it too.
   static func swing(ending: Bool, durationUs: Int64, effectTimeUs: Int64) -> Double {
     let p = progress(durationUs: durationUs, effectTimeUs: effectTimeUs)
     let speed: Double = 30 * p * p * (1 - p) * (1 - p) / 1.875

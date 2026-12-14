@@ -9992,6 +9992,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => '叶片数量';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => '叶片数量';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -10047,6 +10050,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => '快门关闭';
+
+  @override
+  String get videoEditorEffectBlindsOpen => '百叶窗开启';
+
+  @override
+  String get videoEditorEffectBlindsClose => '百叶窗关闭';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';

@@ -3,18 +3,19 @@
 //
 // The renderers draw the effects natively, with `IntroOutroVideoEffect` on
 // Android, iOS and macOS. This is the same shader: the picture is covered by
-// `uAmount` in one of ten looks, whose structure `uShape` sets. 0 fades it to
-// a colour from black to white, 1 closes a shape on it (a circle, a heart, a
-// star, a triangle, a diamond or a hexagon, `uIris`) with an edge from hard to
-// soft, 2 closes black bars over it in one to eight bands, 3 draws red stage
+// `uAmount` in one of eleven looks, whose structure `uShape` sets. 0 fades it
+// to a colour from black to white, 1 closes a shape on it (a circle, a heart,
+// a star, a triangle, a diamond or a hexagon, `uIris`) with an edge from hard
+// to soft, 2 closes black bars over it in one to eight bands, 3 draws red stage
 // curtains in from the sides with three to twelve folds each, 4 blurs it
 // slightly to heavily, 5 switches it off like an old TV, squashing it into a
 // glowing line and then a dot, with a thin to wide glow, 6 is a film leader
 // counting down 3, 2, 1 (an intro only), clean to worn, 7 breaks it into
 // black blocks, square to thin slices, 8 pixelates it into blocks, fine to
-// coarse, and 9 spins a camera shutter shut on it, with five to twelve blades.
-// The native effect works out the amount from the time since the effect
-// started; the tile animates it.
+// coarse, 9 spins a camera shutter shut on it, with five to twelve blades, and
+// 10 turns venetian blinds shut over it, with six to twenty slats. The native
+// effect works out the amount from the time since the effect started; the tile
+// animates it.
 //
 // Distances are in pixels with y up, from the bottom left, as natively;
 // Flutter counts y down, so it is flipped on the way in. `s` is the shorter
@@ -58,6 +59,17 @@
 // over the picture in order, so every edge is smooth; each blade darkens near
 // the edge of the one above it and catches the light, from the top left, along
 // its own edge, and the picture darkens near the edge of the opening, `near`.
+//
+// The blinds are `count` slats, one to a band of the frame's height, which
+// turn about their middles: a slat closed by `closed` shows the frame its face
+// `extent` either side of its middle, a pixel more than half its band when
+// closed, so that neighbours overlap, down to nothing when it is edge on. They
+// are turned from the head rail at the top, so the lower slats trail behind by
+// `uSwing`, as a curtain's bottom does. A pixel lies between the middles of two
+// slats, `i` above it, `below` under its middle, and the one under that, and
+// is drawn from both, laid over the picture with the upper one on top, so
+// every edge is smooth; the picture darkens near them, `near`, more under a
+// slat than above one.
 
 #include <flutter/runtime_effect.glsl>
 
@@ -71,12 +83,12 @@ uniform float uAmount;
 uniform float uShape;
 
 // The look: 0 fade, 1 circle, 2 cinema bars, 3 curtain, 4 focus, 5 TV,
-// 6 countdown, 7 glitch, 8 pixelate, 9 shutter.
+// 6 countdown, 7 glitch, 8 pixelate, 9 shutter, 10 blinds.
 uniform float uStyle;
 
-// How far the bottom of a moving curtain trails behind its top, 0 at rest:
-// up to about 0.8 while it closes and -0.8 while it opens, swinging a little
-// the other way near the end.
+// How far the bottom of a moving curtain, or of the blinds, trails behind its
+// top, 0 at rest: up to about 0.8 while it closes and -0.8 while it opens,
+// swinging a little the other way near the end.
 uniform float uSwing;
 
 // How far through its window the effect is, 0 to 1, not eased.
@@ -231,6 +243,34 @@ vec3 shutterBlade(vec3 under, vec2 d, float a, vec2 n, vec2 above, float s, floa
   return mix(under, plate, clamp(depth + 0.5, 0.0, 1.0));
 }
 
+// How far slat `i` of the blinds' `count`, counted from the top, is closed
+// when they are closed by `k`, the lower slats trailing behind the top one by
+// `swing`; 0 above the top slat and below the bottom one, where there is none.
+float blindsClosed(float i, float count, float k, float swing) {
+  if (i < 0.0 || i > count - 1.0) return 0.0;
+  return clamp(k - 0.3 * swing * i / (count - 1.0), 0.0, 1.0);
+}
+
+// A slat of the blinds laid over `under`, closed by `closed`, as far either
+// side of its middle as `extent`, for the pixel `y` above its middle: a dark
+// strip lit from above, lighter towards its upper edge, which catches the
+// light as it turns, and darker along its lower one. `dim` darkens it towards
+// the sides of the frame.
+vec3 blindsSlat(vec3 under, float y, float extent, float closed, float s, float dim) {
+  float cover = clamp(min(y + 0.5, extent) - max(y - 0.5, -extent), 0.0, 1.0);
+  float v = clamp(y / max(extent, 0.001), -1.0, 1.0);
+  float angle = 1.5707963 * (1.0 - closed) + 0.5 * v;
+  float lit = max(0.6 * sin(angle) + 0.8 * cos(angle), 0.0);
+  float line = max(1.0, 0.003 * s);
+  float top = max(extent - y, 0.0);
+  float bottom = max(y + extent, 0.0);
+  float glint = (clamp(line + 0.5 - top, 0.0, 1.0) + 0.25 * exp(-top / (0.01 * s))) * clamp(extent / (3.0 * line), 0.0, 1.0);
+  vec3 slat = vec3(0.92, 0.95, 1.0) * (0.06 + 0.16 * lit * lit) * dim;
+  slat = mix(slat, vec3(0.6, 0.62, 0.66) * dim, min(glint * (0.35 + 0.45 * (1.0 - closed)), 1.0));
+  slat *= 1.0 - 0.5 * clamp(line + 0.5 - bottom, 0.0, 1.0);
+  return mix(under, slat, cover);
+}
+
 void main() {
   vec2 fragCoord = FlutterFragCoord().xy;
   vec2 p = vec2(fragCoord.x, uSize.y - fragCoord.y);
@@ -373,7 +413,7 @@ void main() {
       }
       color = sum / 16.0;
     }
-  } else {
+  } else if (uStyle < 9.5) {
     float wedge = 6.2831853 / (5.0 + floor(7.0 * uShape + 0.5));
     float rim = 0.05 * s;
     float a = (length(c) + rim + 3.0) * (1.0 - k) - 2.0;
@@ -392,6 +432,23 @@ void main() {
     color = shutterBlade(color, d, a, n0, n1, s, dim);
     color = shutterBlade(color, d, a, n1, n2, s, dim);
     color = shutterBlade(color, d, a, n2, n3, s, dim);
+  } else {
+    float count = 6.0 + floor(14.0 * uShape + 0.5);
+    float band = uSize.y / count;
+    float u = (uSize.y - p.y) / band - 0.5;
+    float i = floor(u);
+    float below = (u - i) * band;
+    float closedA = blindsClosed(i, count, k, uSwing);
+    float closedB = blindsClosed(i + 1.0, count, k, uSwing);
+    float extentA = 0.5 * (band + 2.0) * sin(1.5707963 * closedA);
+    float extentB = 0.5 * (band + 2.0) * sin(1.5707963 * closedB);
+    float rim = 0.15 * band;
+    float near = 0.4 * closedA * exp(-max(below - extentA, 0.0) / rim) + 0.2 * closedB * exp(-max(band - below - extentB, 0.0) / rim);
+    float side = p.x / c.x - 1.0;
+    float dim = 1.0 - 0.3 * side * side;
+    color = tap(p) * (1.0 - min(near, 0.6));
+    color = blindsSlat(color, band - below, extentB, closedB, s, dim);
+    color = blindsSlat(color, -below, extentA, closedA, s, dim);
   }
   fragColor = vec4(color, 1.0);
 }

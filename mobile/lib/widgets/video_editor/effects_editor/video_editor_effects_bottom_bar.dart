@@ -1970,6 +1970,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroPixelateVideoEffectId => context.l10n.videoEditorEffectPixelateOut,
     introShutterVideoEffectId => context.l10n.videoEditorEffectShutterOpen,
     outroShutterVideoEffectId => context.l10n.videoEditorEffectShutterClose,
+    introBlindsVideoEffectId => context.l10n.videoEditorEffectBlindsOpen,
+    outroBlindsVideoEffectId => context.l10n.videoEditorEffectBlindsClose,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }

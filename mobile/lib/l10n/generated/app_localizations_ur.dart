@@ -10578,6 +10578,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'بلیڈوں کی تعداد';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'تختیوں کی تعداد';
+
+  @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
 
   @override
@@ -10633,6 +10636,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'شٹر بند ہونا';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'بلائنڈز کھلنا';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'بلائنڈز بند ہونا';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';

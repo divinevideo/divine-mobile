@@ -10667,6 +10667,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Брой ламели';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Брой ламели';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -10722,6 +10725,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Затваряне на блендата';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Отваряне на щорите';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Затваряне на щорите';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';

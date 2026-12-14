@@ -10808,6 +10808,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Liczba listków';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Liczba lamel';
+
+  @override
   String get videoEditorEffectFadeIn => 'Pojawianie się';
 
   @override
@@ -10863,6 +10866,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Zamknięcie migawki';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Odsłonięcie żaluzji';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Zasłonięcie żaluzji';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturalne';
