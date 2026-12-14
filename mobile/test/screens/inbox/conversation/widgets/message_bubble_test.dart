@@ -23,6 +23,7 @@ import 'package:openvine/screens/hashtag_screen_router.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/message_bubble.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
+import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -112,6 +113,11 @@ GoRouter _messageRouter(String message) {
       ),
       GoRoute(
         path: '/profile/:npub',
+        builder: (context, state) =>
+            Scaffold(body: Text('profile:${state.pathParameters['npub']}')),
+      ),
+      GoRoute(
+        path: OtherProfileScreen.pathWithNpub,
         builder: (context, state) =>
             Scaffold(body: Text('profile:${state.pathParameters['npub']}')),
       ),
