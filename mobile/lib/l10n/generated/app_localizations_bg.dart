@@ -10401,6 +10401,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'Падащи звезди';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'Хартиени самолетчета';
+
+  @override
   String get videoEditorEffectTiltShift => 'Тилт-шифт';
 
   @override

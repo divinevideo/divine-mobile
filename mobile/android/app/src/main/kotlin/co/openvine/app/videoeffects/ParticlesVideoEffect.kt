@@ -10,7 +10,8 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * balloons, soap bubbles, music notes and embers rising; stars tumbling
  * down; sparkles, bokeh and fireflies glowing where they are; butterflies
  * fluttering by; fog drifting across; fireworks bursting; flames licking up
- * from the bottom edge; or shooting stars streaking by now and then.
+ * from the bottom edge; shooting stars streaking by now and then; or paper
+ * planes gliding across.
  *
  * The picture is covered by a grid of cells in three layers, a far one with
  * small, slow particles and nearer ones with larger, faster ones. Each grid
@@ -22,7 +23,9 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * when each rocket rises and bursts, and the shader draws the ones showing.
  * The flames are value noise too, rising from the bottom edge, with the
  * embers' sparks in the cells over them; the shooting stars have three lanes
- * that each send a meteor by now and then, at a moment a hash picks.
+ * that each send a meteor by now and then, at a moment a hash picks. The
+ * paper planes have six lanes that each send one plane after another across
+ * on a winding way a hash of the lane and the flight picks.
  *
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how many
  * of the cells hold a particle), `size` (0.5–2.5: how large the particles are,
@@ -32,9 +35,10 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * with the time since the effect started, so they follow the same path in the
  * preview and in the export. For the fog `intensity` is how thick it is, for
  * the fireworks how many rockets go up at once, for the flames how high they
- * reach and how many sparks rise off them, and for the shooting stars how
- * often one streaks by; the fireworks' `beatsUs`, the beats since the effect
- * started, send rockets up on each beat.
+ * reach and how many sparks rise off them, for the shooting stars how often
+ * one streaks by, and for the paper planes how many of their lanes fly; the
+ * fireworks' `beatsUs`, the beats since the effect started, send rockets up
+ * on each beat.
  * `fadeInUs`, `fadeOutUs` and `durationUs` fade the particles in and out.
  */
 class ParticlesVideoEffect(private val style: Style, params: Map<String, Any?>) :
@@ -62,6 +66,7 @@ class ParticlesVideoEffect(private val style: Style, params: Map<String, Any?>) 
         BUTTERFLIES("divine.butterflies", 17f),
         FLAMES("divine.flames", 18f),
         SHOOTING_STARS("divine.shootingStars", 19f),
+        PAPER_PLANES("divine.paperPlanes", 20f),
     }
 
     private val intensity = intensityOf(params)
@@ -611,6 +616,108 @@ vec3 meteors(vec3 color, vec2 p, vec2 size, float s, float scale, float speed, f
   }
   return color;
 }
+// Signed distance to the triangle a, b, c: Inigo Quilez's sdTriangle.
+float triangle(vec2 p, vec2 a, vec2 b, vec2 c) {
+  vec2 e0 = b - a;
+  vec2 e1 = c - b;
+  vec2 e2 = a - c;
+  vec2 v0 = p - a;
+  vec2 v1 = p - b;
+  vec2 v2 = p - c;
+  vec2 q0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+  vec2 q1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+  vec2 q2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+  float o = sign(e0.x * e2.y - e0.y * e2.x);
+  vec2 d = min(min(vec2(dot(q0, q0), o * (v0.x * e0.y - v0.y * e0.x)), vec2(dot(q1, q1), o * (v1.x * e1.y - v1.y * e1.x))), vec2(dot(q2, q2), o * (v2.x * e2.y - v2.y * e2.x)));
+  return -sqrt(d.x) * sign(d.y);
+}
+
+// Signed distance to a paper plane one unit long, in its own frame: its nose
+// ahead at x = 0.55, its fold along the x axis, its left wing towards y > 0
+// and [left] as wide as when level, its right one [right] as wide, and the
+// back cut in a shallow notch where the wings meet at the fold.
+float paperPlane(vec2 q, float left, float right) {
+  vec2 tipLeft = vec2(-0.45, 0.28 * left);
+  vec2 tipRight = vec2(-0.45, -0.28 * right);
+  return max(triangle(q, vec2(0.55, 0.0), tipLeft, tipRight), -triangle(q, tipLeft, vec2(-0.38, 0.0), tipRight));
+}
+
+// Paper planes gliding across a picture [size] large, whose shorter side is
+// s, t seconds into the effect. Each of six lanes, the lowest first, sends
+// one plane after another across on a gently winding way, [speed] times as
+// fast as the default, the more [intensity] the more of the lanes; a hash of
+// the lane and the flight picks which way it flies, the [wind] tipping that,
+// how high up the picture, how steeply and how it winds. A plane is [scale]
+// times the default size, larger the higher its lane, and banks into its
+// turns: its wings, folded up from the middle, are lit from the top left, the
+// one it lowers wider and the other narrower. Its shadow falls down to the
+// right, further and softer the higher it flies, also on the planes below;
+// [alpha] of them.
+vec3 paperPlanes(vec3 color, vec2 p, vec2 size, float s, float scale, float speed, float wind, float t, float intensity, float alpha) {
+  vec3 light = vec3(-0.4056, 0.5070, 0.7605);
+  for (int i = 0; i < 6; i++) {
+    float lane = float(i);
+    // The middle lanes fly first, then the highest and the lowest.
+    float rank = lane < 2.0 ? lane + 4.0 : lane - 2.0;
+    if (rank > 0.5 && rank >= 6.0 * intensity * intensity) continue;
+    float height = (lane + 0.5) / 6.0;
+    float len = 0.17 * s * scale * (0.8 + 0.4 * height);
+    float lift = len * (0.25 + 0.5 * height);
+    float blur = 0.04 + 0.1 * height;
+    // Half the way across, from where a plane and its shadow lie wholly
+    // outside one side of the picture to where they leave the other.
+    float reach = (0.5 * size.x + 0.62 * len + lift + 0.03 * s) / 0.9394;
+    float way = 2.0 * reach;
+    float travelled = 0.38 * s * (0.85 + 0.3 * fract(0.3 + 0.754877 * lane)) * speed * t + fract(0.5 + 0.381966 * rank) * way;
+    float flight = floor(travelled / way);
+    float along = travelled - flight * way - reach;
+    vec3 k = hash3(vec2(flight, 3.0 + 7.0 * lane));
+    vec3 r = hash3(vec2(flight, 5.0 + 7.0 * lane));
+    float side = k.x < 0.5 + 0.5 * wind ? 1.0 : -1.0;
+    float tilt = 0.7 * (k.y - 0.5);
+    vec2 dir = vec2(side * cos(tilt), sin(tilt));
+    vec2 across = vec2(-dir.y, dir.x);
+    float swing = s * (0.03 + 0.05 * r.x);
+    float wave = 6.2832 / (s * (0.8 + 0.7 * r.y));
+    float phase = wave * along + 6.2832 * r.z;
+    float slope = swing * wave * cos(phase);
+    vec2 e = p - vec2(0.5 * size.x, (0.12 + 0.76 * k.z) * size.y) - dir * along - across * (swing * sin(phase));
+    float bound = (0.55 + blur) * len + 0.86 * lift;
+    if (dot(e, e) > bound * bound) continue;
+    vec2 ahead = normalize(dir + across * slope);
+    vec2 leftward = vec2(-ahead.y, ahead.x);
+    // It rolls into the turn, the more the tighter it turns: left, raising
+    // its right wing, where the way bends to the left.
+    float turning = -0.3 * s * swing * wave * wave * sin(phase) / pow(1.0 + slope * slope, 1.5);
+    float bank = 0.5 * turning / sqrt(1.0 + turning * turning);
+    float raiseLeft = 0.3 - bank;
+    float raiseRight = 0.3 + bank;
+    float wideLeft = cos(raiseLeft);
+    float wideRight = cos(raiseRight);
+    vec2 g = e - vec2(0.533, -0.667) * lift;
+    float shadow = paperPlane(vec2(dot(g, ahead), dot(g, leftward)) / len, wideLeft, wideRight);
+    color *= 1.0 - alpha * (0.3 - 0.1 * height) * (1.0 - smoothstep(-blur, blur, shadow));
+    vec2 q = vec2(dot(e, ahead), dot(e, leftward)) / len;
+    float d = paperPlane(q, wideLeft, wideRight);
+    float pixel = 0.8 / len;
+    if (d >= pixel) continue;
+    // Each wing faces up and in, so the light from the top left falls on it
+    // as its rise and the turn tip it.
+    float towards = dot(light.xy, leftward);
+    float litLeft = max(cos(raiseLeft) * light.z - sin(raiseLeft) * towards, 0.0);
+    float litRight = max(cos(raiseRight) * light.z + sin(raiseRight) * towards, 0.0);
+    vec3 paper = vec3(0.98, 0.98, 0.96) * (0.62 + 0.4 * mix(litRight, litLeft, smoothstep(-pixel, pixel, q.y)));
+    // The fold sinks into a shaded crease, the folded-in nose shows faintly
+    // on each wing, and the edges darken a little, so a plane shows on white.
+    paper *= 1.0 - 0.22 * exp(-abs(q.y) / 0.02);
+    float layer = min(segment(q, vec2(0.55, 0.0), vec2(-0.4, 0.1 * wideLeft)), segment(q, vec2(0.55, 0.0), vec2(-0.4, -0.1 * wideRight)));
+    paper *= 1.0 - 0.12 * (1.0 - smoothstep(0.0, 0.012, layer));
+    paper *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.035, -d));
+    color = mix(color, min(paper, vec3(1.0)), alpha * (1.0 - smoothstep(-pixel, pixel, d)));
+  }
+  return color;
+}
+
 
 void main() {
   vec2 p = vTexCoord * uSize;
@@ -650,6 +757,10 @@ void main() {
   }
   if (style == 19) {
     gl_FragColor = vec4(meteors(color, p, uSize, s, uScale, uSpeed, uWind, t, 0.9 * uIntensity, uFade), 1.0);
+    return;
+  }
+  if (style == 20) {
+    gl_FragColor = vec4(paperPlanes(color, p, uSize, s, uScale, uSpeed, uWind, t, uIntensity, uFade), 1.0);
     return;
   }
   // The flames reach higher the more intense, and their sparks die out a

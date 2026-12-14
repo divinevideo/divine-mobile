@@ -8144,6 +8144,10 @@
   "@videoEditorEffectShootingStars": {
     "description": "Name of a video effect: now and then a meteor streaks diagonally across the picture, a bright head trailing a fading tail, like a shooting star in the night sky."
   },
+  "videoEditorEffectPaperPlanes": "Paper Planes",
+  "@videoEditorEffectPaperPlanes": {
+    "description": "Name of a video effect: a few white folded paper planes glide across the picture on gently curving paths, tilting into their turns, each casting a soft shadow."
+  },
   "videoEditorEffectTiltShift": "Tilt-Shift",
   "@videoEditorEffectTiltShift": {
     "description": "Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look."

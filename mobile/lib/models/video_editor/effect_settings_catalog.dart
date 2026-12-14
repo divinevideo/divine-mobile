@@ -229,7 +229,8 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       fogVideoEffectId ||
       butterfliesVideoEffectId ||
       flamesVideoEffectId ||
-      shootingStarsVideoEffectId => _particleSettings,
+      shootingStarsVideoEffectId ||
+      paperPlanesVideoEffectId => _particleSettings,
       emojiRainVideoEffectId => _emojiRainSettings,
       comicVideoEffectId => _comicSettings,
       eightBitVideoEffectId => _eightBitSettings,

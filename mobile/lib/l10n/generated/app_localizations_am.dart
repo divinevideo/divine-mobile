@@ -10083,6 +10083,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'ተወርዋሪ ኮከቦች';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'የወረቀት አውሮፕላኖች';
+
+  @override
   String get videoEditorEffectTiltShift => 'ቲልት-ሺፍት';
 
   @override

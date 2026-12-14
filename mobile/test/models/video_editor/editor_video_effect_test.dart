@@ -1757,7 +1757,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(121));
+      expect(custom, hasLength(122));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2108,6 +2108,7 @@ void main() {
         EditorEffectType.leaves,
         EditorEffectType.blossoms,
         EditorEffectType.butterflies,
+        EditorEffectType.paperPlanes,
         EditorEffectType.confetti,
         EditorEffectType.emojiRain,
         EditorEffectType.money,
@@ -2149,6 +2150,18 @@ void main() {
       }
       expect(EditorEffectType.flames.customId, 'divine.flames');
       expect(EditorEffectType.shootingStars.customId, 'divine.shootingStars');
+    });
+
+    test('lets the paper planes glide by as particles that never count as '
+        'flashing, all through their window', () {
+      const type = EditorEffectType.paperPlanes;
+      expect(type.customId, 'divine.paperPlanes');
+      expect(type.category, EditorEffectCategory.particles);
+      expect(type.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(paperPlanesVideoEffectId), isFalse);
+      expect(type.supportsOnBeat, isFalse);
+      expect(type.exclusiveGroup, isNull);
+      expect(type.placement, EditorEffectPlacement.wholeVideo);
     });
 
     test('lets the fireworks burst without counting as flashing, so they '

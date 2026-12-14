@@ -9845,6 +9845,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShootingStars => '별똥별';
 
   @override
+  String get videoEditorEffectPaperPlanes => '종이비행기';
+
+  @override
   String get videoEditorEffectTiltShift => '틸트 시프트';
 
   @override

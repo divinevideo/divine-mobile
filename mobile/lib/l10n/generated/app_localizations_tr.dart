@@ -10231,6 +10231,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'Kayan yıldızlar';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'Kâğıt uçaklar';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
 
   @override
