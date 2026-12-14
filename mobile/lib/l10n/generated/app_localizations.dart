@@ -32692,6 +32692,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This token is from an unfamiliar mint ({mintHost}). Only redeem tokens from mints you trust.'**
   String walletUnfamiliarMintWarning(String mintHost);
+
+  /// Explanation shown when account deletion warns because an unexpired Lightning deposit invoice is still active
+  ///
+  /// In en, this message translates to:
+  /// **'You have an active Lightning deposit invoice that has not expired yet. Open your wallet and check payment before deleting this account.'**
+  String get walletDeleteAccountBlockedDeposit;
+
+  /// Explanation naming the exact satoshi balance at risk when deleting an account
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Your wallet still holds {count} sat. Withdraw or export your balance before deleting this account — deleted signing keys cannot be recovered.} other{Your wallet still holds {count} sats. Withdraw or export your balance before deleting this account — deleted signing keys cannot be recovered.}}'**
+  String walletDeleteAccountBlockedBalanceAmount(int count);
+
+  /// Destructive button label allowing a user to proceed to permanent-loss confirmation when wallet funds cannot be moved
+  ///
+  /// In en, this message translates to:
+  /// **'Delete anyway'**
+  String get walletDeleteAccountAnywayAction;
+
+  /// Title of second confirmation sheet warning that remaining wallet funds will be permanently lost
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently lose wallet funds?'**
+  String get walletDeleteAccountForfeitTitle;
+
+  /// Warning explaining that deleting signing keys permanently forfeits remaining ecash or pending payments
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting this account permanently deletes its signing keys. Any remaining ecash balance or pending payment will be lost forever and cannot be recovered by Divine.'**
+  String get walletDeleteAccountForfeitWarning;
+
+  /// Warning naming the exact satoshi amount that will be permanently forfeited upon account deletion
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Deleting this account permanently deletes its signing keys. Your remaining {count} sat will be lost forever and cannot be recovered by Divine.} other{Deleting this account permanently deletes its signing keys. Your remaining {count} sats will be lost forever and cannot be recovered by Divine.}}'**
+  String walletDeleteAccountForfeitWarningAmount(int count);
+
+  /// Final destructive button confirming the user accepts permanently losing remaining wallet funds
+  ///
+  /// In en, this message translates to:
+  /// **'Delete and lose funds'**
+  String get walletDeleteAccountConfirmForfeitAction;
 }
 
 class _AppLocalizationsDelegate

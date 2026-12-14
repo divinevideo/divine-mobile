@@ -39,6 +39,7 @@ import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/sound_library_service_provider.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/services/background_activity_manager.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
@@ -3755,6 +3756,79 @@ void main() {
 
         expect(kept.existsSync(), isTrue);
       });
+    });
+
+    group('Cashu wallet local store', () {
+      test(
+        'runs wallet cleanup only on permanent account deletion, not switch '
+        'or forget',
+        () async {
+          final cleanedPubkeys = <String>[];
+          final walletContainer = ProviderContainer(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              dmRepositoryProvider.overrideWithValue(dmRepository),
+              openVineImageCacheClearProvider.overrideWithValue(() async {}),
+              uploadManagerProvider.overrideWithValue(uploadManager),
+              walletAccountCleanupProvider.overrideWithValue(
+                (pubkey) async => cleanedPubkeys.add(pubkey),
+              ),
+            ],
+          );
+          addTearDown(walletContainer.dispose);
+          final subscription = walletContainer.listen(
+            userDataCleanupServiceProvider,
+            (_, _) {},
+          );
+          addTearDown(subscription.close);
+          final cleanup = subscription.read().onDatabaseCleanup!;
+
+          await cleanup(userPubkey: _pubkeyA);
+          await cleanup(userPubkey: _pubkeyA, forgetAccount: true);
+          expect(
+            cleanedPubkeys,
+            isEmpty,
+            reason:
+                'account switch and forget must keep the local wallet intact',
+          );
+
+          await cleanup(userPubkey: _pubkeyA, deleteUserData: true);
+          expect(cleanedPubkeys, [_pubkeyA]);
+        },
+      );
+
+      test(
+        'propagates wallet cleanup failures during permanent account deletion',
+        () async {
+          final walletContainer = ProviderContainer(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              dmRepositoryProvider.overrideWithValue(dmRepository),
+              openVineImageCacheClearProvider.overrideWithValue(() async {}),
+              uploadManagerProvider.overrideWithValue(uploadManager),
+              walletAccountCleanupProvider.overrideWithValue(
+                (_) async => throw StateError('wallet file locked'),
+              ),
+            ],
+          );
+          addTearDown(walletContainer.dispose);
+          final subscription = walletContainer.listen(
+            userDataCleanupServiceProvider,
+            (_, _) {},
+          );
+          addTearDown(subscription.close);
+
+          await expectLater(
+            subscription.read().onDatabaseCleanup!(
+              userPubkey: _pubkeyA,
+              deleteUserData: true,
+            ),
+            throwsA(isA<StateError>()),
+          );
+        },
+      );
     });
   });
 }

@@ -7281,5 +7281,12 @@
   "walletWithdrawFeeReserveLabel": "Max avgiftsreserv",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Redigera",
-  "walletUnfamiliarMintWarning": "Det här tokenet kommer från en okänd mint ({mintHost}). Lös bara in tokens från mints du litar på."
+  "walletUnfamiliarMintWarning": "Det här tokenet kommer från en okänd mint ({mintHost}). Lös bara in tokens från mints du litar på.",
+  "walletDeleteAccountBlockedDeposit": "Du har en aktiv Lightning-insättningsfaktura som ännu inte har löpt ut. Öppna plånboken och kontrollera betalningen innan du raderar det här kontot.",
+  "walletDeleteAccountBlockedBalanceAmount": "{count, plural, one{Din plånbok innehåller fortfarande {count} sat. Ta ut eller exportera ditt saldo innan du raderar det här kontot — raderade signeringsnycklar kan inte återställas.} other{Din plånbok innehåller fortfarande {count} sats. Ta ut eller exportera ditt saldo innan du raderar det här kontot — raderade signeringsnycklar kan inte återställas.}}",
+  "walletDeleteAccountAnywayAction": "Radera ändå",
+  "walletDeleteAccountForfeitTitle": "Förlora plånboksmedel permanent?",
+  "walletDeleteAccountForfeitWarning": "Att radera det här kontot tar permanent bort dess signeringsnycklar. Eventuellt återstående ecash-saldo eller pågående betalning går förlorad för alltid och kan inte återställas av Divine.",
+  "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Att radera det här kontot tar permanent bort dess signeringsnycklar. Din återstående {count} sat går förlorad för alltid och kan inte återställas av Divine.} other{Att radera det här kontot tar permanent bort dess signeringsnycklar. Dina återstående {count} sats går förlorade för alltid och kan inte återställas av Divine.}}",
+  "walletDeleteAccountConfirmForfeitAction": "Radera och förlora medel"
 }

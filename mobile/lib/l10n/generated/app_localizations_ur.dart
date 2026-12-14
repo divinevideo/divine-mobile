@@ -19561,4 +19561,49 @@ class AppLocalizationsUr extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'یہ ٹوکن ایک غیر مانوس منٹ ($mintHost) سے ہے۔ صرف ان منٹس کے ٹوکن قبول کریں جن پر آپ اعتماد کرتے ہیں۔';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'آپ کے پاس ایک فعال Lightning ڈپازٹ انوائس ہے جس کی میعاد ابھی ختم نہیں ہوئی۔ اس اکاؤنٹ کو حذف کرنے سے پہلے اپنا والیٹ کھولیں اور ادائیگی چیک کریں۔';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'آپ کے والیٹ میں ابھی $count sats موجود ہیں۔ اس اکاؤنٹ کو حذف کرنے سے پہلے اپنا بیلنس نکالیں یا ایکسپورٹ کریں — حذف شدہ دستخطی کلیدیں واپس نہیں مل سکتیں۔',
+      one:
+          'آپ کے والیٹ میں ابھی $count sat موجود ہے۔ اس اکاؤنٹ کو حذف کرنے سے پہلے اپنا بیلنس نکالیں یا ایکسپورٹ کریں — حذف شدہ دستخطی کلیدیں واپس نہیں مل سکتیں۔',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'پھر بھی حذف کریں';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'والیٹ کی رقم مستقل طور پر کھو دیں؟';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'اس اکاؤنٹ کو حذف کرنے سے اس کی دستخطی کلیدیں مستقل طور پر مٹ جائیں گی۔ کوئی بھی باقی ecash بیلنس یا زیر التواء ادائیگی ہمیشہ کے لیے ضائع ہو جائے گی اور Divine اسے واپس نہیں لا سکے گا۔';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'اس اکاؤنٹ کو حذف کرنے سے اس کی دستخطی کلیدیں مستقل طور پر مٹ جائیں گی۔ آپ کے باقی $count sats ہمیشہ کے لیے ضائع ہو جائیں گے اور Divine انہیں واپس نہیں لا سکے گا۔',
+      one:
+          'اس اکاؤنٹ کو حذف کرنے سے اس کی دستخطی کلیدیں مستقل طور پر مٹ جائیں گی۔ آپ کا باقی $count sat ہمیشہ کے لیے ضائع ہو جائے گا اور Divine اسے واپس نہیں لا سکے گا۔',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'حذف کریں اور رقم کھو دیں';
 }

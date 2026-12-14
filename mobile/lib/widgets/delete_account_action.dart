@@ -96,16 +96,16 @@ Future<void> startAccountDeletionFlow({
     return;
   }
 
-  final walletBlockReason = await ref.read(walletAccountDeletionGuardProvider)(
+  final initialWalletBlock = await ref.read(walletAccountDeletionGuardProvider)(
     pubkey,
   );
   if (!context.mounted) return;
-  if (walletBlockReason != null) {
-    await _showWalletDeletionBlockedSheet(
+  if (initialWalletBlock != null) {
+    final confirmedForfeit = await _showWalletDeletionBlockedSheet(
       context: context,
-      reason: walletBlockReason,
+      block: initialWalletBlock,
     );
-    return;
+    if (!confirmedForfeit || !context.mounted) return;
   }
 
   // Kick off the owned-name lookup but do not await it here: the dialog opens
@@ -147,6 +147,24 @@ Future<void> startAccountDeletionFlow({
     context: context,
     confirmation: confirmation,
     onConfirm: () async {
+      // Re-check wallet state at confirmation time so newly settled funds,
+      // deposits, or exports arriving while the sheet was open cannot be lost
+      // unacknowledged.
+      final recheck = await container.read(walletAccountDeletionGuardProvider)(
+        pubkey,
+      );
+      if (recheck != null &&
+          (initialWalletBlock == null || recheck != initialWalletBlock)) {
+        if (context.mounted) {
+          await _showWalletDeletionBlockedSheet(
+            context: context,
+            block: recheck,
+            allowForfeit: false,
+          );
+        }
+        return;
+      }
+      if (!context.mounted) return;
       await executeAccountDeletion(
         context: context,
         deletionService: deletionService,
@@ -198,22 +216,15 @@ Future<void> startAccountDeletionFlow({
   );
 }
 
-Future<void> _showWalletDeletionBlockedSheet({
+Future<bool> _showWalletDeletionBlockedSheet({
   required BuildContext context,
-  required WalletAccountDeletionBlockReason reason,
+  required WalletAccountDeletionBlock block,
+  bool allowForfeit = true,
 }) async {
   final l10n = context.l10n;
   final colors = context.vineColors;
-  final message = switch (reason) {
-    WalletAccountDeletionBlockReason.hasBalance =>
-      l10n.walletDeleteAccountBlockedBalance,
-    WalletAccountDeletionBlockReason.hasPendingRecovery =>
-      l10n.walletDeleteAccountBlockedPending,
-    WalletAccountDeletionBlockReason.hasPendingExport =>
-      l10n.walletDeleteAccountBlockedExport,
-    WalletAccountDeletionBlockReason.unreadableLocalWallet =>
-      l10n.walletDeleteAccountBlockedUnreadable,
-  };
+  final message = _walletDeletionBlockMessage(l10n, block);
+  var requestedForfeit = false;
   await VineBottomSheet.show<void>(
     context: context,
     contentTitle: l10n.walletDeleteAccountBlockedTitle,
@@ -241,6 +252,16 @@ Future<void> _showWalletDeletionBlockedSheet({
                 }
               },
             ),
+            if (allowForfeit)
+              DivineButton(
+                label: l10n.walletDeleteAccountAnywayAction,
+                type: DivineButtonType.error,
+                expanded: true,
+                onPressed: () {
+                  requestedForfeit = true;
+                  Navigator.of(context).pop();
+                },
+              ),
             DivineButton(
               label: l10n.zapCancelAction,
               type: DivineButtonType.ghost,
@@ -252,4 +273,71 @@ Future<void> _showWalletDeletionBlockedSheet({
       ),
     ],
   );
+  if (!requestedForfeit || !context.mounted) return false;
+  return _confirmWalletForfeitSheet(context: context, block: block);
 }
+
+Future<bool> _confirmWalletForfeitSheet({
+  required BuildContext context,
+  required WalletAccountDeletionBlock block,
+}) async {
+  final l10n = context.l10n;
+  final colors = context.vineColors;
+  final warning = block.balanceSats > 0
+      ? l10n.walletDeleteAccountForfeitWarningAmount(block.balanceSats)
+      : l10n.walletDeleteAccountForfeitWarning;
+  var confirmed = false;
+  await VineBottomSheet.show<void>(
+    context: context,
+    contentTitle: l10n.walletDeleteAccountForfeitTitle,
+    children: [
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
+          children: [
+            Text(
+              warning,
+              style: VineTheme.bodyMediumFont(color: colors.onSurfaceVariant),
+            ),
+            DivineButton(
+              label: l10n.walletDeleteAccountConfirmForfeitAction,
+              type: DivineButtonType.error,
+              expanded: true,
+              onPressed: () {
+                confirmed = true;
+                Navigator.of(context).pop();
+              },
+            ),
+            DivineButton(
+              label: l10n.zapCancelAction,
+              type: DivineButtonType.ghost,
+              expanded: true,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+  return confirmed;
+}
+
+String _walletDeletionBlockMessage(
+  AppLocalizations l10n,
+  WalletAccountDeletionBlock block,
+) => switch (block.reason) {
+  WalletAccountDeletionBlockReason.hasBalance =>
+    block.balanceSats > 0
+        ? l10n.walletDeleteAccountBlockedBalanceAmount(block.balanceSats)
+        : l10n.walletDeleteAccountBlockedBalance,
+  WalletAccountDeletionBlockReason.hasPendingRecovery =>
+    l10n.walletDeleteAccountBlockedPending,
+  WalletAccountDeletionBlockReason.hasPendingExport =>
+    l10n.walletDeleteAccountBlockedExport,
+  WalletAccountDeletionBlockReason.hasPendingDeposit =>
+    l10n.walletDeleteAccountBlockedDeposit,
+  WalletAccountDeletionBlockReason.unreadableLocalWallet =>
+    l10n.walletDeleteAccountBlockedUnreadable,
+};

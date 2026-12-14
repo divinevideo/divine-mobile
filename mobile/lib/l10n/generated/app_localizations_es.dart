@@ -19790,4 +19790,53 @@ class AppLocalizationsEs extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Este token proviene de un mint desconocido ($mintHost). Canjea tokens solo de mints en los que confíes.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Tienes una factura de depósito de Lightning activa que aún no ha caducado. Abre tu billetera y comprueba el pago antes de eliminar esta cuenta.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Tu billetera todavía tiene $count sats. Retira o exporta tu saldo antes de eliminar esta cuenta — las claves de firma eliminadas no se pueden recuperar.',
+      many:
+          'Tu billetera todavía tiene $count sats. Retira o exporta tu saldo antes de eliminar esta cuenta — las claves de firma eliminadas no se pueden recuperar.',
+      one:
+          'Tu billetera todavía tiene $count sat. Retira o exporta tu saldo antes de eliminar esta cuenta — las claves de firma eliminadas no se pueden recuperar.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Eliminar de todos modos';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      '¿Perder los fondos de la billetera para siempre?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Eliminar esta cuenta borra permanentemente sus claves de firma. Cualquier saldo ecash restante o pago pendiente se perderá para siempre y Divine no podrá recuperarlo.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Eliminar esta cuenta borra permanentemente sus claves de firma. Tus $count sats restantes se perderán para siempre y Divine no podrá recuperarlos.',
+      many:
+          'Eliminar esta cuenta borra permanentemente sus claves de firma. Tus $count sats restantes se perderán para siempre y Divine no podrá recuperarlos.',
+      one:
+          'Eliminar esta cuenta borra permanentemente sus claves de firma. Tu $count sat restante se perderá para siempre y Divine no podrá recuperarlo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Eliminar y perder fondos';
 }

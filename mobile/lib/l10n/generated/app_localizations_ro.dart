@@ -19922,4 +19922,53 @@ class AppLocalizationsRo extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Acest token provine de la un mint necunoscut ($mintHost). Revendică doar tokenuri de la mint-uri de încredere.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Ai o factură de depunere Lightning activă care nu a expirat încă. Deschide portofelul și verifică plata înainte de a șterge acest cont.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Portofelul tău conține încă $count sats. Retrage sau exportă soldul înainte de a șterge acest cont — cheile de semnare șterse nu pot fi recuperate.',
+      few:
+          'Portofelul tău conține încă $count sats. Retrage sau exportă soldul înainte de a șterge acest cont — cheile de semnare șterse nu pot fi recuperate.',
+      one:
+          'Portofelul tău conține încă $count sat. Retrage sau exportă soldul înainte de a șterge acest cont — cheile de semnare șterse nu pot fi recuperate.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Șterge oricum';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Pierzi definitiv fondurile din portofel?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Ștergerea acestui cont șterge definitiv cheile sale de semnare. Orice sold ecash rămas sau plată în așteptare se va pierde pentru totdeauna și nu poate fi recuperat de Divine.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Ștergerea acestui cont șterge definitiv cheile sale de semnare. Cei $count sats rămași se vor pierde pentru totdeauna și nu pot fi recuperați de Divine.',
+      few:
+          'Ștergerea acestui cont șterge definitiv cheile sale de semnare. Cei $count sats rămași se vor pierde pentru totdeauna și nu pot fi recuperați de Divine.',
+      one:
+          'Ștergerea acestui cont șterge definitiv cheile sale de semnare. $count sat rămas se va pierde pentru totdeauna și nu poate fi recuperat de Divine.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Șterge și pierde fondurile';
 }

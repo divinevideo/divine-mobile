@@ -19770,4 +19770,53 @@ class AppLocalizationsPt extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Este token é de um mint desconhecido ($mintHost). Resgate apenas tokens de mints em que você confia.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Você tem uma fatura de depósito Lightning ativa que ainda não expirou. Abra sua carteira e verifique o pagamento antes de excluir esta conta.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Sua carteira ainda contém $count sats. Saque ou exporte seu saldo antes de excluir esta conta — chaves de assinatura excluídas não podem ser recuperadas.',
+      many:
+          'Sua carteira ainda contém $count sats. Saque ou exporte seu saldo antes de excluir esta conta — chaves de assinatura excluídas não podem ser recuperadas.',
+      one:
+          'Sua carteira ainda contém $count sat. Saque ou exporte seu saldo antes de excluir esta conta — chaves de assinatura excluídas não podem ser recuperadas.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Excluir mesmo assim';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Perder permanentemente os fundos da carteira?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Excluir esta conta apaga permanentemente suas chaves de assinatura. Qualquer saldo ecash restante ou pagamento pendente será perdido para sempre e não poderá ser recuperado pela Divine.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Excluir esta conta apaga permanentemente suas chaves de assinatura. Seus $count sats restantes serão perdidos para sempre e não poderão ser recuperados pela Divine.',
+      many:
+          'Excluir esta conta apaga permanentemente suas chaves de assinatura. Seus $count sats restantes serão perdidos para sempre e não poderão ser recuperados pela Divine.',
+      one:
+          'Excluir esta conta apaga permanentemente suas chaves de assinatura. Seu $count sat restante será perdido para sempre e não poderá ser recuperado pela Divine.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Excluir e perder fundos';
 }

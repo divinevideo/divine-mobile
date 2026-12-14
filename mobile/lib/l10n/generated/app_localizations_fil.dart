@@ -19719,4 +19719,49 @@ class AppLocalizationsFil extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Ang token na ito ay mula sa hindi pamilyar na mint ($mintHost). Mag-redeem lamang ng mga token mula sa mga mint na pinagkakatiwalaan mo.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'May aktibo kang Lightning deposit invoice na hindi pa nag-e-expire. Buksan ang iyong wallet at tingnan ang bayad bago burahin ang account na ito.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'May natitira pang $count sats sa iyong wallet. I-withdraw o i-export muna ang balanse mo bago burahin ang account na ito — hindi na maibabalik ang naburang signing keys.',
+      one:
+          'May natitira pang $count sat sa iyong wallet. I-withdraw o i-export muna ang balanse mo bago burahin ang account na ito — hindi na maibabalik ang naburang signing keys.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Burahin pa rin';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Permanenteng mawala ang pondo sa wallet?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Permanenteng binubura ng pagbura sa account na ito ang signing keys nito. Ang anumang natitirang ecash balanse o nakabinbing bayad ay mawawala nang tuluyan at hindi maibabalik ng Divine.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Permanenteng binubura ng pagbura sa account na ito ang signing keys nito. Ang natitira mong $count sats ay mawawala nang tuluyan at hindi maibabalik ng Divine.',
+      one:
+          'Permanenteng binubura ng pagbura sa account na ito ang signing keys nito. Ang natitira mong $count sat ay mawawala nang tuluyan at hindi maibabalik ng Divine.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Burahin at mawala ang pondo';
 }

@@ -19592,4 +19592,49 @@ class AppLocalizationsSv extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Det här tokenet kommer från en okänd mint ($mintHost). Lös bara in tokens från mints du litar på.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Du har en aktiv Lightning-insättningsfaktura som ännu inte har löpt ut. Öppna plånboken och kontrollera betalningen innan du raderar det här kontot.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Din plånbok innehåller fortfarande $count sats. Ta ut eller exportera ditt saldo innan du raderar det här kontot — raderade signeringsnycklar kan inte återställas.',
+      one:
+          'Din plånbok innehåller fortfarande $count sat. Ta ut eller exportera ditt saldo innan du raderar det här kontot — raderade signeringsnycklar kan inte återställas.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Radera ändå';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Förlora plånboksmedel permanent?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Att radera det här kontot tar permanent bort dess signeringsnycklar. Eventuellt återstående ecash-saldo eller pågående betalning går förlorad för alltid och kan inte återställas av Divine.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Att radera det här kontot tar permanent bort dess signeringsnycklar. Dina återstående $count sats går förlorade för alltid och kan inte återställas av Divine.',
+      one:
+          'Att radera det här kontot tar permanent bort dess signeringsnycklar. Din återstående $count sat går förlorad för alltid och kan inte återställas av Divine.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Radera och förlora medel';
 }

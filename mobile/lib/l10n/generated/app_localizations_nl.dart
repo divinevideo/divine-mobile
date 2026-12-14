@@ -19661,4 +19661,49 @@ class AppLocalizationsNl extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Deze token komt van een onbekende mint ($mintHost). Wissel alleen tokens in van mints die je vertrouwt.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Je hebt een actieve Lightning-stortingsfactuur die nog niet is verlopen. Open je wallet en controleer de betaling voordat je dit account verwijdert.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Je wallet bevat nog $count sats. Neem je saldo op of exporteer het voordat je dit account verwijdert — verwijderde ondertekeningssleutels kunnen niet worden hersteld.',
+      one:
+          'Je wallet bevat nog $count sat. Neem je saldo op of exporteer het voordat je dit account verwijdert — verwijderde ondertekeningssleutels kunnen niet worden hersteld.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Toch verwijderen';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Wallet-tegoed definitief verliezen?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Als je dit account verwijdert, worden de ondertekeningssleutels definitief gewist. Elk resterend ecash-saldo of elke openstaande betaling gaat voor altijd verloren en kan niet door Divine worden hersteld.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Als je dit account verwijdert, worden de ondertekeningssleutels definitief gewist. Je resterende $count sats gaan voor altijd verloren en kunnen niet door Divine worden hersteld.',
+      one:
+          'Als je dit account verwijdert, worden de ondertekeningssleutels definitief gewist. Je resterende $count sat gaat voor altijd verloren en kan niet door Divine worden hersteld.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Verwijderen en tegoed verliezen';
 }

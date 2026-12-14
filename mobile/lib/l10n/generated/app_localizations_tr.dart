@@ -19460,4 +19460,48 @@ class AppLocalizationsTr extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Bu jeton tanınmayan bir darphaneden ($mintHost) geliyor. Yalnızca güvendiğiniz darphanelerin jetonlarını kullanın.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Henüz süresi dolmamış etkin bir Lightning yatırma faturanız var. Bu hesabı silmeden önce cüzdanınızı açıp ödemeyi kontrol edin.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Cüzdanınızda hâlâ $count sats bulunuyor. Bu hesabı silmeden önce bakiyenizi çekin veya dışa aktarın — silinen imzalama anahtarları geri alınamaz.',
+      one:
+          'Cüzdanınızda hâlâ $count sat bulunuyor. Bu hesabı silmeden önce bakiyenizi çekin veya dışa aktarın — silinen imzalama anahtarları geri alınamaz.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Yine de sil';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Cüzdan fonları kalıcı olarak kaybedilsin mi?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'Bu hesabı silmek, imzalama anahtarlarını kalıcı olarak siler. Kalan ecash bakiyesi veya bekleyen ödeme sonsuza dek kaybolur ve Divine tarafından kurtarılamaz.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Bu hesabı silmek, imzalama anahtarlarını kalıcı olarak siler. Kalan $count sats sonsuza dek kaybolur ve Divine tarafından kurtarılamaz.',
+      one:
+          'Bu hesabı silmek, imzalama anahtarlarını kalıcı olarak siler. Kalan $count sat sonsuza dek kaybolur ve Divine tarafından kurtarılamaz.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction => 'Sil ve fonları kaybet';
 }

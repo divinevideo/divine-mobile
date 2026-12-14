@@ -17927,5 +17927,43 @@
         "type": "String"
       }
     }
+  },
+  "walletDeleteAccountBlockedDeposit": "You have an active Lightning deposit invoice that has not expired yet. Open your wallet and check payment before deleting this account.",
+  "@walletDeleteAccountBlockedDeposit": {
+    "description": "Explanation shown when account deletion warns because an unexpired Lightning deposit invoice is still active"
+  },
+  "walletDeleteAccountBlockedBalanceAmount": "{count, plural, one{Your wallet still holds {count} sat. Withdraw or export your balance before deleting this account — deleted signing keys cannot be recovered.} other{Your wallet still holds {count} sats. Withdraw or export your balance before deleting this account — deleted signing keys cannot be recovered.}}",
+  "@walletDeleteAccountBlockedBalanceAmount": {
+    "description": "Explanation naming the exact satoshi balance at risk when deleting an account",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "walletDeleteAccountAnywayAction": "Delete anyway",
+  "@walletDeleteAccountAnywayAction": {
+    "description": "Destructive button label allowing a user to proceed to permanent-loss confirmation when wallet funds cannot be moved"
+  },
+  "walletDeleteAccountForfeitTitle": "Permanently lose wallet funds?",
+  "@walletDeleteAccountForfeitTitle": {
+    "description": "Title of second confirmation sheet warning that remaining wallet funds will be permanently lost"
+  },
+  "walletDeleteAccountForfeitWarning": "Deleting this account permanently deletes its signing keys. Any remaining ecash balance or pending payment will be lost forever and cannot be recovered by Divine.",
+  "@walletDeleteAccountForfeitWarning": {
+    "description": "Warning explaining that deleting signing keys permanently forfeits remaining ecash or pending payments"
+  },
+  "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Deleting this account permanently deletes its signing keys. Your remaining {count} sat will be lost forever and cannot be recovered by Divine.} other{Deleting this account permanently deletes its signing keys. Your remaining {count} sats will be lost forever and cannot be recovered by Divine.}}",
+  "@walletDeleteAccountForfeitWarningAmount": {
+    "description": "Warning naming the exact satoshi amount that will be permanently forfeited upon account deletion",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "walletDeleteAccountConfirmForfeitAction": "Delete and lose funds",
+  "@walletDeleteAccountConfirmForfeitAction": {
+    "description": "Final destructive button confirming the user accepts permanently losing remaining wallet funds"
   }
 }

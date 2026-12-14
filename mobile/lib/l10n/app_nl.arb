@@ -7281,5 +7281,12 @@
   "walletWithdrawFeeReserveLabel": "Max. kostenreserve",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Bewerken",
-  "walletUnfamiliarMintWarning": "Deze token komt van een onbekende mint ({mintHost}). Wissel alleen tokens in van mints die je vertrouwt."
+  "walletUnfamiliarMintWarning": "Deze token komt van een onbekende mint ({mintHost}). Wissel alleen tokens in van mints die je vertrouwt.",
+  "walletDeleteAccountBlockedDeposit": "Je hebt een actieve Lightning-stortingsfactuur die nog niet is verlopen. Open je wallet en controleer de betaling voordat je dit account verwijdert.",
+  "walletDeleteAccountBlockedBalanceAmount": "{count, plural, one{Je wallet bevat nog {count} sat. Neem je saldo op of exporteer het voordat je dit account verwijdert — verwijderde ondertekeningssleutels kunnen niet worden hersteld.} other{Je wallet bevat nog {count} sats. Neem je saldo op of exporteer het voordat je dit account verwijdert — verwijderde ondertekeningssleutels kunnen niet worden hersteld.}}",
+  "walletDeleteAccountAnywayAction": "Toch verwijderen",
+  "walletDeleteAccountForfeitTitle": "Wallet-tegoed definitief verliezen?",
+  "walletDeleteAccountForfeitWarning": "Als je dit account verwijdert, worden de ondertekeningssleutels definitief gewist. Elk resterend ecash-saldo of elke openstaande betaling gaat voor altijd verloren en kan niet door Divine worden hersteld.",
+  "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Als je dit account verwijdert, worden de ondertekeningssleutels definitief gewist. Je resterende {count} sat gaat voor altijd verloren en kan niet door Divine worden hersteld.} other{Als je dit account verwijdert, worden de ondertekeningssleutels definitief gewist. Je resterende {count} sats gaan voor altijd verloren en kunnen niet door Divine worden hersteld.}}",
+  "walletDeleteAccountConfirmForfeitAction": "Verwijderen en tegoed verliezen"
 }

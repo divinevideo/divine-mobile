@@ -19956,4 +19956,49 @@ class AppLocalizationsTe extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'ఈ టోకెన్ తెలియని మింట్ ($mintHost) నుండి వచ్చింది. మీరు నమ్మే మింట్‌ల నుండి మాత్రమే టోకెన్‌లను రిడీమ్ చేయండి.';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'ఇంకా గడువు ముగియని క్రియాశీల Lightning డిపాజిట్ ఇన్‌వాయిస్ మీ వద్ద ఉంది. ఈ ఖాతాను తొలగించే ముందు మీ వాలెట్‌ను తెరిచి చెల్లింపును తనిఖీ చేయండి.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'మీ వాలెట్‌లో ఇంకా $count sats ఉన్నాయి. ఈ ఖాతాను తొలగించే ముందు మీ బ్యాలెన్స్‌ను విత్‌డ్రా చేయండి లేదా ఎగుమతి చేయండి — తొలగించిన సైనింగ్ కీలను తిరిగి పొందలేము.',
+      one:
+          'మీ వాలెట్‌లో ఇంకా $count sat ఉంది. ఈ ఖాతాను తొలగించే ముందు మీ బ్యాలెన్స్‌ను విత్‌డ్రా చేయండి లేదా ఎగుమతి చేయండి — తొలగించిన సైనింగ్ కీలను తిరిగి పొందలేము.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'అయినా తొలగించండి';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'వాలెట్ నిధులను శాశ్వతంగా కోల్పోవాలా?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'ఈ ఖాతాను తొలగిస్తే దాని సైనింగ్ కీలు శాశ్వతంగా తొలగించబడతాయి. మిగిలిన ఏదైనా ecash బ్యాలెన్స్ లేదా పెండింగ్ చెల్లింపు ఎప్పటికీ పోతుంది మరియు Divine ద్వారా తిరిగి పొందలేము.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'ఈ ఖాతాను తొలగిస్తే దాని సైనింగ్ కీలు శాశ్వతంగా తొలగించబడతాయి. మీ మిగిలిన $count sats ఎప్పటికీ పోతాయి మరియు Divine ద్వారా తిరిగి పొందలేము.',
+      one:
+          'ఈ ఖాతాను తొలగిస్తే దాని సైనింగ్ కీలు శాశ్వతంగా తొలగించబడతాయి. మీ మిగిలిన $count sat ఎప్పటికీ పోతుంది మరియు Divine ద్వారా తిరిగి పొందలేము.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'తొలగించి నిధులను కోల్పోండి';
 }

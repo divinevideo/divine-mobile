@@ -910,7 +910,10 @@ void main() {
               repository,
             ),
             walletAccountDeletionGuardProvider.overrideWithValue(
-              (_) async => WalletAccountDeletionBlockReason.hasBalance,
+              (_) async => const WalletAccountDeletionBlock(
+                reason: WalletAccountDeletionBlockReason.hasBalance,
+                balanceSats: 150,
+              ),
             ),
           ],
         );
@@ -963,7 +966,7 @@ void main() {
         final l10n = lookupAppLocalizations(const Locale('en'));
         expect(find.text(l10n.walletDeleteAccountBlockedTitle), findsOneWidget);
         expect(
-          find.text(l10n.walletDeleteAccountBlockedBalance),
+          find.text(l10n.walletDeleteAccountBlockedBalanceAmount(150)),
           findsOneWidget,
         );
         verifyNever(
@@ -976,6 +979,197 @@ void main() {
         await tester.tap(find.text(l10n.walletOpenWalletAction));
         await tester.pumpAndSettle();
         expect(openedWallet, isTrue);
+      },
+    );
+
+    testWidgets(
+      'allows proceeding past unmovable wallet funds after explicit permanent '
+      'forfeit confirmation',
+      (tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final sharedPreferences = await SharedPreferences.getInstance();
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+            authServiceProvider.overrideWithValue(authService),
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            currentAuthRpcCapabilityProvider.overrideWithValue(
+              AuthRpcCapability.rpcReady,
+            ),
+            accountDeletionServiceProvider.overrideWithValue(deletionService),
+            accountDeletionRecoveryRepositoryProvider.overrideWithValue(
+              repository,
+            ),
+            ownedDivineUsernameProvider.overrideWith(
+              (ref) async => const DivineUsernameNotFound(),
+            ),
+            fetchUserProfileProvider(
+              _pubkeyHex,
+            ).overrideWith((ref) async => null),
+            walletAccountDeletionGuardProvider.overrideWithValue(
+              (_) async => const WalletAccountDeletionBlock(
+                reason: WalletAccountDeletionBlockReason.hasBalance,
+                balanceSats: 150,
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => ElevatedButton(
+                    key: const Key('delete'),
+                    onPressed: () => startAccountDeletionFlow(
+                      context: context,
+                      ref: ref,
+                      screenName: 'Test',
+                    ),
+                    child: const Text('Delete'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: router,
+            ),
+          ),
+        );
+
+        await tester.tap(find.byKey(const Key('delete')));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(find.text(l10n.walletDeleteAccountAnywayAction));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.walletDeleteAccountForfeitTitle), findsOneWidget);
+        expect(
+          find.text(l10n.walletDeleteAccountForfeitWarningAmount(150)),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.text(l10n.walletDeleteAccountConfirmForfeitAction),
+        );
+        await tester.pumpAndSettle();
+
+        // Standard destructive account-deletion confirmation sheet opens next.
+        expect(
+          find.text(l10n.deleteAccountDeleteAllContentButton),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      're-checks wallet guard inside onConfirm and aborts if new funds arrive '
+      'while confirmation sheet is open',
+      (tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final sharedPreferences = await SharedPreferences.getInstance();
+        WalletAccountDeletionBlock? currentBlock;
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+            authServiceProvider.overrideWithValue(authService),
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            currentAuthRpcCapabilityProvider.overrideWithValue(
+              AuthRpcCapability.rpcReady,
+            ),
+            accountDeletionServiceProvider.overrideWithValue(deletionService),
+            accountDeletionRecoveryRepositoryProvider.overrideWithValue(
+              repository,
+            ),
+            ownedDivineUsernameProvider.overrideWith(
+              (ref) async => const DivineUsernameNotFound(),
+            ),
+            fetchUserProfileProvider(
+              _pubkeyHex,
+            ).overrideWith((ref) async => null),
+            walletAccountDeletionGuardProvider.overrideWithValue(
+              (_) async => currentBlock,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) => ElevatedButton(
+                    key: const Key('delete'),
+                    onPressed: () => startAccountDeletionFlow(
+                      context: context,
+                      ref: ref,
+                      screenName: 'Test',
+                    ),
+                    child: const Text('Delete'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: router,
+            ),
+          ),
+        );
+
+        await tester.tap(find.byKey(const Key('delete')));
+        await tester.pumpAndSettle();
+
+        // Funds arrive while the user is typing DELETE in the sheet.
+        currentBlock = const WalletAccountDeletionBlock(
+          reason: WalletAccountDeletionBlockReason.hasBalance,
+          balanceSats: 21,
+        );
+
+        await tester.enterText(find.byType(TextField), 'DELETE');
+        await tester.pumpAndSettle();
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(
+          find.widgetWithText(
+            DivineButton,
+            l10n.deleteAccountDeleteAllContentButton,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        verifyNever(
+          () => deletionService.deleteAccount(
+            onProgress: any(named: 'onProgress'),
+            expectedPubkey: any(named: 'expectedPubkey'),
+          ),
+        );
+        expect(
+          find.text(l10n.walletDeleteAccountBlockedBalanceAmount(21)),
+          findsOneWidget,
+        );
       },
     );
   });

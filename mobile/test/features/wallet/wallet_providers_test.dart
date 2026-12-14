@@ -1,12 +1,14 @@
-// ABOUTME: Unit tests for wallet deletion guards, failure messages, and store checks.
-// ABOUTME: Verifies every WalletAccountDeletionBlockReason blocks account deletion cleanly.
+// ABOUTME: Unit tests for wallet access-mode resolution, deletion guards, and cleanup.
+// ABOUTME: Runs in default CI (ENABLE_ZAP_WALLET=false) by exercising pure helpers directly.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:openvine/features/wallet/wallet_payment_failure_message.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -28,47 +30,438 @@ class _ThrowingLocalStore implements WalletLocalStore {
   Future<void> delete(String accountPubkey) async {}
 }
 
+class _FakeDeletionWalletRepository implements WalletRepository {
+  _FakeDeletionWalletRepository({
+    required WalletSnapshot initialSnapshot,
+    this.refreshedSnapshot,
+  }) : _snapshot = initialSnapshot;
+
+  WalletSnapshot _snapshot;
+  final WalletSnapshot? refreshedSnapshot;
+  int refreshCalls = 0;
+  int clearCalls = 0;
+  int disposeCalls = 0;
+
+  @override
+  bool get isEnabled => _snapshot.isEnabled;
+
+  @override
+  WalletSnapshot get currentSnapshot => _snapshot;
+
+  @override
+  String? get pendingExportedToken => null;
+
+  @override
+  Stream<WalletSnapshot> get snapshotStream => const Stream.empty();
+
+  @override
+  Future<WalletSnapshot> refresh() async {
+    refreshCalls++;
+    if (refreshedSnapshot case final next?) {
+      _snapshot = next;
+    }
+    return _snapshot;
+  }
+
+  @override
+  Future<void> clearLocalState() async {
+    clearCalls++;
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposeCalls++;
+  }
+
+  @override
+  Future<WalletInitResult> ensureInitialized({
+    bool userInitiated = false,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<WalletSnapshot> addMint(String mintUrl) => throw UnimplementedError();
+
+  @override
+  Future<DepositQuote> createDepositQuote({
+    required int amountSats,
+    String? mintUrl,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<int> claimDeposit({
+    required String mintUrl,
+    required String quoteId,
+  }) => throw UnimplementedError();
+
+  @override
+  TokenRedeemPreview inspectTokenForRedeem(String encodedToken) =>
+      throw UnimplementedError();
+
+  @override
+  Future<int> redeemCashuToken(String encodedToken) =>
+      throw UnimplementedError();
+
+  @override
+  Future<String> exportCashuToken({
+    required int amountSats,
+    String? mintUrl,
+    String? memo,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<bool> checkExportedToken() => throw UnimplementedError();
+
+  @override
+  Future<MeltQuotePreview> previewWithdrawInvoice({
+    required String bolt11,
+    String? mintUrl,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<ZapPaymentResult> meltToInvoice({
+    required String bolt11,
+    String? mintUrl,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<void> retractReceiveEndpoints() async {}
+
+  @override
+  Future<int> claimNutzapEvent(Event nutzapEvent) async => 0;
+
+  @override
+  Future<ZapPaymentResult?> resumeZap(ZapTarget target) async => null;
+
+  @override
+  Future<void> acknowledgeZap(ZapTarget target, String confirmationId) async {}
+
+  @override
+  Future<ZapPaymentResult> sendZap({
+    required ZapTarget target,
+    required int amountSats,
+    String comment = '',
+  }) => throw UnimplementedError();
+
+  @override
+  Future<List<WalletHistoryEntry>> fetchHistory({int limit = 50}) async =>
+      const [];
+}
+
 void main() {
   const pubkey =
       'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const otherPubkey =
+      'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
-  group('evaluateWalletDeletionBlockReason', () {
-    test('returns null when local store is empty', () async {
+  group('resolveWalletAccessMode & shouldRetractWalletReceiveEndpoints', () {
+    test('returns disabled when signed out or Nostr session is not ready', () {
+      expect(
+        resolveWalletAccessMode(
+          isAuthenticated: false,
+          isNostrSessionReady: true,
+          isProtectedMinor: false,
+          isProtectedMinorCleared: true,
+          hasLocalWallet: true,
+          isEnforcementCleared: true,
+          isAccountEnforced: false,
+        ),
+        WalletAccessMode.disabled,
+      );
+      expect(
+        resolveWalletAccessMode(
+          isAuthenticated: true,
+          isNostrSessionReady: false,
+          isProtectedMinor: false,
+          isProtectedMinorCleared: true,
+          hasLocalWallet: true,
+          isEnforcementCleared: true,
+          isAccountEnforced: false,
+        ),
+        WalletAccessMode.disabled,
+      );
+    });
+
+    test('confirmed protected minor gets withdrawOnly with local wallet and '
+        'disabled without, and retracts receive endpoints in both cases', () {
+      expect(
+        resolveWalletAccessMode(
+          isAuthenticated: true,
+          isNostrSessionReady: true,
+          isProtectedMinor: true,
+          isProtectedMinorCleared: false,
+          hasLocalWallet: false,
+          isEnforcementCleared: true,
+          isAccountEnforced: false,
+        ),
+        WalletAccessMode.disabled,
+      );
+      expect(
+        resolveWalletAccessMode(
+          isAuthenticated: true,
+          isNostrSessionReady: true,
+          isProtectedMinor: true,
+          isProtectedMinorCleared: false,
+          hasLocalWallet: true,
+          isEnforcementCleared: true,
+          isAccountEnforced: false,
+        ),
+        WalletAccessMode.withdrawOnly,
+      );
+      expect(
+        shouldRetractWalletReceiveEndpoints(
+          isAuthenticated: true,
+          isNostrSessionReady: true,
+          isProtectedMinor: true,
+          isAccountEnforced: false,
+        ),
+        isTrue,
+      );
+    });
+
+    test('unknown minor clearance fails closed to disabled even with local '
+        'wallet', () {
+      expect(
+        resolveWalletAccessMode(
+          isAuthenticated: true,
+          isNostrSessionReady: true,
+          isProtectedMinor: false,
+          isProtectedMinorCleared: false,
+          hasLocalWallet: true,
+          isEnforcementCleared: true,
+          isAccountEnforced: false,
+        ),
+        WalletAccessMode.disabled,
+      );
+    });
+
+    test('enforced account gets withdrawOnly and retracts endpoints; '
+        'unconfirmed startup enforcement never enters full mode', () {
+      expect(
+        resolveWalletAccessMode(
+          isAuthenticated: true,
+          isNostrSessionReady: true,
+          isProtectedMinor: false,
+          isProtectedMinorCleared: true,
+          hasLocalWallet: false,
+          isEnforcementCleared: false,
+          isAccountEnforced: true,
+        ),
+        WalletAccessMode.withdrawOnly,
+      );
+      expect(
+        shouldRetractWalletReceiveEndpoints(
+          isAuthenticated: true,
+          isNostrSessionReady: true,
+          isProtectedMinor: false,
+          isAccountEnforced: true,
+        ),
+        isTrue,
+      );
+
+      // Before Funnelcake answers on startup: never full mode.
+      expect(
+        resolveWalletAccessMode(
+          isAuthenticated: true,
+          isNostrSessionReady: true,
+          isProtectedMinor: false,
+          isProtectedMinorCleared: true,
+          hasLocalWallet: false,
+          isEnforcementCleared: false,
+          isAccountEnforced: false,
+        ),
+        WalletAccessMode.disabled,
+      );
+      expect(
+        resolveWalletAccessMode(
+          isAuthenticated: true,
+          isNostrSessionReady: true,
+          isProtectedMinor: false,
+          isProtectedMinorCleared: true,
+          hasLocalWallet: true,
+          isEnforcementCleared: false,
+          isAccountEnforced: false,
+        ),
+        WalletAccessMode.withdrawOnly,
+      );
+      expect(
+        shouldRetractWalletReceiveEndpoints(
+          isAuthenticated: true,
+          isNostrSessionReady: true,
+          isProtectedMinor: false,
+          isAccountEnforced: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('cleared non-enforced adult gets full access without retraction', () {
+      expect(
+        resolveWalletAccessMode(
+          isAuthenticated: true,
+          isNostrSessionReady: true,
+          isProtectedMinor: false,
+          isProtectedMinorCleared: true,
+          hasLocalWallet: false,
+          isEnforcementCleared: true,
+          isAccountEnforced: false,
+        ),
+        WalletAccessMode.full,
+      );
+      expect(
+        shouldRetractWalletReceiveEndpoints(
+          isAuthenticated: true,
+          isNostrSessionReady: true,
+          isProtectedMinor: false,
+          isAccountEnforced: false,
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('evaluateWalletDeletionBlock', () {
+    test('returns null when local store and repository are empty', () async {
       final store = InMemoryWalletLocalStore();
-      final reason = await evaluateWalletDeletionBlockReason(
+      final block = await evaluateWalletDeletionBlock(
         pubkey: pubkey,
         localStore: store,
       );
-      expect(reason, isNull);
+      expect(block, isNull);
     });
 
-    test('returns hasBalance when local proofs hold sats', () async {
+    test(
+      'returns hasBalance with exact sats when local proofs exist',
+      () async {
+        final store = InMemoryWalletLocalStore();
+        await store.write(
+          WalletLocalState.fromJson(<String, dynamic>{
+            'accountPubkey': pubkey,
+            'mints': const ['https://mint.example.com'],
+            'proofsByBucket': <String, dynamic>{
+              WalletLocalState.bucketKey(
+                'https://mint.example.com',
+                'sat',
+              ): const <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': '009a1f293253e41e',
+                  'amount': 21,
+                  'secret': 'secret-1',
+                  'C': '021111111111111111111111111111111111111111111111111111111111111111',
+                },
+              ],
+            },
+          }),
+        );
+        final block = await evaluateWalletDeletionBlock(
+          pubkey: pubkey,
+          localStore: store,
+        );
+        expect(
+          block,
+          const WalletAccountDeletionBlock(
+            reason: WalletAccountDeletionBlockReason.hasBalance,
+            balanceSats: 21,
+          ),
+        );
+      },
+    );
+
+    test('refreshes repository and blocks on live snapshot balance even when '
+        'local store is empty', () async {
       final store = InMemoryWalletLocalStore();
-      await store.write(
-        WalletLocalState.fromJson(<String, dynamic>{
-          'accountPubkey': pubkey,
-          'mints': const ['https://mint.example.com'],
-          'proofsByBucket': <String, dynamic>{
-            WalletLocalState.bucketKey(
-              'https://mint.example.com',
-              'sat',
-            ): const <Map<String, dynamic>>[
-              <String, dynamic>{
-                'id': '009a1f293253e41e',
-                'amount': 21,
-                'secret': 'secret-1',
-                'C': '021111111111111111111111111111111111111111111111111111111111111111',
-              },
+      final repo = _FakeDeletionWalletRepository(
+        initialSnapshot: const WalletSnapshot(
+          isEnabled: true,
+          isInitialized: true,
+        ),
+        refreshedSnapshot: const WalletSnapshot(
+          isEnabled: true,
+          isInitialized: true,
+          balances: [
+            WalletUnitBalance(
+              mintUrl: 'https://mint.example.com',
+              unit: 'sat',
+              amount: 144,
+              proofCount: 2,
+            ),
+          ],
+        ),
+      );
+
+      final block = await evaluateWalletDeletionBlock(
+        pubkey: pubkey,
+        localStore: store,
+        repository: repo,
+      );
+
+      expect(repo.refreshCalls, 1);
+      expect(
+        block,
+        const WalletAccountDeletionBlock(
+          reason: WalletAccountDeletionBlockReason.hasBalance,
+          balanceSats: 144,
+        ),
+      );
+    });
+
+    test(
+      'blocks on unexpired deposit quote and allows expired quote',
+      () async {
+        final store = InMemoryWalletLocalStore();
+        final now = DateTime.utc(2026, 12, 14, 12);
+        final nowSec = now.millisecondsSinceEpoch ~/ 1000;
+
+        await store.write(
+          WalletLocalState(
+            accountPubkey: pubkey,
+            activeDepositQuotes: [
+              DepositQuote(
+                mintUrl: 'https://mint.example.com',
+                quoteId: 'q-live',
+                bolt11: 'lnbc100n1ptest',
+                amountSats: 50,
+                unit: 'sat',
+                expiresAt: nowSec + 600,
+              ),
             ],
-          },
-        }),
-      );
-      final reason = await evaluateWalletDeletionBlockReason(
-        pubkey: pubkey,
-        localStore: store,
-      );
-      expect(reason, WalletAccountDeletionBlockReason.hasBalance);
-    });
+          ),
+        );
+        final liveBlock = await evaluateWalletDeletionBlock(
+          pubkey: pubkey,
+          localStore: store,
+          clock: () => now,
+        );
+        expect(
+          liveBlock,
+          const WalletAccountDeletionBlock(
+            reason: WalletAccountDeletionBlockReason.hasPendingDeposit,
+            balanceSats: 50,
+          ),
+        );
+
+        await store.write(
+          WalletLocalState(
+            accountPubkey: pubkey,
+            activeDepositQuotes: [
+              DepositQuote(
+                mintUrl: 'https://mint.example.com',
+                quoteId: 'q-expired',
+                bolt11: 'lnbc100n1ptest',
+                amountSats: 50,
+                unit: 'sat',
+                expiresAt: nowSec - 60,
+              ),
+            ],
+          ),
+        );
+        final expiredBlock = await evaluateWalletDeletionBlock(
+          pubkey: pubkey,
+          localStore: store,
+          clock: () => now,
+        );
+        expect(expiredBlock, isNull);
+      },
+    );
 
     test(
       'returns hasPendingExport when an exported token is pending',
@@ -80,11 +473,16 @@ void main() {
             pendingExportedToken: 'cashuB_unclaimed',
           ),
         );
-        final reason = await evaluateWalletDeletionBlockReason(
+        final block = await evaluateWalletDeletionBlock(
           pubkey: pubkey,
           localStore: store,
         );
-        expect(reason, WalletAccountDeletionBlockReason.hasPendingExport);
+        expect(
+          block,
+          const WalletAccountDeletionBlock(
+            reason: WalletAccountDeletionBlockReason.hasPendingExport,
+          ),
+        );
       },
     );
 
@@ -107,24 +505,77 @@ void main() {
             ],
           ),
         );
-        final reason = await evaluateWalletDeletionBlockReason(
+        final block = await evaluateWalletDeletionBlock(
           pubkey: pubkey,
           localStore: store,
         );
-        expect(reason, WalletAccountDeletionBlockReason.hasPendingRecovery);
+        expect(
+          block,
+          const WalletAccountDeletionBlock(
+            reason: WalletAccountDeletionBlockReason.hasPendingRecovery,
+          ),
+        );
       },
     );
 
     test(
       'returns unreadableLocalWallet when local store throws on read',
       () async {
-        final reason = await evaluateWalletDeletionBlockReason(
+        final block = await evaluateWalletDeletionBlock(
           pubkey: pubkey,
           localStore: _ThrowingLocalStore(),
         );
-        expect(reason, WalletAccountDeletionBlockReason.unreadableLocalWallet);
+        expect(
+          block,
+          const WalletAccountDeletionBlock(
+            reason: WalletAccountDeletionBlockReason.unreadableLocalWallet,
+          ),
+        );
       },
     );
+  });
+
+  group('performWalletAccountCleanup', () {
+    test('drains active and closing writers and deletes only target account '
+        'from local store', () async {
+      final store = InMemoryWalletLocalStore();
+      await store.write(const WalletLocalState(accountPubkey: pubkey));
+      await store.write(const WalletLocalState(accountPubkey: otherPubkey));
+
+      final repo = _FakeDeletionWalletRepository(
+        initialSnapshot: const WalletSnapshot(
+          isEnabled: true,
+          isInitialized: true,
+        ),
+      );
+      final closingCompleter = Completer<void>();
+      final activeWallets = <String, WalletRepository>{pubkey: repo};
+      final closingWallets = <String, Future<void>>{
+        pubkey: closingCompleter.future,
+      };
+
+      var cleanupDone = false;
+      final future = performWalletAccountCleanup(
+        pubkey: pubkey,
+        localStore: store,
+        activeWallets: activeWallets,
+        closingWallets: closingWallets,
+      ).then((_) => cleanupDone = true);
+
+      await pumpEventQueue();
+      expect(repo.clearCalls, 1);
+      expect(repo.disposeCalls, 1);
+      expect(activeWallets.containsKey(pubkey), isFalse);
+      // Must wait for prior closing writer before deleting file.
+      expect(cleanupDone, isFalse);
+
+      closingCompleter.complete();
+      await future;
+
+      expect(cleanupDone, isTrue);
+      expect(await store.read(pubkey), isNull);
+      expect(await store.read(otherPubkey), isNotNull);
+    });
   });
 
   group('SecureWalletLocalStore.hasLocalWallet', () {

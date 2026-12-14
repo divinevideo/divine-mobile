@@ -19105,4 +19105,47 @@ class AppLocalizationsAm extends AppLocalizations {
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'ይህ ቶከን ከማይታወቅ mint ($mintHost) የመጣ ነው። ከሚያምኑዋቸው mints ብቻ ቶከኖችን ይውሰዱ።';
   }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'ገና ጊዜው ያላለፈበት ንቁ የLightning ማስቀመጫ ደረሰኝ አለዎት። ይህን መለያ ከመሰረዝዎ በፊት ዋሌትዎን ይክፈቱና ክፍያውን ያረጋግጡ።';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'ዋሌትዎ አሁንም $count sats ይዟል። ይህን መለያ ከመሰረዝዎ በፊት ቀሪ ሂሳብዎን ያውጡ ወይም ይላኩ — የተሰረዙ የፊርማ ቁልፎች ሊመለሱ አይችሉም።',
+      one:
+          'ዋሌትዎ አሁንም $count sat ይዟል። ይህን መለያ ከመሰረዝዎ በፊት ቀሪ ሂሳብዎን ያውጡ ወይም ይላኩ — የተሰረዙ የፊርማ ቁልፎች ሊመለሱ አይችሉም።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'ለማንኛውም ሰርዝ';
+
+  @override
+  String get walletDeleteAccountForfeitTitle => 'የዋሌት ገንዘብን በቋሚነት ይጣሉ?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'ይህን መለያ መሰረዝ የፊርማ ቁልፎቹን በቋሚነት ይሰርዛል። ማንኛውም ቀሪ የecash ሂሳብ ወይም በመጠባበቅ ላይ ያለ ክፍያ ለዘላለም ይጠፋል እና በDivine ሊመለስ አይችልም።';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'ይህን መለያ መሰረዝ የፊርማ ቁልፎቹን በቋሚነት ይሰርዛል። ቀሪው $count sats ለዘላለም ይጠፋል እና በDivine ሊመለስ አይችልም።',
+      one:
+          'ይህን መለያ መሰረዝ የፊርማ ቁልፎቹን በቋሚነት ይሰርዛል። ቀሪው $count sat ለዘላለም ይጠፋል እና በDivine ሊመለስ አይችልም።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction => 'ሰርዝ እና ገንዘቡን ጣል';
 }

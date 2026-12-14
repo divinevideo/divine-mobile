@@ -3,11 +3,13 @@
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
+import 'package:openvine/models/account_enforcement_status.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -17,7 +19,7 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:wallet_repository/wallet_repository.dart';
 
-/// Why permanent account deletion must wait until the user clears their wallet.
+/// Why permanent account deletion must warn before deleting signing keys.
 enum WalletAccountDeletionBlockReason {
   /// The account still holds a non-zero ecash balance.
   hasBalance,
@@ -28,36 +30,160 @@ enum WalletAccountDeletionBlockReason {
   /// An exported Cashu bearer token has not yet been confirmed spent.
   hasPendingExport,
 
+  /// An unexpired Lightning deposit invoice is still awaiting payment or claim.
+  hasPendingDeposit,
+
   /// Local wallet storage exists but could not be read or decrypted.
   unreadableLocalWallet,
 }
 
+/// Structured result returned by [evaluateWalletDeletionBlock] naming both the
+/// blocking reason and the satoshi amount at risk when known.
+@immutable
+class WalletAccountDeletionBlock {
+  /// Creates a [WalletAccountDeletionBlock].
+  const WalletAccountDeletionBlock({
+    required this.reason,
+    this.balanceSats = 0,
+  });
+
+  /// Primary blocking reason.
+  final WalletAccountDeletionBlockReason reason;
+
+  /// Satoshi amount at risk (balance or pending deposit total when known).
+  final int balanceSats;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WalletAccountDeletionBlock &&
+          other.reason == reason &&
+          other.balanceSats == balanceSats;
+
+  @override
+  int get hashCode => Object.hash(reason, balanceSats);
+}
+
+/// Pure resolver for [walletAccessModeProvider], testable without enabling
+/// [kZapWalletCompiled].
+///
+/// - Unauthenticated or unready Nostr session -> [WalletAccessMode.disabled].
+/// - Confirmed protected minor -> [WalletAccessMode.withdrawOnly] if a local
+///   wallet already exists on disk, else [WalletAccessMode.disabled].
+/// - Unverified minor clearance (fail-closed) -> [WalletAccessMode.disabled].
+/// - Confirmed enforced account -> [WalletAccessMode.withdrawOnly].
+/// - Enforcement status not yet confirmed -> [WalletAccessMode.withdrawOnly]
+///   if a local wallet exists on disk (no sending/deposits/sync until
+///   confirmed), else [WalletAccessMode.disabled].
+/// - Cleared adult with confirmed `noRestrictionReported` ->
+///   [WalletAccessMode.full].
+@visibleForTesting
+WalletAccessMode resolveWalletAccessMode({
+  required bool isAuthenticated,
+  required bool isNostrSessionReady,
+  required bool isProtectedMinor,
+  required bool isProtectedMinorCleared,
+  required bool hasLocalWallet,
+  required bool isEnforcementCleared,
+  required bool isAccountEnforced,
+}) {
+  if (!isAuthenticated || !isNostrSessionReady) {
+    return WalletAccessMode.disabled;
+  }
+  if (isProtectedMinor) {
+    return hasLocalWallet
+        ? WalletAccessMode.withdrawOnly
+        : WalletAccessMode.disabled;
+  }
+  if (!isProtectedMinorCleared) {
+    return WalletAccessMode.disabled;
+  }
+  if (isAccountEnforced) {
+    return WalletAccessMode.withdrawOnly;
+  }
+  if (!isEnforcementCleared) {
+    return hasLocalWallet
+        ? WalletAccessMode.withdrawOnly
+        : WalletAccessMode.disabled;
+  }
+  return WalletAccessMode.full;
+}
+
+/// Pure resolver indicating whether public receiving endpoints (Lightning
+/// address and NIP-61 kind `10019`) must be retracted for the current session.
+///
+/// Applies to every confirmed protected minor and every enforced account,
+/// whether or not a local wallet file exists on this device.
+@visibleForTesting
+bool shouldRetractWalletReceiveEndpoints({
+  required bool isAuthenticated,
+  required bool isNostrSessionReady,
+  required bool isProtectedMinor,
+  required bool isAccountEnforced,
+}) =>
+    isAuthenticated &&
+    isNostrSessionReady &&
+    (isProtectedMinor || isAccountEnforced);
+
 /// Evaluates whether [pubkey] has local or live wallet state that would be
 /// permanently stranded if signing keys were deleted right now.
+///
+/// When an enabled [repository] is provided, refreshes it first (bounded to 2s)
+/// so paid deposit invoices claim into balance and live balances are current.
 @visibleForTesting
-Future<WalletAccountDeletionBlockReason?> evaluateWalletDeletionBlockReason({
+Future<WalletAccountDeletionBlock?> evaluateWalletDeletionBlock({
   required String pubkey,
   required WalletLocalStore localStore,
   WalletRepository? repository,
+  DateTime Function()? clock,
 }) async {
+  if (repository != null && repository.isEnabled) {
+    try {
+      await repository.refresh().timeout(const Duration(seconds: 2));
+    } on Object {
+      // Offline or relay timeout: fall back to local encrypted store + snapshot.
+    }
+  }
+
   WalletLocalState? local;
   try {
     local = await localStore.read(pubkey);
   } on Object {
-    return WalletAccountDeletionBlockReason.unreadableLocalWallet;
+    return const WalletAccountDeletionBlock(
+      reason: WalletAccountDeletionBlockReason.unreadableLocalWallet,
+    );
   }
 
   final pendingExport =
       local?.pendingExportedToken ?? repository?.pendingExportedToken;
   if (pendingExport != null && pendingExport.trim().isNotEmpty) {
-    return WalletAccountDeletionBlockReason.hasPendingExport;
+    return const WalletAccountDeletionBlock(
+      reason: WalletAccountDeletionBlockReason.hasPendingExport,
+    );
   }
 
   final hasUnsettledLocal = local?.pendingOperations.isNotEmpty ?? false;
   final hasUnsettledLive =
       (repository?.currentSnapshot.unsettledOperationCount ?? 0) > 0;
   if (hasUnsettledLocal || hasUnsettledLive) {
-    return WalletAccountDeletionBlockReason.hasPendingRecovery;
+    return const WalletAccountDeletionBlock(
+      reason: WalletAccountDeletionBlockReason.hasPendingRecovery,
+    );
+  }
+
+  final nowSec = (clock ?? DateTime.now)().millisecondsSinceEpoch ~/ 1000;
+  final unexpiredDeposits = (local?.activeDepositQuotes ?? const [])
+      .where((quote) => quote.expiresAt == null || quote.expiresAt! > nowSec)
+      .toList();
+  if (unexpiredDeposits.isNotEmpty) {
+    final depositTotal = unexpiredDeposits.fold<int>(
+      0,
+      (sum, quote) => sum + quote.amountSats,
+    );
+    return WalletAccountDeletionBlock(
+      reason: WalletAccountDeletionBlockReason.hasPendingDeposit,
+      balanceSats: depositTotal,
+    );
   }
 
   final localSats =
@@ -66,10 +192,38 @@ Future<WalletAccountDeletionBlockReason?> evaluateWalletDeletionBlockReason({
           .fold<int>(0, (sum, proof) => sum + proof.amount) ??
       0;
   final liveSats = repository?.currentSnapshot.totalSats ?? 0;
-  if (localSats > 0 || liveSats > 0) {
-    return WalletAccountDeletionBlockReason.hasBalance;
+  final totalSats = localSats > liveSats ? localSats : liveSats;
+  if (totalSats > 0) {
+    return WalletAccountDeletionBlock(
+      reason: WalletAccountDeletionBlockReason.hasBalance,
+      balanceSats: totalSats,
+    );
   }
   return null;
+}
+
+/// Drains any active or closing wallet repository for [pubkey] and wipes the
+/// encrypted wallet blob and Keystore key on permanent account deletion.
+@visibleForTesting
+Future<void> performWalletAccountCleanup({
+  required String pubkey,
+  required WalletLocalStore localStore,
+  required Map<String, WalletRepository> activeWallets,
+  required Map<String, Future<void>> closingWallets,
+}) async {
+  final active = activeWallets.remove(pubkey);
+  if (active != null) {
+    try {
+      await active.clearLocalState();
+    } finally {
+      await active.dispose();
+    }
+  }
+  final closing = closingWallets[pubkey];
+  if (closing != null) {
+    await closing;
+  }
+  await localStore.delete(pubkey);
 }
 
 /// Factory providing the encrypted local wallet store (overridable in tests).
@@ -91,38 +245,142 @@ final FutureProviderFamily<bool, String> walletHasLocalStateProvider =
       return ref.watch(walletLocalStoreProvider).hasLocalWallet(pubkey);
     });
 
+/// Tracks `(pubkey -> nostrClient)` pairs whose receive endpoints have already
+/// been retracted during the current session.
+final _retractedReceiveSessionsProvider = Provider<Map<String, Object>>(
+  (ref) => {},
+);
+
+/// Whether Funnelcake has confirmed `noRestrictionReported` for the active
+/// account and no restriction is held in memory (fail-closed on startup).
+final _accountEnforcementClearedProvider = Provider<bool>((ref) {
+  if (ref.watch(lastConfirmedRestrictionProvider) != null) return false;
+  final asyncStatus = ref.watch(accountEnforcementStatusProvider);
+  return asyncStatus.value?.kind ==
+      AccountEnforcementKind.noRestrictionReported;
+});
+
+/// Whether the current authenticated session must retract public receiving
+/// endpoints (Lightning address and NIP-61 kind `10019`).
+final _walletShouldRetractProvider = Provider<bool>((ref) {
+  if (!kZapWalletCompiled) return false;
+  final isAuthenticated =
+      ref.watch(currentAuthStateProvider) == AuthState.authenticated;
+  final session = ref.watch(nostrSessionProvider);
+  final isNostrSessionReady =
+      session.isReadyForActiveClient &&
+      session.pubkey != null &&
+      session.client != null;
+  return shouldRetractWalletReceiveEndpoints(
+    isAuthenticated: isAuthenticated,
+    isNostrSessionReady: isNostrSessionReady,
+    isProtectedMinor: ref.watch(isProtectedMinorProvider),
+    isAccountEnforced: ref.watch(isAccountEnforcedProvider),
+  );
+});
+
 /// Effective wallet access mode for the current session.
-///
-/// - [WalletAccessMode.disabled]: compiled out, signed out, unverified minor
-///   clearance (fail-closed), or confirmed minor with no existing local wallet.
-/// - [WalletAccessMode.withdrawOnly]: enforced account (suspended/banned/
-///   age-review-closed) or confirmed minor with existing local wallet state
-///   (receive endpoints retracted, sending Zaps blocked, withdraw/export open).
-/// - [WalletAccessMode.full]: cleared adult account with no active enforcement.
 final walletAccessModeProvider = Provider<WalletAccessMode>((ref) {
   if (!kZapWalletCompiled) return WalletAccessMode.disabled;
-  final authState = ref.watch(currentAuthStateProvider);
-  if (authState != AuthState.authenticated) return WalletAccessMode.disabled;
+  final isAuthenticated =
+      ref.watch(currentAuthStateProvider) == AuthState.authenticated;
   final session = ref.watch(nostrSessionProvider);
   final pubkey = session.pubkey;
-  if (!session.isReadyForActiveClient || pubkey == null) {
-    return WalletAccessMode.disabled;
-  }
+  final nostrClient = session.client;
+  final isNostrSessionReady =
+      session.isReadyForActiveClient && pubkey != null && nostrClient != null;
 
-  if (ref.watch(isProtectedMinorProvider)) {
-    final hasLocal =
-        ref.watch(walletHasLocalStateProvider(pubkey)).value ?? false;
-    return hasLocal ? WalletAccessMode.withdrawOnly : WalletAccessMode.disabled;
-  }
+  final isProtectedMinor = ref.watch(isProtectedMinorProvider);
+  final isProtectedMinorCleared = ref.watch(protectedMinorClearanceProvider);
+  final hasLocalWallet =
+      pubkey != null &&
+      (ref.watch(walletHasLocalStateProvider(pubkey)).value ?? false);
+  final isAccountEnforced = ref.watch(isAccountEnforcedProvider);
+  final isEnforcementCleared = ref.watch(_accountEnforcementClearedProvider);
+  final shouldRetract = ref.watch(_walletShouldRetractProvider);
 
-  final clearedMinor = ref.watch(protectedMinorClearanceProvider);
-  if (!clearedMinor) return WalletAccessMode.disabled;
+  final mode = resolveWalletAccessMode(
+    isAuthenticated: isAuthenticated,
+    isNostrSessionReady: isNostrSessionReady,
+    isProtectedMinor: isProtectedMinor,
+    isProtectedMinorCleared: isProtectedMinorCleared,
+    hasLocalWallet: hasLocalWallet,
+    isEnforcementCleared: isEnforcementCleared,
+    isAccountEnforced: isAccountEnforced,
+  );
 
-  if (ref.watch(isAccountEnforcedProvider)) {
-    return WalletAccessMode.withdrawOnly;
+  if (mode == WalletAccessMode.full && pubkey != null) {
+    // Allow future retraction if enforcement or minor status is applied later.
+    ref.read(_retractedReceiveSessionsProvider).remove(pubkey);
+  } else if (shouldRetract && pubkey != null && nostrClient != null) {
+    // Retract previously published receive endpoints even when no screen is
+    // watching [walletRepositoryProvider] (e.g., feed-only session or a
+    // confirmed protected minor on a fresh install with no local wallet file).
+    // Defer to a microtask so any watching [walletRepositoryProvider] claims
+    // retraction on its live repository first.
+    unawaited(
+      Future<void>.microtask(() {
+        if (!ref.mounted) return;
+        _scheduleBackgroundEndpointRetractionIfNeeded(
+          ref,
+          pubkey: pubkey,
+          nostrClient: nostrClient,
+        );
+      }),
+    );
   }
-  return WalletAccessMode.full;
+  return mode;
 });
+
+void _scheduleBackgroundEndpointRetractionIfNeeded(
+  Ref ref, {
+  required String pubkey,
+  required NostrClient nostrClient,
+}) {
+  final retractedSessions = ref.read(_retractedReceiveSessionsProvider);
+  if (identical(retractedSessions[pubkey], nostrClient)) return;
+  if (ref.read(_activeWalletsProvider)[pubkey] != null) return;
+  retractedSessions[pubkey] = nostrClient;
+
+  final localStore = ref.read(walletLocalStoreProvider);
+  final closingWallets = ref.read(_closingWalletsProvider);
+  final authService = ref.read(authServiceProvider);
+
+  final tempRepo = CashuWalletRepository(
+    accountPubkey: pubkey,
+    signer: nostrClient.signer,
+    nostrClient: nostrClient,
+    localStore: localStore,
+    previousSessionClosed: closingWallets[pubkey],
+    isSessionActive: () => authService.currentPublicKeyHex == pubkey,
+    canSendZaps: () => false,
+    config: CashuWalletConfig(
+      defaultMintUrl: configuredZapDefaultMintUrl(),
+      lightningAddressApiBaseUrl: configuredZapLightningAddressApiBaseUrl(),
+    ),
+  );
+  final task = Future<void>(() async {
+    try {
+      await tempRepo.retractReceiveEndpoints();
+    } on Object catch (error) {
+      Log.warning(
+        'Background wallet endpoint retraction skipped (${error.runtimeType})',
+        name: 'WalletProviders',
+        category: LogCategory.system,
+      );
+    } finally {
+      await tempRepo.dispose();
+    }
+  });
+  closingWallets[pubkey] = task;
+  unawaited(
+    task.whenComplete(() {
+      closingWallets.removeWhere(
+        (key, value) => key == pubkey && identical(value, task),
+      );
+    }),
+  );
+}
 
 /// Whether the Cashu wallet hub is accessible for the current session
 /// (either [WalletAccessMode.full] or [WalletAccessMode.withdrawOnly]).
@@ -146,31 +404,20 @@ final _closingWalletsProvider = Provider<Map<String, Future<void>>>(
 
 /// Guard invoked by the account deletion flow before destructive confirmation.
 ///
-/// Returns a non-null [WalletAccountDeletionBlockReason] when deleting signing
-/// keys now would strand ecash funds or an unsettled payment.
+/// Returns a non-null [WalletAccountDeletionBlock] when deleting signing keys
+/// now would strand ecash funds, an unexpired deposit quote, or an unsettled
+/// payment.
 final walletAccountDeletionGuardProvider =
-    Provider<Future<WalletAccountDeletionBlockReason?> Function(String pubkey)>(
+    Provider<Future<WalletAccountDeletionBlock?> Function(String pubkey)>(
       (ref) {
         if (!kZapWalletCompiled) {
           return (_) async => null;
         }
-        return (pubkey) async {
-          final active = ref.read(_activeWalletsProvider)[pubkey];
-          if (active != null &&
-              active.isEnabled &&
-              !active.currentSnapshot.isInitialized) {
-            try {
-              await active.refresh().timeout(const Duration(seconds: 2));
-            } on Object {
-              // Offline or relay timeout: fall back to local encrypted store.
-            }
-          }
-          return evaluateWalletDeletionBlockReason(
-            pubkey: pubkey,
-            localStore: ref.read(walletLocalStoreProvider),
-            repository: active,
-          );
-        };
+        return (pubkey) => evaluateWalletDeletionBlock(
+          pubkey: pubkey,
+          localStore: ref.read(walletLocalStoreProvider),
+          repository: ref.read(_activeWalletsProvider)[pubkey],
+        );
       },
     );
 
@@ -185,21 +432,12 @@ final walletAccountCleanupProvider =
         return (_) async {};
       }
       return (pubkey) async {
-        final activeWallets = ref.read(_activeWalletsProvider);
-        final closingWallets = ref.read(_closingWalletsProvider);
-        final active = activeWallets.remove(pubkey);
-        if (active != null) {
-          try {
-            await active.clearLocalState();
-          } finally {
-            await active.dispose();
-          }
-        }
-        final closing = closingWallets[pubkey];
-        if (closing != null) {
-          await closing;
-        }
-        await ref.read(walletLocalStoreProvider).delete(pubkey);
+        await performWalletAccountCleanup(
+          pubkey: pubkey,
+          localStore: ref.read(walletLocalStoreProvider),
+          activeWallets: ref.read(_activeWalletsProvider),
+          closingWallets: ref.read(_closingWalletsProvider),
+        );
         ref.invalidate(walletHasLocalStateProvider(pubkey));
       };
     });
@@ -217,6 +455,7 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
   if (accessMode == WalletAccessMode.disabled) {
     return const DisabledWalletRepository();
   }
+  final shouldRetract = ref.watch(_walletShouldRetractProvider);
 
   final session = ref.watch(nostrSessionProvider);
   final pubkey = session.pubkey;
@@ -228,6 +467,7 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
   final localStore = ref.watch(walletLocalStoreProvider);
   final activeWallets = ref.read(_activeWalletsProvider);
   final closingWallets = ref.read(_closingWalletsProvider);
+  final retractedSessions = ref.read(_retractedReceiveSessionsProvider);
 
   final repository = CashuWalletRepository(
     accountPubkey: pubkey,
@@ -253,6 +493,8 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
   activeWallets[pubkey] = repository;
 
   if (accessMode == WalletAccessMode.full) {
+    // Allow future retraction if enforcement or minor status is applied later.
+    retractedSessions.remove(pubkey);
     // Trigger idempotent zero-setup initialization once per authenticated
     // session (Decision D3 / D3a / D13).
     unawaited(
@@ -274,13 +516,18 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
           }),
     );
   } else {
-    // Withdraw-only mode: never create a new wallet. If the account was marked
-    // as a protected minor after setup, immediately retract receive endpoints
-    // (Lightning address + kind 10019) while keeping local proofs spendable.
-    final isProtectedMinor = ref.read(isProtectedMinorProvider);
+    // Withdraw-only mode: never create a new wallet. Whenever the account is
+    // confirmed enforced or a marked protected minor, retract public receive
+    // endpoints (Lightning address + kind 10019) while keeping local proofs
+    // spendable for withdrawal.
+    final needsRetraction =
+        shouldRetract && !identical(retractedSessions[pubkey], nostrClient);
+    if (needsRetraction) {
+      retractedSessions[pubkey] = nostrClient;
+    }
     unawaited(
       Future<void>(() async {
-        if (isProtectedMinor) {
+        if (needsRetraction) {
           await repository.retractReceiveEndpoints();
         }
         await repository.refresh();
