@@ -16,7 +16,7 @@ import 'package:openvine/utils/external_link_launcher.dart'
     show isSignedInProfileNpub;
 import 'package:openvine/widgets/branded_loading_scaffold.dart';
 
-class UsernameProfileScreen extends StatelessWidget {
+class UsernameProfileScreen extends StatefulWidget {
   static const routeName = 'username-profile';
 
   const UsernameProfileScreen({required this.username, super.key});
@@ -24,21 +24,45 @@ class UsernameProfileScreen extends StatelessWidget {
   final String username;
 
   @override
+  State<UsernameProfileScreen> createState() => _UsernameProfileScreenState();
+}
+
+class _UsernameProfileScreenState extends State<UsernameProfileScreen> {
+  bool _didNavigate = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Subscribe to ModalRoute.isCurrent so if the lookup completed while a
+    // modal or pushed overlay obscured this route, resuming visibility still
+    // completes navigation instead of stranding the user on a spinner.
+    if (ModalRoute.isCurrentOf(context) == true) {
+      final state = context.read<UsernameProfileCubit>().state;
+      if (state is UsernameProfileReady && !_didNavigate) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _navigateIfCurrent(state);
+        });
+      }
+    }
+  }
+
+  void _navigateIfCurrent(UsernameProfileReady state) {
+    if (_didNavigate || ModalRoute.isCurrentOf(context) != true) return;
+    _didNavigate = true;
+    if (isSignedInProfileNpub(context, state.npub)) {
+      GoRouter.of(context).go(ProfileScreenRouter.pathForNpub(state.npub));
+    } else {
+      context.pushReplacement(OtherProfileRouteData(npub: state.npub).location);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) =>
       BlocConsumer<UsernameProfileCubit, UsernameProfileState>(
         listener: (context, state) {
-          if (state is! UsernameProfileReady ||
-              ModalRoute.of(context)?.isCurrent != true) {
-            return;
-          }
-          if (isSignedInProfileNpub(context, state.npub)) {
-            GoRouter.of(
-              context,
-            ).go(ProfileScreenRouter.pathForNpub(state.npub));
-          } else {
-            context.pushReplacement(
-              OtherProfileRouteData(npub: state.npub).location,
-            );
+          if (state is UsernameProfileReady) {
+            _navigateIfCurrent(state);
           }
         },
         builder: (context, state) {
@@ -62,7 +86,9 @@ class UsernameProfileScreen extends StatelessWidget {
                   DivineButton(
                     label: context.l10n.commonRetry,
                     onPressed: () => unawaited(
-                      context.read<UsernameProfileCubit>().resolve(username),
+                      context.read<UsernameProfileCubit>().resolve(
+                        widget.username,
+                      ),
                     ),
                   ),
                 ],

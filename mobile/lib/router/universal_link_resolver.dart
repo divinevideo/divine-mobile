@@ -74,8 +74,11 @@ String? deepLinkRouterPath(DeepLink deepLink) {
       return ProfileScreenRouter.pathForNpub(npub);
     case DeepLinkType.profileUsername:
       final username = deepLink.username;
-      if (username == null || username.isEmpty) return null;
-      return RoutePaths.profileUsernameFor(username);
+      final canonical = username == null
+          ? null
+          : validateRoutableDivineUsername(username);
+      if (canonical == null) return null;
+      return RoutePaths.profileUsernameFor(canonical);
     case DeepLinkType.hashtag:
       final tag = deepLink.hashtag;
       if (tag == null || tag.isEmpty) return null;

@@ -332,16 +332,18 @@ class DeepLinkService {
         );
       }
 
-      // Handle /u/{userId} or /u/{userId}/play:
+      // Handle /u/{userId} or /u/{userId}/play (with optional trailing slash):
       // - Public Nostr identifiers (npub, nprofile, 64-char hex) resolve
       //   synchronously to DeepLinkType.profile.
       // - Validated Divine usernames resolve asynchronously via
       //   DeepLinkType.profileUsername (/u/:username).
-      if ((pathSegments.length == 2 ||
-              (pathSegments.length == 3 && pathSegments[2] == 'play')) &&
-          pathSegments[0] == 'u') {
+      final nonEmptySegments = pathSegments.where((s) => s.isNotEmpty).toList();
+      if ((nonEmptySegments.length == 2 ||
+              (nonEmptySegments.length == 3 &&
+                  nonEmptySegments[2] == 'play')) &&
+          nonEmptySegments[0] == 'u') {
         final normalized = normalizePublicIdentifier(
-          pathSegments[1].toLowerCase(),
+          nonEmptySegments[1].toLowerCase(),
         );
         if (normalized != null) {
           final npub = NostrKeyUtils.encodePubKey(normalized.hexPubkey);

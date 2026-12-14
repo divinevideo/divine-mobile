@@ -3,12 +3,14 @@
 
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_sdk/nip05/nip05_validor.dart';
 import 'package:openvine/blocs/username_profile/username_profile_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -379,7 +381,154 @@ void main() {
           customSchemeToRouterPath(Uri.parse('divine:///u/%20alice')),
           isNull,
         );
+        expect(
+          DeepLinkService.parseDeepLink(
+            'https://divine.video/u/$syntheticTestNpub/',
+          ),
+          isA<DeepLink>()
+              .having((d) => d.type, 'type', DeepLinkType.profile)
+              .having((d) => d.npub, 'npub', syntheticTestNpub),
+        );
+        expect(
+          deepLinkRouterPath(
+            const DeepLink(
+              type: DeepLinkType.profileUsername,
+              username: '../settings',
+            ),
+          ),
+          isNull,
+        );
+      },
+    );
+
+    testWidgets(
+      'typed route accepts mixed-case /u/Alice and normalizes to alice',
+      (tester) async {
+        final originalDio = Nip05Validor.dio;
+        Nip05Validor.dio = Dio()..httpClientAdapter = _FakeNip05Adapter();
+        addTearDown(() => Nip05Validor.dio = originalDio);
+
+        final state = _MockRouterState();
+        when(() => state.uri).thenReturn(Uri.parse('/u/Alice'));
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) =>
+                  const UsernameProfileRouteData(username: 'Alice').build(
+                    context,
+                    state,
+                  ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RouteErrorScreen), findsNothing);
+        expect(find.byType(UsernameProfileScreen), findsOneWidget);
+        expect(
+          tester
+              .widget<UsernameProfileScreen>(
+                find.byType(UsernameProfileScreen),
+              )
+              .username,
+          equals('alice'),
+        );
+      },
+    );
+
+    testWidgets(
+      'navigates after an obscuring overlay is popped if lookup finished underneath',
+      (tester) async {
+        final lookup = Completer<String?>();
+        final cubit = UsernameProfileCubit(
+          lookupNip05Pubkey: (_) => lookup.future,
+        );
+        addTearDown(cubit.close);
+
+        final router = GoRouter(
+          initialLocation: '/u/alice',
+          routes: [
+            GoRoute(
+              path: '/u/:username',
+              builder: (_, state) => BlocProvider<UsernameProfileCubit>.value(
+                value: cubit,
+                child: UsernameProfileScreen(
+                  username: state.pathParameters['username']!,
+                ),
+              ),
+            ),
+            GoRoute(
+              path: OtherProfileScreen.pathWithNpub,
+              builder: (_, state) =>
+                  Scaffold(body: Text('other:${state.pathParameters['npub']}')),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authServiceProvider.overrideWithValue(
+                createMockAuthService(
+                  currentPublicKeyHex: testPubkeyFromSeed(9),
+                ),
+              ),
+            ],
+            child: MaterialApp.router(
+              routerConfig: router,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+            ),
+          ),
+        );
+        unawaited(cubit.resolve('alice'));
+        await tester.pump();
+
+        // Push a modal dialog on top of /u/alice while lookup is pending.
+        final navigator = Navigator.of(
+          tester.element(find.byType(UsernameProfileScreen)),
+        );
+        unawaited(
+          showDialog<void>(
+            context: navigator.context,
+            builder: (_) => const AlertDialog(content: Text('overlay')),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('overlay'), findsOneWidget);
+
+        // Complete lookup while dialog obscures the route.
+        lookup.complete(syntheticTestPubkey);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.text('overlay'), findsOneWidget);
+        expect(find.text('other:$syntheticTestNpub'), findsNothing);
+
+        // Dismiss the overlay — UsernameProfileScreen resumes and completes nav.
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(find.text('other:$syntheticTestNpub'), findsOneWidget);
       },
     );
   });
+}
+
+class _FakeNip05Adapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString(
+    '{"names":{}}',
+    200,
+    headers: {
+      Headers.contentTypeHeader: ['application/json'],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
 }

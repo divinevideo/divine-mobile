@@ -35,7 +35,7 @@ class UsernameProfileRouteData extends GoRouteData
     final canonical = incoming == null
         ? null
         : divineProfileUsernameForUri(incoming);
-    if (canonical == null || canonical != username) {
+    if (canonical == null || canonical != username.toLowerCase()) {
       return RouteErrorScreen(message: context.l10n.routeUnknownPath);
     }
 
