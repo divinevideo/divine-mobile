@@ -419,7 +419,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     self.textureOutput?.forceRefresh(for: actualTime, isRetry: true)
                     self.syncAudioOverlays()
                     self.resumeAfterCompletedSeek()
-                    self.safePreroll(at: actualTime)
+                    self.safePreroll(at: actualTime, isRetry: true)
                 }
             }
         }
@@ -732,12 +732,15 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     self.safePreroll(at: startTime)
                 }
 
-                if seekingItem?.status != .failed {
+                if self.player === seekingPlayer,
+                    self.player?.currentItem?.status != .failed,
+                    self.currentStatus != "error",
+                    self.currentStatus != "completed" {
                     self.currentStatus = "ready"
+                    self.playsWhenLeavingEnd = false
                     self.errorMessage = nil
                     self.errorCode = nil
                 }
-                self.playsWhenLeavingEnd = false
                 self.clearSetClipsTimeout()
                 self.startClipAudioLoop()
                 // After the direct start: a download already complete answers
@@ -1394,7 +1397,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             return
         }
         let targetPositionMs = Int64(positionMs)
-        reportedPositionOverrideMs = targetPositionMs
         let time = CMTime(value: targetPositionMs, timescale: 1000)
         // Seeking off the end leaves it, as ExoPlayer leaves STATE_ENDED.
         if currentStatus == "completed" { currentStatus = "ready" }
@@ -1408,6 +1410,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             result(nil)
             return
         }
+        reportedPositionOverrideMs = targetPositionMs
         // Weak, so a seek that never completes cannot keep the player alive
         // after `dispose()`.
         seekingPlayer.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) {
@@ -1630,7 +1633,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         resumesSeekOnForeground = false
         if currentStatus == "completed" { currentStatus = "ready" }
         let targetPositionMs = Int64((clipOffsets[index] * 1000).rounded())
-        reportedPositionOverrideMs = targetPositionMs
         let targetTime = CMTime(seconds: clipOffsets[index], preferredTimescale: 600)
         let generation = beginSeek(to: targetTime)
         guard let seekingPlayer = player, let seekingItem = seekingPlayer.currentItem,
@@ -1640,6 +1642,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             result(nil)
             return
         }
+        reportedPositionOverrideMs = targetPositionMs
         seekingPlayer.seek(to: targetTime, toleranceBefore: .zero, toleranceAfter: .zero) {
             [weak self, weak seekingPlayer, weak seekingItem] finished in
             Self.onMain {
@@ -2197,13 +2200,13 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// is mutated here without synchronization. All current callers
     /// (setClips Task @MainActor, MethodChannel callbacks, and seek
     /// completion handlers via `Self.onMain`) execute on the main thread.
-    private func safePreroll(at time: CMTime) {
+    private func safePreroll(at time: CMTime, isRetry: Bool = false) {
         assert(Thread.isMainThread, "safePreroll must be called on the main thread")
         cancelPendingPreroll()
         guard pendingSeek == nil, let player = self.player, let item = player.currentItem,
             player.rate == 0 else { return }
         if player.status == .readyToPlay {
-            prerollReadyPlayer(player, item: item, at: time)
+            prerollReadyPlayer(player, item: item, at: time, isRetry: isRetry)
             return
         }
         let generation = seekGeneration
@@ -2220,12 +2223,14 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     obsPlayer.currentItem === item else { return }
                 self.pendingPrerollObservation?.invalidate()
                 self.pendingPrerollObservation = nil
-                self.prerollReadyPlayer(obsPlayer, item: item, at: time)
+                self.prerollReadyPlayer(obsPlayer, item: item, at: time, isRetry: isRetry)
             }
         }
     }
 
-    private func prerollReadyPlayer(_ player: AVPlayer, item: AVPlayerItem, at time: CMTime) {
+    private func prerollReadyPlayer(
+        _ player: AVPlayer, item: AVPlayerItem, at time: CMTime, isRetry: Bool = false
+    ) {
         guard pendingSeek == nil, player.rate == 0, player.status == .readyToPlay,
             player.currentItem === item else { return }
         let generation = seekGeneration
@@ -2235,7 +2240,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             DispatchQueue.main.async { [weak self, weak player, weak item] in
                 guard let self, self.prerollGeneration == prerollToken,
                     self.seekGeneration == generation, let player, let item else { return }
-                self.finishPausedPreroll(player, item: item, at: time)
+                self.finishPausedPreroll(player, item: item, at: time, isRetry: isRetry)
             }
         }
     }
@@ -2243,13 +2248,15 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// Applies a paused-frame preroll only while its original player and item
     /// are still paused with no newer seek. Stepping cancels an in-flight
     /// seek, just as stepping after play() would stop playback again.
-    func finishPausedPreroll(_ player: AVPlayer, item: AVPlayerItem, at time: CMTime) {
+    func finishPausedPreroll(
+        _ player: AVPlayer, item: AVPlayerItem, at time: CMTime, isRetry: Bool = false
+    ) {
         assert(Thread.isMainThread, "finishPausedPreroll must be called on the main thread")
         guard pendingSeek == nil, self.player === player, player.currentItem === item,
             player.rate == 0 else { return }
         let generation = seekGeneration
         nudgeOutputQueue()
-        textureOutput?.forceRefresh(for: time)
+        textureOutput?.forceRefresh(for: time, isRetry: isRetry)
         // Stepping produces its output asynchronously; only a real frame
         // delivered to the texture may mark firstFrameRendered.
         DispatchQueue.main.async { [weak self, weak player, weak item] in

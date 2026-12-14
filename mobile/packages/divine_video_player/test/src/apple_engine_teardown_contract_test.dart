@@ -240,8 +240,13 @@ void main() {
         );
         final safePrerollBody = _slice(
           instance,
-          'private func safePreroll(at time: CMTime)',
+          'private func safePreroll(at time: CMTime',
           'private func prerollReadyPlayer(',
+        );
+        final finishPausedPrerollBody = _slice(
+          instance,
+          'func finishPausedPreroll(',
+          'private func nudgeOutputQueue()',
         );
 
         expect(
@@ -308,6 +313,14 @@ void main() {
               'Observing player.status with [.initial, .new] and a one-shot '
               'guard closes the race where status reaches .readyToPlay between '
               'the synchronous check and KVO registration.',
+        );
+        expect(
+          finishPausedPrerollBody,
+          contains('textureOutput?.forceRefresh(for: time, isRetry: isRetry)'),
+          reason:
+              'A stuck-seek retry preroll must preserve isRetry so '
+              'un-decodable paused frames cannot re-enter an infinite '
+              'recovery loop.',
         );
       },
     );

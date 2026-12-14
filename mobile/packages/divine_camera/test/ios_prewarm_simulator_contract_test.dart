@@ -25,11 +25,13 @@ void main() {
         '#if targetEnvironment(simulator)',
       );
       final elseBranch = preWarm.indexOf('#else');
+      final endIf = preWarm.lastIndexOf('#endif');
       final assetWriter = preWarm.indexOf('AVAssetWriter(');
       final audioSession = preWarm.indexOf('AVAudioSession.sharedInstance()');
 
       expect(simulatorGuard, greaterThanOrEqualTo(0));
       expect(elseBranch, greaterThan(simulatorGuard));
+      expect(endIf, greaterThan(elseBranch));
       expect(
         preWarm.substring(simulatorGuard, elseBranch),
         contains('return'),
@@ -40,13 +42,13 @@ void main() {
       );
       expect(
         audioSession,
-        greaterThan(elseBranch),
+        allOf(greaterThan(elseBranch), lessThan(endIf)),
         reason:
             'Simulator must not mutate the shared AVAudioSession at launch.',
       );
       expect(
         assetWriter,
-        greaterThan(elseBranch),
+        allOf(greaterThan(elseBranch), lessThan(endIf)),
         reason: 'Physical devices keep VideoToolbox pre-warming in #else.',
       );
     });
