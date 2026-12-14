@@ -34,10 +34,12 @@ class _FakeDeletionWalletRepository implements WalletRepository {
   _FakeDeletionWalletRepository({
     required WalletSnapshot initialSnapshot,
     this.refreshedSnapshot,
+    this.refreshError,
   }) : _snapshot = initialSnapshot;
 
   WalletSnapshot _snapshot;
   final WalletSnapshot? refreshedSnapshot;
+  final Object? refreshError;
   int refreshCalls = 0;
   int clearCalls = 0;
   int disposeCalls = 0;
@@ -57,6 +59,7 @@ class _FakeDeletionWalletRepository implements WalletRepository {
   @override
   Future<WalletSnapshot> refresh() async {
     refreshCalls++;
+    if (refreshError case final error?) throw error;
     if (refreshedSnapshot case final next?) {
       _snapshot = next;
     }
@@ -435,7 +438,8 @@ void main() {
           liveBlock,
           const WalletAccountDeletionBlock(
             reason: WalletAccountDeletionBlockReason.hasPendingDeposit,
-            balanceSats: 50,
+            pendingDepositSats: 50,
+            pendingDeposits: 1,
           ),
         );
 
@@ -463,10 +467,79 @@ void main() {
           expiredBlock,
           const WalletAccountDeletionBlock(
             reason: WalletAccountDeletionBlockReason.hasPendingRecovery,
+            pendingDepositSats: 50,
+            pendingDeposits: 1,
           ),
         );
       },
     );
+
+    test('warns when a known wallet could not be reconciled', () async {
+      final store = InMemoryWalletLocalStore();
+      final repository = _FakeDeletionWalletRepository(
+        initialSnapshot: const WalletSnapshot(
+          isEnabled: true,
+          isInitialized: true,
+        ),
+        refreshError: StateError('Relay unavailable'),
+      );
+
+      final block = await evaluateWalletDeletionBlock(
+        pubkey: pubkey,
+        localStore: store,
+        repository: repository,
+      );
+
+      expect(
+        block,
+        const WalletAccountDeletionBlock(
+          reason: WalletAccountDeletionBlockReason.hasPendingRecovery,
+          hasUncertainWallet: true,
+        ),
+      );
+    });
+
+    test('detects a new balance even with an already pending export', () async {
+      final store = InMemoryWalletLocalStore();
+      await store.write(
+        const WalletLocalState(
+          accountPubkey: pubkey,
+          pendingExportedToken: 'cashuB_unclaimed',
+        ),
+      );
+      final initial = await evaluateWalletDeletionBlock(
+        pubkey: pubkey,
+        localStore: store,
+      );
+      final repo = _FakeDeletionWalletRepository(
+        initialSnapshot: const WalletSnapshot(
+          isEnabled: true,
+          isInitialized: true,
+        ),
+        refreshedSnapshot: const WalletSnapshot(
+          isEnabled: true,
+          isInitialized: true,
+          balances: [
+            WalletUnitBalance(
+              mintUrl: 'https://mint.example.com',
+              unit: 'sat',
+              amount: 52,
+              proofCount: 1,
+            ),
+          ],
+        ),
+      );
+
+      final updated = await evaluateWalletDeletionBlock(
+        pubkey: pubkey,
+        localStore: store,
+        repository: repo,
+      );
+
+      expect(updated?.reason, initial?.reason);
+      expect(updated?.balanceSats, 52);
+      expect(updated, isNot(initial));
+    });
 
     test(
       'returns hasPendingExport when an exported token is pending',
@@ -486,6 +559,7 @@ void main() {
           block,
           const WalletAccountDeletionBlock(
             reason: WalletAccountDeletionBlockReason.hasPendingExport,
+            hasPendingExport: true,
           ),
         );
       },
@@ -518,6 +592,7 @@ void main() {
           block,
           const WalletAccountDeletionBlock(
             reason: WalletAccountDeletionBlockReason.hasPendingRecovery,
+            pendingOperations: 1,
           ),
         );
       },

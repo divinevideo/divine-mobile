@@ -2,8 +2,10 @@
 // ABOUTME: Enforces build gating, minor/enforcement withdraw-only mode, and deletion guards.
 
 import 'dart:async';
+import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
+import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -36,31 +38,54 @@ enum WalletAccountDeletionBlockReason {
   unreadableLocalWallet,
 }
 
-/// Structured result returned by [evaluateWalletDeletionBlock] naming both the
-/// blocking reason and the satoshi amount at risk when known.
-@immutable
-class WalletAccountDeletionBlock {
+/// Wallet losses that the user needs to acknowledge before permanent deletion.
+///
+/// The primary [reason] selects the warning. Equality includes the other known
+/// losses so that a new balance or payment also triggers another warning while
+/// the same primary reason still applies.
+class WalletAccountDeletionBlock extends Equatable {
   /// Creates a [WalletAccountDeletionBlock].
   const WalletAccountDeletionBlock({
     required this.reason,
     this.balanceSats = 0,
+    this.pendingDepositSats = 0,
+    this.pendingDeposits = 0,
+    this.pendingOperations = 0,
+    this.hasPendingExport = false,
+    this.hasUncertainWallet = false,
   });
 
   /// Primary blocking reason.
   final WalletAccountDeletionBlockReason reason;
 
-  /// Satoshi amount at risk (balance or pending deposit total when known).
+  /// Satoshi balance confirmed in the local store or live snapshot.
   final int balanceSats;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is WalletAccountDeletionBlock &&
-          other.reason == reason &&
-          other.balanceSats == balanceSats;
+  /// Face value of saved, unreconciled deposit quotes.
+  final int pendingDepositSats;
+
+  /// Count of saved, unreconciled deposit quotes.
+  final int pendingDeposits;
+
+  /// Count of unsettled wallet operations.
+  final int pendingOperations;
+
+  /// Whether losing local state would discard a pending token export.
+  final bool hasPendingExport;
+
+  /// Whether the current balance of a known wallet could not be refreshed.
+  final bool hasUncertainWallet;
 
   @override
-  int get hashCode => Object.hash(reason, balanceSats);
+  List<Object> get props => [
+    reason,
+    balanceSats,
+    pendingDepositSats,
+    pendingDeposits,
+    pendingOperations,
+    hasPendingExport,
+    hasUncertainWallet,
+  ];
 }
 
 /// Pure resolver for [walletAccessModeProvider], testable without enabling
@@ -136,79 +161,74 @@ Future<WalletAccountDeletionBlock?> evaluateWalletDeletionBlock({
   WalletRepository? repository,
   DateTime Function()? clock,
 }) async {
+  var refreshIncomplete = false;
   if (repository != null && repository.isEnabled) {
     try {
       await repository.refresh().timeout(const Duration(seconds: 2));
     } on Object {
-      // Offline or relay timeout: fall back to local encrypted store + snapshot.
+      refreshIncomplete = true;
     }
   }
 
   WalletLocalState? local;
+  var unreadable = false;
   try {
     local = await localStore.read(pubkey);
   } on Object {
-    return const WalletAccountDeletionBlock(
-      reason: WalletAccountDeletionBlockReason.unreadableLocalWallet,
-    );
+    unreadable = true;
   }
 
-  final pendingExport =
-      local?.pendingExportedToken ?? repository?.pendingExportedToken;
-  if (pendingExport != null && pendingExport.trim().isNotEmpty) {
-    return const WalletAccountDeletionBlock(
-      reason: WalletAccountDeletionBlockReason.hasPendingExport,
-    );
-  }
-
-  final hasUnsettledLocal = local?.pendingOperations.isNotEmpty ?? false;
-  final hasUnsettledLive =
-      (repository?.currentSnapshot.unsettledOperationCount ?? 0) > 0;
-  if (hasUnsettledLocal || hasUnsettledLive) {
-    return const WalletAccountDeletionBlock(
-      reason: WalletAccountDeletionBlockReason.hasPendingRecovery,
-    );
-  }
-
-  final nowSec = (clock ?? DateTime.now)().millisecondsSinceEpoch ~/ 1000;
+  final hasPendingExport =
+      (local?.pendingExportedToken?.trim().isNotEmpty ?? false) ||
+      (repository?.pendingExportedToken?.trim().isNotEmpty ?? false);
+  final pendingOperations = math.max(
+    local?.pendingOperations.length ?? 0,
+    repository?.currentSnapshot.unsettledOperationCount ?? 0,
+  );
   final savedDeposits = local?.activeDepositQuotes ?? const <DepositQuote>[];
-  final unexpiredDeposits = savedDeposits
-      .where((quote) => quote.expiresAt == null || quote.expiresAt! > nowSec)
-      .toList();
-  if (unexpiredDeposits.isNotEmpty) {
-    final depositTotal = unexpiredDeposits.fold<int>(
+  final nowSec = (clock ?? DateTime.now)().millisecondsSinceEpoch ~/ 1000;
+  final hasUnexpiredDeposit = savedDeposits.any(
+    (quote) => quote.expiresAt == null || quote.expiresAt! > nowSec,
+  );
+  final balanceSats = math.max(
+    local?.proofsByBucket.values
+            .expand((proofs) => proofs)
+            .fold<int>(0, (sum, proof) => sum + proof.amount) ??
+        0,
+    repository?.currentSnapshot.totalSats ?? 0,
+  );
+
+  final hasUncertainWallet =
+      refreshIncomplete &&
+      (local?.walletPrivkeyHex != null ||
+          (repository?.currentSnapshot.isInitialized ?? false));
+  final reasons = [
+    if (unreadable) WalletAccountDeletionBlockReason.unreadableLocalWallet,
+    if (hasPendingExport) WalletAccountDeletionBlockReason.hasPendingExport,
+    if (pendingOperations > 0)
+      WalletAccountDeletionBlockReason.hasPendingRecovery,
+    if (hasUnexpiredDeposit) WalletAccountDeletionBlockReason.hasPendingDeposit,
+    // Expiry prevents new payments, but the mint may still owe a paid quote.
+    if (savedDeposits.isNotEmpty && !hasUnexpiredDeposit)
+      WalletAccountDeletionBlockReason.hasPendingRecovery,
+    if (balanceSats > 0) WalletAccountDeletionBlockReason.hasBalance,
+    if (hasUncertainWallet) WalletAccountDeletionBlockReason.hasPendingRecovery,
+  ];
+  final reason = reasons.firstOrNull;
+  if (reason == null) return null;
+
+  return WalletAccountDeletionBlock(
+    reason: reason,
+    balanceSats: balanceSats,
+    pendingDepositSats: savedDeposits.fold<int>(
       0,
       (sum, quote) => sum + quote.amountSats,
-    );
-    return WalletAccountDeletionBlock(
-      reason: WalletAccountDeletionBlockReason.hasPendingDeposit,
-      balanceSats: depositTotal,
-    );
-  }
-
-  // Invoice expiry prevents new payments, but a paid quote can still be
-  // claimed. Refresh removes quotes once the mint confirms they are settled
-  // or expired unpaid. Until then there may be funds to recover.
-  if (savedDeposits.isNotEmpty) {
-    return const WalletAccountDeletionBlock(
-      reason: WalletAccountDeletionBlockReason.hasPendingRecovery,
-    );
-  }
-
-  final localSats =
-      local?.proofsByBucket.values
-          .expand((proofs) => proofs)
-          .fold<int>(0, (sum, proof) => sum + proof.amount) ??
-      0;
-  final liveSats = repository?.currentSnapshot.totalSats ?? 0;
-  final totalSats = localSats > liveSats ? localSats : liveSats;
-  if (totalSats > 0) {
-    return WalletAccountDeletionBlock(
-      reason: WalletAccountDeletionBlockReason.hasBalance,
-      balanceSats: totalSats,
-    );
-  }
-  return null;
+    ),
+    pendingDeposits: savedDeposits.length,
+    pendingOperations: pendingOperations,
+    hasPendingExport: hasPendingExport,
+    hasUncertainWallet: hasUncertainWallet,
+  );
 }
 
 /// Drains any active or closing wallet repository for [pubkey] and wipes the
