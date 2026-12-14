@@ -12,6 +12,7 @@ import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/features/challenges/challenge_link.dart';
 import 'package:openvine/features/challenges/challenge_test_build.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/divine_profile_url.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/people_list_owner.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
@@ -26,6 +27,7 @@ enum DeepLinkType {
   shortLink,
   video,
   profile,
+  profileUsername,
   hashtag,
   search,
   list,
@@ -57,6 +59,7 @@ class DeepLink {
     this.challengeNaddr,
     this.shortCode,
     this.npub,
+    this.username,
     this.hashtag,
     this.searchTerm,
     this.listPubkey,
@@ -82,6 +85,9 @@ class DeepLink {
   /// under the same `d` tag (#10929). Null when absent or not a hex pubkey.
   final String? videoAuthor;
   final String? npub;
+
+  /// Canonical Divine username from `/u/{username}` or `{username}.divine.video`.
+  final String? username;
   final String? hashtag;
   final String? searchTerm;
 
@@ -119,6 +125,8 @@ class DeepLink {
             '$authorStr$commentsStr)';
       case DeepLinkType.profile:
         return 'DeepLink(type: profile, npub: ${pubkeyForLogs(npub)}$indexStr)';
+      case DeepLinkType.profileUsername:
+        return 'DeepLink(type: profileUsername, username: ${_forLogs(username)})';
       case DeepLinkType.hashtag:
         return 'DeepLink(type: hashtag, hashtag: ${_forLogs(hashtag)}$indexStr)';
       case DeepLinkType.search:
@@ -324,10 +332,11 @@ class DeepLinkService {
         );
       }
 
-      // Handle /u/{userId} or /u/{userId}/play when userId is already a public
-      // Nostr identifier (npub, nprofile, or 64-char hex). Username-based /u/
-      // URLs require async NIP-05 lookup and are resolved by in-app link
-      // handlers.
+      // Handle /u/{userId} or /u/{userId}/play:
+      // - Public Nostr identifiers (npub, nprofile, 64-char hex) resolve
+      //   synchronously to DeepLinkType.profile.
+      // - Validated Divine usernames resolve asynchronously via
+      //   DeepLinkType.profileUsername (/u/:username).
       if ((pathSegments.length == 2 ||
               (pathSegments.length == 3 && pathSegments[2] == 'play')) &&
           pathSegments[0] == 'u') {
@@ -343,6 +352,21 @@ class DeepLinkService {
           );
           return DeepLink(type: DeepLinkType.profile, npub: npub);
         }
+      }
+
+      // Handle creator username profile URLs (`https://<username>.divine.video`
+      // and `https://divine.video/u/<username>`, plus optional `/play`).
+      final profileUsername = divineProfileUsernameForUri(uri);
+      if (profileUsername != null) {
+        Log.info(
+          '📱 Parsed username profile deep link: $profileUsername',
+          name: 'DeepLinkService',
+          category: LogCategory.ui,
+        );
+        return DeepLink(
+          type: DeepLinkType.profileUsername,
+          username: profileUsername,
+        );
       }
 
       // Handle /profile/{npub} or /profile/{npub}/{index}
@@ -626,6 +650,7 @@ class DeepLinkService {
   static const customSchemeRoutablePrefixes = <String>{
     if (challengesTestEnabled) 'challenges',
     'l',
+    'u',
     'video',
     'profile',
     'hashtag',

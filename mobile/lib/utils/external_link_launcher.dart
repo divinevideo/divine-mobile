@@ -20,9 +20,9 @@ import 'package:url_launcher/url_launcher.dart';
 /// Looks up the hex pubkey for a NIP-05 identifier (injectable for tests).
 typedef DivineNip05PubkeyLookup = Future<String?> Function(String nip05);
 
-/// Active NIP-05 link resolutions keyed by normalized URI so rapid double-taps
-/// during a slow lookup neither issue duplicate fetches nor push duplicate
-/// routes.
+/// Active NIP-05 link resolutions keyed by canonical NIP-05 identifier so
+/// rapid double-taps during a slow lookup neither issue duplicate fetches nor
+/// push duplicate routes.
 final Set<String> _inFlightDivineLinkResolutions = <String>{};
 
 final _emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');

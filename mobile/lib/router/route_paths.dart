@@ -18,6 +18,8 @@ abstract final class RoutePaths {
       '/challenges/${Uri.encodeComponent(naddr)}';
   static const shortLink = '/l/:code';
   static String shortLinkForCode(String code) => '/l/$code';
+  static const profileUsername = '/u/:username';
+  static String profileUsernameFor(String username) => '/u/$username';
   static const accountDeletionRecovery = '/account-deletion-recovery';
   static const announcementDetailBase = '/announcements';
   static const appLanguage = '/app-language';

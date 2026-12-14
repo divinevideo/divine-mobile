@@ -11,196 +11,30 @@ import 'package:openvine/screens/saved_videos_screen.dart';
 import 'package:openvine/screens/search_results/view/search_results_page.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/deep_link_service.dart';
+import 'package:openvine/utils/divine_profile_url.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
-import 'package:profile_repository/profile_repository.dart'
-    show DivineUsernameValid, validateDivineUsername;
 
-/// Infrastructure and non-user subdomains under `divine.video` that must not
-/// be treated as creator profile hosts.
-const _reservedDivineSubdomains = <String>{
-  'www',
-  'login',
-  'api',
-  'api-relay-prod',
-  'api-relay-staging',
-  'media',
-  'media-b2',
-  'relay',
-  'about',
-  'docs',
-  'status',
-  'app',
-  'apps',
-  'announcements',
-  'badges',
-  'staging',
-  'cdn',
-  'blossom',
-  'chat-reports',
-  'crossposter',
-  'gateway',
-  'invite',
-  'support',
-  'supporters',
-  'blog',
-  'help',
-  'mail',
-  'admin',
-  'dev',
-  'test',
-  'beta',
-  'alpha',
-  'auth',
-  'oauth',
-  'sso',
-  'keycast',
-  'funnelcake',
-  'moderation-api',
-  'proofsign',
-  'short',
-  'stream',
-  'links',
-  'assets',
-  'static',
-  'images',
-  'img',
-  'files',
-  'upload',
-  'uploads',
-  'download',
-  'downloads',
-  'pay',
-  'billing',
-  'shop',
-  'store',
-  'press',
-  'legal',
-  'privacy',
-  'terms',
-  'safety',
-  'security',
-  'trust',
-  'mod',
-  'moderation',
-  'verifier',
-  'verify',
-  'verifyer',
-  'webmail',
-  'ns1',
-  'ns2',
-  'mx',
-  'ftp',
-  'smtp',
-  'imap',
-  'pop',
-};
-
-/// NIP-19 entity prefixes that must never be treated as Divine usernames
-/// (in particular, 63-char `nsec1...` private keys pass DNS-label validation
-/// and must never be queried via NIP-05 / DNS / TLS SNI).
-const _nip19EntityPrefixes = <String>[
-  'nsec1',
-  'ncryptsec1',
-  'npub1',
-  'nprofile1',
-  'note1',
-  'nevent1',
-  'naddr1',
-];
-
-bool _looksLikeNip19Entity(String value) =>
-    _nip19EntityPrefixes.any(value.startsWith);
-
-bool _isHttpScheme(Uri uri) => uri.scheme == 'http' || uri.scheme == 'https';
-
-/// Returns the normalized creator username if [host] is a creator subdomain
-/// (`<username>.divine.video`), or null otherwise.
-String? _creatorSubdomainForHost(String host) {
-  const suffix = '.divine.video';
-  final lower = host.toLowerCase();
-  if (!lower.endsWith(suffix)) return null;
-  final label = lower.substring(0, lower.length - suffix.length);
-  if (label.isEmpty || label.contains('.')) return null;
-  final validation = validateDivineUsername(label);
-  if (validation is! DivineUsernameValid) return null;
-  final normalized = validation.normalized;
-  if (label != normalized) return null;
-  if (_reservedDivineSubdomains.contains(normalized)) return null;
-  if (_looksLikeNip19Entity(normalized)) return null;
-  return normalized;
-}
-
-/// Whether [host] is a Divine content host (`divine.video`, `www.divine.video`,
-/// or a valid creator subdomain `<username>.divine.video`).
-bool isDivineContentHost(String host) {
-  final lower = host.toLowerCase();
-  return lower == 'divine.video' ||
-      lower == 'www.divine.video' ||
-      _creatorSubdomainForHost(lower) != null;
-}
-
-/// Extracts a Divine username from a profile URL that needs NIP-05 lookup:
-/// - `https://<username>.divine.video` (root or `/play`)
-/// - `https://divine.video/u/<username>` (or `/u/<username>/play`)
-///
-/// Returns null when the URI is not a username profile link, uses a reserved
-/// service subdomain, or cannot be decoded.
-String? divineProfileUsernameForUri(Uri uri) {
-  if (!_isHttpScheme(uri)) return null;
-  final host = uri.host.toLowerCase();
-  final List<String> segments;
-  try {
-    segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-  } on FormatException {
-    return null;
-  }
-
-  final subdomain = _creatorSubdomainForHost(host);
-  if (subdomain != null) {
-    if (segments.isEmpty ||
-        (segments.length == 1 && segments.single == 'play')) {
-      return subdomain;
-    }
-    return null;
-  }
-
-  if (host != 'divine.video' && host != 'www.divine.video') return null;
-  if ((segments.length == 2 ||
-          (segments.length == 3 && segments[2] == 'play')) &&
-      segments.first == 'u') {
-    final candidate = segments[1].toLowerCase();
-    final validation = validateDivineUsername(candidate);
-    if (validation is! DivineUsernameValid) return null;
-    final normalized = validation.normalized;
-    // Reject whitespace-padded segments rather than letting `.trim()` turn
-    // `/u/%20nsec1...` or `/u/%20about` into a username lookup.
-    if (candidate != normalized) return null;
-    if (_reservedDivineSubdomains.contains(normalized)) return null;
-    if (_looksLikeNip19Entity(normalized)) return null;
-    return normalized;
-  }
-
-  return null;
-}
-
-/// Returns the canonical Divine NIP-05 (`_@<username>.divine.video`) for a
-/// username profile URL, or null if [uri] is not one.
-String? divineProfileNip05ForUri(Uri uri) {
-  final username = divineProfileUsernameForUri(uri);
-  return username == null ? null : '_@$username.divine.video';
-}
+export 'package:openvine/utils/divine_profile_url.dart'
+    show
+        divineProfileNip05ForUri,
+        divineProfileUsernameForUri,
+        isDivineContentHost,
+        validateRoutableDivineUsername;
 
 /// Converts a Divine web URL into an internal drill-down route path.
 ///
 /// Unlike [universalLinkToRouterPath], this helper includes video links
 /// because callers such as DM bubbles and linkified text want to `push` the
 /// detail page on top of the current stack rather than defer to the app-wide
-/// deep-link listener.
+/// deep-link listener. Username profile URLs (`DeepLinkType.profileUsername`)
+/// return `null` here so in-app tap handlers resolve them via NIP-05 and fall
+/// back to the browser when unregistered.
 String? divineUrlToPushRoute(Uri uri) {
-  if (!_isHttpScheme(uri)) return null;
+  if (!isHttpOrHttpsUri(uri)) return null;
   if (!isDivineContentHost(uri.host)) return null;
 
   final deepLink = DeepLinkService.parseDeepLink(uri.toString());
+  if (deepLink.type == DeepLinkType.profileUsername) return null;
   return deepLinkRouterPath(deepLink) ?? _invalidPeopleListRoute(uri, deepLink);
 }
 
@@ -238,6 +72,10 @@ String? deepLinkRouterPath(DeepLink deepLink) {
         return ProfileScreenRouter.pathForIndex(npub, index);
       }
       return ProfileScreenRouter.pathForNpub(npub);
+    case DeepLinkType.profileUsername:
+      final username = deepLink.username;
+      if (username == null || username.isEmpty) return null;
+      return RoutePaths.profileUsernameFor(username);
     case DeepLinkType.hashtag:
       final tag = deepLink.hashtag;
       if (tag == null || tag.isEmpty) return null;
@@ -324,11 +162,13 @@ String? customSchemeToRouterPath(Uri uri) {
   );
   final canonicalLink = DeepLinkService.parseDeepLink(canonical.toString());
   final mapped = deepLinkRouterPath(canonicalLink);
-  // Challenge, series, and short-link routes require a validated identifier;
-  // do not send malformed or unrelated links to the raw fallback.
+  // Challenge, series, short-link, and username-profile routes require a
+  // validated identifier; do not send malformed or unrelated links to the raw
+  // fallback.
   if (segments.first == 'challenges' ||
       segments.first == 'series' ||
-      segments.first == 'l') {
+      segments.first == 'l' ||
+      segments.first == 'u') {
     return mapped;
   }
   // A people-list path the https parser rejects names the viewer's own list
@@ -367,9 +207,8 @@ String? customSchemeToRouterPath(Uri uri) {
 /// (OAuth callbacks) already match internal GoRoutes by coincidence of path
 /// (e.g. `/reset-password`, `/verify-email`) so no rewrite is needed for them.
 String? universalLinkToRouterPath(Uri uri) {
-  if (!_isHttpScheme(uri)) return null;
-  final host = uri.host.toLowerCase();
-  if (host != 'divine.video' && host != 'www.divine.video') return null;
+  if (!isHttpOrHttpsUri(uri)) return null;
+  if (!isDivineContentHost(uri.host)) return null;
 
   final deepLink = DeepLinkService.parseDeepLink(uri.toString());
   final route = deepLinkRouterPath(deepLink);
@@ -395,6 +234,7 @@ String? universalLinkToRouterPath(Uri uri) {
       return _invalidPeopleListRoute(uri, deepLink);
     case DeepLinkType.challenge:
     case DeepLinkType.profile:
+    case DeepLinkType.profileUsername:
     case DeepLinkType.hashtag:
     case DeepLinkType.search:
     case DeepLinkType.list:

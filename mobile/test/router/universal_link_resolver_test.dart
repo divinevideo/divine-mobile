@@ -261,6 +261,21 @@ void main() {
           isNull,
         );
       });
+
+      test('rewrites legacy /v/:id universal links to /video/:id', () {
+        expect(
+          universalLinkToRouterPath(
+            Uri.parse('https://divine.video/v/vine123'),
+          ),
+          equals('/video/vine123'),
+        );
+        expect(
+          universalLinkToRouterPath(
+            Uri.parse('https://divine.video/video/abc123'),
+          ),
+          isNull,
+        );
+      });
     });
 
     group('search', () {
@@ -660,19 +675,6 @@ void main() {
         );
       },
     );
-
-    test('rewrites legacy /v/:id universal links to /video/:id', () {
-      expect(
-        universalLinkToRouterPath(Uri.parse('https://divine.video/v/vine123')),
-        equals('/video/vine123'),
-      );
-      expect(
-        universalLinkToRouterPath(
-          Uri.parse('https://divine.video/video/abc123'),
-        ),
-        isNull,
-      );
-    });
 
     test('returns null for a divine.video universal link', () {
       expect(
