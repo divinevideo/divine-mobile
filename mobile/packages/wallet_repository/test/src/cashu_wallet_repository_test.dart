@@ -2860,6 +2860,49 @@ void main() {
     );
 
     test(
+      'still publishes retraction if the local cutoff cannot be saved',
+      () async {
+        registerFallbackValue(WalletLocalState.empty(accountPub));
+        final unwritableStore = _MockWalletLocalStore();
+        when(() => unwritableStore.read(accountPub)).thenAnswer(
+          (_) => store.read(accountPub),
+        );
+        when(() => unwritableStore.write(any())).thenThrow(
+          StateError('Could not save wallet'),
+        );
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+        final repository = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: LocalNostrSigner(accountPriv),
+          nostrClient: nostr,
+          localStore: unwritableStore,
+        );
+        addTearDown(repository.dispose);
+
+        await expectLater(
+          repository.retractReceiveEndpoints(),
+          throwsStateError,
+        );
+
+        final deletion =
+            verify(
+                  () => nostr.publishEventAwaitOk(
+                    captureAny(),
+                    targetRelays: any(named: 'targetRelays'),
+                    canPublish: any(named: 'canPublish'),
+                  ),
+                ).captured.single
+                as Event;
+        expect(deletion.kind, WalletKind.deletion);
+      },
+    );
+
+    test(
       'publishes a newer advertisement after a partial retraction',
       () async {
         final signer = LocalNostrSigner(accountPriv);

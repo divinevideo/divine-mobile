@@ -2636,6 +2636,7 @@ class CashuWalletRepository implements WalletRepository {
     }
     var nutzapRetracted =
         existingIds.isEmpty && confirmedAbsent && state != null;
+    var cutoffPersisted = true;
     if (!nutzapRetracted) {
       try {
         final deleteTags = <List<String>>[
@@ -2666,7 +2667,13 @@ class CashuWalletRepository implements WalletRepository {
                 signedDelete.createdAt,
               ),
             );
-            await _saveState(state);
+            try {
+              await _saveState(state);
+            } on Object {
+              // Remove the public endpoint even if the cutoff cannot yet be
+              // saved locally. Retry the write once the publish settles.
+              cutoffPersisted = false;
+            }
           }
           final outcome = await _publishWalletEvent(
             signedDelete,
@@ -2680,7 +2687,8 @@ class CashuWalletRepository implements WalletRepository {
     }
 
     if (state != null &&
-        ((nutzapRetracted && state.localNutzapInfoEventJson != null) ||
+        (!cutoffPersisted ||
+            (nutzapRetracted && state.localNutzapInfoEventJson != null) ||
             (lightningRetracted && state.lightningAddress != null))) {
       await _saveState(
         state.copyWith(
