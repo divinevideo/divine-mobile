@@ -52,8 +52,8 @@ float srgbChannel(float c) {
   return c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1.0 / 2.4) - 0.055;
 }
 
-// How much of a colour part d may be added to the grey y before the channel
-// leaves 0 to 1: all of it, 1, when it stays inside.
+// How many times the colour part d fits onto the grey y before the channel
+// leaves 0 to 1: 1 or more when all of it stays inside, which main caps at 1.
 float room(float y, float d) {
   return d > 0.0 ? (1.0 - y) / d : (d < 0.0 ? y / -d : 1.0);
 }
