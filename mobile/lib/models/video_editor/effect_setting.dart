@@ -74,6 +74,7 @@ enum EffectSettingLabel {
   grainSize,
   sepia,
   flicker,
+  glow,
   vignette,
   tempo,
   wavelength,

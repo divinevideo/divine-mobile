@@ -10479,6 +10479,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectFirelight => 'Blask ognia';
 
   @override
+  String get videoEditorEffectBlackLight => 'Światło UV';
+
+  @override
   String get videoEditorEffectSnow => 'Śnieg';
 
   @override
@@ -11189,6 +11192,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'Migotanie';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'Poświata';
 
   @override
   String get videoEditorEffectSettingVignette => 'Winieta';

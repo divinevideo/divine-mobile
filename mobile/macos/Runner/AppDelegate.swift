@@ -31,6 +31,7 @@ class AppDelegate: FlutterAppDelegate {
     PoliceLightsVideoEffect.register()
     AuroraVideoEffect.register()
     FirelightVideoEffect.register()
+    BlackLightVideoEffect.register()
     ParticlesVideoEffect.register()
     EmojiRainVideoEffect.register()
     TiltShiftVideoEffect.register()
