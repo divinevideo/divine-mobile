@@ -28,9 +28,9 @@ import pro_video_editor
 /// much of the turned colours is mixed over the picture) and `speed`
 /// (0.25–3: how fast the hues turn, as a share of
 /// ``RainbowCycle/turnsPerSecond``). `fadeInUs`, `fadeOutUs` and `durationUs`
-/// fade its strength in and out, as the sound levels scale it, except in a
-/// window too short to turn (see ``RainbowCycle``), and `durationUs` is the
-/// window a whole number of turns is fitted into.
+/// fade its strength in and out, except in a window too short to turn (see
+/// ``RainbowCycle``), and `durationUs` is the window a whole number of turns
+/// is fitted into. It does not follow the sound; see ``RainbowCycle/fade(_:)``.
 final class RainbowCycleVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.rainbowCycle"
@@ -41,7 +41,7 @@ final class RainbowCycleVideoEffect: ShaderVideoEffect {
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
-    fade = EffectFade.read(params)
+    fade = RainbowCycle.fade(params)
     let loopSeconds =
       max(0, (params[EffectFade.durationParam] as? NSNumber)?.doubleValue ?? 0) / 1_000_000
     turnsPerSecond = RainbowCycle.turnsPerSecond(
@@ -161,10 +161,20 @@ enum RainbowCycle {
     return turns >= 1 ? turns / loopSeconds : wanted
   }
 
+  /// The fades in `params`, without the sound levels: the rainbow cycle does
+  /// not follow the sound, and the Dart editor offers it no sound to follow.
+  /// On a window too short for a whole turn the hues turn away from the
+  /// picture and jump back at every loop, two red changes a loop; the sound's
+  /// pulses, at most two a second, could add two more a loop, and a
+  /// half-second loop then changes a saturated red eight times a second, past
+  /// the seven the flash detector flags.
+  static func fade(_ params: [String: Any]) -> EffectFade {
+    EffectFade.read(params.filter { $0.key != EffectFade.soundLevelsParam })
+  }
+
   /// How much of the effect's intensity shows `effectTimeUs` into its window:
-  /// what `fade` leaves of it, its fades and the sound levels, while the hues
-  /// turn, and all of it at a `turnsPerSecond` of 0, in a window too short to
-  /// turn them.
+  /// what `fade` leaves of it while the hues turn, and all of it at a
+  /// `turnsPerSecond` of 0, in a window too short to turn them.
   ///
   /// A hue held still and faded in would swing the reds just as turning does,
   /// at every loop of a video that short: the first frames of each loop show

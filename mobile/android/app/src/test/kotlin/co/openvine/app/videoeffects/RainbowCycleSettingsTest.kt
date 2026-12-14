@@ -104,6 +104,25 @@ class RainbowCycleSettingsTest {
     }
 
     @Test
+    fun doesNotFollowTheSoundEvenWhenItsParamsCarrySoundLevels() {
+        // Silence all through would hide an effect that followed the sound;
+        // the rainbow cycle shows at full strength through it, since the
+        // sound's pulses on top of its turning could flash a red.
+        val params = mapOf(
+            "durationUs" to 2_000_000,
+            "soundLevels" to listOf(0.0, 0.0, 0.0),
+            "soundLevelStepUs" to 1_000_000,
+        )
+        val turning = RainbowCycleSettings(params)
+        assertTrue(turning.turnsPerSecond > 0.0)
+        assertEquals(0f, EffectFade.of(params).at(1_000_000), 0f)
+        val fade = RainbowCycle.fadeOf(params)
+        for (effectTimeUs in longArrayOf(0, 1_000_000, 1_999_000)) {
+            assertEquals(1f, RainbowCycle.strengthAt(fade, effectTimeUs, turning.turnsPerSecond), 0f)
+        }
+    }
+
+    @Test
     fun fadesATurningHueInAndOut() {
         val params = mapOf("durationUs" to 2_000_000, "fadeInUs" to 100_000, "fadeOutUs" to 100_000)
         val turning = RainbowCycleSettings(params)

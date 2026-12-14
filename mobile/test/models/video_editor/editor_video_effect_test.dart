@@ -2290,6 +2290,30 @@ void main() {
       expect(rainbow.placement, EditorEffectPlacement.wholeVideo);
     });
 
+    test('lets the rainbow cycle fade but not follow the sound, whose pulses '
+        'on top of its turning could flash a red', () {
+      const rainbow = EditorEffectType.rainbowCycle;
+      expect(rainbow.canFade, isTrue);
+      expect(rainbow.canFollowSound, isFalse);
+      // Every other effect that fades can still follow the sound.
+      for (final type in EditorEffectType.values) {
+        if (type != rainbow) {
+          expect(type.canFollowSound, type.canFade, reason: '$type');
+        }
+      }
+      final effect = EditorVideoEffect.of(
+        id: 'rainbow',
+        type: rainbow,
+        intensity: 1,
+        soundBand: EffectSoundBand.bass,
+      );
+      expect(effect.soundBand, isNull);
+      expect(
+        effect.custom?.params,
+        isNot(contains(EditorVideoEffect.soundBandParam)),
+      );
+    });
+
     test('names cyberpunk and vaporwave as the native looks register '
         'them', () {
       expect(EditorEffectType.cyberpunk.customId, 'divine.cyberpunk');

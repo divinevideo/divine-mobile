@@ -4395,6 +4395,21 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(turning.values(effectTimeUs: 1_000_000)?[0] ?? 0, 1, accuracy: 1e-12)
   }
 
+  func testRainbowCycleDoesNotFollowTheSoundEvenWhenItsParamsCarrySoundLevels() {
+    // Silence all through would hide an effect that followed the sound; the
+    // rainbow cycle shows at full strength through it, since the sound's
+    // pulses on top of its turning could flash a red.
+    let params: [String: Any] = [
+      "intensity": 1.0, "durationUs": 2_000_000, "soundLevels": [0.0, 0.0, 0.0],
+      "soundLevelStepUs": 1_000_000,
+    ]
+    XCTAssertEqual(EffectFade.read(params).at(1_000_000), 0)
+    let effect = RainbowCycleVideoEffect(params: params)
+    for effectTimeUs: Int64 in [0, 1_000_000, 1_999_000] {
+      XCTAssertEqual(effect.values(effectTimeUs: effectTimeUs)?[0] ?? 0, 1, "\(effectTimeUs) µs")
+    }
+  }
+
   func testRainbowCycleFitsTheTurnsAndroidFitsOnARoundingBoundary() {
     // 1.92 times the default pace over 3.90625 s holds exactly one and a half
     // turns, which round to two; `RainbowCycleSettingsTest` holds Android to

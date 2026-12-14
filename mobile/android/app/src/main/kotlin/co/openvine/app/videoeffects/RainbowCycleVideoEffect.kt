@@ -33,15 +33,16 @@ import kotlin.math.roundToLong
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
  * much of the turned colours is mixed over the picture) and those
  * [RainbowCycleSettings] reads. `fadeInUs`, `fadeOutUs` and `durationUs` fade
- * its strength in and out, as the sound levels scale it, except in a window
- * too short to turn (see [RainbowCycle.strengthAt]), and `durationUs` is the
- * window a whole number of turns is fitted into.
+ * its strength in and out, except in a window too short to turn (see
+ * [RainbowCycle.strengthAt]), and `durationUs` is the window a whole number of
+ * turns is fitted into. It does not follow the sound; see
+ * [RainbowCycle.fadeOf].
  */
 class RainbowCycleVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
 
-    private val fade = EffectFade.of(params)
+    private val fade = RainbowCycle.fadeOf(params)
 
     private val turnsPerSecond = RainbowCycleSettings(params).turnsPerSecond
 
@@ -190,10 +191,21 @@ object RainbowCycle {
     }
 
     /**
+     * The fades in [params], without the sound levels: the rainbow cycle does
+     * not follow the sound, and the Dart editor offers it no sound to follow.
+     * On a window too short for a whole turn the hues turn away from the
+     * picture and jump back at every loop, two red changes a loop; the
+     * sound's pulses, at most two a second, could add two more a loop, and a
+     * half-second loop then changes a saturated red eight times a second,
+     * past the seven the flash detector flags.
+     */
+    fun fadeOf(params: Map<String, Any?>): EffectFade =
+        EffectFade.of(params - EffectFade.SOUND_LEVELS_PARAM)
+
+    /**
      * How much of the effect's intensity shows [effectTimeUs] into its
-     * window: what [fade] leaves of it, its fades and the sound levels, while
-     * the hues turn, and all of it at a [turnsPerSecond] of 0, in a window too
-     * short to turn them.
+     * window: what [fade] leaves of it while the hues turn, and all of it at a
+     * [turnsPerSecond] of 0, in a window too short to turn them.
      *
      * A hue held still and faded in would swing the reds just as turning
      * does, at every loop of a video that short: the first frames of each

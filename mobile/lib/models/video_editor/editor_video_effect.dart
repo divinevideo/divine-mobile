@@ -1517,8 +1517,11 @@ class EditorEffectType {
 
   /// Whether an effect of this type can grow and shrink with how loud the
   /// video's sound is (#11693): every one that can fade, as the sound scales
-  /// its strength the way a fade does. See [EditorVideoEffect.soundBand].
-  bool get canFollowSound => canFade;
+  /// its strength the way a fade does, but the rainbow cycle. Its hues turn on
+  /// their own, and the sound's pulses on top of a turn could swing a
+  /// saturated red as often as the flash detector flags; see the native
+  /// `RainbowCycle`. See [EditorVideoEffect.soundBand].
+  bool get canFollowSound => canFade && customId != rainbowCycleVideoEffectId;
 
   /// How a new effect of this type hits, for the effects whose hits can be
   /// timed: the bass hits last half a second and hit every half second, at

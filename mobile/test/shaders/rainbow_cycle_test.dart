@@ -167,7 +167,9 @@ Uint8List _rgb(Uint8List bytes) => Uint8List.fromList([
 /// The effect fades in over [fadeInSeconds] at the start of each loop where
 /// its hues turn; held still it shows at full strength, as
 /// `RainbowCycle.strengthAt` (Android) and `RainbowCycle.strength` (iOS,
-/// macOS) show it, unless [fadesWhenStill] fades it in there too.
+/// macOS) show it, unless [fadesWhenStill] fades it in there too. A [level]
+/// scales its strength at each second of the loop, as the sound would if the
+/// effect followed it.
 Future<({bool flashes, double swing, int colorChange})> _play(
   ui.FragmentProgram program,
   ui.Image picture, {
@@ -175,6 +177,7 @@ Future<({bool flashes, double swing, int colorChange})> _play(
   required double seconds,
   double fadeInSeconds = 0,
   bool fadesWhenStill = false,
+  double Function(double seconds)? level,
 }) async {
   final pixels = picture.width * picture.height;
   final detector = FlashDetector();
@@ -192,9 +195,11 @@ Future<({bool flashes, double swing, int colorChange})> _play(
       angle: turnsPerSecond > 0
           ? _angleAt(time, turnsPerSecond)
           : 2 * math.pi * _stillTurn,
-      intensity: turnsPerSecond > 0 || fadesWhenStill
-          ? _fadedIn(time, fadeInSeconds)
-          : 1,
+      intensity:
+          (turnsPerSecond > 0 || fadesWhenStill
+              ? _fadedIn(time, fadeInSeconds)
+              : 1) *
+          (level?.call(time) ?? 1),
     );
     final luminance = _luminance(bytes);
     for (var i = 0; i < pixels; i++) {
@@ -375,6 +380,43 @@ void main() {
               fadeInSeconds: 0.1,
             );
             expect(played.flashes, isFalse);
+          } finally {
+            picture.dispose();
+          }
+        });
+      });
+
+      testWidgets('does not follow the sound, whose pulses on top of a turn '
+          'too short to fit a whole one would flash a red', (tester) async {
+        expect(EditorEffectType.rainbowCycle.canFollowSound, isFalse);
+        await tester.runAsync(() async {
+          final picture = (await _pictures(64, 36))['red']!;
+          try {
+            // Half a second at the fastest pace turns the red away and jumps
+            // back at every loop. A sound loud at the loop's start, sinking
+            // over 0.4 s and rising again just before its end, as the
+            // envelope allows twice a second, turns it back to the red and
+            // away again in between: four red changes a loop.
+            double sound(double seconds) => seconds < 0.4
+                ? 1 - seconds / 0.4
+                : seconds < 0.43
+                ? 0
+                : 1;
+            final followed = await _play(
+              program,
+              picture,
+              turnsPerSecond: _speed.max * _turnsPerSecond,
+              seconds: 0.5,
+              level: sound,
+            );
+            expect(followed.flashes, isTrue);
+            final unfollowed = await _play(
+              program,
+              picture,
+              turnsPerSecond: _speed.max * _turnsPerSecond,
+              seconds: 0.5,
+            );
+            expect(unfollowed.flashes, isFalse);
           } finally {
             picture.dispose();
           }
