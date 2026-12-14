@@ -340,9 +340,67 @@ final walletAccessModeProvider = Provider<WalletAccessMode>((ref) {
 
 /// A pending or completed retraction for the signer-backed session.
 final _receiveRetractionsProvider =
-    Provider<Map<String, ({NostrClient client, Future<void> task})>>(
-      (ref) => {},
+    Provider<
+      Map<
+        String,
+        ({
+          NostrClient client,
+          Future<void> task,
+          bool completed,
+          bool interactive,
+        })
+      >
+    >((ref) => {});
+
+class _InteractiveReceiveRetractionGrant {
+  String? pubkey;
+  int lastHandledRetryNonce = 0;
+
+  void grant(String targetPubkey) => pubkey = targetPubkey;
+
+  bool consume(String targetPubkey) {
+    final allowed = pubkey == targetPubkey;
+    if (allowed) pubkey = null;
+    return allowed;
+  }
+
+  void clearIfDifferent(String? currentPubkey) {
+    if (pubkey != currentPubkey) pubkey = null;
+  }
+}
+
+final _interactiveReceiveRetractionGrantProvider =
+    Provider<_InteractiveReceiveRetractionGrant>(
+      (ref) => _InteractiveReceiveRetractionGrant(),
     );
+
+class _InteractiveReceiveRetractionNonce extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state = state + 1;
+}
+
+final _interactiveReceiveRetractionNonceProvider =
+    NotifierProvider<_InteractiveReceiveRetractionNonce, int>(
+      _InteractiveReceiveRetractionNonce.new,
+    );
+
+/// Explicitly retries pending wallet receive-endpoint retraction with
+/// user-approved interactive signer prompts (for NIP-46 / Amber accounts).
+///
+/// Background retraction attempts stay silent and never prompt. Calling this
+/// from an explicit user action (such as refreshing a withdraw-only wallet)
+/// grants one interactive retraction attempt for the active account.
+void retryWalletReceiveEndpointRetractionInteractively(
+  ProviderContainer container,
+) {
+  if (!kZapWalletCompiled) return;
+  final pubkey = container.read(nostrSessionProvider).pubkey;
+  if (pubkey == null) return;
+  container.read(_interactiveReceiveRetractionGrantProvider).grant(pubkey);
+  container.read(_interactiveReceiveRetractionNonceProvider.notifier).bump();
+}
 
 /// Runs on the signed-in app session even before a wallet screen is opened.
 final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
@@ -351,9 +409,20 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
   final session = ref.watch(nostrSessionProvider);
   final pubkey = session.pubkey;
   final client = session.client;
+  final grant = ref.read(_interactiveReceiveRetractionGrantProvider);
+  final statusRetryNonce = ref.watch(
+    interactiveAccountEnforcementRetryProvider,
+  );
+  ref.watch(_interactiveReceiveRetractionNonceProvider);
   if (auth != AuthState.authenticated || pubkey == null || client == null) {
     ref.read(_receiveRetractionsProvider).clear();
+    grant.clearIfDifferent(null);
     return;
+  }
+  grant.clearIfDifferent(pubkey);
+  if (statusRetryNonce > grant.lastHandledRetryNonce) {
+    grant.lastHandledRetryNonce = statusRetryNonce;
+    grant.grant(pubkey);
   }
   if (!session.isReadyForActiveClient ||
       pubkey != ref.watch(activeEnforcementPubkeyProvider)) {
@@ -369,24 +438,50 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
   final retractions = ref.read(_receiveRetractionsProvider);
   if (!shouldRetract) {
     retractions.remove(pubkey);
+    if (ref.watch(isAccountEnforcementClearedProvider)) {
+      grant.clearIfDifferent(null);
+    }
     return;
   }
   if (!ref.watch(isAppInForegroundProvider)) return;
 
+  final initialAllowInteractive = grant.consume(pubkey);
   Timer? retry;
   ref.onDispose(() => retry?.cancel());
-  Future<void> retract() async {
+  Future<void> retract({required bool allowInteractiveSigner}) async {
     if (!ref.mounted) return;
     Future<void>? task;
     try {
       final existing = retractions[pubkey];
-      if (identical(existing?.client, client)) {
-        task = existing!.task;
+      if (identical(existing?.client, client) &&
+          (existing!.completed ||
+              !allowInteractiveSigner ||
+              existing.interactive)) {
+        task = existing.task;
       } else {
-        task = _retractWalletReceiveEndpoints(ref, pubkey, client);
-        retractions[pubkey] = (client: client, task: task);
+        task = _retractWalletReceiveEndpoints(
+          ref,
+          pubkey,
+          client,
+          allowInteractiveSigner: allowInteractiveSigner,
+        );
+        retractions[pubkey] = (
+          client: client,
+          task: task,
+          completed: false,
+          interactive: allowInteractiveSigner,
+        );
       }
       await task;
+      final current = retractions[pubkey];
+      if (identical(current?.task, task)) {
+        retractions[pubkey] = (
+          client: current!.client,
+          task: current.task,
+          completed: true,
+          interactive: current.interactive,
+        );
+      }
     } on Object catch (error) {
       if (identical(retractions[pubkey]?.task, task)) {
         retractions.remove(pubkey);
@@ -398,14 +493,23 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
         category: LogCategory.system,
       );
       // Allow temporarily unavailable servers and relays to recover before
-      // trying again. The foreground transition also retries immediately.
-      retry = Timer(const Duration(minutes: 2), () => unawaited(retract()));
+      // trying again. Background timer retries stay non-interactive so they
+      // never pop up unsolicited signer prompts.
+      retry?.cancel();
+      retry = Timer(
+        const Duration(minutes: 2),
+        () => unawaited(retract(allowInteractiveSigner: false)),
+      );
     }
   }
 
   // Let wallet repository listeners process the new access mode before starting
   // a retraction, so it can join the current repository's serialized queue.
-  unawaited(Future<void>.microtask(retract));
+  unawaited(
+    Future<void>.microtask(
+      () => retract(allowInteractiveSigner: initialAllowInteractive),
+    ),
+  );
 });
 
 Future<Event?> _signRetractionWithoutInteraction(
@@ -420,11 +524,14 @@ Future<Event?> _signRetractionWithoutInteraction(
 Future<void> _retractWalletReceiveEndpoints(
   Ref ref,
   String pubkey,
-  NostrClient client,
-) {
+  NostrClient client, {
+  bool allowInteractiveSigner = false,
+}) {
   final active = ref.read(_activeWalletsProvider)[pubkey];
   if (active != null && active.isEnabled) {
-    return active.retractReceiveEndpoints();
+    return active.retractReceiveEndpoints(
+      allowInteractiveSigner: allowInteractiveSigner,
+    );
   }
 
   final closingWallets = ref.read(_closingWalletsProvider);
@@ -444,9 +551,9 @@ Future<void> _retractWalletReceiveEndpoints(
       lightningAddressApiBaseUrl: configuredZapLightningAddressApiBaseUrl(),
     ),
   );
-  final task = repository.retractReceiveEndpoints().whenComplete(
-    repository.dispose,
-  );
+  final task = repository
+      .retractReceiveEndpoints(allowInteractiveSigner: allowInteractiveSigner)
+      .whenComplete(repository.dispose);
   // Cleanup and replacement repositories wait for the writer to drain even
   // when the retraction itself failed and needs a retry.
   final closing = task.then<void>((_) {}, onError: (Object _, StackTrace _) {});

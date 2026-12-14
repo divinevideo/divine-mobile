@@ -148,7 +148,9 @@ class _TestWalletRepository implements WalletRepository {
       );
 
   @override
-  Future<void> retractReceiveEndpoints() async {}
+  Future<void> retractReceiveEndpoints({
+    bool allowInteractiveSigner = false,
+  }) async {}
 
   @override
   Future<int> claimNutzapEvent(Event nutzapEvent) async => 0;

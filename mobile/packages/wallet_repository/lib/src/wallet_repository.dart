@@ -86,7 +86,11 @@ abstract class WalletRepository {
   /// and NIP-61 kind `10019` receive advertisement) while keeping local proofs
   /// intact for withdrawal/export. Unconfirmed retractions throw so the
   /// caller can retry.
-  Future<void> retractReceiveEndpoints();
+  ///
+  /// Background callers leave [allowInteractiveSigner] `false` so external
+  /// signers (NIP-46 / Amber) are never prompted unsolicited; explicit
+  /// user-initiated retries pass `true` to complete pending retraction.
+  Future<void> retractReceiveEndpoints({bool allowInteractiveSigner = false});
 
   /// Explicitly claims a single incoming NIP-61 kind `9321` Nutzap event by
   /// hand (e.g., from a blocked sender skipped by automatic collection).
@@ -205,7 +209,9 @@ class DisabledWalletRepository implements WalletRepository {
   );
 
   @override
-  Future<void> retractReceiveEndpoints() async {}
+  Future<void> retractReceiveEndpoints({
+    bool allowInteractiveSigner = false,
+  }) async {}
 
   @override
   Future<int> claimNutzapEvent(Event nutzapEvent) async => 0;

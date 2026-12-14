@@ -52,6 +52,22 @@ final _interactiveStatusRetryProvider = Provider<_InteractiveStatusRetry>(
   (ref) => _InteractiveStatusRetry(),
 );
 
+class _InteractiveStatusRetryNonce extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state = state + 1;
+}
+
+/// Incremented whenever the user explicitly retries Account Status so
+/// dependent enforcement side-effects (such as pending wallet endpoint
+/// retraction for NIP-46 / interactive signers) can perform one user-approved
+/// interactive signing attempt.
+final interactiveAccountEnforcementRetryProvider =
+    NotifierProvider<_InteractiveStatusRetryNonce, int>(
+      _InteractiveStatusRetryNonce.new,
+    );
+
 final accountEnforcementRepositoryProvider =
     Provider<AccountEnforcementRepository>((ref) {
       return AccountEnforcementRepository(
@@ -223,6 +239,7 @@ final Provider<bool> isAccountEnforcementClearedProvider =
 void retryAccountEnforcementStatus(ProviderContainer container) {
   final pubkey = container.read(activeEnforcementPubkeyProvider);
   container.read(_interactiveStatusRetryProvider).owner = pubkey;
+  container.read(interactiveAccountEnforcementRetryProvider.notifier).bump();
   container.invalidate(accountEnforcementStatusProvider);
 }
 

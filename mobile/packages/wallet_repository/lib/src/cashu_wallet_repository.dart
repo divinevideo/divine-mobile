@@ -594,12 +594,13 @@ class CashuWalletRepository implements WalletRepository {
       math.max(retractionAt ?? 0, _lastNutzapRetractionAt ?? 0),
       winning10019?.createdAt ?? 0,
     );
-    // When relays affirmatively report absence even though a cached 10019
-    // exists (e.g. a retraction ran while local storage was unreadable, or
-    // another device retracted the coordinate), never replay the old event
-    // verbatim and bump past `now` as well so a same-second NIP-09 coordinate
-    // deletion cannot reject the fresh advertisement.
-    final createdAt = read is CurrentVersionAbsent && local10019 != null
+    // When relays affirmatively report absence (e.g. a fresh-install
+    // retraction ran without local wallet state, a retraction ran while local
+    // storage was unreadable, or another device retracted the coordinate),
+    // never replay an old cached event verbatim and bump past `now` as well so
+    // a same-second NIP-09 coordinate deletion cannot reject the fresh
+    // advertisement.
+    final createdAt = read is CurrentVersionAbsent
         ? math.max(now + 1, lastEventAt + 1)
         : math.max(now, lastEventAt + 1);
     final unsigned = Event(
@@ -2603,7 +2604,12 @@ class CashuWalletRepository implements WalletRepository {
   }
 
   @override
-  Future<void> retractReceiveEndpoints() => _enqueue(() async {
+  Future<void> retractReceiveEndpoints({
+    bool allowInteractiveSigner = false,
+  }) => _enqueue(() async {
+    final retractionSigner = allowInteractiveSigner
+        ? null
+        : _signRetractionEvent;
     WalletLocalState? state;
     try {
       state = await _loadState();
@@ -2615,7 +2621,7 @@ class CashuWalletRepository implements WalletRepository {
     var lightningRetracted = api == null;
     if (api != null) {
       try {
-        lightningRetracted = await api.deleteWallet(sign: _signRetractionEvent);
+        lightningRetracted = await api.deleteWallet(sign: retractionSigner);
       } on Object {
         // A Lightning outage must not prevent the NIP-61 attempt below.
       }
@@ -2663,7 +2669,7 @@ class CashuWalletRepository implements WalletRepository {
             'retract nutzap receive info',
             createdAt: _clock().millisecondsSinceEpoch ~/ 1000,
           ),
-          sign: _signRetractionEvent,
+          sign: retractionSigner,
         );
         // Implicit publishing omits relays that were already disconnected,
         // which can make a partial retraction appear complete.

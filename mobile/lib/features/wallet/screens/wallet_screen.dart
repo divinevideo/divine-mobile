@@ -43,7 +43,13 @@ class WalletScreen extends ConsumerWidget {
         walletRepository: repository,
         isWithdrawOnly: isWithdrawOnly,
       )..add(const WalletStarted()),
-      child: const WalletView(),
+      child: WalletView(
+        onUserRefresh: isWithdrawOnly
+            ? () => retryWalletReceiveEndpointRetractionInteractively(
+                ProviderScope.containerOf(context, listen: false),
+              )
+            : null,
+      ),
     );
   }
 }
@@ -53,7 +59,11 @@ class WalletScreen extends ConsumerWidget {
 @visibleForTesting
 class WalletView extends StatelessWidget {
   /// Creates a [WalletView].
-  const WalletView({super.key});
+  const WalletView({this.onUserRefresh, super.key});
+
+  /// Optional callback invoked when the user explicitly triggers a refresh
+  /// (used in withdraw-only mode to allow interactive retraction retries).
+  final VoidCallback? onUserRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -91,9 +101,12 @@ class WalletView extends StatelessWidget {
                     semanticLabel: l10n.walletRefreshTooltip,
                     onPressed: state.isBusy
                         ? null
-                        : () => context.read<WalletBloc>().add(
-                            const WalletRefreshRequested(),
-                          ),
+                        : () {
+                            onUserRefresh?.call();
+                            context.read<WalletBloc>().add(
+                              const WalletRefreshRequested(),
+                            );
+                          },
                   ),
                 ),
             ],
@@ -112,7 +125,10 @@ class WalletView extends StatelessWidget {
               onRetry: () =>
                   context.read<WalletBloc>().add(const WalletStarted()),
             ),
-            WalletViewStatus.ready => _WalletReadyBody(state: state),
+            WalletViewStatus.ready => _WalletReadyBody(
+              state: state,
+              onUserRefresh: onUserRefresh,
+            ),
           },
         );
       },
@@ -212,9 +228,10 @@ class _ApprovalNeededBody extends StatelessWidget {
 }
 
 class _WalletReadyBody extends StatelessWidget {
-  const _WalletReadyBody({required this.state});
+  const _WalletReadyBody({required this.state, this.onUserRefresh});
 
   final WalletState state;
+  final VoidCallback? onUserRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -234,6 +251,7 @@ class _WalletReadyBody extends StatelessWidget {
     return RefreshIndicator(
       color: colors.accentBrand,
       onRefresh: () async {
+        onUserRefresh?.call();
         bloc.add(const WalletRefreshRequested());
         await bloc.stream.firstWhere((s) => !s.isBusy);
       },
