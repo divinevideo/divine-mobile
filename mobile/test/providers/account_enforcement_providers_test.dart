@@ -2,19 +2,29 @@
 // ABOUTME: Covers signer gating, account isolation, and retained restrictions.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show Event;
 import 'package:openvine/models/account_enforcement_status.dart';
 import 'package:openvine/models/auth_rpc_capability.dart';
+import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/environment_provider.dart';
+import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/repositories/account_enforcement_repository.dart';
 import 'package:openvine/services/account_status_api_client.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/nip98_auth_service.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _MockNip98AuthService extends Mock implements Nip98AuthService {}
 
 class _QueueStatusClient extends AccountStatusApiClient {
   _QueueStatusClient(this.results)
@@ -99,6 +109,73 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('accountEnforcementStatusProvider', () {
+    test('only an explicit retry can prompt for request approval', () async {
+      final authService = _MockAuthService();
+      when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      final nip98 = _MockNip98AuthService();
+      final approvals = <bool>[];
+      when(
+        () => nip98.createAuthToken(
+          url: any(named: 'url'),
+          method: HttpMethod.get,
+          allowUserInteraction: any(named: 'allowUserInteraction'),
+        ),
+      ).thenAnswer((call) async {
+        final interactive = call.namedArguments[#allowUserInteraction] as bool;
+        approvals.add(interactive);
+        if (!interactive) return null;
+        final now = DateTime.utc(2026);
+        return Nip98Token(
+          token: 'test-token',
+          signedEvent: Event(_pubkeyA, 27235, const [], ''),
+          createdAt: now,
+          expiresAt: now.add(const Duration(minutes: 1)),
+        );
+      });
+      final container = ProviderContainer(
+        overrides: [
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          currentAuthRpcCapabilityProvider.overrideWithValue(
+            AuthRpcCapability.rpcReady,
+          ),
+          authServiceProvider.overrideWithValue(authService),
+          nip98AuthServiceProvider.overrideWithValue(nip98),
+          currentEnvironmentProvider.overrideWithBuild(
+            (_, _) => EnvironmentConfig.production,
+          ),
+          instrumentedHttpClientFactoryProvider.overrideWithValue(
+            () => MockClient((request) async {
+              expect(request.headers['authorization'], 'Nostr test-token');
+              return http.Response(
+                jsonEncode({'pubkey': _pubkeyA, 'status': 'active'}),
+                200,
+              );
+            }),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(accountEnforcementStatusProvider, (_, _) {});
+
+      await expectLater(
+        container.read(accountEnforcementStatusProvider.future),
+        throwsA(_failedRead),
+      );
+      retryAccountEnforcementStatus(container);
+      final status = await container.read(
+        accountEnforcementStatusProvider.future,
+      );
+      expect(status.kind, AccountEnforcementKind.noRestrictionReported);
+
+      refreshAccountEnforcementAfterRestriction(container);
+      await expectLater(
+        container.read(accountEnforcementStatusProvider.future),
+        throwsA(_failedRead),
+      );
+      expect(approvals, [false, true, false]);
+    });
+
     test('a developer override answers without a request', () async {
       final authService = _MockAuthService();
       when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);

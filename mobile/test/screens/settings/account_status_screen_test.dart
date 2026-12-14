@@ -353,7 +353,14 @@ void main() {
               activeEnforcementPubkeyProvider.overrideWithValue(_pubkey),
               accountEnforcementStatusProvider.overrideWith((ref) {
                 fetches++;
-                return fetches == 1 ? Future.value(_closure) : reload.future;
+                if (fetches != 1) return reload.future;
+                ref
+                    .read(accountRestrictionMemoryProvider)
+                    .record(
+                      _pubkey,
+                      _closure,
+                    );
+                return Future.value(_closure);
               }),
             ],
           );
@@ -807,9 +814,13 @@ void main() {
           accountEnforcementStatusProvider.overrideWith((ref) async {
             call++;
             if (call == 1) {
-              return const AccountEnforcementStatus(
+              const status = AccountEnforcementStatus(
                 kind: AccountEnforcementKind.suspended,
               );
+              ref
+                  .read(accountRestrictionMemoryProvider)
+                  .record(_pubkey, status);
+              return status;
             }
             throw const AccountStatusUnavailable();
           }),
@@ -854,10 +865,13 @@ void main() {
           accountEnforcementStatusProvider.overrideWith((ref) async {
             call++;
             if (call == 1) {
-              return const AccountEnforcementStatus(
-                kind: AccountEnforcementKind.banned,
-                category: AccountEnforcementCategory.ageReview,
-              );
+              ref
+                  .read(accountRestrictionMemoryProvider)
+                  .record(
+                    _pubkey,
+                    _closure,
+                  );
+              return _closure;
             }
             throw const AccountStatusUnavailable();
           }),

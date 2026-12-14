@@ -3,6 +3,7 @@
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:openvine/models/account_enforcement_status.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
@@ -11,7 +12,11 @@ import 'package:openvine/repositories/account_enforcement_repository.dart';
 import 'package:openvine/services/account_status_api_client.dart';
 import 'package:openvine/services/auth_service.dart';
 
-final accountStatusApiClientProvider = Provider<AccountStatusApiClient>((ref) {
+final ProviderFamily<AccountStatusApiClient, bool>
+_accountStatusClientProvider = Provider.family<AccountStatusApiClient, bool>((
+  ref,
+  interactive,
+) {
   final nip98 = ref.watch(nip98AuthServiceProvider);
   final client = AccountStatusApiClient(
     baseUri: Uri.parse(ref.watch(currentEnvironmentProvider).apiBaseUrl),
@@ -20,7 +25,7 @@ final accountStatusApiClientProvider = Provider<AccountStatusApiClient>((ref) {
       final token = await nip98.createAuthToken(
         url: url,
         method: method,
-        allowUserInteraction: false,
+        allowUserInteraction: interactive,
       );
       return token?.authorizationHeader;
     },
@@ -28,6 +33,24 @@ final accountStatusApiClientProvider = Provider<AccountStatusApiClient>((ref) {
   ref.onDispose(client.dispose);
   return client;
 });
+
+final accountStatusApiClientProvider = Provider<AccountStatusApiClient>(
+  (ref) => ref.watch(_accountStatusClientProvider(false)),
+);
+
+class _InteractiveStatusRetry {
+  String? owner;
+
+  bool consume(String pubkey) {
+    final interactive = owner == pubkey;
+    owner = null;
+    return interactive;
+  }
+}
+
+final _interactiveStatusRetryProvider = Provider<_InteractiveStatusRetry>(
+  (ref) => _InteractiveStatusRetry(),
+);
 
 final accountEnforcementRepositoryProvider =
     Provider<AccountEnforcementRepository>((ref) {
@@ -125,11 +148,14 @@ accountEnforcementStatusProvider =
     FutureProvider.autoDispose<AccountEnforcementStatus>((ref) async {
       final authState = ref.watch(currentAuthStateProvider);
       final pubkey = ref.watch(activeEnforcementPubkeyProvider);
+      final retry = ref.read(_interactiveStatusRetryProvider);
       if (authState != AuthState.authenticated) {
+        retry.owner = null;
         return const AccountEnforcementStatus(
           kind: AccountEnforcementKind.signedOut,
         );
       }
+      final interactive = pubkey != null && retry.consume(pubkey);
       if (kDebugMode) {
         final devOverride = ref.watch(accountEnforcementDevOverrideProvider);
         if (devOverride != null) return devOverride;
@@ -142,7 +168,11 @@ accountEnforcementStatusProvider =
         throw const AccountStatusSignerNotReady();
       }
 
-      final repository = ref.watch(accountEnforcementRepositoryProvider);
+      final repository = interactive
+          ? AccountEnforcementRepository(
+              apiClient: ref.watch(_accountStatusClientProvider(true)),
+            )
+          : ref.watch(accountEnforcementRepositoryProvider);
       final memory = ref.read(accountRestrictionMemoryProvider);
       final status = await repository.fetchCurrentStatus(pubkey: pubkey);
       if (!ref.mounted) return status;
@@ -183,6 +213,13 @@ final Provider<bool> isAccountEnforcementClearedProvider =
           .value;
       return status?.kind == AccountEnforcementKind.noRestrictionReported;
     });
+
+/// Retries from an explicit user action, which may request signer approval.
+void retryAccountEnforcementStatus(ProviderContainer container) {
+  final pubkey = container.read(activeEnforcementPubkeyProvider);
+  container.read(_interactiveStatusRetryProvider).owner = pubkey;
+  container.invalidate(accountEnforcementStatusProvider);
+}
 
 void refreshAccountEnforcementAfterRestriction(ProviderContainer container) {
   container.invalidate(accountEnforcementStatusProvider);

@@ -78,6 +78,10 @@ class _AccountStatusScreenState extends ConsumerState<AccountStatusScreen> {
     });
   }
 
+  void _retryStatus() => retryAccountEnforcementStatus(
+    ProviderScope.containerOf(context, listen: false),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -141,16 +145,12 @@ class _AccountStatusScreenState extends ConsumerState<AccountStatusScreen> {
               error: (_, _) {
                 final retained = lastConfirmed ?? publishRestriction;
                 if (retained == null) {
-                  return _UnavailableBody(
-                    onRetry: () =>
-                        ref.invalidate(accountEnforcementStatusProvider),
-                  );
+                  return _UnavailableBody(onRetry: _retryStatus);
                 }
                 return _ExplainedStatus(
                   status: retained,
                   isLastKnown: true,
-                  onRetry: () =>
-                      ref.invalidate(accountEnforcementStatusProvider),
+                  onRetry: _retryStatus,
                   openSupportMessages: widget.openSupportMessages,
                   composeEmail: widget.composeEmail,
                 );
