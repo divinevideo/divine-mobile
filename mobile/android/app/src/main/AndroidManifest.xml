@@ -237,6 +237,7 @@
                 <data android:scheme="https" android:host="login.divine.video" />
 
                 <data android:pathPrefix="/video"/>
+                <data android:pathPattern="/v/.*"/>
                 <data android:pathPattern="/l/.*"/>
                 <data android:pathPrefix="/profile"/>
                 <data android:pathPrefix="/hashtag"/>

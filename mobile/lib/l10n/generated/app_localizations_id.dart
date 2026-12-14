@@ -10224,6 +10224,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'Bintang jatuh';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'Pesawat kertas';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
 
   @override

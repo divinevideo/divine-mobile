@@ -10539,6 +10539,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'Stele căzătoare';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'Avioane de hârtie';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override

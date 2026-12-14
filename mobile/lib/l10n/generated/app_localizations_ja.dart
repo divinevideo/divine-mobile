@@ -9831,6 +9831,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShootingStars => '流れ星';
 
   @override
+  String get videoEditorEffectPaperPlanes => '紙飛行機';
+
+  @override
   String get videoEditorEffectTiltShift => 'ティルトシフト';
 
   @override

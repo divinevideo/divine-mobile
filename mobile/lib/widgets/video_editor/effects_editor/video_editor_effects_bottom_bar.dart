@@ -1129,6 +1129,10 @@ ShaderTile? shaderTileOf(
     asset: 'shaders/particles.frag',
     values: [1.0, _shootingStarsTileSeconds, 19.0, ..._particleDefaults(type)],
   ),
+  paperPlanesVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 20.0, ..._particleDefaults(type)],
+  ),
   emojiRainVideoEffectId => (
     asset: 'shaders/emoji_rain.frag',
     values: [
@@ -1883,6 +1887,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     butterfliesVideoEffectId => context.l10n.videoEditorEffectButterflies,
     flamesVideoEffectId => context.l10n.videoEditorEffectFlames,
     shootingStarsVideoEffectId => context.l10n.videoEditorEffectShootingStars,
+    paperPlanesVideoEffectId => context.l10n.videoEditorEffectPaperPlanes,
     emojiRainVideoEffectId => context.l10n.videoEditorEffectEmojiRain,
     tiltShiftVideoEffectId => context.l10n.videoEditorEffectTiltShift,
     swirlVideoEffectId => context.l10n.videoEditorEffectSwirl,

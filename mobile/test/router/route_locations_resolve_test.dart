@@ -161,6 +161,7 @@ final _locations = <String, List<String>>{
   'profileUnavailablePinsForNpub': [
     RoutePaths.profileUnavailablePinsForNpub(_npub),
   ],
+  'profileUsernameFor': [RoutePaths.profileUsernameFor('alice')],
   'shortLinkForCode': [RoutePaths.shortLinkForCode('Abc12345')],
   'soundDetailForId': [RoutePaths.soundDetailForId(_eventId)],
   'subtitleEditorFor': [RoutePaths.subtitleEditorFor(_eventId)],
@@ -208,8 +209,9 @@ const _notLocations = {
   'storageVideoCacheSubpath',
   // The literal subject segment of followingNew, which is checked itself.
   'followingNewSubject',
-  // A route pattern with an :npub placeholder; its builder is checked instead.
+  // Route patterns with placeholders; their builders are checked instead.
   'profileUnavailablePins',
+  'profileUsername',
   // Alias route pattern; the complete shortLinkForCode location is checked above.
   'shortLink',
   // Web and Share addresses. No route is registered at them: the deep-link

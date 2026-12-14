@@ -147,6 +147,7 @@ const fogVideoEffectId = 'divine.fog';
 const butterfliesVideoEffectId = 'divine.butterflies';
 const flamesVideoEffectId = 'divine.flames';
 const shootingStarsVideoEffectId = 'divine.shootingStars';
+const paperPlanesVideoEffectId = 'divine.paperPlanes';
 
 /// The id Divine's emoji rain is registered under with pro_video_editor, by
 /// the native `EmojiRainVideoEffect` on Android, iOS and macOS. Unlike the
@@ -819,6 +820,12 @@ class EditorEffectType {
     shootingStarsVideoEffectId,
   );
 
+  /// Paper planes: a few white folded paper planes glide across the picture
+  /// on gently winding ways, banking into their turns, each with a soft
+  /// shadow beneath it. Each covers little of the picture and none changes
+  /// it suddenly, so they do not flash.
+  static const paperPlanes = EditorEffectType.custom(paperPlanesVideoEffectId);
+
   /// Emoji rain: an emoji the creator picks falls, or floats up, over the
   /// picture.
   static const emojiRain = EditorEffectType.custom(emojiRainVideoEffectId);
@@ -1161,6 +1168,7 @@ class EditorEffectType {
     leaves,
     blossoms,
     butterflies,
+    paperPlanes,
     confetti,
     emojiRain,
     money,
@@ -1407,6 +1415,7 @@ class EditorEffectType {
       butterfliesVideoEffectId ||
       flamesVideoEffectId ||
       shootingStarsVideoEffectId ||
+      paperPlanesVideoEffectId ||
       emojiRainVideoEffectId => EditorEffectCategory.particles,
       colorSplashVideoEffectId => EditorEffectCategory.looks,
       final id? when lookTableAssets.containsKey(id) =>

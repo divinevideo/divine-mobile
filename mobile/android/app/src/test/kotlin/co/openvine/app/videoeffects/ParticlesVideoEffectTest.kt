@@ -26,4 +26,10 @@ class ParticlesVideoEffectTest {
         assertEquals("divine.shootingStars", ParticlesVideoEffect.Style.SHOOTING_STARS.id)
         assertEquals(19f, ParticlesVideoEffect.Style.SHOOTING_STARS.shaderValue)
     }
+
+    @Test
+    fun drawsThePaperPlanesAsTheEditorNamesThem() {
+        assertEquals("divine.paperPlanes", ParticlesVideoEffect.Style.PAPER_PLANES.id)
+        assertEquals(20f, ParticlesVideoEffect.Style.PAPER_PLANES.shaderValue)
+    }
 }

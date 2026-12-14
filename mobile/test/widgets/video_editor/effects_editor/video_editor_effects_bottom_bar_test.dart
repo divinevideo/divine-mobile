@@ -345,7 +345,10 @@ void main() {
 
     for (final (type, label) in [
       (EditorEffectType.tiltShift, l10n.videoEditorEffectTiltShift),
-      (EditorEffectType.sparkles, l10n.videoEditorEffectSparkles),
+      // The picker opens at the start of the effect's section, and the
+      // particles' section is taller than the grid: an effect from its first
+      // rows.
+      (EditorEffectType.butterflies, l10n.videoEditorEffectButterflies),
     ]) {
       testWidgets('opening on a timeline "$label" effect starts at its '
           'section', (tester) async {
@@ -946,13 +949,15 @@ void main() {
           EditorEffectType.butterflies,
           EditorEffectType.flames,
           EditorEffectType.shootingStars,
+          EditorEffectType.paperPlanes,
         ].map((type) => shaderTileOf(type)!.values[2]),
-        [for (var style = 0; style < 20; style++) style],
+        [for (var style = 0; style < 21; style++) style],
       );
       // The shooting stars' tile is half a second later than the others, when
       // two meteors are on their way across.
       expect(shaderTileOf(EditorEffectType.shootingStars)!.values[1], 3.5);
       expect(shaderTileOf(EditorEffectType.flames)!.values[1], 3.0);
+      expect(shaderTileOf(EditorEffectType.paperPlanes)!.values[1], 3.0);
       // After the size, speed, wind and fade come the fireworks' twelve
       // bursts, each an age and a seed: none for the other particles, and two
       // bursts and a rising rocket for the fireworks.
