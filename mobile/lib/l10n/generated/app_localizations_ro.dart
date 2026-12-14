@@ -10605,6 +10605,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Sticlă spartă';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Planetă mică';
+
+  @override
   String get videoEditorEffectEightBit => '8 biți';
 
   @override

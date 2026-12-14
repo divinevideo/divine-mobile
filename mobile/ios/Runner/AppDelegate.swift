@@ -54,6 +54,7 @@ extension FlutterError: @retroactive Error {}
     TunnelVideoEffect.register()
     HeatHazeVideoEffect.register()
     ShatteredGlassVideoEffect.register()
+    TinyPlanetVideoEffect.register()
     HandheldSwayVideoEffect.register()
     ZoomBlurVideoEffect.register()
     SpinBlurVideoEffect.register()

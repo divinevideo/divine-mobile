@@ -10432,6 +10432,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Gebroken glas';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Kleine planeet';
+
+  @override
   String get videoEditorEffectEightBit => '8-bit';
 
   @override

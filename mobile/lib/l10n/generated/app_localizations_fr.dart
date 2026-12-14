@@ -10539,6 +10539,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Verre brisé';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Petite planète';
+
+  @override
   String get videoEditorEffectEightBit => '8 bits';
 
   @override

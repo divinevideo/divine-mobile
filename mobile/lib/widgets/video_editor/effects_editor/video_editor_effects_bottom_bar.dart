@@ -1236,6 +1236,15 @@ ShaderTile? shaderTileOf(
       0.0,
     ],
   ),
+  tinyPlanetVideoEffectId => (
+    asset: 'shaders/tiny_planet.frag',
+    values: [
+      1.0,
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.size]),
+      _degreesOf(type, EffectSettingKeys.angle) * math.pi / 180,
+    ],
+  ),
   zoomBlurVideoEffectId => (
     asset: 'shaders/zoom_blur.frag',
     values: [1.0, ..._settingDefaults(type, _center)],
@@ -1906,6 +1915,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     spiralTunnelVideoEffectId => context.l10n.videoEditorEffectSpiralTunnel,
     heatHazeVideoEffectId => context.l10n.videoEditorEffectHeatHaze,
     shatteredGlassVideoEffectId => context.l10n.videoEditorEffectShatteredGlass,
+    tinyPlanetVideoEffectId => context.l10n.videoEditorEffectTinyPlanet,
     zoomBlurVideoEffectId => context.l10n.videoEditorEffectZoomBlur,
     spinBlurVideoEffectId => context.l10n.videoEditorEffectSpinBlur,
     handheldSwayVideoEffectId => context.l10n.videoEditorEffectHandheldSway,

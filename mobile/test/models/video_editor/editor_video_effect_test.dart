@@ -1757,7 +1757,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(124));
+      expect(custom, hasLength(125));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1990,8 +1990,8 @@ void main() {
     });
 
     test('lists the pinch after the fisheye, and the swirl, ripple, fluted '
-        'glass, frosted glass, the tunnels, heat haze and shattered glass '
-        'under distort, after the tilt-shift', () {
+        'glass, frosted glass, the tunnels, heat haze, shattered glass and '
+        'the tiny planet under distort, after the tilt-shift', () {
       expect(EditorEffectCategory.distort.types, [
         const EditorEffectType.builtIn(VideoEffectType.mirror),
         const EditorEffectType.builtIn(VideoEffectType.kaleidoscope),
@@ -2009,6 +2009,7 @@ void main() {
         EditorEffectType.spiralTunnel,
         EditorEffectType.heatHaze,
         EditorEffectType.shatteredGlass,
+        EditorEffectType.tinyPlanet,
       ]);
     });
 
@@ -2857,6 +2858,27 @@ void main() {
             reason: type.name,
           );
         }
+      });
+
+      test('hands the tiny planet how long its window lasts, which its spin '
+          'turns whole times over, and keeps its settings', () {
+        const planet = CustomVideoEffect(
+          id: tinyPlanetVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 2,
+            EffectSettingKeys.direction: -1,
+          },
+          startTime: Duration(seconds: 1),
+          endTime: Duration(seconds: 4),
+        );
+
+        expect(customVideoEffectRenderParams(planet, plain, const []), {
+          EditorVideoEffect.intensityParam: 0.7,
+          EffectSettingKeys.spin: 2,
+          EffectSettingKeys.direction: -1,
+          EditorVideoEffect.durationParam: 3000000,
+        });
       });
 
       test('ends a window without an end where the video loops, so one '

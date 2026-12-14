@@ -9897,6 +9897,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => '割れたガラス';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'リトルプラネット';
+
+  @override
   String get videoEditorEffectEightBit => '8ビット';
 
   @override

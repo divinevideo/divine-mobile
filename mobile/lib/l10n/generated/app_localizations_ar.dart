@@ -10403,6 +10403,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'زجاج محطّم';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'كوكب صغير';
+
+  @override
   String get videoEditorEffectEightBit => '8 بت';
 
   @override

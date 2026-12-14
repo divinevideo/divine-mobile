@@ -51,6 +51,10 @@ abstract final class EffectSettingKeys {
   /// down, 1 up, 2 right, 3 left.
   static const direction = 'direction';
 
+  /// How many whole turns the tiny planet spins through over its window: 0
+  /// holds it still.
+  static const spin = 'spin';
+
   /// Where tilt-shift's sharp band lies, as a share of the frame.
   static const focus = 'focus';
 
@@ -201,6 +205,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       tunnelVideoEffectId || spiralTunnelVideoEffectId => _tunnelSettings,
       heatHazeVideoEffectId => _heatHazeSettings,
       shatteredGlassVideoEffectId => _shatteredGlassSettings,
+      tinyPlanetVideoEffectId => _tinyPlanetSettings,
       zoomBlurVideoEffectId || spinBlurVideoEffectId => _centerSettings,
       handheldSwayVideoEffectId => _handheldSwaySettings,
       speedLinesVideoEffectId => _speedLinesSettings,
@@ -903,6 +908,53 @@ const _shatteredGlassSettings = <EffectSetting>[
     max: 2,
   ),
 ];
+
+/// The tiny planet's size and turn, and how many whole turns it spins
+/// through over its window, so one over the whole video loops without a
+/// jump; which way it spins only matters once it does.
+const _tinyPlanetSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.angle,
+    label: EffectSettingLabel.angle,
+    group: EffectSettingGroup.look,
+    defaultValue: 0,
+    min: -180,
+    max: 180,
+    divisions: 72,
+    unit: EffectSliderUnit.degrees,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.spin,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 0,
+    max: 3,
+    divisions: 3,
+    unit: EffectSliderUnit.count,
+  ),
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.motion,
+    choices: [
+      (value: 1, label: EffectSettingLabel.clockwise),
+      (value: -1, label: EffectSettingLabel.anticlockwise),
+    ],
+    defaultValue: 1,
+    shownWhen: _whenTinyPlanetSpins,
+  ),
+];
+
+bool _whenTinyPlanetSpins(EffectSettingValues values, {required bool onBeat}) =>
+    ((values[EffectSettingKeys.spin] as num?) ?? 0) > 0;
 
 /// How fast a light moves, from still to three times its pace.
 const _lightSpeed = EffectSliderSetting(

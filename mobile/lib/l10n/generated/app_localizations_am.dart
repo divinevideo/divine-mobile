@@ -10152,6 +10152,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'የተሰበረ መስታወት';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'ትንሽ ፕላኔት';
+
+  @override
   String get videoEditorEffectEightBit => '8-ቢት';
 
   @override

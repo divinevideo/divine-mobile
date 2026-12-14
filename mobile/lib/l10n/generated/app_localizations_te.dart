@@ -10647,6 +10647,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'పగిలిన గాజు';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'చిన్న గ్రహం';
+
+  @override
   String get videoEditorEffectEightBit => '8-బిట్';
 
   @override

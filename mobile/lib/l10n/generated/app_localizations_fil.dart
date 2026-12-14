@@ -10454,6 +10454,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Basag na Salamin';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Maliit na Planeta';
+
+  @override
   String get videoEditorEffectEightBit => '8-Bit';
 
   @override

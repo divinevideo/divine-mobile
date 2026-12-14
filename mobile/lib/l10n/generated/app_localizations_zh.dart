@@ -9798,6 +9798,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => '碎玻璃';
 
   @override
+  String get videoEditorEffectTinyPlanet => '小星球';
+
+  @override
   String get videoEditorEffectEightBit => '8 位';
 
   @override
