@@ -138,10 +138,15 @@ class _EffectSection extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  title,
-                  style: VineTheme.labelMediumFont(
-                    color: context.vineColors.secondaryText,
+                // The slider reads its label; a title that only repeats it
+                // would be read twice.
+                child: ExcludeSemantics(
+                  excluding: title == amountLabel,
+                  child: Text(
+                    title,
+                    style: VineTheme.labelMediumFont(
+                      color: context.vineColors.secondaryText,
+                    ),
                   ),
                 ),
               ),
@@ -352,7 +357,10 @@ class _LookTile extends StatelessWidget {
                     width: 2,
                   ),
                 ),
-                child: Center(child: _LookSample(look: look)),
+                // The sample only shows the look; the tile reads its name.
+                child: ExcludeSemantics(
+                  child: Center(child: _LookSample(look: look)),
+                ),
               ),
               ExcludeSemantics(
                 child: Text(

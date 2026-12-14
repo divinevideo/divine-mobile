@@ -288,6 +288,35 @@ void main() {
           expect(find.text(l10n.videoEditorTextLookShine), findsOneWidget);
         });
       }
+
+      testWidgets('reads each look by its name alone', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpControls(tester, showLook: true);
+
+        // The "Aa" sample only shows the look.
+        expect(
+          tester.getSemantics(find.text(l10n.videoEditorTextLookShine)),
+          matchesSemantics(
+            label: l10n.videoEditorTextLookShine,
+            isButton: true,
+            hasSelectedState: true,
+            hasTapAction: true,
+          ),
+        );
+        semantics.dispose();
+      });
+
+      testWidgets('reads the strength of a look once', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpControls(tester, effects: neon, showLook: true);
+
+        // The slider carries the name; the title above it repeats it.
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorTextLookStrength),
+          findsOneWidget,
+        );
+        semantics.dispose();
+      });
     });
   });
 }
