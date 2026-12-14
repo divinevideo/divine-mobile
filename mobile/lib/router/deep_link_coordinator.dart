@@ -119,17 +119,15 @@ class DeepLinkCoordinator {
   final GoRouter _router;
   final AuthService _authService;
 
-  /// Navigates to a list route: another list already showing is replaced in
-  /// place instead of stacked, the same list is left alone, and anything else
-  /// keeps the current route underneath so back returns to wherever the user
-  /// was instead of wiping the stack.
-  void _navigateToListRoute({
+  /// Replaces a destination in the same route family, skips the same
+  /// destination, or pushes it above the current route.
+  void _navigateToRouteFamily({
     required String currentLocation,
     required String targetPath,
     required String familyPrefix,
   }) {
     Log.info(
-      '📱 Navigating to list: ${redactUriStringForLogs(targetPath)}',
+      '📱 Navigating to: ${redactUriStringForLogs(targetPath)}',
       name: 'DeepLinkHandler',
       category: LogCategory.ui,
     );
@@ -145,7 +143,7 @@ class DeepLinkCoordinator {
           // here; skip the duplicate navigation to avoid a second navigation
           // frame on the same target.
           Log.info(
-            '⏭️ Already on ${redactUriStringForLogs(targetPath)} — skipping duplicate list navigation',
+            '⏭️ Already on ${redactUriStringForLogs(targetPath)} — skipping duplicate navigation',
             name: 'DeepLinkHandler',
             category: LogCategory.ui,
           );
@@ -220,7 +218,7 @@ class DeepLinkCoordinator {
           case DeepLinkType.shortLink:
             final target = deepLinkRouterPath(deepLink);
             if (target != null) {
-              _navigateToListRoute(
+              _navigateToRouteFamily(
                 currentLocation: currentLocation,
                 targetPath: target,
                 familyPrefix: '/l/',
@@ -229,7 +227,7 @@ class DeepLinkCoordinator {
           case DeepLinkType.profileUsername:
             final target = deepLinkRouterPath(deepLink);
             if (target != null) {
-              _navigateToListRoute(
+              _navigateToRouteFamily(
                 currentLocation: currentLocation,
                 targetPath: target,
                 familyPrefix: '/u/',
@@ -442,7 +440,7 @@ class DeepLinkCoordinator {
           case DeepLinkType.list:
             final targetPath = deepLinkRouterPath(deepLink);
             if (targetPath != null) {
-              _navigateToListRoute(
+              _navigateToRouteFamily(
                 currentLocation: currentLocation,
                 targetPath: targetPath,
                 familyPrefix: '${CuratedListFeedScreen.basePath}/',
@@ -457,7 +455,7 @@ class DeepLinkCoordinator {
           case DeepLinkType.series:
             final targetPath = deepLinkRouterPath(deepLink);
             if (targetPath != null) {
-              _navigateToListRoute(
+              _navigateToRouteFamily(
                 currentLocation: currentLocation,
                 targetPath: targetPath,
                 familyPrefix: '/series/',
@@ -466,7 +464,7 @@ class DeepLinkCoordinator {
           case DeepLinkType.challenge:
             final targetPath = deepLinkRouterPath(deepLink);
             if (targetPath != null) {
-              _navigateToListRoute(
+              _navigateToRouteFamily(
                 currentLocation: currentLocation,
                 targetPath: targetPath,
                 familyPrefix: '/challenges/',
@@ -475,7 +473,7 @@ class DeepLinkCoordinator {
           case DeepLinkType.peopleList:
             final targetPath = peopleListDeepLinkToRouterPath(deepLink);
             if (targetPath != null) {
-              _navigateToListRoute(
+              _navigateToRouteFamily(
                 currentLocation: currentLocation,
                 targetPath: targetPath,
                 familyPrefix: '/people-lists/',
