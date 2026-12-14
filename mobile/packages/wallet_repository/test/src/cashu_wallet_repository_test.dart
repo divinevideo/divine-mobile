@@ -2709,6 +2709,67 @@ void main() {
       expect(retractingRepo.currentSnapshot.totalSats, 16);
     });
 
+    group('refresh in withdraw-only posture', () {
+      Future<({int lightningApiCalls, int nutzapQueries})> refreshWith({
+        required bool canSendZaps,
+      }) async {
+        var lightningApiCalls = 0;
+        final lnAddrClient = LightningAddressClient(
+          baseUrl: 'https://names.divine.video',
+          signer: LocalNostrSigner(accountPriv),
+          expectedAccountPubkey: accountPub,
+          httpClient: MockClient((request) async {
+            lightningApiCalls++;
+            return http.Response('not found', 404);
+          }),
+        );
+        final postureRepo = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: LocalNostrSigner(accountPriv),
+          nostrClient: nostr,
+          localStore: store,
+          lightningAddressClient: lnAddrClient,
+          canSendZaps: () => canSendZaps,
+          config: const CashuWalletConfig(nutzapsEnabled: true),
+          clock: () => now,
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+        addTearDown(postureRepo.dispose);
+        final filters = <Filter>[];
+        when(
+          () => nostr.readEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((call) async {
+          filters.addAll(call.positionalArguments.first as List<Filter>);
+          return const QueryResult(events: [], endedBy: QueryEnd.complete);
+        });
+
+        await postureRepo.refresh();
+
+        final nutzapQueries = filters
+            .where((f) => f.kinds?.contains(WalletKind.nutzap) ?? false)
+            .length;
+        return (
+          lightningApiCalls: lightningApiCalls,
+          nutzapQueries: nutzapQueries,
+        );
+      }
+
+      test('a full wallet collects Nutzaps and syncs its address', () async {
+        final calls = await refreshWith(canSendZaps: true);
+
+        expect(calls.nutzapQueries, greaterThan(0));
+        expect(calls.lightningApiCalls, greaterThan(0));
+      });
+
+      test('a withdraw-only wallet does neither', () async {
+        final calls = await refreshWith(canSendZaps: false);
+
+        expect(calls.nutzapQueries, 0);
+        expect(calls.lightningApiCalls, 0);
+      });
+    });
+
     test('retractReceiveEndpoints still deletes kind 10019 when no version '
         'is known', () async {
       // A retry after a failed attempt: the relays can't be read and the
