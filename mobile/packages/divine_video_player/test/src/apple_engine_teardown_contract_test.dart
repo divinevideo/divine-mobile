@@ -281,6 +281,10 @@ void main() {
           'self.invalidatePendingSeek()',
           postAwaitGuard,
         );
+        final installStatusReset = handleSetClipsBody.indexOf(
+          'self.currentStatus = "idle"',
+          postAwaitGuard,
+        );
         final configureQueueCall = handleSetClipsBody.indexOf(
           'self.configureQueue(with: playerItem)',
           postAwaitGuard,
@@ -295,6 +299,16 @@ void main() {
           reason:
               'Installing prepared clips must retire any outgoing seek or '
               'looping-rebuild resume created while preparation awaited.',
+        );
+        expect(
+          installStatusReset,
+          allOf(
+            greaterThan(postAwaitGuard),
+            lessThan(configureQueueCall),
+          ),
+          reason:
+              'Installing prepared clips must clear outgoing completed or '
+              'error status before configuring the incoming item.',
         );
         expect(
           configureQueueBody,

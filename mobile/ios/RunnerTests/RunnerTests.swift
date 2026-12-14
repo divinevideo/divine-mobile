@@ -2113,10 +2113,20 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
 
   func testJumpSupersedingALoopingRebuildRetainsPlaybackIntent() throws {
     let player = try playLooping()
-    _ = try invoke("setLooping", ["looping": false])
-    _ = try invoke("jumpToClip", ["index": 0])
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let jumped = expectation(description: "the winning jump is answered")
+    var rateWhenAnswered: Float = 0
 
-    XCTAssertGreaterThan(player.rate, 0, "the winning jump must consume the pending resume")
+    _ = try invoke("setLooping", ["looping": false])
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "jumpToClip", arguments: ["index": 0]
+    ))) { _ in
+      rateWhenAnswered = player.rate
+      jumped.fulfill()
+    }
+    wait(for: [jumped], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThan(rateWhenAnswered, 0, "the winning jump must consume the pending resume")
     try waitForState("playback continues after the winning jump") {
       $0["status"] as? String == "completed"
     }
@@ -2604,6 +2614,58 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     try waitForLoad("a new load after stop still succeeds paused")
     XCTAssertNotNil(player.currentItem)
     XCTAssertEqual(player.rate, 0)
+  }
+
+  func testSetClipsAfterCompletedAndErrorLoadsReadyAndPlays() throws {
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    _ = try invoke("play")
+    try waitForState("the outgoing clip plays to its end") {
+      $0["status"] as? String == "completed"
+    }
+
+    let reportsAfterComplete = registrar.fakeMessenger.sentMessages.count
+    _ = try invoke("setClips", ["clips": [["uri": clipURL.path, "startMs": 0]]])
+    XCTAssertEqual(
+      latestState()?["status"] as? String, "paused",
+      "reloading directly after completion must clear the outgoing completed status"
+    )
+    XCTAssertEqual(player.rate, 0, "the reloaded clip starts paused")
+
+    _ = try invoke("play")
+    XCTAssertGreaterThan(player.rate, 0)
+    try waitForState("the reloaded clip plays to its end", since: reportsAfterComplete) {
+      $0["status"] as? String == "completed"
+    }
+
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let errored = expectation(description: "an empty setClips fails with COMPOSITION_ERROR")
+    var errorReply: Any?
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips", arguments: ["clips": []]
+    ))) { reply in
+      errorReply = reply.flatMap { Self.codec.decodeEnvelope($0) }
+      errored.fulfill()
+    }
+    wait(for: [errored], timeout: Self.mediaTimeout)
+    XCTAssertEqual((errorReply as? FlutterError)?.code, "COMPOSITION_ERROR")
+    XCTAssertEqual(latestState()?["status"] as? String, "error")
+    XCTAssertNotNil(latestState()?["errorCode"])
+
+    let reportsAfterError = registrar.fakeMessenger.sentMessages.count
+    _ = try invoke("setClips", ["clips": [["uri": clipURL.path, "startMs": 0]]])
+    XCTAssertEqual(
+      latestState()?["status"] as? String, "paused",
+      "reloading directly after an error must clear the outgoing error status"
+    )
+    XCTAssertNil(latestState()?["errorCode"])
+    XCTAssertNil(latestState()?["errorMessage"])
+    XCTAssertEqual(player.rate, 0, "the clip reloaded after error starts paused")
+
+    _ = try invoke("play")
+    XCTAssertGreaterThan(player.rate, 0)
+    try waitForState("the clip reloaded after error plays to its end", since: reportsAfterError) {
+      $0["status"] as? String == "completed"
+    }
   }
 
   private func prepareEarnedForegroundSeekResume() throws -> AVPlayer {

@@ -621,6 +621,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 self.playsWhenLeavingEnd = false
                 self.resumesSeekOnForeground = false
                 self.wasPlayingBeforePause = false
+                self.currentStatus = "idle"
+                self.errorMessage = nil
+                self.errorCode = nil
                 let playerItem = built.item
                 let offsets = built.offsets
                 let durations = built.durations
