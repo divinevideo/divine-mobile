@@ -118,8 +118,9 @@ GoRouter _messageRouter(String message) {
       ),
       GoRoute(
         path: OtherProfileScreen.pathWithNpub,
-        builder: (context, state) =>
-            Scaffold(body: Text('profile:${state.pathParameters['npub']}')),
+        builder: (context, state) => Scaffold(
+          body: Text('other-profile:${state.pathParameters['npub']}'),
+        ),
       ),
       GoRoute(
         path: '/video/:id',
@@ -1934,7 +1935,7 @@ void main() {
         _linkRecognizer(tester, 'https://divine.video/profile/$npub').onTap!();
         await tester.pumpAndSettle();
 
-        expect(find.text('profile:$npub'), findsOneWidget);
+        expect(find.text('other-profile:$npub'), findsOneWidget);
       });
     });
 
