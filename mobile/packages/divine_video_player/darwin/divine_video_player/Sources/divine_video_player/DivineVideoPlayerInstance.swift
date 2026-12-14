@@ -193,6 +193,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// One-shot KVO that defers `preroll(atRate:)` until `player.status`
     /// is `.readyToPlay`; calling earlier throws `NSInvalidArgumentException`.
     private var pendingPrerollObservation: NSKeyValueObservation?
+    private var prerollGeneration = 0
     private var setClipsTimeoutWorkItem: DispatchWorkItem?
     private var bufferingWatchdogWorkItem: DispatchWorkItem?
     private var bufferingStallReported = false
@@ -451,6 +452,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             if defersPlaybackForSeek {
                 resumesAfterLoopingRebuild = true
             } else {
+                cancelPendingPreroll()
                 player?.play()
                 player?.rate = Float(speed)
                 audioOverlayManager.resumeActive(speed: speed)
@@ -1426,9 +1428,17 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         }
     }
 
+    private func cancelPendingPreroll() {
+        prerollGeneration += 1
+        pendingPrerollObservation?.invalidate()
+        pendingPrerollObservation = nil
+        player?.cancelPendingPrerolls()
+    }
+
     /// A newer seek inherits a loop restoration's deferred-playback contract.
     /// A media installation explicitly starts a fresh, non-deferred contract.
     private func beginSeek(to target: CMTime, defersPlayback: Bool? = nil) -> Int {
+        cancelPendingPreroll()
         let defers = defersPlayback ?? (pendingSeek?.defersPlayback ?? false)
         seekGeneration += 1
         pendingSeek = PendingSeek(
@@ -1438,6 +1448,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     }
 
     private func invalidatePendingSeek() {
+        cancelPendingPreroll()
         seekGeneration += 1
         pendingSeek = nil
         resumesAfterLoopingRebuild = false
@@ -1999,6 +2010,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private func configureQueue(with item: AVPlayerItem) {
         guard let player else { return }
+        cancelPendingPreroll()
         playerLooper = nil
         player.removeAllItems()
         // Without a looper, advancing past the only item drops it: every later
@@ -2139,8 +2151,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// completion handlers) are already main-queue.
     private func safePreroll(at time: CMTime) {
         assert(Thread.isMainThread, "safePreroll must be called on the main thread")
-        pendingPrerollObservation?.invalidate()
-        pendingPrerollObservation = nil
+        cancelPendingPreroll()
         guard pendingSeek == nil, let player = self.player, let item = player.currentItem,
             player.rate == 0 else { return }
         if player.status == .readyToPlay {
@@ -2148,13 +2159,16 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             return
         }
         let generation = seekGeneration
+        let prerollToken = prerollGeneration
         pendingPrerollObservation = player.observe(
             \.status,
-            options: [.new]
+            options: [.initial, .new]
         ) { [weak self] obsPlayer, _ in
             guard obsPlayer.status == .readyToPlay else { return }
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.seekGeneration == generation, self.player === obsPlayer,
+                guard let self, self.prerollGeneration == prerollToken,
+                    self.pendingPrerollObservation != nil,
+                    self.seekGeneration == generation, self.player === obsPlayer,
                     obsPlayer.currentItem === item else { return }
                 self.pendingPrerollObservation?.invalidate()
                 self.pendingPrerollObservation = nil
@@ -2167,10 +2181,12 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         guard pendingSeek == nil, player.rate == 0, player.status == .readyToPlay,
             player.currentItem === item else { return }
         let generation = seekGeneration
+        let prerollToken = prerollGeneration
         player.preroll(atRate: 1.0) { [weak self, weak player, weak item] prerolled in
             guard prerolled else { return }
             DispatchQueue.main.async { [weak self, weak player, weak item] in
-                guard let self, self.seekGeneration == generation, let player, let item else { return }
+                guard let self, self.prerollGeneration == prerollToken,
+                    self.seekGeneration == generation, let player, let item else { return }
                 self.finishPausedPreroll(player, item: item, at: time)
             }
         }
@@ -2746,6 +2762,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             if defersPlaybackForSeek {
                 resumesAfterLoopingRebuild = true
             } else {
+                cancelPendingPreroll()
                 player?.play()
                 player?.rate = Float(speed)
                 audioOverlayManager.resumeActive(speed: speed)
@@ -2799,6 +2816,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         textureOutput?.dispose(unregisterTexture: !engineTearingDown)
         textureOutput = nil
         playerLooper = nil
+        player?.cancelPendingPrerolls()
         player?.pause()
         player?.removeAllItems()
         player = nil

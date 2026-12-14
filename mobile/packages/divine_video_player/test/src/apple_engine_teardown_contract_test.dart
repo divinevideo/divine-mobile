@@ -200,12 +200,65 @@ void main() {
           contains(
             'textureOutput?.dispose(unregisterTexture: !engineTearingDown)',
           ),
+          contains('player?.cancelPendingPrerolls()'),
         ),
         reason:
             'The player must forward the teardown flag so the texture is left '
-            'registered when the shell is going.',
+            'registered when the shell is going, and cancel pending prerolls '
+            'before releasing AVPlayer so completion handlers are not leaked.',
       );
     });
+
+    test(
+      'cancels pending prerolls on teardown, stop, and queue replacement',
+      () {
+        final instance = _instanceSource();
+        final disposeBody = _slice(
+          instance,
+          'func dispose(engineTearingDown: Bool = false)',
+          '// MARK: - Error type',
+        );
+        final configureQueueBody = _slice(
+          instance,
+          'private func configureQueue(with item: AVPlayerItem)',
+          'private func rebuildQueueForLoopingChange()',
+        );
+        final safePrerollBody = _slice(
+          instance,
+          'private func safePreroll(at time: CMTime)',
+          'private func prerollReadyPlayer(',
+        );
+
+        expect(
+          disposeBody.indexOf('player?.cancelPendingPrerolls()'),
+          allOf(
+            greaterThanOrEqualTo(0),
+            lessThan(disposeBody.indexOf('player = nil')),
+          ),
+          reason:
+              'Deallocating AVPlayer with an active preroll leaks the '
+              'completion handler.',
+        );
+        expect(
+          configureQueueBody,
+          contains('cancelPendingPreroll()'),
+          reason:
+              'Replacing queue items must cancel any pending preroll for the '
+              'outgoing item.',
+        );
+        expect(
+          safePrerollBody,
+          allOf(
+            contains('options: [.initial, .new]'),
+            contains('self.pendingPrerollObservation != nil'),
+          ),
+          reason:
+              'Observing player.status with [.initial, .new] and a one-shot '
+              'guard closes the race where status reaches .readyToPlay between '
+              'the synchronous check and KVO registration.',
+        );
+      },
+    );
 
     test('scopes teardown to the engine that owns the players', () {
       final source = _pluginSource();
