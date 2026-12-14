@@ -218,6 +218,16 @@ void main() {
           'func dispose(engineTearingDown: Bool = false)',
           '// MARK: - Error type',
         );
+        final handleStopBody = _slice(
+          instance,
+          'private func handleStop(result: @escaping FlutterResult)',
+          '// MARK: - Audio overlay tracks',
+        );
+        final invalidateBody = _slice(
+          instance,
+          'private func invalidatePendingSeek()',
+          '/// Only a current, successfully completed seek',
+        );
         final configureQueueBody = _slice(
           instance,
           'private func configureQueue(with item: AVPlayerItem)',
@@ -238,6 +248,18 @@ void main() {
           reason:
               'Deallocating AVPlayer with an active preroll leaks the '
               'completion handler.',
+        );
+        expect(
+          handleStopBody,
+          contains('invalidatePendingSeek()'),
+          reason: 'stop must retire any pending seek and preroll.',
+        );
+        expect(
+          invalidateBody,
+          contains('cancelPendingPreroll()'),
+          reason:
+              'Invalidating pending seeks must cancel pending prerolls and '
+              'their status observers.',
         );
         expect(
           configureQueueBody,

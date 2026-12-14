@@ -2153,14 +2153,32 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
     let recover = try XCTUnwrap(instance.textureOutput?.onSeekStuck)
     _ = try invoke("setLooping", ["looping": false])
-    // The output's existing recovery seek can supersede the restoration,
-    // just as a user seek can. It must inherit the pending playback intent.
+    // A recovery callback for another position must not cancel the pending
+    // looping restoration or drop its playback intent.
     recover(CMTime(seconds: 0.4, preferredTimescale: 600))
 
     try waitForState("frame recovery retains the rebuilding player's resume") {
       $0["status"] as? String == "completed"
     }
     XCTAssertEqual(player.rate, 0, "the non-looping clip ends normally")
+  }
+
+  func testCancelledLoopingRebuildSeekDoesNotStrandPlayback() throws {
+    let player = try playLooping()
+    _ = try invoke("setLooping", ["looping": false])
+    let item = try XCTUnwrap(player.currentItem)
+    item.cancelPendingSeeks()
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    try waitForPendingSeekToFinish(instance)
+
+    _ = try invoke("play")
+    XCTAssertGreaterThan(
+      player.rate, 0,
+      "an interrupted restoration seek must release the playback gate"
+    )
+    try waitForState("explicit play after a cancelled rebuild plays to its end") {
+      $0["status"] as? String == "completed"
+    }
   }
 
   func testEnablingLoopingRestoresAPlayingClip() throws {
