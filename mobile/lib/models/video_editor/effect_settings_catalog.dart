@@ -1491,11 +1491,11 @@ const _colorSplashSettings = <EffectSetting>[
 /// How fast the rainbow cycle turns the hues: from a quarter of its pace up
 /// to three times it. At its pace one turn takes five seconds, and even at
 /// three times it a red rises and falls once every 1.7 seconds, far below
-/// the three flashes a second that count as hazardous; see the native
-/// `RainbowCycleVideoEffect` and `test/shaders/rainbow_cycle_test.dart`. Its
-/// slowest speed still turns, since a cycle that never turned would be a
-/// plain hue shift; only a window shorter than half a second holds the hues
-/// still.
+/// the more than three flashes a second that count as hazardous; see the
+/// native `RainbowCycleVideoEffect` and
+/// `test/shaders/rainbow_cycle_test.dart`. Its slowest speed still turns,
+/// since a cycle that never turned would be a plain hue shift; only a window
+/// shorter than half a second holds the hues still.
 const _rainbowCycleSettings = <EffectSetting>[
   EffectSliderSetting(
     key: EffectSettingKeys.speed,
