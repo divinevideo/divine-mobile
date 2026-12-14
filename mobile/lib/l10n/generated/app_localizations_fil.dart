@@ -10418,6 +10418,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Tibok ng Puso';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Mabagal na Zoom';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override

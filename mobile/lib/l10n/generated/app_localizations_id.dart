@@ -10254,6 +10254,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Detak Jantung';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Zoom Lambat';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override

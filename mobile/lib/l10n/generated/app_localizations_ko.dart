@@ -9878,6 +9878,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectHeartbeat => '심장 박동';
 
   @override
+  String get videoEditorEffectSlowZoom => '슬로 줌';
+
+  @override
   String get videoEditorEffectPlasma => '플라즈마';
 
   @override

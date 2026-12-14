@@ -658,6 +658,7 @@ flutter:
     - shaders/ripple.frag
     - shaders/riso.frag
     - shaders/shattered_glass.frag
+    - shaders/slow_zoom.frag
     - shaders/speed_lines.frag
     - shaders/spin_blur.frag
     - shaders/spotlight.frag

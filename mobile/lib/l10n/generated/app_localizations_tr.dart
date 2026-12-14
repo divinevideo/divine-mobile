@@ -10264,6 +10264,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Kalp Atışı';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Yavaş Zoom';
+
+  @override
   String get videoEditorEffectPlasma => 'Plazma';
 
   @override

@@ -25,6 +25,7 @@ import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
+import 'package:openvine/models/video_editor/slow_zoom.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/local_search.dart';
@@ -58,6 +59,7 @@ import 'package:unified_logger/unified_logger.dart';
 /// same look can be told apart; see [IntroOutroTile]. The stutter tile pans in
 /// steps, as a still has no frames to hold; see [StutterTile]. The handheld
 /// sway tile sways, as a still one would not show it; see [HandheldSwayTile].
+/// The slow zoom tile zooms in, for the same reason; see [SlowZoomTile].
 class VideoEditorEffectsBottomBar extends ConsumerWidget {
   const VideoEditorEffectsBottomBar({super.key});
 
@@ -190,6 +192,8 @@ class _EffectItem extends StatelessWidget {
           ? StutterTile(path: path)
           : type == EditorEffectType.handheldSway
           ? HandheldSwayTile(path: path)
+          : type == EditorEffectType.slowZoom
+          ? SlowZoomTile(path: path)
           : type.isIntroOutro
           ? IntroOutroTile(path: path, type: type)
           : type == EditorEffectType.emojiRain && emojiPicture == null
@@ -491,6 +495,79 @@ ShaderTile handheldSwayTileOf(double loopValue) {
   );
 }
 
+/// The slow zoom tile: the thumbnail zooms in as the effect zooms the
+/// picture at full strength and its default settings, once each [loop],
+/// easing in and out; see [slowZoomTileOf].
+///
+/// With reduced motion it stands still, zoomed in as far as the move goes,
+/// as at [slowZoomTileStill].
+@visibleForTesting
+class SlowZoomTile extends StatefulWidget {
+  const SlowZoomTile({required this.path, super.key});
+
+  /// How long one zoom of the tile takes.
+  static const loop = Duration(milliseconds: 3000);
+
+  final String path;
+
+  @override
+  State<SlowZoomTile> createState() => _SlowZoomTileState();
+}
+
+class _SlowZoomTileState extends State<SlowZoomTile>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: SlowZoomTile.loop,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      return;
+    }
+    if (!_controller.isAnimating) _controller.repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return _ShaderThumbnail(
+        path: widget.path,
+        tile: slowZoomTileOf(slowZoomTileStill),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => _ShaderThumbnail(
+        path: widget.path,
+        tile: slowZoomTileOf(_controller.value),
+      ),
+    );
+  }
+}
+
+/// How far through its move the slow zoom tile stands with reduced motion,
+/// and in the picker's still: at its end, zoomed in as far as it goes.
+const slowZoomTileStill = 1.0;
+
+/// The slow zoom tile [progress] of the way through its move: the thumbnail
+/// through the effect's own shader, zoomed as the effect zooms at full
+/// strength and its default settings, in towards the middle.
+@visibleForTesting
+ShaderTile slowZoomTileOf(double progress) {
+  final at = const SlowZoom().at(progress);
+  return (asset: 'shaders/slow_zoom.frag', values: [at.zoom, at.x, at.y]);
+}
+
 /// How the tile of an effect Divine draws itself shows it: the thumbnail
 /// through [asset], the same shader the native effect runs, with [values] for
 /// the uniforms after the texture size.
@@ -754,7 +831,8 @@ List<double> cctvTileValues(DateStampDefaults? dateStamp) {
 /// intensity 1, the pinch's turned round; the heat haze shows its waves before
 /// they rise, and shattered glass its first break (see
 /// [shatteredGlassCells]); the handheld sway stands where its animated tile
-/// does with reduced motion (see [HandheldSwayTile]), and the speed lines show
+/// does with reduced motion (see [HandheldSwayTile]), as does the slow zoom
+/// (see [SlowZoomTile]), and the speed lines show
 /// their first burst on the beat with every line rushed in; night vision shows its first noise pattern; the
 /// drops show the default settings at a moment where two of them flow into
 /// each other; disco and laser show their
@@ -1245,6 +1323,7 @@ ShaderTile? shaderTileOf(
     values: [1.0, ..._settingDefaults(type, _center)],
   ),
   handheldSwayVideoEffectId => handheldSwayTileOf(handheldSwayTileStill),
+  slowZoomVideoEffectId => slowZoomTileOf(slowZoomTileStill),
   speedLinesVideoEffectId => (
     asset: 'shaders/speed_lines.frag',
     values: [
@@ -1913,6 +1992,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     shockwaveVideoEffectId => context.l10n.videoEditorEffectShockwave,
     subwooferVideoEffectId => context.l10n.videoEditorEffectSubwoofer,
     heartbeatVideoEffectId => context.l10n.videoEditorEffectHeartbeat,
+    slowZoomVideoEffectId => context.l10n.videoEditorEffectSlowZoom,
     plasmaVideoEffectId => context.l10n.videoEditorEffectPlasma,
     energyWaveVideoEffectId => context.l10n.videoEditorEffectEnergyWave,
     smokeBurstVideoEffectId => context.l10n.videoEditorEffectSmokeBurst,

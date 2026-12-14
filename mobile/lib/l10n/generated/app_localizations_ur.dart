@@ -10345,6 +10345,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'دل کی دھڑکن';
 
   @override
+  String get videoEditorEffectSlowZoom => 'آہستہ زوم';
+
+  @override
   String get videoEditorEffectPlasma => 'پلازما';
 
   @override

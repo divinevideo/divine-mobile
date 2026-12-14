@@ -17358,6 +17358,12 @@ abstract class AppLocalizations {
   /// **'Heartbeat'**
   String get videoEditorEffectHeartbeat;
 
+  /// Name of a video effect: the picture zooms slowly and smoothly in or out over the clip, like the Ken Burns move in documentaries, optionally drifting towards a chosen point. Unlike Zoom Blur it stays sharp.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow Zoom'**
+  String get videoEditorEffectSlowZoom;
+
   /// Name of a video effect for heavy music: on each hit a white-hot blast bursts in the middle and spreads as a glowing ring of liquid that bends the picture like water. It flashes.
   ///
   /// In en, this message translates to:

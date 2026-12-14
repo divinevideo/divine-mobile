@@ -1757,7 +1757,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(124));
+      expect(custom, hasLength(125));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1905,6 +1905,12 @@ void main() {
       expect(isFlashingCustomVideoEffect(heartbeatVideoEffectId), isFalse);
     });
 
+    test('does not count the slow zoom as flashing or firing on the beat', () {
+      expect(EditorEffectType.slowZoom.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(slowZoomVideoEffectId), isFalse);
+      expect(EditorEffectType.slowZoom.supportsOnBeat, isFalse);
+    });
+
     test('never counts as flashing', () {
       expect(EditorEffectType.echo.isFlashing, isFalse);
       expect(
@@ -1971,8 +1977,8 @@ void main() {
     });
 
     test('lists the handheld sway, the zoom blur, the spin blur, the speed '
-        'lines, the bass hits, the heartbeat and the blasts under motion, '
-        'after the shake and the zoom pulse', () {
+        'lines, the bass hits, the heartbeat, the slow zoom and the blasts '
+        'under motion, after the shake and the zoom pulse', () {
       expect(EditorEffectCategory.motion.types, [
         const EditorEffectType.builtIn(VideoEffectType.shake),
         const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
@@ -1983,6 +1989,7 @@ void main() {
         EditorEffectType.shockwave,
         EditorEffectType.subwoofer,
         EditorEffectType.heartbeat,
+        EditorEffectType.slowZoom,
         EditorEffectType.plasma,
         EditorEffectType.energyWave,
         EditorEffectType.smokeBurst,
@@ -2837,9 +2844,9 @@ void main() {
       );
 
       test('hands the handheld sway, the speed lines, the hologram, the '
-          'film burn, the firelight and the pixel stretch how long their '
-          'window lasts, which they repeat, burn through or blend their '
-          'flicker or drift back over', () {
+          'film burn, the firelight, the pixel stretch and the slow zoom how '
+          'long their window lasts, which they repeat, burn through, blend '
+          'their flicker, drift back or zoom over', () {
         for (final type in [
           EditorEffectType.handheldSway,
           EditorEffectType.speedLines,
@@ -2847,6 +2854,7 @@ void main() {
           EditorEffectType.filmBurn,
           EditorEffectType.firelight,
           EditorEffectType.pixelStretch,
+          EditorEffectType.slowZoom,
         ]) {
           expect(
             customVideoEffectRenderParams(looping(type), plain, const []),

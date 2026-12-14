@@ -159,6 +159,27 @@ void main() {
       });
     });
 
+    // The native SlowZoomVideoEffect reads a negative direction as zooming
+    // out, and the point it zooms towards from 0 to 1; how far it zooms is its
+    // intensity.
+    test('starts the slow zoom zooming in towards the middle, and lets it '
+        'zoom out instead', () {
+      const type = EditorEffectType.slowZoom;
+      final direction =
+          effectSettingOf(type, EffectSettingKeys.direction)!
+              as EffectChoiceSetting;
+
+      expect(effectSettingValuesOf(type, const {}), {
+        EffectSettingKeys.direction: 1,
+        EffectSettingKeys.centerX: 0.5,
+        EffectSettingKeys.centerY: 0.5,
+      });
+      expect(direction.choices, [
+        (value: 1, label: EffectSettingLabel.zoomIn),
+        (value: -1, label: EffectSettingLabel.zoomOut),
+      ]);
+    });
+
     test('keeps the speed lines between 16 and 96, whole', () {
       final count =
           effectSettingOf(EditorEffectType.speedLines, EffectSettingKeys.count)!

@@ -10611,6 +10611,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'గుండె చప్పుడు';
 
   @override
+  String get videoEditorEffectSlowZoom => 'స్లో జూమ్';
+
+  @override
   String get videoEditorEffectPlasma => 'ప్లాస్మా';
 
   @override

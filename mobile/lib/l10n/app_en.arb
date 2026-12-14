@@ -8188,6 +8188,10 @@
   "@videoEditorEffectHeartbeat": {
     "description": "Name of a video effect: the picture pumps in a double pulse, a strong beat and a weaker one, like a pounding heart in a tense moment, while a red vignette in the corners swells with each beat."
   },
+  "videoEditorEffectSlowZoom": "Slow Zoom",
+  "@videoEditorEffectSlowZoom": {
+    "description": "Name of a video effect: the picture zooms slowly and smoothly in or out over the clip, like the Ken Burns move in documentaries, optionally drifting towards a chosen point. Unlike Zoom Blur it stays sharp."
+  },
   "videoEditorEffectPlasma": "Plasma",
   "@videoEditorEffectPlasma": {
     "description": "Name of a video effect for heavy music: on each hit a white-hot blast bursts in the middle and spreads as a glowing ring of liquid that bends the picture like water. It flashes."

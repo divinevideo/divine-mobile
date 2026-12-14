@@ -4684,6 +4684,93 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testSlowZoomDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(params: [String: Any], seconds: Double)] = [
+      (["intensity": 1.0, "durationUs": 3_000_000], 1.5),
+      (["intensity": 0.7, "durationUs": 6_300_000, "centerX": 0.1, "centerY": 0.9], 4),
+      (
+        [
+          "intensity": 1.0, "durationUs": 2_000_000, "direction": -1, "centerX": 0.8,
+          "centerY": 0.25,
+        ], 0.5
+      ),
+      // Past its window it holds where it ended.
+      (["intensity": 0.5, "durationUs": 3_000_000, "centerX": 0.3], 3.5),
+    ]
+    for (params, seconds) in cases {
+      let effect = SlowZoomVideoEffect(params: params)
+      let center = ShaderVideoEffect.readCenter(params)
+      let zoom = SlowZoom(
+        zoomIn: ShaderVideoEffect.readDirection(params) > 0, centerX: center[0],
+        centerY: center[1])
+      let windowUs = (params["durationUs"] as? NSNumber)?.int64Value ?? 0
+      let at = zoom.at(
+        progress: SlowZoom.progress(
+          effectTimeUs: Int64(seconds * 1_000_000), windowUs: windowUs),
+        strength: (params["intensity"] as? NSNumber)?.doubleValue ?? 0)
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        let q = self.slowZoomSource(px, py, at: at)
+        return self.tap(q.x, q.y)
+      }
+      // The zoom moves the checkerboard's sharp edges by fractions of a
+      // pixel, which the GPU's filtering rounds; a change to the zoom or to
+      // where it looks moves far more.
+      XCTAssertLessThan(compare(effect, seconds: seconds, expected).worst, 0.006, "\(params)")
+    }
+  }
+
+  func testSlowZoomZoomsAsTheKotlinAndDartZoomsDo() {
+    // Worked out independently of all three; the Kotlin and Dart tests pin the
+    // same numbers, so the tile zooms as the renderers do.
+    let cases: [(zoom: SlowZoom, progress: Double, strength: Double, expected: [Double])] = [
+      (
+        SlowZoom(zoomIn: true, centerX: 0.5, centerY: 0.5), 0.3, 0.7,
+        [1.054768990745257, 0.5, 0.5]
+      ),
+      // A point by the corner is pulled in until the zoomed picture covers the
+      // frame.
+      (
+        SlowZoom(zoomIn: true, centerX: 0.1, centerY: 0.9), 0.6, 1,
+        [1.2436293619019034, 0.4074285714285714, 0.5925714285714285]
+      ),
+      (
+        SlowZoom(zoomIn: false, centerX: 0.8, centerY: 0.2), 0.25, 0.5,
+        [1.1662970479002026, 0.5703125, 0.4296875]
+      ),
+    ]
+    for (zoom, progress, strength, expected) in cases {
+      let at = zoom.at(progress: progress, strength: strength)
+      for k in 0..<3 { XCTAssertEqual(at[k], expected[k], accuracy: 1e-12) }
+    }
+    // It zooms over the effect's own window and holds before and after it; a
+    // window of unknown length lasts the longest video.
+    XCTAssertEqual(SlowZoom.progress(effectTimeUs: 2_000_000, windowUs: 4_000_000), 0.5)
+    XCTAssertEqual(SlowZoom.progress(effectTimeUs: -300_000, windowUs: 4_000_000), 0)
+    XCTAssertEqual(SlowZoom.progress(effectTimeUs: 5_000_000, windowUs: 4_000_000), 1)
+    XCTAssertEqual(SlowZoom.progress(effectTimeUs: 3_150_000, windowUs: 0), 0.5, accuracy: 1e-12)
+  }
+
+  func testSlowZoomNeverShowsAnEdgeOfTheFrame() {
+    let points: [Double] = [0, 0.1, 0.35, 0.5, 0.8, 1]
+    for zoomIn in [true, false] {
+      for x in points {
+        for y in points {
+          let zoom = SlowZoom(zoomIn: zoomIn, centerX: x, centerY: y)
+          for strength in [0.2, 0.7, 1.0] {
+            for step in 0...100 {
+              let at = zoom.at(progress: Double(step) / 100, strength: strength)
+              let half: Double = 0.5 / at[0]
+              for middle in [at[1], at[2]] {
+                XCTAssertGreaterThanOrEqual(middle - half, -1e-12, "\(zoomIn) \(x) \(y) \(step)")
+                XCTAssertLessThanOrEqual(middle + half, 1 + 1e-12, "\(zoomIn) \(x) \(y) \(step)")
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   func testSpeedLinesDrawWhatTheAndroidShaderDraws() {
     let cases: [(params: [String: Any], seconds: Double)] = [
       (["intensity": 1.0, "durationUs": 6_300_000], 0.3),
@@ -5478,6 +5565,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       BassHitVideoEffect(style: .shockwave, params: ["intensity": 0]),
       BassHitVideoEffect(style: .subwoofer, params: ["intensity": 0]),
       HeartbeatVideoEffect(params: ["intensity": 0, "strikesUs": [0]]),
+      SlowZoomVideoEffect(params: ["intensity": 0]),
       BlastVideoEffect(style: .plasma, params: ["intensity": 0, "strikesUs": [1_000_000]]),
       BlastVideoEffect(style: .energy, params: ["intensity": 0, "strikesUs": [1_000_000]]),
       BlastVideoEffect(style: .smoke, params: ["intensity": 0, "strikesUs": [1_000_000]]),
@@ -8191,6 +8279,17 @@ final class ShaderVideoEffectTests: XCTestCase {
     let co: Double = cos(sway[2])
     let si: Double = sin(sway[2])
     return (w / 2 + co * dx + si * dy, h / 2 + co * dy - si * dx)
+  }
+
+  /// Where the slow zoom's kernel reads the frame for the point `px`, `py`,
+  /// zoomed as `at`, from ``SlowZoom/at(progress:strength:)``, says.
+  private func slowZoomSource(_ px: Double, _ py: Double, at: [Double]) -> (x: Double, y: Double)
+  {
+    let w = Double(width)
+    let h = Double(height)
+    let cx: Double = at[1] * w
+    let cy: Double = (1 - at[2]) * h
+    return (cx + (px - w / 2) / at[0], cy + (py - h / 2) / at[0])
   }
 
   /// How much of the point `px`, `py` the speed lines cover, from 0 to 1.

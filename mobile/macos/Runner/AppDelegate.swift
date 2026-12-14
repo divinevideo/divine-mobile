@@ -49,6 +49,7 @@ class AppDelegate: FlutterAppDelegate {
     SpeedLinesVideoEffect.register()
     BassHitVideoEffect.register()
     HeartbeatVideoEffect.register()
+    SlowZoomVideoEffect.register()
     BlastVideoEffect.register()
     ComicVideoEffect.register()
     EightBitVideoEffect.register()

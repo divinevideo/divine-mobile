@@ -10449,6 +10449,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Batimento cardíaco';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Zoom lento';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override
