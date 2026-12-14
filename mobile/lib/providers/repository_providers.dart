@@ -445,6 +445,20 @@ CuratedListRepository curatedListRepository(Ref ref) {
     // dispose this repository and deny late previews through the mounted gate.
     videoFilter: (video) =>
         !ref.mounted || ref.read(curatedListThumbnailFilterProvider)(video),
+    // The same read the series player uses, so a cover and the episode behind
+    // it follow the same moderation labels.
+    videosReader: (videoIds, {required onContentFiltered}) async => ref.mounted
+        ? await ref
+              .read(videosRepositoryProvider)
+              .getVideosForList(
+                videoIds,
+                includeFeedShape: false,
+                onContentFiltered: onContentFiltered,
+              )
+        : const [],
+    // Every policy change builds a new filter.
+    videoPolicy: () =>
+        ref.mounted ? ref.read(curatedListThumbnailFilterProvider) : null,
   );
 
   // Bridge: push curated list updates from legacy service into repository

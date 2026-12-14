@@ -17,3 +17,9 @@ export 'src/curated_list_thumbnail_resolver.dart'
 export 'src/curated_list_video.dart';
 export 'src/discovered_series.dart';
 export 'src/lists_holding_video.dart';
+export 'src/series_episode_covers.dart'
+    show
+        CuratedListVideosReader,
+        SeriesEpisodeCovers,
+        kMaxCachedSeriesEpisodeCovers,
+        kSeriesEpisodeCoversTtl;

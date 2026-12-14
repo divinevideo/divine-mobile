@@ -14,6 +14,7 @@ import 'package:curated_list_repository/src/curated_list_thumbnail_resolver.dart
 import 'package:curated_list_repository/src/curated_list_video.dart';
 import 'package:curated_list_repository/src/discovered_series.dart';
 import 'package:curated_list_repository/src/lists_holding_video.dart';
+import 'package:curated_list_repository/src/series_episode_covers.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -120,24 +121,40 @@ class CuratedListSubscriptionSnapshot {
 /// {@endtemplate}
 class CuratedListRepository {
   /// {@macro curated_list_repository}
+  ///
+  /// [videosReader] reads the episodes [readSeriesEpisodeCovers] shows covers
+  /// of; without it no episode has one. [videoPolicy] identifies the policy
+  /// [videoFilter] and [videosReader] apply now, so covers read under an
+  /// earlier one are read again.
   CuratedListRepository({
     required NostrClient nostrClient,
     required FunnelcakeApiClient funnelcakeApiClient,
     BlockedCuratedListFilter? blockFilter,
     CuratedListVideoFilter? videoFilter,
+    CuratedListVideosReader? videosReader,
+    Object? Function()? videoPolicy,
   }) : _nostrClient = nostrClient,
        _funnelcakeApiClient = funnelcakeApiClient,
        _blockFilter = blockFilter,
-       _videoFilter = videoFilter;
+       _videoFilter = videoFilter,
+       _videosReader = videosReader,
+       _videoPolicy = videoPolicy;
 
   final NostrClient _nostrClient;
   final FunnelcakeApiClient _funnelcakeApiClient;
   final BlockedCuratedListFilter? _blockFilter;
   final CuratedListVideoFilter? _videoFilter;
+  final CuratedListVideosReader? _videosReader;
+  final Object? Function()? _videoPolicy;
   late final _thumbnailResolver = CuratedListThumbnailResolver(
     nostrClient: _nostrClient,
     funnelcakeApiClient: _funnelcakeApiClient,
     hidesPreview: _shouldHidePreview,
+  );
+  late final _episodeCoverReader = SeriesEpisodeCoverReader(
+    readVideos: _videosReader,
+    hidesPreview: _shouldHidePreview,
+    currentPolicy: _videoPolicy,
   );
   final Map<String, CuratedList> _subscribedLists = {};
   final Map<String, CuratedList> _ownLists = {};
@@ -655,6 +672,28 @@ class CuratedListRepository {
       nextCursor: page.nextCursor,
     );
   }
+
+  /// The covers the viewer may see of a discovered series' [episodes], and
+  /// the episodes their preview policy hides.
+  ///
+  /// The index's own cover URLs lack the metadata that policy needs, so this
+  /// reads the episodes' videos, in one batch, when it has not read them
+  /// under the current policy in the last [kSeriesEpisodeCoversTtl]. An
+  /// episode not by [author], the series' creator, is hidden, and one that
+  /// could not be read has no cover.
+  ///
+  /// Rethrows what the injected video reader throws.
+  Future<SeriesEpisodeCovers> readSeriesEpisodeCovers({
+    required String? author,
+    required List<DiscoveredSeriesEpisode> episodes,
+  }) => _episodeCoverReader.read(author: author, episodes: episodes);
+
+  /// What [readSeriesEpisodeCovers] would return without reading anything,
+  /// or null when it has to read.
+  SeriesEpisodeCovers? cachedSeriesEpisodeCovers({
+    required String? author,
+    required List<DiscoveredSeriesEpisode> episodes,
+  }) => _episodeCoverReader.cached(author: author, episodes: episodes);
 
   /// [card] as a series summary, previewing only its creator's videos.
   static DiscoveredSeries _seriesFrom(PublicListCard card) {
