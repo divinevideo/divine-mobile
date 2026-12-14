@@ -22,8 +22,11 @@ typedef ColorFrameReader = Stream<ColorFrame> Function(ColorFrameConfigs);
 ///
 /// Every frame is decoded down to [analysisSize] and checked by a
 /// [FlashDetector] in a worker isolate, across the point where the video loops
-/// too. Reading stops once the worker reports a frame that exceeds a
-/// threshold.
+/// too. Brightness alone also crosses the thresholds for stop-motion, fast
+/// edits, a camera swinging past a window or a hand's shadow on paper, so a
+/// [TrainedFlashClassifier] judges each second that crosses them, and only
+/// flashing light flags the video. Reading stops once the worker reports a
+/// frame that exceeds a threshold.
 class FlashCheckService {
   /// Creates a [FlashCheckService]; [readFrames] defaults to the platform's
   /// color frame stream.
@@ -106,7 +109,8 @@ class FlashCheckService {
       final result = await worker.finish();
       Log.info(
         '⚡ Flash check: ${result.kind?.name ?? 'within limits'} after '
-        '${result.frameCount} frames in ${watch.elapsedMilliseconds} ms'
+        '${result.frameCount} frames in ${watch.elapsedMilliseconds} ms, '
+        '${result.dismissedCount} changing pictures passed over'
         '${result.flaggedAt == null ? '' : ', flagged at ${result.flaggedAt}'}',
         name: 'FlashCheckService',
         category: .video,
@@ -210,7 +214,7 @@ class _Flagged {
 void _runFlashWorker(SendPort out) {
   final inbox = ReceivePort();
   out.send(inbox.sendPort);
-  final detector = FlashDetector();
+  final detector = FlashDetector(classifier: TrainedFlashClassifier());
   var reported = false;
   inbox.listen((message) {
     if (message case final _FrameMessage frame) {

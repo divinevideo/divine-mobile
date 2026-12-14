@@ -18,7 +18,10 @@ class ClipFlashCheck {
   /// The version of the check this app runs. Raise it when the check
   /// changes, so a render measured by an older one is measured again before
   /// it is posted.
-  static const currentVersion = 1;
+  ///
+  /// Version 2 no longer counts a changing picture as flashing: a moving one
+  /// is followed, and a classifier must judge the flashing to be light.
+  static const currentVersion = 2;
 
   /// The threshold the video exceeds, or null when it stays within both.
   final FlashKind? kind;
