@@ -17169,7 +17169,7 @@ abstract class AppLocalizations {
   /// Name of a video effect: the picture looks lit by a UV black light at a party, dark violet, with whites and bright colours glowing violet, blue, neon green or pink. Use the term your language uses for an ultraviolet party lamp.
   ///
   /// In en, this message translates to:
-  /// **'Black light'**
+  /// **'Black Light'**
   String get videoEditorEffectBlackLight;
 
   /// Name of a video effect: snowflakes fall over the picture.

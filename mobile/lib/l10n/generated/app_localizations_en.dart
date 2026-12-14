@@ -10340,7 +10340,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectFirelight => 'Firelight';
 
   @override
-  String get videoEditorEffectBlackLight => 'Black light';
+  String get videoEditorEffectBlackLight => 'Black Light';
 
   @override
   String get videoEditorEffectSnow => 'Snow';

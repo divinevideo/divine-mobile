@@ -10322,7 +10322,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectFirelight => 'Liwanag ng apoy';
 
   @override
-  String get videoEditorEffectBlackLight => 'Black light';
+  String get videoEditorEffectBlackLight => 'Black Light';
 
   @override
   String get videoEditorEffectSnow => 'Niyebe';
