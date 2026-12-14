@@ -10254,6 +10254,15 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectColorSplash => 'የቀለም ፍንጣቂ';
 
   @override
+  String get videoEditorEffectCyberpunk => 'ሳይበርፐንክ';
+
+  @override
+  String get videoEditorEffectVaporwave => 'ቬፐርዌቭ';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'የቀስተ ደመና ዑደት';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'ሬትሮ';
 
   @override

@@ -10402,6 +10402,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectColorSplash => 'Renk Vurgusu';
 
   @override
+  String get videoEditorEffectCyberpunk => 'Siberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Gökkuşağı döngüsü';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Retro';
 
   @override

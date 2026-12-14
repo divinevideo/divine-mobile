@@ -433,6 +433,25 @@ const Map<String, String> lookTableAssets = {
 /// see [customVideoEffectsInRenderOrder].
 const colorSplashVideoEffectId = 'divine.colorSplash';
 
+/// The id Divine's cyberpunk look is registered under with pro_video_editor,
+/// drawn, as the vaporwave look is, by the native `StylizedLookVideoEffect`
+/// on Android, iOS and macOS: a grade with a glow, which a lookup table
+/// cannot hold. Listed with the looks, both grade the finished picture; see
+/// [customVideoEffectsInRenderOrder].
+const cyberpunkVideoEffectId = 'divine.cyberpunk';
+
+/// The id of Divine's vaporwave look, drawn by the same native class as
+/// [cyberpunkVideoEffectId].
+const vaporwaveVideoEffectId = 'divine.vaporwave';
+
+/// The id Divine's rainbow cycle is registered under with pro_video_editor,
+/// by the native `RainbowCycleVideoEffect` on Android, iOS and macOS. Its
+/// hues turn a whole number of times over its window where they can (see
+/// [loopingEffectWindowUs]), and stand still in a window shorter than half a
+/// second, which would loop too fast; its luminance never moves and it turns
+/// too slowly for its reds to flash, so it is not a flashing effect.
+const rainbowCycleVideoEffectId = 'divine.rainbowCycle';
+
 /// A group of effects the effects picker lists together, by what they do to
 /// the picture; see [EditorEffectType.category]. In picker order.
 enum EditorEffectCategory {
@@ -465,8 +484,9 @@ enum EditorEffectCategory {
   /// Things fall or float over the picture.
   particles,
 
-  /// The colours are graded, as by a film stock or a colourist, or all but
-  /// one turned black and white.
+  /// The colours are graded, as by a film stock or a colourist, styled with
+  /// a glow, all but one turned black and white, or cycled round the colour
+  /// wheel.
   looks,
 
   /// The picture is revealed at the start of the video: an intro.
@@ -1060,6 +1080,20 @@ class EditorEffectType {
   /// such as a red dress in a grey street.
   static const colorSplash = EditorEffectType.custom(colorSplashVideoEffectId);
 
+  /// Cyberpunk: a neon night. Deep blacks and raised contrast, teal shadows
+  /// and hot pink highlights, and a pink glow round the brightest parts.
+  static const cyberpunk = EditorEffectType.custom(cyberpunkVideoEffectId);
+
+  /// Vaporwave: soft 80s and 90s pastels. Lifted lavender blacks and low
+  /// contrast, pink mids and turquoise highlights under a faint haze.
+  static const vaporwave = EditorEffectType.custom(vaporwaveVideoEffectId);
+
+  /// Rainbow cycle: every hue of the picture turns slowly round the colour
+  /// wheel while its luminance stays where it was.
+  static const rainbowCycle = EditorEffectType.custom(
+    rainbowCycleVideoEffectId,
+  );
+
   /// Fade in: the picture comes up out of black.
   static const introFade = EditorEffectType.custom(introFadeVideoEffectId);
 
@@ -1249,6 +1283,9 @@ class EditorEffectType {
     moonlight,
     silver,
     colorSplash,
+    cyberpunk,
+    vaporwave,
+    rainbowCycle,
     introFade,
     outroFade,
     introCircle,
@@ -1429,7 +1466,10 @@ class EditorEffectType {
       shootingStarsVideoEffectId ||
       paperPlanesVideoEffectId ||
       emojiRainVideoEffectId => EditorEffectCategory.particles,
-      colorSplashVideoEffectId => EditorEffectCategory.looks,
+      colorSplashVideoEffectId ||
+      cyberpunkVideoEffectId ||
+      vaporwaveVideoEffectId ||
+      rainbowCycleVideoEffectId => EditorEffectCategory.looks,
       final id? when lookTableAssets.containsKey(id) =>
         EditorEffectCategory.looks,
       _ when placement == EditorEffectPlacement.opening =>
@@ -1996,8 +2036,10 @@ EditorEffectCategory _builtInVideoEffectCategory(VideoEffectType type) =>
 /// rule did, keep their own order.
 ///
 /// A look grades the finished picture, like a colour filter, so it goes last,
-/// and so does the colour splash listed with them: it keeps its colour in
-/// whatever the other effects drew, and turns the rest black and white. See
+/// and so do the colour splash, the cyberpunk and vaporwave looks and the
+/// rainbow cycle listed with them: the splash keeps its colour in whatever the
+/// other effects drew and turns the rest black and white, and the rainbow
+/// cycle turns the hues of all of it. See
 /// `adjustVideoEffectsOf` for Adjust, which goes after the looks.
 List<CustomVideoEffect> customVideoEffectsInRenderOrder(
   Iterable<CustomVideoEffect> effects,
@@ -2450,9 +2492,11 @@ List<Duration> _spacedForFireworks(List<Duration> beats) {
 /// the handheld sway, the speed lines and the hologram, which repeat over it,
 /// so one over the whole video ends where it began and loops without a jump,
 /// the film burn, which burns through once over it, the firelight, whose
-/// flicker blends back into its start over the window's last second, and the
+/// flicker blends back into its start over the window's last second, the
 /// pixel stretch, whose cut line drifts back to where it began over the
-/// window; see [loopingEffectWindowUs].
+/// window, and the rainbow cycle, whose hues turn round a whole number of
+/// times over it where that does not turn them too fast; see
+/// [loopingEffectWindowUs].
 const Set<String> _loopingVideoEffectIds = {
   handheldSwayVideoEffectId,
   speedLinesVideoEffectId,
@@ -2460,6 +2504,7 @@ const Set<String> _loopingVideoEffectIds = {
   filmBurnVideoEffectId,
   firelightVideoEffectId,
   pixelStretchVideoEffectId,
+  rainbowCycleVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the

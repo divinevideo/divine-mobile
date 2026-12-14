@@ -76,6 +76,8 @@ class AppDelegate: FlutterAppDelegate {
     IntroOutroVideoEffect.register()
     LookVideoEffect.register()
     ColorSplashVideoEffect.register()
+    StylizedLookVideoEffect.register()
+    RainbowCycleVideoEffect.register()
     AdjustVideoEffect.register()
     // CameraMacOSPlugin removed - Flutter now has native macOS camera support
   }

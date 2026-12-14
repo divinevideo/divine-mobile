@@ -1550,6 +1550,26 @@ void main() {
         );
       });
 
+      test('runs cyberpunk, vaporwave and the rainbow cycle with the looks, '
+          'after the other effects', () {
+        expect(
+          customVideoEffectsInRenderOrder([
+            effect(rainbowCycleVideoEffectId),
+            effect(cyberpunkVideoEffectId),
+            effect(confettiVideoEffectId),
+            effect(vaporwaveVideoEffectId),
+            effect(echoVideoEffectId),
+          ]).map((effect) => effect.id),
+          [
+            echoVideoEffectId,
+            confettiVideoEffectId,
+            rainbowCycleVideoEffectId,
+            cyberpunkVideoEffectId,
+            vaporwaveVideoEffectId,
+          ],
+        );
+      });
+
       test('runs the colour splash with the looks, after the other '
           'effects', () {
         expect(
@@ -2038,7 +2058,8 @@ void main() {
     });
 
     test('lists every colour-graded look under looks, each with its own '
-        'table, and the colour splash after them', () {
+        'table, and the colour splash, cyberpunk, vaporwave and the rainbow '
+        'cycle after them', () {
       final looks = EditorEffectCategory.looks.types;
       expect(looks, [
         EditorEffectType.tealOrange,
@@ -2052,10 +2073,11 @@ void main() {
         EditorEffectType.moonlight,
         EditorEffectType.silver,
         EditorEffectType.colorSplash,
+        EditorEffectType.cyberpunk,
+        EditorEffectType.vaporwave,
+        EditorEffectType.rainbowCycle,
       ]);
-      final graded = looks.where(
-        (type) => type != EditorEffectType.colorSplash,
-      );
+      final graded = looks.take(10);
       expect(
         lookTableAssets.keys,
         unorderedEquals(graded.map((type) => type.customId)),
@@ -2241,6 +2263,45 @@ void main() {
       expect(stretch.exclusiveGroup, isNull);
       expect(stretch.placement, EditorEffectPlacement.wholeVideo);
       expect(stretch.canFade, isTrue);
+    });
+
+    test('lets the rainbow cycle turn the hues without counting as '
+        'flashing, so it needs no content warning and plays all through its '
+        'window', () {
+      const rainbow = EditorEffectType.rainbowCycle;
+      expect(rainbow.customId, 'divine.rainbowCycle');
+      expect(rainbow.category, EditorEffectCategory.looks);
+      expect(rainbow.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(rainbowCycleVideoEffectId), isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: rainbowCycleVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(rainbow.supportsOnBeat, isFalse);
+      expect(rainbow.exclusiveGroup, isNull);
+      expect(rainbow.placement, EditorEffectPlacement.wholeVideo);
+    });
+
+    test('names cyberpunk and vaporwave as the native looks register '
+        'them', () {
+      expect(EditorEffectType.cyberpunk.customId, 'divine.cyberpunk');
+      expect(EditorEffectType.vaporwave.customId, 'divine.vaporwave');
+      for (final type in [
+        EditorEffectType.cyberpunk,
+        EditorEffectType.vaporwave,
+      ]) {
+        expect(type.placement, EditorEffectPlacement.wholeVideo);
+        expect(type.canFade, isTrue, reason: type.name);
+        expect(lookTableAssets[type.customId], isNull, reason: type.name);
+      }
     });
 
     test('plays the camcorder, the handheld screen, the film burn, the LED '
@@ -2837,9 +2898,9 @@ void main() {
       );
 
       test('hands the handheld sway, the speed lines, the hologram, the '
-          'film burn, the firelight and the pixel stretch how long their '
-          'window lasts, which they repeat, burn through or blend their '
-          'flicker or drift back over', () {
+          'film burn, the firelight, the pixel stretch and the rainbow cycle '
+          'how long their window lasts, which they repeat, burn through, '
+          'blend their flicker or drift back over, or fit whole turns into', () {
         for (final type in [
           EditorEffectType.handheldSway,
           EditorEffectType.speedLines,
@@ -2847,6 +2908,7 @@ void main() {
           EditorEffectType.filmBurn,
           EditorEffectType.firelight,
           EditorEffectType.pixelStretch,
+          EditorEffectType.rainbowCycle,
         ]) {
           expect(
             customVideoEffectRenderParams(looping(type), plain, const []),

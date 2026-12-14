@@ -4278,6 +4278,101 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testStylizedLooksDrawWhatTheAndroidShaderDraws() {
+    // Each pixel reads 32 glow taps, so each look runs at full and at one
+    // partial intensity only. The frame's green ramp is bright enough at the
+    // top for both looks to glow there.
+    let cases: [(StylizedLookVideoEffect.Style, Double)] = [
+      (.cyberpunk, 1.0), (.cyberpunk, 0.55), (.vaporwave, 1.0), (.vaporwave, 0.4),
+    ]
+    for (style, intensity) in cases {
+      let effect = StylizedLookVideoEffect(style: style, params: ["intensity": intensity])
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.stylizedLook(px, py, style: style.rawValue, intensity: intensity)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // Half-float textures round to about 0.0005; a change to the grade, the
+      // tint ramp or the glow moves far more.
+      XCTAssertLessThan(difference.worst, 0.004, "\(style), intensity \(intensity)")
+    }
+  }
+
+  func testStylizedLooksRegisterUnderTheIdsTheEditorNames() {
+    XCTAssertEqual(StylizedLookVideoEffect.Style.cyberpunk.id, "divine.cyberpunk")
+    XCTAssertEqual(StylizedLookVideoEffect.Style.cyberpunk.rawValue, 0)
+    XCTAssertEqual(StylizedLookVideoEffect.Style.vaporwave.id, "divine.vaporwave")
+    XCTAssertEqual(StylizedLookVideoEffect.Style.vaporwave.rawValue, 1)
+  }
+
+  func testRainbowCycleDrawsWhatTheAndroidShaderDraws() {
+    // No turn at the start leaves the frame as it is; the others turn its
+    // reds, greens and blues, and pull the colours that would leave the range
+    // towards grey.
+    let cases: [(intensity: Double, seconds: Double, params: [String: Any])] = [
+      (1.0, 0, [:]), (1.0, 1.25, [:]), (0.6, 3.3, [:]),
+      (1.0, 2.1, ["speed": 3, "durationUs": 6_300_000]),
+      (0.85, 4.7, ["speed": 0.4, "durationUs": 2_000_000]),
+    ]
+    for (intensity, seconds, params) in cases {
+      let effect = RainbowCycleVideoEffect(
+        params: params.merging(["intensity": intensity]) { $1 })
+      let speed: Double = (params["speed"] as? NSNumber)?.doubleValue ?? 1
+      let loop: Double = ((params["durationUs"] as? NSNumber)?.doubleValue ?? 0) / 1_000_000
+      let angle: Double = RainbowCycle.angle(
+        effectTimeUs: Int64(seconds * 1_000_000),
+        turnsPerSecond: RainbowCycle.turnsPerSecond(speed: speed, loopSeconds: loop))
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.rainbowCycle(px, py, intensity: intensity, angle: angle)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // Half-float textures round to about 0.0005; a turn the wrong way, or
+      // a colour pulled towards the wrong grey, moves far more.
+      XCTAssertLessThan(difference.worst, 0.003, "intensity \(intensity), \(seconds) s")
+    }
+  }
+
+  func testRainbowCycleTurnsAWholeNumberOfTimesOverItsWindowWithinTheFlashCap() {
+    XCTAssertEqual(RainbowCycle.maxTurnsPerSecond, 0.6, accuracy: 1e-12)
+    // One turn every five seconds without a window; one turn over a 6.3 s
+    // window, which holds 1.26; twice as fast, three, rounded from 2.52.
+    XCTAssertEqual(RainbowCycle.turnsPerSecond(speed: 1, loopSeconds: 0), 0.2, accuracy: 1e-12)
+    XCTAssertEqual(
+      RainbowCycle.turnsPerSecond(speed: 1, loopSeconds: 6.3), 1 / 6.3, accuracy: 1e-12)
+    XCTAssertEqual(
+      RainbowCycle.turnsPerSecond(speed: 2, loopSeconds: 6.3), 3 / 6.3, accuracy: 1e-12)
+    // At the fastest pace 3.2 s holds 1.92 turns; two would pass the cap.
+    XCTAssertEqual(
+      RainbowCycle.turnsPerSecond(speed: 3, loopSeconds: 3.2), 1 / 3.2, accuracy: 1e-12)
+    // Too short a window for a whole turn keeps the pace asked for.
+    XCTAssertEqual(
+      RainbowCycle.turnsPerSecond(speed: 0.25, loopSeconds: 6.3), 0.05, accuracy: 1e-12)
+    var fastest: Double = 0
+    for windowMs in stride(from: 1, through: 10_000, by: 3) {
+      for step in 0...44 {
+        let speed: Double = 0.25 + Double(step) * 0.0625
+        let rate: Double = RainbowCycle.turnsPerSecond(
+          speed: speed, loopSeconds: Double(windowMs) / 1000)
+        fastest = max(fastest, rate)
+        XCTAssertLessThanOrEqual(rate, RainbowCycle.maxTurnsPerSecond + 1e-12, "\(speed), \(windowMs) ms")
+        XCTAssertEqual(rate > 0, windowMs >= 500, "\(speed), \(windowMs) ms: \(rate)")
+      }
+    }
+    XCTAssertEqual(fastest, RainbowCycle.maxTurnsPerSecond, accuracy: 1e-12)
+    // The effect reads a speed past the catalog's as its fastest.
+    let effect = RainbowCycleVideoEffect(params: ["intensity": 1.0, "speed": 10])
+    let values = effect.values(effectTimeUs: 1_000_000)
+    XCTAssertEqual(values?[1] ?? 0, 2 * Double.pi * 0.6, accuracy: 1e-9)
+    // A 0.3 s video would loop a turning red more than three times a second:
+    // there the hues stand still a third of the way round.
+    let short = RainbowCycleVideoEffect(
+      params: ["intensity": 1.0, "speed": 3, "durationUs": 300_000])
+    for effectTimeUs: Int64 in [0, 150_000, 299_000] {
+      XCTAssertEqual(
+        short.values(effectTimeUs: effectTimeUs)?[1] ?? 0, 2 * Double.pi / 3, accuracy: 1e-12)
+    }
+    XCTAssertEqual(RainbowCycle.turnsPerSecond(speed: 1, loopSeconds: 0.5), 0.2, accuracy: 1e-12)
+  }
+
   func testPaintDrawsWhatTheAndroidShaderDraws() {
     // Each of the 49 taps is slow on the CPU, so each style runs once.
     let cases: [(PaintVideoEffect.Style, Double, [String: Any])] = [
@@ -4719,6 +4814,9 @@ final class ShaderVideoEffectTests: XCTestCase {
       CctvVideoEffect(params: ["intensity": 0, "time": 3_600]),
       RisoVideoEffect(params: ["intensity": 0]),
       ColorSplashVideoEffect(params: ["intensity": 0]),
+      StylizedLookVideoEffect(style: .cyberpunk, params: ["intensity": 0]),
+      StylizedLookVideoEffect(style: .vaporwave, params: ["intensity": 0]),
+      RainbowCycleVideoEffect(params: ["intensity": 0]),
       PaintVideoEffect(style: .watercolor, params: ["intensity": 0]),
       PaintVideoEffect(style: .oil, params: ["intensity": 0]),
       PencilSketchVideoEffect(params: ["intensity": 0]),
@@ -8375,6 +8473,100 @@ final class ShaderVideoEffectTests: XCTestCase {
     let grey: Double = luma(color)
     let splash: [Double] = mix([grey, grey, grey], color, keep)
     return mix(color, splash, intensity)
+  }
+
+  /// The cyberpunk look at style 0 and the vaporwave look at style 1: the
+  /// grade, the tint ramp and the glow, with the glow's turning taps.
+  private func stylizedLook(
+    _ px: Double, _ py: Double, style: Double, intensity: Double
+  ) -> [Double] {
+    func pick(_ a: Double, _ b: Double) -> Double { a + (b - a) * style }
+    func pick3(_ a: [Double], _ b: [Double]) -> [Double] { mix(a, b, style) }
+    func lookLuma(_ c: [Double]) -> Double { 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] }
+    let base: [Double] = tap(px, py)
+    let black: Double = pick(0.07, 0)
+    let white: Double = pick(0.95, 1)
+    let contrast: Double = pick(0.6, -0.4)
+    let x: [Double] = base.map { (c: Double) -> Double in
+      let v: Double = clamp((c - black) / (white - black))
+      return clamp(v + (v * v * (3 - 2 * v) - v) * contrast)
+    }
+    let y: Double = lookLuma(x)
+    let low: [Double] = mix(
+      pick3([0, 0.65, 0.9], [0.55, 0.35, 0.95]), pick3([0.4, 0.3, 1], [1, 0.5, 0.8]),
+      smoothstep(pick(0.2, 0.1), pick(0.5, 0.4), y))
+    let tint: [Double] = mix(
+      low, pick3([1, 0.2, 0.7], [0.35, 0.95, 0.95]), smoothstep(0.5, 0.85, y))
+    let tinted: Double = smoothstep(0, 0.08, y) * (1 - 0.5 * smoothstep(0.85, 1, y))
+    let tintLuma: Double = lookLuma(tint)
+    let keep: Double = pick(0.8, 0.55)
+    let amount: Double = pick(0.5, 0.65) * tinted
+    let saturation: Double = pick(1.35, 0.85)
+    let floor: [Double] = pick3([0, 0, 0.015], [0.17, 0.11, 0.25])
+    let ceiling: [Double] = pick3([1, 1, 1], [0.94, 0.96, 0.98])
+    var graded = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let toned: Double = y + (x[k] - y) * keep + (tint[k] - tintLuma) * amount
+      let vivid: Double = clamp(y + (toned - y) * saturation)
+      graded[k] = floor[k] + (ceiling[k] - floor[k]) * vivid
+    }
+    let s = Double(min(width, height))
+    let radius: Double = pick(0.035, 0.06) * s
+    let threshold: Double = pick(0.75, 0.55)
+    let angle: Double = 6.2831853 * noise(px, py)
+    var dx: Double = cos(angle)
+    var dy: Double = sin(angle)
+    var sum = [Double](repeating: 0, count: 3)
+    for i in 0..<32 {
+      let t: Double = (Double(i) + 0.5) / 32
+      let reach: Double = radius * t.squareRoot()
+      let c: [Double] = tap(px + dx * reach, py + dy * reach)
+      let weight: Double = smoothstep(threshold, 1, lookLuma(c)) * (1 - t)
+      for k in 0..<3 { sum[k] += c[k] * weight }
+      (dx, dy) = (dx * -0.7373688 - dy * 0.6754903, dx * 0.6754903 + dy * -0.7373688)
+    }
+    let light: [Double] = sum.map { $0 / 16 }
+    let glowTint: [Double] = pick3([1, 0.3, 0.85], [0.92, 0.88, 1])
+    let scale: Double = lookLuma(light) / lookLuma(glowTint)
+    let strength: Double = pick(0.75, 0.45)
+    var look = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let glow: Double = clamp((light[k] + (glowTint[k] * scale - light[k]) * 0.5) * strength)
+      look[k] = 1 - (1 - graded[k]) * (1 - glow)
+    }
+    return mix(base, look, intensity)
+  }
+
+  /// The rainbow cycle: each colour's colour part, in linear light, turned
+  /// round the axis of the luminance weights by `angle`, pulled towards the
+  /// grey of its luminance until it fits.
+  private func rainbowCycle(
+    _ px: Double, _ py: Double, intensity: Double, angle: Double
+  ) -> [Double] {
+    func linear(_ c: Double) -> Double {
+      c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+    }
+    func srgb(_ c: Double) -> Double {
+      c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1.0 / 2.4) - 0.055
+    }
+    func room(_ y: Double, _ d: Double) -> Double {
+      d > 0 ? (1 - y) / d : (d < 0 ? y / -d : 1)
+    }
+    let weights: [Double] = [0.2126, 0.7152, 0.0722]
+    let c: [Double] = tap(px, py).map(linear)
+    let y: Double = weights[0] * c[0] + weights[1] * c[1] + weights[2] * c[2]
+    let d: [Double] = c.map { $0 - y }
+    let length: Double = (weights[0] * weights[0] + weights[1] * weights[1]
+      + weights[2] * weights[2]).squareRoot()
+    let a: [Double] = weights.map { $0 / length }
+    let across: [Double] = [
+      a[1] * d[2] - a[2] * d[1], a[2] * d[0] - a[0] * d[2], a[0] * d[1] - a[1] * d[0],
+    ]
+    var turned = [Double](repeating: 0, count: 3)
+    for k in 0..<3 { turned[k] = d[k] * cos(angle) + across[k] * sin(angle) }
+    let fit: Double = min(1, min(room(y, turned[0]), min(room(y, turned[1]), room(y, turned[2]))))
+    let cycled: [Double] = turned.map { clamp(y + $0 * fit) }
+    return mix(c, cycled, intensity).map(srgb)
   }
 
   /// A colour's hue, in degrees from red, and how far it is from grey.

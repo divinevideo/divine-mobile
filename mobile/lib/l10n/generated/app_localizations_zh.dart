@@ -9900,6 +9900,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectColorSplash => '局部留色';
 
   @override
+  String get videoEditorEffectCyberpunk => '赛博朋克';
+
+  @override
+  String get videoEditorEffectVaporwave => '蒸汽波';
+
+  @override
+  String get videoEditorEffectRainbowCycle => '彩虹循环';
+
+  @override
   String get videoEditorEffectCategoryRetro => '复古';
 
   @override
