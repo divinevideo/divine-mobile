@@ -754,6 +754,91 @@ void main() {
         expect(subscription.read(), isTrue);
       },
     );
+
+    test('stays cleared while a same-account refresh is in flight', () async {
+      final authService = _MockAuthService();
+      when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      final first = Completer<FunnelcakeAccountStatus>();
+      final refresh = Completer<FunnelcakeAccountStatus>();
+      final container = ProviderContainer(
+        overrides: [
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          currentAuthRpcCapabilityProvider.overrideWithValue(
+            AuthRpcCapability.rpcReady,
+          ),
+          authServiceProvider.overrideWithValue(authService),
+          accountEnforcementRepositoryProvider.overrideWithValue(
+            AccountEnforcementRepository(
+              apiClient: _ControlledStatusClient([first, refresh]),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final seen = <bool>[];
+      final subscription = container.listen(
+        isAccountEnforcementClearedProvider,
+        (_, next) => seen.add(next),
+      );
+      addTearDown(subscription.close);
+      first.complete(FunnelcakeAccountStatus.active);
+      await container.read(accountEnforcementStatusProvider.future);
+      seen.clear();
+
+      // What the app does on every foreground resume.
+      container.invalidate(accountEnforcementStatusProvider);
+      await container.pump();
+      expect(subscription.read(), isTrue);
+
+      refresh.complete(FunnelcakeAccountStatus.active);
+      await container.read(accountEnforcementStatusProvider.future);
+      expect(subscription.read(), isTrue);
+      expect(seen, isNot(contains(false)));
+    });
+
+    test('a failed refresh drops the clearance and keeps it dropped', () async {
+      final authService = _MockAuthService();
+      when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      final client = _QueueStatusClient([
+        FunnelcakeAccountStatus.active,
+        const AccountStatusApiException(
+          AccountStatusApiFailureKind.unavailable,
+          'offline',
+        ),
+        const AccountStatusApiException(
+          AccountStatusApiFailureKind.unavailable,
+          'offline',
+        ),
+      ]);
+      final container = _container(authService: authService, client: client);
+      addTearDown(container.dispose);
+      final subscription = container.listen(
+        isAccountEnforcementClearedProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await container.read(accountEnforcementStatusProvider.future);
+      expect(subscription.read(), isTrue);
+
+      container.invalidate(accountEnforcementStatusProvider);
+      await expectLater(
+        container.read(accountEnforcementStatusProvider.future),
+        throwsA(_failedRead),
+      );
+      expect(subscription.read(), isFalse);
+
+      // Refreshing again from the failure must not bring back the old answer.
+      container.invalidate(accountEnforcementStatusProvider);
+      await container.pump();
+      expect(subscription.read(), isFalse);
+      await expectLater(
+        container.read(accountEnforcementStatusProvider.future),
+        throwsA(_failedRead),
+      );
+      expect(subscription.read(), isFalse);
+    });
   });
 
   // Settings and the profile header read this flag while Account Status reads

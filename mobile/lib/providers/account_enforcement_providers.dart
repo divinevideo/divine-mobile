@@ -205,12 +205,17 @@ final Provider<AccountEnforcementStatus?> lastConfirmedRestrictionProvider =
     });
 
 /// Whether the active account has a current unrestricted Funnelcake result.
+///
+/// A same-account refresh (resume, explicit retry) keeps the previous answer
+/// until it lands, so a cleared wallet is not torn down on every foreground.
+/// An account change reloads instead of refreshing, and an error drops the
+/// answer, so neither inherits a clearance.
 final Provider<bool> isAccountEnforcementClearedProvider =
     Provider.autoDispose<bool>((ref) {
-      final status = ref
-          .watch(accountEnforcementStatusProvider)
-          .unwrapPrevious()
-          .value;
+      final async = ref.watch(accountEnforcementStatusProvider);
+      final status = async.isRefreshing && !async.hasError
+          ? async.value
+          : async.unwrapPrevious().value;
       return status?.kind == AccountEnforcementKind.noRestrictionReported;
     });
 

@@ -512,7 +512,7 @@ class _WalletReadyBody extends StatelessWidget {
                   final amount = int.tryParse(controller.text.trim()) ?? 0;
                   if (amount <= 0) return;
                   Navigator.of(context).pop();
-                  bloc.add(WalletDepositRequested(amountSats: amount));
+                  bloc.addIfOpen(WalletDepositRequested(amountSats: amount));
                 },
               ),
             ],
@@ -580,7 +580,9 @@ class _WalletReadyBody extends StatelessWidget {
                   final amount = int.tryParse(controller.text.trim()) ?? 0;
                   if (amount <= 0) return;
                   Navigator.of(context).pop();
-                  bloc.add(WalletExportTokenRequested(amountSats: amount));
+                  bloc.addIfOpen(
+                    WalletExportTokenRequested(amountSats: amount),
+                  );
                 },
               ),
             ],
@@ -615,7 +617,7 @@ class _WalletReadyBody extends StatelessWidget {
                   final url = controller.text.trim();
                   if (url.isEmpty) return;
                   Navigator.of(context).pop();
-                  bloc.add(WalletAddMintRequested(url));
+                  bloc.addIfOpen(WalletAddMintRequested(url));
                 },
               ),
             ],
@@ -929,7 +931,7 @@ class _WithdrawSheetContentState extends State<_WithdrawSheetContent> {
                           : () {
                               final bolt11 = _controller.text.trim();
                               if (bolt11.isEmpty) return;
-                              bloc.add(
+                              bloc.addIfOpen(
                                 WalletWithdrawPreviewRequested(bolt11: bolt11),
                               );
                             },
@@ -960,7 +962,7 @@ class _WithdrawSheetContentState extends State<_WithdrawSheetContent> {
                           ? null
                           : () {
                               Navigator.of(context).pop();
-                              bloc.add(
+                              bloc.addIfOpen(
                                 WalletWithdrawInvoiceRequested(
                                   bolt11: preview.bolt11,
                                   mintUrl: preview.mintUrl,
@@ -974,7 +976,7 @@ class _WithdrawSheetContentState extends State<_WithdrawSheetContent> {
                       expanded: true,
                       onPressed: state.isBusy
                           ? null
-                          : () => bloc.add(
+                          : () => bloc.addIfOpen(
                               const WalletWithdrawPreviewCleared(),
                             ),
                     ),
@@ -1029,7 +1031,9 @@ class _RedeemSheetContentState extends State<_RedeemSheetContent> {
                           : () {
                               final token = _controller.text.trim();
                               if (token.isEmpty) return;
-                              bloc.add(WalletRedeemPreviewRequested(token));
+                              bloc.addIfOpen(
+                                WalletRedeemPreviewRequested(token),
+                              );
                             },
                     ),
                   ],
@@ -1069,7 +1073,7 @@ class _RedeemSheetContentState extends State<_RedeemSheetContent> {
                           ? null
                           : () {
                               Navigator.of(context).pop();
-                              bloc.add(
+                              bloc.addIfOpen(
                                 WalletRedeemTokenRequested(
                                   preview.encodedToken,
                                 ),
@@ -1082,7 +1086,7 @@ class _RedeemSheetContentState extends State<_RedeemSheetContent> {
                       expanded: true,
                       onPressed: state.isBusy
                           ? null
-                          : () => bloc.add(
+                          : () => bloc.addIfOpen(
                               const WalletRedeemPreviewCleared(),
                             ),
                     ),
