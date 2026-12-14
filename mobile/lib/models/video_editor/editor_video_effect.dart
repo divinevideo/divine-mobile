@@ -1722,7 +1722,9 @@ class EditorVideoEffect extends Equatable {
   /// its window lasts from, when it is rendered, in microseconds, so it is
   /// fully revealed or covered, or faded out, right where the window ends.
   /// The handheld sway, the speed lines and the hologram repeat over it, so
-  /// they loop without a jump, and the film burn burns through over it; see
+  /// they loop without a jump, the film burn burns through over it, the
+  /// firelight blends its flicker back into its start over its last second,
+  /// and the rainbow cycle turns a whole number of times over it; see
   /// [loopingEffectWindowUs]. See [customVideoEffectRenderParams].
   static const durationParam = 'durationUs';
 
@@ -2118,7 +2120,9 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// [cctvTimestampParams]), and an intro or outro how long its window lasts,
 /// under [EditorVideoEffect.durationParam] (see [introOutroDurationUs]), as
 /// do the handheld sway, the speed lines and the hologram, which repeat over
-/// it, and the film burn, which burns through over it (see
+/// it, the film burn, which burns through over it, the firelight, whose
+/// flicker blends back into its start over its last second, and the rainbow
+/// cycle, which turns a whole number of times over it (see
 /// [loopingEffectWindowUs]). One on the beat also gets the times it fires at,
 /// under [EditorVideoEffect.beatsParam]: the [beats] of the exported video
 /// that fall in its window, as microseconds after its start.
@@ -2746,23 +2750,27 @@ int introOutroDurationUs(
   ).rendered.inMicroseconds,
 );
 
-/// How long the window of the handheld sway, the speed lines, the hologram or
-/// the film burn [effect] lasts, in microseconds, on the time its renderer
-/// counts in: the exported video, or the player's timeline when [toPlayer]
-/// maps onto one.
+/// How long the window of the handheld sway, the speed lines, the hologram,
+/// the film burn, the firelight, the pixel stretch or the rainbow cycle
+/// [effect] lasts, in microseconds, on the time its renderer counts in: the
+/// exported video, or the player's timeline when [toPlayer] maps onto one.
 ///
 /// The first three repeat over exactly this long when they play all through
 /// it: the sway drifts along a closed path through its noise (see the native
 /// `HandheldSway`), the speed lines fit a whole number of rushes into it, and
 /// the hologram a whole number of passes of its band (see the native
 /// `Hologram`). The film burn spreads from its first spots at the window's
-/// start to its widest at its end. The pixel stretch's cut line blends back
-/// over it to where it began, and drifts less far in a window shorter than
-/// 3 s (see the native `PixelStretchVideoEffect`).
+/// start to its widest at its end. The firelight blends its flicker back into
+/// its start over the window's last second, the pixel stretch's cut line
+/// blends back over it to where it began (and drifts less far in a window
+/// shorter than 3 s; see the native `PixelStretchVideoEffect`), and the
+/// rainbow cycle fits a whole number of turns into it where that stays under
+/// its flash cap, and holds its hues still in a window shorter than half a
+/// second (see the native `RainbowCycle`).
 /// The window ends where the export stops at the latest, also in a preview
 /// that plays past it, so a sway or speed lines over the whole video end
-/// where they began and loop without a jump, and each of the three moves in
-/// the preview as in the export.
+/// where they began and loop without a jump, and each of these effects moves
+/// in the preview as in the export.
 int loopingEffectWindowUs(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
