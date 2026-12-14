@@ -17,14 +17,14 @@ import 'package:pro_image_editor/shared/services/content_recorder/controllers/co
 import '../../helpers/test_provider_overrides.dart';
 
 class _SyntheticRecorder extends ContentRecorderController {
-  _SyntheticRecorder(this.bytes)
+  _SyntheticRecorder(this._captureResult)
     : super(
         configs: const ImageGenerationConfigs(),
         isVideoEditor: false,
         ignoreGeneration: true,
       );
 
-  final Uint8List bytes;
+  final Future<Uint8List> Function() _captureResult;
 
   @override
   Future<Uint8List?> captureFinalScreenshot({
@@ -34,9 +34,7 @@ class _SyntheticRecorder extends ContentRecorderController {
     BuildContext? context,
     Uint8List? originalImageBytes,
     Size? targetSize,
-  }) async {
-    return bytes;
-  }
+  }) => _captureResult();
 }
 
 class _HeldImage extends EditorImage {
@@ -290,7 +288,7 @@ void main() {
           );
           final originalRecorder = editor.screenshotCtrl;
           addTearDown(originalRecorder.destroy);
-          editor.screenshotCtrl = _SyntheticRecorder(png);
+          editor.screenshotCtrl = _SyntheticRecorder(() async => png);
           late Future<void> done;
           await tester.runAsync(() async {
             done = editor.done();
@@ -319,6 +317,55 @@ void main() {
       );
     }
 
+    testWidgets('Done clears the loading dialog without exporting when '
+        'removed during screenshot capture', (tester) async {
+      final image = _HeldImage(png);
+      final captureStarted = Completer<void>.sync();
+      final captureResult = Completer<Uint8List>.sync();
+      var imageCompletions = 0;
+      var closes = 0;
+      final editor = await pumpEditor(
+        tester,
+        image,
+        onImageComplete: (_) async => imageCompletions++,
+        onClose: () => closes++,
+      );
+      final originalRecorder = editor.screenshotCtrl;
+      addTearDown(originalRecorder.destroy);
+      editor.screenshotCtrl = _SyntheticRecorder(() {
+        captureStarted.complete();
+        return captureResult.future;
+      });
+      final dialog = LoadingDialog.instance;
+      addTearDown(() {
+        if (dialog.hasActiveOverlay) dialog.hide();
+      });
+      late Future<void> done;
+      await tester.runAsync(() async {
+        done = editor.done();
+        final reachedCapture = await Future.any([
+          captureStarted.future.then((_) => true),
+          done.then((_) => false),
+        ]);
+        expect(reachedCapture, isTrue);
+      });
+      expect(dialog.hasActiveOverlay, isTrue);
+      await tester.pumpWidget(testMaterialApp(home: const SizedBox.shrink()));
+      expect(editor.mounted, isFalse);
+      expect(dialog.hasActiveOverlay, isTrue);
+
+      await tester.runAsync(() async {
+        captureResult.complete(png);
+        await done;
+      });
+
+      expect(
+        (imageCompletions, closes, dialog.hasActiveOverlay),
+        (0, 0, false),
+      );
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('Done stops close and done notifications when removed during '
         'the completion callback', (tester) async {
       final image = _HeldImage(png);
@@ -338,7 +385,7 @@ void main() {
       );
       final originalRecorder = editor.screenshotCtrl;
       addTearDown(originalRecorder.destroy);
-      editor.screenshotCtrl = _SyntheticRecorder(png);
+      editor.screenshotCtrl = _SyntheticRecorder(() async => png);
       late Future<void> done;
       await tester.runAsync(() async {
         done = editor.done();
