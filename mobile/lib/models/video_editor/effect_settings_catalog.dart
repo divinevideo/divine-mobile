@@ -261,6 +261,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       xRayVideoEffectId => _xRaySettings,
       hologramVideoEffectId => _hologramSettings,
       embossVideoEffectId => _embossSettings,
+      blueprintVideoEffectId => _blueprintSettings,
       popArtVideoEffectId => _popArtSettings,
       paperCutVideoEffectId => _paperCutSettings,
       crossStitchVideoEffectId => _crossStitchSettings,
@@ -1664,6 +1665,26 @@ const _embossSettings = <EffectSetting>[
     label: EffectSettingLabel.depth,
     group: EffectSettingGroup.look,
     defaultValue: 1,
+    max: 2,
+  ),
+];
+
+/// How faint an outline the blueprint still draws, and how close together
+/// its grid lines lie, from half to twice the default; see the native
+/// `BlueprintVideoEffect`.
+const _blueprintSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.sensitivity,
+    label: EffectSettingLabel.sensitivity,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.density,
+    label: EffectSettingLabel.density,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
     max: 2,
   ),
 ];

@@ -1471,6 +1471,16 @@ ShaderTile? shaderTileOf(
       ..._settingDefaults(type, const [EffectSettingKeys.depth]),
     ],
   ),
+  blueprintVideoEffectId => (
+    asset: 'shaders/blueprint.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.sensitivity,
+        EffectSettingKeys.density,
+      ]),
+    ],
+  ),
   popArtVideoEffectId => (
     asset: 'shaders/pop_art.frag',
     values: [
@@ -1936,6 +1946,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     xRayVideoEffectId => context.l10n.videoEditorEffectXRay,
     hologramVideoEffectId => context.l10n.videoEditorEffectHologram,
     embossVideoEffectId => context.l10n.videoEditorEffectEmboss,
+    blueprintVideoEffectId => context.l10n.videoEditorEffectBlueprint,
     popArtVideoEffectId => context.l10n.videoEditorEffectPopArt,
     paperCutVideoEffectId => context.l10n.videoEditorEffectPaperCut,
     crossStitchVideoEffectId => context.l10n.videoEditorEffectCrossStitch,

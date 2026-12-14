@@ -9966,6 +9966,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectEmboss => 'エンボス';
 
   @override
+  String get videoEditorEffectBlueprint => '青写真';
+
+  @override
   String get videoEditorEffectTealOrange => 'ティール＆オレンジ';
 
   @override

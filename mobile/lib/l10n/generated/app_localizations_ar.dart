@@ -10472,6 +10472,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectEmboss => 'نقش بارز';
 
   @override
+  String get videoEditorEffectBlueprint => 'مخطط أزرق';
+
+  @override
   String get videoEditorEffectTealOrange => 'تيل وبرتقالي';
 
   @override

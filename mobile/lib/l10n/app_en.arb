@@ -8328,6 +8328,10 @@
   "@videoEditorEffectEmboss": {
     "description": "Name of a video effect: the picture looks pressed into a grey metal plate, its shapes standing out in relief, lit from the top left like a stamped coin or medal."
   },
+  "videoEditorEffectBlueprint": "Blueprint",
+  "@videoEditorEffectBlueprint": {
+    "description": "Name of a video effect: the picture looks like an architectural blueprint, its outlines drawn as thin white lines on deep blue paper with a faint grid. Use your language's usual word for an architect's or engineer's blueprint or technical drawing."
+  },
   "videoEditorEffectTealOrange": "Teal & Orange",
   "@videoEditorEffectTealOrange": {
     "description": "Name of a colour-graded look in the video effects picker: the blockbuster film grade, with teal (blue-green) shadows and greens, and warm orange skin and highlights. Keep the colour names short; \"& \" may become your language's \"and\"."
@@ -8942,7 +8946,7 @@
   },
   "videoEditorEffectSettingDensity": "Density",
   "@videoEditorEffectSettingDensity": {
-    "description": "Slider label in a video effect's settings: how close together the effect's lines are, such as the pencil sketch's hatching."
+    "description": "Slider label in a video effect's settings: how close together the effect's lines are, such as the pencil sketch's hatching or the blueprint's grid."
   },
   "videoEditorEffectSettingGrain": "Grain",
   "@videoEditorEffectSettingGrain": {

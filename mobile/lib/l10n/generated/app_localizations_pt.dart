@@ -10554,6 +10554,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Relevo';
 
   @override
+  String get videoEditorEffectBlueprint => 'Desenho técnico';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override

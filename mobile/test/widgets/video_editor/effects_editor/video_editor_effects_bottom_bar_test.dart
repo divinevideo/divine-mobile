@@ -865,6 +865,7 @@ void main() {
           l10n.videoEditorEffectXRay,
           l10n.videoEditorEffectHologram,
           l10n.videoEditorEffectEmboss,
+          l10n.videoEditorEffectBlueprint,
           l10n.videoEditorEffectPopArt,
           l10n.videoEditorEffectPaperCut,
           l10n.videoEditorEffectCrossStitch,
@@ -1178,6 +1179,10 @@ void main() {
       final emboss = shaderTileOf(EditorEffectType.emboss)!;
       expect(emboss.asset, 'shaders/emboss.frag');
       expect(emboss.values, [1.0, 1.0]);
+      // The blueprint at full strength, its default sensitivity and grid.
+      final blueprint = shaderTileOf(EditorEffectType.blueprint)!;
+      expect(blueprint.asset, 'shaders/blueprint.frag');
+      expect(blueprint.values, [1.0, 0.5, 1.0]);
       // The handheld sway stands where its tile does with reduced motion.
       final still = handheldSwayTileOf(handheldSwayTileStill);
       expect(shaderTileOf(EditorEffectType.handheldSway)!.asset, still.asset);

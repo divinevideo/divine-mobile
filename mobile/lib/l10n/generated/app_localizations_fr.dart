@@ -10608,6 +10608,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Estampage';
 
   @override
+  String get videoEditorEffectBlueprint => 'Plan d\'architecte';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override
