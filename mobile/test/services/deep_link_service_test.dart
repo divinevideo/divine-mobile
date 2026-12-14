@@ -3,6 +3,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nostr_sdk/nip19/nip19.dart';
 import 'package:nostr_sdk/nip19/nip19_tlv.dart';
 import 'package:openvine/services/deep_link_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -607,6 +608,123 @@ void main() {
         final result = DeepLinkService.parseDeepLink(url);
 
         expect(result.type, equals(DeepLinkType.unknown));
+      });
+
+      test('parses web compilation /list/{pubkey}/{listId}/play URLs', () {
+        const url = 'https://divine.video/list/$authorPubkey/my-vines/play';
+
+        final result = DeepLinkService.parseDeepLink(url);
+
+        expect(result.type, equals(DeepLinkType.list));
+        expect(result.listPubkey, equals(authorPubkey));
+        expect(result.listId, equals('my-vines'));
+      });
+    });
+
+    group('Web Video, User, and Root NIP-19 URL Parsing', () {
+      test('parses legacy Vine /v/{legacyVineId} video URLs', () {
+        final result = DeepLinkService.parseDeepLink(
+          'https://divine.video/v/h7x8y9abc',
+        );
+
+        expect(result.type, equals(DeepLinkType.video));
+        expect(result.videoRef, equals('h7x8y9abc'));
+      });
+
+      test('parses /u/{npub} and /u/{npub}/play profile URLs', () {
+        for (final url in [
+          'https://divine.video/u/$syntheticTestNpub',
+          'https://divine.video/u/$syntheticTestNpub/play',
+          'https://www.divine.video/u/$syntheticTestPubkey',
+        ]) {
+          final result = DeepLinkService.parseDeepLink(url);
+          expect(result.type, equals(DeepLinkType.profile), reason: url);
+          expect(result.npub, equals(syntheticTestNpub), reason: url);
+        }
+      });
+
+      test('parses root /{npub} and /{nprofile} URLs on apex and www', () {
+        final nprofile = NIP19Tlv.encodeNprofile(
+          Nprofile(pubkey: syntheticTestPubkey),
+        );
+        for (final url in [
+          'https://divine.video/$syntheticTestNpub',
+          'https://www.divine.video/$nprofile',
+        ]) {
+          final result = DeepLinkService.parseDeepLink(url);
+          expect(result.type, equals(DeepLinkType.profile), reason: url);
+          expect(result.npub, equals(syntheticTestNpub), reason: url);
+        }
+      });
+
+      test('parses root /{note} and /{nevent} video URLs', () {
+        final note = Nip19.encodeNoteId(syntheticTestPubkey);
+        final nevent = NIP19Tlv.encodeNevent(
+          Nevent(id: syntheticTestPubkey),
+        );
+        for (final ref in [note, nevent]) {
+          final result = DeepLinkService.parseDeepLink(
+            'https://divine.video/$ref',
+          );
+          expect(result.type, equals(DeepLinkType.video), reason: ref);
+          expect(result.videoRef, equals(ref), reason: ref);
+        }
+      });
+
+      test('parses root /{naddr} URLs for video, list, and people list', () {
+        final videoNaddr = NIP19Tlv.encodeNaddr(
+          Naddr(id: 'clip-1', author: syntheticTestPubkey, kind: 34236),
+        );
+        final listNaddr = NIP19Tlv.encodeNaddr(
+          Naddr(id: 'best-loops', author: syntheticTestPubkey, kind: 30005),
+        );
+        final peopleListNaddr = NIP19Tlv.encodeNaddr(
+          Naddr(id: 'crew', author: syntheticTestPubkey, kind: 30000),
+        );
+        final reservedPeopleListNaddr = NIP19Tlv.encodeNaddr(
+          Naddr(id: 'mute', author: syntheticTestPubkey, kind: 30000),
+        );
+
+        final videoLink = DeepLinkService.parseDeepLink(
+          'https://divine.video/$videoNaddr',
+        );
+        expect(videoLink.type, equals(DeepLinkType.video));
+        expect(videoLink.videoRef, equals(videoNaddr));
+
+        final listLink = DeepLinkService.parseDeepLink(
+          'https://divine.video/$listNaddr',
+        );
+        expect(listLink.type, equals(DeepLinkType.list));
+        expect(listLink.listPubkey, equals(syntheticTestPubkey));
+        expect(listLink.listId, equals('best-loops'));
+
+        final peopleLink = DeepLinkService.parseDeepLink(
+          'https://divine.video/$peopleListNaddr',
+        );
+        expect(peopleLink.type, equals(DeepLinkType.peopleList));
+        expect(peopleLink.listPubkey, equals(syntheticTestPubkey));
+        expect(peopleLink.listId, equals('crew'));
+
+        final reservedLink = DeepLinkService.parseDeepLink(
+          'https://divine.video/$reservedPeopleListNaddr',
+        );
+        expect(reservedLink.type, equals(DeepLinkType.unknown));
+      });
+
+      test('keeps non-NIP-19 root paths like /exit unknown', () {
+        expect(
+          DeepLinkService.parseDeepLink('https://divine.video/exit').type,
+          equals(DeepLinkType.unknown),
+        );
+      });
+
+      test('parses authority-less divine:///l/{code} short links', () {
+        final valid = DeepLinkService.parseDeepLink('divine:///l/Abc12345');
+        expect(valid.type, equals(DeepLinkType.shortLink));
+        expect(valid.shortCode, equals('Abc12345'));
+
+        final invalid = DeepLinkService.parseDeepLink('divine:///l/short');
+        expect(invalid.type, equals(DeepLinkType.unknown));
       });
     });
 

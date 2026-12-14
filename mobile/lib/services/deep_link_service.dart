@@ -6,10 +6,13 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:models/models.dart'
     show NostrHexUtils, divineVideoAuthorQueryParameter;
+import 'package:nostr_sdk/nip19/nip19.dart';
+import 'package:nostr_sdk/nip19/nip19_tlv.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/features/challenges/challenge_link.dart';
 import 'package:openvine/features/challenges/challenge_test_build.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/people_list_owner.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/utils/relay_url_utils.dart';
@@ -295,11 +298,16 @@ class DeepLinkService {
         return DeepLink(type: DeepLinkType.shortLink, shortCode: shortCode);
       }
 
-      // Handle /video/{videoRef}. The path segment is preserved verbatim;
-      // downstream resolution accepts raw IDs, stable IDs, and NIP-19 refs.
-      if (pathSegments.length == 2 && pathSegments[0] == 'video') {
+      // Handle /video/{videoRef} and legacy Vine /v/{legacyVineId}. The path
+      // segment is preserved verbatim; downstream resolution accepts raw IDs,
+      // stable IDs / d-tags, and NIP-19 refs.
+      if (pathSegments.length == 2 &&
+          (pathSegments[0] == 'video' || pathSegments[0] == 'v') &&
+          pathSegments[1].isNotEmpty) {
         final videoRef = pathSegments[1];
-        final author = uri.queryParameters[divineVideoAuthorQueryParameter];
+        final author = pathSegments[0] == 'video'
+            ? uri.queryParameters[divineVideoAuthorQueryParameter]
+            : null;
         final videoAuthor = NostrHexUtils.isValidPubkey(author)
             ? author!.toLowerCase()
             : null;
@@ -314,6 +322,27 @@ class DeepLinkService {
           videoRef: videoRef,
           videoAuthor: videoAuthor,
         );
+      }
+
+      // Handle /u/{userId} or /u/{userId}/play when userId is already a public
+      // Nostr identifier (npub, nprofile, or 64-char hex). Username-based /u/
+      // URLs require async NIP-05 lookup and are resolved by in-app link
+      // handlers.
+      if ((pathSegments.length == 2 ||
+              (pathSegments.length == 3 && pathSegments[2] == 'play')) &&
+          pathSegments[0] == 'u') {
+        final normalized = normalizePublicIdentifier(
+          pathSegments[1].toLowerCase(),
+        );
+        if (normalized != null) {
+          final npub = NostrKeyUtils.encodePubKey(normalized.hexPubkey);
+          Log.info(
+            '📱 Parsed /u/ profile deep link: ${pubkeyForLogs(npub)}',
+            name: 'DeepLinkService',
+            category: LogCategory.ui,
+          );
+          return DeepLink(type: DeepLinkType.profile, npub: npub);
+        }
       }
 
       // Handle /profile/{npub} or /profile/{npub}/{index}
@@ -386,11 +415,13 @@ class DeepLinkService {
         return DeepLink(type: DeepLinkType.list, listId: listId);
       }
 
-      // Handle /list/{pubkey}/{listId} — NIP-51 kind 30005 curated video
-      // lists, addressed by author + d-tag. The author segment accepts hex,
-      // npub, or nprofile and is normalized to lowercase hex for relay
-      // filters.
-      if (pathSegments.length == 3 && pathSegments[0] == 'list') {
+      // Handle /list/{pubkey}/{listId} (and web compilation /list/{pubkey}/{listId}/play)
+      // — NIP-51 kind 30005 curated video lists, addressed by author + d-tag.
+      // The author segment accepts hex, npub, or nprofile and is normalized to
+      // lowercase hex for relay filters.
+      if ((pathSegments.length == 3 ||
+              (pathSegments.length == 4 && pathSegments[3] == 'play')) &&
+          pathSegments[0] == 'list') {
         final listPubkey = normalizePublicIdentifier(
           pathSegments[1],
         )?.hexPubkey.toLowerCase();
@@ -512,6 +543,16 @@ class DeepLinkService {
         );
       }
 
+      // Handle web root /{nip19} links (npub1, nprofile1, note1, nevent1,
+      // naddr1) on apex and www hosts.
+      if (pathSegments.length == 1 &&
+          (host == 'divine.video' || host == 'www.divine.video')) {
+        final nip19DeepLink = _parseRootNip19Segment(pathSegments.single);
+        if (nip19DeepLink != null) {
+          return nip19DeepLink;
+        }
+      }
+
       // Redacted: a legacy /invite/<code> link no longer matches a branch
       // above, so it lands here. The raw path would carry the code into
       // diagnostics for as long as iOS keeps claiming those links.
@@ -584,6 +625,7 @@ class DeepLinkService {
   /// profile link does not.
   static const customSchemeRoutablePrefixes = <String>{
     if (challengesTestEnabled) 'challenges',
+    'l',
     'video',
     'profile',
     'hashtag',
@@ -592,6 +634,69 @@ class DeepLinkService {
     'people-lists',
     'series',
   };
+
+  static const _reservedPeopleListDTags = <String>{
+    'mute',
+    'allow',
+    'pinned',
+    'bookmarks',
+  };
+
+  static DeepLink? _parseRootNip19Segment(String segment) {
+    final lower = segment.toLowerCase();
+    if (lower.startsWith('npub1') || lower.startsWith('nprofile1')) {
+      final normalized = normalizePublicIdentifier(lower);
+      if (normalized == null) return null;
+      final npub = NostrKeyUtils.encodePubKey(normalized.hexPubkey);
+      Log.info(
+        '📱 Parsed root NIP-19 profile deep link: ${pubkeyForLogs(npub)}',
+        name: 'DeepLinkService',
+        category: LogCategory.ui,
+      );
+      return DeepLink(type: DeepLinkType.profile, npub: npub);
+    }
+
+    if (lower.startsWith('note1')) {
+      final decoded = Nip19.decode(lower);
+      if (decoded.length != 64) return null;
+      return DeepLink(type: DeepLinkType.video, videoRef: lower);
+    }
+
+    if (lower.startsWith('nevent1')) {
+      final decoded = NIP19Tlv.decodeNevent(lower);
+      if (decoded == null || decoded.id.isEmpty) return null;
+      return DeepLink(type: DeepLinkType.video, videoRef: lower);
+    }
+
+    if (lower.startsWith('naddr1')) {
+      final decoded = NIP19Tlv.decodeNaddr(lower);
+      if (decoded == null || decoded.id.isEmpty) return null;
+      if (decoded.kind == 34235 || decoded.kind == 34236) {
+        return DeepLink(type: DeepLinkType.video, videoRef: lower);
+      }
+      final author = normalizePublicIdentifier(
+        decoded.author,
+      )?.hexPubkey.toLowerCase();
+      if (author == null) return null;
+      if (decoded.kind == 30005) {
+        return DeepLink(
+          type: DeepLinkType.list,
+          listPubkey: author,
+          listId: decoded.id,
+        );
+      }
+      if (decoded.kind == 30000 &&
+          !_reservedPeopleListDTags.contains(decoded.id.toLowerCase())) {
+        return DeepLink(
+          type: DeepLinkType.peopleList,
+          listPubkey: author,
+          listId: decoded.id,
+        );
+      }
+    }
+
+    return null;
+  }
 
   static DeepLink _parseCustomSchemeAppRoute(Uri uri) {
     final segments = uri.pathSegments;

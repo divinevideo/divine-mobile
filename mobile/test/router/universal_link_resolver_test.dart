@@ -87,6 +87,59 @@ void main() {
       );
     });
 
+    test('maps legacy /v/, /list/.../play, and root /{npub} links', () {
+      expect(
+        divineUrlToPushRoute(Uri.parse('https://divine.video/v/vine123')),
+        equals('/video/vine123'),
+      );
+      expect(
+        divineUrlToPushRoute(
+          Uri.parse(
+            'https://divine.video/list/$syntheticTestPubkey/loops/play',
+          ),
+        ),
+        equals('/list/$syntheticTestPubkey/loops'),
+      );
+      expect(
+        divineUrlToPushRoute(
+          Uri.parse('https://divine.video/$syntheticTestNpub'),
+        ),
+        equals('/profile/$syntheticTestNpub'),
+      );
+    });
+
+    test(
+      'accepts creator subdomain content links and rejects service hosts',
+      () {
+        expect(
+          divineUrlToPushRoute(
+            Uri.parse('https://alice.divine.video/video/abc123'),
+          ),
+          equals('/video/abc123'),
+        );
+        expect(
+          divineUrlToPushRoute(
+            Uri.parse(
+              'https://alice.divine.video/list/$syntheticTestPubkey/my-vines',
+            ),
+          ),
+          equals('/list/$syntheticTestPubkey/my-vines'),
+        );
+        expect(
+          divineUrlToPushRoute(
+            Uri.parse('https://login.divine.video/video/abc123'),
+          ),
+          isNull,
+        );
+        expect(
+          divineUrlToPushRoute(
+            Uri.parse('https://about.divine.video/video/abc123'),
+          ),
+          isNull,
+        );
+      },
+    );
+
     // A throw here leaves a tapped link in a message doing nothing, where
     // null lets the launcher open it outside the app.
     for (final url in undecodableUrls) {
@@ -94,6 +147,57 @@ void main() {
         expect(divineUrlToPushRoute(Uri.parse(url)), isNull);
       });
     }
+  });
+
+  group('divineProfileUsernameForUri', () {
+    test('extracts username from creator subdomain and /u/ profile URLs', () {
+      expect(
+        divineProfileUsernameForUri(Uri.parse('https://alice.divine.video')),
+        equals('alice'),
+      );
+      expect(
+        divineProfileUsernameForUri(
+          Uri.parse('https://Alice.divine.video/play'),
+        ),
+        equals('alice'),
+      );
+      expect(
+        divineProfileUsernameForUri(Uri.parse('https://divine.video/u/alice')),
+        equals('alice'),
+      );
+      expect(
+        divineProfileUsernameForUri(
+          Uri.parse('https://www.divine.video/u/alice/play'),
+        ),
+        equals('alice'),
+      );
+      expect(
+        divineProfileNip05ForUri(Uri.parse('https://alice.divine.video')),
+        equals('_@alice.divine.video'),
+      );
+    });
+
+    test(
+      'returns null for reserved hosts, content subpaths, and other domains',
+      () {
+        for (final raw in const [
+          'https://about.divine.video',
+          'https://media.divine.video',
+          'https://login.divine.video',
+          'https://www.divine.video',
+          'https://alice.divine.video/video/abc123',
+          'https://a.b.divine.video',
+          'https://divine.video/u/about',
+          'https://example.com/u/alice',
+        ]) {
+          expect(
+            divineProfileUsernameForUri(Uri.parse(raw)),
+            isNull,
+            reason: raw,
+          );
+        }
+      },
+    );
   });
 
   group('universalLinkToRouterPath', () {
@@ -526,6 +630,20 @@ void main() {
         isNull,
       );
     });
+
+    test(
+      'resolves valid divine:///l/{code} and rejects malformed short links',
+      () {
+        expect(
+          customSchemeToRouterPath(Uri.parse('divine:///l/Abc12345')),
+          equals('/l/Abc12345'),
+        );
+        expect(
+          customSchemeToRouterPath(Uri.parse('divine:///l/notvalid123')),
+          isNull,
+        );
+      },
+    );
 
     test('returns null for a divine.video universal link', () {
       expect(

@@ -12,16 +12,151 @@ import 'package:openvine/screens/search_results/view/search_results_page.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/deep_link_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:profile_repository/profile_repository.dart'
+    show DivineUsernameValid, validateDivineUsername;
+
+/// Infrastructure and non-user subdomains under `divine.video` that must not
+/// be treated as creator profile hosts.
+const _reservedDivineSubdomains = <String>{
+  'www',
+  'login',
+  'api',
+  'media',
+  'relay',
+  'about',
+  'docs',
+  'status',
+  'app',
+  'staging',
+  'cdn',
+  'blossom',
+  'invite',
+  'support',
+  'blog',
+  'help',
+  'mail',
+  'admin',
+  'dev',
+  'test',
+  'beta',
+  'alpha',
+  'auth',
+  'oauth',
+  'sso',
+  'keycast',
+  'funnelcake',
+  'short',
+  'links',
+  'assets',
+  'static',
+  'images',
+  'img',
+  'files',
+  'upload',
+  'uploads',
+  'download',
+  'downloads',
+  'pay',
+  'billing',
+  'shop',
+  'store',
+  'press',
+  'legal',
+  'privacy',
+  'terms',
+  'safety',
+  'security',
+  'trust',
+  'mod',
+  'moderation',
+  'webmail',
+  'ns1',
+  'ns2',
+  'mx',
+  'ftp',
+  'smtp',
+  'imap',
+  'pop',
+};
+
+/// Returns the normalized creator username if [host] is a creator subdomain
+/// (`<username>.divine.video`), or null otherwise.
+String? _creatorSubdomainForHost(String host) {
+  const suffix = '.divine.video';
+  final lower = host.toLowerCase();
+  if (!lower.endsWith(suffix)) return null;
+  final label = lower.substring(0, lower.length - suffix.length);
+  if (label.isEmpty || label.contains('.')) return null;
+  if (_reservedDivineSubdomains.contains(label)) return null;
+  final validation = validateDivineUsername(label);
+  return validation is DivineUsernameValid ? validation.normalized : null;
+}
+
+/// Whether [host] is a Divine content host (`divine.video`, `www.divine.video`,
+/// or a valid creator subdomain `<username>.divine.video`).
+bool isDivineContentHost(String host) {
+  final lower = host.toLowerCase();
+  return lower == 'divine.video' ||
+      lower == 'www.divine.video' ||
+      _creatorSubdomainForHost(lower) != null;
+}
+
+/// Extracts a Divine username from a profile URL that needs NIP-05 lookup:
+/// - `https://<username>.divine.video` (root or `/play`)
+/// - `https://divine.video/u/<username>` (or `/u/<username>/play`)
+///
+/// Returns null when the URI is not a username profile link, uses a reserved
+/// service subdomain, or cannot be decoded.
+String? divineProfileUsernameForUri(Uri uri) {
+  if (!uri.scheme.startsWith('http')) return null;
+  final host = uri.host.toLowerCase();
+  final List<String> segments;
+  try {
+    segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  } on FormatException {
+    return null;
+  }
+
+  final subdomain = _creatorSubdomainForHost(host);
+  if (subdomain != null) {
+    if (segments.isEmpty ||
+        (segments.length == 1 && segments.single == 'play')) {
+      return subdomain;
+    }
+    return null;
+  }
+
+  if (host != 'divine.video' && host != 'www.divine.video') return null;
+  if ((segments.length == 2 ||
+          (segments.length == 3 && segments[2] == 'play')) &&
+      segments.first == 'u') {
+    final candidate = segments[1].toLowerCase();
+    if (_reservedDivineSubdomains.contains(candidate)) return null;
+    final validation = validateDivineUsername(candidate);
+    if (validation is DivineUsernameValid) {
+      return validation.normalized;
+    }
+  }
+
+  return null;
+}
+
+/// Returns the canonical Divine NIP-05 (`_@<username>.divine.video`) for a
+/// username profile URL, or null if [uri] is not one.
+String? divineProfileNip05ForUri(Uri uri) {
+  final username = divineProfileUsernameForUri(uri);
+  return username == null ? null : '_@$username.divine.video';
+}
 
 /// Converts a Divine web URL into an internal drill-down route path.
 ///
 /// Unlike [universalLinkToRouterPath], this helper includes video links
-/// because callers such as DM bubbles want to `push` the detail page on top
-/// of the current stack rather than defer to the app-wide deep-link listener.
+/// because callers such as DM bubbles and linkified text want to `push` the
+/// detail page on top of the current stack rather than defer to the app-wide
+/// deep-link listener.
 String? divineUrlToPushRoute(Uri uri) {
   if (!uri.scheme.startsWith('http')) return null;
-  final host = uri.host.toLowerCase();
-  if (host != 'divine.video' && host != 'www.divine.video') return null;
+  if (!isDivineContentHost(uri.host)) return null;
 
   final deepLink = DeepLinkService.parseDeepLink(uri.toString());
   return deepLinkRouterPath(deepLink) ?? _invalidPeopleListRoute(uri, deepLink);
@@ -144,9 +279,11 @@ String? customSchemeToRouterPath(Uri uri) {
   );
   final canonicalLink = DeepLinkService.parseDeepLink(canonical.toString());
   final mapped = deepLinkRouterPath(canonicalLink);
-  // Challenge and series routes require a validated identifier; do not send
-  // malformed or unrelated links to the raw fallback.
-  if (segments.first == 'challenges' || segments.first == 'series') {
+  // Challenge, series, and short-link routes require a validated identifier;
+  // do not send malformed or unrelated links to the raw fallback.
+  if (segments.first == 'challenges' ||
+      segments.first == 'series' ||
+      segments.first == 'l') {
     return mapped;
   }
   // A people-list path the https parser rejects names the viewer's own list

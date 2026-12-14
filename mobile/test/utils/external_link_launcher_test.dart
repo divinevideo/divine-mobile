@@ -2,12 +2,18 @@
 // ABOUTME: Covers trusted hosts, mailto normalization, scheme prepending, and confirmation.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/utils/external_link_launcher.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 import '../helpers/url_launcher_test_double.dart';
 
 void main() {
@@ -115,6 +121,66 @@ void main() {
 
       expect(launcher.launched.single.url, 'https://example.com/pay');
     });
+
+    testWidgets(
+      'routes creator subdomain and /u/ profile links in-app via NIP-05 lookup',
+      (tester) async {
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    key: _Harness.openButtonKey,
+                    onPressed: () => openExternalLink(
+                      context,
+                      'https://alice.divine.video',
+                      lookupNip05Pubkey: (nip05) async =>
+                          nip05 == '_@alice.divine.video'
+                          ? syntheticTestPubkey
+                          : null,
+                    ),
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: OtherProfileScreen.pathWithNpub,
+              builder: (_, state) => Scaffold(
+                body: Text('profile:${state.pathParameters['npub']}'),
+              ),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authServiceProvider.overrideWithValue(
+                createMockAuthService(
+                  currentPublicKeyHex: testPubkeyFromSeed(9),
+                ),
+              ),
+            ],
+            child: MaterialApp.router(
+              routerConfig: router,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(_Harness.openButtonKey));
+        await tester.pumpAndSettle();
+
+        expect(find.text('profile:$syntheticTestNpub'), findsOneWidget);
+        expect(launcher.launched, isEmpty);
+      },
+    );
   });
 }
 

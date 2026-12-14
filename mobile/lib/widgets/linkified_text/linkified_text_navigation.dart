@@ -6,6 +6,7 @@ import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/external_link_launcher.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -122,15 +123,75 @@ final class LinkifiedTextNavigation {
 
   static Future<void> handleUrlTap(
     String rawUrl, {
+    BuildContext? context,
+    bool dismissModalBeforeNavigation = false,
     VoidCallback? beforeNavigate,
     Future<void> Function(String rawUrl)? customHandler,
+    DivineNip05PubkeyLookup? lookupNip05Pubkey,
   }) async {
-    beforeNavigate?.call();
     if (customHandler != null) {
+      beforeNavigate?.call();
       await customHandler(rawUrl);
       return;
     }
-    await launchRawUrl(rawUrl);
+
+    final uri = uriForRawUrl(rawUrl);
+    if (uri == null) return;
+
+    if (context != null &&
+        context.mounted &&
+        GoRouter.maybeOf(context) != null) {
+      final appRoute = await resolveDivineInAppRoute(
+        uri,
+        lookupNip05Pubkey: lookupNip05Pubkey,
+      );
+      if (appRoute != null && context.mounted) {
+        final profileNpub = gridProfileNpubForRoute(appRoute);
+        if (dismissModalBeforeNavigation) {
+          if (profileNpub != null) {
+            final route = OtherProfileRouteData(npub: profileNpub);
+            _afterModalPop(
+              context,
+              beforeNavigate: beforeNavigate,
+              navigate: (hostContext) => runDetached(
+                route.push<void>(hostContext),
+                'navigate after linkified text modal dismissal',
+                logName: 'LinkifiedTextNavigation',
+                category: LogCategory.ui,
+              ),
+            );
+          } else {
+            _pushAfterModalPop(
+              context,
+              appRoute,
+              beforeNavigate: beforeNavigate,
+            );
+          }
+          return;
+        }
+
+        beforeNavigate?.call();
+        if (profileNpub != null) {
+          final route = OtherProfileRouteData(npub: profileNpub);
+          runDetached(
+            route.push<void>(context),
+            'navigate to Divine profile link',
+            logName: 'LinkifiedTextNavigation',
+            category: LogCategory.ui,
+          );
+        } else {
+          _pushDetached(
+            context,
+            appRoute,
+            description: 'navigate to Divine link',
+          );
+        }
+        return;
+      }
+    }
+
+    beforeNavigate?.call();
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   static Future<void> launchRawUrl(String rawUrl) async {
