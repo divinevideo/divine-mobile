@@ -1454,6 +1454,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         guard pendingSeek?.generation == generation else { return }
         pendingSeek = nil
         resumesAfterLoopingRebuild = false
+        playsWhenLeavingEnd = false
     }
 
     private func cancelPendingPreroll() {
@@ -1480,6 +1481,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         seekGeneration += 1
         pendingSeek = nil
         resumesAfterLoopingRebuild = false
+        playsWhenLeavingEnd = false
     }
 
     /// Only a current, successfully completed seek may consume playback

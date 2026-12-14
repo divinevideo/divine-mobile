@@ -2181,6 +2181,33 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     }
   }
 
+  func testCancelledSeekFromTheEndDoesNotAutoPlayLaterSeek() throws {
+    _ = try invoke("play")
+    try waitForState("the clip plays to its end") { $0["status"] as? String == "completed" }
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let player = try XCTUnwrap(instance.getPlayer())
+    let item = try XCTUnwrap(player.currentItem)
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let cancelled = expectation(description: "abandoned seek from the end is answered")
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 0]
+    ))) { _ in cancelled.fulfill() }
+    item.cancelPendingSeeks()
+    wait(for: [cancelled], timeout: Self.mediaTimeout)
+    try waitForPendingSeekToFinish(instance)
+    XCTAssertEqual(player.rate, 0)
+
+    _ = try invoke("seekTo", ["positionMs": 300])
+    let output = try XCTUnwrap(instance.textureOutput)
+    try pollUntil("the later paused seek delivers its frame") {
+      output.shownFrameTime.isNumeric && abs(output.shownFrameTime.seconds - 0.3) < 0.04
+    }
+    XCTAssertEqual(
+      player.rate, 0,
+      "an abandoned seek from the end must not auto-play a later paused seek"
+    )
+  }
+
   func testEnablingLoopingRestoresAPlayingClip() throws {
     let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
     _ = try invoke("play")
@@ -2218,8 +2245,9 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     ))) { _ in loaded.fulfill() }
     _ = try invoke("setLooping", ["looping": false])
     let outgoingItem = try XCTUnwrap(player.currentItem)
-    // Replacing the outgoing item cancels its seek. Do that cancellation
-    // now so this ordering does not depend on decoder preparation speed.
+    // Cancelling the outgoing seek keeps the old item from resuming before
+    // `setClips` finishes preparing, while install-time invalidation also
+    // retires any still-live outgoing gate when replacement arrives first.
     outgoingItem.cancelPendingSeeks()
     wait(for: [loaded], timeout: Self.mediaTimeout)
     XCTAssertFalse(player.currentItem === outgoingItem)

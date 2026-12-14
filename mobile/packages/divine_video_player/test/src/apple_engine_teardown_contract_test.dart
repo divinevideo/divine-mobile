@@ -228,6 +228,11 @@ void main() {
           'private func invalidatePendingSeek()',
           '/// Only a current, successfully completed seek',
         );
+        final handleSetClipsBody = _slice(
+          instance,
+          'private func handleSetClips(',
+          'private static func soleDirectItemClip(',
+        );
         final configureQueueBody = _slice(
           instance,
           'private func configureQueue(with item: AVPlayerItem)',
@@ -256,10 +261,35 @@ void main() {
         );
         expect(
           invalidateBody,
-          contains('cancelPendingPreroll()'),
+          allOf(
+            contains('cancelPendingPreroll()'),
+            contains('playsWhenLeavingEnd = false'),
+          ),
           reason:
-              'Invalidating pending seeks must cancel pending prerolls and '
-              'their status observers.',
+              'Invalidating pending seeks must cancel pending prerolls, '
+              'their status observers, and stale end-resume intent.',
+        );
+        final postAwaitGuard = handleSetClipsBody.indexOf(
+          'self.abandonsSetClips(callGeneration, built: built, result: result)',
+        );
+        final installInvalidate = handleSetClipsBody.indexOf(
+          'self.invalidatePendingSeek()',
+          postAwaitGuard,
+        );
+        final configureQueueCall = handleSetClipsBody.indexOf(
+          'self.configureQueue(with: playerItem)',
+          postAwaitGuard,
+        );
+        expect(postAwaitGuard, greaterThanOrEqualTo(0));
+        expect(
+          installInvalidate,
+          allOf(
+            greaterThan(postAwaitGuard),
+            lessThan(configureQueueCall),
+          ),
+          reason:
+              'Installing prepared clips must retire any outgoing seek or '
+              'looping-rebuild resume created while preparation awaited.',
         );
         expect(
           configureQueueBody,
