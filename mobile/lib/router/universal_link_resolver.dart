@@ -199,10 +199,8 @@ String? customSchemeToRouterPath(Uri uri) {
 /// back-navigation returns to the main screen. Rewriting in the router
 /// redirect would replace the stack instead of stacking on top.
 ///
-/// Only canonical Divine web hosts are accepted here, mirroring
-/// [DeepLinkService.parseDeepLink]. Paths on `login.divine.video`
-/// (OAuth callbacks) already match internal GoRoutes by coincidence of path
-/// (e.g. `/reset-password`, `/verify-email`) so no rewrite is needed for them.
+/// Accepts the apex, `www`, and creator subdomains. OAuth callback paths on
+/// `login.divine.video` already match internal routes by path.
 String? universalLinkToRouterPath(Uri uri) {
   if (!isHttpOrHttpsUri(uri)) return null;
   if (!isDivineContentHost(uri.host)) return null;

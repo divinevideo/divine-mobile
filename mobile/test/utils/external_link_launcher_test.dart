@@ -208,7 +208,7 @@ void main() {
     );
 
     testWidgets(
-      'routes own-profile grid and indexed URLs via go to Profile tab (#11097)',
+      'routes indexed own-profile URLs via go to the Profile tab (#11097)',
       (tester) async {
         final router = GoRouter(
           routes: [
