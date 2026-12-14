@@ -1,5 +1,5 @@
-// ABOUTME: Static guard keeping camera framework pre-warming off iOS simulators.
-// ABOUTME: Prevents utility-QoS AVAssetWriter pre-warm from stalling simulator media services.
+// ABOUTME: Keeps camera framework pre-warming off iOS simulators.
+// ABOUTME: Stops utility-QoS AVAssetWriter pre-warm from stalling media setup.
 
 import 'package:flutter_test/flutter_test.dart';
 
