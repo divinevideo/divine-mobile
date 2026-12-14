@@ -220,7 +220,7 @@ void main() {
     group('drift', () {
       testWidgets('never flashes over stripes of any width under the cut '
           'line, at the fastest drift and the widest reach, over the '
-          'longest video and a short window, upright or wide', (tester) async {
+          'longest video and short windows, upright or wide', (tester) async {
         final threshold = const FlashThresholds().minLuminanceChange;
         final speed = _setting(EffectSettingKeys.speed).max;
         final reach = _setting(EffectSettingKeys.reach).max;
@@ -231,7 +231,9 @@ void main() {
             for (final period in const [2, 3, 4, 6, 8, 12, 16, 24, 32]) {
               final picture = await _stripes(width, height, period);
               try {
-                for (final loop in [longest, 1.0]) {
+                // Without the drift shrinking in a window shorter than 3 s,
+                // the 0.6 s and 1.5 s windows flash on 6, 8 and 4 px stripes.
+                for (final loop in [longest, 1.5, 1.0, 0.6]) {
                   final detector = FlashDetector();
                   final lowest = Float64List(width * height)
                     ..fillRange(0, width * height, double.infinity);
