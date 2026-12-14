@@ -60,8 +60,10 @@ float drift(float t) {
 // ends. Without a window, as on a tile, it holds still. A streak shows the cut
 // line's colours averaged over a little of the frame along the streaks, 2%
 // either way and weighted towards the line, so fine detail the line drifts
-// over does not flicker across the whole streak: even at the fastest drift,
-// stripes of any width stay within the flash thresholds
+// over does not flicker across the whole streak. Its taps lie one pixel
+// apart, 39 a side in a 1920-pixel frame, since taps further apart would all
+// land on the same phase of stripes whose width they divide. Even at the
+// fastest drift, stripes of any width then stay within the flash thresholds
 // (`test/shaders/pixel_stretch_test.dart`).
 void main() {
   vec2 fragCoord = FlutterFragCoord().xy;
@@ -76,12 +78,16 @@ void main() {
   vec3 color = own;
   if (along > cut) {
     vec2 onCut = p + (cut - along) * uAxis.xy;
-    vec2 gap = uAxis.xy * extent * 0.02 / 9.0;
+    float span = extent * 0.02;
+    float count = min(ceil(span), 39.0);
+    vec2 gap = uAxis.xy * max(1.0, span / 39.0);
     vec3 streak = vec3(0.0);
-    for (int k = -8; k <= 8; k++) {
-      streak += (9.0 - abs(float(k))) * tap(onCut + float(k) * gap);
+    for (int i = 0; i <= 78; i++) {
+      float k = float(i) - count;
+      if (k > count) break;
+      streak += (count + 1.0 - abs(k)) * tap(onCut + k * gap);
     }
-    color = mix(own, streak / 81.0, uIntensity);
+    color = mix(own, streak / ((count + 1.0) * (count + 1.0)), uIntensity);
   }
   fragColor = vec4(color, 1.0);
 }

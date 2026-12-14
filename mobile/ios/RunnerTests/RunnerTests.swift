@@ -4983,10 +4983,13 @@ final class ShaderVideoEffectTests: XCTestCase {
     guard along > cut else { return own }
     let qx: Double = px + (cut - along) * axis[0]
     let qy: Double = py + (cut - along) * axis[1]
-    let gap: Double = extent * 0.02 / 9
+    let span: Double = extent * 0.02
+    let count = Int(min(span.rounded(.up), 39))
+    let gap: Double = max(1, span / 39)
+    let total = Double((count + 1) * (count + 1))
     var streak: [Double] = [0, 0, 0]
-    for k in -8...8 {
-      let weight = Double(9 - abs(k)) / 81
+    for k in -count...count {
+      let weight = Double(count + 1 - abs(k)) / total
       let c = tap(qx + Double(k) * gap * axis[0], qy + Double(k) * gap * axis[1])
       for i in 0..<3 { streak[i] += weight * c[i] }
     }

@@ -89,8 +89,11 @@ final class PixelStretchVideoEffect: ShaderVideoEffect {
   // `extent` is how long the frame is along the streaks, `along` how far the
   // pixel lies along them and `cut` how far the cut line does, in pixels.
   // `pixelStretchDrift` is the two sine waves, from -1 to 1. A streak's colour
-  // is a tent of 17 taps along the streaks around the point on the cut line,
-  // reaching 2% of `extent` either way.
+  // is a tent of taps along the streaks around the point on the cut line, one
+  // pixel apart and reaching 2% of `extent` either way: 39 a side in a
+  // 1920-pixel frame. Taps further apart would all land on the same phase of
+  // stripes whose width they divide, which would then sweep across the whole
+  // streak unaveraged.
   static let source = """
     static float pixelStretchDrift(float t) {
       return 0.65 * sin(t * 0.8975979) + 0.35 * sin(t * 2.0268536);
@@ -121,12 +124,16 @@ final class PixelStretchVideoEffect: ShaderVideoEffect {
       float3 color = own;
       if (along > cut) {
         float2 onCut = p + (cut - along) * uAxis.xy;
-        float2 gap = uAxis.xy * extent * 0.02 / 9.0;
+        float span = extent * 0.02;
+        float count = min(ceil(span), 39.0);
+        float2 gap = uAxis.xy * max(1.0, span / 39.0);
         float3 streak = float3(0.0);
-        for (int k = -8; k <= 8; k++) {
-          streak += (9.0 - abs(float(k))) * tap(frame, f, onCut + float(k) * gap);
+        for (int i = 0; i <= 78; i++) {
+          float k = float(i) - count;
+          if (k > count) break;
+          streak += (count + 1.0 - abs(k)) * tap(frame, f, onCut + k * gap);
         }
-        color = mix(own, streak / 81.0, uIntensity);
+        color = mix(own, streak / ((count + 1.0) * (count + 1.0)), uIntensity);
       }
       target.write(float4(color, 1.0), gid);
     }

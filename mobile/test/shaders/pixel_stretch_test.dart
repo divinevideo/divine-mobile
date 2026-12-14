@@ -112,32 +112,82 @@ Future<Uint8List> _bytesOf(ui.Image picture) async =>
 EffectSliderSetting _setting(String key) =>
     effectSettingOf(EditorEffectType.pixelStretch, key)! as EffectSliderSetting;
 
-/// The relative luminance of each pixel of RGBA [bytes], in linear light, as
-/// WCAG and the flash detector count it.
-Float64List _luminance(Uint8List bytes) {
-  double linear(int value) {
+/// Each 8-bit sRGB value in linear light, as WCAG counts it.
+final _linear = Float64List.fromList(
+  List.generate(256, (value) {
     final encoded = value / 255;
     return encoded <= 0.04045
         ? encoded / 12.92
         : math.pow((encoded + 0.055) / 1.055, 2.4).toDouble();
-  }
+  }),
+);
 
-  return Float64List.fromList([
-    for (var i = 0; i < bytes.length; i += 4)
-      0.2126 * linear(bytes[i]) +
-          0.7152 * linear(bytes[i + 1]) +
-          0.0722 * linear(bytes[i + 2]),
-  ]);
-}
+/// The relative luminance of each pixel of RGBA [bytes], in linear light, as
+/// WCAG and the flash detector count it.
+Float64List _luminance(Uint8List bytes) => Float64List.fromList([
+  for (var i = 0; i < bytes.length; i += 4)
+    0.2126 * _linear[bytes[i]] +
+        0.7152 * _linear[bytes[i + 1]] +
+        0.0722 * _linear[bytes[i + 2]],
+]);
 
 /// RGB bytes of RGBA [bytes], as the flash detector reads a frame.
-Uint8List _rgb(Uint8List bytes) => Uint8List.fromList([
-  for (var i = 0; i < bytes.length; i += 4) ...[
-    bytes[i],
-    bytes[i + 1],
-    bytes[i + 2],
-  ],
-]);
+Uint8List _rgb(Uint8List bytes) {
+  final rgb = Uint8List(bytes.length ~/ 4 * 3);
+  for (var i = 0, j = 0; i < bytes.length; i += 4, j += 3) {
+    rgb[j] = bytes[i];
+    rgb[j + 1] = bytes[i + 1];
+    rgb[j + 2] = bytes[i + 2];
+  }
+  return rgb;
+}
+
+/// Runs the pixel stretch over [picture] frame by frame across a whole
+/// [loop] long window and back to its start, through the flash detector:
+/// what it finds, and the widest swing of luminance any pixel made.
+Future<({FlashDetectionResult result, double widest})> _flashScan(
+  ui.FragmentProgram program,
+  ui.Image picture, {
+  required double loop,
+  required double reach,
+  required double speed,
+}) async {
+  final width = picture.width;
+  final height = picture.height;
+  final detector = FlashDetector();
+  final lowest = Float64List(width * height)
+    ..fillRange(0, width * height, double.infinity);
+  final highest = Float64List(width * height)
+    ..fillRange(0, width * height, double.negativeInfinity);
+  final frames = (loop * _framesPerSecond).floor();
+  for (var frame = 0; frame <= frames; frame++) {
+    final bytes = await _render(
+      program,
+      picture,
+      seconds: frame / _framesPerSecond,
+      loop: loop,
+      reach: reach,
+      speed: speed,
+    );
+    final luminance = _luminance(bytes);
+    for (var i = 0; i < luminance.length; i++) {
+      lowest[i] = math.min(lowest[i], luminance[i]);
+      highest[i] = math.max(highest[i], luminance[i]);
+    }
+    detector.addFrame(
+      rgb: _rgb(bytes),
+      width: width,
+      height: height,
+      time: Duration(microseconds: frame * 1000000 ~/ _framesPerSecond),
+    );
+  }
+  detector.closeLoop();
+  var widest = 0.0;
+  for (var i = 0; i < lowest.length; i++) {
+    widest = math.max(widest, highest[i] - lowest[i]);
+  }
+  return (result: detector.result, widest: widest);
+}
 
 /// The largest difference of a channel between RGBA [a] and [b].
 int _furthest(Uint8List a, Uint8List b) {
@@ -234,45 +284,20 @@ void main() {
                 // Without the drift shrinking in a window shorter than 3 s,
                 // the 0.6 s and 1.5 s windows flash on 6, 8 and 4 px stripes.
                 for (final loop in [longest, 1.5, 1.0, 0.6]) {
-                  final detector = FlashDetector();
-                  final lowest = Float64List(width * height)
-                    ..fillRange(0, width * height, double.infinity);
-                  final highest = Float64List(width * height)
-                    ..fillRange(0, width * height, double.negativeInfinity);
-                  final frames = (loop * _framesPerSecond).floor();
-                  for (var frame = 0; frame <= frames; frame++) {
-                    final bytes = await _render(
-                      program,
-                      picture,
-                      seconds: frame / _framesPerSecond,
-                      loop: loop,
-                      reach: reach,
-                      speed: speed,
-                    );
-                    final luminance = _luminance(bytes);
-                    for (var i = 0; i < luminance.length; i++) {
-                      lowest[i] = math.min(lowest[i], luminance[i]);
-                      highest[i] = math.max(highest[i], luminance[i]);
-                    }
-                    detector.addFrame(
-                      rgb: _rgb(bytes),
-                      width: width,
-                      height: height,
-                      time: Duration(
-                        microseconds: frame * 1000000 ~/ _framesPerSecond,
-                      ),
-                    );
-                  }
-                  detector.closeLoop();
-                  for (var i = 0; i < lowest.length; i++) {
-                    widest = math.max(widest, highest[i] - lowest[i]);
-                  }
+                  final scan = await _flashScan(
+                    program,
+                    picture,
+                    loop: loop,
+                    reach: reach,
+                    speed: speed,
+                  );
+                  widest = math.max(widest, scan.widest);
                   expect(
-                    detector.result.exceedsThreshold,
+                    scan.result.exceedsThreshold,
                     isFalse,
                     reason:
                         '$period px stripes, $width x $height, '
-                        '$loop s window: ${detector.result}',
+                        '$loop s window: ${scan.result}',
                   );
                 }
               } finally {
@@ -284,6 +309,50 @@ void main() {
         // The cut line does drift over the stripes: some pixel turns from
         // one of them to a streak and back.
         expect(widest, greaterThan(threshold));
+      });
+
+      testWidgets('never flashes over stripes that line up with the pixels '
+          'of a full-size frame, at the default drift or the fastest', (
+        tester,
+      ) async {
+        final speed = _setting(EffectSettingKeys.speed);
+        final reach = _setting(EffectSettingKeys.reach);
+        final longest = VideoEditorConstants.maxDuration.inMicroseconds / 1e6;
+        await tester.runAsync(() async {
+          // As tall as a 1080p portrait video, and as tall as frames whose
+          // averaging window is a whole number of 4 and 2 px stripes: taps
+          // spread wider than a pixel would all land on one phase of such
+          // stripes, and the streaks would turn from dark to light whole.
+          // The stripes run across, so every column of the streaks is alike
+          // and a frame 8 px wide flashes as a wide one would.
+          for (final (height, period, reachOf, speedOf) in [
+            (1920, 2, reach.defaultValue, speed.defaultValue),
+            (1920, 4, reach.defaultValue, speed.defaultValue),
+            (1920, 4, reach.max, speed.max),
+            (1800, 4, reach.defaultValue, speed.defaultValue),
+            (900, 2, reach.defaultValue, speed.defaultValue),
+          ]) {
+            final picture = await _stripes(8, height, period);
+            try {
+              final scan = await _flashScan(
+                program,
+                picture,
+                loop: longest,
+                reach: reachOf,
+                speed: speedOf,
+              );
+              expect(
+                scan.result.exceedsThreshold,
+                isFalse,
+                reason:
+                    '$period px stripes, 8 x $height, reach $reachOf, '
+                    'speed $speedOf: ${scan.result}',
+              );
+            } finally {
+              picture.dispose();
+            }
+          }
+        });
       });
 
       testWidgets('ends its window as it began, so a video looping over it '
