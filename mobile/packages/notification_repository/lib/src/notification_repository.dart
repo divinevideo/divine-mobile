@@ -205,6 +205,11 @@ class _NotificationFeed {
   /// open never inherits a multi-attempt dead-connection stall.
   Future<({NotificationPage page, bool applied})>? inFlightBackgroundRefresh;
 
+  /// Completes when [inFlightBackgroundRefresh]'s first attempt fails into
+  /// retry backoff, so a [NotificationRepository.refreshFeed] that already
+  /// joined it starts its own request instead of waiting out the retries.
+  Future<void>? inFlightBackgroundRetrying;
+
   /// Foreground first-page refresh in flight (started by
   /// [NotificationRepository.refreshFeed]) that
   /// [NotificationRepository.refreshApplied] joins instead of superseding,
@@ -1762,11 +1767,14 @@ class NotificationRepository {
       ..lastCursor = null
       ..lastCursorId = null;
     if (!trackAsBackgroundRefresh) {
-      feed.inFlightBackgroundRefresh = null;
+      feed
+        ..inFlightBackgroundRefresh = null
+        ..inFlightBackgroundRetrying = null;
     }
     if (!trackAsForegroundRefresh) {
       feed.inFlightForegroundRefresh = null;
     }
+    final retrying = Completer<void>();
     late final Future<({NotificationPage page, bool applied})> future;
     future =
         _getNotificationsResult(
@@ -1774,20 +1782,27 @@ class NotificationRepository {
           onFirstAttemptFailed: trackAsBackgroundRefresh
               ? () {
                   if (identical(feed.inFlightBackgroundRefresh, future)) {
-                    feed.inFlightBackgroundRefresh = null;
+                    feed
+                      ..inFlightBackgroundRefresh = null
+                      ..inFlightBackgroundRetrying = null;
                   }
+                  if (!retrying.isCompleted) retrying.complete();
                 }
               : null,
         ).whenComplete(() {
           if (identical(feed.inFlightBackgroundRefresh, future)) {
-            feed.inFlightBackgroundRefresh = null;
+            feed
+              ..inFlightBackgroundRefresh = null
+              ..inFlightBackgroundRetrying = null;
           }
           if (identical(feed.inFlightForegroundRefresh, future)) {
             feed.inFlightForegroundRefresh = null;
           }
         });
     if (trackAsBackgroundRefresh) {
-      feed.inFlightBackgroundRefresh = future;
+      feed
+        ..inFlightBackgroundRefresh = future
+        ..inFlightBackgroundRetrying = retrying.future;
     }
     if (trackAsForegroundRefresh) {
       feed.inFlightForegroundRefresh = future;
@@ -1801,12 +1816,27 @@ class NotificationRepository {
   /// flight on its first attempt for [filter], joins that request instead of
   /// firing a duplicate overlapping first-page fetch. Once the background
   /// refresh has failed its first attempt and entered retry backoff, a
-  /// foreground refresh starts its own request instead of inheriting the
-  /// backoff stall.
+  /// foreground refresh, including one that had already joined it, starts its
+  /// own request instead of inheriting the backoff stall.
   Future<NotificationPage> refreshFeed(NotificationKind? filter) {
-    final inFlight = _feedFor(filter).inFlightBackgroundRefresh;
-    if (inFlight != null) {
-      return inFlight.then((result) => result.page);
+    final feed = _feedFor(filter);
+    final background = feed.inFlightBackgroundRefresh;
+    final retrying = feed.inFlightBackgroundRetrying;
+    if (background != null && retrying != null) {
+      // `retrying` completes before the background's backoff starts, so it
+      // always wins the race against the background's eventual failure.
+      return Future.any<Object?>([
+        background,
+        retrying.then<Object?>((_) => null),
+      ]).then((joined) {
+        if (joined is ({NotificationPage page, bool applied})) {
+          return joined.page;
+        }
+        return _refreshResultFor(
+          filter,
+          trackAsForegroundRefresh: true,
+        ).then((result) => result.page);
+      });
     }
     if (filter == null) {
       _refreshClientSources();

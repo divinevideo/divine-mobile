@@ -9444,6 +9444,50 @@ void main() {
           });
         },
       );
+
+      test(
+        'starts its own request when a background refresh it joined enters '
+        'retry backoff',
+        () {
+          fakeAsync((async) {
+            final background = repository.refreshApplied();
+            async.flushMicrotasks();
+            Object? backgroundError;
+            unawaited(
+              background.then<void>(
+                (_) {},
+                onError: (Object error) => backgroundError = error,
+              ),
+            );
+
+            // The inbox opens while attempt 0 is still hanging, so it joins.
+            NotificationPage? landedPage;
+            Object? foregroundError;
+            unawaited(
+              repository
+                  .refreshFeed(null)
+                  .then<void>(
+                    (page) => landedPage = page,
+                    onError: (Object error) => foregroundError = error,
+                  ),
+            );
+            async.flushMicrotasks();
+            expect(responses, hasLength(1));
+
+            responses[0].completeError(const FunnelcakeTimeoutException());
+            async.flushMicrotasks();
+            expect(responses, hasLength(2));
+
+            responses[1].complete(responseWith('n_fresh'));
+            async.elapse(const Duration(seconds: 5));
+
+            expect(foregroundError, isNull);
+            expect(landedPage?.items, hasLength(1));
+            expect(responses, hasLength(2));
+            expect(backgroundError, isA<FunnelcakeTimeoutException>());
+          });
+        },
+      );
     });
 
     group('video metadata lookup skip', () {
