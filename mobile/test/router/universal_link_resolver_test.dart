@@ -192,9 +192,15 @@ void main() {
         'https://a.b.divine.video',
         'https://divine.video/u/about',
         'https://divine.video/u/badges',
+        'https://divine.video/u/%20about',
+        'https://divine.video/u/login%20',
         'https://$sampleNsec.divine.video',
         'https://divine.video/u/$sampleNsec',
+        'https://divine.video/u/%20$sampleNsec',
+        'https://divine.video/u/$sampleNsec%20',
+        'https://divine.video/u/%20$syntheticTestNpub',
         'https://divine.video/u/$syntheticTestNpub/',
+        'httpfoo://alice.divine.video',
         'https://example.com/u/alice',
       ]) {
         expect(

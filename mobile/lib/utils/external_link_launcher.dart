@@ -107,8 +107,7 @@ resolveDivineInAppRouteGuarded(
     );
   }
 
-  final key = uri.toString();
-  if (!_inFlightDivineLinkResolutions.add(key)) {
+  if (!_inFlightDivineLinkResolutions.add(nip05)) {
     return (outcome: DivineRouteResolutionOutcome.aborted, route: null);
   }
 
@@ -131,7 +130,7 @@ resolveDivineInAppRouteGuarded(
       route: null,
     );
   } finally {
-    _inFlightDivineLinkResolutions.remove(key);
+    _inFlightDivineLinkResolutions.remove(nip05);
   }
 }
 

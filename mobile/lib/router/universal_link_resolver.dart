@@ -111,6 +111,8 @@ const _nip19EntityPrefixes = <String>[
 bool _looksLikeNip19Entity(String value) =>
     _nip19EntityPrefixes.any(value.startsWith);
 
+bool _isHttpScheme(Uri uri) => uri.scheme == 'http' || uri.scheme == 'https';
+
 /// Returns the normalized creator username if [host] is a creator subdomain
 /// (`<username>.divine.video`), or null otherwise.
 String? _creatorSubdomainForHost(String host) {
@@ -119,10 +121,13 @@ String? _creatorSubdomainForHost(String host) {
   if (!lower.endsWith(suffix)) return null;
   final label = lower.substring(0, lower.length - suffix.length);
   if (label.isEmpty || label.contains('.')) return null;
-  if (_reservedDivineSubdomains.contains(label)) return null;
-  if (_looksLikeNip19Entity(label)) return null;
   final validation = validateDivineUsername(label);
-  return validation is DivineUsernameValid ? validation.normalized : null;
+  if (validation is! DivineUsernameValid) return null;
+  final normalized = validation.normalized;
+  if (label != normalized) return null;
+  if (_reservedDivineSubdomains.contains(normalized)) return null;
+  if (_looksLikeNip19Entity(normalized)) return null;
+  return normalized;
 }
 
 /// Whether [host] is a Divine content host (`divine.video`, `www.divine.video`,
@@ -141,7 +146,7 @@ bool isDivineContentHost(String host) {
 /// Returns null when the URI is not a username profile link, uses a reserved
 /// service subdomain, or cannot be decoded.
 String? divineProfileUsernameForUri(Uri uri) {
-  if (!uri.scheme.startsWith('http')) return null;
+  if (!_isHttpScheme(uri)) return null;
   final host = uri.host.toLowerCase();
   final List<String> segments;
   try {
@@ -164,12 +169,15 @@ String? divineProfileUsernameForUri(Uri uri) {
           (segments.length == 3 && segments[2] == 'play')) &&
       segments.first == 'u') {
     final candidate = segments[1].toLowerCase();
-    if (_reservedDivineSubdomains.contains(candidate)) return null;
-    if (_looksLikeNip19Entity(candidate)) return null;
     final validation = validateDivineUsername(candidate);
-    if (validation is DivineUsernameValid) {
-      return validation.normalized;
-    }
+    if (validation is! DivineUsernameValid) return null;
+    final normalized = validation.normalized;
+    // Reject whitespace-padded segments rather than letting `.trim()` turn
+    // `/u/%20nsec1...` or `/u/%20about` into a username lookup.
+    if (candidate != normalized) return null;
+    if (_reservedDivineSubdomains.contains(normalized)) return null;
+    if (_looksLikeNip19Entity(normalized)) return null;
+    return normalized;
   }
 
   return null;
@@ -189,7 +197,7 @@ String? divineProfileNip05ForUri(Uri uri) {
 /// detail page on top of the current stack rather than defer to the app-wide
 /// deep-link listener.
 String? divineUrlToPushRoute(Uri uri) {
-  if (!uri.scheme.startsWith('http')) return null;
+  if (!_isHttpScheme(uri)) return null;
   if (!isDivineContentHost(uri.host)) return null;
 
   final deepLink = DeepLinkService.parseDeepLink(uri.toString());
@@ -359,7 +367,7 @@ String? customSchemeToRouterPath(Uri uri) {
 /// (OAuth callbacks) already match internal GoRoutes by coincidence of path
 /// (e.g. `/reset-password`, `/verify-email`) so no rewrite is needed for them.
 String? universalLinkToRouterPath(Uri uri) {
-  if (!uri.scheme.startsWith('http')) return null;
+  if (!_isHttpScheme(uri)) return null;
   final host = uri.host.toLowerCase();
   if (host != 'divine.video' && host != 'www.divine.video') return null;
 
