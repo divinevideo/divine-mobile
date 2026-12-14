@@ -11416,6 +11416,18 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorTextCurve => 'ጥምዝ';
 
   @override
+  String get videoEditorTextStyleFormat => 'ቅርጸት';
+
+  @override
+  String get videoEditorTextThickness => 'ውፍረት';
+
+  @override
+  String get videoEditorTextStrength => 'ጥንካሬ';
+
+  @override
+  String get videoEditorTextStyleInUse => 'በጥቅም ላይ';
+
+  @override
   String get videoEditorTextFillSolid => 'ነጠላ ቀለም';
 
   @override

@@ -11676,6 +11676,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorTextCurve => 'انحناء';
 
   @override
+  String get videoEditorTextStyleFormat => 'التنسيق';
+
+  @override
+  String get videoEditorTextThickness => 'السُمك';
+
+  @override
+  String get videoEditorTextStrength => 'القوة';
+
+  @override
+  String get videoEditorTextStyleInUse => 'قيد الاستخدام';
+
+  @override
   String get videoEditorTextFillSolid => 'لون واحد';
 
   @override

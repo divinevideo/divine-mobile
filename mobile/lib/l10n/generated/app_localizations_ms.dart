@@ -11659,6 +11659,18 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorTextCurve => 'Lengkungan';
 
   @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Ketebalan';
+
+  @override
+  String get videoEditorTextStrength => 'Kekuatan';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Digunakan';
+
+  @override
   String get videoEditorTextFillSolid => 'Padu';
 
   @override

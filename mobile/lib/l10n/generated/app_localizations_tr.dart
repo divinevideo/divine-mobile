@@ -11575,6 +11575,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTextCurve => 'Kavis';
 
   @override
+  String get videoEditorTextStyleFormat => 'Biçim';
+
+  @override
+  String get videoEditorTextThickness => 'Kalınlık';
+
+  @override
+  String get videoEditorTextStrength => 'Yoğunluk';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Kullanımda';
+
+  @override
   String get videoEditorTextFillSolid => 'Düz';
 
   @override

@@ -11763,6 +11763,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorTextCurve => 'Curvatura';
 
   @override
+  String get videoEditorTextStyleFormat => 'Formato';
+
+  @override
+  String get videoEditorTextThickness => 'Espessura';
+
+  @override
+  String get videoEditorTextStrength => 'Intensidade';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Em uso';
+
+  @override
   String get videoEditorTextFillSolid => 'Sólido';
 
   @override

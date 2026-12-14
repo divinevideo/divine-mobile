@@ -11889,6 +11889,18 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorTextCurve => 'Curbură';
 
   @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Grosime';
+
+  @override
+  String get videoEditorTextStrength => 'Intensitate';
+
+  @override
+  String get videoEditorTextStyleInUse => 'În uz';
+
+  @override
   String get videoEditorTextFillSolid => 'Uniformă';
 
   @override

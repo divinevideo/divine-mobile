@@ -11661,6 +11661,18 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorTextCurve => 'Böjning';
 
   @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Tjocklek';
+
+  @override
+  String get videoEditorTextStrength => 'Styrka';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Används';
+
+  @override
   String get videoEditorTextFillSolid => 'Enfärgad';
 
   @override

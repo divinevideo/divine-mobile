@@ -1,6 +1,6 @@
-// ABOUTME: Outline and shadow controls — a slider and a color row for each —
-// ABOUTME: shared by the text editor and the custom caption style (#9558),
-// ABOUTME: and the look of a title (neon, glow, glitch, ...) (#11945).
+// ABOUTME: Look, outline and shadow controls of a text, a slider and a color
+// ABOUTME: row each: tabs of the text editor's style panel (#11945), and the
+// ABOUTME: outline and shadow of the custom caption style (#9558).
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,15 +9,13 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
+import 'package:openvine/widgets/video_editor/video_editor_slider_row.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show TextLayerEffect, TextLayerEffectType;
 
-/// Edits the outline and the shadow of a text: each gets a slider for its
-/// thickness or strength, where the far left is off, and a color row.
-///
-/// With [showLook] it starts with the look of the text: a row of looks, each
-/// shown on a sample, and a strength slider and a color row for the one in
-/// use.
+/// Edits the outline and the shadow of a text, one under the other: each gets
+/// a slider for its thickness or strength, where the far left is off, and a
+/// color row.
 ///
 /// Place it without horizontal padding around it: the color rows scroll out
 /// to the edge of the sheet, and [horizontalPadding] insets everything else.
@@ -27,15 +25,11 @@ class TextEffectsControls extends StatelessWidget {
     required this.effects,
     required this.onChanged,
     this.horizontalPadding = 0,
-    this.showLook = false,
     super.key,
   });
 
-  /// Whether the look of the text can be picked. Captions have no look.
-  final bool showLook;
-
-  /// The sheet margin the labels and sliders are inset by, and the color
-  /// rows' tiles line up with.
+  /// The sheet margin the sliders are inset by, and the color rows' tiles
+  /// line up with.
   final double horizontalPadding;
 
   /// The outline and shadow shown.
@@ -48,178 +42,151 @@ class TextEffectsControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Column(
-      crossAxisAlignment: .start,
+      crossAxisAlignment: .stretch,
       mainAxisSize: .min,
-      spacing: 24,
+      spacing: 16,
       children: [
-        if (showLook)
-          _LookSection(
-            horizontalPadding: horizontalPadding,
-            effects: effects,
-            onChanged: onChanged,
-          ),
-        _EffectSection(
+        TextOutlineControls(
           horizontalPadding: horizontalPadding,
-          title: l10n.videoEditorTextOutline,
-          amountLabel: l10n.videoEditorTextOutlineThickness,
-          colorLabel: l10n.videoEditorTextOutlineColor,
-          amount: effects.outlineThickness,
-          color: effects.outlineColor,
-          onAmountChanged: (value) =>
-              onChanged(effects.copyWith(outlineThickness: value)),
-          onColorSelected: (color) =>
-              onChanged(effects.withOutlineColor(color)),
+          label: l10n.videoEditorTextOutline,
+          effects: effects,
+          onChanged: onChanged,
         ),
-        _EffectSection(
+        TextShadowControls(
           horizontalPadding: horizontalPadding,
-          title: l10n.videoEditorTextShadow,
-          amountLabel: l10n.videoEditorTextShadowStrength,
-          colorLabel: l10n.videoEditorTextShadowColor,
-          amount: effects.shadowStrength,
-          color: effects.shadowColor,
-          onAmountChanged: (value) =>
-              onChanged(effects.copyWith(shadowStrength: value)),
-          onColorSelected: (color) => onChanged(effects.withShadowColor(color)),
+          label: l10n.videoEditorTextShadow,
+          effects: effects,
+          onChanged: onChanged,
         ),
       ],
     );
   }
 }
 
-class _EffectSection extends StatelessWidget {
-  const _EffectSection({
-    required this.horizontalPadding,
-    required this.title,
-    required this.amountLabel,
-    required this.colorLabel,
-    required this.amount,
-    required this.color,
-    required this.onAmountChanged,
-    required this.onColorSelected,
-  });
-
-  /// A section with a slider and no color row.
-  const _EffectSection.amountOnly({
-    required this.horizontalPadding,
-    required this.title,
-    required this.amountLabel,
-    required this.amount,
-    required this.onAmountChanged,
-  }) : colorLabel = '',
-       color = null,
-       onColorSelected = null;
-
-  /// Slider steps; also keeps a value read back from a layer on a step.
-  static const _divisions = 20;
-
-  final double horizontalPadding;
-  final String title;
-  final String amountLabel;
-  final String colorLabel;
-  final double amount;
-  final Color? color;
-  final ValueChanged<double> onAmountChanged;
-  final ValueChanged<Color>? onColorSelected;
-
-  Future<void> _pickCustom(BuildContext context, Color color) async {
-    final picked = await showFullColorPicker(context, initialColor: color);
-    if (picked != null) onColorSelected?.call(picked);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final inset = EdgeInsets.symmetric(horizontal: horizontalPadding);
-    return Column(
-      crossAxisAlignment: .start,
-      mainAxisSize: .min,
-      children: [
-        Padding(
-          padding: inset,
-          child: Row(
-            children: [
-              Expanded(
-                // The slider reads its label; a title that only repeats it
-                // would be read twice.
-                child: ExcludeSemantics(
-                  excluding: title == amountLabel,
-                  child: Text(
-                    title,
-                    style: VineTheme.labelMediumFont(
-                      color: context.vineColors.secondaryText,
-                    ),
-                  ),
-                ),
-              ),
-              ExcludeSemantics(
-                child: Text(
-                  '${(amount * 100).round()}',
-                  style: VineTheme.bodyMediumFont(
-                    color: context.vineColors.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Padding(
-          padding: inset,
-          child: DivineSlider(
-            value: amount,
-            divisions: _divisions,
-            semanticLabel: amountLabel,
-            onChanged: onAmountChanged,
-          ),
-        ),
-        if (color case final color?) ...[
-          const SizedBox(height: 12),
-          VideoEditorColorRow(
-            padding: inset,
-            semanticLabel: colorLabel,
-            selected: color,
-            onSelected: (color) => onColorSelected?.call(color),
-            onCustom: () => _pickCustom(context, color),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// The row of looks, and the strength and color of the one in use.
-class _LookSection extends StatelessWidget {
-  const _LookSection({
-    required this.horizontalPadding,
+/// Edits the outline of a text: a thickness slider, where the far left is
+/// off, and a color row.
+///
+/// Place it without horizontal padding around it, as [TextEffectsControls].
+class TextOutlineControls extends StatelessWidget {
+  /// Creates the outline controls for [effects].
+  const TextOutlineControls({
     required this.effects,
     required this.onChanged,
+    this.horizontalPadding = 0,
+    this.label,
+    super.key,
   });
 
+  /// The sheet margin the slider is inset by, and the color row's tiles line
+  /// up with.
   final double horizontalPadding;
+
+  /// The name in front of the slider; "Thickness" by default, for a place
+  /// that already says it is the outline.
+  final String? label;
+
+  /// The outline shown.
   final TextEffects effects;
+
+  /// Called with the edited effects.
   final ValueChanged<TextEffects> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final inset = EdgeInsets.symmetric(horizontal: horizontalPadding);
+    return _AmountAndColor(
+      horizontalPadding: horizontalPadding,
+      label: label ?? l10n.videoEditorTextThickness,
+      amountLabel: l10n.videoEditorTextOutlineThickness,
+      colorLabel: l10n.videoEditorTextOutlineColor,
+      amount: effects.outlineThickness,
+      color: effects.outlineColor,
+      onAmountChanged: (value) =>
+          onChanged(effects.copyWith(outlineThickness: value)),
+      onColorSelected: (color) => onChanged(effects.withOutlineColor(color)),
+    );
+  }
+}
+
+/// Edits the shadow of a text: a strength slider, where the far left is off,
+/// and a color row.
+///
+/// Place it without horizontal padding around it, as [TextEffectsControls].
+class TextShadowControls extends StatelessWidget {
+  /// Creates the shadow controls for [effects].
+  const TextShadowControls({
+    required this.effects,
+    required this.onChanged,
+    this.horizontalPadding = 0,
+    this.label,
+    super.key,
+  });
+
+  /// The sheet margin the slider is inset by, and the color row's tiles line
+  /// up with.
+  final double horizontalPadding;
+
+  /// The name in front of the slider; "Strength" by default, for a place
+  /// that already says it is the shadow.
+  final String? label;
+
+  /// The shadow shown.
+  final TextEffects effects;
+
+  /// Called with the edited effects.
+  final ValueChanged<TextEffects> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return _AmountAndColor(
+      horizontalPadding: horizontalPadding,
+      label: label ?? l10n.videoEditorTextStrength,
+      amountLabel: l10n.videoEditorTextShadowStrength,
+      colorLabel: l10n.videoEditorTextShadowColor,
+      amount: effects.shadowStrength,
+      color: effects.shadowColor,
+      onAmountChanged: (value) =>
+          onChanged(effects.copyWith(shadowStrength: value)),
+      onColorSelected: (color) => onChanged(effects.withShadowColor(color)),
+    );
+  }
+}
+
+/// Edits the look of a text: a row of looks — none, neon, glow, ... — each
+/// shown on a sample, and the strength of the one in use with, for a look
+/// that takes one, its color.
+///
+/// Place it without horizontal padding around it, as [TextEffectsControls].
+class TextLookControls extends StatelessWidget {
+  /// Creates the look controls for [effects].
+  const TextLookControls({
+    required this.effects,
+    required this.onChanged,
+    this.horizontalPadding = 0,
+    super.key,
+  });
+
+  /// The sheet margin the slider is inset by, and the rows' tiles line up
+  /// with.
+  final double horizontalPadding;
+
+  /// The look shown.
+  final TextEffects effects;
+
+  /// Called with the edited effects.
+  final ValueChanged<TextEffects> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final look = effects.look;
     final types = <TextLayerEffectType?>[null, ...TextLayerEffectType.values];
     return Column(
-      crossAxisAlignment: .start,
+      crossAxisAlignment: .stretch,
       mainAxisSize: .min,
+      spacing: 16,
       children: [
-        Padding(
-          padding: inset,
-          child: ExcludeSemantics(
-            child: Text(
-              l10n.videoEditorTextLook,
-              style: VineTheme.labelMediumFont(
-                color: context.vineColors.secondaryText,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
         Semantics(
           container: true,
           label: l10n.videoEditorTextLook,
@@ -227,7 +194,7 @@ class _LookSection extends StatelessWidget {
             height: _LookTile.heightOf(context),
             child: ListView.separated(
               scrollDirection: .horizontal,
-              padding: inset,
+              padding: .symmetric(horizontal: horizontalPadding),
               itemCount: types.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
@@ -248,31 +215,87 @@ class _LookSection extends StatelessWidget {
             ),
           ),
         ),
-        if (look != null) ...[
-          const SizedBox(height: 24),
-          if (effects.lookTakesColor)
-            _EffectSection(
-              horizontalPadding: horizontalPadding,
-              title: l10n.videoEditorTextLookStrength,
-              amountLabel: l10n.videoEditorTextLookStrength,
-              colorLabel: l10n.videoEditorTextLookColor,
-              amount: look.intensity,
-              color: look.color,
-              onAmountChanged: (value) =>
-                  onChanged(effects.withLookIntensity(value)),
-              onColorSelected: (color) =>
-                  onChanged(effects.withLookColor(color)),
-            )
-          else
-            _EffectSection.amountOnly(
-              horizontalPadding: horizontalPadding,
-              title: l10n.videoEditorTextLookStrength,
-              amountLabel: l10n.videoEditorTextLookStrength,
-              amount: look.intensity,
-              onAmountChanged: (value) =>
-                  onChanged(effects.withLookIntensity(value)),
-            ),
-        ],
+        if (look != null)
+          _AmountAndColor(
+            horizontalPadding: horizontalPadding,
+            label: l10n.videoEditorTextStrength,
+            amountLabel: l10n.videoEditorTextLookStrength,
+            colorLabel: l10n.videoEditorTextLookColor,
+            amount: look.intensity,
+            color: effects.lookTakesColor ? look.color : null,
+            onAmountChanged: (value) =>
+                onChanged(effects.withLookIntensity(value)),
+            onColorSelected: (color) => onChanged(effects.withLookColor(color)),
+          ),
+      ],
+    );
+  }
+}
+
+/// A slider for how much of an effect there is and, when [color] is set, a
+/// color row for its color.
+class _AmountAndColor extends StatelessWidget {
+  const _AmountAndColor({
+    required this.horizontalPadding,
+    required this.label,
+    required this.amountLabel,
+    required this.colorLabel,
+    required this.amount,
+    required this.color,
+    required this.onAmountChanged,
+    required this.onColorSelected,
+  });
+
+  /// Slider steps; also keeps a value read back from a layer on a step.
+  static const _divisions = 20;
+
+  final double horizontalPadding;
+
+  /// The name shown in front of the slider.
+  final String label;
+
+  /// The slider's full name, for screen readers.
+  final String amountLabel;
+  final String colorLabel;
+  final double amount;
+
+  /// The color in use, or `null` for an effect without a color row.
+  final Color? color;
+  final ValueChanged<double> onAmountChanged;
+  final ValueChanged<Color> onColorSelected;
+
+  Future<void> _pickCustom(BuildContext context, Color color) async {
+    final picked = await showFullColorPicker(context, initialColor: color);
+    if (picked != null) onColorSelected(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = EdgeInsets.symmetric(horizontal: horizontalPadding);
+    return Column(
+      crossAxisAlignment: .stretch,
+      mainAxisSize: .min,
+      spacing: 8,
+      children: [
+        Padding(
+          padding: inset,
+          child: VideoEditorSliderRow(
+            label: label,
+            semanticLabel: amountLabel,
+            value: amount,
+            divisions: _divisions,
+            valueLabel: (value) => '${(value * 100).round()}',
+            onChanged: onAmountChanged,
+          ),
+        ),
+        if (color case final color?)
+          VideoEditorColorRow(
+            padding: inset,
+            semanticLabel: colorLabel,
+            selected: color,
+            onSelected: onColorSelected,
+            onCustom: () => _pickCustom(context, color),
+          ),
       ],
     );
   }

@@ -11610,6 +11610,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorTextCurve => 'Uốn cong';
 
   @override
+  String get videoEditorTextStyleFormat => 'Định dạng';
+
+  @override
+  String get videoEditorTextThickness => 'Độ dày';
+
+  @override
+  String get videoEditorTextStrength => 'Độ đậm';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Đang dùng';
+
+  @override
   String get videoEditorTextFillSolid => 'Đơn sắc';
 
   @override

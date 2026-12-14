@@ -11655,6 +11655,18 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTextCurve => 'خم';
 
   @override
+  String get videoEditorTextStyleFormat => 'فارمیٹ';
+
+  @override
+  String get videoEditorTextThickness => 'موٹائی';
+
+  @override
+  String get videoEditorTextStrength => 'شدت';
+
+  @override
+  String get videoEditorTextStyleInUse => 'زیرِ استعمال';
+
+  @override
   String get videoEditorTextFillSolid => 'ایک رنگ';
 
   @override

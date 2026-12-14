@@ -11750,6 +11750,18 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTextCurve => 'Извиване';
 
   @override
+  String get videoEditorTextStyleFormat => 'Формат';
+
+  @override
+  String get videoEditorTextThickness => 'Дебелина';
+
+  @override
+  String get videoEditorTextStrength => 'Интензивност';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Използва се';
+
+  @override
   String get videoEditorTextFillSolid => 'Плътен';
 
   @override

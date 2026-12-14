@@ -1,5 +1,21 @@
 part of 'video_editor_text_bloc.dart';
 
+/// The tabs of the text style panel.
+enum VideoEditorTextStyleTab {
+  /// Bold, italic, underline, strikethrough, capitals, line height, letter
+  /// spacing and curve.
+  format,
+
+  /// The look of the text: neon, glow, glitch, ...
+  look,
+
+  /// The outline around the letters.
+  outline,
+
+  /// The shadow behind the letters.
+  shadow,
+}
+
 /// State for the video editor text overlay screen.
 class VideoEditorTextState extends Equatable {
   const VideoEditorTextState({
@@ -13,6 +29,7 @@ class VideoEditorTextState extends Equatable {
     this.effects = TextEffects.none,
     this.formatting = TextFormatting.none,
     this.showEffectsPanel = false,
+    this.styleTab = VideoEditorTextStyleTab.format,
     this.gradient,
     this.lastGradient,
   });
@@ -56,6 +73,10 @@ class VideoEditorTextState extends Equatable {
   /// currently shown (replaces keyboard).
   final bool showEffectsPanel;
 
+  /// The tab the text style panel shows. It stays picked while the panel is
+  /// closed, so reopening the panel comes back to it.
+  final VideoEditorTextStyleTab styleTab;
+
   /// The color gradient that fills the letters in place of [color], or
   /// `null` when they are filled with a single color.
   final TextGradient? gradient;
@@ -69,6 +90,15 @@ class VideoEditorTextState extends Equatable {
   /// to a gradient.
   TextGradient get gradientToRestore =>
       lastGradient ?? TextGradientPreset.initial;
+
+  /// Whether the text uses what [tab] sets: any formatting, a look, an
+  /// outline or a shadow.
+  bool isStyleTabInUse(VideoEditorTextStyleTab tab) => switch (tab) {
+    VideoEditorTextStyleTab.format => formatting != TextFormatting.none,
+    VideoEditorTextStyleTab.look => effects.look != null,
+    VideoEditorTextStyleTab.outline => effects.hasOutline,
+    VideoEditorTextStyleTab.shadow => effects.hasShadow,
+  };
 
   /// Whether any panel replaces the keyboard.
   bool get showsPanel =>
@@ -86,6 +116,7 @@ class VideoEditorTextState extends Equatable {
     TextEffects? effects,
     TextFormatting? formatting,
     bool? showEffectsPanel,
+    VideoEditorTextStyleTab? styleTab,
     TextGradient? gradient,
     bool clearGradient = false,
     TextGradient? lastGradient,
@@ -101,6 +132,7 @@ class VideoEditorTextState extends Equatable {
       effects: effects ?? this.effects,
       formatting: formatting ?? this.formatting,
       showEffectsPanel: showEffectsPanel ?? this.showEffectsPanel,
+      styleTab: styleTab ?? this.styleTab,
       gradient: clearGradient ? null : gradient ?? this.gradient,
       lastGradient: lastGradient ?? this.lastGradient,
     );
@@ -118,6 +150,7 @@ class VideoEditorTextState extends Equatable {
     effects,
     formatting,
     showEffectsPanel,
+    styleTab,
     gradient,
     lastGradient,
   ];

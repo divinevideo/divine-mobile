@@ -33,6 +33,7 @@ class VideoEditorTextBloc
     on<VideoEditorTextEffectsChanged>(_onEffectsChanged);
     on<VideoEditorTextFormattingChanged>(_onFormattingChanged);
     on<VideoEditorTextEffectsPanelToggled>(_onEffectsPanelToggled);
+    on<VideoEditorTextStyleTabSelected>(_onStyleTabSelected);
     on<VideoEditorTextGradientChanged>(_onGradientChanged);
     on<VideoEditorTextClosePanels>(_onClosePanels);
     on<VideoEditorTextInitFromLayer>(_onInitFromLayer);
@@ -176,6 +177,14 @@ class VideoEditorTextBloc
         showColorPicker: false,
       ),
     );
+  }
+
+  /// Shows another tab of the text style panel.
+  void _onStyleTabSelected(
+    VideoEditorTextStyleTabSelected event,
+    Emitter<VideoEditorTextState> emit,
+  ) {
+    emit(state.copyWith(styleTab: event.tab));
   }
 
   /// Closes all open panels (font selector, color picker, outline and
