@@ -658,17 +658,30 @@ void main() {
         }
       });
 
-      test('parses root /{note} and /{nevent} video URLs', () {
+      test('parses root nevent URLs with a video kind', () {
+        // A wire-format fixture includes kind 34236. The SDK's encodeNevent
+        // currently omits the optional kind TLV.
+        const ref =
+            'nevent1qqsdatd7al02m0h0m6kmam774klwlh4dhmhaatd7al02m0h0m6kmamcrqsqqppduxtexun';
+        final result = DeepLinkService.parseDeepLink(
+          'https://divine.video/$ref',
+        );
+        expect(result.type, equals(DeepLinkType.video));
+        expect(result.videoRef, equals(ref));
+      });
+
+      test('leaves root non-video and untyped event URLs for the browser', () {
         final note = Nip19.encodeNoteId(syntheticTestPubkey);
-        final nevent = NIP19Tlv.encodeNevent(
+        final kindlessNevent = NIP19Tlv.encodeNevent(
           Nevent(id: syntheticTestPubkey),
         );
-        for (final ref in [note, nevent]) {
+        const textNevent =
+            'nevent1qqsdatd7al02m0h0m6kmam774klwlh4dhmhaatd7al02m0h0m6kmamcrqsqqqqqp4q92n8';
+        for (final ref in [note, kindlessNevent, textNevent]) {
           final result = DeepLinkService.parseDeepLink(
             'https://divine.video/$ref',
           );
-          expect(result.type, equals(DeepLinkType.video), reason: ref);
-          expect(result.videoRef, equals(ref), reason: ref);
+          expect(result.type, equals(DeepLinkType.unknown), reason: ref);
         }
       });
 

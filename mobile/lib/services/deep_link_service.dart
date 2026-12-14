@@ -5,8 +5,7 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:models/models.dart'
-    show NostrHexUtils, divineVideoAuthorQueryParameter;
-import 'package:nostr_sdk/nip19/nip19.dart';
+    show NIP71VideoKinds, NostrHexUtils, divineVideoAuthorQueryParameter;
 import 'package:nostr_sdk/nip19/nip19_tlv.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/features/challenges/challenge_link.dart';
@@ -570,8 +569,8 @@ class DeepLinkService {
         );
       }
 
-      // Handle web root /{nip19} links (npub1, nprofile1, note1, nevent1,
-      // naddr1) on apex and www hosts.
+      // Handle web root /{nip19} links with a supported native destination
+      // on apex and www hosts.
       if (pathSegments.length == 1 &&
           (host == 'divine.video' || host == 'www.divine.video')) {
         final nip19DeepLink = _parseRootNip19Segment(pathSegments.single);
@@ -697,15 +696,15 @@ class DeepLinkService {
       return DeepLink(type: DeepLinkType.profile, npub: npub);
     }
 
-    if (lower.startsWith('note1')) {
-      final decoded = Nip19.decode(lower);
-      if (decoded.length != 64) return null;
-      return DeepLink(type: DeepLinkType.video, videoRef: lower);
-    }
-
+    // At the root, note1 and kindless nevent1 may point to any Nostr event.
+    // Leave them to the web resolver, which can inspect the event's kind.
     if (lower.startsWith('nevent1')) {
       final decoded = NIP19Tlv.decodeNevent(lower);
       if (decoded == null || decoded.id.length != 64) return null;
+      final kind = decoded.kind;
+      if (kind == null || !NIP71VideoKinds.isAcceptableVideoKind(kind)) {
+        return null;
+      }
       return DeepLink(type: DeepLinkType.video, videoRef: lower);
     }
 
@@ -716,7 +715,7 @@ class DeepLinkService {
         decoded.author,
       )?.hexPubkey.toLowerCase();
       if (author == null) return null;
-      if (decoded.kind == 34235 || decoded.kind == 34236) {
+      if (NIP71VideoKinds.isAddressableVideoKind(decoded.kind)) {
         return DeepLink(type: DeepLinkType.video, videoRef: lower);
       }
       if (decoded.kind == 30005) {

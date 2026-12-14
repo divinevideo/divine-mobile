@@ -211,7 +211,7 @@ String? universalLinkToRouterPath(Uri uri) {
     case DeepLinkType.video:
       // Canonical `/video/:id` already matches the registered GoRoute, so
       // defer to the deep-link listener (which stacks it on top of home).
-      // Alias shapes such as `/v/:legacyVineId` and root `/{note|nevent|naddr}`
+      // Alias shapes such as `/v/:legacyVineId` and root video NIP-19 links
       // have no GoRoute of their own and must rewrite to `/video/:id`.
       final List<String> segments;
       try {
