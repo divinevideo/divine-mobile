@@ -10290,6 +10290,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectDeepFried => 'Дийп фрайд';
 
   @override
+  String get videoEditorEffectPixelStretch => 'Разтягане на пиксели';
+
+  @override
   String get videoEditorEffectFisheye => 'Рибешко око';
 
   @override

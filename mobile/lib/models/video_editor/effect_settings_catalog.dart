@@ -22,7 +22,8 @@ abstract final class EffectSettingKeys {
   /// far in from the edge the longest of them reach, as a share of the way to
   /// their centre. For the aurora, how far down its front curtain hangs, as a
   /// share of the height from the top. For the firelight, how far up its glow
-  /// rises, as a share of the height.
+  /// rises, as a share of the height. For the pixel stretch, how much of the
+  /// frame its streaks cover, as a share of the frame along them.
   static const reach = 'reach';
 
   /// How strongly and how far the black light's glow spreads around what
@@ -45,7 +46,9 @@ abstract final class EffectSettingKeys {
   /// How fast an effect moves, as a share of its default pace.
   static const speed = 'speed';
 
-  /// Which way an effect turns or zooms: 1 its default way, -1 the other.
+  /// Which way an effect turns or zooms: 1 its default way, -1 the other. For
+  /// the pixel sort and the pixel stretch, which way their streaks run: 0
+  /// down, 1 up, 2 right, 3 left.
   static const direction = 'direction';
 
   /// Where tilt-shift's sharp band lies, as a share of the frame.
@@ -270,6 +273,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       cloneTrailVideoEffectId => _cloneTrailSettings,
       pixelSortVideoEffectId => _pixelSortSettings,
       deepFriedVideoEffectId => _deepFriedSettings,
+      pixelStretchVideoEffectId => _pixelStretchSettings,
       shockwaveVideoEffectId => _shockwaveSettings,
       subwooferVideoEffectId => _subwooferSettings,
       heartbeatVideoEffectId => _heartbeatSettings,
@@ -1872,6 +1876,41 @@ const _deepFriedSettings = <EffectSetting>[
     group: EffectSettingGroup.look,
     defaultValue: 1,
     max: 3,
+  ),
+];
+
+/// How much of the frame the pixel stretch's streaks cover before its cut line
+/// drifts, from a fifth to four fifths; which way they run from the cut line,
+/// down, up, right or left; and how fast the cut line drifts, from holding
+/// still to twice the default pace. The cut line drifts up to 5% of the frame
+/// either way. See the native `PixelStretchVideoEffect`.
+const _pixelStretchSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.reach,
+    label: EffectSettingLabel.reach,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+    min: 0.2,
+    max: 0.8,
+  ),
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.look,
+    choices: [
+      (value: 0, label: EffectSettingLabel.down),
+      (value: 1, label: EffectSettingLabel.up),
+      (value: 2, label: EffectSettingLabel.right),
+      (value: 3, label: EffectSettingLabel.left),
+    ],
+    defaultValue: 0,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.speed,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
   ),
 ];
 

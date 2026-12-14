@@ -10223,6 +10223,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectDeepFried => 'ميم مقلي';
 
   @override
+  String get videoEditorEffectPixelStretch => 'تمطيط البكسلات';
+
+  @override
   String get videoEditorEffectFisheye => 'عين السمكة';
 
   @override

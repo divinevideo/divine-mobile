@@ -10205,6 +10205,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectDeepFried => 'Deep Fried';
 
   @override
+  String get videoEditorEffectPixelStretch => 'Pixelsträckning';
+
+  @override
   String get videoEditorEffectFisheye => 'Fisköga';
 
   @override

@@ -9717,6 +9717,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectDeepFried => 'ディープフライド';
 
   @override
+  String get videoEditorEffectPixelStretch => 'ピクセルストレッチ';
+
+  @override
   String get videoEditorEffectFisheye => '魚眼';
 
   @override

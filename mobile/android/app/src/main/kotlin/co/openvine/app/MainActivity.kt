@@ -63,6 +63,7 @@ import co.openvine.app.videoeffects.PaperCutVideoEffect
 import co.openvine.app.videoeffects.ParticlesVideoEffect
 import co.openvine.app.videoeffects.PencilSketchVideoEffect
 import co.openvine.app.videoeffects.PixelSortVideoEffect
+import co.openvine.app.videoeffects.PixelStretchVideoEffect
 import co.openvine.app.videoeffects.PoliceLightsVideoEffect
 import co.openvine.app.videoeffects.PopArtVideoEffect
 import co.openvine.app.videoeffects.PrismVideoEffect
@@ -204,6 +205,7 @@ class MainActivity : FlutterFragmentActivity() {
         TimeVideoEffects.register()
         PixelSortVideoEffect.register()
         DeepFriedVideoEffect.register()
+        PixelStretchVideoEffect.register()
         FisheyeVideoEffect.register()
         DropsVideoEffect.register()
         LightLeakVideoEffect.register()
