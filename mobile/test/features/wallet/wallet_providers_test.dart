@@ -21,10 +21,13 @@ import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/wallet_providers.dart';
+import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:wallet_repository/wallet_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart';
+
+class _MockAndroidSigner extends Mock implements AndroidNostrSigner {}
 
 class _MockWalletStore extends Mock implements SecureWalletLocalStore {}
 
@@ -226,8 +229,15 @@ void main() {
         final client = MockNostrClient();
         final walletStore = _MockWalletStore();
         final auth = _MockWalletAuthService();
+        final amber = _MockAndroidSigner();
         registerFallbackValue(Event(account, WalletKind.deletion, [], ''));
         when(() => auth.currentPublicKeyHex).thenReturn(account);
+        when(() => auth.currentIdentity).thenReturn(
+          AmberNostrIdentity(pubkey: account, amberSigner: amber),
+        );
+        when(() => amber.signEventWithoutUserInteraction(any())).thenAnswer(
+          (call) => signer.signEvent(call.positionalArguments.single as Event),
+        );
         when(() => walletStore.read(account)).thenAnswer((_) async => null);
         when(() => client.signer).thenReturn(signer);
         when(() => client.writableRelays).thenReturn(
@@ -289,6 +299,7 @@ void main() {
 
         await tester.pump(const Duration(minutes: 2));
         expect(attempts, 2);
+        verifyNever(() => amber.signEvent(any()));
       },
     );
   }
@@ -508,7 +519,7 @@ void main() {
 
     test('keeps other units separate from the satoshi balance', () async {
       final store = InMemoryWalletLocalStore();
-      final backup = WalletLocalState.fromJson(<String, dynamic>{
+      final backup = WalletLocalState.fromJson(const <String, dynamic>{
         'accountPubkey': pubkey,
         'proofsByBucket': {
           'https://mint.example.com|sat': [

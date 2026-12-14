@@ -17,7 +17,11 @@ final accountStatusApiClientProvider = Provider<AccountStatusApiClient>((ref) {
     baseUri: Uri.parse(ref.watch(currentEnvironmentProvider).apiBaseUrl),
     httpClient: ref.watch(instrumentedHttpClientFactoryProvider)(),
     authHeaderProvider: ({required url, required method}) async {
-      final token = await nip98.createAuthToken(url: url, method: method);
+      final token = await nip98.createAuthToken(
+        url: url,
+        method: method,
+        allowUserInteraction: false,
+      );
       return token?.authorizationHeader;
     },
   );

@@ -86,6 +86,7 @@ class CashuWalletRepository implements WalletRepository {
     DateTime Function()? clock,
     bool Function()? isSessionActive,
     bool Function()? canSendZaps,
+    Future<Event?> Function(Event)? signRetractionEvent,
     bool Function(String senderPubkey)? isSenderBlocked,
     Future<void>? previousSessionClosed,
   }) : _accountPubkey = accountPubkey.toLowerCase(),
@@ -126,6 +127,7 @@ class CashuWalletRepository implements WalletRepository {
        _clock = clock ?? DateTime.now,
        _isSessionActive = isSessionActive,
        _canSendZaps = canSendZaps,
+       _signRetractionEvent = signRetractionEvent,
        _isSenderBlocked = isSenderBlocked,
        _queue = previousSessionClosed ?? Future<void>.value();
 
@@ -142,6 +144,7 @@ class CashuWalletRepository implements WalletRepository {
   final DateTime Function() _clock;
   final bool Function()? _isSessionActive;
   final bool Function()? _canSendZaps;
+  final Future<Event?> Function(Event)? _signRetractionEvent;
   final bool Function(String senderPubkey)? _isSenderBlocked;
 
   static const int _maxTrackedUnredeemableNutzapIds = 2000;
@@ -189,10 +192,13 @@ class CashuWalletRepository implements WalletRepository {
     if (!isEnabled) throw StateError('Wallet session ended');
   }
 
-  Future<Event?> _signWalletEvent(Event event) async {
+  Future<Event?> _signWalletEvent(
+    Event event, {
+    Future<Event?> Function(Event)? sign,
+  }) async {
     if (!isEnabled) return null;
     final expectedId = event.id;
-    final signed = await _signer.signEvent(event);
+    final signed = await (sign ?? _signer.signEvent)(event);
     if (!isEnabled ||
         signed == null ||
         signed.pubkey != _accountPubkey ||
@@ -2598,7 +2604,7 @@ class CashuWalletRepository implements WalletRepository {
     var lightningRetracted = api == null;
     if (api != null) {
       try {
-        lightningRetracted = await api.deleteWallet();
+        lightningRetracted = await api.deleteWallet(sign: _signRetractionEvent);
       } on Object {
         // A Lightning outage must not prevent the NIP-61 attempt below.
       }
@@ -2644,6 +2650,7 @@ class CashuWalletRepository implements WalletRepository {
             deleteTags,
             'retract nutzap receive info',
           ),
+          sign: _signRetractionEvent,
         );
         // Implicit publishing omits relays that were already disconnected,
         // which can make a partial retraction appear complete.

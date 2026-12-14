@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show Event;
 import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
@@ -407,6 +408,15 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
   unawaited(Future<void>.microtask(retract));
 });
 
+Future<Event?> _signRetractionWithoutInteraction(
+  AuthService authService,
+  Event event,
+) async {
+  final identity = authService.currentIdentity;
+  if (identity == null || identity.pubkey != event.pubkey) return null;
+  return identity.signEventWithoutUserInteraction(event);
+}
+
 Future<void> _retractWalletReceiveEndpoints(
   Ref ref,
   String pubkey,
@@ -427,6 +437,8 @@ Future<void> _retractWalletReceiveEndpoints(
     previousSessionClosed: closingWallets[pubkey],
     isSessionActive: () => authService.currentPublicKeyHex == pubkey,
     canSendZaps: () => false,
+    signRetractionEvent: (event) =>
+        _signRetractionWithoutInteraction(authService, event),
     config: CashuWalletConfig(
       defaultMintUrl: configuredZapDefaultMintUrl(),
       lightningAddressApiBaseUrl: configuredZapLightningAddressApiBaseUrl(),
@@ -546,6 +558,12 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
         identical(ref.read(nostrSessionProvider).client, nostrClient) &&
         ref.read(authServiceProvider).currentPublicKeyHex == pubkey,
     canSendZaps: () => ref.mounted && ref.read(canSendZapsProvider),
+    signRetractionEvent: (event) => ref.mounted
+        ? _signRetractionWithoutInteraction(
+            ref.read(authServiceProvider),
+            event,
+          )
+        : Future.value(),
     isSenderBlocked: (senderPubkey) =>
         ref.mounted &&
         ref.read(contentBlocklistRepositoryProvider).isBlocked(senderPubkey),
