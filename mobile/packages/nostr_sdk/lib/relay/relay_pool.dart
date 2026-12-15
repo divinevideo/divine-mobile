@@ -179,6 +179,41 @@ class RelayPool {
   final LinkedHashSet<String> _recentlyReleasedSubIds = LinkedHashSet<String>();
   static const int _recentlyReleasedSubIdLimit = 64;
 
+  /// Ids of the ephemeral gift wraps (kind 21059) this pool wrote, newest
+  /// last. The `OK` and replay lines name none of them whole or in part: such
+  /// a wrap carries a typing signal (#11819), and its id is what would tie a
+  /// support log to the moment someone typed. Decided by kind, as
+  /// `NostrClient` keeps these wraps out of its event cache.
+  final LinkedHashSet<String> _ephemeralWrapIds = LinkedHashSet<String>();
+  static const int _ephemeralWrapIdLimit = 256;
+
+  /// Notes the id of [message] when it is an ephemeral gift wrap's EVENT.
+  void _rememberEphemeralWrap(List<dynamic> message) {
+    if (message.length < 2 || message[0] != 'EVENT') return;
+    final event = message[1];
+    if (event is! Map || event['kind'] != EventKind.ephemeralGiftWrap) return;
+    final id = event['id'];
+    if (id is! String) return;
+    _ephemeralWrapIds
+      ..remove(id)
+      ..add(id);
+    if (_ephemeralWrapIds.length > _ephemeralWrapIdLimit) {
+      _ephemeralWrapIds.remove(_ephemeralWrapIds.first);
+    }
+  }
+
+  /// [eventId] for a log line, or a placeholder in its place when it is an
+  /// ephemeral gift wrap this pool wrote.
+  String _sentEventIdForLog(String eventId) =>
+      _ephemeralWrapIds.contains(eventId) ? '<ephemeral gift wrap>' : eventId;
+
+  /// An `OK` frame for the developer console, its id replaced as
+  /// [_sentEventIdForLog] replaces it.
+  List<dynamic> _okFrameForLog(List<dynamic> frame) =>
+      frame.length > 1 && frame[1] is String
+      ? [frame[0], _sentEventIdForLog(frame[1] as String), ...frame.skip(2)]
+      : frame;
+
   List<EventFilter> eventFilters;
 
   Function(String, String)? onNotice;
@@ -791,7 +826,7 @@ class RelayPool {
       retry.resent = true;
       log(
         '🔐 Re-publishing auth-required EVENT after AUTH '
-        'eventId=$eventId relay=${relay.url}',
+        'eventId=${_sentEventIdForLog(eventId)} relay=${relay.url}',
       );
       retry.tracker.clearDeferredRejection(relay.url);
       final sent = await relay
@@ -3590,7 +3625,7 @@ class RelayPool {
         }
       }
     } else if (messageType == "OK") {
-      log('📡 OK response from ${relay.url}: $json');
+      log('📡 OK response from ${relay.url}: ${_okFrameForLog(json)}');
 
       // Check if this OK is for an AUTH event
       final eventId = _stringAt(relay, json, 1, 'OK event id');
@@ -3613,7 +3648,8 @@ class RelayPool {
         RelayDiagnosticSite.requestSettlement,
         success ? RelayDiagnosticLevel.info : RelayDiagnosticLevel.warning,
         relay.url,
-        'Relay settled event ${_eventIdForDiagnostics(eventId)} with OK '
+        'Relay settled event '
+        '${_sentEventIdForLog(_eventIdForDiagnostics(eventId))} with OK '
         'accepted=$success$settlementReason',
       );
 
@@ -3646,7 +3682,8 @@ class RelayPool {
           : null;
       if (pendingPublish != null && publishTracker == null) {
         log(
-          '📡 Ignoring OK for $eventId from ${relay.url}: not a publish target',
+          '📡 Ignoring OK for ${_sentEventIdForLog(eventId)} from '
+          '${relay.url}: not a publish target',
         );
       }
       if (publishTracker != null) {
@@ -4664,6 +4701,7 @@ class RelayPool {
     List<String>? targetRelays,
     DateTime? deadline,
   }) async {
+    _rememberEphemeralWrap(message);
     final sentTo = <String>[];
     final attemptedRelayUrls = <String>{};
 
