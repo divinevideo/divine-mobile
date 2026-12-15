@@ -16064,13 +16064,8 @@ class AppLocalizationsTe extends AppLocalizations {
       'కవర్ ఫ్రేమ్‌ని ఎంచుకోవడానికి వీడియో ద్వారా చూడండి';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'భాగం $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return '$countలో భాగం $number';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return '$countలో ఎపిసోడ్ $number';
   }
 
   @override

@@ -14831,13 +14831,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoMetadataEditCoverStripSemanticLabel => '拖动进度选择封面帧';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return '第 $number 部分';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return '第 $number 部分，共 $count 部分';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return '第 $number 集，共 $count 集';
   }
 
   @override

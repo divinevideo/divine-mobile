@@ -15854,13 +15854,8 @@ class AppLocalizationsBg extends AppLocalizations {
       'Превърти видеото, за да избереш кадър за корица';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Част $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Част $number от $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Епизод $number от $count';
   }
 
   @override

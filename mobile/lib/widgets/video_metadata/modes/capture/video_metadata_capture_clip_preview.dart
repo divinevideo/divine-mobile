@@ -16,7 +16,7 @@ import 'package:openvine/screens/video_metadata/video_metadata_cover_screen.dart
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/video_editor_processing_overlay.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_preview_thumbnail.dart';
-import 'package:openvine/widgets/video_metadata/video_metadata_series_part_tabs.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_series_episode_strip.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Video clip preview widget with thumbnail and play button.
@@ -34,6 +34,9 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
 
   /// The height of the preview above the form.
   static const double defaultHeight = 200;
+
+  /// How long a new cover takes to fade in over the one it replaces.
+  static const coverFadeDuration = Duration(milliseconds: 140);
 
   /// Opens the cover selection screen, for the open [part] of a 60s
   /// recording if there is one.
@@ -144,8 +147,14 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
                                 alignment: .center,
                                 children: [...previousChildren, ?currentChild],
                               ),
-
-                          duration: const Duration(milliseconds: 150),
+                          // The new cover fades in over the old one, which
+                          // stays opaque until it is gone: fading both would
+                          // show the dark background through them halfway.
+                          transitionBuilder: (child, animation) =>
+                              _FadeInOver(animation: animation, child: child),
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : coverFadeDuration,
                           child: part != null && part.index > 0
                               // A later part's cover is a frame of the
                               // render, so there is none until it is done.
@@ -197,6 +206,23 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// Fades a cover in over the one it replaces and keeps an outgoing cover
+/// opaque until the switch removes it.
+class _FadeInOver extends AnimatedWidget {
+  const _FadeInOver({required Animation<double> animation, required this.child})
+    : super(listenable: animation);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final animation = listenable as Animation<double>;
+    // An outgoing cover's animation runs in reverse.
+    final isLeaving = animation.status == AnimationStatus.reverse;
+    return Opacity(opacity: isLeaving ? 1 : animation.value, child: child);
   }
 }
 

@@ -15855,13 +15855,8 @@ class AppLocalizationsFil extends AppLocalizations {
       'Mag-seek sa video para pumili ng cover frame';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Bahagi $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Bahagi $number ng $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episode $number ng $count';
   }
 
   @override

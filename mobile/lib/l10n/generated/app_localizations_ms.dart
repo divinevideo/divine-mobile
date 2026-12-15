@@ -15729,13 +15729,8 @@ class AppLocalizationsMs extends AppLocalizations {
       'Gerak melalui video untuk memilih bingkai muka depan';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Bahagian $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Bahagian $number daripada $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episod $number daripada $count';
   }
 
   @override

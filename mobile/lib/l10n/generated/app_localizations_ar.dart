@@ -15752,13 +15752,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'التنقل عبر الفيديو لاختيار إطار الغلاف';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'الجزء $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'الجزء $number من $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'الحلقة $number من $count';
   }
 
   @override

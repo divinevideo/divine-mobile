@@ -15369,12 +15369,7 @@ class AppLocalizationsAm extends AppLocalizations {
       'የሽፋን ፍሬም ለመምረጥ በቪዲዮው ውስጥ ፈልግ';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'ክፍል $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
     return 'ክፍል $number ከ$count';
   }
 

@@ -16019,13 +16019,8 @@ class AppLocalizationsPl extends AppLocalizations {
       'Przewijaj wideo, aby wybrać klatkę okładki';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Część $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Część $number z $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Odcinek $number z $count';
   }
 
   @override

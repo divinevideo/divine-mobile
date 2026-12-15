@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart' show AspectRatio;
@@ -21,6 +23,19 @@ import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_cap
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_preview_thumbnail.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+// 1×1 transparent PNG, standing in for a cover frame read from the render.
+final _coverPng = Uint8List.fromList(const <int>[
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, //
+  0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+  0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+  0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+  0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+  0x42, 0x60, 0x82,
+]);
 
 void main() {
   group(VideoMetadataCaptureClipPreview, () {
@@ -243,6 +258,79 @@ void main() {
           for (final window in windows.skip(1))
             ('render.mp4', window.defaultCoverTimestamp),
         ]);
+      },
+    );
+
+    testWidgets(
+      'fades the next cover in over the open one, which stays opaque',
+      (tester) async {
+        final parts = VideoSeriesPartsCubit(
+          readFrame: (_, _) async => _coverPng,
+        );
+        addTearDown(parts.close);
+        final render = DivineVideoClip(
+          id: 'render',
+          video: EditorVideo.file('render.mp4'),
+          duration: const Duration(seconds: 14),
+          recordedAt: DateTime.now(),
+          thumbnailPath: 'render.jpg',
+          targetAspectRatio: models.AspectRatio.square,
+          originalAspectRatio: 9 / 16,
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              clipManagerProvider.overrideWith(
+                () => _MockClipManagerNotifier(
+                  [testClip],
+                  maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                ),
+              ),
+              videoEditorProvider.overrideWith(
+                () => _MockVideoEditorNotifier(
+                  VideoEditorProviderState(finalRenderedClip: render),
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: BlocProvider.value(
+                  value: parts,
+                  child: const VideoMetadataCaptureClipPreview(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        double opacityOf(Finder cover) => tester
+            .widget<Opacity>(
+              find.ancestor(of: cover, matching: find.byType(Opacity)).first,
+            )
+            .opacity;
+        final firstCover = find.byType(VideoMetadataCapturePreviewThumbnail);
+        final nextCover = find.byWidgetPredicate(
+          (widget) => widget is Image && widget.image is MemoryImage,
+        );
+
+        parts.selectPart(1);
+        await tester.pump();
+        // The fade's ticker starts on the frame after the switch.
+        await tester.pump();
+        await tester.pump(
+          VideoMetadataCaptureClipPreview.coverFadeDuration ~/ 2,
+        );
+
+        expect(opacityOf(firstCover), 1);
+        expect(opacityOf(nextCover), allOf(greaterThan(0), lessThan(1)));
+
+        await tester.pump(VideoMetadataCaptureClipPreview.coverFadeDuration);
+
+        expect(firstCover, findsNothing);
+        expect(opacityOf(nextCover), 1);
       },
     );
 

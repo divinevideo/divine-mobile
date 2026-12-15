@@ -15804,13 +15804,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Seek through video to select cover frame';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Part $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Part $number of $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episode $number of $count';
   }
 
   @override

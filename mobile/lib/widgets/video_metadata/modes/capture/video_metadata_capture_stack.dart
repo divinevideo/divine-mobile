@@ -10,7 +10,7 @@ import 'package:openvine/widgets/video_metadata/video_metadata_flashing_notice.d
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_layout.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_render_failure_banner.dart';
-import 'package:openvine/widgets/video_metadata/video_metadata_series_part_tabs.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_series_episode_strip.dart';
 
 class VideoMetadataCaptureStack extends StatelessWidget {
   const VideoMetadataCaptureStack({super.key});
@@ -43,15 +43,15 @@ class _CaptureStackView extends ConsumerWidget {
         backgroundColor: context.vineColors.surfaceContainerHigh,
         appBar: const VideoMetadataCaptureAppBar(),
         body: VideoMetadataLayout(
-          // The parts lead the screen: the cover and the form below are the
-          // open part's. The tabs stay in reach while the form scrolls under
-          // them.
+          // The episodes lead the screen: the cover and the form below are
+          // the open one's. The strip stays in reach while the form scrolls
+          // under it.
           pinnedHeader: windows.length > 1
               ? ColoredBox(
                   color: context.vineColors.surfaceContainerHigh,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: VideoMetadataSeriesPartTabs(windows: windows),
+                    child: VideoMetadataSeriesEpisodeStrip(windows: windows),
                   ),
                 )
               : null,
