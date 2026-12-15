@@ -10019,6 +10019,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectColorSplash => '컬러 포인트';
 
   @override
+  String get videoEditorEffectCyberpunk => '사이버펑크';
+
+  @override
+  String get videoEditorEffectVaporwave => '베이퍼웨이브';
+
+  @override
+  String get videoEditorEffectRainbowCycle => '무지개 순환';
+
+  @override
   String get videoEditorEffectCategoryRetro => '레트로';
 
   @override

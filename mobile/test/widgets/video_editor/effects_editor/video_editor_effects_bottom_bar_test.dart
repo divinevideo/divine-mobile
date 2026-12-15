@@ -900,6 +900,9 @@ void main() {
           l10n.videoEditorEffectBleachBypass,
           l10n.videoEditorEffectSilver,
           l10n.videoEditorEffectColorSplash,
+          l10n.videoEditorEffectCyberpunk,
+          l10n.videoEditorEffectVaporwave,
+          l10n.videoEditorEffectRainbowCycle,
           l10n.videoEditorEffectFadeIn,
           l10n.videoEditorEffectFadeOut,
           l10n.videoEditorEffectCircleOpen,
@@ -995,9 +998,10 @@ void main() {
       expect(shaderTileOf(EditorEffectType.watercolor)!.values[1], 0);
       expect(shaderTileOf(EditorEffectType.oilPaint)!.values[1], 1);
       // One shader draws every look, from the look's own table; the colour
-      // splash listed with them has its own.
+      // splash, the stylized looks and the rainbow cycle listed with them
+      // have their own.
       for (final type in EditorEffectCategory.looks.types.where(
-        (type) => type != EditorEffectType.colorSplash,
+        (type) => lookTableAssets.containsKey(type.customId),
       )) {
         expect(
           shaderTileOf(type)?.asset,
@@ -1101,6 +1105,19 @@ void main() {
         15.0,
         10.0,
       ]);
+      // One shader draws cyberpunk and vaporwave, told apart by its second
+      // value, at full strength.
+      final cyberpunk = shaderTileOf(EditorEffectType.cyberpunk)!;
+      expect(cyberpunk.asset, 'shaders/stylized_look.frag');
+      expect(cyberpunk.values, [1.0, 0.0]);
+      final vaporwave = shaderTileOf(EditorEffectType.vaporwave)!;
+      expect(vaporwave.asset, 'shaders/stylized_look.frag');
+      expect(vaporwave.values, [1.0, 1.0]);
+      // The rainbow cycle's still stands a third of the way round, at full
+      // strength.
+      final rainbow = shaderTileOf(EditorEffectType.rainbowCycle)!;
+      expect(rainbow.asset, 'shaders/rainbow_cycle.frag');
+      expect(rainbow.values, [1.0, closeTo(2 * pi / 3, 1e-12)]);
       // One shader draws both tunnels, the spiral one told apart by its last
       // value.
       final tunnels = [EditorEffectType.tunnel, EditorEffectType.spiralTunnel];
@@ -1543,6 +1560,34 @@ void main() {
             MediaQuery(
               data: MediaQueryData(disableAnimations: reduceMotion),
               child: const SlowZoomTile(path: 'missing.jpg'),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+
+          expect(tester.hasRunningAnimations, !reduceMotion);
+        },
+      );
+    }
+
+    group('rainbowCycleTileOf', () {
+      test('turns the hues once round the wheel over the loop, through the '
+          "effect's shader at full strength", () {
+        expect(rainbowCycleTileOf(0).values, [1.0, 0.0]);
+        expect(rainbowCycleTileOf(0.25).values, [1.0, closeTo(pi / 2, 1e-12)]);
+        expect(rainbowCycleTileOf(1).values, [1.0, closeTo(2 * pi, 1e-12)]);
+        expect(rainbowCycleTileOf(0.5).asset, 'shaders/rainbow_cycle.frag');
+      });
+    });
+
+    for (final reduceMotion in [false, true]) {
+      testWidgets(
+        'turns the rainbow cycle tile unless motion is reduced '
+        '(reduceMotion: $reduceMotion)',
+        (tester) async {
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(disableAnimations: reduceMotion),
+              child: const RainbowCycleTile(path: 'missing.jpg'),
             ),
           );
           await tester.pump(const Duration(milliseconds: 100));

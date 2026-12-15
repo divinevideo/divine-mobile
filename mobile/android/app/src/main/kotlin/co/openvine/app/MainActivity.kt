@@ -67,6 +67,7 @@ import co.openvine.app.videoeffects.PixelStretchVideoEffect
 import co.openvine.app.videoeffects.PoliceLightsVideoEffect
 import co.openvine.app.videoeffects.PopArtVideoEffect
 import co.openvine.app.videoeffects.PrismVideoEffect
+import co.openvine.app.videoeffects.RainbowCycleVideoEffect
 import co.openvine.app.videoeffects.RippleVideoEffect
 import co.openvine.app.videoeffects.RisoVideoEffect
 import co.openvine.app.videoeffects.ShatteredGlassVideoEffect
@@ -75,6 +76,7 @@ import co.openvine.app.videoeffects.SpeedLinesVideoEffect
 import co.openvine.app.videoeffects.SpinBlurVideoEffect
 import co.openvine.app.videoeffects.SpotlightVideoEffect
 import co.openvine.app.videoeffects.StainedGlassVideoEffect
+import co.openvine.app.videoeffects.StylizedLookVideoEffect
 import co.openvine.app.videoeffects.SwirlVideoEffect
 import co.openvine.app.videoeffects.ThermalVideoEffect
 import co.openvine.app.videoeffects.TiltShiftVideoEffect
@@ -267,6 +269,8 @@ class MainActivity : FlutterFragmentActivity() {
         IntroOutroVideoEffect.register()
         LookVideoEffect.register(applicationContext.assets)
         ColorSplashVideoEffect.register()
+        StylizedLookVideoEffect.register()
+        RainbowCycleVideoEffect.register()
         AdjustVideoEffect.register()
 
         // Set up Nostr bridge frame attestation channel. Must run after

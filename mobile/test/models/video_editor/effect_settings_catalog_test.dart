@@ -695,6 +695,31 @@ void main() {
     });
   });
 
+  group('stylized look and rainbow cycle settings', () {
+    test('leave cyberpunk and vaporwave with their intensity alone, as the '
+        'other looks are', () {
+      expect(effectSettingsOf(EditorEffectType.cyberpunk), isEmpty);
+      expect(effectSettingsOf(EditorEffectType.vaporwave), isEmpty);
+    });
+
+    test('turn the rainbow cycle at its own pace unless the creator speeds '
+        'it up or slows it down, but never stop it', () {
+      expect(effectSettingStartsOf(EditorEffectType.rainbowCycle), {
+        EffectSettingKeys.speed: 1.0,
+      });
+      final values = effectSettingValuesOf(EditorEffectType.rainbowCycle, {
+        EffectSettingKeys.speed: 0,
+      });
+      expect(values[EffectSettingKeys.speed], 0.25);
+      final fastest = effectSettingValuesOf(EditorEffectType.rainbowCycle, {
+        EffectSettingKeys.speed: 10,
+      });
+      // The native RainbowCycle caps its pace at three times the default,
+      // which keeps a red picture from flashing; see rainbow_cycle_test.dart.
+      expect(fastest[EffectSettingKeys.speed], 3.0);
+    });
+  });
+
   group('circle shape settings', () {
     test('let the circle intro and outro, and no other intro or outro, open '
         'and close in one of the mask shapes, starting as a circle', () {
