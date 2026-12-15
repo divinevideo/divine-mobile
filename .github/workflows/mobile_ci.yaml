@@ -638,7 +638,32 @@ jobs:
           key: ${{ runner.os }}-dart-hooks-${{ hashFiles('mobile/pubspec.lock') }}
           restore-keys: |
             ${{ runner.os }}-dart-hooks-
+      - name: Restore Swift package downloads
+        # Resolving the Swift packages (Firebase, the gRPC and C2PA binary
+        # frameworks, Google sign-in) took about 3.5 minutes of every run
+        # (run 49401297247). Flutter resolves them into
+        # build/ios/SourcePackages and leaves that directory alone between
+        # builds, so a restored copy replaces the download. The key is the
+        # committed lockfiles, which change about once a month. There are no
+        # restore-keys on purpose: Xcode does not prune old versions from
+        # this directory, so seeding a new key from an old one would carry
+        # every past version forward into a cache that is already about two
+        # gigabytes before compression.
+        id: swift-packages
+        uses: actions/cache/restore@v6
+        with:
+          path: mobile/build/ios/SourcePackages
+          key: ${{ runner.os }}-xcode-27-swift-packages-${{ hashFiles('mobile/ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'mobile/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Restore the CocoaPods spec index of the last main run
+        # Used only if this run's own CDN lookup fails; see the next step.
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/cocoapods-trunk-fallback
+          key: ${{ runner.os }}-cocoapods-trunk-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-cocoapods-trunk-
       - name: Generate the iOS project and install pods
+        id: generate
         # --config-only writes the plugin Swift package and runs pod install
         # without compiling. Flutter raises the generated package's deployment
         # target itself, before the --config-only return, so this repair is
@@ -649,8 +674,46 @@ jobs:
         # at 16.0 makes every plugin that still declares iOS 12–15
         # unresolvable against it — run 35595153208 failed exactly that way.
         # --simulator already implies a debug build, so --debug is redundant.
+        #
+        # Podfile.lock is not checked in, so pod install looks every pod up
+        # on the CocoaPods CDN. On 2026-12-13 the CDN served an empty version
+        # list for LegacyUTType for at least eight minutes. pod install
+        # stopped with "specs repository is too out-of-date" before any test
+        # ran, in three merge-queue runs in a row (49164437107, 49164763102,
+        # 49165245909), and the pull requests dropped out of the queue. A
+        # plain retry would have hit the same empty file, so on that error
+        # alone the step retries with the spec index the last main run used,
+        # in which the lookup had succeeded. CocoaPods reads index files it
+        # already has without asking the CDN. If that index is missing or too
+        # old for a new pod, the last try fetches a fresh one. Any other
+        # failure fails the step at once.
         run: |
-          flutter build ios --config-only --simulator
+          trunk="${HOME}/.cocoapods/repos/trunk"
+          fallback="${HOME}/cocoapods-trunk-fallback"
+          for attempt in 1 2 3; do
+            set +e
+            flutter build ios --config-only --simulator 2>&1 \
+              | tee "${RUNNER_TEMP}/config-only-${attempt}.log"
+            status="${PIPESTATUS[0]}"
+            set -e
+            if [ "$status" -eq 0 ]; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ] || ! grep -q \
+              "specs repository is too out-of-date" \
+              "${RUNNER_TEMP}/config-only-${attempt}.log"; then
+              exit "$status"
+            fi
+            rm -rf "$trunk"
+            if [ "$attempt" -eq 1 ] && [ -d "$fallback" ]; then
+              echo "::warning::CocoaPods could not find a pod on its CDN; retrying with the spec index of the last main run"
+              mkdir -p "$(dirname "$trunk")"
+              cp -R "$fallback" "$trunk"
+            else
+              echo "::warning::CocoaPods could not find a pod on its CDN; retrying with a fresh spec index"
+              sleep 30
+            fi
+          done
           ruby scripts/ensure_ios_swift_package_floor.rb \
             'ios/Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage/Package.swift'
       - name: Pick a simulator
@@ -728,6 +791,44 @@ jobs:
         with:
           path: mobile/.dart_tool/hooks_runner/shared
           key: ${{ runner.os }}-dart-hooks-${{ hashFiles('mobile/pubspec.lock') }}
+      - name: Save Swift package downloads
+        # Only a push to main saves, and only on a miss. The repository's
+        # cache storage is close to its limit, and a pull request's copy
+        # would serve that pull request alone while pushing out caches that
+        # every job restores. The packages are resolved once the project is
+        # generated, so a failing test does not make them unusable.
+        if: >-
+          ${{ !cancelled() && steps.generate.outcome == 'success'
+          && github.event_name == 'push' && github.ref == 'refs/heads/main'
+          && steps.swift-packages.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: mobile/build/ios/SourcePackages
+          key: ${{ steps.swift-packages.outputs.cache-primary-key }}
+      - name: Keep the CocoaPods spec index for later runs
+        # The index that just resolved every pod, kept for a later run whose
+        # own CDN lookup fails. It holds only the entries for this app's
+        # pods. Saved from main alone, for the same reason as the Swift
+        # packages; every main run saves a fresh copy, and later runs
+        # restore the newest.
+        if: >-
+          ${{ !cancelled() && steps.generate.outcome == 'success'
+          && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          if [ ! -d "${HOME}/.cocoapods/repos/trunk" ]; then
+            echo "::warning::No CocoaPods spec index to keep; later runs keep the previous one"
+            exit 0
+          fi
+          rm -rf "${HOME}/cocoapods-trunk-fallback"
+          cp -R "${HOME}/.cocoapods/repos/trunk" "${HOME}/cocoapods-trunk-fallback"
+      - name: Save the CocoaPods spec index
+        if: >-
+          ${{ !cancelled() && steps.generate.outcome == 'success'
+          && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/cocoapods-trunk-fallback
+          key: ${{ runner.os }}-cocoapods-trunk-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload test results
         # The downstream wall-clock budget can fail after these tests pass.
         # Keep the full Xcode log and result bundle for those runs too.
