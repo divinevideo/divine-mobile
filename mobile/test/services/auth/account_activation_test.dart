@@ -568,26 +568,32 @@ void main() {
   group('cold last-used restore', () {
     late String owner;
 
-    // Signs in once, then drops the key cache as a new process would.
-    Future<AuthService> restartedAuth() async {
+    // Signs in once, then drops the key cache as a new process would, unless
+    // [warmCache] keeps it.
+    Future<AuthService> restartedAuth({bool warmCache = false}) async {
       final previous = subject();
       final imported = await previous.importFromHex('2' * 64);
       expect(imported.success, isTrue);
       owner = previous.currentPublicKeyHex!;
-      storage.clearCache();
+      if (!warmCache) storage.clearCache();
       nativeReads.clear();
       return subject();
     }
 
-    test('reads PRIMARY from native storage once', () async {
-      final auth = await restartedAuth();
+    for (final warmCache in [false, true]) {
+      test('reads PRIMARY from native storage once '
+          '(${warmCache ? 'warm' : 'cold'} key cache)', () async {
+        final auth = await restartedAuth(warmCache: warmCache);
 
-      await auth.initialize();
+        await auth.initialize();
 
-      expect(auth.currentPublicKeyHex, owner);
-      expect(auth.committedAccountActivationReceipt!.isCurrent, isTrue);
-      expect(nativeReads.where((key) => key == primaryKey), hasLength(1));
-    });
+        expect(auth.currentPublicKeyHex, owner);
+        expect(auth.committedAccountActivationReceipt!.isCurrent, isTrue);
+        // The activation readback trusts this read, so it must come from
+        // storage even when the cache already holds a key.
+        expect(nativeReads.where((key) => key == primaryKey), hasLength(1));
+      });
+    }
 
     test(
       'stores the identity archive once the account is authenticated',
@@ -595,6 +601,9 @@ void main() {
         final auth = await restartedAuth();
         final archiveKey =
             'saved_identity_${NostrKeyUtils.encodePubKey(owner)}';
+        // As after an upgrade from a build that never wrote the archive, so
+        // only this restore can produce it.
+        native.remove(archiveKey);
         final statesAtArchiveWrite = <AuthState>[];
         onNativeWrite = (key) {
           if (key == archiveKey) statesAtArchiveWrite.add(auth.authState);
