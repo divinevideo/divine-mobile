@@ -3,6 +3,7 @@
 // ABOUTME: tiles (#9558, #10398, #11945).
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart' show RelayoutWhenSystemFontsChangeMixin;
 import 'package:flutter/widgets.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
@@ -247,7 +248,8 @@ class _LookPaintedText extends LeafRenderObjectWidget {
   }
 }
 
-class _RenderLookPaintedText extends RenderBox {
+class _RenderLookPaintedText extends RenderBox
+    with RelayoutWhenSystemFontsChangeMixin {
   _RenderLookPaintedText(this._config) {
     _buildPainters();
   }
@@ -333,6 +335,17 @@ class _RenderLookPaintedText extends RenderBox {
             ),
           )
         : null;
+  }
+
+  /// A font loaded after the first layout, such as an editor font
+  /// google_fonts downloads, changes the glyphs and their size, as it does
+  /// for a [RichText].
+  @override
+  void systemFontsDidChange() {
+    super.systemFontsDidChange();
+    _fill.markNeedsLayout();
+    _stroke?.markNeedsLayout();
+    _shadowCaster?.markNeedsLayout();
   }
 
   void _disposePainters() {

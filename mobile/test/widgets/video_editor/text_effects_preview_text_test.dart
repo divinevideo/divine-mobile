@@ -2,6 +2,10 @@
 // ABOUTME: highlight color or the gradient; outline and shadow keep theirs;
 // ABOUTME: a look shows at its still frame.
 
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -200,6 +204,47 @@ void main() {
           isNotEmpty,
         );
         expect(shifts.length, greaterThan(3));
+      });
+
+      testWidgets('lays a wave look out again once its font loads', (
+        tester,
+      ) async {
+        // Editor fonts are downloaded at runtime, so a preview can first lay
+        // out in a fallback font. The family is unique to this test, so it
+        // is not loaded yet.
+        const family = 'WavePreviewLateFont';
+        Future<Size> pumpIn(TextLookType type) async {
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Center(
+                child: TextEffectsPreviewText(
+                  'Hello',
+                  style: const TextStyle(fontFamily: family, fontSize: 30),
+                  effects: TextEffects.none.withLookType(type),
+                ),
+              ),
+            ),
+          );
+          return tester.getSize(find.byType(TextEffectsPreviewText));
+        }
+
+        final before = await pumpIn(TextLookType.wave);
+        await tester.runAsync(() async {
+          final bytes = File(
+            'assets/fonts/Pacifico-Regular.ttf',
+          ).readAsBytesSync();
+          await (FontLoader(
+            family,
+          )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+        });
+        await tester.pump();
+        final after = tester.getSize(find.byType(TextEffectsPreviewText));
+        // The same text without the wave, laid out in the loaded font.
+        final loaded = await pumpIn(TextLookType.neon);
+
+        expect(loaded, isNot(before));
+        expect(after, loaded);
       });
     });
   });
