@@ -54,10 +54,12 @@ enum DmTypingSendOutcome {
   /// The signer did not seal the signal.
   signerFailed,
 
-  /// The signal was not sealed or written within [dmTypingMaxPublishDelay];
-  /// a message to the person went out, the session changed, or sending
-  /// stopped (switched off, typing no longer shared, or the account
-  /// restricted) first; or its publish failed with an error.
+  /// The signal was not sealed or written within [dmTypingMaxPublishDelay],
+  /// by the clock or in elapsed time; a clock set back left it dated more
+  /// than [dmTypingMaxFutureSkew] ahead; a message to the person went out,
+  /// the session changed, or sending stopped (switched off, typing no longer
+  /// shared, or the account restricted) first; or its publish failed with an
+  /// error.
   dropped,
 }
 
@@ -91,7 +93,9 @@ typedef DmTypingSendSession = ({
 /// An in-flight request stops when the chat loses eligibility, either person
 /// stops sharing, the switch turns off, the account becomes restricted, the
 /// session changes, the composer closes, a message to the person goes out, or
-/// [dmTypingMaxPublishDelay] runs out.
+/// [dmTypingMaxPublishDelay] runs out, in elapsed time as well as by the
+/// clock, so a clock set back cannot stretch it. A signal is written only
+/// while its date is at most [dmTypingMaxFutureSkew] ahead of the clock.
 ///
 /// A signal goes only to the person's kind-10050 relays that are on the
 /// allowlist, never to the relay pool. A signal is one kind-21059 wrap: no
@@ -123,6 +127,7 @@ class DmTypingSender {
     required Future<bool> Function(String peer) isPermitted,
     required bool Function(String peer, String owner) isHidden,
     DateTime Function() now = DateTime.now,
+    Duration Function()? monotonicClock,
   }) : _nostrClient = nostrClient,
        _isEnabled = isEnabled,
        _policy = policy,
@@ -133,7 +138,8 @@ class DmTypingSender {
        _inboxRelays = inboxRelays,
        _isPermitted = isPermitted,
        _isHidden = isHidden,
-       _now = now;
+       _now = now,
+       _monotonicClock = monotonicClock ?? _uptime();
 
   final NostrClient _nostrClient;
   final bool Function() _isEnabled;
@@ -146,6 +152,12 @@ class DmTypingSender {
   final Future<bool> Function(String peer) _isPermitted;
   final bool Function(String peer, String owner) _isHidden;
   final DateTime Function() _now;
+  final Duration Function() _monotonicClock;
+
+  static Duration Function() _uptime() {
+    final watch = Stopwatch()..start();
+    return () => watch.elapsed;
+  }
 
   /// The session [_people] belongs to; it is cleared when that changes.
   ({String owner, int generation})? _scope;
@@ -275,9 +287,9 @@ class DmTypingSender {
     final relays = await _qualifyingRelays(peer, state);
     if (relays.isEmpty) return DmTypingSendOutcome.noQualifyingRelay;
 
-    final startedAt = _now();
-    final deadline = startedAt.add(dmTypingMaxPublishDelay);
-    bool live() => !_now().isAfter(deadline) && isCurrent();
+    final window = _PublishWindow(now: _now, monotonicClock: _monotonicClock);
+    final startedAt = window.startedAt;
+    bool live() => window.isOpen && isCurrent();
     if (!live()) return DmTypingSendOutcome.dropped;
 
     final nowSeconds = startedAt.millisecondsSinceEpoch ~/ 1000;
@@ -289,6 +301,12 @@ class DmTypingSender {
     if (createdAt > nowSeconds + dmTypingMaxFutureSkew.inSeconds) {
       return DmTypingSendOutcome.ownMessageInFuture;
     }
+    // A clock set back mid-attempt can leave the date too far ahead.
+    bool writable() =>
+        live() &&
+        createdAt <=
+            _now().millisecondsSinceEpoch ~/ 1000 +
+                dmTypingMaxFutureSkew.inSeconds;
 
     state.slotTakenAt = startedAt;
     // Checked before the send policy, which can ask the network, so a hidden
@@ -308,7 +326,7 @@ class DmTypingSender {
         createdAt,
         nowSeconds,
         live,
-      ).timeout(deadline.difference(_now()));
+      ).timeout(window.remaining);
     } on TimeoutException {
       return DmTypingSendOutcome.dropped;
     }
@@ -318,7 +336,7 @@ class DmTypingSender {
           : DmTypingSendOutcome.dropped;
     }
     if (_isHidden(peer, session.owner)) return DmTypingSendOutcome.refused;
-    if (!live()) return DmTypingSendOutcome.dropped;
+    if (!writable()) return DmTypingSendOutcome.dropped;
 
     final messagesBeforePublish = state.messagesSent;
     final PublishResult result;
@@ -328,7 +346,7 @@ class DmTypingSender {
         targetRelays: relays,
         // A socket may become writable after sealing or after waiting for
         // the connection. Recheck the synchronous hide state at the write.
-        canPublish: () => live() && !_isHidden(peer, session.owner),
+        canPublish: () => writable() && !_isHidden(peer, session.owner),
       );
     } on Object catch (error) {
       // The type only: an error from the relay layer can quote the frame.
@@ -345,7 +363,9 @@ class DmTypingSender {
       state.lastSentAt = createdAt;
       return DmTypingSendOutcome.sent;
     }
-    return live() ? DmTypingSendOutcome.refused : DmTypingSendOutcome.dropped;
+    return writable()
+        ? DmTypingSendOutcome.refused
+        : DmTypingSendOutcome.dropped;
   }
 
   /// The person's inbox relays that are on the allowlist and that this build
@@ -433,6 +453,36 @@ class DmTypingSender {
   static Never _noRelay(String url) =>
       throw UnimplementedError('Relay not needed to seal a typing signal');
   // coverage:ignore-end
+}
+
+/// The time a signal has to be sealed and written, from when it is dated.
+///
+/// It ends by the clock or by the monotonic clock, whichever comes first: a
+/// clock set back cannot stretch it, and one set forward ends it early. A
+/// stopwatch stops while the device sleeps, which the clock term covers.
+final class _PublishWindow {
+  _PublishWindow({
+    required DateTime Function() now,
+    required Duration Function() monotonicClock,
+  }) : _now = now,
+       _monotonicClock = monotonicClock,
+       startedAt = now(),
+       _startedElapsed = monotonicClock();
+
+  final DateTime Function() _now;
+  final Duration Function() _monotonicClock;
+  final DateTime startedAt;
+  final Duration _startedElapsed;
+
+  /// How much of [dmTypingMaxPublishDelay] is left; negative once it is over.
+  Duration get remaining {
+    final byClock = startedAt.add(dmTypingMaxPublishDelay).difference(_now());
+    final byElapsed =
+        dmTypingMaxPublishDelay - (_monotonicClock() - _startedElapsed);
+    return byClock < byElapsed ? byClock : byElapsed;
+  }
+
+  bool get isOpen => !remaining.isNegative;
 }
 
 /// What the sender remembers about one person in one session.

@@ -760,6 +760,7 @@ class DmRepository {
     bool Function()? isTypingSendEnabled,
     Set<String> typingRelayAllowlist = const <String>{},
     @visibleForTesting DateTime Function() typingNow = DateTime.now,
+    @visibleForTesting Duration Function()? typingMonotonicClock,
     @visibleForTesting DateTime Function() alertNow = DateTime.now,
     @visibleForTesting
     List<Duration> alertRetryDelays = _defaultAlertRetryDelays,
@@ -769,6 +770,7 @@ class DmRepository {
        _isTypingSendEnabled = isTypingSendEnabled ?? _neverSendTyping,
        _typingRelayAllowlist = typingRelayAllowlist,
        _typingNow = typingNow,
+       _typingMonotonicClock = typingMonotonicClock,
        _pushTickets = pushTickets,
        _notify = notify,
        _notifyRequests = notifyRequestsDao,
@@ -843,6 +845,10 @@ class DmRepository {
 
   /// The clock typing signals are dated, spaced and aged by.
   final DateTime Function() _typingNow;
+
+  /// A clock that cannot be set back, which times a typing signal's 30 s;
+  /// `null` reads the device's.
+  final Duration Function()? _typingMonotonicClock;
 
   /// Private DM push tickets. When provided, every outgoing 1:1 rumor carries
   /// the ticket for its recipient, and every decrypted 1:1 rumor's ticket is
@@ -17962,6 +17968,7 @@ class DmRepository {
     },
     isHidden: (peer, owner) => _dmHiddenState(peer, owner: owner) != false,
     now: _typingNow,
+    monotonicClock: _typingMonotonicClock,
   );
 
   /// Looks for [peer]'s inbox only on the relays that may carry their typing

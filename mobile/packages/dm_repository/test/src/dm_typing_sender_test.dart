@@ -163,6 +163,7 @@ void main() {
       late BehaviorSubject<bool> appActive;
       late int audienceListens;
       late DateTime now;
+      late Duration monotonic;
       late bool sendEnabled;
       late bool sharesTyping;
       late bool restricted;
@@ -194,6 +195,7 @@ void main() {
         appActive = BehaviorSubject.seeded(true, sync: true);
         audienceListens = 0;
         now = _start;
+        monotonic = Duration.zero;
         sendEnabled = true;
         sharesTyping = true;
         restricted = false;
@@ -347,6 +349,7 @@ void main() {
       DmRepository repository({
         bool withAlerts = false,
         bool withSwitch = true,
+        bool withDeviceMonotonicClock = false,
         NostrSigner? withSigner,
         Set<String> allowlist = const {_divineRelay},
         List<String> lookupRelays = const [],
@@ -391,6 +394,9 @@ void main() {
           typingRelayAllowlist: allowlist,
           dmInboxLookupRelays: lookupRelays,
           typingNow: () => now,
+          typingMonotonicClock: withDeviceMonotonicClock
+              ? null
+              : () => monotonic,
           pushTickets: withAlerts
               ? DmPushTickets(
                   notifyUrl: _notifyUrl,
@@ -1328,6 +1334,130 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
 
           expect(writableAt30, isTrue);
           expect(writableAt31, isFalse);
+        });
+
+        test(
+          'times the 30 s by the device clock when none is given',
+          () async {
+            // Default wiring only: the real stopwatch barely advances here.
+            await peerWrites();
+            final repo = repository(withDeviceMonotonicClock: true);
+
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+          },
+        );
+
+        group('a clock set back during the attempt', () {
+          /// 31 s really pass while the clock is set back 40 s: by the clock
+          /// the attempt has not even begun.
+          void passThirtyOneSecondsWithClockSetBack() {
+            monotonic = const Duration(seconds: 31);
+            now = _start.subtract(const Duration(seconds: 40));
+          }
+
+          /// A message the account sent 59 s ahead of the clock makes the
+          /// signal dated 60 s ahead, the most a receiver takes.
+          Future<DmRepository> repositoryWithSignalDatedSixtyAhead() async {
+            await peerWrites();
+            final repo = repository();
+            await sendMessageAt(repo, _seconds(now) + 59);
+            return repo;
+          }
+
+          void setClockBackOneSecond() {
+            now = _start.subtract(const Duration(seconds: 1));
+          }
+
+          test('does not seal for longer than the 30 s', () async {
+            await peerWrites();
+            final repo = repository();
+            signer.whileSealing = passThirtyOneSecondsWithClockSetBack;
+
+            expect(await signal(repo), DmTypingSendOutcome.dropped);
+
+            expect(signer.encrypts, 1, reason: 'the seal was under way');
+            expect(published, isEmpty);
+          });
+
+          test(
+            'stops waiting on a signer once the 30 s are over',
+            () async {
+              await peerWrites();
+              final repo = repository();
+              signer.encryptHeld = Completer<String?>();
+              when(() => messageService.preSendRefusal(any())).thenAnswer((
+                _,
+              ) async {
+                // Leaves the seal a tenth of a second of its 30.
+                monotonic = const Duration(seconds: 29, milliseconds: 900);
+                now = _start.subtract(const Duration(seconds: 40));
+                return null;
+              });
+
+              expect(await signal(repo), DmTypingSendOutcome.dropped);
+              expect(published, isEmpty);
+            },
+            timeout: const Timeout(Duration(seconds: 15)),
+          );
+
+          test('does not write after the 30 s', () async {
+            await peerWrites();
+            final repo = repository();
+            bool? writable;
+            relayAnswer = (publish) {
+              passThirtyOneSecondsWithClockSetBack();
+              writable = publish.canPublish!();
+              return writable!
+                  ? PublishSuccess(event: publish.event)
+                  : const PublishFailed();
+            };
+
+            expect(await signal(repo), DmTypingSendOutcome.dropped);
+
+            expect(writable, isFalse);
+          });
+
+          test('offers the relay no signal that is then dated more than 60 s '
+              'ahead of the clock', () async {
+            final repo = await repositoryWithSignalDatedSixtyAhead();
+            signer.whileSealing = setClockBackOneSecond;
+
+            expect(await signal(repo), DmTypingSendOutcome.dropped);
+
+            expect(signer.encrypts, 1, reason: 'the seal was under way');
+            expect(published, isEmpty);
+          });
+
+          test('refuses the socket write of a signal that is then dated more '
+              'than 60 s ahead of the clock', () async {
+            final repo = await repositoryWithSignalDatedSixtyAhead();
+            bool? writable;
+            relayAnswer = (publish) {
+              setClockBackOneSecond();
+              writable = publish.canPublish!();
+              return writable!
+                  ? PublishSuccess(event: publish.event)
+                  : const PublishFailed();
+            };
+
+            expect(await signal(repo), DmTypingSendOutcome.dropped);
+
+            expect(writable, isFalse);
+          });
+
+          test('still writes a signal that is dated within 60 s of the '
+              'clock', () async {
+            await peerWrites();
+            final repo = repository();
+            signer.whileSealing = () {
+              monotonic = const Duration(seconds: 20);
+              now = _start.subtract(const Duration(seconds: 40));
+            };
+
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+
+            expect(published, hasLength(1));
+          });
         });
 
         test('publishes nothing when the session changes mid-send', () async {
