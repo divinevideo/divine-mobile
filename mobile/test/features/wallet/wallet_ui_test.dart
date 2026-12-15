@@ -150,6 +150,7 @@ class _TestWalletRepository implements WalletRepository {
   @override
   Future<void> retractReceiveEndpoints({
     bool allowInteractiveSigner = false,
+    bool Function()? canUseInteractiveSigner,
   }) async {}
 
   @override

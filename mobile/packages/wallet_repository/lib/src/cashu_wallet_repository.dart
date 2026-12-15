@@ -2635,10 +2635,20 @@ class CashuWalletRepository implements WalletRepository {
   @override
   Future<void> retractReceiveEndpoints({
     bool allowInteractiveSigner = false,
+    bool Function()? canUseInteractiveSigner,
   }) => _enqueue(() async {
-    final retractionSigner = allowInteractiveSigner
-        ? null
-        : _signRetractionEvent;
+    Future<Event?> signForRetraction(Event event) {
+      final interactiveAllowed =
+          allowInteractiveSigner && (canUseInteractiveSigner?.call() ?? true);
+      if (interactiveAllowed) {
+        return _signer.signEvent(event);
+      }
+      final nonInteractive = _signRetractionEvent;
+      return nonInteractive != null
+          ? nonInteractive(event)
+          : _signer.signEvent(event);
+    }
+
     WalletLocalState? state;
     try {
       state = await _loadState();
@@ -2650,7 +2660,7 @@ class CashuWalletRepository implements WalletRepository {
     var lightningRetracted = api == null;
     if (api != null) {
       try {
-        lightningRetracted = await api.deleteWallet(sign: retractionSigner);
+        lightningRetracted = await api.deleteWallet(sign: signForRetraction);
       } on Object {
         // A Lightning outage must not prevent the NIP-61 attempt below.
       }
@@ -2698,7 +2708,7 @@ class CashuWalletRepository implements WalletRepository {
             'retract nutzap receive info',
             createdAt: _clock().millisecondsSinceEpoch ~/ 1000,
           ),
-          sign: retractionSigner,
+          sign: signForRetraction,
         );
         // Implicit publishing omits relays that were already disconnected,
         // which can make a partial retraction appear complete.

@@ -89,8 +89,13 @@ abstract class WalletRepository {
   ///
   /// Background callers leave [allowInteractiveSigner] `false` so external
   /// signers (NIP-46 / Amber) are never prompted unsolicited; explicit
-  /// user-initiated retries pass `true` to complete pending retraction.
-  Future<void> retractReceiveEndpoints({bool allowInteractiveSigner = false});
+  /// user-initiated retries pass `true` (and optionally
+  /// [canUseInteractiveSigner] to bind interactive prompting to the initiating
+  /// foreground session) to complete pending retraction.
+  Future<void> retractReceiveEndpoints({
+    bool allowInteractiveSigner = false,
+    bool Function()? canUseInteractiveSigner,
+  });
 
   /// Explicitly claims a single incoming NIP-61 kind `9321` Nutzap event by
   /// hand (e.g., from a blocked sender skipped by automatic collection).
@@ -211,6 +216,7 @@ class DisabledWalletRepository implements WalletRepository {
   @override
   Future<void> retractReceiveEndpoints({
     bool allowInteractiveSigner = false,
+    bool Function()? canUseInteractiveSigner,
   }) async {}
 
   @override

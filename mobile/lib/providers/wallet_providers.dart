@@ -348,6 +348,7 @@ final _receiveRetractionsProvider =
           Future<void> task,
           bool completed,
           bool interactive,
+          bool Function() canPrompt,
         })
       >
     >((ref) => {});
@@ -470,8 +471,16 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
   }
 
   final initialAllowInteractive = grant.consume(pubkey);
+  var foregroundSessionActive = true;
   Timer? retry;
-  ref.onDispose(() => retry?.cancel());
+  ref.onDispose(() {
+    foregroundSessionActive = false;
+    retry?.cancel();
+  });
+  bool canPromptInSession() =>
+      foregroundSessionActive &&
+      ref.mounted &&
+      ref.read(isAppInForegroundProvider);
   Future<void> retract({required bool allowInteractiveSigner}) async {
     if (!ref.mounted) return;
     Future<void>? task;
@@ -480,20 +489,25 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
       if (identical(existing?.client, client) &&
           (existing!.completed ||
               !allowInteractiveSigner ||
-              existing.interactive)) {
+              (existing.interactive && existing.canPrompt()))) {
         task = existing.task;
       } else {
+        final canPrompt = allowInteractiveSigner
+            ? canPromptInSession
+            : () => false;
         task = _retractWalletReceiveEndpoints(
           ref,
           pubkey,
           client,
           allowInteractiveSigner: allowInteractiveSigner,
+          canUseInteractiveSigner: canPrompt,
         );
         retractions[pubkey] = (
           client: client,
           task: task,
           completed: false,
           interactive: allowInteractiveSigner,
+          canPrompt: canPrompt,
         );
       }
       await task;
@@ -504,6 +518,7 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
           task: current.task,
           completed: true,
           interactive: current.interactive,
+          canPrompt: current.canPrompt,
         );
       }
     } on Object catch (error) {
@@ -550,11 +565,13 @@ Future<void> _retractWalletReceiveEndpoints(
   String pubkey,
   NostrClient client, {
   bool allowInteractiveSigner = false,
+  bool Function()? canUseInteractiveSigner,
 }) {
   final active = ref.read(_activeWalletsProvider)[pubkey];
   if (active != null && active.isEnabled) {
     return active.retractReceiveEndpoints(
       allowInteractiveSigner: allowInteractiveSigner,
+      canUseInteractiveSigner: canUseInteractiveSigner,
     );
   }
 
@@ -586,7 +603,10 @@ Future<void> _retractWalletReceiveEndpoints(
     ),
   );
   final task = repository
-      .retractReceiveEndpoints(allowInteractiveSigner: allowInteractiveSigner)
+      .retractReceiveEndpoints(
+        allowInteractiveSigner: allowInteractiveSigner,
+        canUseInteractiveSigner: canUseInteractiveSigner,
+      )
       .whenComplete(repository.dispose);
   // Cleanup and replacement repositories wait for the writer to drain even
   // when the retraction itself failed and needs a retry.
