@@ -466,10 +466,12 @@ void main() {
         List<String>? counterparties,
         int sentMessageCount = 1,
         int createdGroupChatCount = 0,
+        DmRestoreStatusState? restoreStatus,
       }) async {
         await tester.pumpWidget(
           buildSubject(
             counterparties: counterparties,
+            restoreStatus: restoreStatus,
             previousState: const ConversationState(
               status: ConversationStatus.loaded,
               sendStatus: SendStatus.sending,
@@ -509,6 +511,24 @@ void main() {
           equals([QuestAppAction.messageSent, QuestAppAction.groupChatCreated]),
         );
       });
+
+      testWidgets(
+        'reports only a message when a group is sent to while DM history is '
+        'still being restored',
+        (tester) async {
+          // An existing group whose history has not been restored yet loads
+          // empty, so its reply looks like the start of a new group.
+          await pumpSend(
+            tester,
+            outcome: SendStatus.sent,
+            counterparties: const [otherPubkey, secondPeer],
+            createdGroupChatCount: 1,
+            restoreStatus: const DmRestoreStatusState(isRestoring: true),
+          );
+
+          expect(reported, equals([QuestAppAction.messageSent]));
+        },
+      );
 
       testWidgets('reports only a message when replying in an existing group', (
         tester,

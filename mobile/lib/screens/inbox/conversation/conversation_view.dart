@@ -771,9 +771,12 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
               BlocListener<ConversationBloc, ConversationState>(
                 // Sending the first message in an empty group conversation
                 // completes the group chat creation quest; replies do not.
+                // While DM history is still being restored, an existing group
+                // can load empty too, so nothing counts as a new group then.
                 listenWhen: (previous, current) =>
                     current.createdGroupChatCount >
-                    previous.createdGroupChatCount,
+                        previous.createdGroupChatCount &&
+                    !context.read<DmRestoreStatusCubit>().state.mayBeIncomplete,
                 listener: _onGroupChatCreated,
               ),
               BlocListener<
