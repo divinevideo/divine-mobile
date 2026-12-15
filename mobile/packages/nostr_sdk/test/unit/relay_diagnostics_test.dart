@@ -475,6 +475,35 @@ void main() {
       expect(settled.where((line) => line.contains(wrap.id)), isEmpty);
     });
 
+    test(
+      'retains a regular publish for AUTH replay, but drops a typing wrap',
+      () async {
+        final relay = _GuardedDiagnosticRelay('wss://relay.example');
+        expect(await nostr.relayPool.add(relay), isTrue);
+        const key =
+            '5ee1c8000ab28edd64d74a7d951ac2dd559814887b1b9e1ac7c5f89e96125c12';
+        final wrap = Event(getPublicKey(key), EventKind.ephemeralGiftWrap, [
+          ['p', getPublicKey(key)],
+        ], 'sealed')..sign(key);
+        final note = Event(getPublicKey(key), EventKind.textNote, [], 'hi')
+          ..sign(key);
+        for (final event in [wrap, note]) {
+          expect(
+            await nostr.relayPool.send([
+              'EVENT',
+              event.toJson(),
+            ], canPublish: () => true),
+            isTrue,
+          );
+        }
+
+        expect(
+          relay.drainSentFramesForAuthRetry().map((frame) => frame[1]['id']),
+          [note.id],
+        );
+      },
+    );
+
     test('keeps an unrecognized EOSE subscription id out of the log', () async {
       final relay = _DiagnosticRelay('wss://relay.example');
       expect(await nostr.relayPool.add(relay), isTrue);

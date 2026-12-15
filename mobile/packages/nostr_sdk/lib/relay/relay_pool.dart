@@ -187,13 +187,20 @@ class RelayPool {
   final LinkedHashSet<String> _ephemeralWrapIds = LinkedHashSet<String>();
   static const int _ephemeralWrapIdLimit = 256;
 
-  /// Notes the id of [message] when it is an ephemeral gift wrap's EVENT.
-  void _rememberEphemeralWrap(List<dynamic> message) {
-    if (message.length < 2 || message[0] != 'EVENT') return;
+  /// The id of [message] when it is an ephemeral gift wrap EVENT.
+  String? _ephemeralWrapId(List<dynamic> message) {
+    if (message.length < 2 || message[0] != 'EVENT') return null;
     final event = message[1];
-    if (event is! Map || event['kind'] != EventKind.ephemeralGiftWrap) return;
+    if (event is! Map || event['kind'] != EventKind.ephemeralGiftWrap) {
+      return null;
+    }
     final id = event['id'];
-    if (id is! String) return;
+    return id is String ? id : null;
+  }
+
+  void _rememberEphemeralWrap(List<dynamic> message) {
+    final id = _ephemeralWrapId(message);
+    if (id == null) return;
     _ephemeralWrapIds
       ..remove(id)
       ..add(id);
@@ -886,13 +893,18 @@ class RelayPool {
   /// handshake succeeds, `authed` is set and nothing needs replaying at all.
   /// Deadline-bound publishes are excluded because [PublishTracker] already
   /// carries their message through [_trackAuthRequiredPublish]; retaining them
-  /// here as well would republish the same event twice after AUTH.
+  /// here as well would republish the same event twice after AUTH. Ephemeral
+  /// gift wraps are dropped if the first write does not deliver them.
   void _retainForAuthRetry(
     Relay relay,
     List<dynamic> message,
     DateTime? deadline,
   ) {
-    if (deadline != null || relay.relayStatus.authed) return;
+    if (deadline != null ||
+        relay.relayStatus.authed ||
+        _ephemeralWrapId(message) != null) {
+      return;
+    }
     relay.recordSentFrame(message);
   }
 
