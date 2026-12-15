@@ -26,10 +26,8 @@ import 'package:openvine/features/crossposting/crossposting_navigation.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
-import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/instagram_story_share_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -61,7 +59,6 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:openvine/widgets/watermark_download_progress_sheet.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:skeletonizer/skeletonizer.dart';
-import 'package:unified_logger/unified_logger.dart' show Log;
 
 part 'share_sheet_header.dart';
 part 'share_sheet_message_input.dart';
@@ -517,44 +514,11 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
     });
   }
 
-  Future<String> _resolveWatermarkText() async {
-    final profileRepo = ref.read(profileReadRepositoryProvider);
-    // Read before the lookup: the sheet can unmount while it runs.
-    final crashReporting = ref.read(crashReportingServiceProvider);
-    UserProfile? profile;
-    try {
-      profile = await profileRepo?.getCachedProfile(
-        pubkey: widget.video.pubkey,
-      );
-    } catch (error, stackTrace) {
-      // The watermark falls back to the author's name rather than abandoning
-      // the save or share; a programming error is still reported.
-      Log.warning(
-        'Could not read the cached profile for the watermark',
-        name: 'ShareActionButton',
-        category: LogCategory.ui,
-        error: error,
-        stackTrace: stackTrace,
-      );
-      final reportable = asReportableError(
-        error,
-        context: 'ShareActionButton._resolveWatermarkText',
-      );
-      if (reportable != null) {
-        unawaited(
-          crashReporting.recordError(
-            reportable,
-            stackTrace,
-            reason: 'ShareActionButton._resolveWatermarkText',
-          ),
-        );
-      }
-    }
-    return resolveWatermarkText(
-      profile: profile,
-      fallbackAuthorName: widget.video.displayAuthorName,
-    );
-  }
+  Future<String> _resolveWatermarkText() => resolveCreatorWatermarkText(
+    profileReader: ref.read(profileReadRepositoryProvider),
+    pubkey: widget.video.pubkey,
+    fallbackAuthorName: widget.video.displayAuthorName,
+  );
 
   Future<void> _handleSaveWithWatermark() async {
     final watermarkText = await _resolveWatermarkText();
