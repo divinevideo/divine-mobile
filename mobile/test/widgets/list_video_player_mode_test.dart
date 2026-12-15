@@ -222,6 +222,52 @@ void main() {
             );
             await unmount(tester);
           });
+
+          testWidgets('plays one episode at a time from the one playing when '
+              'an episode comes to need a warning', (tester) async {
+            _answerNativePlayers(tester);
+            final episodes = [
+              episode,
+              for (var part = 2; part <= 3; part++)
+                createTestVideoEvent(
+                  id: 'part-$part-event',
+                  pubkey: author,
+                  rawTags: {'d': 'part-$part'},
+                ),
+            ];
+
+            await tester.pumpWidget(
+              buildSubject(series: oneVideo, videos: episodes),
+            );
+            await tester.pump();
+            await tester.pump();
+            tester
+                .widget<SeriesContinuousPlayer>(
+                  find.byType(SeriesContinuousPlayer),
+                )
+                .onEpisodeShown!(episodes[2]);
+            // A community label lands on the first episode while the third
+            // plays.
+            await tester.pumpWidget(
+              buildSubject(
+                series: oneVideo,
+                videos: episodes,
+                isThumbnailWarned: (video) => video.id == episode.id,
+              ),
+            );
+            await tester.pump();
+
+            expect(find.byType(SeriesContinuousPlayer), findsNothing);
+            expect(
+              tester
+                  .widget<PooledFullscreenVideoFeedScreen>(
+                    find.byType(PooledFullscreenVideoFeedScreen),
+                  )
+                  .initialIndex,
+              2,
+            );
+            await unmount(tester);
+          });
         });
 
         testWidgets('plays a series not set to one video one episode at a '

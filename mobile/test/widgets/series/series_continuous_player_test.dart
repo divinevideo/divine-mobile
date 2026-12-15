@@ -11,6 +11,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
+import 'package:openvine/models/view_traffic_source.dart';
+import 'package:openvine/screens/feed/feed_settings_menu.dart';
+import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/utils/continuous_series_playback.dart';
 import 'package:openvine/widgets/series/series_continuous_player.dart';
 import 'package:openvine/widgets/video_feed_item/subtitle_overlay.dart';
@@ -82,6 +86,28 @@ class _PlayerEvents extends MockStreamHandler {
   });
 }
 
+/// Records the views the player reports, by episode.
+class _RecordingAnalyticsService extends TestAnalyticsService {
+  final viewStarts = <String>[];
+
+  @override
+  Future<void> trackDetailedVideoViewWithUser(
+    VideoEvent video, {
+    required String? userId,
+    required String source,
+    required String eventType,
+    String? sessionToken,
+    Duration? watchDuration,
+    Duration? totalDuration,
+    double? loopCount,
+    bool? completedVideo,
+    ViewTrafficSource trafficSource = ViewTrafficSource.unknown,
+    String? sourceDetail,
+  }) async {
+    if (eventType == 'view_start') viewStarts.add(video.id);
+  }
+}
+
 VideoEvent _episode(int part, {String? sha256}) => createTestVideoEvent(
   id: 'part-$part',
   videoUrl: 'https://media.example.test/part-$part.mp4',
@@ -118,18 +144,22 @@ void main() {
       int startIndex = 0,
       List<VideoEvent>? episodes,
       VideoVolumeState volumeState = const VideoVolumeState(),
+      AnalyticsService? analyticsService,
+      FullscreenFeedBottomBarBuilder? bottomBarBuilder,
     }) {
       final volume = _MockVideoVolumeCubit();
       when(() => volume.state).thenReturn(volumeState);
       return BlocProvider<VideoVolumeCubit>.value(
         value: volume,
         child: testMaterialApp(
+          analyticsService: analyticsService,
           home: SeriesContinuousPlayer(
             episodes: episodes ?? _episodes,
             startIndex: startIndex,
             listName: 'Song',
             onExit: () {},
             onUnavailable: onUnavailable,
+            bottomBarBuilder: bottomBarBuilder,
           ),
         ),
       );
@@ -300,6 +330,80 @@ void main() {
         'part-2',
       );
 
+      await unmount(tester);
+    });
+
+    testWidgets('counts one view of each episode however often the series '
+        'starts over', (tester) async {
+      final events = _PlayerEvents();
+      installSeriesPlayerChannels(tester, events: events);
+      final analytics = _RecordingAnalyticsService();
+
+      await tester.pumpWidget(
+        buildSubject(onUnavailable: (_) {}, analyticsService: analytics),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      for (var pass = 0; pass < 3; pass++) {
+        for (var index = 0; index < _episodes.length; index++) {
+          events
+            ..playing(index)
+            ..playing(index, clipPositionMs: 5500);
+          await tester.pump();
+          await tester.pump();
+        }
+      }
+
+      expect(analytics.viewStarts, ['part-1', 'part-2', 'part-3']);
+      await unmount(tester);
+    });
+
+    testWidgets('offers the playback and owner menu of any other video', (
+      tester,
+    ) async {
+      final events = _PlayerEvents();
+      installSeriesPlayerChannels(tester, events: events);
+
+      await tester.pumpWidget(buildSubject(onUnavailable: (_) {}));
+      await tester.pump();
+      await tester.pump();
+      events.playing(1, clipPositionMs: 200);
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<FeedSettingsMenu>(find.byType(FeedSettingsMenu))
+            .video
+            ?.id,
+        'part-2',
+      );
+      await unmount(tester);
+    });
+
+    testWidgets('leaves the home indicator to the bar under the player', (
+      tester,
+    ) async {
+      installSeriesPlayerChannels(tester);
+      tester.view.padding = const FakeViewPadding(bottom: 102);
+      addTearDown(tester.view.resetPadding);
+
+      await tester.pumpWidget(
+        buildSubject(
+          onUnavailable: (_) {},
+          bottomBarBuilder: (context, player) => const SizedBox(height: 40),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        MediaQuery.paddingOf(
+          tester.element(find.byType(VideoOverlayActions)),
+        ).bottom,
+        0,
+      );
       await unmount(tester);
     });
 

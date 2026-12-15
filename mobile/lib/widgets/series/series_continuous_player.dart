@@ -21,6 +21,7 @@ import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/series_playback_providers.dart';
 import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/router/app_shell.dart';
+import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
@@ -47,7 +48,9 @@ import 'package:unified_logger/unified_logger.dart';
 /// ends, the series starts again from the first.
 ///
 /// Calls [onUnavailable] with the episode playing when the episodes cannot be
-/// played this way, so the host can play them one at a time from there.
+/// played this way, so the host can play them one at a time from there, and
+/// [onEpisodeShown] whenever another episode shows, so it also can when it
+/// stops playing them this way itself.
 class SeriesContinuousPlayer extends ConsumerStatefulWidget {
   /// Creates the player.
   const SeriesContinuousPlayer({
@@ -56,6 +59,7 @@ class SeriesContinuousPlayer extends ConsumerStatefulWidget {
     required this.listName,
     required this.onExit,
     required this.onUnavailable,
+    this.onEpisodeShown,
     this.trafficSource = ViewTrafficSource.unknown,
     this.bottomBarBuilder,
     super.key,
@@ -76,6 +80,10 @@ class SeriesContinuousPlayer extends ConsumerStatefulWidget {
   /// Called once when the episodes cannot play as one video, with the index
   /// in [episodes] of the episode playing.
   final ValueChanged<int> onUnavailable;
+
+  /// Called with the episode shown, at the start and whenever another one
+  /// shows, possibly while building: it must not rebuild anything.
+  final ValueChanged<VideoEvent>? onEpisodeShown;
 
   /// Where the viewer came from, for view analytics.
   final ViewTrafficSource trafficSource;
@@ -110,8 +118,16 @@ class _SeriesContinuousPlayerState
   /// The episode playing, an index into [SeriesContinuousPlayer.episodes].
   ///
   /// Follows its episode when the list changes, so it always names an episode
-  /// of the current list, also while the player loads it.
+  /// of the current list, also while the player loads it. Set it through
+  /// [_showEpisode].
   late int _episodeIndex;
+
+  /// The ids of the episodes shown since the player opened.
+  ///
+  /// Each keeps its viewing session while the series plays on and comes back
+  /// to it, as one video left looping keeps its own: starting over is a loop
+  /// of every episode, not a new view of it.
+  final _shownIds = <String>{};
 
   /// The episode shown until the picture moves.
   late VideoEvent _startingEpisode;
@@ -131,7 +147,7 @@ class _SeriesContinuousPlayerState
   @override
   void initState() {
     super.initState();
-    _episodeIndex = widget.startIndex.clamp(0, widget.episodes.length - 1);
+    _showEpisode(widget.startIndex.clamp(0, widget.episodes.length - 1));
     _startingEpisode = widget.episodes[_episodeIndex];
     unawaited(_start());
   }
@@ -154,11 +170,19 @@ class _SeriesContinuousPlayerState
     // one that left gives way to its neighbour.
     final playing = oldWidget.episodes[_episodeIndex].id;
     final index = episodes.indexWhere((episode) => episode.id == playing);
-    _episodeIndex = index >= 0
-        ? index
-        : _episodeIndex.clamp(0, episodes.length - 1);
+    _showEpisode(
+      index >= 0 ? index : _episodeIndex.clamp(0, episodes.length - 1),
+    );
     // A load under way picks the new list up when it ends.
     if (_loaded && !_failed) unawaited(_loadClips());
+  }
+
+  /// Shows the episode at [index] in [SeriesContinuousPlayer.episodes].
+  void _showEpisode(int index) {
+    _episodeIndex = index;
+    final episode = widget.episodes[index];
+    _shownIds.add(episode.id);
+    widget.onEpisodeShown?.call(episode);
   }
 
   static bool _sameEpisodes(List<VideoEvent> a, List<VideoEvent> b) =>
@@ -269,7 +293,7 @@ class _SeriesContinuousPlayerState
         (state.isPictureAdvancing && state.isFirstFrameRendered);
     if (index != _episodeIndex || pictureShown != _pictureShown) {
       setState(() {
-        _episodeIndex = index;
+        _showEpisode(index);
         _pictureShown = pictureShown;
       });
     }
@@ -317,7 +341,7 @@ class _SeriesContinuousPlayerState
   void _jumpTo(int index) {
     if (!_loaded || index < 0 || index >= widget.episodes.length) return;
     _pausedByViewer = false;
-    setState(() => _episodeIndex = index);
+    setState(() => _showEpisode(index));
     _jumpTarget = index;
     // The player can still report the episode it left after the jump
     // returns: at the boundary iOS reports the end of the one before.
@@ -419,6 +443,9 @@ class _SeriesContinuousPlayerState
         forceMaterialTransparency: true,
         systemOverlayStyle: VineTheme.statusBarStyle,
         expandLeadingHitArea: true,
+        // Mute, captions, and edit and delete for the creator's own episodes,
+        // as over any other video.
+        customActions: [FeedSettingsMenu(video: episode)],
         style: DiVineAppBarStyle.overMediaStyle.copyWith(
           horizontalPadding: 12,
           leadingWidth: 72,
@@ -430,37 +457,55 @@ class _SeriesContinuousPlayerState
           Expanded(
             child: NavRoundedShell(
               innerColor: colors.surfaceContainerHigh,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (_controller.isInitialized)
-                    VideoItemWidget(
-                      controller: _controller,
-                      shouldPortraitExpand: feedFillsViewport(
-                        shouldPortraitExpand: true,
-                        largeScreenLayout: AdaptiveLayoutScope.isEnabledOf(
-                          context,
+              // The bar under the player already keeps clear of the home
+              // indicator, so the overlay must not keep clear of it again.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: bottomBar != null,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (_controller.isInitialized)
+                      VideoItemWidget(
+                        controller: _controller,
+                        shouldPortraitExpand: feedFillsViewport(
+                          shouldPortraitExpand: true,
+                          largeScreenLayout: AdaptiveLayoutScope.isEnabledOf(
+                            context,
+                          ),
+                          window: MediaQuery.sizeOf(context),
                         ),
-                        window: MediaQuery.sizeOf(context),
                       ),
-                    ),
-                  if (!_pictureShown && starting.thumbnailUrl != null)
-                    IgnorePointer(
-                      child: VineCachedImage(imageUrl: starting.thumbnailUrl!),
-                    ),
-                  _EpisodeOverlay(
-                    key: ValueKey(episode.id),
-                    episode: episode,
-                    episodeIndex: _episodeIndex,
-                    controller: _loaded ? _controller : null,
-                    listName: widget.listName,
-                    isVisible: exposed,
-                    trafficSource: widget.trafficSource,
-                    heartTrigger: _heartTrigger,
-                    onTap: _togglePlayback,
-                    onDoubleTapDown: _likeOnDoubleTap,
-                  ),
-                ],
+                    if (!_pictureShown && starting.thumbnailUrl != null)
+                      IgnorePointer(
+                        child: VineCachedImage(
+                          imageUrl: starting.thumbnailUrl!,
+                        ),
+                      ),
+                    for (final (index, shown) in widget.episodes.indexed)
+                      if (_shownIds.contains(shown.id))
+                        _EpisodeSession(
+                          key: ValueKey(shown.id),
+                          episode: shown,
+                          episodeIndex: index,
+                          controller: _loaded ? _controller : null,
+                          isVisible: exposed,
+                          trafficSource: widget.trafficSource,
+                          overlay: index == _episodeIndex
+                              ? _EpisodeOverlay(
+                                  episode: episode,
+                                  episodeIndex: _episodeIndex,
+                                  controller: _loaded ? _controller : null,
+                                  listName: widget.listName,
+                                  isVisible: exposed,
+                                  heartTrigger: _heartTrigger,
+                                  onTap: _togglePlayback,
+                                  onDoubleTapDown: _likeOnDoubleTap,
+                                )
+                              : null,
+                        ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -471,8 +516,66 @@ class _SeriesContinuousPlayerState
   }
 }
 
+/// An episode shown since the player opened: its loop count and its viewing
+/// session, kept while other episodes play, with [overlay] over the video
+/// while it is the one playing.
+class _EpisodeSession extends ConsumerWidget {
+  const _EpisodeSession({
+    required this.episode,
+    required this.episodeIndex,
+    required this.controller,
+    required this.isVisible,
+    required this.trafficSource,
+    required this.overlay,
+    super.key,
+  });
+
+  final VideoEvent episode;
+
+  /// The episode's clip in [controller].
+  final int episodeIndex;
+
+  /// The player, once it holds the episodes.
+  final DivineVideoPlayerController? controller;
+
+  /// Whether the player is on screen, uncovered.
+  final bool isVisible;
+  final ViewTrafficSource trafficSource;
+
+  /// What goes over the video while this episode plays.
+  final Widget? overlay;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final videosRepository = ref.watch(videosRepositoryProvider);
+    return BlocProvider(
+      key: ValueKey(videosRepository),
+      create: (_) => VideoLoopsCubit(
+        video: episode,
+        videosRepository: videosRepository,
+      ),
+      child: Builder(
+        // The player moving on to another clip pauses the session rather
+        // than ending it, and coming back to this one after the series
+        // started over is its loop.
+        builder: (context) => DivineVideoMetricsTracker(
+          loopCounts: context.read<VideoLoopsCubit>(),
+          video: episode,
+          controller: controller,
+          clipIndex: episodeIndex,
+          isActive: true,
+          isFeedVisible: isVisible,
+          position: episodeIndex,
+          trafficSource: trafficSource,
+          child: overlay ?? const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+}
+
 /// What goes over the playing episode: its creator, caption and actions,
-/// counted and liked as that episode.
+/// liked as that episode.
 class _EpisodeOverlay extends ConsumerWidget {
   const _EpisodeOverlay({
     required this.episode,
@@ -480,11 +583,9 @@ class _EpisodeOverlay extends ConsumerWidget {
     required this.controller,
     required this.listName,
     required this.isVisible,
-    required this.trafficSource,
     required this.heartTrigger,
     required this.onTap,
     required this.onDoubleTapDown,
-    super.key,
   });
 
   final VideoEvent episode;
@@ -496,7 +597,6 @@ class _EpisodeOverlay extends ConsumerWidget {
 
   /// Whether the player is on screen, uncovered.
   final bool isVisible;
-  final ViewTrafficSource trafficSource;
   final ValueNotifier<HeartTrigger?> heartTrigger;
   final VoidCallback onTap;
   final void Function(
@@ -508,7 +608,6 @@ class _EpisodeOverlay extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final videosRepository = ref.watch(videosRepositoryProvider);
     // Keep the BlocProvider keyed by repository identities. #3503.
     final likesRepository = ref.watch(likesRepositoryProvider);
     final commentsRepository = ref.watch(commentsRepositoryProvider);
@@ -520,97 +619,78 @@ class _EpisodeOverlay extends ConsumerWidget {
         currentUserPubkey != null && currentUserPubkey == episode.pubkey;
     final controller = this.controller;
 
-    return BlocProvider(
-      key: ValueKey((episode.id, videosRepository)),
-      create: (_) => VideoLoopsCubit(
+    return BlocProvider<VideoInteractionsBloc>(
+      key: videoInteractionsBlocKey(
+        likesRepository: likesRepository,
+        commentsRepository: commentsRepository,
+        repostsRepository: repostsRepository,
         video: episode,
-        videosRepository: videosRepository,
       ),
-      child: Builder(
-        builder: (context) => DivineVideoMetricsTracker(
-          loopCounts: context.read<VideoLoopsCubit>(),
-          video: episode,
-          controller: controller,
-          clipIndex: episodeIndex,
-          isActive: true,
-          isFeedVisible: isVisible,
-          position: episodeIndex,
-          trafficSource: trafficSource,
-          child: BlocProvider<VideoInteractionsBloc>(
-            key: videoInteractionsBlocKey(
+      create: (_) =>
+          VideoInteractionsBloc(
+              eventId: episode.id,
+              authorPubkey: episode.pubkey,
               likesRepository: likesRepository,
               commentsRepository: commentsRepository,
               repostsRepository: repostsRepository,
-              video: episode,
-            ),
-            create: (_) =>
-                VideoInteractionsBloc(
-                    eventId: episode.id,
-                    authorPubkey: episode.pubkey,
-                    likesRepository: likesRepository,
-                    commentsRepository: commentsRepository,
-                    repostsRepository: repostsRepository,
-                    addressableId: episode.addressableId,
-                    eventKind: episode.eventKind,
-                    initialLikeCount: liveLikeCountSeed(episode),
-                    archivedLikeCount: episode.originalLikes,
-                    initialCommentCount: liveCommentCountSeed(episode),
-                    initialRepostCount: liveRepostCountSeed(episode),
-                    consumptionAnalytics: ref.read(
-                      consumptionAnalyticsTrackerProvider,
-                    ),
-                  )
-                  ..add(const VideoInteractionsSubscriptionRequested())
-                  ..add(const VideoInteractionsFetchRequested()),
-            child: VideoInteractionsRestrictionListener(
-              child: Builder(
-                builder: (context) => Stack(
-                  children: [
-                    Positioned.fill(
-                      child: PlayerGestureSurface(
-                        interactiveReady: controller != null,
-                        isOwnVideo: isOwnVideo,
-                        onTap: onTap,
-                        onDoubleTapDown: (details) => onDoubleTapDown(
-                          context,
-                          details,
-                          isOwnVideo: isOwnVideo,
-                        ),
-                        onLongPressStart: () {},
-                      ),
-                    ),
-                    if (controller != null)
-                      PausedVideoOverlay(
-                        controller: controller,
-                        isVisible: isVisible,
-                      ),
-                    VideoOverlayActions(
-                      video: episode,
-                      subtitleLayer: controller != null && episode.hasSubtitles
-                          ? _EpisodeSubtitles(
-                              episode: episode,
-                              clipIndex: episodeIndex,
-                              controller: controller,
-                            )
-                          : null,
-                      isVisible: true,
-                      isActive: true,
-                      hasBottomNavigation: false,
-                      contextTitle: listName,
-                      isFullscreen: true,
-                      showTopGradient: true,
-                      topOffset: isOwnVideo ? 64 : 8,
-                      effectiveBadgeLabels: ref.watch(
-                        effectiveVideoBadgeLabelsProvider(episode),
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: DoubleTapHeartOverlay(trigger: heartTrigger),
-                    ),
-                  ],
+              addressableId: episode.addressableId,
+              eventKind: episode.eventKind,
+              initialLikeCount: liveLikeCountSeed(episode),
+              archivedLikeCount: episode.originalLikes,
+              initialCommentCount: liveCommentCountSeed(episode),
+              initialRepostCount: liveRepostCountSeed(episode),
+              consumptionAnalytics: ref.read(
+                consumptionAnalyticsTrackerProvider,
+              ),
+            )
+            ..add(const VideoInteractionsSubscriptionRequested())
+            ..add(const VideoInteractionsFetchRequested()),
+      child: VideoInteractionsRestrictionListener(
+        child: Builder(
+          builder: (context) => Stack(
+            children: [
+              Positioned.fill(
+                child: PlayerGestureSurface(
+                  interactiveReady: controller != null,
+                  isOwnVideo: isOwnVideo,
+                  onTap: onTap,
+                  onDoubleTapDown: (details) => onDoubleTapDown(
+                    context,
+                    details,
+                    isOwnVideo: isOwnVideo,
+                  ),
+                  onLongPressStart: () {},
                 ),
               ),
-            ),
+              if (controller != null)
+                PausedVideoOverlay(
+                  controller: controller,
+                  isVisible: isVisible,
+                ),
+              VideoOverlayActions(
+                video: episode,
+                subtitleLayer: controller != null && episode.hasSubtitles
+                    ? _EpisodeSubtitles(
+                        episode: episode,
+                        clipIndex: episodeIndex,
+                        controller: controller,
+                      )
+                    : null,
+                isVisible: true,
+                isActive: true,
+                hasBottomNavigation: false,
+                contextTitle: listName,
+                isFullscreen: true,
+                showTopGradient: true,
+                topOffset: isOwnVideo ? 64 : 8,
+                effectiveBadgeLabels: ref.watch(
+                  effectiveVideoBadgeLabelsProvider(episode),
+                ),
+              ),
+              Positioned.fill(
+                child: DoubleTapHeartOverlay(trigger: heartTrigger),
+              ),
+            ],
           ),
         ),
       ),

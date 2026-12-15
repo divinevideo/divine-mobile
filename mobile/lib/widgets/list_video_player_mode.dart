@@ -88,8 +88,9 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
   /// episode at a time instead.
   bool _continuousUnavailable = false;
 
-  /// The episode that was playing as one video when that stopped working,
-  /// so playing one episode at a time continues from it.
+  /// The episode playing as one video, so playing one episode at a time
+  /// continues from it when that stops, because the player failed or an
+  /// episode came to need a warning.
   VideoEvent? _continueFrom;
 
   bool get _hasSelectedVideo =>
@@ -193,6 +194,9 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
                 _continuousUnavailable = true;
                 _continueFrom = widget.videos[index];
               }),
+              // A warning that arrives while it plays hands the series to the
+              // page-by-page player, which goes on from the episode playing.
+              onEpisodeShown: (episode) => _continueFrom = episode,
               trafficSource: widget.trafficSource,
               bottomBarBuilder: bottomBarBuilder,
             )
