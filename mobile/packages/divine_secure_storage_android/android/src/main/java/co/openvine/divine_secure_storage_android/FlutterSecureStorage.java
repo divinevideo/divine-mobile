@@ -246,6 +246,8 @@ public class FlutterSecureStorage {
         }
     }
 
+    // Divine: new. Returns the cached store for this preferences name, building
+    // it on first use.
     @RequiresApi(api = Build.VERSION_CODES.M)
     private SharedPreferences getEncryptedSharedPreferences() throws GeneralSecurityException, IOException {
         SharedPreferences cached = encryptedPreferencesByName.get(SHARED_PREFERENCES_NAME);
@@ -259,6 +261,8 @@ public class FlutterSecureStorage {
         return created;
     }
 
+    // Divine: package-private instead of private, so the tests can replace the
+    // Keystore-backed store, which Robolectric cannot build.
     @VisibleForTesting
     @RequiresApi(api = Build.VERSION_CODES.M)
     SharedPreferences initializeEncryptedSharedPreferencesManager(Context context) throws GeneralSecurityException, IOException {
