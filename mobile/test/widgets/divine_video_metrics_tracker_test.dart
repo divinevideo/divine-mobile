@@ -525,6 +525,35 @@ void main() {
         expect(end.totalDuration, const Duration(seconds: 5));
         expect(end.watchDuration, const Duration(seconds: 3));
       });
+
+      testWidgets('keeps its own length once a shorter clip plays', (
+        tester,
+      ) async {
+        final controller = _stubController(isPlaying: true);
+        addTearDown(controller.close);
+        controller.setStateSilently(clipState(1));
+
+        await tester.pumpWidget(
+          _buildTracker(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            isActive: true,
+            clipIndex: 1,
+            clock: () => now,
+          ),
+        );
+        now = now.add(const Duration(seconds: 5));
+        controller.setState(
+          clipState(2).copyWith(clipDuration: const Duration(seconds: 2)),
+        );
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        final end = _viewEndEvents(analyticsService).single;
+        expect(end.totalDuration, const Duration(seconds: 5));
+      });
     });
 
     testWidgets('active tracker sends view_start once playback starts', (

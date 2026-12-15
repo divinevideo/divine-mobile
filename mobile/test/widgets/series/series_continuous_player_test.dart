@@ -1,6 +1,8 @@
 // ABOUTME: Tests the player for a series that plays as one video: which series
 // ABOUTME: can, and how it hands its episodes to one native player.
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -11,6 +13,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/utils/continuous_series_playback.dart';
 import 'package:openvine/widgets/series/series_continuous_player.dart';
+import 'package:openvine/widgets/video_feed_item/subtitle_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 
 import '../../helpers/divine_video_player_channel.dart';
@@ -21,11 +24,13 @@ class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
 
 /// Answers the native player's channels and records what the app asks of
-/// them, in order. With [failCreate] the player cannot be created.
+/// them, in order. With [failCreate] the player cannot be created; [answer]
+/// answers the player's own calls.
 List<MethodCall> installSeriesPlayerChannels(
   WidgetTester tester, {
   bool failCreate = false,
   MockStreamHandler? events,
+  Future<Object?> Function(MethodCall call)? answer,
 }) {
   final calls = <MethodCall>[];
   final messenger = tester.binding.defaultBinaryMessenger;
@@ -41,7 +46,7 @@ List<MethodCall> installSeriesPlayerChannels(
       playerId: id,
       onMethodCall: (call) async {
         calls.add(call);
-        return null;
+        return answer?.call(call);
       },
       streamHandler: events,
     );
@@ -77,19 +82,41 @@ class _PlayerEvents extends MockStreamHandler {
   });
 }
 
+VideoEvent _episode(int part, {String? sha256}) => createTestVideoEvent(
+  id: 'part-$part',
+  videoUrl: 'https://media.example.test/part-$part.mp4',
+  sha256: sha256,
+);
+
 final List<VideoEvent> _episodes = [
-  for (var part = 1; part <= 3; part++)
-    createTestVideoEvent(
-      id: 'part-$part',
-      videoUrl: 'https://media.example.test/part-$part.mp4',
-    ),
+  for (var part = 1; part <= 3; part++) _episode(part),
+];
+
+/// The episode the overlay names.
+String? _overlayEpisode(WidgetTester tester) => tester
+    .widget<VideoOverlayActions>(find.byType(VideoOverlayActions))
+    .video
+    ?.id;
+
+/// The clip counts the player was loaded with, in order.
+List<int> _loadedClipCounts(List<MethodCall> calls) => [
+  for (final call in calls.where((call) => call.method == 'setClips'))
+    ((call.arguments as Map<Object?, Object?>)['clips']! as List<Object?>)
+        .length,
+];
+
+/// The clips the player jumped to, in order.
+List<Object?> _jumps(List<MethodCall> calls) => [
+  for (final call in calls.where((call) => call.method == 'jumpToClip'))
+    call.arguments,
 ];
 
 void main() {
   group(SeriesContinuousPlayer, () {
     Widget buildSubject({
-      required VoidCallback onUnavailable,
+      required ValueChanged<int> onUnavailable,
       int startIndex = 0,
+      List<VideoEvent>? episodes,
       VideoVolumeState volumeState = const VideoVolumeState(),
     }) {
       final volume = _MockVideoVolumeCubit();
@@ -98,7 +125,7 @@ void main() {
         value: volume,
         child: testMaterialApp(
           home: SeriesContinuousPlayer(
-            episodes: _episodes,
+            episodes: episodes ?? _episodes,
             startIndex: startIndex,
             listName: 'Song',
             onExit: () {},
@@ -119,7 +146,7 @@ void main() {
       var unavailable = false;
 
       await tester.pumpWidget(
-        buildSubject(startIndex: 1, onUnavailable: () => unavailable = true),
+        buildSubject(startIndex: 1, onUnavailable: (_) => unavailable = true),
       );
       await tester.pump();
       await tester.pump();
@@ -159,31 +186,27 @@ void main() {
     ) async {
       final events = _PlayerEvents();
       installSeriesPlayerChannels(tester, events: events);
-      String? overlayEpisode() => tester
-          .widget<VideoOverlayActions>(find.byType(VideoOverlayActions))
-          .video
-          ?.id;
 
       await tester.pumpWidget(
-        buildSubject(startIndex: 1, onUnavailable: () {}),
+        buildSubject(startIndex: 1, onUnavailable: (_) {}),
       );
       await tester.pump();
       await tester.pump();
-      expect(overlayEpisode(), 'part-2');
+      expect(_overlayEpisode(tester), 'part-2');
 
       // Right after the jump the player can still report the end of the
       // episode before.
       events.playing(0, clipPositionMs: 6000);
       await tester.pump();
       await tester.pump();
-      expect(overlayEpisode(), 'part-2');
+      expect(_overlayEpisode(tester), 'part-2');
 
       events
         ..playing(1)
         ..playing(2);
       await tester.pump();
       await tester.pump();
-      expect(overlayEpisode(), 'part-3');
+      expect(_overlayEpisode(tester), 'part-3');
 
       await unmount(tester);
     });
@@ -191,7 +214,7 @@ void main() {
     testWidgets('starts at the first episode without jumping', (tester) async {
       final calls = installSeriesPlayerChannels(tester);
 
-      await tester.pumpWidget(buildSubject(onUnavailable: () {}));
+      await tester.pumpWidget(buildSubject(onUnavailable: (_) {}));
       await tester.pump();
       await tester.pump();
 
@@ -206,7 +229,7 @@ void main() {
 
       await tester.pumpWidget(
         buildSubject(
-          onUnavailable: () {},
+          onUnavailable: (_) {},
           volumeState: const VideoVolumeState(volume: 0),
         ),
       );
@@ -227,17 +250,196 @@ void main() {
 
     testWidgets('says so when the player cannot start', (tester) async {
       installSeriesPlayerChannels(tester, failCreate: true);
-      var unavailable = 0;
+      final unavailable = <int>[];
 
       await tester.pumpWidget(
-        buildSubject(onUnavailable: () => unavailable++),
+        buildSubject(startIndex: 2, onUnavailable: unavailable.add),
       );
       await tester.pump();
       await tester.pump();
 
-      expect(unavailable, 1);
+      expect(unavailable, [2]);
 
       await unmount(tester);
+    });
+
+    testWidgets('times the subtitles of the episode playing by where it is in '
+        'that episode', (tester) async {
+      final events = _PlayerEvents();
+      installSeriesPlayerChannels(tester, events: events);
+      final subtitled = [
+        for (var part = 1; part <= 3; part++) _episode(part, sha256: 'a' * 64),
+      ];
+
+      await tester.pumpWidget(
+        buildSubject(episodes: subtitled, onUnavailable: (_) {}),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final pill = tester.widget<SubtitleCueStreamPill>(
+        find.byType(SubtitleCueStreamPill),
+      );
+      expect(pill.video.id, 'part-1');
+      final positions = <Duration>[];
+      final subscription = pill.positionStream.listen(positions.add);
+      addTearDown(subscription.cancel);
+
+      events
+        ..playing(0, clipPositionMs: 1500)
+        ..playing(1, clipPositionMs: 200);
+      await tester.pump();
+      await tester.pump();
+
+      expect(positions, [const Duration(milliseconds: 1500)]);
+      expect(
+        tester
+            .widget<SubtitleCueStreamPill>(find.byType(SubtitleCueStreamPill))
+            .video
+            .id,
+        'part-2',
+      );
+
+      await unmount(tester);
+    });
+
+    group('when the episodes change', () {
+      testWidgets('keeps showing the episode playing when earlier ones '
+          'arrive', (tester) async {
+        final calls = installSeriesPlayerChannels(tester);
+
+        await tester.pumpWidget(
+          buildSubject(
+            episodes: _episodes.sublist(1),
+            startIndex: 1,
+            onUnavailable: (_) {},
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(_overlayEpisode(tester), 'part-3');
+
+        await tester.pumpWidget(
+          buildSubject(startIndex: 1, onUnavailable: (_) {}),
+        );
+        expect(_overlayEpisode(tester), 'part-3');
+        await tester.pump();
+        await tester.pump();
+
+        expect(_overlayEpisode(tester), 'part-3');
+        expect(_loadedClipCounts(calls), [2, 3]);
+        expect(_jumps(calls), [
+          {'index': 1},
+          {'index': 2},
+        ]);
+
+        await unmount(tester);
+      });
+
+      testWidgets('moves to a neighbour when the episode playing leaves', (
+        tester,
+      ) async {
+        final calls = installSeriesPlayerChannels(tester);
+
+        await tester.pumpWidget(
+          buildSubject(startIndex: 2, onUnavailable: (_) {}),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(_overlayEpisode(tester), 'part-3');
+
+        await tester.pumpWidget(
+          buildSubject(
+            episodes: _episodes.sublist(0, 2),
+            startIndex: 2,
+            onUnavailable: (_) {},
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(_overlayEpisode(tester), 'part-2');
+        expect(_loadedClipCounts(calls), [3, 2]);
+        expect(_jumps(calls).last, {'index': 1});
+
+        await unmount(tester);
+      });
+
+      testWidgets('loads again with episodes that arrive during the first '
+          'load', (tester) async {
+        final firstLoad = Completer<void>();
+        var loads = 0;
+        final calls = installSeriesPlayerChannels(
+          tester,
+          answer: (call) async {
+            if (call.method == 'setClips' && loads++ == 0) {
+              await firstLoad.future;
+            }
+            return null;
+          },
+        );
+
+        await tester.pumpWidget(
+          buildSubject(episodes: [_episodes[1]], onUnavailable: (_) {}),
+        );
+        await tester.pump();
+        expect(_loadedClipCounts(calls), [1]);
+
+        await tester.pumpWidget(buildSubject(onUnavailable: (_) {}));
+        expect(_overlayEpisode(tester), 'part-2');
+
+        firstLoad.complete();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+
+        expect(_loadedClipCounts(calls), [1, 3]);
+        expect(_jumps(calls), [
+          {'index': 1},
+        ]);
+        expect(_overlayEpisode(tester), 'part-2');
+
+        await unmount(tester);
+      });
+
+      testWidgets('says so with the episode playing when loading them '
+          'again fails', (tester) async {
+        final events = _PlayerEvents();
+        var loads = 0;
+        installSeriesPlayerChannels(
+          tester,
+          events: events,
+          answer: (call) async {
+            if (call.method == 'setClips' && loads++ > 0) {
+              throw PlatformException(code: 'LOAD_FAILED');
+            }
+            return null;
+          },
+        );
+        final unavailable = <int>[];
+
+        await tester.pumpWidget(buildSubject(onUnavailable: unavailable.add));
+        await tester.pump();
+        await tester.pump();
+        events.playing(1);
+        await tester.pump();
+        await tester.pump();
+        expect(_overlayEpisode(tester), 'part-2');
+
+        await tester.pumpWidget(
+          buildSubject(
+            episodes: [..._episodes, _episode(4)],
+            onUnavailable: unavailable.add,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(unavailable, [1]);
+
+        await unmount(tester);
+      });
     });
   });
 }

@@ -185,6 +185,43 @@ void main() {
             expect(find.byType(SeriesEpisodeStrip), findsOneWidget);
             await unmount(tester);
           });
+
+          testWidgets('plays one episode at a time from the one playing when '
+              'it stops working', (tester) async {
+            _answerNativePlayers(tester);
+            final episodes = [
+              episode,
+              for (var part = 2; part <= 3; part++)
+                createTestVideoEvent(
+                  id: 'part-$part-event',
+                  pubkey: author,
+                  rawTags: {'d': 'part-$part'},
+                ),
+            ];
+
+            await tester.pumpWidget(
+              buildSubject(series: oneVideo, videos: episodes),
+            );
+            await tester.pump();
+            await tester.pump();
+            tester
+                .widget<SeriesContinuousPlayer>(
+                  find.byType(SeriesContinuousPlayer),
+                )
+                .onUnavailable(2);
+            await tester.pump();
+
+            expect(find.byType(SeriesContinuousPlayer), findsNothing);
+            expect(
+              tester
+                  .widget<PooledFullscreenVideoFeedScreen>(
+                    find.byType(PooledFullscreenVideoFeedScreen),
+                  )
+                  .initialIndex,
+              2,
+            );
+            await unmount(tester);
+          });
         });
 
         testWidgets('plays a series not set to one video one episode at a '

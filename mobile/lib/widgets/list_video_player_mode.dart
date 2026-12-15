@@ -88,6 +88,10 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
   /// episode at a time instead.
   bool _continuousUnavailable = false;
 
+  /// The episode that was playing as one video when that stopped working,
+  /// so playing one episode at a time continues from it.
+  VideoEvent? _continueFrom;
+
   bool get _hasSelectedVideo =>
       widget.activeIndex >= 0 && widget.activeIndex < widget.videos.length;
 
@@ -164,32 +168,41 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
       final startIndex = liveRepository == null
           ? widget.activeIndex
           : _initialIndex;
+      // Only the start: the player follows the episode playing as the list
+      // changes, so a list that shrinks below the start keeps it.
       final playsAsOneVideo =
           series != null &&
           series.playsContinuously &&
           !_continuousUnavailable &&
           startIndex >= 0 &&
-          startIndex < widget.videos.length &&
           canPlaySeriesContinuously(
             widget.videos,
             isWarned: isThumbnailWarned,
           );
+      final continueFrom = _continueFrom;
+      final continueIndex = continueFrom == null
+          ? -1
+          : widget.videos.indexWhere((video) => video.id == continueFrom.id);
       final player = playsAsOneVideo
           ? SeriesContinuousPlayer(
               episodes: widget.videos,
               startIndex: startIndex,
               listName: widget.listName,
               onExit: widget.onExit,
-              onUnavailable: () =>
-                  setState(() => _continuousUnavailable = true),
+              onUnavailable: (index) => setState(() {
+                _continuousUnavailable = true;
+                _continueFrom = widget.videos[index];
+              }),
               trafficSource: widget.trafficSource,
               bottomBarBuilder: bottomBarBuilder,
             )
           : PooledFullscreenVideoFeedScreen(
               source: VideoListViewSource(widget.videos),
               feedRepository: liveRepository ?? StaticFeedRepository(),
-              initialIndex: startIndex,
-              initialVideoId: liveRepository == null ? null : _initialVideoId,
+              initialIndex: continueIndex >= 0 ? continueIndex : startIndex,
+              initialVideoId: liveRepository == null
+                  ? null
+                  : continueFrom?.id ?? _initialVideoId,
               contextTitle: widget.listName,
               trafficSource: widget.trafficSource,
               onBack: widget.onExit,

@@ -276,19 +276,23 @@ class _DivineVideoMetricsTrackerState
     if (!_isTracking) return;
 
     final clipIndex = widget.clipIndex;
+    final isOtherClip =
+        clipIndex != null && playerState.currentClipIndex != clipIndex;
     // Another clip playing is this video paused.
-    final state =
-        clipIndex != null &&
-            playerState.currentClipIndex != clipIndex &&
-            playerState.isPlaying
+    final state = isOtherClip && playerState.isPlaying
         ? playerState.copyWith(status: PlaybackStatus.paused)
         : playerState;
     final now = widget._clock();
+    // Another clip's position and length are not this video's.
     final position = clipIndex == null
         ? state.position
+        : isOtherClip
+        ? Duration.zero
         : state.clipPosition ?? state.position;
     final duration = clipIndex == null
         ? state.duration
+        : isOtherClip
+        ? Duration.zero
         : state.clipDuration ?? Duration.zero;
     if (duration > Duration.zero) _lastKnownDuration = duration;
 
@@ -442,9 +446,12 @@ class _DivineVideoMetricsTrackerState
     if (totalDuration == null) {
       try {
         final state = widget.controller?.state;
-        totalDuration = widget.clipIndex == null
+        final clipIndex = widget.clipIndex;
+        totalDuration = clipIndex == null
             ? state?.duration
-            : state?.clipDuration;
+            : state?.currentClipIndex == clipIndex
+            ? state?.clipDuration
+            : null;
       } catch (_) {
         totalDuration = null;
       }

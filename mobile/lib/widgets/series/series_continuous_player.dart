@@ -31,6 +31,7 @@ import 'package:openvine/widgets/video_feed_item/feed_video_fit.dart';
 import 'package:openvine/widgets/video_feed_item/paused_video_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
+import 'package:openvine/widgets/video_feed_item/subtitle_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 import 'package:openvine/widgets/video_feed_item/video_interactions_bloc_key.dart';
 import 'package:openvine/widgets/video_feed_item/video_interactions_restriction_listener.dart';
@@ -45,8 +46,8 @@ import 'package:unified_logger/unified_logger.dart';
 /// sound: what a music video split into episodes needs. When the last episode
 /// ends, the series starts again from the first.
 ///
-/// Calls [onUnavailable] when the episodes cannot be played this way, so the
-/// host can play them one at a time instead.
+/// Calls [onUnavailable] with the episode playing when the episodes cannot be
+/// played this way, so the host can play them one at a time from there.
 class SeriesContinuousPlayer extends ConsumerStatefulWidget {
   /// Creates the player.
   const SeriesContinuousPlayer({
@@ -72,8 +73,9 @@ class SeriesContinuousPlayer extends ConsumerStatefulWidget {
   /// Leaves the player.
   final VoidCallback onExit;
 
-  /// Called once when the episodes cannot play as one video.
-  final VoidCallback onUnavailable;
+  /// Called once when the episodes cannot play as one video, with the index
+  /// in [episodes] of the episode playing.
+  final ValueChanged<int> onUnavailable;
 
   /// Where the viewer came from, for view analytics.
   final ViewTrafficSource trafficSource;
@@ -98,7 +100,7 @@ class _SeriesContinuousPlayerState
   StreamSubscription<DivineVideoPlayerState>? _states;
   StreamSubscription<VideoVolumeState>? _volumes;
 
-  /// The episode a jump goes to, until the player reports it: what the
+  /// The clip a jump goes to, until the player reports it: what the
   /// player reported before the jump must not move the overlay back.
   int? _jumpTarget;
 
@@ -106,10 +108,13 @@ class _SeriesContinuousPlayerState
   List<String> _loadedIds = const [];
 
   /// The episode playing, an index into [SeriesContinuousPlayer.episodes].
-  late int _episodeIndex = widget.startIndex.clamp(
-    0,
-    widget.episodes.length - 1,
-  );
+  ///
+  /// Follows its episode when the list changes, so it always names an episode
+  /// of the current list, also while the player loads it.
+  late int _episodeIndex;
+
+  /// The episode shown until the picture moves.
+  late VideoEvent _startingEpisode;
 
   /// Whether the player holds the episodes and stands at the right one.
   bool _loaded = false;
@@ -126,6 +131,8 @@ class _SeriesContinuousPlayerState
   @override
   void initState() {
     super.initState();
+    _episodeIndex = widget.startIndex.clamp(0, widget.episodes.length - 1);
+    _startingEpisode = widget.episodes[_episodeIndex];
     unawaited(_start());
   }
 
@@ -138,21 +145,28 @@ class _SeriesContinuousPlayerState
   @override
   void didUpdateWidget(SeriesContinuousPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // An episode that resolved late, or one the creator added, joins the
-    // player at the episode playing.
-    if (_loaded && !_failed && !_holdsEpisodesOf(widget.episodes)) {
-      final playing = oldWidget.episodes[_episodeIndex].id;
-      final index = widget.episodes.indexWhere((e) => e.id == playing);
-      unawaited(_loadClips(startIndex: index < 0 ? 0 : index));
+    final episodes = widget.episodes;
+    if (episodes.isEmpty || _sameEpisodes(oldWidget.episodes, episodes)) {
+      return;
     }
+    // Episodes resolve late, the creator adds or removes some, and the
+    // blocklist filters them: the episode playing stays the one shown, and
+    // one that left gives way to its neighbour.
+    final playing = oldWidget.episodes[_episodeIndex].id;
+    final index = episodes.indexWhere((episode) => episode.id == playing);
+    _episodeIndex = index >= 0
+        ? index
+        : _episodeIndex.clamp(0, episodes.length - 1);
+    // A load under way picks the new list up when it ends.
+    if (_loaded && !_failed) unawaited(_loadClips());
   }
 
-  bool _holdsEpisodesOf(List<VideoEvent> episodes) =>
-      episodes.length == _loadedIds.length &&
-      [
-        for (var i = 0; i < episodes.length; i++)
-          episodes[i].id == _loadedIds[i],
-      ].every((same) => same);
+  static bool _sameEpisodes(List<VideoEvent> a, List<VideoEvent> b) =>
+      identical(a, b) ||
+      (a.length == b.length &&
+          [for (var i = 0; i < a.length; i++) a[i].id == b[i].id].every(
+            (same) => same,
+          ));
 
   Future<void> _start() async {
     try {
@@ -169,7 +183,6 @@ class _SeriesContinuousPlayerState
       });
       await _controller.setVolume(volume.state.volume);
       await _controller.setLooping(looping: true);
-      await _loadClips(startIndex: _episodeIndex);
     } on Object catch (error, stackTrace) {
       Log.warning(
         'Series could not play as one video: $error',
@@ -182,32 +195,50 @@ class _SeriesContinuousPlayerState
         category: LogCategory.video,
       );
       _fail();
+      return;
     }
+    await _loadClips();
   }
 
   /// Loads every episode as a clip of the player and stands it at the start
-  /// of the episode at [startIndex].
-  Future<void> _loadClips({required int startIndex}) async {
-    final episodes = widget.episodes;
-    final clipFor = ref.read(continuousEpisodeClipProvider);
-    final clips = [for (final episode in episodes) clipFor(episode)];
-    if (clips.contains(null)) {
+  /// of the episode playing, again until the list stops changing under it.
+  Future<void> _loadClips() async {
+    try {
+      while (mounted && !_failed) {
+        final episodes = widget.episodes;
+        final clipFor = ref.read(continuousEpisodeClipProvider);
+        final clips = [for (final episode in episodes) clipFor(episode)];
+        if (clips.contains(null)) {
+          _fail();
+          return;
+        }
+        final startIndex = _episodeIndex;
+        _loaded = false;
+        _playing = null;
+        _jumpTarget = startIndex > 0 ? startIndex : null;
+        await _controller.setClips(clips.cast<VideoClip>());
+        if (!mounted) return;
+        if (startIndex > 0) await _controller.jumpToClip(startIndex);
+        if (!mounted) return;
+        if (!_sameEpisodes(episodes, widget.episodes)) continue;
+        _loadedIds = [for (final episode in episodes) episode.id];
+        setState(() => _loaded = true);
+        _syncPlayback();
+        return;
+      }
+    } on Object catch (error, stackTrace) {
+      Log.warning(
+        'Series episodes could not load as one video: $error',
+        name: 'SeriesContinuousPlayer',
+        category: LogCategory.video,
+      );
+      Log.debug(
+        '$stackTrace',
+        name: 'SeriesContinuousPlayer',
+        category: LogCategory.video,
+      );
       _fail();
-      return;
     }
-    _loaded = false;
-    _playing = null;
-    _jumpTarget = startIndex > 0 ? startIndex : null;
-    await _controller.setClips(clips.cast<VideoClip>());
-    if (!mounted) return;
-    if (startIndex > 0) await _controller.jumpToClip(startIndex);
-    if (!mounted) return;
-    _loadedIds = [for (final episode in episodes) episode.id];
-    setState(() {
-      _loaded = true;
-      _episodeIndex = startIndex;
-    });
-    _syncPlayback();
   }
 
   void _onState(DivineVideoPlayerState state) {
@@ -222,14 +253,17 @@ class _SeriesContinuousPlayerState
       return;
     }
     if (!_loaded) return;
-    final index = state.currentClipIndex;
-    if (index < 0 || index >= widget.episodes.length) return;
+    final clip = state.currentClipIndex;
+    if (clip < 0 || clip >= _loadedIds.length) return;
     final jumpTarget = _jumpTarget;
     if (jumpTarget != null) {
-      if (index != jumpTarget) return;
+      if (clip != jumpTarget) return;
       _jumpTarget = null;
     }
-    _reportProgress(widget.episodes[index].id, state);
+    final id = _loadedIds[clip];
+    _reportProgress(id, state);
+    final index = widget.episodes.indexWhere((episode) => episode.id == id);
+    if (index < 0) return;
     final pictureShown =
         _pictureShown ||
         (state.isPictureAdvancing && state.isFirstFrameRendered);
@@ -261,7 +295,7 @@ class _SeriesContinuousPlayerState
     _failed = true;
     if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onUnavailable();
+      if (mounted) widget.onUnavailable(_episodeIndex);
     });
   }
 
@@ -372,11 +406,7 @@ class _SeriesContinuousPlayerState
       ),
     );
     final colors = context.vineColors;
-    final starting =
-        widget.episodes[widget.startIndex.clamp(
-          0,
-          widget.episodes.length - 1,
-        )];
+    final starting = _startingEpisode;
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -556,6 +586,13 @@ class _EpisodeOverlay extends ConsumerWidget {
                       ),
                     VideoOverlayActions(
                       video: episode,
+                      subtitleLayer: controller != null && episode.hasSubtitles
+                          ? _EpisodeSubtitles(
+                              episode: episode,
+                              clipIndex: episodeIndex,
+                              controller: controller,
+                            )
+                          : null,
                       isVisible: true,
                       isActive: true,
                       hasBottomNavigation: false,
@@ -576,6 +613,70 @@ class _EpisodeOverlay extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The playing episode's subtitles, timed by where playback is inside it.
+class _EpisodeSubtitles extends StatefulWidget {
+  const _EpisodeSubtitles({
+    required this.episode,
+    required this.clipIndex,
+    required this.controller,
+  });
+
+  final VideoEvent episode;
+
+  /// The episode's clip in [controller].
+  final int clipIndex;
+  final DivineVideoPlayerController controller;
+
+  @override
+  State<_EpisodeSubtitles> createState() => _EpisodeSubtitlesState();
+}
+
+class _EpisodeSubtitlesState extends State<_EpisodeSubtitles> {
+  late Stream<Duration> _positions;
+
+  @override
+  void initState() {
+    super.initState();
+    _positions = _positionsIn(widget.controller, widget.clipIndex);
+  }
+
+  @override
+  void didUpdateWidget(covariant _EpisodeSubtitles oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.clipIndex != widget.clipIndex) {
+      _positions = _positionsIn(widget.controller, widget.clipIndex);
+    }
+  }
+
+  /// Where playback is inside the clip at [clipIndex], while it plays.
+  static Stream<Duration> _positionsIn(
+    DivineVideoPlayerController controller,
+    int clipIndex,
+  ) => controller.stateStream
+      .where(
+        (state) =>
+            state.currentClipIndex == clipIndex && state.clipPosition != null,
+      )
+      .map((state) => state.clipPosition!)
+      .distinct();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.controller.state;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: videoOverlaySubtitleGap),
+      child: SubtitleCueStreamPill(
+        video: widget.episode,
+        positionStream: _positions,
+        initialPosition: state.currentClipIndex == widget.clipIndex
+            ? state.clipPosition ?? Duration.zero
+            : Duration.zero,
       ),
     );
   }
