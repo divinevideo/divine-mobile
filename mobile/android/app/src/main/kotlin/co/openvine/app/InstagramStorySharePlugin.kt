@@ -45,6 +45,13 @@ private const val SHARE_FILE_PREFIX = "story-"
 private val SHARE_FILE_MAX_AGE_MS = TimeUnit.MINUTES.toMillis(5)
 
 /**
+ * Names the watermarked copy `WatermarkDownloadService` renders straight into
+ * the app's cache directory, `watermarked_<micros>.mp4`.
+ */
+internal const val WATERMARKED_RENDER_PREFIX = "watermarked_"
+internal const val WATERMARKED_RENDER_EXTENSION = ".mp4"
+
+/**
  * The parts of Instagram's `ADD_TO_STORY` intent that are plain values, kept
  * apart from the `Intent` so the contract is checked on the JVM.
  */
@@ -53,24 +60,46 @@ internal data class InstagramStoryIntentSpec(
     val targetPackage: String,
     val mimeType: String,
     val extras: Map<String, String>,
+    val flags: Int,
 )
 
 /**
  * What Instagram's story composer is asked to open. [appId] names the sharing
  * app to Instagram; the lookup for whether Instagram is installed has none.
+ * Only an intent that [sharesVideo] grants Instagram read access to it.
  */
-internal fun instagramStoryIntentSpec(appId: String?): InstagramStoryIntentSpec =
+internal fun instagramStoryIntentSpec(
+    appId: String?,
+    sharesVideo: Boolean,
+): InstagramStoryIntentSpec =
     InstagramStoryIntentSpec(
         action = "com.instagram.share.ADD_TO_STORY",
         targetPackage = "com.instagram.android",
         mimeType = "video/mp4",
         extras = if (appId == null) emptyMap() else mapOf("source_application" to appId),
+        flags = if (sharesVideo) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0,
     )
+
+/**
+ * Removes the share copies in [dir] that have expired, leaving any other file
+ * there alone.
+ */
+internal fun deleteExpiredInstagramStoryShareCopies(dir: File) {
+    val staleBefore = System.currentTimeMillis() - SHARE_FILE_MAX_AGE_MS
+    dir.listFiles()?.forEach { file ->
+        if (file.name.startsWith(SHARE_FILE_PREFIX) && file.extension == "mp4" &&
+            file.lastModified() < staleBefore
+        ) {
+            file.delete()
+        }
+    }
+}
 
 /**
  * Copies [source] to the file Instagram reads a shared story from, under
  * [cacheDir]. Each handoff gets its own URI so a previous grant cannot read
- * the new video. Old copies are removed on the next share after they expire.
+ * the new video. Expired copies are removed first, as they are when the
+ * engine attaches.
  *
  * @throws IOException when the folder cannot be created, or [source] is
  *   missing, unreadable or empty.
@@ -81,14 +110,7 @@ internal fun copyToInstagramStoryShareDir(cacheDir: File, source: File): File {
     if (!dir.isDirectory && !dir.mkdirs()) {
         throw IOException("Could not create ${dir.path}")
     }
-    val staleBefore = System.currentTimeMillis() - SHARE_FILE_MAX_AGE_MS
-    dir.listFiles()?.forEach { file ->
-        if (file.name.startsWith(SHARE_FILE_PREFIX) && file.extension == "mp4" &&
-            file.lastModified() < staleBefore
-        ) {
-            file.delete()
-        }
-    }
+    deleteExpiredInstagramStoryShareCopies(dir)
     val target = File.createTempFile(SHARE_FILE_PREFIX, ".mp4", dir)
     try {
         source.inputStream().use { input ->
@@ -101,6 +123,22 @@ internal fun copyToInstagramStoryShareDir(cacheDir: File, source: File): File {
     }
     return target
 }
+
+/**
+ * Whether [file] is a watermarked render directly in [cacheDir], the only file
+ * the share hands to Instagram. Both are resolved first, so neither `..` nor a
+ * symlink can pass off another file, such as a decrypted DM video in a folder
+ * under the cache, as one.
+ */
+internal fun isWatermarkedRender(cacheDir: File, file: File): Boolean =
+    try {
+        val target = file.canonicalFile
+        target.parentFile == cacheDir.canonicalFile &&
+            target.name.startsWith(WATERMARKED_RENDER_PREFIX) &&
+            target.name.endsWith(WATERMARKED_RENDER_EXTENSION)
+    } catch (e: IOException) {
+        false
+    }
 
 /**
  * What went wrong, as the message of the error Dart receives. Dart logs it,
@@ -127,16 +165,16 @@ class InstagramStorySharePlugin :
         private const val TAG = "InstagramStoryShare"
 
         /** The intent that opens Instagram's story composer on [video]. */
-        fun storyIntent(video: Uri?, appId: String?): Intent {
-            val spec = instagramStoryIntentSpec(appId)
+        internal fun storyIntent(video: Uri?, appId: String?): Intent {
+            val spec = instagramStoryIntentSpec(appId, sharesVideo = video != null)
             return Intent(spec.action).apply {
                 setPackage(spec.targetPackage)
                 if (video == null) {
                     type = spec.mimeType
                 } else {
                     setDataAndType(video, spec.mimeType)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
+                addFlags(spec.flags)
                 spec.extras.forEach { (name, value) -> putExtra(name, value) }
             }
         }
@@ -149,8 +187,20 @@ class InstagramStorySharePlugin :
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-        context = binding.applicationContext
-        copyExecutor = Executors.newSingleThreadExecutor()
+        val context = binding.applicationContext
+        this.context = context
+        copyExecutor = Executors.newSingleThreadExecutor().also { executor ->
+            // The last share's copy otherwise stays until a later share.
+            executor.execute {
+                try {
+                    deleteExpiredInstagramStoryShareCopies(
+                        File(context.cacheDir, INSTAGRAM_STORY_SHARE_DIR),
+                    )
+                } catch (e: RuntimeException) {
+                    Log.w(TAG, "Could not remove expired story share copies", e)
+                }
+            }
+        }
         channel = MethodChannel(binding.binaryMessenger, CHANNEL).also {
             it.setMethodCallHandler(this)
         }
@@ -206,6 +256,10 @@ class InstagramStorySharePlugin :
             result.error("INVALID_ARGUMENT", "A video path and an app id are required", null)
             return
         }
+        if (!isWatermarkedRender(context.cacheDir, File(path))) {
+            result.error("INVALID_ARGUMENT", "The video is not the app's watermarked render", null)
+            return
+        }
         if (!isAvailable()) {
             result.error("UNAVAILABLE", "Instagram is not installed", null)
             return
@@ -247,7 +301,7 @@ class InstagramStorySharePlugin :
         try {
             val uri = FileProvider.getUriForFile(
                 context,
-                context.packageName + INSTAGRAM_STORY_SHARE_AUTHORITY_SUFFIX,
+                "${context.packageName}$INSTAGRAM_STORY_SHARE_AUTHORITY_SUFFIX",
                 video,
             )
             // The intent grants access to its background URI for the receiving activity.

@@ -438,6 +438,26 @@ const Map<String, String> lookTableAssets = {
 /// see [customVideoEffectsInRenderOrder].
 const colorSplashVideoEffectId = 'divine.colorSplash';
 
+/// The id Divine's cyberpunk look is registered under with pro_video_editor,
+/// drawn, as the vaporwave look is, by the native `StylizedLookVideoEffect`
+/// on Android, iOS and macOS: a grade with a glow, which a lookup table
+/// cannot hold. Listed with the looks, both grade the finished picture; see
+/// [customVideoEffectsInRenderOrder].
+const cyberpunkVideoEffectId = 'divine.cyberpunk';
+
+/// The id of Divine's vaporwave look, drawn by the same native class as
+/// [cyberpunkVideoEffectId].
+const vaporwaveVideoEffectId = 'divine.vaporwave';
+
+/// The id Divine's rainbow cycle is registered under with pro_video_editor,
+/// by the native `RainbowCycleVideoEffect` on Android, iOS and macOS. Its
+/// hues turn a whole number of times over its window (see
+/// [loopingEffectWindowUs]), and stand still in a window too short for a
+/// whole turn, shorter than a second and two thirds, since a turn cut short
+/// would jump back at every loop; its luminance never moves and it turns too
+/// slowly for its reds to flash, so it is not a flashing effect.
+const rainbowCycleVideoEffectId = 'divine.rainbowCycle';
+
 /// A group of effects the effects picker lists together, by what they do to
 /// the picture; see [EditorEffectType.category]. In picker order.
 enum EditorEffectCategory {
@@ -470,8 +490,9 @@ enum EditorEffectCategory {
   /// Things fall or float over the picture.
   particles,
 
-  /// The colours are graded, as by a film stock or a colourist, or all but
-  /// one turned black and white.
+  /// The colours are graded, as by a film stock or a colourist, styled with
+  /// a glow, all but one turned black and white, or cycled round the colour
+  /// wheel.
   looks,
 
   /// The picture is revealed at the start of the video: an intro.
@@ -1071,6 +1092,20 @@ class EditorEffectType {
   /// such as a red dress in a grey street.
   static const colorSplash = EditorEffectType.custom(colorSplashVideoEffectId);
 
+  /// Cyberpunk: a neon night. Deep blacks and raised contrast, teal shadows
+  /// and hot pink highlights, and a pink glow round the brightest parts.
+  static const cyberpunk = EditorEffectType.custom(cyberpunkVideoEffectId);
+
+  /// Vaporwave: soft 80s and 90s pastels. Lifted lavender blacks and low
+  /// contrast, pink mids and turquoise highlights under a faint haze.
+  static const vaporwave = EditorEffectType.custom(vaporwaveVideoEffectId);
+
+  /// Rainbow cycle: every hue of the picture turns slowly round the colour
+  /// wheel while its luminance stays where it was.
+  static const rainbowCycle = EditorEffectType.custom(
+    rainbowCycleVideoEffectId,
+  );
+
   /// Fade in: the picture comes up out of black.
   static const introFade = EditorEffectType.custom(introFadeVideoEffectId);
 
@@ -1261,6 +1296,9 @@ class EditorEffectType {
     moonlight,
     silver,
     colorSplash,
+    cyberpunk,
+    vaporwave,
+    rainbowCycle,
     introFade,
     outroFade,
     introCircle,
@@ -1442,7 +1480,10 @@ class EditorEffectType {
       shootingStarsVideoEffectId ||
       paperPlanesVideoEffectId ||
       emojiRainVideoEffectId => EditorEffectCategory.particles,
-      colorSplashVideoEffectId => EditorEffectCategory.looks,
+      colorSplashVideoEffectId ||
+      cyberpunkVideoEffectId ||
+      vaporwaveVideoEffectId ||
+      rainbowCycleVideoEffectId => EditorEffectCategory.looks,
       final id? when lookTableAssets.containsKey(id) =>
         EditorEffectCategory.looks,
       _ when placement == EditorEffectPlacement.opening =>
@@ -1490,8 +1531,11 @@ class EditorEffectType {
 
   /// Whether an effect of this type can grow and shrink with how loud the
   /// video's sound is (#11693): every one that can fade, as the sound scales
-  /// its strength the way a fade does. See [EditorVideoEffect.soundBand].
-  bool get canFollowSound => canFade;
+  /// its strength the way a fade does, but the rainbow cycle. Its hues turn on
+  /// their own, and the sound's pulses on top of a turn could swing a
+  /// saturated red as often as the flash detector flags; see the native
+  /// `RainbowCycle`. See [EditorVideoEffect.soundBand].
+  bool get canFollowSound => canFade && customId != rainbowCycleVideoEffectId;
 
   /// How a new effect of this type hits, for the effects whose hits can be
   /// timed: the bass hits last half a second and hit every half second, at
@@ -1695,7 +1739,9 @@ class EditorVideoEffect extends Equatable {
   /// its window lasts from, when it is rendered, in microseconds, so it is
   /// fully revealed or covered, or faded out, right where the window ends.
   /// The handheld sway, the speed lines and the hologram repeat over it, so
-  /// they loop without a jump, and the film burn burns through over it; see
+  /// they loop without a jump, the film burn burns through over it, the
+  /// firelight blends its flicker back into its start over its last second,
+  /// and the rainbow cycle turns a whole number of times over it; see
   /// [loopingEffectWindowUs]. See [customVideoEffectRenderParams].
   static const durationParam = 'durationUs';
 
@@ -2009,8 +2055,10 @@ EditorEffectCategory _builtInVideoEffectCategory(VideoEffectType type) =>
 /// rule did, keep their own order.
 ///
 /// A look grades the finished picture, like a colour filter, so it goes last,
-/// and so does the colour splash listed with them: it keeps its colour in
-/// whatever the other effects drew, and turns the rest black and white. See
+/// and so do the colour splash, the cyberpunk and vaporwave looks and the
+/// rainbow cycle listed with them: the splash keeps its colour in whatever the
+/// other effects drew and turns the rest black and white, and the rainbow
+/// cycle turns the hues of all of it. See
 /// `adjustVideoEffectsOf` for Adjust, which goes after the looks.
 List<CustomVideoEffect> customVideoEffectsInRenderOrder(
   Iterable<CustomVideoEffect> effects,
@@ -2089,7 +2137,9 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// [cctvTimestampParams]), and an intro or outro how long its window lasts,
 /// under [EditorVideoEffect.durationParam] (see [introOutroDurationUs]), as
 /// do the handheld sway, the speed lines and the hologram, which repeat over
-/// it, and the film burn, which burns through over it (see
+/// it, the film burn, which burns through over it, the firelight, whose
+/// flicker blends back into its start over its last second, and the rainbow
+/// cycle, which turns a whole number of times over it (see
 /// [loopingEffectWindowUs]). One on the beat also gets the times it fires at,
 /// under [EditorVideoEffect.beatsParam]: the [beats] of the exported video
 /// that fall in its window, as microseconds after its start.
@@ -2140,13 +2190,14 @@ Map<String, Object?>? customVideoEffectRenderParams(
   if (params == null || EditorEffectType.custom(effect.id).isIntroOutro) {
     return params;
   }
-  var (:start, :end) = _outputWindow(effect, timelineMap);
-  if (_loopingVideoEffectIds.contains(effect.id) &&
+  final (:start, end: windowEnd) = _outputWindow(effect, timelineMap);
+  final exportEnd = timelineMap.exportEnd;
+  final usesLoopingWindow =
       effect.params[EditorVideoEffect.onBeatParam] != true &&
-      start < timelineMap.exportEnd &&
-      end > timelineMap.exportEnd) {
-    end = timelineMap.exportEnd;
-  }
+      _loopingVideoEffectIds.contains(effect.id);
+  final end = usesLoopingWindow && start < exportEnd && windowEnd > exportEnd
+      ? exportEnd
+      : windowEnd;
   final fades = renderedEffectFades(
     fadeIn: effectFadeOf(effect.params[EditorVideoEffect.fadeInParam]),
     fadeOut: effectFadeOf(effect.params[EditorVideoEffect.fadeOutParam]),
@@ -2470,9 +2521,11 @@ List<Duration> _spacedForFireworks(List<Duration> beats) {
 /// and the tiny planet, which spins whole turns over it,
 /// so one over the whole video ends where it began and loops without a jump,
 /// the film burn, which burns through once over it, the firelight, whose
-/// flicker blends back into its start over the window's last second, and the
+/// flicker blends back into its start over the window's last second, the
 /// pixel stretch, whose cut line drifts back to where it began over the
-/// window; see [loopingEffectWindowUs].
+/// window, and the rainbow cycle, whose hues turn round a whole number of
+/// times over it where that does not turn them too fast; see
+/// [loopingEffectWindowUs].
 const Set<String> _loopingVideoEffectIds = {
   handheldSwayVideoEffectId,
   speedLinesVideoEffectId,
@@ -2481,6 +2534,7 @@ const Set<String> _loopingVideoEffectIds = {
   filmBurnVideoEffectId,
   firelightVideoEffectId,
   pixelStretchVideoEffectId,
+  rainbowCycleVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the
@@ -2722,23 +2776,28 @@ int introOutroDurationUs(
   ).rendered.inMicroseconds,
 );
 
-/// How long the window of the handheld sway, the speed lines, the hologram or
-/// the film burn [effect] lasts, in microseconds, on the time its renderer
-/// counts in: the exported video, or the player's timeline when [toPlayer]
-/// maps onto one.
+/// How long the window of the handheld sway, the speed lines, the hologram,
+/// the film burn, the firelight, the pixel stretch or the rainbow cycle
+/// [effect] lasts, in microseconds, on the time its renderer counts in: the
+/// exported video, or the player's timeline when [toPlayer] maps onto one.
 ///
 /// The first three repeat over exactly this long when they play all through
 /// it: the sway drifts along a closed path through its noise (see the native
 /// `HandheldSway`), the speed lines fit a whole number of rushes into it, and
 /// the hologram a whole number of passes of its band (see the native
 /// `Hologram`). The film burn spreads from its first spots at the window's
-/// start to its widest at its end. The pixel stretch's cut line blends back
-/// over it to where it began, and drifts less far in a window shorter than
-/// 3 s (see the native `PixelStretchVideoEffect`).
+/// start to its widest at its end. The firelight blends its flicker back into
+/// its start over the window's last second, the pixel stretch's cut line
+/// blends back over it to where it began (and drifts less far in a window
+/// shorter than 3 s; see the native `PixelStretchVideoEffect`), and the
+/// rainbow cycle fits a whole number of turns into it, at least one and no
+/// faster than its flash cap, and holds its hues still, unfaded, in a window
+/// too short for one, shorter than a second and two thirds (see the native
+/// `RainbowCycle`).
 /// The window ends where the export stops at the latest, also in a preview
 /// that plays past it, so a sway or speed lines over the whole video end
-/// where they began and loop without a jump, and each of the three moves in
-/// the preview as in the export.
+/// where they began and loop without a jump, and each of these effects moves
+/// in the preview as in the export.
 int loopingEffectWindowUs(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {

@@ -10002,6 +10002,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectColorSplash => 'パートカラー';
 
   @override
+  String get videoEditorEffectCyberpunk => 'サイバーパンク';
+
+  @override
+  String get videoEditorEffectVaporwave => 'ヴェイパーウェイヴ';
+
+  @override
+  String get videoEditorEffectRainbowCycle => '虹色サイクル';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'レトロ';
 
   @override

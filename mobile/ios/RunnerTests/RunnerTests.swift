@@ -1246,15 +1246,33 @@ final class BackgroundUploaderEngineTeardownTests: XCTestCase {
 
   func testDetachFromEngineOffTheMainThreadStillReleasesTheChannel() throws {
     let attached = try diagnostic("attachedChannels")
-    let detached = expectation(description: "detach hopped to the main queue")
+    // Captured before dispatch: tearDown clears the fields, and a block that
+    // runs after the test ends must not crash the next one (#12086).
+    let plugin = try XCTUnwrap(self.plugin)
+    let registrar = try XCTUnwrap(self.registrar)
+    // Why the global-queue block started late on CI is not known (#12086).
+    // setUp's .userInitiated warm-up is an unlikely cause: the background
+    // session is created once per process, and every later warm-up only reads
+    // it. The wait below absorbs a slow start; .userInteractive only raises
+    // the call's priority.
+    let offMain = DispatchQueue(
+      label: "RunnerTests.detachOffMain",
+      qos: .userInteractive
+    )
+    let ranOffMain = expectation(description: "detach ran off the main thread")
 
-    DispatchQueue.global().async {
-      self.plugin.detachFromEngine(for: self.registrar)
-      // Queued behind the hop detach itself enqueued, so the fulfil observes it.
-      DispatchQueue.main.async { detached.fulfill() }
+    offMain.async {
+      plugin.detachFromEngine(for: registrar)
+      ranOffMain.fulfill()
     }
 
-    wait(for: [detached], timeout: 5)
+    // How soon the queue is scheduled is not what this test checks.
+    wait(for: [ranOffMain], timeout: 30)
+
+    // Queued behind the hop detach enqueued, so the fulfil observes it.
+    let hopped = expectation(description: "detach hopped to the main queue")
+    DispatchQueue.main.async { hopped.fulfill() }
+    wait(for: [hopped], timeout: 5)
     XCTAssertEqual(try diagnostic("attachedChannels"), attached - 1)
   }
 
@@ -5125,6 +5143,159 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testStylizedLooksDrawWhatTheAndroidShaderDraws() {
+    // Each pixel reads 32 glow taps, so each look runs at full and at one
+    // partial intensity only. The frame's green ramp is bright enough at the
+    // top for both looks to glow there.
+    let cases: [(StylizedLookVideoEffect.Style, Double)] = [
+      (.cyberpunk, 1.0), (.cyberpunk, 0.55), (.vaporwave, 1.0), (.vaporwave, 0.4),
+    ]
+    for (style, intensity) in cases {
+      let effect = StylizedLookVideoEffect(style: style, params: ["intensity": intensity])
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.stylizedLook(px, py, style: style.rawValue, intensity: intensity)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // Half-float textures round to about 0.0005; a change to the grade, the
+      // tint ramp or the glow moves far more.
+      XCTAssertLessThan(difference.worst, 0.004, "\(style), intensity \(intensity)")
+    }
+  }
+
+  func testStylizedLooksRegisterUnderTheIdsTheEditorNames() {
+    XCTAssertEqual(StylizedLookVideoEffect.Style.cyberpunk.id, "divine.cyberpunk")
+    XCTAssertEqual(StylizedLookVideoEffect.Style.cyberpunk.rawValue, 0)
+    XCTAssertEqual(StylizedLookVideoEffect.Style.vaporwave.id, "divine.vaporwave")
+    XCTAssertEqual(StylizedLookVideoEffect.Style.vaporwave.rawValue, 1)
+  }
+
+  func testRainbowCycleDrawsWhatTheAndroidShaderDraws() {
+    // No turn at the start leaves the frame as it is; the others turn its
+    // reds, greens and blues, and pull the colours that would leave the range
+    // towards grey.
+    let cases: [(intensity: Double, seconds: Double, params: [String: Any])] = [
+      (1.0, 0, [:]), (1.0, 1.25, [:]), (0.6, 3.3, [:]),
+      (1.0, 2.1, ["speed": 3, "durationUs": 6_300_000]),
+      (0.85, 4.7, ["speed": 0.4, "durationUs": 2_000_000]),
+    ]
+    for (intensity, seconds, params) in cases {
+      let effect = RainbowCycleVideoEffect(
+        params: params.merging(["intensity": intensity]) { $1 })
+      let speed: Double = (params["speed"] as? NSNumber)?.doubleValue ?? 1
+      let loop: Double = ((params["durationUs"] as? NSNumber)?.doubleValue ?? 0) / 1_000_000
+      let angle: Double = RainbowCycle.angle(
+        effectTimeUs: Int64(seconds * 1_000_000),
+        turnsPerSecond: RainbowCycle.turnsPerSecond(speed: speed, loopSeconds: loop))
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.rainbowCycle(px, py, intensity: intensity, angle: angle)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // Half-float textures round to about 0.0005; a turn the wrong way, or
+      // a colour pulled towards the wrong grey, moves far more.
+      XCTAssertLessThan(difference.worst, 0.003, "intensity \(intensity), \(seconds) s")
+    }
+  }
+
+  func testRainbowCycleTurnsAWholeNumberOfTimesOverItsWindowWithinTheFlashCap() {
+    XCTAssertEqual(RainbowCycle.maxTurnsPerSecond, 0.6, accuracy: 1e-12)
+    // One turn every five seconds without a window; one turn over a 6.3 s
+    // window, which holds 1.26; twice as fast, three, rounded from 2.52.
+    XCTAssertEqual(RainbowCycle.turnsPerSecond(speed: 1, loopSeconds: 0), 0.2, accuracy: 1e-12)
+    XCTAssertEqual(
+      RainbowCycle.turnsPerSecond(speed: 1, loopSeconds: 6.3), 1 / 6.3, accuracy: 1e-12)
+    XCTAssertEqual(
+      RainbowCycle.turnsPerSecond(speed: 2, loopSeconds: 6.3), 3 / 6.3, accuracy: 1e-12)
+    // At the fastest pace 3.2 s holds 1.92 turns; two would pass the cap.
+    XCTAssertEqual(
+      RainbowCycle.turnsPerSecond(speed: 3, loopSeconds: 3.2), 1 / 3.2, accuracy: 1e-12)
+    // Where the pace asked for fits no whole turn, it turns once.
+    XCTAssertEqual(
+      RainbowCycle.turnsPerSecond(speed: 0.25, loopSeconds: 6.3), 1 / 6.3, accuracy: 1e-12)
+    var fastest: Double = 0
+    for windowMs in stride(from: 1, through: 10_000, by: 3) {
+      for step in 0...44 {
+        let speed: Double = 0.25 + Double(step) * 0.0625
+        let rate: Double = RainbowCycle.turnsPerSecond(
+          speed: speed, loopSeconds: Double(windowMs) / 1000)
+        fastest = max(fastest, rate)
+        XCTAssertLessThanOrEqual(rate, RainbowCycle.maxTurnsPerSecond + 1e-12, "\(speed), \(windowMs) ms")
+        XCTAssertEqual(rate > 0, windowMs >= 1667, "\(speed), \(windowMs) ms: \(rate)")
+        // Whole turns only, so the window ends where it began.
+        let turns: Double = rate * Double(windowMs) / 1000
+        XCTAssertEqual(turns, turns.rounded(), accuracy: 1e-9, "\(speed), \(windowMs) ms")
+      }
+    }
+    XCTAssertEqual(fastest, RainbowCycle.maxTurnsPerSecond, accuracy: 1e-12)
+    // The effect reads a speed past the catalog's as its fastest.
+    let effect = RainbowCycleVideoEffect(params: ["intensity": 1.0, "speed": 10])
+    let values = effect.values(effectTimeUs: 1_000_000)
+    XCTAssertEqual(values?[1] ?? 0, 2 * Double.pi * 0.6, accuracy: 1e-9)
+    // A 0.3 s video would loop a turning red more than three times a second:
+    // there the hues stand still a third of the way round.
+    let short = RainbowCycleVideoEffect(
+      params: ["intensity": 1.0, "speed": 3, "durationUs": 300_000])
+    for effectTimeUs: Int64 in [0, 150_000, 299_000] {
+      XCTAssertEqual(
+        short.values(effectTimeUs: effectTimeUs)?[1] ?? 0, 2 * Double.pi / 3, accuracy: 1e-12)
+    }
+    // Up to a second and two thirds, one whole turn would pass the cap; from
+    // there on it turns.
+    XCTAssertEqual(RainbowCycle.minCycleSeconds, 1 / 0.6, accuracy: 1e-12)
+    XCTAssertEqual(RainbowCycle.turnsPerSecond(speed: 3, loopSeconds: 1.666), 0)
+    XCTAssertEqual(
+      RainbowCycle.turnsPerSecond(speed: 1, loopSeconds: RainbowCycle.minCycleSeconds), 0.6,
+      accuracy: 1e-12)
+  }
+
+  func testRainbowCycleShowsAHueHeldStillAtFullStrengthWithoutItsFadesOrTheSound() {
+    // Faded in over 0.1 s, a 0.3 s red loop would start each loop on the red
+    // and turn away from it, a red change at every loop. Held still, neither
+    // the fades nor the sound move it.
+    let params: [String: Any] = [
+      "intensity": 1.0, "speed": 3, "durationUs": 300_000, "fadeInUs": 100_000,
+      "fadeOutUs": 100_000, "soundLevels": [0.0, 1.0, 0.0, 1.0], "soundLevelStepUs": 100_000,
+    ]
+    XCTAssertEqual(EffectFade.read(params).at(0), 0)
+    let short = RainbowCycleVideoEffect(params: params)
+    for effectTimeUs: Int64 in [0, 50_000, 150_000, 250_000, 299_000] {
+      XCTAssertEqual(short.values(effectTimeUs: effectTimeUs)?[0] ?? 0, 1, "\(effectTimeUs) µs")
+    }
+    // A turning hue still fades in and out.
+    let turning = RainbowCycleVideoEffect(params: [
+      "intensity": 1.0, "durationUs": 2_000_000, "fadeInUs": 100_000, "fadeOutUs": 100_000,
+    ])
+    XCTAssertNil(turning.values(effectTimeUs: 0))
+    XCTAssertEqual(turning.values(effectTimeUs: 50_000)?[0] ?? 0, 0.5, accuracy: 1e-9)
+    XCTAssertEqual(turning.values(effectTimeUs: 1_000_000)?[0] ?? 0, 1, accuracy: 1e-12)
+  }
+
+  func testRainbowCycleDoesNotFollowTheSoundEvenWhenItsParamsCarrySoundLevels() {
+    // Silence all through would hide an effect that followed the sound; the
+    // rainbow cycle shows at full strength through it, since the sound's
+    // pulses on top of its turning could flash a red.
+    let params: [String: Any] = [
+      "intensity": 1.0, "durationUs": 2_000_000, "soundLevels": [0.0, 0.0, 0.0],
+      "soundLevelStepUs": 1_000_000,
+    ]
+    XCTAssertEqual(EffectFade.read(params).at(1_000_000), 0)
+    let effect = RainbowCycleVideoEffect(params: params)
+    for effectTimeUs: Int64 in [0, 1_000_000, 1_999_000] {
+      XCTAssertEqual(effect.values(effectTimeUs: effectTimeUs)?[0] ?? 0, 1, "\(effectTimeUs) µs")
+    }
+  }
+
+  func testRainbowCycleFitsTheTurnsAndroidFitsOnARoundingBoundary() {
+    // 1.92 times the default pace over 3.90625 s holds exactly one and a half
+    // turns, which round to two; `RainbowCycleSettingsTest` holds Android to
+    // the same. One turn would stand half a turn round at the window's middle.
+    XCTAssertEqual(
+      RainbowCycle.turnsPerSecond(speed: 1.92, loopSeconds: 3.90625), 2 / 3.90625, accuracy: 1e-12)
+    let effect = RainbowCycleVideoEffect(
+      params: ["intensity": 1.0, "speed": 1.92, "durationUs": 3_906_250])
+    let middle = effect.values(effectTimeUs: 1_953_125)?[1] ?? .nan
+    XCTAssertEqual(cos(middle), 1, accuracy: 1e-9)
+  }
+
   func testPaintDrawsWhatTheAndroidShaderDraws() {
     // Each of the 49 taps is slow on the CPU, so each style runs once.
     let cases: [(PaintVideoEffect.Style, Double, [String: Any])] = [
@@ -5567,6 +5738,9 @@ final class ShaderVideoEffectTests: XCTestCase {
       CctvVideoEffect(params: ["intensity": 0, "time": 3_600]),
       RisoVideoEffect(params: ["intensity": 0]),
       ColorSplashVideoEffect(params: ["intensity": 0]),
+      StylizedLookVideoEffect(style: .cyberpunk, params: ["intensity": 0]),
+      StylizedLookVideoEffect(style: .vaporwave, params: ["intensity": 0]),
+      RainbowCycleVideoEffect(params: ["intensity": 0]),
       PaintVideoEffect(style: .watercolor, params: ["intensity": 0]),
       PaintVideoEffect(style: .oil, params: ["intensity": 0]),
       PencilSketchVideoEffect(params: ["intensity": 0]),
@@ -9264,6 +9438,100 @@ final class ShaderVideoEffectTests: XCTestCase {
     return mix(color, splash, intensity)
   }
 
+  /// The cyberpunk look at style 0 and the vaporwave look at style 1: the
+  /// grade, the tint ramp and the glow, with the glow's turning taps.
+  private func stylizedLook(
+    _ px: Double, _ py: Double, style: Double, intensity: Double
+  ) -> [Double] {
+    func pick(_ a: Double, _ b: Double) -> Double { a + (b - a) * style }
+    func pick3(_ a: [Double], _ b: [Double]) -> [Double] { mix(a, b, style) }
+    func lookLuma(_ c: [Double]) -> Double { 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] }
+    let base: [Double] = tap(px, py)
+    let black: Double = pick(0.07, 0)
+    let white: Double = pick(0.95, 1)
+    let contrast: Double = pick(0.6, -0.4)
+    let x: [Double] = base.map { (c: Double) -> Double in
+      let v: Double = clamp((c - black) / (white - black))
+      return clamp(v + (v * v * (3 - 2 * v) - v) * contrast)
+    }
+    let y: Double = lookLuma(x)
+    let low: [Double] = mix(
+      pick3([0, 0.65, 0.9], [0.55, 0.35, 0.95]), pick3([0.4, 0.3, 1], [1, 0.5, 0.8]),
+      smoothstep(pick(0.2, 0.1), pick(0.5, 0.4), y))
+    let tint: [Double] = mix(
+      low, pick3([1, 0.2, 0.7], [0.35, 0.95, 0.95]), smoothstep(0.5, 0.85, y))
+    let tinted: Double = smoothstep(0, 0.08, y) * (1 - 0.5 * smoothstep(0.85, 1, y))
+    let tintLuma: Double = lookLuma(tint)
+    let keep: Double = pick(0.8, 0.55)
+    let amount: Double = pick(0.5, 0.65) * tinted
+    let saturation: Double = pick(1.35, 0.85)
+    let floor: [Double] = pick3([0, 0, 0.015], [0.17, 0.11, 0.25])
+    let ceiling: [Double] = pick3([1, 1, 1], [0.94, 0.96, 0.98])
+    var graded = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let toned: Double = y + (x[k] - y) * keep + (tint[k] - tintLuma) * amount
+      let vivid: Double = clamp(y + (toned - y) * saturation)
+      graded[k] = floor[k] + (ceiling[k] - floor[k]) * vivid
+    }
+    let s = Double(min(width, height))
+    let radius: Double = pick(0.035, 0.06) * s
+    let threshold: Double = pick(0.75, 0.55)
+    let angle: Double = 6.2831853 * noise(px, py)
+    var dx: Double = cos(angle)
+    var dy: Double = sin(angle)
+    var sum = [Double](repeating: 0, count: 3)
+    for i in 0..<32 {
+      let t: Double = (Double(i) + 0.5) / 32
+      let reach: Double = radius * t.squareRoot()
+      let c: [Double] = tap(px + dx * reach, py + dy * reach)
+      let weight: Double = smoothstep(threshold, 1, lookLuma(c)) * (1 - t)
+      for k in 0..<3 { sum[k] += c[k] * weight }
+      (dx, dy) = (dx * -0.7373688 - dy * 0.6754903, dx * 0.6754903 + dy * -0.7373688)
+    }
+    let light: [Double] = sum.map { $0 / 16 }
+    let glowTint: [Double] = pick3([1, 0.3, 0.85], [0.92, 0.88, 1])
+    let scale: Double = lookLuma(light) / lookLuma(glowTint)
+    let strength: Double = pick(0.75, 0.45)
+    var look = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let glow: Double = clamp((light[k] + (glowTint[k] * scale - light[k]) * 0.5) * strength)
+      look[k] = 1 - (1 - graded[k]) * (1 - glow)
+    }
+    return mix(base, look, intensity)
+  }
+
+  /// The rainbow cycle: each colour's colour part, in linear light, turned
+  /// round the axis of the luminance weights by `angle`, pulled towards the
+  /// grey of its luminance until it fits.
+  private func rainbowCycle(
+    _ px: Double, _ py: Double, intensity: Double, angle: Double
+  ) -> [Double] {
+    func linear(_ c: Double) -> Double {
+      c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+    }
+    func srgb(_ c: Double) -> Double {
+      c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1.0 / 2.4) - 0.055
+    }
+    func room(_ y: Double, _ d: Double) -> Double {
+      d > 0 ? (1 - y) / d : (d < 0 ? y / -d : 1)
+    }
+    let weights: [Double] = [0.2126, 0.7152, 0.0722]
+    let c: [Double] = tap(px, py).map(linear)
+    let y: Double = weights[0] * c[0] + weights[1] * c[1] + weights[2] * c[2]
+    let d: [Double] = c.map { $0 - y }
+    let length: Double = (weights[0] * weights[0] + weights[1] * weights[1]
+      + weights[2] * weights[2]).squareRoot()
+    let a: [Double] = weights.map { $0 / length }
+    let across: [Double] = [
+      a[1] * d[2] - a[2] * d[1], a[2] * d[0] - a[0] * d[2], a[0] * d[1] - a[1] * d[0],
+    ]
+    var turned = [Double](repeating: 0, count: 3)
+    for k in 0..<3 { turned[k] = d[k] * cos(angle) + across[k] * sin(angle) }
+    let fit: Double = min(1, min(room(y, turned[0]), min(room(y, turned[1]), room(y, turned[2]))))
+    let cycled: [Double] = turned.map { clamp(y + $0 * fit) }
+    return mix(c, cycled, intensity).map(srgb)
+  }
+
   /// A colour's hue, in degrees from red, and how far it is from grey.
   private func splashHue(_ c: [Double]) -> (degrees: Double, chroma: Double) {
     let a: Double = c[0] - 0.5 * (c[1] + c[2])
@@ -11898,12 +12166,34 @@ final class MetalPreviewEffectTests: XCTestCase {
   }
 }
 
-/// The parts of the Instagram story share that need no Instagram: the URL
-/// and the pasteboard item its story composer is handed, the video read, and
-/// the error detail Dart logs. Instagram's side of the contract is literal
-/// here on purpose, so a changed scheme, query name or pasteboard type fails
-/// a test, not a share on someone's phone.
+/// The parts of the Instagram story share that need no Instagram: the
+/// channel's method names and argument keys, which files it will share, the
+/// URL and the pasteboard item its story composer is handed, the pasteboard
+/// cleanup after a failed launch, the video read, the error detail Dart logs,
+/// and the queried scheme. Instagram's side of the contract is literal here
+/// on purpose, so a changed scheme, query name or pasteboard type fails a
+/// test, not a share on someone's phone.
 final class InstagramStoryShareChannelTests: XCTestCase {
+  private static let codec = FlutterStandardMethodCodec.sharedInstance()
+
+  /// Calls [method] on a channel set up the way the app sets it up, and
+  /// returns its answer, which every path gives at once when no Instagram is
+  /// involved.
+  private func invoke(_ method: String, _ arguments: Any? = nil) throws -> Any? {
+    let messenger = FakeBinaryMessenger()
+    InstagramStoryShareChannel.setup(messenger: messenger)
+    let handler = try XCTUnwrap(messenger.handlers[InstagramStoryShareChannel.channelName])
+    var answer: Any?
+    var answered = false
+    handler(Self.codec.encode(FlutterMethodCall(methodName: method, arguments: arguments))) {
+      reply in
+      XCTAssertFalse(answered, "\(method) answered twice")
+      answered = true
+      answer = reply.flatMap { Self.codec.decodeEnvelope($0) }
+    }
+    XCTAssertTrue(answered, "\(method) did not answer")
+    return answer
+  }
   private func temporaryPasteboard() throws -> UIPasteboard {
     let name = UIPasteboard.Name(rawValue: UUID().uuidString)
     let pasteboard = try XCTUnwrap(UIPasteboard(name: name, create: true))
@@ -11917,6 +12207,69 @@ final class InstagramStoryShareChannelTests: XCTestCase {
     try bytes.write(to: url)
     addTeardownBlock { try? FileManager.default.removeItem(at: url) }
     return url.path
+  }
+
+  func testIsAvailableAnswersWhetherInstagramCanBeOpened() throws {
+    XCTAssertTrue(try invoke("isAvailable") is Bool)
+  }
+
+  func testShareVideoNeedsAPathAndAnAppId() throws {
+    let answer = try XCTUnwrap(try invoke("shareVideo") as? FlutterError)
+
+    XCTAssertEqual(answer.code, "INVALID_ARGUMENT")
+    XCTAssertEqual(answer.message, "A video path and an app id are required")
+  }
+
+  /// Reaching the path check proves both argument keys were read.
+  func testShareVideoRefusesAFileThatIsNotTheWatermarkedRender() throws {
+    let documents = try XCTUnwrap(
+      FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+    )
+    let answer = try XCTUnwrap(
+      try invoke(
+        "shareVideo",
+        ["path": documents.appendingPathComponent("v.mp4").path, "appId": "1234567890"]
+      ) as? FlutterError
+    )
+
+    XCTAssertEqual(answer.code, "INVALID_ARGUMENT")
+    XCTAssertEqual(answer.message, "The video is not the app's watermarked render")
+  }
+
+  func testOnlyAWatermarkedRenderInTheAppsCachesIsShareable() throws {
+    let files = FileManager.default
+    let caches = try XCTUnwrap(files.urls(for: .cachesDirectory, in: .userDomainMask).first)
+    let documents = try XCTUnwrap(files.urls(for: .documentDirectory, in: .userDomainMask).first)
+    let id = UUID().uuidString
+    let render = caches.appendingPathComponent("watermarked_\(id).mp4")
+    let dmFolder = caches.appendingPathComponent("dm_videos/owner-\(id)", isDirectory: true)
+    let dmVideo = dmFolder.appendingPathComponent("watermarked_1.mp4")
+    let link = caches.appendingPathComponent("watermarked_link_\(id).mp4")
+    try files.createDirectory(at: dmFolder, withIntermediateDirectories: true)
+    try Data([1]).write(to: render)
+    try Data([1]).write(to: dmVideo)
+    try files.createSymbolicLink(at: link, withDestinationURL: dmVideo)
+    addTeardownBlock {
+      for url in [render, link, dmFolder] { try? files.removeItem(at: url) }
+    }
+    func shareable(_ path: String) -> Bool {
+      InstagramStoryShareChannel.isShareableVideoPath(path)
+    }
+
+    XCTAssertTrue(shareable(render.path))
+    // Not yet on disk: its folder still resolves the way the caches folder does.
+    XCTAssertTrue(shareable(caches.appendingPathComponent("watermarked_\(id)-gone.mp4").path))
+    XCTAssertFalse(shareable(dmVideo.path))
+    XCTAssertFalse(shareable(link.path))
+    XCTAssertFalse(shareable(caches.appendingPathComponent("video.mp4").path))
+    XCTAssertFalse(shareable(caches.appendingPathComponent("watermarked_1.mov").path))
+    XCTAssertFalse(
+      shareable(files.temporaryDirectory.appendingPathComponent("watermarked_1.mp4").path)
+    )
+    XCTAssertFalse(shareable(documents.appendingPathComponent("watermarked_1.mp4").path))
+    XCTAssertFalse(shareable(caches.path + "/../Documents/watermarked_1.mp4"))
+    XCTAssertFalse(shareable(caches.path))
+    XCTAssertFalse(shareable(""))
   }
 
   func testShareURLOpensTheStoryComposerAndNamesTheSharingApp() {

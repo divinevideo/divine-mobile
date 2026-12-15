@@ -81,6 +81,8 @@
 		4AA410879953EAF907209CA5 /* BricksVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 409CC1FF635BE6F326FAB4DF /* BricksVideoEffect.swift */; };
 		E5D13268C70E0C097FA36A12 /* LookVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4B983AFC220414808CDD432 /* LookVideoEffect.swift */; };
 		3E188DF5D2C7934E4E754EF1 /* ColorSplashVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC1C8F1354AF4E1899FCB3A3 /* ColorSplashVideoEffect.swift */; };
+		100AD754594D63E11BC0F501 /* StylizedLookVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAEE464A49EEBF105403EF29 /* StylizedLookVideoEffect.swift */; };
+		B00BD854C32AF47A7F11C030 /* RainbowCycleVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF9D5436F5E2CB80BB9AB1FF /* RainbowCycleVideoEffect.swift */; };
 		AD1A57E0B7D24F3E9A8C2C12 /* AdjustVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1A57E0B7D24F3E9A8C2C11 /* AdjustVideoEffect.swift */; };
 		4538A593ED259ADE95BE0F82 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C9F614F010AAECBECA4DA109 /* Foundation.framework */; };
 		4F86E81FB269DE72E2131EBC /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E86217C65C2A7ED5885FDC2 /* NotificationService.swift */; };
@@ -286,6 +288,8 @@
 		409CC1FF635BE6F326FAB4DF /* BricksVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BricksVideoEffect.swift; sourceTree = "<group>"; };
 		D4B983AFC220414808CDD432 /* LookVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LookVideoEffect.swift; sourceTree = "<group>"; };
 		CC1C8F1354AF4E1899FCB3A3 /* ColorSplashVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ColorSplashVideoEffect.swift; sourceTree = "<group>"; };
+		EAEE464A49EEBF105403EF29 /* StylizedLookVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StylizedLookVideoEffect.swift; sourceTree = "<group>"; };
+		AF9D5436F5E2CB80BB9AB1FF /* RainbowCycleVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RainbowCycleVideoEffect.swift; sourceTree = "<group>"; };
 		AD1A57E0B7D24F3E9A8C2C11 /* AdjustVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AdjustVideoEffect.swift; sourceTree = "<group>"; };
 		0E3A100F5AEE1456DCC23B03 /* Pods-Runner.debug-divineuitests.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug-divineuitests.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug-divineuitests.xcconfig"; sourceTree = "<group>"; };
 		0F9089E8B21DD51EA95A008F /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
@@ -629,6 +633,8 @@
 				409CC1FF635BE6F326FAB4DF /* BricksVideoEffect.swift */,
 				D4B983AFC220414808CDD432 /* LookVideoEffect.swift */,
 				CC1C8F1354AF4E1899FCB3A3 /* ColorSplashVideoEffect.swift */,
+				EAEE464A49EEBF105403EF29 /* StylizedLookVideoEffect.swift */,
+				AF9D5436F5E2CB80BB9AB1FF /* RainbowCycleVideoEffect.swift */,
 				AD1A57E0B7D24F3E9A8C2C11 /* AdjustVideoEffect.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				1D777AEE1B05282C0928DE2F /* PrivacyInfo.xcprivacy */,
@@ -1218,6 +1224,8 @@
 				4AA410879953EAF907209CA5 /* BricksVideoEffect.swift in Sources */,
 				E5D13268C70E0C097FA36A12 /* LookVideoEffect.swift in Sources */,
 				3E188DF5D2C7934E4E754EF1 /* ColorSplashVideoEffect.swift in Sources */,
+				100AD754594D63E11BC0F501 /* StylizedLookVideoEffect.swift in Sources */,
+				B00BD854C32AF47A7F11C030 /* RainbowCycleVideoEffect.swift in Sources */,
 				AD1A57E0B7D24F3E9A8C2C12 /* AdjustVideoEffect.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				2F7B5DA248607A8E6E3461C2 /* RecorderActivityAttributes.swift in Sources */,

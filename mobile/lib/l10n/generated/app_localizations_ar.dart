@@ -10508,6 +10508,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectColorSplash => 'رشّة لون';
 
   @override
+  String get videoEditorEffectCyberpunk => 'سايبربانك';
+
+  @override
+  String get videoEditorEffectVaporwave => 'فيبورويف';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'دورة قوس قزح';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'ريترو';
 
   @override
