@@ -8236,6 +8236,10 @@
   "@videoEditorEffectShatteredGlass": {
     "description": "Name of a video effect: the picture breaks into shards, as if seen through a shattered pane of glass, each shard slightly shifted and tilted, with bright cracks between them."
   },
+  "videoEditorEffectTinyPlanet": "Tiny Planet",
+  "@videoEditorEffectTinyPlanet": {
+    "description": "Name of a video effect: the picture is rolled up into a little planet, the bottom of the frame becoming the ground in the middle and the top the sky all around it, as in a 'tiny planet' or 'little planet' photo."
+  },
   "videoEditorEffectEightBit": "8-Bit",
   "@videoEditorEffectEightBit": {
     "description": "Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics."

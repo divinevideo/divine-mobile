@@ -17430,6 +17430,12 @@ abstract class AppLocalizations {
   /// **'Shattered Glass'**
   String get videoEditorEffectShatteredGlass;
 
+  /// Name of a video effect: the picture is rolled up into a little planet, the bottom of the frame becoming the ground in the middle and the top the sky all around it, as in a 'tiny planet' or 'little planet' photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiny Planet'**
+  String get videoEditorEffectTinyPlanet;
+
   /// Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics.
   ///
   /// In en, this message translates to:

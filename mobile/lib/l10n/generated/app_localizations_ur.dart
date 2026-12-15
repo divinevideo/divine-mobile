@@ -10381,6 +10381,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'ٹوٹا ہوا شیشہ';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'ننھا سیارہ';
+
+  @override
   String get videoEditorEffectEightBit => '8 بٹ';
 
   @override

@@ -10290,6 +10290,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Kaca Pecah';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Planet Mini';
+
+  @override
   String get videoEditorEffectEightBit => '8-Bit';
 
   @override

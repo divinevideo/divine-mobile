@@ -10300,6 +10300,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Kırık Cam';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Minik Gezegen';
+
+  @override
   String get videoEditorEffectEightBit => '8-Bit';
 
   @override

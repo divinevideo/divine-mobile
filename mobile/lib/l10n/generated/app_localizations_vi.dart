@@ -10337,6 +10337,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Kính vỡ';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Hành tinh tí hon';
+
+  @override
   String get videoEditorEffectEightBit => '8-bit';
 
   @override

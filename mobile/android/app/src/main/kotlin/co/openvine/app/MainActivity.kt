@@ -81,6 +81,7 @@ import co.openvine.app.videoeffects.SwirlVideoEffect
 import co.openvine.app.videoeffects.ThermalVideoEffect
 import co.openvine.app.videoeffects.TiltShiftVideoEffect
 import co.openvine.app.videoeffects.TimeVideoEffects
+import co.openvine.app.videoeffects.TinyPlanetVideoEffect
 import co.openvine.app.videoeffects.TunnelVideoEffect
 import co.openvine.app.videoeffects.WindowLightVideoEffect
 import co.openvine.app.videoeffects.XRayVideoEffect
@@ -235,6 +236,7 @@ class MainActivity : FlutterFragmentActivity() {
         TunnelVideoEffect.register()
         HeatHazeVideoEffect.register()
         ShatteredGlassVideoEffect.register()
+        TinyPlanetVideoEffect.register()
         HandheldSwayVideoEffect.register()
         ZoomBlurVideoEffect.register()
         SpinBlurVideoEffect.register()

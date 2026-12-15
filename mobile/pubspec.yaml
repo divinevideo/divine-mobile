@@ -675,6 +675,7 @@ flutter:
     - shaders/tilt_shift.frag
     - shaders/time_split.frag
     - shaders/time_warp.frag
+    - shaders/tiny_planet.frag
     - shaders/tunnel.frag
     - shaders/window_light.frag
     - shaders/x_ray.frag

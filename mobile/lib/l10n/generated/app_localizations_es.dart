@@ -10491,6 +10491,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Vidrio roto';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Planeta diminuto';
+
+  @override
   String get videoEditorEffectEightBit => '8 bits';
 
   @override

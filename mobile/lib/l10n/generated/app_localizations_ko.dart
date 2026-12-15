@@ -9914,6 +9914,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => '깨진 유리';
 
   @override
+  String get videoEditorEffectTinyPlanet => '리틀 플래닛';
+
+  @override
   String get videoEditorEffectEightBit => '8비트';
 
   @override

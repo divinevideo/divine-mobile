@@ -194,6 +194,11 @@ const heatHazeVideoEffectId = 'divine.heatHaze';
 /// and macOS.
 const shatteredGlassVideoEffectId = 'divine.shatteredGlass';
 
+/// The id Divine's tiny planet is registered under with pro_video_editor, by
+/// the native `TinyPlanetVideoEffect` on Android, iOS and macOS. Its spin is
+/// timed to its window (see [loopingEffectWindowUs]); it does not flash.
+const tinyPlanetVideoEffectId = 'divine.tinyPlanet';
+
 /// The id Divine's zoom blur is registered under with pro_video_editor, by
 /// the native `ZoomBlurVideoEffect` on Android, iOS and macOS.
 const zoomBlurVideoEffectId = 'divine.zoomBlur';
@@ -919,6 +924,12 @@ class EditorEffectType {
     shatteredGlassVideoEffectId,
   );
 
+  /// Tiny planet: the picture rolls up into a little planet, its bottom edge
+  /// the ground in the middle and its top edge the sky all around it. It can
+  /// stand still or spin whole turns over its window, and rolls up from flat
+  /// as it fades in.
+  static const tinyPlanet = EditorEffectType.custom(tinyPlanetVideoEffectId);
+
   /// Zoom blur: the picture streaks outward from its centre, all the time or
   /// on the beat.
   static const zoomBlur = EditorEffectType.custom(zoomBlurVideoEffectId);
@@ -1269,6 +1280,7 @@ class EditorEffectType {
     spiralTunnel,
     heatHaze,
     shatteredGlass,
+    tinyPlanet,
     handheldSway,
     zoomBlur,
     spinBlur,
@@ -1442,7 +1454,8 @@ class EditorEffectType {
       tunnelVideoEffectId ||
       spiralTunnelVideoEffectId ||
       heatHazeVideoEffectId ||
-      shatteredGlassVideoEffectId => EditorEffectCategory.distort,
+      shatteredGlassVideoEffectId ||
+      tinyPlanetVideoEffectId => EditorEffectCategory.distort,
       lightLeakVideoEffectId ||
       lightRaysVideoEffectId ||
       anamorphicVideoEffectId ||
@@ -2543,6 +2556,7 @@ List<Duration> _spacedForFireworks(List<Duration> beats) {
 
 /// The custom effects timed to their window when they play all through it:
 /// the handheld sway, the speed lines and the hologram, which repeat over it,
+/// and the tiny planet, which spins whole turns over it,
 /// so one over the whole video ends where it began and loops without a jump,
 /// the film burn, which burns through once over it, the firelight, whose
 /// flicker blends back into its start over the window's last second, the
@@ -2553,6 +2567,7 @@ List<Duration> _spacedForFireworks(List<Duration> beats) {
 const Set<String> _loopingVideoEffectIds = {
   handheldSwayVideoEffectId,
   speedLinesVideoEffectId,
+  tinyPlanetVideoEffectId,
   hologramVideoEffectId,
   filmBurnVideoEffectId,
   firelightVideoEffectId,

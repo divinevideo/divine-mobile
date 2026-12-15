@@ -10470,6 +10470,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Счупено стъкло';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Малка планета';
+
+  @override
   String get videoEditorEffectEightBit => '8-битов';
 
   @override
