@@ -10472,6 +10472,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectEmboss => 'نقش بارز';
 
   @override
+  String get videoEditorEffectBlueprint => 'مخطط أزرق';
+
+  @override
   String get videoEditorEffectTealOrange => 'تيل وبرتقالي';
 
   @override
@@ -11632,6 +11635,21 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorTextShadowColor => 'لون الظل';
+
+  @override
+  String get videoEditorTextLook => 'التأثير';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'لمعان';
+
+  @override
+  String get videoEditorTextLookStrength => 'قوة التأثير';
+
+  @override
+  String get videoEditorTextLookColor => 'لون التأثير';
 
   @override
   String get videoEditorTextLineHeight => 'ارتفاع السطر';

@@ -1,12 +1,14 @@
 // ABOUTME: Tests for TextEffectsPreviewText: only the fill takes the
-// ABOUTME: highlight color or the gradient; outline and shadow keep theirs.
+// ABOUTME: highlight color or the gradient; outline and shadow keep theirs;
+// ABOUTME: a look shows at its still frame.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
 import 'package:openvine/widgets/video_editor/text_effects_preview_text.dart';
-import 'package:pro_image_editor/pro_image_editor.dart' show TextGradient;
+import 'package:pro_image_editor/pro_image_editor.dart'
+    show TextGradient, TextLayerEffectType;
 
 void main() {
   group(TextEffectsPreviewText, () {
@@ -135,6 +137,26 @@ void main() {
         );
         expect(masked.style?.foreground, isNull);
         expect(find.byType(Text), findsNWidgets(2));
+      });
+    });
+    group('look', () {
+      testWidgets('casts the halo of a neon look around the glyphs', (
+        tester,
+      ) async {
+        final neon = TextEffects.none.withLookType(TextLayerEffectType.neon);
+        await pump(tester, effects: neon);
+
+        final shadows = tester.widget<Text>(find.byType(Text)).style?.shadows;
+        expect(shadows, neon.look!.shadowsAt(style.fontSize!));
+      });
+
+      testWidgets('lays the band of a shine over the fill', (tester) async {
+        await pump(
+          tester,
+          effects: TextEffects.none.withLookType(TextLayerEffectType.shine),
+        );
+
+        expect(find.byType(ShaderMask), findsOneWidget);
       });
     });
   });

@@ -10359,6 +10359,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Cetak Timbul';
 
   @override
+  String get videoEditorEffectBlueprint => 'Cetak Biru';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Oranye';
 
   @override
@@ -11518,6 +11521,21 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorTextShadowColor => 'Warna bayangan';
+
+  @override
+  String get videoEditorTextLook => 'Efek';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Kilau';
+
+  @override
+  String get videoEditorTextLookStrength => 'Kekuatan efek';
+
+  @override
+  String get videoEditorTextLookColor => 'Warna efek';
 
   @override
   String get videoEditorTextLineHeight => 'Tinggi baris';

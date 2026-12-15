@@ -10406,6 +10406,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Chạm nổi';
 
   @override
+  String get videoEditorEffectBlueprint => 'Bản thiết kế';
+
+  @override
   String get videoEditorEffectTealOrange => 'Xanh ngọc & Cam';
 
   @override
@@ -11566,6 +11569,21 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorTextShadowColor => 'Màu bóng';
+
+  @override
+  String get videoEditorTextLook => 'Hiệu ứng';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Vệt sáng';
+
+  @override
+  String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';
+
+  @override
+  String get videoEditorTextLookColor => 'Màu hiệu ứng';
 
   @override
   String get videoEditorTextLineHeight => 'Chiều cao dòng';

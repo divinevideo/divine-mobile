@@ -10674,6 +10674,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Relief';
 
   @override
+  String get videoEditorEffectBlueprint => 'Plan tehnic';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override
@@ -11845,6 +11848,21 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorTextShadowColor => 'Culoarea umbrei';
+
+  @override
+  String get videoEditorTextLook => 'Efect';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Luciu';
+
+  @override
+  String get videoEditorTextLookStrength => 'Intensitatea efectului';
+
+  @override
+  String get videoEditorTextLookColor => 'Culoarea efectului';
 
   @override
   String get videoEditorTextLineHeight => 'Înălțimea rândului';

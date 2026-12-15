@@ -339,6 +339,10 @@ const hologramVideoEffectId = 'divine.hologram';
 /// native `EmbossVideoEffect` on Android, iOS and macOS.
 const embossVideoEffectId = 'divine.emboss';
 
+/// The id Divine's blueprint is registered under with pro_video_editor, by
+/// the native `BlueprintVideoEffect` on Android, iOS and macOS.
+const blueprintVideoEffectId = 'divine.blueprint';
+
 /// The id Divine's pop art grid is registered under with pro_video_editor, by
 /// the native `PopArtVideoEffect` on Android, iOS and macOS.
 const popArtVideoEffectId = 'divine.popArt';
@@ -463,8 +467,8 @@ enum EditorEffectCategory {
 
   /// The picture is redrawn in another medium (paint, pencil, print, paper,
   /// thread, bricks, glass, neon or characters), seen through another
-  /// camera (thermal, night vision, X-ray), projected as a hologram or
-  /// pressed into a metal plate.
+  /// camera (thermal, night vision, X-ray), projected as a hologram,
+  /// pressed into a metal plate or drawn up as a blueprint.
   art,
 
   /// The picture breaks up digitally.
@@ -1009,6 +1013,11 @@ class EditorEffectType {
   /// It holds still.
   static const emboss = EditorEffectType.custom(embossVideoEffectId);
 
+  /// Blueprint: the picture's outlines drawn in thin white and pale cyan
+  /// lines on deep Prussian-blue paper, over a faint grid, like an
+  /// architectural blueprint. It holds still.
+  static const blueprint = EditorEffectType.custom(blueprintVideoEffectId);
+
   /// Pop art: four copies in a grid, each screen-printed in three flat tones
   /// of its own bold colours.
   static const popArt = EditorEffectType.custom(popArtVideoEffectId);
@@ -1294,6 +1303,7 @@ class EditorEffectType {
     xRay,
     hologram,
     emboss,
+    blueprint,
     tealOrange,
     warmFilm,
     slideFilm,
@@ -1419,7 +1429,8 @@ class EditorEffectType {
       nightVisionVideoEffectId ||
       xRayVideoEffectId ||
       hologramVideoEffectId ||
-      embossVideoEffectId => EditorEffectCategory.art,
+      embossVideoEffectId ||
+      blueprintVideoEffectId => EditorEffectCategory.art,
       fisheyeVideoEffectId ||
       pinchVideoEffectId ||
       dropsVideoEffectId ||
