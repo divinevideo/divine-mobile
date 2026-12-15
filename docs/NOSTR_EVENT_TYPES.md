@@ -368,7 +368,8 @@ their own part of one split-screen video
   and does not start with `/`
 - A signal goes only to the person's inbox relays (kind 10050) that are the
   environment's Divine relay, the same address the app advertises as its own
-  inbox, and never to the default pool. A local-network relay is admitted for
+  inbox. Discovery also asks only that relay so unrelated relays cannot see
+  which conversation prompted it. A local-network relay is admitted for
   typing only when it is that same configured relay, which the local stack
   needs; message sends keep the stricter rule
 - Timing: at most one signal per person every 30 seconds, sent on the leading

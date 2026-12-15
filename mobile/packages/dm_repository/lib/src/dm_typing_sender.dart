@@ -61,9 +61,8 @@ enum DmTypingSendOutcome {
   dropped,
 }
 
-/// A person's inbox as a typing signal reads it: the relays their kind-10050
-/// lists when a relay returned it, else `null`, and whether the read was
-/// inconclusive rather than finding no list.
+/// A person's inbox as a typing signal reads it: the allowlisted relays
+/// their kind-10050 names, and whether the lookup was inconclusive.
 typedef DmTypingInbox = ({List<String>? relays, bool unreadable});
 
 /// The account a typing signal goes out for: its owner, the session it was
@@ -109,14 +108,13 @@ class DmTypingSender {
   /// [policy] is the one the typing read uses: whether the account shares
   /// typing and is restricted. [isCurrent] answers whether a
   /// [DmTypingSendSession] is still the repository's. [inboxRelays] reads
-  /// the person's inbox, logging nothing that names them. [isPermitted]
-  /// applies the send policy. [isHidden] is the person's DM hide state, true
-  /// while unknown.
+  /// the person's allowed inbox relays, logging nothing that names them.
+  /// [isPermitted] applies the send policy. [isHidden] is the person's DM
+  /// hide state, true while unknown.
   DmTypingSender({
     required NostrClient nostrClient,
     required bool Function() isEnabled,
     required DmTypingPolicy policy,
-    required Set<String> relayAllowlist,
     required DmTypingSendSession? Function() session,
     required bool Function(DmTypingSendSession session) isCurrent,
     required Stream<bool> Function(String peer) watchEligible,
@@ -128,9 +126,6 @@ class DmTypingSender {
   }) : _nostrClient = nostrClient,
        _isEnabled = isEnabled,
        _policy = policy,
-       _allowlist = {
-         for (final url in relayAllowlist) normalizeRelayUrl(url) ?? url,
-       },
        _session = session,
        _isCurrent = isCurrent,
        _watchEligible = watchEligible,
@@ -143,7 +138,6 @@ class DmTypingSender {
   final NostrClient _nostrClient;
   final bool Function() _isEnabled;
   final DmTypingPolicy _policy;
-  final Set<String> _allowlist;
   final DmTypingSendSession? Function() _session;
   final bool Function(DmTypingSendSession session) _isCurrent;
   final Stream<bool> Function(String peer) _watchEligible;
@@ -370,13 +364,9 @@ class DmTypingSender {
       inbox = (relays: read.relays, unreadable: read.unreadable, at: askedAt);
       state.inbox = inbox;
     }
-    final listed = inbox.relays;
-    if (listed == null) return const [];
     return [
-      for (final url in {
-        for (final relay in listed) normalizeRelayUrl(relay) ?? relay,
-      })
-        if (_allowlist.contains(url) && _nostrClient.isRelayAllowed(url)) url,
+      for (final relay in inbox.relays ?? const <String>[])
+        if (_nostrClient.isRelayAllowed(relay)) relay,
     ];
   }
 

@@ -836,12 +836,9 @@ class DmRepository {
     EventKind.fileMessage,
   };
 
-  /// The relays known to give a typing wrap only to the person it is for.
-  /// A signal goes to the person's inbox relays on this list, and nowhere
-  /// else; compared after [normalizeRelayUrl]. A relay on it that their list
-  /// names is used even on a local host, which #6585 refuses in a list
-  /// someone else wrote: it is our own configuration. Empty unless the app
-  /// supplies it, which sends nothing.
+  /// Relays known to deliver typing wraps only to their recipients. Both
+  /// typing inbox discovery and the signal itself are limited to these relays.
+  /// A local URL is allowed only when configured here, as in the local stack.
   final Set<String> _typingRelayAllowlist;
 
   /// The clock typing signals are dated, spaced and aged by.
@@ -6715,18 +6712,11 @@ class DmRepository {
   /// The cap is well above NIP-17's own "keep it to 1-3 relays" guidance:
   /// the point is to turn unbounded into a small constant, not to be tight,
   /// because truncating a real user silently costs them reachability.
-  ///
-  /// [trustedRelays], normalized, are relays of our own configuration: one a
-  /// remote list names is admitted on our terms, a local host included, as it
-  /// makes this device dial nothing the counterparty chose. Only typing passes
-  /// any (#11819). [quiet] logs nothing that names [pubkey].
   List<String> _admitDmRelays(
     Iterable<String> urls,
     String pubkey,
-    _DmRelayListSource source, {
-    bool quiet = false,
-    Set<String> trustedRelays = const {},
-  }) {
+    _DmRelayListSource source,
+  ) {
     if (source == _DmRelayListSource.selfAuthored) {
       final admitted = <String>{};
       for (final url in urls) {
@@ -6749,32 +6739,20 @@ class DmRepository {
       );
       return admitted.take(RelayListCaps.dmInbox).toList();
     }
-    final trusted = <String>{
-      for (final url in urls)
-        if (trustedRelays.isNotEmpty &&
-            trustedRelays.contains(normalizeRelayUrl(url) ?? url))
-          url,
-    };
-    final admitted = admitRemoteSuppliedRelays(
-      urls.where((url) => !trusted.contains(url)),
+    return admitRemoteSuppliedRelays(
+      urls,
       cap: RelayListCaps.dmInbox,
-      onRejected: quiet
-          ? null
-          : (url) => Log.warning(
-              'Refusing DM inbox relay advertised by ${pubkeyForLogs(pubkey)}: '
-              '$url',
-              category: LogCategory.system,
-            ),
-      onTruncated: quiet
-          ? null
-          : (kept, total) => Log.warning(
-              'kind-10050 for ${pubkeyForLogs(pubkey)} lists $total relays; '
-              'routing to the first $kept',
-              category: LogCategory.system,
-            ),
+      onRejected: (url) => Log.warning(
+        'Refusing DM inbox relay advertised by ${pubkeyForLogs(pubkey)}: $url',
+        category: LogCategory.system,
+      ),
+      onTruncated: (kept, total) => Log.warning(
+        'kind-10050 for ${pubkeyForLogs(pubkey)} lists $total relays; routing '
+        'to the first '
+        '$kept',
+        category: LogCategory.system,
+      ),
     );
-    if (trusted.isEmpty) return admitted;
-    return {...trusted, ...admitted}.take(RelayListCaps.dmInbox).toList();
   }
 
   /// Queries [pubkey]'s kind-10050 DM inbox relay list and reports a
@@ -6817,11 +6795,6 @@ class DmRepository {
     // History restore reads with the history-page policy instead of the
     // short budgets the send path and the publish need (#9472).
     bool forHistory = false,
-    // Typing reads a person's inbox before its signals (#11819): it logs
-    // nothing that names them, and admits the relays of its allowlist they
-    // list, which are our own (see [_admitDmRelays]).
-    bool quiet = false,
-    Set<String> trustedRelays = const {},
   }) async {
     final elapsed = Stopwatch()..start();
     final budget = forHistory ? _historyInboxReadBudget : inboxResolutionBudget;
@@ -6872,7 +6845,6 @@ class DmRepository {
               _dmInboxLookupRelays,
               pubkey: pubkey,
               leg: 'the indexer',
-              quiet: quiet,
             )
           : const <String>[];
       final listedLeg = listedRelays.isEmpty
@@ -7001,7 +6973,7 @@ class DmRepository {
       // [advertisedRelay].
       void logInconclusiveRead() {
         final reason = inconclusiveReason;
-        if (reason == null || quiet) return;
+        if (reason == null) return;
         final who = isRecipient ? 'Recipient' : 'Own';
         final consequence = switch ((
           requireAuthoritative,
@@ -7038,7 +7010,7 @@ class DmRepository {
                 event.pubkey == pubkey)
               event,
         ];
-        if (!quiet && relayLists.length < events.length) {
+        if (relayLists.length < events.length) {
           Log.warning(
             'Ignoring off-filter DM inbox relay response for '
             '${pubkeyForLogs(pubkey)}',
@@ -7056,8 +7028,6 @@ class DmRepository {
             pubkey,
             relayLists,
             budget: inboxResolutionBudget - elapsed.elapsed,
-            quiet: quiet,
-            trustedRelays: trustedRelays,
           );
           if (absentOrFailed == _OwnDmInboxState.absent ||
               fromWriteRelays.state == _OwnDmInboxState.found) {
@@ -7074,13 +7044,7 @@ class DmRepository {
       }
       // Newest wins for a replaceable event served from multiple relays.
       matchingEvents.sort(_compareInboxLists);
-      final inbox = _classifyInboxList(
-        matchingEvents.first,
-        pubkey,
-        source,
-        quiet: quiet,
-        trustedRelays: trustedRelays,
-      );
+      final inbox = _classifyInboxList(matchingEvents.first, pubkey, source);
       final relays = inbox.relays;
       if (relays == null) {
         return (
@@ -7108,13 +7072,11 @@ class DmRepository {
       // says nothing about them. Collapsing the two is #7317, and routing a
       // new timeout into `absent` would make that defect more reachable.
       // The detailed result preserves that distinction for every caller.
-      if (!quiet) {
-        Log.warning(
-          'DM inbox resolution for ${pubkeyForLogs(pubkey)} exceeded '
-          '${budget.inMilliseconds}ms; treating as unread',
-          category: LogCategory.system,
-        );
-      }
+      Log.warning(
+        'DM inbox resolution for ${pubkeyForLogs(pubkey)} exceeded '
+        '${budget.inMilliseconds}ms; treating as unread',
+        category: LogCategory.system,
+      );
       return (
         state: _OwnDmInboxState.failed,
         relays: null,
@@ -7123,10 +7085,7 @@ class DmRepository {
       );
     } on Object catch (e) {
       Log.warning(
-        quiet
-            ? 'Failed to resolve a DM inbox (${e.runtimeType})'
-            : 'Failed to resolve DM inbox relays for ${pubkeyForLogs(pubkey)}: '
-                  '$e',
+        'Failed to resolve DM inbox relays for ${pubkeyForLogs(pubkey)}: $e',
         category: LogCategory.system,
       );
       return (
@@ -7154,45 +7113,34 @@ class DmRepository {
   ({_OwnDmInboxState state, List<String>? relays}) _classifyInboxList(
     Event list,
     String pubkey,
-    _DmRelayListSource source, {
-    bool quiet = false,
-    Set<String> trustedRelays = const {},
-  }) {
-    // Accept both `relay` (the kind-10050 spec tag) and `r` tags. The whole
-    // point of #4974 is reading a 10050 a user advertised from ANOTHER client,
-    // and some clients write `r` tags; within a kind-10050 event both
-    // unambiguously denote DM inbox relays. Matches divine-web's
-    // resolveDmReadRelays.
-    final advertised = [
-      for (final tag in list.tags)
-        if (tag.length >= 2 &&
-            (tag[0] == 'relay' || tag[0] == 'r') &&
-            tag[1].isNotEmpty)
-          tag[1],
-    ];
-    final relays = _admitDmRelays(
-      advertised,
-      pubkey,
-      source,
-      quiet: quiet,
-      trustedRelays: trustedRelays,
-    );
+    _DmRelayListSource source,
+  ) {
+    final advertised = _advertisedInboxRelays(list);
+    final relays = _admitDmRelays(advertised, pubkey, source);
     if (relays.isNotEmpty) {
       return (state: _OwnDmInboxState.found, relays: relays);
     }
     if (advertised.isEmpty || source != _DmRelayListSource.remote) {
       return (state: _OwnDmInboxState.absent, relays: null);
     }
-    if (!quiet) {
-      Log.warning(
-        'Recipient kind-10050 for ${pubkeyForLogs(pubkey)} names only relays '
-        'this device will not dial — treating the inbox as unreadable, NOT '
-        'scoring a fallback-pool publish as delivered (#7317)',
-        category: LogCategory.system,
-      );
-    }
+    Log.warning(
+      'Recipient kind-10050 for ${pubkeyForLogs(pubkey)} names only relays '
+      'this device will not dial — treating the inbox as unreadable, NOT '
+      'scoring a fallback-pool publish as delivered (#7317)',
+      category: LogCategory.system,
+    );
     return (state: _OwnDmInboxState.failed, relays: null);
   }
+
+  /// A kind-10050 names its inbox relays with `relay` tags. Some clients
+  /// use `r` instead, which also denotes an inbox relay in this event kind.
+  static List<String> _advertisedInboxRelays(Event list) => [
+    for (final tag in list.tags)
+      if (tag.length >= 2 &&
+          (tag[0] == 'relay' || tag[0] == 'r') &&
+          tag[1].isNotEmpty)
+        tag[1],
+  ];
 
   /// Runs one kind-10050 lookup leg, keeping why the client skipped it when
   /// it did.
@@ -7219,14 +7167,13 @@ class DmRepository {
     required String pubkey,
     required String leg,
     String lookup = 'Recipient',
-    bool quiet = false,
   }) {
     final admitted = <String>[];
     final refused = <String>[];
     for (final relay in relays) {
       (_nostrClient.isRelayAllowed(relay) ? admitted : refused).add(relay);
     }
-    if (refused.isNotEmpty && !quiet) {
+    if (refused.isNotEmpty) {
       Log.info(
         '$lookup kind-10050 lookup for ${pubkeyForLogs(pubkey)}: not asking '
         '$leg ${refused.join(', ')} — this build locks relays to its own host '
@@ -7282,8 +7229,6 @@ class DmRepository {
     String pubkey,
     List<Event> relayLists, {
     required Duration budget,
-    bool quiet = false,
-    Set<String> trustedRelays = const {},
   }) async {
     const absent = (
       state: _OwnDmInboxState.absent,
@@ -7322,7 +7267,6 @@ class DmRepository {
       writeRelays.where((url) => !asked.contains(RelayAddrUtil.handle(url))),
       pubkey: pubkey,
       leg: 'their write relays',
-      quiet: quiet,
     ).take(_dmInboxOutboxRelayCap).toList();
     if (targets.isEmpty) return absent;
 
@@ -7363,8 +7307,6 @@ class DmRepository {
         lists.first,
         pubkey,
         _DmRelayListSource.remote,
-        quiet: quiet,
-        trustedRelays: trustedRelays,
       );
       return (
         state: inbox.state,
@@ -7377,14 +7319,12 @@ class DmRepository {
       final reason = result.noRelays
           ? 'no relay took the REQ'
           : _unsettledLegReason(leg.skippedReason);
-      if (!quiet) {
-        Log.warning(
-          'Recipient kind-10050 lookup for ${pubkeyForLogs(pubkey)} on their '
-          'write relays was inconclusive ($reason) — routing to the default '
-          'pool, and NOT scoring the publish as delivered (#7317)',
-          category: LogCategory.system,
-        );
-      }
+      Log.warning(
+        'Recipient kind-10050 lookup for ${pubkeyForLogs(pubkey)} on their '
+        'write relays was inconclusive ($reason) — routing to the default '
+        'pool, and NOT scoring the publish as delivered (#7317)',
+        category: LogCategory.system,
+      );
       return (
         state: _OwnDmInboxState.failed,
         relays: null,
@@ -17929,11 +17869,9 @@ class DmRepository {
   Stream<String> get userPubkeyStream => _userPubkeyController.stream;
 
   /// Emits the time (unix seconds) of each typing signal accepted from
-  /// [peerPubkey] while the 1:1 chat with them is open: the rumor's
-  /// `created_at`, capped at this device's clock like [DmMessage.createdAt],
-  /// so a message the peer sends after a signal is never older than it. Emits
-  /// `null` when the typing window closes (eligibility drops or the app is
-  /// hidden or paused) so an active indicator clears immediately.
+  /// [peerPubkey] while the 1:1 chat with them is open, using the rumor's
+  /// `created_at`. Emits `null` when the typing window closes (eligibility
+  /// drops or the app is hidden or paused) to clear an active indicator.
   ///
   /// Listen while the chat is on screen and cancel when it closes. The
   /// kind-21059 read is open only while the chat is accepted, the peer is
@@ -18007,7 +17945,6 @@ class DmRepository {
     nostrClient: _nostrClient,
     isEnabled: _isTypingSendEnabled,
     policy: _typingPolicy,
-    relayAllowlist: _typingRelayAllowlist,
     session: () {
       final owner = _ownerPubkey;
       final signer = _signer;
@@ -18027,23 +17964,57 @@ class DmRepository {
     now: _typingNow,
   );
 
-  /// [peer]'s inbox as a typing signal reads it: logging nothing that names
-  /// them, and admitting a relay of [_typingRelayAllowlist] they list even on
-  /// a local host. #6585 refuses hosts the counterparty chose; these are our
-  /// own configuration. Every DM send keeps the remote terms.
+  /// Looks for [peer]'s inbox only on the relays that may carry their typing
+  /// signal. Querying the rest of the pool would reveal the peer and timing
+  /// of a keystroke to unrelated relays.
   Future<DmTypingInbox> _typingInbox(String peer) async {
-    final read = await _queryOwnDmInbox(
-      peer,
-      requireAuthoritative: false,
-      quiet: true,
-      trustedRelays: {
-        for (final url in _typingRelayAllowlist) normalizeRelayUrl(url) ?? url,
-      },
-    );
-    return (
-      relays: read.state == _OwnDmInboxState.found ? read.relays : null,
-      unreadable: read.state == _OwnDmInboxState.failed,
-    );
+    final targets = {
+      for (final url in _typingRelayAllowlist)
+        if (normalizeRelayUrl(url) case final String normalized)
+          if (_nostrClient.isRelayAllowed(normalized)) normalized,
+    };
+    if (targets.isEmpty) return (relays: null, unreadable: false);
+    try {
+      final read = await _nostrClient
+          .queryEventsDetailed(
+            [
+              nostr_filter.Filter(
+                authors: [peer],
+                kinds: const [EventKind.dmRelaysList],
+                limit: 1,
+              ),
+            ],
+            useCache: false,
+            tempRelays: targets.toList(),
+            relayTypes: const [RelayType.temp],
+            requireAllRelaysSettled: true,
+          )
+          .timeout(inboxResolutionBudget);
+      final lists = [
+        for (final event in read.events)
+          if (event.kind == EventKind.dmRelaysList && event.pubkey == peer)
+            event,
+      ]..sort(_compareInboxLists);
+      if (lists.isEmpty) {
+        return (relays: null, unreadable: read.timedOut || read.noRelays);
+      }
+      return (
+        relays: targets
+            .intersection(
+              _advertisedInboxRelays(
+                lists.first,
+              ).map(normalizeRelayUrl).whereType<String>().toSet(),
+            )
+            .toList(),
+        unreadable: false,
+      );
+    } on Object catch (error) {
+      Log.warning(
+        'Failed to resolve a typing inbox (${error.runtimeType})',
+        category: LogCategory.system,
+      );
+      return (relays: null, unreadable: true);
+    }
   }
 
   late final DmTypingReceiver _typingReceiver = DmTypingReceiver(

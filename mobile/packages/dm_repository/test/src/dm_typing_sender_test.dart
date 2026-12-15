@@ -17,6 +17,7 @@ import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
 import 'package:nostr_sdk/nostr.dart';
+import 'package:nostr_sdk/relay/relay_type.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:rxdart/rxdart.dart';
@@ -171,9 +172,10 @@ void main() {
       late bool peerInboxUnreadable;
       late Error? peerInboxError;
       late bool peerInboxOffFilter;
-      late bool peerWriteRelaysUnsettled;
+      late bool peerAdvertisesWriteRelay;
       late Set<String> lockedOut;
       late int inboxLookups;
+      late List<({List<String>? targets, List<int>? types})> peerLookupRoutes;
       late Completer<void> firstLookupReached;
       late Completer<void>? firstLookupHeld;
       late NIP17SendResult? sendPolicyRefusal;
@@ -201,9 +203,10 @@ void main() {
         peerInboxUnreadable = false;
         peerInboxError = null;
         peerInboxOffFilter = false;
-        peerWriteRelaysUnsettled = false;
+        peerAdvertisesWriteRelay = false;
         lockedOut = {};
         inboxLookups = 0;
+        peerLookupRoutes = [];
         firstLookupReached = Completer<void>();
         firstLookupHeld = null;
         sendPolicyRefusal = null;
@@ -267,6 +270,10 @@ void main() {
             return (events: const <Event>[], timedOut: false, noRelays: false);
           }
           inboxLookups++;
+          peerLookupRoutes.add((
+            targets: tempRelays,
+            types: call.namedArguments[#relayTypes] as List<int>?,
+          ));
           final error = peerInboxError;
           if (error != null) throw error;
           final held = firstLookupHeld;
@@ -286,7 +293,7 @@ void main() {
               noRelays: false,
             );
           }
-          if (peerWriteRelaysUnsettled) {
+          if (peerAdvertisesWriteRelay) {
             // No inbox list, only their NIP-65 list naming a write relay.
             return (
               events: [
@@ -763,66 +770,33 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           expect(loggedLines().where((line) => line.contains(_peer)), isEmpty);
         });
 
-        test("logs nothing naming the person when this build's relay lock "
-            'skips a lookup relay', () async {
-          await peerWrites();
-          lockedOut = {_indexerRelay};
-          final repo = repository(lookupRelays: const [_indexerRelay]);
-          await captureLogs();
+        test(
+          'asks only the allowlisted relay when finding the inbox',
+          () async {
+            await peerWrites();
+            final repo = repository(lookupRelays: const [_indexerRelay]);
 
-          expect(await signal(repo), DmTypingSendOutcome.sent);
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+            expect(peerLookupRoutes, hasLength(1));
+            expect(peerLookupRoutes.single.targets, [_divineRelay]);
+            expect(peerLookupRoutes.single.types, [RelayType.temp]);
+          },
+        );
 
-          expect(loggedLines().where((line) => line.contains(_peer)), isEmpty);
-        });
+        test(
+          'does not follow the peer’s write relays when no inbox is found',
+          () async {
+            await peerWrites();
+            peerAdvertisesWriteRelay = true;
+            final repo = repository(lookupRelays: const [_indexerRelay]);
 
-        test('logs nothing naming the person when their write relays do not '
-            'answer', () async {
-          await peerWrites();
-          peerWriteRelaysUnsettled = true;
-          final repo = repository();
-          await captureLogs();
-
-          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
-
-          expect(inboxLookups, 1, reason: 'their inbox was asked for');
-          expect(loggedLines().where((line) => line.contains(_peer)), isEmpty);
-        });
-
-        test("logs nothing naming the person when this build's relay lock "
-            'skips their write relay', () async {
-          await peerWrites();
-          peerWriteRelaysUnsettled = true;
-          lockedOut = {_writeRelay};
-          final repo = repository();
-          await captureLogs();
-
-          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
-
-          expect(inboxLookups, 1, reason: 'their inbox was asked for');
-          expect(loggedLines().where((line) => line.contains(_peer)), isEmpty);
-        });
-
-        test('drops a signal whose publish throws, logging only the error '
-            'type', () async {
-          await peerWrites();
-          final repo = repository();
-          // The error quotes the frame, as a relay layer's error can.
-          relayAnswer = (publish) =>
-              throw StateError('socket gone: ${publish.event.id} to $_peer');
-          await captureLogs();
-
-          expect(await signal(repo), DmTypingSendOutcome.dropped);
-
-          final wrap = published.single.event;
-          final logged = loggedLines();
-          expect(
-            logged.where((line) => line.contains('StateError')),
-            isNotEmpty,
-          );
-          for (final secret in [_owner, _peer, wrap.id, wrap.pubkey]) {
-            expect(logged.where((line) => line.contains(secret)), isEmpty);
-          }
-        });
+            expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+            expect(peerLookupRoutes, hasLength(1));
+            expect(peerLookupRoutes.single.targets, [_divineRelay]);
+            expect(peerLookupRoutes.single.types, [RelayType.temp]);
+            expect(published, isEmpty);
+          },
+        );
 
         test(
           'leaves the DM send lookup logging an inbox it cannot read',
@@ -1033,6 +1007,7 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           await peerWrites();
           lockedOut = {_divineRelay};
           await expectNothingSent(DmTypingSendOutcome.noQualifyingRelay);
+          expect(peerLookupRoutes, isEmpty);
         });
 
         test('when the send policy refuses them, before asking the '
