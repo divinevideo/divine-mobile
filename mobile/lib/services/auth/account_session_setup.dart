@@ -298,29 +298,6 @@ extension _AccountSessionSetup on AuthService {
           prefs.get('current_user_pubkey_hex') == pubkeyHex &&
           prefs.get(kAuthenticationSourceKey) == source.code &&
           prefs.get(kLastUsedNpubKey) == keyContainer.npub;
-      // Store identity keys for multi-account switching
-      try {
-        await _keyStorage.storeIdentityKeyContainer(
-          keyContainer.npub,
-          keyContainer,
-        );
-        ensureCurrent();
-        Log.debug(
-          '_setupUserSession: identity keys stored for multi-account',
-          name: 'AuthService',
-          category: LogCategory.auth,
-        );
-      } on AccountActivationRetiredException {
-        rethrow;
-      } catch (e) {
-        // Best-effort — external signers may not have local keys to store
-        Log.debug(
-          '_setupUserSession: could not store identity keys '
-          '(expected for external signers): $e',
-          name: 'AuthService',
-          category: LogCategory.auth,
-        );
-      }
 
       ensureCurrent();
       if (newlyRegistered || identical(freshlyGenerated?.keys, keyContainer)) {
@@ -379,6 +356,33 @@ extension _AccountSessionSetup on AuthService {
       // when editing profile or publishing content.
       ensureCurrent();
       unawaited(_performDiscovery());
+
+      // Store identity keys for multi-account switching. This runs after the
+      // auth state flips because the native splash waits for that flip, and
+      // on a restore the write only repeats what an earlier session stored
+      // (#11993). Callers still await it before they touch PRIMARY again.
+      try {
+        await _keyStorage.storeIdentityKeyContainer(
+          keyContainer.npub,
+          keyContainer,
+        );
+        ensureCurrent();
+        Log.debug(
+          '_setupUserSession: identity keys stored for multi-account',
+          name: 'AuthService',
+          category: LogCategory.auth,
+        );
+      } on AccountActivationRetiredException {
+        rethrow;
+      } catch (e) {
+        // Best-effort — external signers may not have local keys to store
+        Log.debug(
+          '_setupUserSession: could not store identity keys '
+          '(expected for external signers): $e',
+          name: 'AuthService',
+          category: LogCategory.auth,
+        );
+      }
     } on UserDataCleanupException {
       if (identical(tentativeIdentity, _currentIdentity)) {
         _retireAccountActivation();

@@ -445,7 +445,26 @@ CuratedListRepository curatedListRepository(Ref ref) {
     // dispose this repository and deny late previews through the mounted gate.
     videoFilter: (video) =>
         !ref.mounted || ref.read(curatedListThumbnailFilterProvider)(video),
+    // The same read the series player uses, so a cover and the episode behind
+    // it follow the same moderation labels.
+    videosReader: (videoIds, {required onContentFiltered}) async => ref.mounted
+        ? await ref
+              .read(videosRepositoryProvider)
+              .getVideosForList(
+                videoIds,
+                includeFeedShape: false,
+                onContentFiltered: onContentFiltered,
+              )
+        : const [],
+    // Lightweight token per policy version so the repository cache never holds
+    // a strong reference to retired filter closures and their VideosRepository.
+    videoPolicy: () =>
+        ref.mounted ? ref.read(curatedListThumbnailPolicyTokenProvider) : null,
   );
+
+  ref.listen(curatedListThumbnailPolicyTokenProvider, (_, _) {
+    repository.clearSeriesEpisodeCovers();
+  });
 
   // Bridge: push curated list updates from legacy service into repository
   ref.listen(curatedListsStateProvider, (_, next) {
@@ -479,6 +498,15 @@ class VideoDeletionVersion extends Notifier<int> {
     return 0;
   }
 }
+
+/// Lightweight identity token that changes whenever
+/// [curatedListThumbnailFilterProvider] rebuilds, letting long-lived caches
+/// invalidate on policy changes without retaining filter closures or retired
+/// [VideosRepository] instances.
+final curatedListThumbnailPolicyTokenProvider = Provider<Object>((ref) {
+  ref.watch(curatedListThumbnailFilterProvider);
+  return Object();
+});
 
 /// Shared preview policy for My Lists and public list search.
 ///

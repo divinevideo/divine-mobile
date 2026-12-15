@@ -915,6 +915,8 @@ void main() {
           l10n.videoEditorEffectFocusOut,
           l10n.videoEditorEffectShutterOpen,
           l10n.videoEditorEffectShutterClose,
+          l10n.videoEditorEffectBlindsOpen,
+          l10n.videoEditorEffectBlindsClose,
         ]),
       );
     });

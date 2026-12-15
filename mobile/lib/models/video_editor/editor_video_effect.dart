@@ -393,6 +393,8 @@ const introPixelateVideoEffectId = 'divine.introPixelate';
 const outroPixelateVideoEffectId = 'divine.outroPixelate';
 const introShutterVideoEffectId = 'divine.introShutter';
 const outroShutterVideoEffectId = 'divine.outroShutter';
+const introBlindsVideoEffectId = 'divine.introBlinds';
+const outroBlindsVideoEffectId = 'divine.outroBlinds';
 
 /// How long a new intro or outro lasts, except a countdown (see
 /// [countdownEffectDuration]); the timeline can trim it.
@@ -588,12 +590,19 @@ enum IntroOutroLook {
   /// each overlapping the next, spin open from the middle or shut over the
   /// picture. Five blades at 0, up to twelve at 1. Unlike the [circle], the
   /// opening between them is a turning polygon.
-  shutter;
+  shutter,
+
+  /// Venetian blinds: dark slats, lit from above, turn open about their
+  /// middles until they are lines and vanish, or turn shut over the picture,
+  /// the top ones a little ahead of the lower ones. Six slats at 0, up to
+  /// twenty at 1. Unlike the [cinema] bars, which slide shut from the edges
+  /// of their bands, each slat turns in the middle of its own.
+  blinds;
 
   /// The intensity a newly picked intro or outro of this look starts at:
   /// black, a slightly soft circle, the classic two bars, medium folds, a
   /// medium blur, a slight glow, half-worn film, half-sliced blocks, medium
-  /// pixels and seven blades.
+  /// pixels, seven blades and twelve slats.
   double get startingIntensity => switch (this) {
     fade => 0,
     circle => 0.15,
@@ -605,6 +614,7 @@ enum IntroOutroLook {
     glitch => 0.5,
     pixelate => 0.5,
     shutter => 0.3,
+    blinds => 0.4,
   };
 
   /// Whether this look has an outro as well as an intro: every one but the
@@ -1196,6 +1206,17 @@ class EditorEffectType {
     outroShutterVideoEffectId,
   );
 
+  /// Blinds open: venetian blinds turn open, top first, to reveal the
+  /// picture.
+  static const introBlinds = EditorEffectType.custom(
+    introBlindsVideoEffectId,
+  );
+
+  /// Blinds close: venetian blinds turn shut over the picture, top first.
+  static const outroBlinds = EditorEffectType.custom(
+    outroBlindsVideoEffectId,
+  );
+
   /// Every type the effects editor offers, in picker order.
   static final List<EditorEffectType> values = List.unmodifiable([
     for (final type in VideoEffectType.values) EditorEffectType.builtIn(type),
@@ -1328,6 +1349,8 @@ class EditorEffectType {
     outroPixelate,
     introShutter,
     outroShutter,
+    introBlinds,
+    outroBlinds,
   ]);
 
   /// The built-in effect, or `null` for a custom one.
@@ -1517,7 +1540,8 @@ class EditorEffectType {
     introCountdownVideoEffectId ||
     introGlitchVideoEffectId ||
     introPixelateVideoEffectId ||
-    introShutterVideoEffectId => EditorEffectPlacement.opening,
+    introShutterVideoEffectId ||
+    introBlindsVideoEffectId => EditorEffectPlacement.opening,
     outroFadeVideoEffectId ||
     outroCircleVideoEffectId ||
     outroCinemaVideoEffectId ||
@@ -1526,7 +1550,8 @@ class EditorEffectType {
     outroTvVideoEffectId ||
     outroGlitchVideoEffectId ||
     outroPixelateVideoEffectId ||
-    outroShutterVideoEffectId => EditorEffectPlacement.ending,
+    outroShutterVideoEffectId ||
+    outroBlindsVideoEffectId => EditorEffectPlacement.ending,
     _ => EditorEffectPlacement.wholeVideo,
   };
 
@@ -1589,6 +1614,8 @@ class EditorEffectType {
     outroPixelateVideoEffectId => IntroOutroLook.pixelate,
     introShutterVideoEffectId ||
     outroShutterVideoEffectId => IntroOutroLook.shutter,
+    introBlindsVideoEffectId ||
+    outroBlindsVideoEffectId => IntroOutroLook.blinds,
     _ => null,
   };
 
@@ -2891,7 +2918,9 @@ double introOutroCoverage(double progress, {required bool ending}) {
 ///
 /// The cloth drags behind while it moves, and swings back as the motion speeds
 /// up and slows down, so it trails most while the curtain speeds up and swings
-/// a little past as it stops. Mirrors the native `IntroOutroProgress.swing`.
+/// a little past as it stops. The blinds' lower slats trail behind the top one
+/// by it too, as if turned from the head rail. Mirrors the native
+/// `IntroOutroProgress.swing`.
 double introOutroSwing(double progress, {required bool ending}) {
   final p = progress.clamp(0.0, 1.0);
   final speed = 30 * p * p * (1 - p) * (1 - p) / 1.875;

@@ -10643,6 +10643,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Aantal lamellen';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Aantal lamellen';
+
+  @override
   String get videoEditorEffectFadeIn => 'Infaden';
 
   @override
@@ -10698,6 +10701,12 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Sluiter dicht';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Jaloezie open';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Jaloezie dicht';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natuurlijk';

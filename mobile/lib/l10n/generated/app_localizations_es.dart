@@ -10703,6 +10703,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Cantidad de láminas';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Cantidad de láminas';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fundido de entrada';
 
   @override
@@ -10758,6 +10761,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Cerrar obturador';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Abrir persiana';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Cerrar persiana';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';

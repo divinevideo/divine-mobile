@@ -64,7 +64,7 @@ class _UnsupportedWebVideoPlayerBackend implements WebVideoPlayerBackend {
       _unsupported();
 
   @override
-  Widget buildView() => _unsupported();
+  Widget buildView({bool stretchToBox = false}) => _unsupported();
 
   @override
   Future<void> dispose() async => _unsupported();

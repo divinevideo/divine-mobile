@@ -10596,6 +10596,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Antal lameller';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Antal lameller';
+
+  @override
   String get videoEditorEffectFadeIn => 'Tona in';
 
   @override
@@ -10651,6 +10654,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Slutaren stängs';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Persiennen öppnas';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Persiennen stängs';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturlig';
