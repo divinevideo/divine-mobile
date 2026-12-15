@@ -38,7 +38,8 @@ import kotlin.math.roundToInt
  * where it began and loops without a jump. It turns with the time since the
  * effect started, so it stands at the same angle in the preview and in the
  * export, and nothing in it flashes. `fadeInUs` and `fadeOutUs` roll it up
- * and unroll it; see [EffectFade].
+ * and unroll it; see [EffectFade]. Following the sound rolls it up and flat,
+ * and its angle with it, while its spin keeps turning steadily.
  */
 class TinyPlanetVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
@@ -46,17 +47,22 @@ class TinyPlanetVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGM
 
     private val fade = EffectFade.of(params)
 
+    // The spin rolls in and out with the fades alone: scaled by the sound, a
+    // loud or quiet stretch late in the window would swing it several turns.
+    private val spinFade = EffectFade.of(params - EffectFade.SOUND_LEVELS_PARAM)
+
     private val size = numberOf(params, "size", 1f, 0.5f, 2f)
 
     private val turn = TinyPlanetTurn(params)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         val rolled = if (intensity > 0f) fade.at(effectTimeUs) else 0f
+        val spun = if (intensity > 0f) spinFade.at(effectTimeUs) else 0f
         shader.setFloat("uIntensity", intensity)
         // No intensity leaves the frame flat, as iOS and macOS skip drawing it.
         shader.setFloat("uFade", rolled)
         shader.setFloat("uRadius", size)
-        shader.setFloat("uAngle", turn.at(effectTimeUs, rolled.toDouble()))
+        shader.setFloat("uAngle", turn.at(effectTimeUs, rolled.toDouble(), spun.toDouble()))
     }
 
     companion object {
@@ -79,7 +85,9 @@ class TinyPlanetVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGM
         // worked out without subtracting two large radii, which loses the
         // pixel at a small `f`. `g` keeps the picture's own columns at their
         // width and squeezes its mirrored continuation into the rest of the
-        // turn, so the two always meet without a seam below the planet.
+        // turn, so the two always meet without a seam below the planet. Flat
+        // and unturned it passes the frame through; flattened by silence
+        // while it spins, it keeps turning.
         private const val FRAGMENT_SHADER = ShaderVideoEffect.PRELUDE + """
 uniform float uIntensity;
 uniform float uFade;
@@ -92,7 +100,7 @@ float mirrored(float x) {
 
 void main() {
   vec2 p = vTexCoord * uSize;
-  if (uFade <= 0.0) {
+  if (uFade <= 0.0 && uAngle == 0.0) {
     gl_FragColor = vec4(tap(p), 1.0);
     return;
   }
@@ -147,12 +155,15 @@ class TinyPlanetTurn(params: Map<String, Any?>) {
             ?.takeIf { it.isFinite() && it > 0 }
             ?: NATURAL_WINDOW_US.toDouble()
 
-    /** The planet's turn [effectTimeUs] after its window started, scaled by [rolled]. */
-    fun at(effectTimeUs: Long, rolled: Double = 1.0): Float {
+    /**
+     * The planet's turn [effectTimeUs] after its window started, its angle
+     * scaled by [rolled] and its spin by [spun].
+     */
+    fun at(effectTimeUs: Long, rolled: Double = 1.0, spun: Double = rolled): Float {
         if (turns == 0) return (angle * rolled).toFloat()
-        val raw = angle + 2 * PI * direction * turns * (effectTimeUs / windowUs)
-        val scaled = raw * rolled
-        // Reduce mod 2*PI after scaling by rolled so whole turns never jump when rolled < 1.
+        val spin = 2 * PI * direction * turns * (effectTimeUs / windowUs)
+        val scaled = angle * rolled + spin * spun
+        // Reduce mod 2*PI after scaling so whole turns never jump below 1.
         val turnsOut = scaled / (2 * PI)
         return (2 * PI * (turnsOut - Math.floor(turnsOut))).toFloat()
     }

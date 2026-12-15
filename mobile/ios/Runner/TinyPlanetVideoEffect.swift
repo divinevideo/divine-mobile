@@ -33,19 +33,24 @@ import pro_video_editor
 /// video ends where it began and loops without a jump. It turns with the time
 /// since the effect started, so it stands at the same angle in the preview and
 /// in the export, and nothing in it flashes. `fadeInUs` and `fadeOutUs` roll
-/// it up and unroll it; see ``EffectFade``.
+/// it up and unroll it; see ``EffectFade``. Following the sound rolls it up
+/// and flat, and its angle with it, while its spin keeps turning steadily.
 final class TinyPlanetVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.tinyPlanet"
 
   private let intensity: Double
   private let fade: EffectFade
+  // The spin rolls in and out with the fades alone: scaled by the sound, a
+  // loud or quiet stretch late in the window would swing it several turns.
+  private let spinFade: EffectFade
   private let size: Double
   private let turn: TinyPlanetTurn
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
     fade = EffectFade.read(params)
+    spinFade = EffectFade.read(params.filter { $0.key != EffectFade.soundLevelsParam })
     size = Self.readNumber(params, "size", fallback: 1, in: 0.5...2)
     turn = TinyPlanetTurn(params: params)
     super.init(function: Self.function, source: Self.source)
@@ -60,9 +65,12 @@ final class TinyPlanetVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
+    guard intensity > 0 else { return nil }
     let rolled = fade.at(effectTimeUs)
-    guard intensity > 0, rolled > 0 else { return nil }
-    return [intensity, rolled, size, turn.at(effectTimeUs, rolled: rolled)]
+    let angle = turn.at(effectTimeUs, rolled: rolled, spun: spinFade.at(effectTimeUs))
+    // Flattened by silence while it spins, the picture keeps turning.
+    guard rolled > 0 || angle != 0 else { return nil }
+    return [intensity, rolled, size, angle]
   }
 
   static let function = "divineTinyPlanet"
@@ -150,14 +158,13 @@ struct TinyPlanetTurn {
     windowUs = duration.isFinite && duration > 0 ? duration : Self.naturalWindowUs
   }
 
-  /// The planet's turn `effectTimeUs` after its window started, scaled by
-  /// `rolled`.
-  func at(_ effectTimeUs: Int64, rolled: Double = 1) -> Double {
+  /// The planet's turn `effectTimeUs` after its window started, its angle
+  /// scaled by `rolled` and its spin by `spun`, `rolled` unless given.
+  func at(_ effectTimeUs: Int64, rolled: Double = 1, spun: Double? = nil) -> Double {
     if turns == 0 { return angle * rolled }
-    let raw = angle + 2 * .pi * direction * Double(turns) * (Double(effectTimeUs) / windowUs)
-    let scaled = raw * rolled
-    // Reduce mod 2*pi after scaling by rolled so whole turns never jump when
-    // rolled < 1.
+    let spin = 2 * .pi * direction * Double(turns) * (Double(effectTimeUs) / windowUs)
+    let scaled = angle * rolled + spin * (spun ?? rolled)
+    // Reduce mod 2*pi after scaling so whole turns never jump below 1.
     let turnsOut = scaled / (2 * .pi)
     return 2 * .pi * (turnsOut - turnsOut.rounded(.down))
   }

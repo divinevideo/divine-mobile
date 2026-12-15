@@ -3,6 +3,7 @@ package co.openvine.app.videoeffects
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import kotlin.math.PI
+import kotlin.math.floor
 
 class TinyPlanetTurnTest {
 
@@ -85,4 +86,21 @@ class TinyPlanetTurnTest {
         val after = fast.at(4_010_000, rolled = 0.74).toDouble()
         assertEquals(2 * PI * 0.01 * 0.74, after - before, 1e-4)
     }
+
+    @Test
+    fun keepsSpinningSteadilyWhileTheSoundRollsOnlyTheAngle() {
+        // Following the sound late in its window, a loud, a quiet and a silent
+        // frame roll the planet to 1, 0.2 and 0 while its fades leave the
+        // spin at 1. Scaled by the sound too, the quiet frame would stand
+        // more than two turns behind the loud one.
+        val planet = turn("spin" to 3, "angle" to 60, "durationUs" to 6_000_000L)
+        val timeUs = 4_900_000L
+        val spin = 2 * PI * 3 * (timeUs / 6_000_000.0)
+
+        for ((rolled, angle) in listOf(1.0 to PI / 3, 0.2 to PI / 3 * 0.2, 0.0 to 0.0)) {
+            assertEquals(wrapped(angle + spin), planet.at(timeUs, rolled, spun = 1.0), 1e-5f)
+        }
+    }
+
+    private fun wrapped(radians: Double) = (radians - 2 * PI * floor(radians / (2 * PI))).toFloat()
 }

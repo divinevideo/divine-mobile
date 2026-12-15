@@ -4645,6 +4645,27 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(after - before, 2 * .pi * 0.01 * 0.74, accuracy: 1e-6)
   }
 
+  func testTinyPlanetKeepsSpinningSteadilyWhileTheSoundRollsOnlyTheAngle() {
+    // Following a loud, a quiet and a silent sound late in its window, the
+    // planet rolls to 1, 0.2 and 0, its angle with it, while its spin keeps
+    // turning; scaled by the sound too, the quiet one would stand more than
+    // two turns behind the loud one, and the silent one would stop.
+    let effectTimeUs: Int64 = 4_900_000
+    let spin = 2 * .pi * 3 * (Double(effectTimeUs) / 6_000_000)
+    func wrapped(_ radians: Double) -> Double {
+      radians - 2 * .pi * (radians / (2 * .pi)).rounded(.down)
+    }
+    for (level, angle) in [(1.0, Double.pi / 3), (0.2, Double.pi / 3 * 0.2), (0.0, 0.0)] {
+      let effect = TinyPlanetVideoEffect(params: [
+        "intensity": 1, "spin": 3, "angle": 60, "durationUs": 6_000_000,
+        "soundLevels": [level], "soundLevelStepUs": 100_000,
+      ])
+      let values = effect.values(effectTimeUs: effectTimeUs)
+      XCTAssertEqual(values?[1] ?? -1, level, accuracy: 1e-9, "level \(level)")
+      XCTAssertEqual(values?[3] ?? -1, wrapped(angle + spin), accuracy: 1e-9, "level \(level)")
+    }
+  }
+
   func testHandheldSwayDrawsWhatTheAndroidShaderDraws() {
     let cases: [(intensity: Double, seconds: Double, speed: Double, roll: Double, loopUs: Int64)] =
       [
