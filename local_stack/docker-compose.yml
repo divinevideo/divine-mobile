@@ -217,6 +217,14 @@ services:
       MAX_EVENTS_PER_SECOND: "10000"
       SUSTAINED_EVENTS_PER_SECOND: "10000"
       MAX_EVENTS_PER_MINUTE_PER_PUBKEY: "0"
+      # NIP-42 sign-in, off as in production (#11819). With it on, the relay
+      # challenges every connection and delivers DM typing signals (kind
+      # 21059) only to a connection signed in as their recipient. A sign-in
+      # counts only when its relay tag names the host and port the client
+      # dialed: the default suits the Mac, the iOS Simulator and macOS; the
+      # Android emulator needs FUNNELCAKE_RELAY_URL=ws://10.0.2.2:47777.
+      ENABLE_NIP42: "${FUNNELCAKE_ENABLE_NIP42:-false}"
+      RELAY_URL: "${FUNNELCAKE_RELAY_URL:-ws://localhost:47777}"
 
   funnelcake-api:
     image: ${FUNNELCAKE_API_IMAGE:-ghcr.io/divinevideo/funnelcake-api:latest}
