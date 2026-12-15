@@ -87,6 +87,8 @@ extension FlutterError: @retroactive Error {}
     IntroOutroVideoEffect.register()
     LookVideoEffect.register()
     ColorSplashVideoEffect.register()
+    StylizedLookVideoEffect.register()
+    RainbowCycleVideoEffect.register()
     AdjustVideoEffect.register()
     if #available(iOS 16.2, *) {
       // A Live Activity while the camera is open puts the Apple Watch remote
