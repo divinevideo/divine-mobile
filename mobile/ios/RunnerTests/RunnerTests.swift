@@ -5546,6 +5546,43 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(flat[(30 * width + 12) * 3], flat[(30 * width + 18) * 3], accuracy: 0.02)
   }
 
+  func testBlueprintDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, settings: [String: Any])] = [
+      (1.0, [:]), (0.45, [:]), (0.8, ["sensitivity": 0.9, "density": 2]),
+      (1.0, ["sensitivity": 0, "density": 0.5]),
+    ]
+    for (intensity, settings) in cases {
+      let effect = BlueprintVideoEffect(params: settings.merging(["intensity": intensity]) { $1 })
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.blueprint(px, py, intensity: intensity, settings: settings)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      XCTAssertLessThan(
+        difference.worst, 0.006, "intensity \(intensity), \(settings)")
+    }
+  }
+
+  func testBlueprintDrawsOutlinesInPaleLinesOverAGridOnBluePaper() {
+    // The checkerboard's squares are 12 pixels wide: x 12 lies on the edge
+    // between two squares, x 20 and x 44 inside one, and the grid, 6 pixels
+    // apart from the middle of the 144-pixel-wide frame, draws a brighter line
+    // every 30 pixels, across x 41 and 42. Row 30 crosses no grid line.
+    let blueprint = drawn(BlueprintVideoEffect(params: ["intensity": 1.0]))
+    func at(_ x: Int, _ y: Int, in drawn: [Double]) -> [Double] {
+      let i: Int = (y * width + x) * 3
+      return Array(drawn[i..<(i + 3)])
+    }
+    let paper: [Double] = at(20, 30, in: blueprint)
+    XCTAssertLessThan(paper[0], 0.1, "paper red")
+    XCTAssertGreaterThan(paper[2], paper[0] + 0.2, "paper is blue")
+    XCTAssertGreaterThan(at(12, 30, in: blueprint)[0], 0.4, "outline")
+    let gridLine: Double = at(42, 30, in: blueprint)[0]
+    XCTAssertGreaterThan(gridLine, at(44, 30, in: blueprint)[0] + 0.05, "grid line")
+    // At the lowest sensitivity the checkerboard's faint edges draw no line.
+    let plain = drawn(BlueprintVideoEffect(params: ["intensity": 1.0, "sensitivity": 0]))
+    XCTAssertLessThan(at(12, 30, in: plain)[0], 0.15, "no outline")
+  }
+
   func testPopArtDrawsWhatTheAndroidShaderDraws() {
     let cases: [(intensity: Double, settings: [String: Any])] = [
       (1.0, [:]), (0.45, [:]), (0.8, ["grid": 3]),
@@ -5764,6 +5801,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       XRayVideoEffect(params: ["intensity": 0]),
       HologramVideoEffect(params: ["intensity": 0]),
       EmbossVideoEffect(params: ["intensity": 0]),
+      BlueprintVideoEffect(params: ["intensity": 0]),
       PopArtVideoEffect(params: ["intensity": 0]),
       BricksVideoEffect(params: ["intensity": 0]),
       CrossStitchVideoEffect(params: ["intensity": 0]),
@@ -10007,6 +10045,84 @@ final class ShaderVideoEffectTests: XCTestCase {
     return out
   }
 
+  /// The blueprint's shader.
+  private func blueprint(
+    _ px: Double, _ py: Double, intensity: Double, settings: [String: Any]
+  ) -> [Double] {
+    let s = Double(min(width, height))
+    let e: Double = max(1, s / 540)
+    let sensitivity: Double = setting(settings, "sensitivity", 0.5)
+    let density: Double = setting(settings, "density", 1)
+    let color: [Double] = tap(px, py)
+    let tl: Double = luma(tap(px - e, py + e))
+    let tc: Double = luma(tap(px, py + e))
+    let tr: Double = luma(tap(px + e, py + e))
+    let ml: Double = luma(tap(px - e, py))
+    let mr: Double = luma(tap(px + e, py))
+    let bl: Double = luma(tap(px - e, py - e))
+    let bc: Double = luma(tap(px, py - e))
+    let br: Double = luma(tap(px + e, py - e))
+    let gx: Double = tr + 2 * mr + br - tl - 2 * ml - bl
+    let gy: Double = tl + 2 * tc + tr - bl - 2 * bc - br
+    let edge: Double = hypot(gx, gy)
+    let lo: Double = 0.5 - 0.4 * sensitivity
+    let ink: Double = smoothstep(lo, lo + 0.2, edge)
+    let white: Double = smoothstep(lo + 0.2, lo + 0.8, edge)
+    let around: Double = tl + tc + tr + ml + mr + bl + bc + br
+    let tone: Double = (luma(color) + around) / 9
+    let qx: Double = px - 0.5 * Double(width)
+    let qy: Double = py - 0.5 * Double(height)
+    let g: Double = max(6, s / 24 / density)
+    let w: Double = max(1, s / 1080)
+    let minor: Double = max(rule(qx, g, w), rule(qy, g, w))
+    let major: Double = max(rule(qx, 5 * g, w), rule(qy, 5 * g, w))
+    let grid: Double = max(0.12 * minor, 0.3 * major)
+    let fibre: Double = noise((px / e).rounded(.down), (py / e).rounded(.down))
+    let cloud: Double = mottle(qx / (0.25 * s), qy / (0.25 * s))
+    let cx: Double = qx / s
+    let cy: Double = qy / s
+    let sheen: Double = 0.86 + 0.12 * cloud + 0.06 * fibre + 0.16 * tone
+    let shade: Double = sheen * max(0, 1 - 0.15 * (cx * cx + cy * cy))
+    let paper: [Double] = [0.04, 0.2, 0.38]
+    let gridLine: [Double] = [0.66, 0.86, 0.98]
+    let cyan: [Double] = [0.62, 0.87, 0.98]
+    let chalkWhite: [Double] = [0.97, 0.99, 1.0]
+    let amount: Double = ink * (0.85 + 0.15 * fibre)
+    var drawn = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let sheet: Double = paper[k] * shade
+      let board: Double = sheet + (gridLine[k] - sheet) * grid
+      let chalk: Double = cyan[k] + (chalkWhite[k] - cyan[k]) * white
+      drawn[k] = board + (chalk - board) * amount
+    }
+    return mix(color, drawn, intensity)
+  }
+
+  /// How much of the pixel at `x` the blueprint's grid lines `g` apart and
+  /// `w` wide cover, one of them at 0.
+  private func rule(_ x: Double, _ g: Double, _ w: Double) -> Double {
+    let d: Double = abs(fract(x / g + 0.5) - 0.5) * g
+    return clamp(0.5 * w - d + 0.5)
+  }
+
+  /// The blueprint paper's smooth noise: the grain of the four cells around a
+  /// point, blended.
+  private func mottle(_ x: Double, _ y: Double) -> Double {
+    let ix: Double = x.rounded(.down)
+    let iy: Double = y.rounded(.down)
+    let tx: Double = x - ix
+    let ty: Double = y - iy
+    let fx: Double = tx * tx * (3 - 2 * tx)
+    let fy: Double = ty * ty * (3 - 2 * ty)
+    let a: Double = noise(ix, iy)
+    let b: Double = noise(ix + 1, iy)
+    let c: Double = noise(ix, iy + 1)
+    let d: Double = noise(ix + 1, iy + 1)
+    let bottom: Double = a + (b - a) * fx
+    let top: Double = c + (d - c) * fx
+    return bottom + (top - bottom) * fy
+  }
+
   /// Pop art's colour for copy `i` among `a`, `b`, `c` and `d`.
   private func pick(
     _ i: Double, _ a: [Double], _ b: [Double], _ c: [Double], _ d: [Double]
@@ -11754,6 +11870,28 @@ final class MetalPreviewEffectTests: XCTestCase {
       LightLeakVideoEffect(params: ["intensity": 0.01]),
       StainedGlassVideoEffect(params: ["intensity": 1.0]),
     ])
+  }
+
+  func testBlueprintKeepsGridLinesVisibleWhenDrawnSmaller() throws {
+    // 720x1280 at default density has even grid spacing (g = 30, w = 1). At
+    // scale 0.5 (step = 2), output pixel centres land on odd frame coordinates
+    // while every grid line sits on an even coordinate; box-filtered coverage
+    // keeps the central major axis visibly brighter than neighbouring paper.
+    let source = fill(blank(width: 720, height: 1280)) { _, _ in (0.5, 0.5, 0.5) }
+    let effect = BlueprintVideoEffect(params: ["intensity": 1.0, "sensitivity": 0])
+    let small = try XCTUnwrap(drawChain([effect], over: source, at: 0.5))
+    CVPixelBufferLockBaseAddress(small, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(small, .readOnly) }
+    let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(small))
+      .assumingMemoryBound(to: UInt8.self)
+    let stride = CVPixelBufferGetBytesPerRow(small)
+    func red(_ x: Int, _ y: Int) -> Int {
+      Int(base[y * stride + x * 4 + 2])
+    }
+    let row = 325
+    XCTAssertGreaterThan(
+      red(180, row), red(184, row) + 8,
+      "central blueprint grid line should remain visible at 0.5 preview scale")
   }
 
   private func assertSpatialChainMatches(_ effects: [MetalVideoFrameEffect]) throws {

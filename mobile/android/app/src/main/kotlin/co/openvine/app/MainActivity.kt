@@ -24,6 +24,7 @@ import co.openvine.app.videoeffects.AuroraVideoEffect
 import co.openvine.app.videoeffects.BassHitVideoEffect
 import co.openvine.app.videoeffects.BlackLightVideoEffect
 import co.openvine.app.videoeffects.BlastVideoEffect
+import co.openvine.app.videoeffects.BlueprintVideoEffect
 import co.openvine.app.videoeffects.BricksVideoEffect
 import co.openvine.app.videoeffects.CamcorderVideoEffect
 import co.openvine.app.videoeffects.CctvVideoEffect
@@ -262,6 +263,7 @@ class MainActivity : FlutterFragmentActivity() {
         XRayVideoEffect.register()
         HologramVideoEffect.register()
         EmbossVideoEffect.register()
+        BlueprintVideoEffect.register()
         PopArtVideoEffect.register()
         PaperCutVideoEffect.register()
         CrossStitchVideoEffect.register()

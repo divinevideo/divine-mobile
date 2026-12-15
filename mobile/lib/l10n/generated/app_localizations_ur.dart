@@ -10453,6 +10453,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectEmboss => 'ابھرا نقش';
 
   @override
+  String get videoEditorEffectBlueprint => 'بلیو پرنٹ';
+
+  @override
   String get videoEditorEffectTealOrange => 'ٹیل اور نارنجی';
 
   @override
@@ -11605,6 +11608,21 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorTextShadowColor => 'سائے کا رنگ';
+
+  @override
+  String get videoEditorTextLook => 'ایفیکٹ';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'چمک';
+
+  @override
+  String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
+
+  @override
+  String get videoEditorTextLookColor => 'ایفیکٹ کا رنگ';
 
   @override
   String get videoEditorTextLineHeight => 'لائن کی اونچائی';

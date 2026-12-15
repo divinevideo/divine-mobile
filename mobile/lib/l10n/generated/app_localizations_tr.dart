@@ -10372,6 +10372,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Kabartma';
 
   @override
+  String get videoEditorEffectBlueprint => 'Teknik Çizim';
+
+  @override
   String get videoEditorEffectTealOrange => 'Turkuaz ve Turuncu';
 
   @override
@@ -11525,6 +11528,21 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorTextShadowColor => 'Gölge rengi';
+
+  @override
+  String get videoEditorTextLook => 'Efekt';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Parlama';
+
+  @override
+  String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
+
+  @override
+  String get videoEditorTextLookColor => 'Efekt rengi';
 
   @override
   String get videoEditorTextLineHeight => 'Satır yüksekliği';

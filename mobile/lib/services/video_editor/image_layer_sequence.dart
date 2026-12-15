@@ -1,8 +1,50 @@
 // ABOUTME: Folds the image layers one editor layer exports as, one per image
-// ABOUTME: shown after the other, into one layer that plays them in sequence.
+// ABOUTME: shown after the other, into one layer that plays them in sequence,
+// ABOUTME: and loops the frames of a text effect that plays (#11945).
 
+import 'package:pro_image_editor/pro_image_editor.dart' show ExportedLayer;
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show ImageLayer, ImageLayerFrame;
+    show EditorLayerImage, ImageLayer, ImageLayerFrame;
+
+/// The image layers [item] exports as, from [parts], one for each of its
+/// `ExportedLayer.frames`: one looping sequence of its
+/// [ExportedLayer.effectFrames] when its text effect plays (a glitch or a
+/// shine, see `TextLayer.playsEffect`), one sequence of [parts] when it
+/// shows several images one after the other, see [imageLayerSequence], or
+/// [parts] as they are.
+List<ImageLayer> foldImageLayers(ExportedLayer item, List<ImageLayer> parts) {
+  if (item.effectFrames.isNotEmpty) {
+    return [effectLoopImageLayer(item, parts.first)];
+  }
+  return parts.length > 1 ? [imageLayerSequence(parts)] : parts;
+}
+
+/// The frames of [item]'s text effect as one layer that loops them from its
+/// start, as the editor plays them, for as long as it shows. Where and how
+/// they are drawn comes from [still], the layer its still image exports as.
+ImageLayer effectLoopImageLayer(ExportedLayer item, ImageLayer still) {
+  return ImageLayer.sequence(
+    frames: [
+      for (final bytes in item.effectFrames)
+        ImageLayerFrame(
+          image: EditorLayerImage.memory(bytes),
+          duration: item.effectFrameDuration,
+        ),
+    ],
+    startTime: still.startTime,
+    endTime: still.endTime,
+    offset: still.offset,
+    size: still.size,
+    rotation: still.rotation,
+    animations: still.animations,
+    animationStartTime: still.animationStartTime,
+    animationEndTime: still.animationEndTime,
+    keyframes: still.keyframes,
+    keyframeClock: still.keyframeClock,
+    blendMode: still.blendMode,
+    shapeMask: still.shapeMask,
+  );
+}
 
 /// The image layers [parts] of one editor layer — one for each image it
 /// shows, each starting where the one before ends — as one layer that plays
