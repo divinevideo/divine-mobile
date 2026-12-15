@@ -58,54 +58,56 @@ class VideoEditorTextEffectsPanel extends StatelessWidget {
     );
     // No horizontal padding: the rows of tiles scroll out to the screen edge.
     const inset = 16.0;
+    final controls = switch (tab) {
+      .format => TextFormattingControls(
+        horizontalPadding: inset,
+        formatting: formatting,
+        fontLineHeight: _fontLineHeight(font()),
+        onChanged: (formatting) => _applyFormatting(context, formatting),
+      ),
+      .look => TextLookControls(
+        horizontalPadding: inset,
+        effects: effects,
+        onChanged: (effects) => _applyEffects(context, effects),
+      ),
+      .outline => TextOutlineControls(
+        horizontalPadding: inset,
+        effects: effects,
+        onChanged: (effects) => _applyEffects(context, effects),
+      ),
+      .shadow => TextShadowControls(
+        horizontalPadding: inset,
+        effects: effects,
+        onChanged: (effects) => _applyEffects(context, effects),
+      ),
+    };
+    // The tabs scroll with the controls, as in the color panel: at a large
+    // text size they can take most of the panel, and pinned they would leave
+    // the controls no room.
     final content = SingleChildScrollView(
       padding: .only(
-        top: 8,
+        top: 16,
         bottom: 24 + MediaQuery.viewPaddingOf(context).bottom,
       ),
-      child: switch (tab) {
-        .format => TextFormattingControls(
-          horizontalPadding: inset,
-          formatting: formatting,
-          fontLineHeight: _fontLineHeight(font()),
-          onChanged: (formatting) => _applyFormatting(context, formatting),
-        ),
-        .look => TextLookControls(
-          horizontalPadding: inset,
-          effects: effects,
-          onChanged: (effects) => _applyEffects(context, effects),
-        ),
-        .outline => TextOutlineControls(
-          horizontalPadding: inset,
-          effects: effects,
-          onChanged: (effects) => _applyEffects(context, effects),
-        ),
-        .shadow => TextShadowControls(
-          horizontalPadding: inset,
-          effects: effects,
-          onChanged: (effects) => _applyEffects(context, effects),
-        ),
-      },
+      child: Column(
+        mainAxisSize: .min,
+        crossAxisAlignment: .stretch,
+        spacing: 16,
+        children: [
+          const Padding(
+            padding: .symmetric(horizontal: inset),
+            child: _StyleTabs(),
+          ),
+          controls,
+        ],
+      ),
     );
     // Takes all the room it is given, the keyboard's, so the text above stays
     // where it is whichever tab is shown.
     return LayoutBuilder(
       builder: (context, constraints) => SizedBox(
         height: constraints.hasBoundedHeight ? constraints.maxHeight : null,
-        child: Column(
-          mainAxisSize: constraints.hasBoundedHeight ? .max : .min,
-          crossAxisAlignment: .stretch,
-          children: [
-            const Padding(
-              padding: .fromLTRB(inset, 16, inset, 8),
-              child: _StyleTabs(),
-            ),
-            if (constraints.hasBoundedHeight)
-              Expanded(child: content)
-            else
-              content,
-          ],
-        ),
+        child: content,
       ),
     );
   }

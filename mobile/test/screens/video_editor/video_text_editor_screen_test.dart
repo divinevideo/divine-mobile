@@ -29,6 +29,7 @@ import 'package:openvine/widgets/video_editor/text_editor/video_editor_text_over
 import 'package:openvine/widgets/video_editor/text_editor/video_editor_text_panel_tabs.dart';
 import 'package:openvine/widgets/video_editor/text_effects_controls.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
+import 'package:openvine/widgets/video_editor/video_editor_slider_row.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -110,7 +111,11 @@ void main() {
       when(() => mockGoRouter.pop<void>()).thenAnswer((_) async {});
     });
 
-    Widget buildWidget({TextLayer? layer, VideoEditorTextState? state}) {
+    Widget buildWidget({
+      TextLayer? layer,
+      VideoEditorTextState? state,
+      Locale? locale,
+    }) {
       if (state != null) {
         when(() => mockBloc.state).thenReturn(state);
       }
@@ -120,6 +125,7 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(sharedPreferences),
         ],
         child: MaterialApp(
+          locale: locale,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: InheritedGoRouter(
@@ -561,6 +567,39 @@ void main() {
         final text = tester.getRect(find.byType(EditableText));
         expect(text.bottom, lessThanOrEqualTo(editorArea.bottom));
         expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('scrolls the tabs away so a control fits at the largest '
+          'text size', (tester) async {
+        tester.view
+          ..physicalSize = const Size(375, 667)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        // Indonesian has the longest tab names, which wrap the most.
+        await tester.pumpWidget(
+          buildWidget(
+            locale: const Locale('id'),
+            state: panelOn(VideoEditorTextStyleTab.shadow),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scrollable = find
+            .descendant(
+              of: find.byType(VideoEditorTextEffectsPanel),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        final row = find.byType(VideoEditorSliderRow);
+        await scrollUntilTappable(tester, row, 40, scrollable: scrollable);
+
+        final viewport = tester.getRect(scrollable);
+        final control = tester.getRect(row);
+        expect(control.top, greaterThanOrEqualTo(viewport.top));
+        expect(control.bottom, lessThanOrEqualTo(viewport.bottom));
       });
     });
 
