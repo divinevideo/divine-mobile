@@ -348,6 +348,10 @@ services:
   # E2E seed data (runs once at startup)
   # ---------------------------------------------------------------------------
   e2e-seed:
+    # Rebuilt on every run, like the other images built here: up.sh starts it
+    # with `run --rm`, which would otherwise reuse an image built from an
+    # older seed.py.
+    pull_policy: build
     build: ./seed
     profiles: ["seed"]
     depends_on:
