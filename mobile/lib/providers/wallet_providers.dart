@@ -453,17 +453,18 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
     isAccountEnforced: ref.watch(isAccountEnforcedProvider),
   );
   final retractions = ref.read(_receiveRetractionsProvider);
+  final isInForeground = ref.watch(isAppInForegroundProvider);
   if (!shouldRetract) {
     retractions.remove(pubkey);
     final statusLoading = ref.watch(
       accountEnforcementStatusProvider.select((status) => status.isLoading),
     );
-    if (!statusLoading) {
+    if (!statusLoading || !isInForeground) {
       grant.clearIfDifferent(null);
     }
     return;
   }
-  if (!ref.watch(isAppInForegroundProvider)) {
+  if (!isInForeground) {
     grant.clearIfDifferent(null);
     return;
   }
