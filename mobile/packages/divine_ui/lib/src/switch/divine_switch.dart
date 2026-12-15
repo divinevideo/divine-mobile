@@ -1,4 +1,5 @@
 import 'package:divine_ui/src/icon/divine_icon.dart';
+import 'package:divine_ui/src/list_tile/divine_list_item.dart';
 import 'package:divine_ui/src/theme/vine_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -113,6 +114,29 @@ class DivineSwitchTile extends StatelessWidget {
     // hands `_RenderListTile` a fresh TextPainter mid-frame, and a subtitle
     // long enough to wrap then paints at a size it was not laid out with —
     // Flutter asserts `debugSize == size`. Opacity never touches metrics.
+    if (DivineListStyle.layoutOf(context) == .spacious) {
+      return Opacity(
+        opacity: isEnabled ? 1.0 : disabledOpacity,
+        child: MergeSemantics(
+          child: DivineListItem(
+            title: title,
+            subtitle: subtitle,
+            // Settings rows keep their glyphs neutral, so the switch is the
+            // one coloured thing on the row.
+            leading:
+                leading ??
+                (leadingIcon == null
+                    ? null
+                    : DivineIcon(
+                        icon: leadingIcon!,
+                        color: colors.onSurfaceVariant,
+                      )),
+            trailing: DivineSwitch(value: value, onChanged: onChanged),
+            onTap: isEnabled ? () => onChanged!(!value) : null,
+          ),
+        ),
+      );
+    }
     return Opacity(
       opacity: isEnabled ? 1.0 : disabledOpacity,
       child: MergeSemantics(

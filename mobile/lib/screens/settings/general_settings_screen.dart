@@ -29,6 +29,7 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/locale_preference_service.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 
 class GeneralSettingsScreen extends ConsumerWidget {
   static const routeName = 'general-settings';
@@ -56,183 +57,148 @@ class GeneralSettingsScreen extends ConsumerWidget {
         showBackButton: true,
         onBackPressed: context.pop,
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
-            children: [
-              if (showBluesky || showCrossposting)
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              children: [
+                if (showBluesky || showCrossposting)
+                  DivineSectionHeader(
+                    context.l10n.generalSettingsSectionIntegrations,
+                  ),
+                if (showBluesky)
+                  DivineListItem(
+                    title: SettingsSearchItem.settingsBlueskyPublishing.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.settingsBlueskyPublishingSubtitle,
+                    leading: Icon(
+                      Icons.cloud_upload,
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                    trailing: const DivineIcon(
+                      icon: DivineIconName.caretRight,
+                      color: VineTheme.primary,
+                    ),
+                    onTap: () => context.push(BlueskySettingsScreen.path),
+                  ),
+                if (showCrossposting)
+                  DivineListItem(
+                    title: SettingsSearchItem.settingsCrosspostingTitle.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.settingsCrosspostingSubtitle,
+                    leading: DivineIcon(
+                      icon: DivineIconName.shareNetwork,
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                    trailing: const DivineIcon(
+                      icon: DivineIconName.caretRight,
+                      color: VineTheme.primary,
+                    ),
+                    onTap: () => context.push(CrosspostingSettingsScreen.path),
+                  ),
+                DivineSectionHeader(context.l10n.generalSettingsSectionViewing),
+                const ClosedCaptionsSetting(),
+                const SquareVideosSetting(),
+                const StatsVisibilitySettings(),
                 DivineSectionHeader(
-                  context.l10n.generalSettingsSectionIntegrations,
+                  context.l10n.generalSettingsSectionCreating,
                 ),
-              if (showBluesky)
-                ListTile(
-                  leading: Icon(
-                    Icons.cloud_upload,
-                    color: context.vineColors.accentPositive,
-                  ),
-                  title: Text(
-                    SettingsSearchItem.settingsBlueskyPublishing.title(
-                      context.l10n,
-                    ),
-                    style: _titleStyleOf(context),
-                  ),
-                  subtitle: Text(
-                    context.l10n.settingsBlueskyPublishingSubtitle,
-                    style: _subtitleStyleOf(context),
-                  ),
-                  trailing: DivineIcon(
-                    icon: DivineIconName.caretRight,
-                    color: context.vineColors.mutedText,
-                  ),
-                  onTap: () => context.push(BlueskySettingsScreen.path),
-                ),
-              if (showCrossposting)
-                ListTile(
-                  leading: DivineIcon(
-                    icon: DivineIconName.shareNetwork,
-                    color: context.vineColors.accentPositive,
-                  ),
-                  title: Text(
-                    SettingsSearchItem.settingsCrosspostingTitle.title(
-                      context.l10n,
-                    ),
-                    style: _titleStyleOf(context),
-                  ),
-                  subtitle: Text(
-                    context.l10n.settingsCrosspostingSubtitle,
-                    style: _subtitleStyleOf(context),
-                  ),
-                  trailing: DivineIcon(
-                    icon: DivineIconName.caretRight,
-                    color: context.vineColors.mutedText,
-                  ),
-                  onTap: () => context.push(CrosspostingSettingsScreen.path),
-                ),
-              DivineSectionHeader(context.l10n.generalSettingsSectionViewing),
-              const ClosedCaptionsSetting(),
-              const SquareVideosSetting(),
-              const StatsVisibilitySettings(),
-              DivineSectionHeader(context.l10n.generalSettingsSectionCreating),
-              const AudioSharingSetting(),
-              const HoldToRecordSetting(),
-              DivineSectionHeader(context.l10n.generalSettingsSectionApp),
-              const AppLanguageSetting(),
-              ListTile(
-                leading: DivineIcon(
-                  icon: DivineIconName.sun,
-                  color: context.vineColors.accentPositive,
-                ),
-                title: Text(
-                  SettingsSearchItem.appearanceSettingsTitle.title(
+                const AudioSharingSetting(),
+                const HoldToRecordSetting(),
+                DivineSectionHeader(context.l10n.generalSettingsSectionApp),
+                const AppLanguageSetting(),
+                DivineListItem(
+                  title: SettingsSearchItem.appearanceSettingsTitle.title(
                     context.l10n,
                   ),
-                  style: _titleStyleOf(context),
-                ),
-                subtitle: Text(
-                  context.l10n.appearanceSettingsSubtitle,
-                  style: _subtitleStyleOf(context),
-                ),
-                trailing: DivineIcon(
-                  icon: DivineIconName.caretRight,
-                  color: context.vineColors.mutedText,
-                ),
-                onTap: () => context.push(AppearanceSettingsScreen.path),
-              ),
-              ListTile(
-                leading: DivineIcon(
-                  icon: DivineIconName.stackSimple,
-                  color: context.vineColors.accentPositive,
-                ),
-                title: Text(
-                  SettingsSearchItem.settingsStorageTitle.title(context.l10n),
-                  style: _titleStyleOf(context),
-                ),
-                trailing: DivineIcon(
-                  icon: DivineIconName.caretRight,
-                  color: context.vineColors.mutedText,
-                ),
-                onTap: () => context.push(StorageManagementPage.path),
-              ),
-              DivineSectionHeader(context.l10n.generalSettingsSectionIdentity),
-              if (showAccountCredentials) ...[
-                ListTile(
+                  subtitle: context.l10n.appearanceSettingsSubtitle,
                   leading: DivineIcon(
-                    icon: DivineIconName.envelope,
-                    color: context.vineColors.accentPositive,
+                    icon: DivineIconName.sun,
+                    color: context.vineColors.onSurfaceVariant,
                   ),
-                  title: Text(
-                    SettingsSearchItem.accountSettingsChangeEmail.title(
+                  trailing: const DivineIcon(
+                    icon: DivineIconName.caretRight,
+                    color: VineTheme.primary,
+                  ),
+                  onTap: () => context.push(AppearanceSettingsScreen.path),
+                ),
+                DivineListItem(
+                  title: SettingsSearchItem.settingsStorageTitle.title(
+                    context.l10n,
+                  ),
+                  leading: DivineIcon(
+                    icon: DivineIconName.stackSimple,
+                    color: context.vineColors.onSurfaceVariant,
+                  ),
+                  trailing: const DivineIcon(
+                    icon: DivineIconName.caretRight,
+                    color: VineTheme.primary,
+                  ),
+                  onTap: () => context.push(StorageManagementPage.path),
+                ),
+                DivineSectionHeader(
+                  context.l10n.generalSettingsSectionIdentity,
+                ),
+                if (showAccountCredentials) ...[
+                  DivineListItem(
+                    title: SettingsSearchItem.accountSettingsChangeEmail.title(
                       context.l10n,
                     ),
-                    style: _titleStyleOf(context),
-                  ),
-                  subtitle: Text(
-                    context.l10n.accountSettingsChangeEmailSubtitle,
-                    style: _subtitleStyleOf(context),
-                  ),
-                  trailing: DivineIcon(
-                    icon: DivineIconName.caretRight,
-                    color: context.vineColors.mutedText,
-                  ),
-                  onTap: () => context.push(ChangeEmailScreen.path),
-                ),
-                ListTile(
-                  leading: DivineIcon(
-                    icon: DivineIconName.lockSimple,
-                    color: context.vineColors.accentPositive,
-                  ),
-                  title: Text(
-                    SettingsSearchItem.accountSettingsChangePassword.title(
-                      context.l10n,
+                    subtitle: context.l10n.accountSettingsChangeEmailSubtitle,
+                    leading: DivineIcon(
+                      icon: DivineIconName.envelope,
+                      color: context.vineColors.onSurfaceVariant,
                     ),
-                    style: _titleStyleOf(context),
+                    trailing: const DivineIcon(
+                      icon: DivineIconName.caretRight,
+                      color: VineTheme.primary,
+                    ),
+                    onTap: () => context.push(ChangeEmailScreen.path),
                   ),
-                  subtitle: Text(
-                    context.l10n.accountSettingsChangePasswordSubtitle,
-                    style: _subtitleStyleOf(context),
+                  DivineListItem(
+                    title: SettingsSearchItem.accountSettingsChangePassword
+                        .title(
+                          context.l10n,
+                        ),
+                    subtitle:
+                        context.l10n.accountSettingsChangePasswordSubtitle,
+                    leading: DivineIcon(
+                      icon: DivineIconName.lockSimple,
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                    trailing: const DivineIcon(
+                      icon: DivineIconName.caretRight,
+                      color: VineTheme.primary,
+                    ),
+                    onTap: () => context.push(ChangePasswordScreen.path),
                   ),
-                  trailing: DivineIcon(
+                ],
+                DivineListItem(
+                  title: SettingsSearchItem.verifyTitle.title(context.l10n),
+                  subtitle: context.l10n.verifyIntro,
+                  leading: DivineIcon(
+                    icon: DivineIconName.sealCheck,
+                    color: context.vineColors.onSurfaceVariant,
+                  ),
+                  trailing: const DivineIcon(
                     icon: DivineIconName.caretRight,
-                    color: context.vineColors.mutedText,
+                    color: VineTheme.primary,
                   ),
-                  onTap: () => context.push(ChangePasswordScreen.path),
+                  onTap: () => const VerifyRouteData().push<void>(context),
                 ),
               ],
-              ListTile(
-                leading: DivineIcon(
-                  icon: DivineIconName.sealCheck,
-                  color: context.vineColors.accentPositive,
-                ),
-                title: Text(
-                  SettingsSearchItem.verifyTitle.title(context.l10n),
-                  style: _titleStyleOf(context),
-                ),
-                subtitle: Text(
-                  context.l10n.verifyIntro,
-                  style: _subtitleStyleOf(context),
-                ),
-                trailing: DivineIcon(
-                  icon: DivineIconName.caretRight,
-                  color: context.vineColors.mutedText,
-                ),
-                onTap: () => const VerifyRouteData().push<void>(context),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 }
-
-TextStyle _titleStyleOf(BuildContext context) =>
-    VineTheme.titleMediumFont(color: context.vineColors.primaryText);
-
-TextStyle _subtitleStyleOf(BuildContext context) =>
-    VineTheme.bodyMediumFont(color: context.vineColors.mutedText);
 
 class ClosedCaptionsSetting extends ConsumerWidget {
   const ClosedCaptionsSetting({super.key});
@@ -423,19 +389,16 @@ class AppLanguageSetting extends StatelessWidget {
               )
             : LocalePreferenceService.nativeNameFor(locale.languageCode);
 
-        return ListTile(
+        return DivineListItem(
+          title: SettingsSearchItem.settingsAppLanguage.title(context.l10n),
+          subtitle: subtitle,
           leading: DivineIcon(
             icon: DivineIconName.globe,
-            color: context.vineColors.accentPositive,
+            color: context.vineColors.onSurfaceVariant,
           ),
-          title: Text(
-            SettingsSearchItem.settingsAppLanguage.title(context.l10n),
-            style: _titleStyleOf(context),
-          ),
-          subtitle: Text(subtitle, style: _subtitleStyleOf(context)),
-          trailing: DivineIcon(
+          trailing: const DivineIcon(
             icon: DivineIconName.caretRight,
-            color: context.vineColors.mutedText,
+            color: VineTheme.primary,
           ),
           onTap: () => context.push(AppLanguageScreen.path),
         );

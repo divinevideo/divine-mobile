@@ -15,6 +15,7 @@ import 'package:openvine/l10n/supporter_failure_l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -77,16 +78,18 @@ class SupporterScreenView extends StatelessWidget {
         // can be empty on a cold entry and a raw pop would throw GoError.
         onBackPressed: () => context.safePop(fallback: SettingsScreen.path),
       ),
-      backgroundColor: context.vineColors.surface,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              SupporterContent(storeBillingAvailable: storeBillingAvailable),
-            ],
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                SupporterContent(storeBillingAvailable: storeBillingAvailable),
+              ],
+            ),
           ),
         ),
       ),
@@ -146,9 +149,9 @@ class _SupporterContentState extends State<SupporterContent> {
               _UnavailableNote(loading: state.isBusy),
             if (state.isSupporter) ...[
               const SizedBox(height: 16),
-              SwitchListTile.adaptive(
-                title: Text(context.l10n.supporterPublicRecognition),
-                subtitle: Text(context.l10n.supporterPublicRecognitionBody),
+              DivineSwitchTile(
+                title: context.l10n.supporterPublicRecognition,
+                subtitle: context.l10n.supporterPublicRecognitionBody,
                 value: state.haloVisible,
                 onChanged: state.snapshot == null || state.savingRecognition
                     ? null

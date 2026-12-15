@@ -18,6 +18,7 @@ import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Page: bridges the filter + age services into [ContentFiltersCubit].
@@ -86,47 +87,49 @@ class ContentFiltersView extends StatelessWidget {
         showBackButton: true,
         onBackPressed: context.pop,
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: BlocBuilder<ContentFiltersCubit, ContentFiltersState>(
-            builder: (context, state) {
-              if (state.status != ContentFiltersStatus.ready) {
-                return const Center(child: BrandedLoadingIndicator(size: 60));
-              }
-              final cubit = context.read<ContentFiltersCubit>();
-              return ListView(
-                padding: .only(
-                  bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
-                ),
-                children: [
-                  if (!state.isAgeVerified) const _AgeGateBanner(),
-                  if (usesWebOnlyNsfwControls)
-                    const _WebManagedNsfwNotice()
-                  else
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: BlocBuilder<ContentFiltersCubit, ContentFiltersState>(
+              builder: (context, state) {
+                if (state.status != ContentFiltersStatus.ready) {
+                  return const Center(child: BrandedLoadingIndicator(size: 60));
+                }
+                final cubit = context.read<ContentFiltersCubit>();
+                return ListView(
+                  padding: .only(
+                    bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
+                  ),
+                  children: [
+                    if (!state.isAgeVerified) const _AgeGateBanner(),
+                    if (usesWebOnlyNsfwControls)
+                      const _WebManagedNsfwNotice()
+                    else
+                      _CategoryGroup(
+                        title: context.l10n.contentFiltersAdultContent,
+                        labels: _adultLabels,
+                        state: state,
+                        onChanged: cubit.setPreference,
+                      ),
                     _CategoryGroup(
-                      title: context.l10n.contentFiltersAdultContent,
-                      labels: _adultLabels,
+                      title: context.l10n.contentFiltersSubstances,
+                      labels: _substanceLabels,
                       state: state,
                       onChanged: cubit.setPreference,
                     ),
-                  _CategoryGroup(
-                    title: context.l10n.contentFiltersSubstances,
-                    labels: _substanceLabels,
-                    state: state,
-                    onChanged: cubit.setPreference,
-                  ),
-                  _CategoryGroup(
-                    title: context.l10n.contentFiltersOther,
-                    labels: _otherLabels,
-                    state: state,
-                    onChanged: cubit.setPreference,
-                  ),
-                ],
-              );
-            },
+                    _CategoryGroup(
+                      title: context.l10n.contentFiltersOther,
+                      labels: _otherLabels,
+                      state: state,
+                      onChanged: cubit.setPreference,
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -144,7 +147,7 @@ class _WebManagedNsfwNotice extends StatelessWidget {
       children: [
         DivineSectionHeader(context.l10n.contentFiltersAdultContent),
         Container(
-          margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: context.vineColors.card,
@@ -273,28 +276,14 @@ class _ContentFilterRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return DivineListItem(
       key: ValueKey('content-filter-${label.value}'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Row(
-        spacing: 8,
-        children: [
-          Expanded(
-            child: Text(
-              localizedContentLabelName(context.l10n, label),
-              style: VineTheme.bodyLargeFont(
-                color: locked
-                    ? context.vineColors.disabled
-                    : context.vineColors.primaryText,
-              ),
-            ),
-          ),
-          _FilterSegmentedControl(
-            value: preference,
-            locked: locked,
-            onChanged: onChanged,
-          ),
-        ],
+      title: localizedContentLabelName(context.l10n, label),
+      titleColor: locked ? context.vineColors.disabled : null,
+      trailing: _FilterSegmentedControl(
+        value: preference,
+        locked: locked,
+        onChanged: onChanged,
       ),
     );
   }

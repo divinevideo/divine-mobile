@@ -105,7 +105,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, VineTheme.lightColors.surface);
+      expect(scaffold.backgroundColor, VineTheme.lightColors.nav);
 
       final l10n = tester.element(find.byType(SettingsScreen)).l10n;
       final discordTitle = find.text(l10n.settingsDiscordTitle);
@@ -135,7 +135,10 @@ void main() {
         ),
       );
       expect(
-        contrastRatio(externalLinkIcon.color!, scaffold.backgroundColor!),
+        contrastRatio(
+          externalLinkIcon.color!,
+          VineTheme.lightColors.surfaceContainerHigh,
+        ),
         greaterThanOrEqualTo(3),
       );
 
@@ -215,7 +218,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, VineTheme.lightColors.background);
+      expect(scaffold.backgroundColor, VineTheme.lightColors.nav);
 
       final appBar = tester.widget<AppBar>(find.byType(AppBar));
       expect(appBar.backgroundColor, VineTheme.lightColors.nav);
@@ -229,7 +232,7 @@ void main() {
       final subtitle = tester.widget<Text>(
         find.text(l10n.settingsCrosspostingSubtitle),
       );
-      expect(subtitle.style?.color, VineTheme.lightColors.mutedText);
+      expect(subtitle.style?.color, VineTheme.lightColors.onSurfaceVariant);
 
       expect(VineThemeColors.debugFallbackCount, 0);
     });
@@ -260,7 +263,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, VineTheme.lightColors.background);
+      expect(scaffold.backgroundColor, VineTheme.lightColors.nav);
 
       final appBar = tester.widget<AppBar>(find.byType(AppBar));
       expect(appBar.backgroundColor, VineTheme.lightColors.nav);
@@ -345,7 +348,7 @@ void main() {
       expect(copy.style?.color, VineTheme.lightColors.mutedText);
       expect(
         tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-        VineTheme.lightColors.background,
+        VineTheme.lightColors.nav,
       );
       expect(VineThemeColors.debugFallbackCount, 0);
     });

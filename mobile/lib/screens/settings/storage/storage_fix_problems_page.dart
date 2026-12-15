@@ -18,6 +18,7 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_confirm_sheet.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/utils/byte_size_format.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 
 /// Troubleshooting tools for when the app misbehaves.
 class StorageFixProblemsPage extends ConsumerWidget {
@@ -72,39 +73,41 @@ class StorageFixProblemsView extends StatelessWidget {
         onBackPressed: () =>
             context.safePop(fallback: StorageManagementPage.path),
       ),
-      backgroundColor: context.vineColors.background,
-      body: MultiBlocListener(
-        listeners: [
-          BlocListener<StorageCubit, StorageState>(
-            listenWhen: (prev, curr) =>
-                prev.libraryStatus != curr.libraryStatus,
-            listener: announceLibraryStatus,
-          ),
-          BlocListener<StorageCubit, StorageState>(
-            listenWhen: (prev, curr) =>
-                prev.recordingsStatus != curr.recordingsStatus,
-            listener: _announceRecordings,
-          ),
-          BlocListener<StorageCubit, StorageState>(
-            listenWhen: (prev, curr) =>
-                prev.recoveryStatus != curr.recoveryStatus,
-            listener: _announceReset,
-          ),
-        ],
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: SettingsSearchList(
-              padding: EdgeInsets.only(
-                top: 8,
-                bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: MultiBlocListener(
+          listeners: [
+            BlocListener<StorageCubit, StorageState>(
+              listenWhen: (prev, curr) =>
+                  prev.libraryStatus != curr.libraryStatus,
+              listener: announceLibraryStatus,
+            ),
+            BlocListener<StorageCubit, StorageState>(
+              listenWhen: (prev, curr) =>
+                  prev.recordingsStatus != curr.recordingsStatus,
+              listener: _announceRecordings,
+            ),
+            BlocListener<StorageCubit, StorageState>(
+              listenWhen: (prev, curr) =>
+                  prev.recoveryStatus != curr.recoveryStatus,
+              listener: _announceReset,
+            ),
+          ],
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: SettingsSearchList(
+                padding: EdgeInsets.only(
+                  top: 8,
+                  bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
+                ),
+                children: const [
+                  _CheckLibraryTile(),
+                  _UnclaimedRecordingsTile(),
+                  _ResetAppDataTile(),
+                ],
               ),
-              children: const [
-                _CheckLibraryTile(),
-                _UnclaimedRecordingsTile(),
-                _ResetAppDataTile(),
-              ],
             ),
           ),
         ),

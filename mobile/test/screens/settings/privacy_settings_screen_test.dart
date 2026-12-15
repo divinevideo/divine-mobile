@@ -137,7 +137,7 @@ void main() {
         expect(find.text(l10n.settingsPrivacySafetyTitle), findsOneWidget);
         expect(find.text(l10n.settingsContentSafetyTitle), findsOneWidget);
         expect(
-          find.text(l10n.privacySettingsAnalyticsSection),
+          _sectionHeader(l10n.privacySettingsAnalyticsSection),
           findsOneWidget,
         );
         expect(find.text(l10n.privacySettingsShareUsage), findsOneWidget);
@@ -198,7 +198,7 @@ void main() {
         await tester.pumpAndSettle();
 
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-        expect(scaffold.backgroundColor, VineTheme.lightColors.background);
+        expect(scaffold.backgroundColor, VineTheme.lightColors.nav);
         expect(VineThemeColors.debugFallbackCount, 0);
       });
     });
@@ -273,7 +273,7 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(
-            find.text(l10n.privacySettingsMessagesSection.toUpperCase()),
+            find.text(l10n.privacySettingsMessagesSection),
             findsOneWidget,
           );
           expect(
@@ -307,7 +307,7 @@ void main() {
             findsNothing,
           );
           expect(
-            find.text(l10n.privacySettingsMessagesSection.toUpperCase()),
+            find.text(l10n.privacySettingsMessagesSection),
             findsNothing,
           );
           // The rest of the screen is still there.
@@ -332,7 +332,7 @@ void main() {
               shown ? findsOneWidget : findsNothing,
             );
             expect(
-              find.text(l10n.privacySettingsMessagesSection.toUpperCase()),
+              find.text(l10n.privacySettingsMessagesSection),
               shown ? findsOneWidget : findsNothing,
             );
             expect(find.text(l10n.privacySettingsShareUsage), findsOneWidget);
@@ -348,7 +348,7 @@ void main() {
             findsNothing,
           );
           expect(
-            find.text(l10n.privacySettingsMessagesSection.toUpperCase()),
+            find.text(l10n.privacySettingsMessagesSection),
             findsNothing,
           );
           expect(find.text(l10n.privacySettingsShareUsage), findsOneWidget);
@@ -453,3 +453,9 @@ void main() {
     });
   });
 }
+
+/// Finds the section header labelled [title]. The header may restyle its copy
+/// (sentence case on the settings panel), so match on the copy it was given.
+Finder _sectionHeader(String title) => find.byWidgetPredicate(
+  (widget) => widget is DivineSectionHeader && widget.title == title,
+);

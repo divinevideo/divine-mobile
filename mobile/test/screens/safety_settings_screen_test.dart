@@ -262,11 +262,11 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text(l10n.safetySettingsBlockedUsers),
+        _sectionHeader(l10n.safetySettingsBlockedUsers),
         200,
       );
 
-      expect(find.text(l10n.safetySettingsBlockedUsers), findsOneWidget);
+      expect(_sectionHeader(l10n.safetySettingsBlockedUsers), findsOneWidget);
     });
 
     testWidgets('blocked users without profiles keep a full npub identifier', (
@@ -384,11 +384,13 @@ void main() {
       },
     );
 
-    testWidgets('should use dark background color', (tester) async {
+    testWidgets('should use the nav color behind the content panel', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestWidget());
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, equals(Colors.black));
+      expect(scaffold.backgroundColor, equals(VineTheme.darkColors.nav));
     });
 
     testWidgets('should use VineTheme.vineGreen for app bar background', (
@@ -659,3 +661,9 @@ void main() {
     });
   });
 }
+
+/// Finds the section header labelled [title]. The header may restyle its copy
+/// (sentence case on the settings panel), so match on the copy it was given.
+Finder _sectionHeader(String title) => find.byWidgetPredicate(
+  (widget) => widget is DivineSectionHeader && widget.title == title,
+);

@@ -21,6 +21,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// Page: bridges the moderation services and repositories into
@@ -125,40 +126,42 @@ class SafetySettingsView extends StatelessWidget {
         showBackButton: true,
         onBackPressed: context.pop,
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: BlocBuilder<SafetySettingsCubit, SafetySettingsState>(
-            builder: (context, state) {
-              if (state.status == SafetySettingsStatus.loading) {
-                return const Center(child: BrandedLoadingIndicator(size: 60));
-              }
-              return SettingsSearchList(
-                children: [
-                  DivineSectionHeader(
-                    context.l10n.safetySettingsAgeVerification,
-                  ),
-                  const _AgeVerificationTile(),
-                  const SizedBox(height: 8),
-                  const _DivineHostedOnlyTile(),
-                  const _VerifiedOnlyTile(),
-                  DivineSectionHeader(context.l10n.safetySettingsModeration),
-                  const _DivineProviderTile(),
-                  const _PeopleIFollowProviderTile(),
-                  const _CustomLabelersSection(),
-                  const _BlurDmVideoPreviewsTile(),
-                  SettingsSearchTarget(
-                    id: SettingsSearchItem.safetySettingsBlockedUsers.name,
-                    child: DivineSectionHeader(
-                      context.l10n.safetySettingsBlockedUsers,
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: BlocBuilder<SafetySettingsCubit, SafetySettingsState>(
+              builder: (context, state) {
+                if (state.status == SafetySettingsStatus.loading) {
+                  return const Center(child: BrandedLoadingIndicator(size: 60));
+                }
+                return SettingsSearchList(
+                  children: [
+                    DivineSectionHeader(
+                      context.l10n.safetySettingsAgeVerification,
                     ),
-                  ),
-                  const _BlockedUsersSection(),
-                ],
-              );
-            },
+                    const _AgeVerificationTile(),
+                    const SizedBox(height: 8),
+                    const _DivineHostedOnlyTile(),
+                    const _VerifiedOnlyTile(),
+                    DivineSectionHeader(context.l10n.safetySettingsModeration),
+                    const _DivineProviderTile(),
+                    const _PeopleIFollowProviderTile(),
+                    const _CustomLabelersSection(),
+                    const _BlurDmVideoPreviewsTile(),
+                    SettingsSearchTarget(
+                      id: SettingsSearchItem.safetySettingsBlockedUsers.name,
+                      child: DivineSectionHeader(
+                        context.l10n.safetySettingsBlockedUsers,
+                      ),
+                    ),
+                    const _BlockedUsersSection(),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -253,7 +256,7 @@ class _AccountStatusTryAgain extends StatelessWidget {
     return Padding(
       // Lines the button text up with the row text: the link button pads its
       // label by its own 4 px halo plus 16 px.
-      padding: const EdgeInsetsDirectional.only(start: 36),
+      padding: const EdgeInsetsDirectional.only(start: 40),
       child: DivineButton(
         label: label,
         // Repeats the visible label because a DivineButton, at any size, only
@@ -395,24 +398,15 @@ class _CustomLabelersSection extends StatelessWidget {
         ...customLabelers.map((pubkey) => _CustomLabelerTile(pubkey: pubkey)),
         SettingsSearchTarget(
           id: SettingsSearchItem.safetySettingsAddCustomLabelerListTitle.name,
-          child: ListTile(
+          child: DivineListItem(
+            title: SettingsSearchItem.safetySettingsAddCustomLabelerListTitle
+                .title(
+                  context.l10n,
+                ),
+            subtitle: context.l10n.safetySettingsAddCustomLabelerListSubtitle,
             leading: DivineIcon(
               icon: DivineIconName.plus,
               color: context.vineColors.disabled,
-            ),
-            title: Text(
-              SettingsSearchItem.safetySettingsAddCustomLabelerListTitle.title(
-                context.l10n,
-              ),
-              style: VineTheme.bodyLargeFont(
-                color: context.vineColors.primaryText,
-              ),
-            ),
-            subtitle: Text(
-              context.l10n.safetySettingsAddCustomLabelerListSubtitle,
-              style: VineTheme.bodyMediumFont(
-                color: context.vineColors.secondaryText,
-              ),
             ),
             onTap: () => _showAddLabelerDialog(context),
           ),

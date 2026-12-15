@@ -38,35 +38,25 @@ class _AccountContentLabelsTileView extends StatelessWidget {
       builder: (context, state) {
         return SettingsSearchTarget(
           id: SettingsSearchItem.contentPreferencesAccountLabels.name,
-          child: ListTile(
+          child: DivineListItem(
+            title: SettingsSearchItem.contentPreferencesAccountLabels.title(
+              context.l10n,
+            ),
+            subtitle: state.labels.isNotEmpty
+                ? state.labels
+                      .map(
+                        (label) =>
+                            localizedContentLabelName(context.l10n, label),
+                      )
+                      .join(', ')
+                : context.l10n.contentPreferencesAccountLabelsEmpty,
             leading: DivineIcon(
               icon: DivineIconName.warning,
-              color: context.vineColors.accentPositive,
+              color: context.vineColors.onSurfaceVariant,
             ),
-            title: Text(
-              SettingsSearchItem.contentPreferencesAccountLabels.title(
-                context.l10n,
-              ),
-              style: VineTheme.titleMediumFont(
-                color: context.vineColors.primaryText,
-              ),
-            ),
-            subtitle: Text(
-              state.labels.isNotEmpty
-                  ? state.labels
-                        .map(
-                          (label) =>
-                              localizedContentLabelName(context.l10n, label),
-                        )
-                        .join(', ')
-                  : context.l10n.contentPreferencesAccountLabelsEmpty,
-              style: VineTheme.bodyMediumFont(
-                color: context.vineColors.mutedText,
-              ),
-            ),
-            trailing: DivineIcon(
+            trailing: const DivineIcon(
               icon: DivineIconName.caretRight,
-              color: context.vineColors.mutedText,
+              color: VineTheme.primary,
             ),
             onTap: () => _selectLabels(context, state.labels),
           ),

@@ -20,6 +20,7 @@ import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 
 class MonetizationLinksSettingsScreen extends ConsumerWidget {
   static const routeName = 'monetization-links-settings';
@@ -143,74 +144,57 @@ class _MonetizationLinksSettingsViewState
         // can be empty on a cold entry and a raw pop would throw GoError.
         onBackPressed: () => context.safePop(fallback: SettingsScreen.path),
       ),
-      backgroundColor: context.vineColors.surface,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-            children: [
-              _SectionIntro(
-                profile: state.currentProfile,
-                appStoreTipPolicy: appStoreTipPolicy,
-              ),
-              if (state.isLoading)
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              padding: const EdgeInsets.only(top: 16, bottom: 32),
+              children: [
                 Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Center(
-                    child: DivineCircularProgressIndicator(
-                      semanticsLabel: context.l10n.commonLoading,
-                    ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _SectionIntro(
+                    profile: state.currentProfile,
+                    appStoreTipPolicy: appStoreTipPolicy,
                   ),
                 ),
-              if (state.loadStatus ==
-                  MonetizationLinksSettingsLoadStatus.failure)
-                Column(
-                  children: [
-                    Text(context.l10n.commonSomethingWentWrong),
-                    DivineButton(
-                      label: context.l10n.commonRetry,
-                      onPressed: () =>
-                          context.read<MonetizationLinksSettingsCubit>().load(),
+                if (state.isLoading)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Center(
+                      child: DivineCircularProgressIndicator(
+                        semanticsLabel: context.l10n.commonLoading,
+                      ),
                     ),
-                  ],
-                ),
-              const SizedBox(height: 20),
-              DivineSectionHeader(
-                context.l10n.monetizationSettingsTipSection,
-                padding: const EdgeInsets.only(top: 8, bottom: 8),
-              ),
-              for (final provider in tipProviders)
-                _ProviderEditor(
-                  provider: provider,
-                  controller: _controllers[provider]!,
-                  enabled: state.isEnabled(provider),
-                  canEdit: state.canEdit,
-                  errorText: _errorTextFor(context, state.errorFor(provider)),
-                  onEnabledChanged: (value) => context
-                      .read<MonetizationLinksSettingsCubit>()
-                      .setEnabled(provider, value),
-                  onChanged: (value) => context
-                      .read<MonetizationLinksSettingsCubit>()
-                      .setValue(provider, value),
-                ),
-              if (subscriptionProviders.isNotEmpty) ...[
-                const SizedBox(height: 16),
+                  ),
+                if (state.loadStatus ==
+                    MonetizationLinksSettingsLoadStatus.failure)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      children: [
+                        Text(context.l10n.commonSomethingWentWrong),
+                        DivineButton(
+                          label: context.l10n.commonRetry,
+                          onPressed: () => context
+                              .read<MonetizationLinksSettingsCubit>()
+                              .load(),
+                        ),
+                      ],
+                    ),
+                  ),
                 DivineSectionHeader(
-                  context.l10n.monetizationSettingsSubscriptionSection,
-                  padding: const EdgeInsets.only(top: 8, bottom: 8),
+                  context.l10n.monetizationSettingsTipSection,
                 ),
-                for (final provider in subscriptionProviders)
+                for (final provider in tipProviders)
                   _ProviderEditor(
                     provider: provider,
                     controller: _controllers[provider]!,
                     enabled: state.isEnabled(provider),
                     canEdit: state.canEdit,
-                    errorText: _errorTextFor(
-                      context,
-                      state.errorFor(provider),
-                    ),
+                    errorText: _errorTextFor(context, state.errorFor(provider)),
                     onEnabledChanged: (value) => context
                         .read<MonetizationLinksSettingsCubit>()
                         .setEnabled(provider, value),
@@ -218,8 +202,30 @@ class _MonetizationLinksSettingsViewState
                         .read<MonetizationLinksSettingsCubit>()
                         .setValue(provider, value),
                   ),
+                if (subscriptionProviders.isNotEmpty) ...[
+                  DivineSectionHeader(
+                    context.l10n.monetizationSettingsSubscriptionSection,
+                  ),
+                  for (final provider in subscriptionProviders)
+                    _ProviderEditor(
+                      provider: provider,
+                      controller: _controllers[provider]!,
+                      enabled: state.isEnabled(provider),
+                      canEdit: state.canEdit,
+                      errorText: _errorTextFor(
+                        context,
+                        state.errorFor(provider),
+                      ),
+                      onEnabledChanged: (value) => context
+                          .read<MonetizationLinksSettingsCubit>()
+                          .setEnabled(provider, value),
+                      onChanged: (value) => context
+                          .read<MonetizationLinksSettingsCubit>()
+                          .setValue(provider, value),
+                    ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -377,25 +383,33 @@ class _ProviderEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      // The tile's ink has to stay inside the rounded border.
-      clipBehavior: Clip.hardEdge,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: context.vineColors.outlineMuted),
+    // One block per provider: the switch row and its link field share the
+    // divider at the foot of the block.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: context.vineColors.surface),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DivineSwitchTile(
-            title: provider.displayName,
-            value: enabled,
-            onChanged: canEdit ? onEnabledChanged : null,
+          Opacity(
+            opacity: canEdit ? 1 : DivineSwitchTile.disabledOpacity,
+            child: MergeSemantics(
+              child: DivineListItem(
+                title: provider.displayName,
+                showDivider: false,
+                trailing: DivineSwitch(
+                  value: enabled,
+                  onChanged: canEdit ? onEnabledChanged : null,
+                ),
+                onTap: canEdit ? () => onEnabledChanged(!enabled) : null,
+              ),
+            ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             child: DivineAuthTextField(
               label: _hintForProvider(context, provider),
               controller: controller,

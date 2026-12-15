@@ -22,6 +22,7 @@ import 'package:openvine/widgets/clear_logs_confirmation_sheet.dart';
 import 'package:openvine/widgets/delete_account_action.dart';
 import 'package:openvine/widgets/export_logs_tile.dart';
 import 'package:openvine/widgets/feature_request_dialog.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:openvine/widgets/support_contact_action.dart';
 import 'package:openvine/widgets/support_tile.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -54,90 +55,92 @@ class SupportCenterScreen extends ConsumerWidget {
         showBackButton: true,
         onBackPressed: () => context.safePop(fallback: WelcomeScreen.path),
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
-            children: [
-              _SupportContactTile(
-                openSupportMessages: openZendeskSupport,
-                composeEmail: composeEmail,
-              ),
-              if (isAuthenticated)
-                SupportTile(
-                  icon: DivineIconName.warningCircle,
-                  title: SettingsSearchItem.supportReportBug.title(l10n),
-                  subtitle: l10n.supportReportBugSubtitle,
-                  onTap: () => _showBugReport(context, userPubkey),
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              children: [
+                _SupportContactTile(
+                  openSupportMessages: openZendeskSupport,
+                  composeEmail: composeEmail,
                 ),
-              if (isAuthenticated)
+                if (isAuthenticated)
+                  SupportTile(
+                    icon: DivineIconName.warningCircle,
+                    title: SettingsSearchItem.supportReportBug.title(l10n),
+                    subtitle: l10n.supportReportBugSubtitle,
+                    onTap: () => _showBugReport(context, userPubkey),
+                  ),
+                if (isAuthenticated)
+                  SupportTile(
+                    icon: DivineIconName.sparkle,
+                    title: SettingsSearchItem.supportRequestFeature.title(l10n),
+                    subtitle: l10n.supportRequestFeatureSubtitle,
+                    onTap: () => _showFeatureRequest(context),
+                  ),
+                const ExportLogsTile(),
+                const _ClearLogsTile(),
+                // #6335 was filed from here by someone who could not find
+                // deletion, so it has to be reachable from here too. It sits
+                // above the outbound links rather than last so it stays on
+                // screen without scrolling on a 667pt phone.
+                if (isAuthenticated)
+                  SupportTile(
+                    icon: DivineIconName.trash,
+                    title: l10n.nostrSettingsDeleteAccount,
+                    subtitle: l10n.nostrSettingsDeleteAccountSubtitle,
+                    destructive: true,
+                    onTap: () => startAccountDeletionFlow(
+                      context: context,
+                      ref: ref,
+                      screenName: 'SupportCenterScreen',
+                    ),
+                  ),
                 SupportTile(
-                  icon: DivineIconName.sparkle,
-                  title: SettingsSearchItem.supportRequestFeature.title(l10n),
-                  subtitle: l10n.supportRequestFeatureSubtitle,
-                  onTap: () => _showFeatureRequest(context),
-                ),
-              const ExportLogsTile(),
-              const _ClearLogsTile(),
-              // #6335 was filed from here by someone who could not find
-              // deletion, so it has to be reachable from here too. It sits
-              // above the outbound links rather than last so it stays on
-              // screen without scrolling on a 667pt phone.
-              if (isAuthenticated)
-                SupportTile(
-                  icon: DivineIconName.trash,
-                  title: l10n.nostrSettingsDeleteAccount,
-                  subtitle: l10n.nostrSettingsDeleteAccountSubtitle,
-                  destructive: true,
-                  onTap: () => startAccountDeletionFlow(
-                    context: context,
-                    ref: ref,
-                    screenName: 'SupportCenterScreen',
+                  icon: DivineIconName.question,
+                  title: l10n.supportFaq,
+                  subtitle: l10n.supportFaqSubtitle,
+                  onTap: () => _launchUrl(
+                    context,
+                    'https://divine.video/faq',
+                    l10n.supportFaq,
                   ),
                 ),
-              SupportTile(
-                icon: DivineIconName.question,
-                title: l10n.supportFaq,
-                subtitle: l10n.supportFaqSubtitle,
-                onTap: () => _launchUrl(
-                  context,
-                  'https://divine.video/faq',
-                  l10n.supportFaq,
+                SupportTile(
+                  icon: DivineIconName.users,
+                  title: l10n.supportFamily,
+                  subtitle: l10n.supportFamilySubtitle,
+                  onTap: () => _launchUrl(
+                    context,
+                    AppConstants.familyResourcesUrl,
+                    l10n.supportFamily,
+                  ),
                 ),
-              ),
-              SupportTile(
-                icon: DivineIconName.users,
-                title: l10n.supportFamily,
-                subtitle: l10n.supportFamilySubtitle,
-                onTap: () => _launchUrl(
-                  context,
-                  AppConstants.familyResourcesUrl,
-                  l10n.supportFamily,
+                SupportTile(
+                  icon: DivineIconName.userFocus,
+                  title: l10n.supportKids,
+                  subtitle: l10n.supportKidsSubtitle,
+                  onTap: () => _launchUrl(
+                    context,
+                    AppConstants.kidsPolicyUrl,
+                    l10n.supportKids,
+                  ),
                 ),
-              ),
-              SupportTile(
-                icon: DivineIconName.userFocus,
-                title: l10n.supportKids,
-                subtitle: l10n.supportKidsSubtitle,
-                onTap: () => _launchUrl(
-                  context,
-                  AppConstants.kidsPolicyUrl,
-                  l10n.supportKids,
+                SupportTile(
+                  icon: DivineIconName.shieldCheck,
+                  title: l10n.supportProofMode,
+                  subtitle: l10n.supportProofModeSubtitle,
+                  onTap: () => _launchUrl(
+                    context,
+                    'https://divine.video/proofmode',
+                    l10n.supportProofMode,
+                  ),
                 ),
-              ),
-              SupportTile(
-                icon: DivineIconName.shieldCheck,
-                title: l10n.supportProofMode,
-                subtitle: l10n.supportProofModeSubtitle,
-                onTap: () => _launchUrl(
-                  context,
-                  'https://divine.video/proofmode',
-                  l10n.supportProofMode,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

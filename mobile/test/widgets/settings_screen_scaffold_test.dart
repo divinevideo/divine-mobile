@@ -208,7 +208,8 @@ void main() {
       expect(appBar.backgroundColor, equals(VineTheme.navGreen));
     });
 
-    testWidgets('NotificationSettingsScreen has black background', (
+    testWidgets('NotificationSettingsScreen paints the nav color behind its '
+        'content panel', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -237,9 +238,10 @@ void main() {
       final scaffoldFinder = find.byType(Scaffold);
       expect(scaffoldFinder, findsOneWidget);
 
-      // Verify Scaffold background is black
+      // The rounded content panel sits on the nav color, like the other
+      // Settings pages.
       final Scaffold scaffold = tester.widget(scaffoldFinder);
-      expect(scaffold.backgroundColor, equals(VineTheme.backgroundColor));
+      expect(scaffold.backgroundColor, equals(VineTheme.navGreen));
     });
   });
 }

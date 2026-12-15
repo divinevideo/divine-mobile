@@ -3,6 +3,7 @@
 
 import 'dart:ui' show Tristate;
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -283,7 +284,7 @@ void main() {
       final flagSwitch = find.descendant(
         of: find.ancestor(
           of: find.text('Bluesky Publishing'),
-          matching: find.byType(Card),
+          matching: find.byType(DivineSwitchTile),
         ),
         matching: find.byType(Switch),
       );

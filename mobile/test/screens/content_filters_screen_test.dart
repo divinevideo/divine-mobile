@@ -3,6 +3,7 @@
 // ABOUTME: persists the preference through ContentFilterService, and that a
 // ABOUTME: failed load or save is observed instead of escaping unhandled.
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -85,10 +86,16 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = l10nOf(tester);
-      expect(find.text(l10n.contentFiltersAdultContent), findsOneWidget);
-      expect(find.text(l10n.contentFiltersViolenceGore), findsNothing);
-      expect(find.text(l10n.contentFiltersSubstances), findsOneWidget);
-      expect(find.text(l10n.contentFiltersOther), findsOneWidget);
+      expect(_sectionHeader(l10n.contentFiltersAdultContent), findsOneWidget);
+      expect(_sectionHeader(l10n.contentFiltersViolenceGore), findsNothing);
+      expect(_sectionHeader(l10n.contentFiltersSubstances), findsOneWidget);
+      // The list is lazy and the last group starts below the fold.
+      await tester.scrollUntilVisible(
+        _sectionHeader(l10n.contentFiltersOther),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(_sectionHeader(l10n.contentFiltersOther), findsOneWidget);
     });
 
     testWidgets('hides categories that are always filtered out', (
@@ -124,10 +131,10 @@ void main() {
       await tester.scrollUntilVisible(find.text(l10n.contentLabelGambling), 80);
       await tester.pumpAndSettle();
 
-      expect(find.text(l10n.contentFiltersOther), findsOneWidget);
+      expect(_sectionHeader(l10n.contentFiltersOther), findsOneWidget);
       expect(find.text(l10n.contentLabelGambling), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text(l10n.contentFiltersOther)).dy,
+        tester.getTopLeft(_sectionHeader(l10n.contentFiltersOther)).dy,
         lessThan(tester.getTopLeft(find.text(l10n.contentLabelGambling)).dy),
       );
     });
@@ -435,3 +442,9 @@ void main() {
     });
   });
 }
+
+/// Finds the section header labelled [title]. The header may restyle its copy
+/// (sentence case on the settings panel), so match on the copy it was given.
+Finder _sectionHeader(String title) => find.byWidgetPredicate(
+  (widget) => widget is DivineSectionHeader && widget.title == title,
+);

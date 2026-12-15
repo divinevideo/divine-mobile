@@ -1,4 +1,5 @@
 import 'package:divine_ui/src/icon/divine_icon.dart';
+import 'package:divine_ui/src/list_tile/divine_list_item.dart';
 import 'package:divine_ui/src/theme/vine_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -88,16 +89,49 @@ class DivineListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
-    final tile = ListTile(
+    final leadingWidget =
+        leading ??
+        (icon == null
+            ? null
+            : DivineIcon(
+                icon: icon!,
+                color: iconColor ?? colors.onSurfaceVariant,
+              ));
+    final trailingWidget = trailingIcon == null
+        ? null
+        : DivineIcon(
+            icon: trailingIcon!,
+            color: trailingColor,
+            size: trailingIconSize,
+          );
+    final tile = DivineListStyle.layoutOf(context) == .spacious
+        ? DivineListItem(
+            title: title,
+            subtitle: subtitle,
+            leading: leadingWidget,
+            trailing: trailingWidget,
+            titleColor: titleColor,
+            onTap: onTap,
+          )
+        : _compactTile(colors, leadingWidget, trailingWidget);
+
+    final identifier = semanticIdentifier;
+    if (identifier == null) return tile;
+
+    // ListTile merges its title and subtitle into one node; wrap rather than
+    // exclude so the row keeps announcing that copy and only gains the
+    // anchor.
+    return Semantics(identifier: identifier, child: tile);
+  }
+
+  Widget _compactTile(
+    VineThemeColors colors,
+    Widget? leadingWidget,
+    Widget? trailingWidget,
+  ) {
+    return ListTile(
       minTileHeight: minHeight,
-      leading:
-          leading ??
-          (icon == null
-              ? null
-              : DivineIcon(
-                  icon: icon!,
-                  color: iconColor ?? colors.onSurfaceVariant,
-                )),
+      leading: leadingWidget,
       title: Text(
         title,
         style: VineTheme.titleMediumFont(
@@ -110,27 +144,16 @@ class DivineListTile extends StatelessWidget {
               subtitle!,
               style: VineTheme.bodySmallFont(color: colors.onSurfaceVariant),
             ),
-      trailing: trailingIcon == null
-          ? null
-          : DivineIcon(
-              icon: trailingIcon!,
-              color: trailingColor,
-              size: trailingIconSize,
-            ),
+      trailing: trailingWidget,
       onTap: onTap,
     );
-
-    final identifier = semanticIdentifier;
-    if (identifier == null) return tile;
-
-    // ListTile merges its title and subtitle into one node; wrap rather than
-    // exclude so the row keeps announcing that copy and only gains the
-    // anchor.
-    return Semantics(identifier: identifier, child: tile);
   }
 }
 
-/// An uppercase group label separating runs of [DivineListTile]s.
+/// A group label separating runs of [DivineListTile]s.
+///
+/// Uppercase and green in the [DivineListLayout.compact] layout; sentence
+/// case and muted in the [DivineListLayout.spacious] one.
 class DivineSectionHeader extends StatelessWidget {
   /// Creates a Divine design system section header.
   const DivineSectionHeader(this.title, {this.padding, super.key});
@@ -148,9 +171,15 @@ class DivineSectionHeader extends StatelessWidget {
   /// no horizontal component, so the inset is not applied twice.
   final EdgeInsetsGeometry? padding;
 
+  /// Spacing in the [DivineListLayout.spacious] layout.
+  static const spaciousPadding = EdgeInsets.fromLTRB(16, 32, 16, 12);
+
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
+    if (DivineListStyle.layoutOf(context) == .spacious) {
+      return _SpaciousSectionHeader(title: title, padding: padding);
+    }
     return Padding(
       padding: padding ?? defaultPadding,
       child: Text(
@@ -158,6 +187,57 @@ class DivineSectionHeader extends StatelessWidget {
         style: VineTheme.labelMediumFont(
           color: colors.accentBrand,
         ).copyWith(letterSpacing: 1.2),
+      ),
+    );
+  }
+}
+
+class _SpaciousSectionHeader extends StatelessWidget {
+  const _SpaciousSectionHeader({required this.title, this.padding});
+
+  final String title;
+  final EdgeInsetsGeometry? padding;
+
+  /// Sentence case for a label written in capitals, so copy authored for the
+  /// uppercase header reads the same here. Mixed-case copy is kept as written.
+  static String sentenceCase(String text) {
+    if (text != text.toUpperCase() || text == text.toLowerCase()) return text;
+    final lower = text.toLowerCase();
+    return lower[0].toUpperCase() + lower.substring(1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    // A list that pads its own edges passes a padding with no horizontal
+    // inset; keep its horizontal component and use the spacious vertical one.
+    final callerPadding = padding?.resolve(Directionality.of(context));
+    const spacious = DivineSectionHeader.spaciousPadding;
+    final resolved = callerPadding == null
+        ? spacious
+        : EdgeInsets.fromLTRB(
+            callerPadding.left,
+            spacious.top,
+            callerPadding.right,
+            spacious.bottom,
+          );
+    // Full width even in a start-aligned column, so the divider spans the row.
+    return Semantics(
+      header: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: colors.surface)),
+        ),
+        child: Padding(
+          padding: resolved,
+          child: SizedBox(
+            width: double.infinity,
+            child: Text(
+              sentenceCase(title),
+              style: VineTheme.labelLargeFont(color: colors.mutedText),
+            ),
+          ),
+        ),
       ),
     );
   }
