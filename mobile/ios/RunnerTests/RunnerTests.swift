@@ -3343,7 +3343,7 @@ final class DropsVideoEffectTests: XCTestCase {
 
 /// Light leak, light rays, anamorphic, prism, window light, spotlight, disco,
 /// laser, lightning, particles, the intros and outros, tilt-shift, swirl,
-/// ripple, fluted glass, frosted glass, the tunnels, zoom blur, spin blur,
+/// ripple, fluted glass, frosted glass, the tiny planet, the tunnels, zoom blur, spin blur,
 /// comic, 8-bit, 3D glasses, riso print, colour splash, watercolour, oil
 /// paint, pencil sketch, neon edges, stained glass, ASCII, thermal camera,
 /// night vision, X-ray, pop art, bricks, cross-stitch, paper cut and pixel
@@ -3875,12 +3875,12 @@ final class ShaderVideoEffectTests: XCTestCase {
             style: style, ending: ending, shape: shape, seconds: seconds, iris: iris)
           // The bars' and the curtains' edges are a pixel wide, as are the
           // circle's at the bottom of the slider, the TV's line, the
-          // countdown's strokes and scratch, the glitch's block edges, and the
-          // shutter's blade edges and their highlights; the curtain's folds
-          // turn on sines, and the focus and the pixels add filtered taps;
-          // the GPU's float and filtering move a few of them by more than
-          // 0.01, while a change to any look's shape, colour or timing moves
-          // far more.
+          // countdown's strokes and scratch, the glitch's block edges, the
+          // shutter's blade edges and their highlights, and the blinds' slat
+          // edges; the curtain's folds turn on sines, and the focus and the
+          // pixels add filtered taps; the GPU's float and filtering move a few
+          // of them by more than 0.01, while a change to any look's shape,
+          // colour or timing moves far more.
           XCTAssertLessThan(
             difference, 0.002,
             "\(style), ending \(ending), shape \(shape), \(seconds) s, iris \(iris)")
@@ -4607,6 +4607,81 @@ final class ShaderVideoEffectTests: XCTestCase {
     let allThrough = ShatteredGlassVideoEffect(params: ["intensity": 0.8])
     XCTAssertFalse(
       allThrough.render(frame, history: [], timeUs: 0, effectTimeUs: 100_000) === frame)
+  }
+
+  func testTinyPlanetDrawsWhatTheAndroidShaderDraws() {
+    // Rolled up all the way, then halfway and barely through a 1 s fade in,
+    // turned, spun a quarter of the way through its window, and small and
+    // large in the tall frame.
+    let cases: [(intensity: Double, size: Double, angle: Double, spin: Int, seconds: Double)] = [
+      (1.0, 1, 0, 0, 2), (0.45, 1.6, 30, 0, 2), (0.8, 0.6, -90, 1, 1), (1.0, 1, 45, 0, 0.5),
+      (0.7, 1, 0, 0, 0.25),
+    ]
+    for (intensity, size, angle, spin, seconds) in cases {
+      let params: [String: Any] = [
+        "intensity": intensity, "size": size, "angle": angle, "spin": spin,
+        "durationUs": 4_000_000, "fadeInUs": 1_000_000,
+      ]
+      let effect = TinyPlanetVideoEffect(params: params)
+      let effectTimeUs = Int64(seconds * 1_000_000)
+      let rolled: Double = EffectFade.read(params).at(effectTimeUs)
+      let turn: Double = TinyPlanetTurn(params: params).at(effectTimeUs, rolled: rolled)
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.tinyPlanet(px, py, intensity: intensity, rolled: rolled, size: size, turn: turn)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // Next to the planet's core the whole bottom row runs round a few
+      // pixels, so there a hair's difference in a pixel's direction crosses a
+      // square of the checkerboard, on the GPU and here; a change to the
+      // mapping moves far more.
+      XCTAssertLessThan(difference.share, 0.005, "intensity \(intensity), \(seconds) s")
+      XCTAssertLessThan(difference.mean, 0.003, "intensity \(intensity), \(seconds) s")
+    }
+  }
+
+  func testTinyPlanetSpinsWholeTurnsOverItsWindowAndStandsStillWithoutSpin() {
+    let window: [String: Any] = ["durationUs": 6_000_000]
+    XCTAssertEqual(TinyPlanetTurn(params: window).at(3_000_000), 0)
+    XCTAssertEqual(
+      TinyPlanetTurn(params: window.merging(["angle": 90]) { $1 }).at(0), .pi / 2, accuracy: 1e-9)
+    let once = TinyPlanetTurn(params: window.merging(["spin": 1]) { $1 })
+    XCTAssertEqual(once.at(3_000_000), .pi, accuracy: 1e-9)
+    XCTAssertEqual(once.at(6_000_000), 0, accuracy: 1e-9)
+    let back = TinyPlanetTurn(params: window.merging(["spin": 1, "direction": -1]) { $1 })
+    XCTAssertEqual(back.at(1_500_000), 3 * .pi / 2, accuracy: 1e-9)
+    XCTAssertEqual(TinyPlanetTurn(params: ["spin": 2]).at(1_500_000), .pi, accuracy: 1e-9)
+    XCTAssertEqual(
+      TinyPlanetTurn(params: window.merging(["spin": 9]) { $1 }).at(1_500_000), 3 * .pi / 2,
+      accuracy: 1e-9)
+    // Anticlockwise fade-in near t = 0 stays gently anticlockwise (no +2*pi jump).
+    let earlyBack = back.at(60_000, rolled: 0.5)
+    XCTAssertEqual(earlyBack, 2 * .pi - 2 * .pi * 0.01 * 0.5, accuracy: 1e-9)
+    // Crossing an integer turn while rolled < 1 advances continuously.
+    let fast = TinyPlanetTurn(params: window.merging(["spin": 3]) { $1 })
+    let before = fast.at(3_990_000, rolled: 0.74)
+    let after = fast.at(4_010_000, rolled: 0.74)
+    XCTAssertEqual(after - before, 2 * .pi * 0.01 * 0.74, accuracy: 1e-6)
+  }
+
+  func testTinyPlanetKeepsSpinningSteadilyWhileTheSoundRollsOnlyTheAngle() {
+    // Following a loud, a quiet and a silent sound late in its window, the
+    // planet rolls to 1, 0.2 and 0, its angle with it, while its spin keeps
+    // turning; scaled by the sound too, the quiet one would stand more than
+    // two turns behind the loud one, and the silent one would stop.
+    let effectTimeUs: Int64 = 4_900_000
+    let spin = 2 * .pi * 3 * (Double(effectTimeUs) / 6_000_000)
+    func wrapped(_ radians: Double) -> Double {
+      radians - 2 * .pi * (radians / (2 * .pi)).rounded(.down)
+    }
+    for (level, angle) in [(1.0, Double.pi / 3), (0.2, Double.pi / 3 * 0.2), (0.0, 0.0)] {
+      let effect = TinyPlanetVideoEffect(params: [
+        "intensity": 1, "spin": 3, "angle": 60, "durationUs": 6_000_000,
+        "soundLevels": [level], "soundLevelStepUs": 100_000,
+      ])
+      let values = effect.values(effectTimeUs: effectTimeUs)
+      XCTAssertEqual(values?[1] ?? -1, level, accuracy: 1e-9, "level \(level)")
+      XCTAssertEqual(values?[3] ?? -1, wrapped(angle + spin), accuracy: 1e-9, "level \(level)")
+    }
   }
 
   func testHandheldSwayDrawsWhatTheAndroidShaderDraws() {
@@ -5766,6 +5841,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       FisheyeVideoEffect(pinch: true, params: ["intensity": 0]),
       HeatHazeVideoEffect(params: ["intensity": 0]),
       ShatteredGlassVideoEffect(params: ["intensity": 0]),
+      TinyPlanetVideoEffect(params: ["intensity": 0]),
       HandheldSwayVideoEffect(params: ["intensity": 0]),
       ZoomBlurVideoEffect(params: ["intensity": 0]),
       SpinBlurVideoEffect(params: ["intensity": 0]),
@@ -6321,9 +6397,9 @@ final class ShaderVideoEffectTests: XCTestCase {
   }
 
   /// What an intro or outro is at a moment: how far it covers the picture,
-  /// the structure of its look, how far a curtain's bottom trails behind, how
-  /// far through its window it is, the seconds since it started, and the shape
-  /// the circle opens and closes in.
+  /// the structure of its look, how far a curtain's or the blinds' bottom
+  /// trails behind, how far through its window it is, the seconds since it
+  /// started, and the shape the circle opens and closes in.
   private struct IntroOutroLook {
     let amount: Double
     let shape: Double
@@ -6388,8 +6464,10 @@ final class ShaderVideoEffectTests: XCTestCase {
       return glitch(px, py, look)
     } else if style < 8.5 {
       return pixelate(px, py, amount: k, shape: shape)
-    } else {
+    } else if style < 9.5 {
       return shutter(px, py, amount: k, shape: shape)
+    } else {
+      return blinds(px, py, amount: k, shape: shape, swing: look.swing)
     }
     return base.map { $0 * open }
   }
@@ -6657,6 +6735,60 @@ final class ShaderVideoEffectTests: XCTestCase {
         min(edge * (0.15 + 0.85 * glint * glint), 1))
       let shade: Double = 1 - 0.6 * exp(-gap / (0.03 * s))
       color = mix(color, plate.map { $0 * shade }, clamp(depth + 0.5))
+    }
+    return color
+  }
+
+  /// The blinds closed by `amount`, with six to twenty slats as `shape`
+  /// rises, the lower ones trailing behind the top one by `swing`: dark slats
+  /// that turn about their middles, from facing the frame to edge on. A pixel
+  /// is drawn from the slats whose middles lie either side of it, laid over
+  /// the picture with the upper one on top.
+  private func blinds(
+    _ px: Double, _ py: Double, amount k: Double, shape: Double, swing: Double
+  ) -> [Double] {
+    let w = Double(width)
+    let h = Double(height)
+    let s: Double = min(w, h)
+    let count: Double = 6 + (14 * shape + 0.5).rounded(.down)
+    let band: Double = h / count
+    let u: Double = (h - py) / band - 0.5
+    let i: Double = u.rounded(.down)
+    let below: Double = (u - i) * band
+    let closed = { (slat: Double) -> Double in
+      slat < 0 || slat > count - 1 ? 0 : self.clamp(k - 0.3 * swing * slat / (count - 1))
+    }
+    let closedA: Double = closed(i)
+    let closedB: Double = closed(i + 1)
+    let extentA: Double = 0.5 * (band + 2) * sin(1.5707963 * closedA)
+    let extentB: Double = 0.5 * (band + 2) * sin(1.5707963 * closedB)
+    let rim: Double = 0.15 * band
+    let nearA: Double = 0.4 * closedA * exp(-max(below - extentA, 0) / rim)
+    let nearB: Double = 0.2 * closedB * exp(-max(band - below - extentB, 0) / rim)
+    let side: Double = px / (0.5 * w) - 1
+    let dim: Double = 1 - 0.3 * side * side
+    let line: Double = max(1, 0.003 * s)
+    var color: [Double] = tap(px, py).map { $0 * (1 - min(nearA + nearB, 0.6)) }
+    let slats: [(y: Double, extent: Double, closed: Double)] = [
+      (band - below, extentB, closedB), (-below, extentA, closedA),
+    ]
+    for slat in slats {
+      let y: Double = slat.y
+      let extent: Double = slat.extent
+      let cover: Double = clamp(min(y + 0.5, extent) - max(y - 0.5, -extent))
+      let v: Double = min(max(y / max(extent, 0.001), -1), 1)
+      let angle: Double = 1.5707963 * (1 - slat.closed) + 0.5 * v
+      let lit: Double = max(0.6 * sin(angle) + 0.8 * cos(angle), 0)
+      let top: Double = max(extent - y, 0)
+      let bottom: Double = max(y + extent, 0)
+      let edge: Double = clamp(line + 0.5 - top) + 0.25 * exp(-top / (0.01 * s))
+      let glint: Double = edge * clamp(extent / (3 * line))
+      let tone: Double = (0.06 + 0.16 * lit * lit) * dim
+      let face: [Double] = mix(
+        [0.92 * tone, 0.95 * tone, tone], [0.6 * dim, 0.62 * dim, 0.66 * dim],
+        min(glint * (0.35 + 0.45 * (1 - slat.closed)), 1))
+      let shadow: Double = 1 - 0.5 * clamp(line + 0.5 - bottom)
+      color = mix(color, face.map { $0 * shadow }, cover)
     }
     return color
   }
@@ -8708,6 +8840,45 @@ final class ShaderVideoEffectTests: XCTestCase {
       out[c] = clamp(color)
     }
     return out
+  }
+
+  /// The tiny planet's shader, with `rolled` how far it has rolled up and
+  /// `turn` how far it is turned clockwise, in radians.
+  private func tinyPlanet(
+    _ px: Double, _ py: Double, intensity: Double, rolled: Double, size: Double, turn: Double
+  ) -> [Double] {
+    func mirrored(_ x: Double) -> Double { 1 - abs(1 - (x - 2 * (0.5 * x).rounded(.down))) }
+    let w = Double(width)
+    let h = Double(height)
+    let f: Double = max(rolled, 0.001)
+    let radius: Double = 0.5 * size * min(w, h)
+    let a: Double = turn
+    let mx: Double = px - 0.5 * w
+    let my: Double = py - 0.5 * h
+    let rx: Double = 0.5 * w + cos(a) * mx - sin(a) * my
+    let ry: Double = 0.5 * h + sin(a) * mx + cos(a) * my
+    let span: Double = .pi * f
+    let top: Double = w * pow(.pi * radius / w, f) / span
+    let band: Double = top * (1 - pow(max(1 - f, 0.000001), .pi * h / w))
+    let ex: Double = rx - 0.5 * w
+    let ey: Double = ry - (h + (0.5 * h + radius - h) * f)
+    let dy: Double = ey + top
+    let r: Double = hypot(ex, dy)
+    let x: Double = 1 + (ex * ex + ey * ey + 2 * ey * top) / ((r + top) * band)
+    let phi: Double = abs(ex) + abs(dy) < 0.0001 ? 0 : atan2(ex, dy)
+    let side: Double = abs(phi)
+    let halfSpan: Double = 0.5 * span
+    let g: Double =
+      side <= halfSpan ? side / span : 0.5 + 0.5 * (side - halfSpan) / (.pi - halfSpan)
+    let sign: Double = phi > 0 ? 1 : (phi < 0 ? -1 : 0)
+    let u: Double = 0.5 + sign * g
+    let k: Double = max(2 * intensity * f, 0.001)
+    var v: Double = atan(k * x) / atan(k)
+    if x > 1 {
+      let slope: Double = k / ((1 + k * k) * atan(k))
+      v = 1 + 0.4 * 0.63662 * atan(1.5708 * slope * (x - 1) / 0.4)
+    }
+    return tap(mirrored(u) * w, mirrored(v) * h)
   }
 
   private func tunnel(

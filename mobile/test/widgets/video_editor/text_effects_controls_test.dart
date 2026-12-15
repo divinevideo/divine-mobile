@@ -1,5 +1,5 @@
-// ABOUTME: Tests for TextEffectsControls: the look row, the outline and shadow
-// ABOUTME: sliders and color rows, and what they report back.
+// ABOUTME: Tests for the look, outline and shadow controls of a text: what
+// ABOUTME: they show, how they are labelled, and what they report back.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,15 +16,14 @@ void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
   const yellow = Color(0xFFFFF140);
 
-  group(TextEffectsControls, () {
+  group('Text effect controls', () {
     late List<TextEffects> changes;
 
     setUp(() => changes = []);
 
-    Future<void> pumpControls(
-      WidgetTester tester, {
-      TextEffects effects = TextEffects.none,
-      bool showLook = false,
+    Future<void> pump(
+      WidgetTester tester,
+      Widget controls, {
       double textScale = 1,
     }) {
       return tester.pumpWidget(
@@ -38,18 +37,28 @@ void main() {
             ).copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: TextEffectsControls(
-                effects: effects,
-                showLook: showLook,
-                onChanged: changes.add,
-              ),
-            ),
-          ),
+          home: Scaffold(body: SingleChildScrollView(child: controls)),
         ),
       );
     }
+
+    Future<void> pumpControls(
+      WidgetTester tester, {
+      TextEffects effects = TextEffects.none,
+    }) => pump(
+      tester,
+      TextEffectsControls(effects: effects, onChanged: changes.add),
+    );
+
+    Future<void> pumpLook(
+      WidgetTester tester, {
+      TextEffects effects = TextEffects.none,
+      double textScale = 1,
+    }) => pump(
+      tester,
+      TextLookControls(effects: effects, onChanged: changes.add),
+      textScale: textScale,
+    );
 
     Finder slider(String label) => find.byWidgetPredicate(
       (widget) => widget is DivineSlider && widget.semanticLabel == label,
@@ -63,135 +72,140 @@ void main() {
           widget.color == color,
     );
 
-    group('renders', () {
-      testWidgets('an outline and a shadow section', (tester) async {
-        await pumpControls(tester);
+    group(TextEffectsControls, () {
+      group('renders', () {
+        testWidgets('an outline and a shadow section', (tester) async {
+          await pumpControls(tester);
 
-        expect(find.text(l10n.videoEditorTextOutline), findsOneWidget);
-        expect(find.text(l10n.videoEditorTextShadow), findsOneWidget);
-        expect(slider(l10n.videoEditorTextOutlineThickness), findsOneWidget);
-        expect(slider(l10n.videoEditorTextShadowStrength), findsOneWidget);
+          expect(find.text(l10n.videoEditorTextOutline), findsOneWidget);
+          expect(find.text(l10n.videoEditorTextShadow), findsOneWidget);
+          expect(slider(l10n.videoEditorTextOutlineThickness), findsOneWidget);
+          expect(slider(l10n.videoEditorTextShadowStrength), findsOneWidget);
+        });
+
+        testWidgets('each color row with every palette color', (tester) async {
+          await pumpControls(tester);
+
+          for (final color in VideoEditorConstants.colors) {
+            expect(swatches(color), findsNWidgets(2), reason: '$color');
+          }
+        });
+
+        testWidgets('the slider positions of the effects', (tester) async {
+          await pumpControls(
+            tester,
+            effects: const TextEffects(
+              outlineThickness: 0.25,
+              shadowStrength: 0.75,
+            ),
+          );
+
+          expect(
+            tester
+                .widget<DivineSlider>(
+                  slider(l10n.videoEditorTextOutlineThickness),
+                )
+                .value,
+            0.25,
+          );
+          expect(
+            tester
+                .widget<DivineSlider>(
+                  slider(l10n.videoEditorTextShadowStrength),
+                )
+                .value,
+            0.75,
+          );
+          expect(find.text('25'), findsOneWidget);
+          expect(find.text('75'), findsOneWidget);
+        });
       });
 
-      testWidgets('each color row with every palette color', (tester) async {
-        await pumpControls(tester);
-
-        for (final color in VideoEditorConstants.colors) {
-          expect(swatches(color), findsNWidgets(2), reason: '$color');
-        }
-      });
-
-      testWidgets('the slider positions of the effects', (tester) async {
-        await pumpControls(
+      group('interactions', () {
+        testWidgets('dragging the outline slider sets the thickness', (
           tester,
-          effects: const TextEffects(
-            outlineThickness: 0.25,
-            shadowStrength: 0.75,
-          ),
-        );
+        ) async {
+          await pumpControls(tester);
 
-        expect(
-          tester
-              .widget<DivineSlider>(
-                slider(l10n.videoEditorTextOutlineThickness),
-              )
-              .value,
-          0.25,
-        );
-        expect(
-          tester
-              .widget<DivineSlider>(slider(l10n.videoEditorTextShadowStrength))
-              .value,
-          0.75,
-        );
-        expect(find.text('25'), findsOneWidget);
-        expect(find.text('75'), findsOneWidget);
+          await tester.tap(slider(l10n.videoEditorTextOutlineThickness));
+          await tester.pump();
+
+          expect(changes, hasLength(1));
+          expect(changes.single.outlineThickness, greaterThan(0));
+          expect(changes.single.hasShadow, isFalse);
+        });
+
+        testWidgets('dragging the shadow slider sets the strength', (
+          tester,
+        ) async {
+          await pumpControls(tester);
+
+          await tester.tap(slider(l10n.videoEditorTextShadowStrength));
+          await tester.pump();
+
+          expect(changes, hasLength(1));
+          expect(changes.single.shadowStrength, greaterThan(0));
+          expect(changes.single.hasOutline, isFalse);
+        });
+
+        testWidgets('picking an outline color turns the outline on', (
+          tester,
+        ) async {
+          await pumpControls(tester);
+
+          await tester.tap(swatches(yellow).first);
+          await tester.pump();
+
+          expect(changes, [TextEffects.none.withOutlineColor(yellow)]);
+        });
+
+        testWidgets('picking a shadow color turns the shadow on', (
+          tester,
+        ) async {
+          await pumpControls(tester);
+
+          await tester.ensureVisible(swatches(yellow).last);
+          await tester.tap(swatches(yellow).last);
+          await tester.pump();
+
+          expect(changes, [TextEffects.none.withShadowColor(yellow)]);
+        });
+
+        testWidgets('marks the colors in use as selected', (tester) async {
+          await pumpControls(
+            tester,
+            effects: const TextEffects(
+              outlineThickness: 0.5,
+              outlineColor: yellow,
+            ),
+          );
+
+          final outlineSwatch = tester.widget<VideoEditorColorTile>(
+            swatches(yellow).first,
+          );
+          final shadowSwatch = tester.widget<VideoEditorColorTile>(
+            swatches(yellow).last,
+          );
+          expect(outlineSwatch.selected, isTrue);
+          expect(shadowSwatch.selected, isFalse);
+        });
       });
     });
 
-    group('interactions', () {
-      testWidgets('dragging the outline slider sets the thickness', (
-        tester,
-      ) async {
-        await pumpControls(tester);
-
-        await tester.tap(slider(l10n.videoEditorTextOutlineThickness));
-        await tester.pump();
-
-        expect(changes, hasLength(1));
-        expect(changes.single.outlineThickness, greaterThan(0));
-        expect(changes.single.hasShadow, isFalse);
-      });
-
-      testWidgets('dragging the shadow slider sets the strength', (
-        tester,
-      ) async {
-        await pumpControls(tester);
-
-        await tester.tap(slider(l10n.videoEditorTextShadowStrength));
-        await tester.pump();
-
-        expect(changes, hasLength(1));
-        expect(changes.single.shadowStrength, greaterThan(0));
-        expect(changes.single.hasOutline, isFalse);
-      });
-
-      testWidgets('picking an outline color turns the outline on', (
-        tester,
-      ) async {
-        await pumpControls(tester);
-
-        await tester.tap(swatches(yellow).first);
-        await tester.pump();
-
-        expect(changes, [TextEffects.none.withOutlineColor(yellow)]);
-      });
-
-      testWidgets('picking a shadow color turns the shadow on', (tester) async {
-        await pumpControls(tester);
-
-        await tester.ensureVisible(swatches(yellow).last);
-        await tester.tap(swatches(yellow).last);
-        await tester.pump();
-
-        expect(changes, [TextEffects.none.withShadowColor(yellow)]);
-      });
-
-      testWidgets('marks the colors in use as selected', (tester) async {
-        await pumpControls(
-          tester,
-          effects: const TextEffects(
-            outlineThickness: 0.5,
-            outlineColor: yellow,
-          ),
-        );
-
-        final outlineSwatch = tester.widget<VideoEditorColorTile>(
-          swatches(yellow).first,
-        );
-        final shadowSwatch = tester.widget<VideoEditorColorTile>(
-          swatches(yellow).last,
-        );
-        expect(outlineSwatch.selected, isTrue);
-        expect(shadowSwatch.selected, isFalse);
-      });
-    });
-    group('look', () {
+    group(TextLookControls, () {
       final neon = TextEffects.none.withLookType(TextLayerEffectType.neon);
 
-      testWidgets('is left out unless asked for', (tester) async {
+      testWidgets('are not part of the caption controls', (tester) async {
         await pumpControls(tester);
 
-        expect(find.text(l10n.videoEditorTextLook), findsNothing);
         expect(find.text(l10n.videoEditorCaptionsPresetNeon), findsNothing);
       });
 
-      testWidgets('shows every look and no strength without one', (
+      testWidgets('show every look and no strength without one', (
         tester,
       ) async {
-        await pumpControls(tester, showLook: true);
+        await pumpLook(tester);
 
-        expect(find.text(l10n.videoEditorTextLook), findsOneWidget);
         for (final name in [
           l10n.videoEditorEffectNone,
           l10n.videoEditorCaptionsPresetNeon,
@@ -207,7 +221,7 @@ void main() {
       });
 
       testWidgets('picking a look reports it', (tester) async {
-        await pumpControls(tester, showLook: true);
+        await pumpLook(tester);
 
         await tester.tap(find.text(l10n.videoEditorCaptionsPresetNeon));
         await tester.pump();
@@ -216,7 +230,7 @@ void main() {
       });
 
       testWidgets('picking none takes the look away', (tester) async {
-        await pumpControls(tester, effects: neon, showLook: true);
+        await pumpLook(tester, effects: neon);
 
         await tester.tap(find.text(l10n.videoEditorEffectNone));
         await tester.pump();
@@ -224,47 +238,44 @@ void main() {
         expect(changes, [TextEffects.none]);
       });
 
-      testWidgets('shows the strength and the color of a look', (
+      testWidgets('show the strength and the color of a look', (
         tester,
       ) async {
-        await pumpControls(
-          tester,
-          effects: neon.withLookIntensity(0.75),
-          showLook: true,
-        );
+        await pumpLook(tester, effects: neon.withLookIntensity(0.75));
 
+        // Named Strength beside the Effect tab, in full for screen readers.
+        expect(find.text(l10n.videoEditorTextStrength), findsOneWidget);
         expect(
           tester
               .widget<DivineSlider>(slider(l10n.videoEditorTextLookStrength))
               .value,
           0.75,
         );
-        // The look's row, the outline's and the shadow's.
-        expect(swatches(yellow), findsNWidgets(3));
+        expect(find.text('75'), findsOneWidget);
+        expect(swatches(yellow), findsOneWidget);
 
-        await tester.tap(swatches(yellow).first);
+        await tester.tap(swatches(yellow));
         await tester.pump();
 
         expect(changes, [neon.withLookIntensity(0.75).withLookColor(yellow)]);
       });
 
-      testWidgets('offers no color for a look drawn in fixed colors', (
+      testWidgets('offer no color for a look drawn in fixed colors', (
         tester,
       ) async {
-        await pumpControls(
+        await pumpLook(
           tester,
           effects: TextEffects.none.withLookType(TextLayerEffectType.glitch),
-          showLook: true,
         );
 
         expect(slider(l10n.videoEditorTextLookStrength), findsOneWidget);
-        expect(swatches(yellow), findsNWidgets(2));
+        expect(find.byType(VideoEditorColorRow), findsNothing);
       });
 
       testWidgets('dragging the strength slider sets the strength', (
         tester,
       ) async {
-        await pumpControls(tester, effects: neon, showLook: true);
+        await pumpLook(tester, effects: neon);
 
         await tester.drag(
           slider(l10n.videoEditorTextLookStrength),
@@ -278,10 +289,10 @@ void main() {
       });
 
       for (final textScale in [1.3, 2.0]) {
-        testWidgets('fits the names of the looks at text size $textScale', (
+        testWidgets('fit the names of the looks at text size $textScale', (
           tester,
         ) async {
-          await pumpControls(tester, showLook: true, textScale: textScale);
+          await pumpLook(tester, textScale: textScale);
 
           // A tile's name that does not fit overflows its column.
           expect(tester.takeException(), isNull);
@@ -289,9 +300,9 @@ void main() {
         });
       }
 
-      testWidgets('reads each look by its name alone', (tester) async {
+      testWidgets('read each look by its name alone', (tester) async {
         final semantics = tester.ensureSemantics();
-        await pumpControls(tester, showLook: true);
+        await pumpLook(tester);
 
         // The "Aa" sample only shows the look.
         expect(
@@ -306,16 +317,76 @@ void main() {
         semantics.dispose();
       });
 
-      testWidgets('reads the strength of a look once', (tester) async {
+      testWidgets('read the strength of a look once', (tester) async {
         final semantics = tester.ensureSemantics();
-        await pumpControls(tester, effects: neon, showLook: true);
+        await pumpLook(tester, effects: neon);
 
-        // The slider carries the name; the title above it repeats it.
+        // The slider carries the name; the label beside it is left out.
         expect(
           find.bySemanticsLabel(l10n.videoEditorTextLookStrength),
           findsOneWidget,
         );
         semantics.dispose();
+      });
+    });
+
+    group(TextOutlineControls, () {
+      testWidgets('name the slider Thickness, in full for screen readers', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          TextOutlineControls(
+            effects: TextEffects.none,
+            onChanged: changes.add,
+          ),
+        );
+
+        expect(find.text(l10n.videoEditorTextThickness), findsOneWidget);
+        expect(slider(l10n.videoEditorTextOutlineThickness), findsOneWidget);
+        expect(slider(l10n.videoEditorTextShadowStrength), findsNothing);
+      });
+
+      testWidgets('dragging the slider sets the thickness', (tester) async {
+        await pump(
+          tester,
+          TextOutlineControls(
+            effects: TextEffects.none,
+            onChanged: changes.add,
+          ),
+        );
+
+        await tester.tap(slider(l10n.videoEditorTextOutlineThickness));
+        await tester.pump();
+
+        expect(changes.single.outlineThickness, greaterThan(0));
+      });
+    });
+
+    group(TextShadowControls, () {
+      testWidgets('name the slider Strength, in full for screen readers', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          TextShadowControls(effects: TextEffects.none, onChanged: changes.add),
+        );
+
+        expect(find.text(l10n.videoEditorTextStrength), findsOneWidget);
+        expect(slider(l10n.videoEditorTextShadowStrength), findsOneWidget);
+        expect(slider(l10n.videoEditorTextOutlineThickness), findsNothing);
+      });
+
+      testWidgets('picking a color turns the shadow on', (tester) async {
+        await pump(
+          tester,
+          TextShadowControls(effects: TextEffects.none, onChanged: changes.add),
+        );
+
+        await tester.tap(swatches(yellow));
+        await tester.pump();
+
+        expect(changes, [TextEffects.none.withShadowColor(yellow)]);
       });
     });
   });

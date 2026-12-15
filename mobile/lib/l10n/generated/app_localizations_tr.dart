@@ -10303,6 +10303,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Kırık Cam';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Minik Gezegen';
+
+  @override
   String get videoEditorEffectEightBit => '8-Bit';
 
   @override
@@ -10510,6 +10513,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Kanat Sayısı';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Lamel Sayısı';
+
+  @override
   String get videoEditorEffectFadeIn => 'Belirme';
 
   @override
@@ -10565,6 +10571,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Deklanşör Kapanış';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Jaluzi Açılış';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Jaluzi Kapanış';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Doğal';
@@ -11567,6 +11579,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Kavis';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Biçim';
+
+  @override
+  String get videoEditorTextThickness => 'Kalınlık';
+
+  @override
+  String get videoEditorTextStrength => 'Yoğunluk';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Kullanımda';
 
   @override
   String get videoEditorTextFillSolid => 'Düz';

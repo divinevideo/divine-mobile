@@ -322,11 +322,18 @@ extension AccountActivationAuthority on AuthService {
   }
 
   /// Imports and real generation fence the device before mutating PRIMARY.
-  /// The lease includes archive writes, cache updates and durable readback.
+  /// The lease includes archive writes, cache updates and a PRIMARY readback,
+  /// which reads storage unless [primaryReadBeforeFence] is set.
+  ///
+  /// Pass [primaryReadBeforeFence] only when [mutation] writes nothing and
+  /// PRIMARY was read from storage right before the fence: the readback then
+  /// checks that cached read instead of reading PRIMARY again (#11993). That
+  /// holds only while no other PRIMARY writer can run, as on a cold start.
   Future<_AccountPrimaryMutation<T>> _mutateAccountPrimary<T>(
     String ownerPubkey,
     Future<T> Function() mutation, {
     bool clearPrimaryFirst = false,
+    bool primaryReadBeforeFence = false,
     _AccountActivationEntry? preparedEntry,
   }) => _mutateAccountNative<T>(ownerPubkey, (ensureCurrent) async {
     if (clearPrimaryFirst) {
@@ -341,7 +348,12 @@ extension AccountActivationAuthority on AuthService {
       );
     }
     // Dropping the cache does not dispose a signer held by the leaving account.
-    _keyStorage.clearCache();
+    // Only the cold-start restore keeps a read taken before the fence: it runs
+    // at startup with no other PRIMARY writer in flight, and a later attempt
+    // retires it. A cleared cache falls back to storage.
+    if (!primaryReadBeforeFence) {
+      _keyStorage.clearCache();
+    }
     final storedKeys = await _keyStorage.getKeyContainer();
     ensureCurrent();
     if (storedKeys?.publicKeyHex != ownerPubkey) {

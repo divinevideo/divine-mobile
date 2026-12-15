@@ -8240,6 +8240,10 @@
   "@videoEditorEffectShatteredGlass": {
     "description": "Name of a video effect: the picture breaks into shards, as if seen through a shattered pane of glass, each shard slightly shifted and tilted, with bright cracks between them."
   },
+  "videoEditorEffectTinyPlanet": "Tiny Planet",
+  "@videoEditorEffectTinyPlanet": {
+    "description": "Name of a video effect: the picture is rolled up into a little planet, the bottom of the frame becoming the ground in the middle and the top the sky all around it, as in a 'tiny planet' or 'little planet' photo."
+  },
   "videoEditorEffectEightBit": "8-Bit",
   "@videoEditorEffectEightBit": {
     "description": "Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics."
@@ -8528,6 +8532,10 @@
   "@videoEditorEffectShapeShutterBlades": {
     "description": "Screen reader label of the slider while a shutter intro or outro is picked: it sets how many blades the camera shutter has, from five to twelve."
   },
+  "videoEditorEffectShapeBlindsSlats": "Number of slats",
+  "@videoEditorEffectShapeBlindsSlats": {
+    "description": "Screen reader label of the slider while a blinds intro or outro is picked: it sets how many slats the venetian blinds have, from six to twenty."
+  },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
     "description": "Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video."
@@ -8603,6 +8611,14 @@
   "videoEditorEffectShutterClose": "Shutter Close",
   "@videoEditorEffectShutterClose": {
     "description": "Name of an outro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin shut over the picture at the end of the video."
+  },
+  "videoEditorEffectBlindsOpen": "Blinds Open",
+  "@videoEditorEffectBlindsOpen": {
+    "description": "Name of an intro effect in the video effects picker: the dark slats of venetian blinds turn open, the top ones first, until they are thin lines and vanish, revealing the picture at the start of the video."
+  },
+  "videoEditorEffectBlindsClose": "Blinds Close",
+  "@videoEditorEffectBlindsClose": {
+    "description": "Name of an outro effect in the video effects picker: the dark slats of venetian blinds turn shut over the picture, the top ones first, at the end of the video."
   },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {
@@ -9568,6 +9584,22 @@
   "videoEditorTextCurve": "Curve",
   "@videoEditorTextCurve": {
     "description": "Label and slider name in the video editor's text style panel that bends the lines of a text into an arc: up into an arch, or down into a bowl."
+  },
+  "videoEditorTextStyleFormat": "Format",
+  "@videoEditorTextStyleFormat": {
+    "description": "Tab in the video editor's text style panel with the bold, italic, underline, strikethrough and capitals toggles and the line height, letter spacing and curve sliders."
+  },
+  "videoEditorTextThickness": "Thickness",
+  "@videoEditorTextThickness": {
+    "description": "Label in front of the slider on the Outline tab of the video editor's text style panel: how thick the outline around the letters is. The tab names the outline, so this only names the amount."
+  },
+  "videoEditorTextStrength": "Strength",
+  "@videoEditorTextStrength": {
+    "description": "Label in front of the slider on the Effect and Shadow tabs of the video editor's text style panel: how strongly the effect or the shadow shows. The tab names what it is the strength of."
+  },
+  "videoEditorTextStyleInUse": "In use",
+  "@videoEditorTextStyleInUse": {
+    "description": "Read out by screen readers after the name of a tab in the video editor's text style panel whose setting the text uses, such as Shadow while the text has a shadow. A dot marks the tab on screen."
   },
   "videoEditorTextFillSolid": "Solid",
   "@videoEditorTextFillSolid": {

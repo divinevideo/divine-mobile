@@ -10340,6 +10340,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Kính vỡ';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Hành tinh tí hon';
+
+  @override
   String get videoEditorEffectEightBit => '8-bit';
 
   @override
@@ -10548,6 +10551,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Số lá khẩu';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Số nan';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -10603,6 +10609,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Đóng màn trập';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Mở rèm sáo';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Đóng rèm sáo';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';
@@ -11602,6 +11614,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Uốn cong';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Định dạng';
+
+  @override
+  String get videoEditorTextThickness => 'Độ dày';
+
+  @override
+  String get videoEditorTextStrength => 'Độ đậm';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Đang dùng';
 
   @override
   String get videoEditorTextFillSolid => 'Đơn sắc';

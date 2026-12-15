@@ -3705,6 +3705,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
           final restored = await _mutateAccountPrimary(
             cachedPrimaryIdentity.publicKeyHex,
             () async => cachedPrimaryIdentity,
+            primaryReadBeforeFence: true,
           );
           restored.entry.ensureCurrent();
           await _setupUserSession(
@@ -3865,14 +3866,15 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   /// Fast path: reuse the PRIMARY key when it matches the last-used npub,
   /// avoiding a redundant per-identity storage read.
   ///
-  /// Reads the primary container from [SecureKeyStorage] — a cache hit when it
-  /// was already loaded during init, otherwise a single platform read. The
+  /// Reads PRIMARY from storage, bypassing the cache, so the activation can
+  /// check this read instead of reading PRIMARY a second time (#11993). The
   /// npub guard keeps the reuse correct.
   Future<SecureKeyContainer?> _restoreFromLoadedPrimaryIdentity(
     String lastNpub,
   ) async {
     final SecureKeyContainer? primary;
     try {
+      _keyStorage.clearCache();
       primary = await _keyStorage.getKeyContainer();
     } catch (e) {
       Log.warning(

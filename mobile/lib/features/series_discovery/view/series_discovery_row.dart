@@ -7,11 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:models/models.dart' show UserProfile, VideoEvent;
+import 'package:models/models.dart' show UserProfile;
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
-import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart'
     show ListSkeletonizer;
 import 'package:openvine/widgets/series/series_shelf_card.dart';
@@ -20,6 +19,7 @@ import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/vanished_account_identity.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Horizontal inset of a row's header and covers.
 const double _sidePadding = 16;
@@ -48,59 +48,53 @@ double _coverWidthFor(double rowWidth) =>
     (rowWidth - _sidePadding - _coverGap * _coversAcross.floor()) /
     _coversAcross;
 
-/// What one row's cover lookup found, by video id.
-typedef _CoverLookup = ({
-  /// The covers the viewer's preview policy allows.
-  Map<String, String> urls,
-
-  /// The episodes the lookup read and left out: posted by someone other
-  /// than the series' creator, or hidden by the viewer's preview policy.
-  Set<String> hidden,
-});
-
-/// The covers the viewer's preview policy allows for one row's episodes, and
-/// the episodes it hides, read in one batch. The index's cover URLs lack the
-/// metadata that policy needs, and an episode not by the series' creator gets
-/// no cover.
+/// The covers of one row's episodes, at once when the repository still has
+/// them, so that scrolling back to a row or refreshing the tab does not clear
+/// them.
 final FutureProviderFamily<
-  _CoverLookup,
+  SeriesEpisodeCovers,
   ({String? author, List<DiscoveredSeriesEpisode> episodes})
 >
-_episodeCoversProvider = FutureProvider.autoDispose.family((ref, row) async {
-  const none = (urls: <String, String>{}, hidden: <String>{});
-  final ids = [
-    for (final episode in row.episodes)
-      if (episode.thumbnailUrl != null) episode.videoId,
-  ];
-  if (ids.isEmpty) return none;
-
-  final videos = ref.watch(videosRepositoryProvider);
-  final hidesPreview = ref.watch(curatedListThumbnailFilterProvider);
-  await ref.watch(curatedListThumbnailPolicyInitializedProvider.future);
-  if (!ref.mounted) return none;
-
-  // The list lookup keeps Funnelcake moderation labels and does not fall
-  // back to relay metadata for videos the API already resolved and hid.
-  final filteredIds = <String>{};
-  final episodes = await videos.getVideosForList(
-    ids,
-    includeFeedShape: false,
-    onContentFiltered: filteredIds.add,
-  );
-  bool isShown(VideoEvent episode) =>
-      episode.pubkey == row.author && !hidesPreview(episode);
-  return (
-    urls: {
-      for (final episode in episodes)
-        if (isShown(episode)) episode.id: ?episode.effectiveThumbnailUrl,
-    },
-    hidden: {
-      ...filteredIds,
-      for (final episode in episodes)
-        if (!isShown(episode)) episode.id,
-    },
-  );
+_episodeCoversProvider = FutureProvider.autoDispose.family((ref, row) {
+  final repository = ref.watch(curatedListRepositoryProvider);
+  // The repository outlives policy changes; this reads again after one.
+  ref.watch(curatedListThumbnailFilterProvider);
+  return repository.cachedSeriesEpisodeCovers(
+        author: row.author,
+        episodes: row.episodes,
+      ) ??
+      _readEpisodeCovers(
+        ref,
+        repository,
+        author: row.author,
+        episodes: row.episodes,
+      );
 });
+
+Future<SeriesEpisodeCovers> _readEpisodeCovers(
+  Ref ref,
+  CuratedListRepository repository, {
+  required String? author,
+  required List<DiscoveredSeriesEpisode> episodes,
+}) async {
+  await ref.watch(curatedListThumbnailPolicyInitializedProvider.future);
+  if (!ref.mounted) return const SeriesEpisodeCovers();
+  try {
+    return await repository.readSeriesEpisodeCovers(
+      author: author,
+      episodes: episodes,
+    );
+  } on Exception catch (error, stackTrace) {
+    Log.warning(
+      'Could not read the covers of ${episodes.length} series episodes',
+      name: 'SeriesDiscoveryRow',
+      category: LogCategory.ui,
+      error: error,
+      stackTrace: stackTrace,
+    );
+    rethrow;
+  }
+}
 
 /// One series on Explore's Series tab.
 ///
@@ -311,11 +305,11 @@ class _EpisodeCovers extends ConsumerWidget {
     // found hidden keeps its title hidden meanwhile.
     final covers = lookup.when(
       skipLoadingOnRefresh: false,
-      data: (covers) => covers.urls,
+      data: (covers) => covers.thumbnailUrls,
       error: (_, _) => const <String, String>{},
       loading: () => const <String, String>{},
     );
-    final hidden = lookup.value?.hidden ?? const <String>{};
+    final hidden = lookup.value?.hiddenVideoIds ?? const <String>{};
     return LayoutBuilder(
       builder: (context, constraints) {
         final coverWidth = _coverWidthFor(constraints.maxWidth);

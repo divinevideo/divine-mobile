@@ -1391,6 +1391,15 @@ ShaderTile? shaderTileOf(
       0.0,
     ],
   ),
+  tinyPlanetVideoEffectId => (
+    asset: 'shaders/tiny_planet.frag',
+    values: [
+      1.0,
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.size]),
+      _degreesOf(type, EffectSettingKeys.angle) * math.pi / 180,
+    ],
+  ),
   zoomBlurVideoEffectId => (
     asset: 'shaders/zoom_blur.frag',
     values: [1.0, ..._settingDefaults(type, _center)],
@@ -1727,10 +1736,10 @@ const _introOutroStillAmount = 0.5;
 /// The uniforms of the intro or outro [type]'s tile, covered by [amount] when
 /// it is [progress] of the way through its effect: how far it is covered, the
 /// structure of its look at the look's starting intensity, the look, which
-/// the shader branches on, how far a moving curtain's bottom trails behind,
-/// [swing] (see [introOutroSwing]), [progress] itself, the seconds the tile
-/// has played its effect for, and a circle, the shape the circle look starts
-/// in.
+/// the shader branches on, how far a moving curtain's or the blinds' bottom
+/// trails behind, [swing] (see [introOutroSwing]), [progress] itself, the
+/// seconds the tile has played its effect for, and a circle, the shape the
+/// circle look starts in.
 @visibleForTesting
 List<double> introOutroTileValues(
   EditorEffectType type, {
@@ -2082,6 +2091,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     spiralTunnelVideoEffectId => context.l10n.videoEditorEffectSpiralTunnel,
     heatHazeVideoEffectId => context.l10n.videoEditorEffectHeatHaze,
     shatteredGlassVideoEffectId => context.l10n.videoEditorEffectShatteredGlass,
+    tinyPlanetVideoEffectId => context.l10n.videoEditorEffectTinyPlanet,
     zoomBlurVideoEffectId => context.l10n.videoEditorEffectZoomBlur,
     spinBlurVideoEffectId => context.l10n.videoEditorEffectSpinBlur,
     handheldSwayVideoEffectId => context.l10n.videoEditorEffectHandheldSway,
@@ -2151,6 +2161,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroPixelateVideoEffectId => context.l10n.videoEditorEffectPixelateOut,
     introShutterVideoEffectId => context.l10n.videoEditorEffectShutterOpen,
     outroShutterVideoEffectId => context.l10n.videoEditorEffectShutterClose,
+    introBlindsVideoEffectId => context.l10n.videoEditorEffectBlindsOpen,
+    outroBlindsVideoEffectId => context.l10n.videoEditorEffectBlindsClose,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }

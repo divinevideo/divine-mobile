@@ -10435,6 +10435,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Gebroken glas';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Kleine planeet';
+
+  @override
   String get videoEditorEffectEightBit => '8-bit';
 
   @override
@@ -10643,6 +10646,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Aantal lamellen';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Aantal lamellen';
+
+  @override
   String get videoEditorEffectFadeIn => 'Infaden';
 
   @override
@@ -10698,6 +10704,12 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Sluiter dicht';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Jaloezie open';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Jaloezie dicht';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natuurlijk';
@@ -11702,6 +11714,18 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Kromming';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Opmaak';
+
+  @override
+  String get videoEditorTextThickness => 'Dikte';
+
+  @override
+  String get videoEditorTextStrength => 'Sterkte';
+
+  @override
+  String get videoEditorTextStyleInUse => 'In gebruik';
 
   @override
   String get videoEditorTextFillSolid => 'Effen';

@@ -282,7 +282,7 @@ void main() {
         },
         videoControllerFactory: (_) => Object(),
         videoControllerReady: (_) => Completer<void>().future,
-        videoViewBuilder: (_) => const SizedBox.shrink(),
+        videoViewBuilder: (_, _) => const SizedBox.shrink(),
       );
       await backend.initialize(onStateChanged: states.add, onError: errors.add);
       addTearDown(backend.dispose);
@@ -311,7 +311,7 @@ void main() {
         playerFactory: () => player,
         videoControllerFactory: (_) => Object(),
         videoControllerReady: (_) => Future<void>.value(),
-        videoViewBuilder: (_) => const SizedBox.shrink(),
+        videoViewBuilder: (_, _) => const SizedBox.shrink(),
       );
       await backend.initialize(onStateChanged: states.add, onError: errors.add);
       addTearDown(backend.dispose);

@@ -142,6 +142,44 @@ void main() {
       expect(frost.max, 3);
     });
 
+    test('starts the tiny planet upright and still, in the ranges the native '
+        'renderers clamp it to, spinning whole turns only', () {
+      expect(effectSettingValuesOf(EditorEffectType.tinyPlanet, const {}), {
+        EffectSettingKeys.size: 1.0,
+        EffectSettingKeys.angle: 0.0,
+        EffectSettingKeys.spin: 0,
+        EffectSettingKeys.direction: 1,
+      });
+      final settings = {
+        for (final setting in effectSettingsOf(EditorEffectType.tinyPlanet))
+          setting.key: setting,
+      };
+      final size = settings[EffectSettingKeys.size]! as EffectSliderSetting;
+      expect((size.min, size.max), (0.5, 2.0));
+      final angle = settings[EffectSettingKeys.angle]! as EffectSliderSetting;
+      expect((angle.min, angle.max), (-180.0, 180.0));
+      expect(angle.unit, EffectSliderUnit.degrees);
+      final spin = settings[EffectSettingKeys.spin]! as EffectSliderSetting;
+      expect((spin.min, spin.max, spin.divisions), (0.0, 3.0, 3));
+      expect(spin.read(1.6), 2);
+    });
+
+    test('offers the way the tiny planet spins only once it spins', () {
+      final direction = effectSettingOf(
+        EditorEffectType.tinyPlanet,
+        EffectSettingKeys.direction,
+      )!;
+
+      expect(
+        direction.isShown(const {EffectSettingKeys.spin: 0}, onBeat: false),
+        isFalse,
+      );
+      expect(
+        direction.isShown(const {EffectSettingKeys.spin: 1}, onBeat: false),
+        isTrue,
+      );
+    });
+
     test('starts the handheld sway at its default roll and speed, and the '
         'speed lines white, from the middle, at their default look', () {
       expect(effectSettingValuesOf(EditorEffectType.handheldSway, const {}), {

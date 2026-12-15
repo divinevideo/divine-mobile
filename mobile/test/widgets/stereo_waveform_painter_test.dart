@@ -499,6 +499,46 @@ void main() {
         expect(render, paints..rrect(rrect: barAt(0, arm)));
       });
 
+      testWidgets('scales the same left channel against a new right one', (
+        tester,
+      ) async {
+        // The peak is remembered per channel; a louder right channel paired
+        // with the same left one must still lower the quiet bars.
+        final left = Float32List.fromList([0.25, 0.25]);
+        await pumpPainter(
+          tester,
+          createPainter(
+            leftChannel: left,
+            rightChannel: Float32List.fromList([0.25, 0.25]),
+          ),
+        );
+
+        final render = await pumpPainter(
+          tester,
+          createPainter(
+            leftChannel: left,
+            rightChannel: Float32List.fromList([0.5, 0.5]),
+          ),
+        );
+
+        final arm =
+            math.pow(0.5, WaveformConstants.amplitudeCurve) * scaledHalfHeight;
+        expect(
+          render,
+          paints..rrect(
+            rrect: RRect.fromRectAndRadius(
+              Rect.fromLTWH(
+                0,
+                size.height / 2 - arm,
+                WaveformConstants.barWidth,
+                arm + scaledHalfHeight,
+              ),
+              WaveformConstants.barRadius,
+            ),
+          ),
+        );
+      });
+
       testWidgets('draws the part not read yet flat, rising towards the edge', (
         tester,
       ) async {

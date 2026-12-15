@@ -9900,6 +9900,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => '割れたガラス';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'リトルプラネット';
+
+  @override
   String get videoEditorEffectEightBit => '8ビット';
 
   @override
@@ -10106,6 +10109,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => '羽根の数';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => '羽根の数';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -10161,6 +10167,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'シャッタークローズ';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'ブラインドオープン';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'ブラインドクローズ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';
@@ -11146,6 +11158,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'カーブ';
+
+  @override
+  String get videoEditorTextStyleFormat => '書式';
+
+  @override
+  String get videoEditorTextThickness => '太さ';
+
+  @override
+  String get videoEditorTextStrength => '強さ';
+
+  @override
+  String get videoEditorTextStyleInUse => '使用中';
 
   @override
   String get videoEditorTextFillSolid => '単色';

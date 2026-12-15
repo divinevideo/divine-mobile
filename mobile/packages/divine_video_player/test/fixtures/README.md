@@ -1,7 +1,10 @@
 # Native desktop media fixtures
 
-These one-second 128×240 files contain a synthetic green picture. The audio
-variant adds a generated 330 Hz tone. They contain no user media and are not
+The one-second 128×240 `desktop_silent_portrait.mp4` and
+`desktop_audio_portrait.mp4` contain a synthetic green picture. The audio
+variant adds a generated 330 Hz tone. `desktop_changing_portrait.mp4` and
+`desktop_legacy_landscape.mp4` serve the native playback harness; the
+package README lists how they are generated. They contain no user media and are not
 production app assets.
 
 Generated with FFmpeg:
