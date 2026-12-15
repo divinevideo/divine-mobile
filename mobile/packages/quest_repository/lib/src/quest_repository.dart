@@ -55,6 +55,12 @@ class QuestRepository {
 
   /// Emits the cached progress, if any, then the live progress.
   ///
+  /// A report or a featuring choice that lands after this call drops the
+  /// cached value, and one that lands after the request was sent drops the
+  /// live value, which is then not cached either: both are older than the
+  /// write. The stream can then complete without a value. A report publishes
+  /// its own progress on [progressChanges].
+  ///
   /// A failed request is forwarded as a stream error after any cached value:
   /// a [QuestAuthorizationException], [QuestNetworkException],
   /// [QuestApiError] or [QuestInvalidResponseException].
@@ -90,6 +96,11 @@ class QuestRepository {
   }
 
   /// Reads live progress and caches it.
+  ///
+  /// When a report or a featuring choice lands while the read is in flight,
+  /// the read is older than that write: it is neither published nor cached,
+  /// and [currentProgress] is returned instead, or the read itself when there
+  /// is none.
   ///
   /// Throws the exceptions [watchProgress] forwards.
   Future<QuestProgress> refreshProgress() async {

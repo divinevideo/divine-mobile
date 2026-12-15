@@ -546,8 +546,9 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     // before any signer round-trip, so the watch tick that carries the
     // optimistic lands within microseconds of dispatch — without any
     // bloc-side in-memory tracking. This handler is responsible only
-    // for transient `sendStatus` transitions and the partial-delivery
-    // SnackBar affordance state (`lastPartialSend`).
+    // for transient `sendStatus` transitions, the partial-delivery
+    // SnackBar affordance state (`lastPartialSend`), and the counts of new
+    // messages and new group chats the 30 Days of Divine quests report.
     // Deliberately does NOT clear lastPartialSend: with the concurrent()
     // transformer, send B's `sending` emit can land between send A's
     // sentPartial and B's own — an eager clear here wiped A's rumor ids
