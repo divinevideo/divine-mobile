@@ -11701,6 +11701,15 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorTextLookShine => 'Kinang';
 
   @override
+  String get videoEditorTextLookHollow => 'Hungkag';
+
+  @override
+  String get videoEditorTextLookChrome => 'Chrome';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Hinga';
+
+  @override
   String get videoEditorTextLookStrength => 'Tindi ng effect';
 
   @override

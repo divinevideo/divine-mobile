@@ -19,6 +19,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
 import 'package:openvine/models/video_editor/text_formatting.dart';
 import 'package:openvine/models/video_editor/text_gradient_presets.dart';
+import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/screens/video_editor/video_text_editor_screen.dart';
 import 'package:openvine/widgets/video_editor/text_editor/text_gradient_controls.dart';
@@ -419,7 +420,7 @@ void main() {
 
     group('Look', () {
       final l10n = lookupAppLocalizations(const Locale('en'));
-      final neon = TextEffects.none.withLookType(TextLayerEffectType.neon);
+      final neon = TextEffects.none.withLookType(TextLookType.neon);
 
       TextEditorState editor(WidgetTester tester) =>
           tester.state<TextEditorState>(find.byType(TextEditor));

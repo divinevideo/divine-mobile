@@ -11620,6 +11620,15 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorTextLookShine => 'Kilauan';
 
   @override
+  String get videoEditorTextLookHollow => 'Berongga';
+
+  @override
+  String get videoEditorTextLookChrome => 'Krom';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Nafas';
+
+  @override
   String get videoEditorTextLookStrength => 'Kekuatan kesan';
 
   @override

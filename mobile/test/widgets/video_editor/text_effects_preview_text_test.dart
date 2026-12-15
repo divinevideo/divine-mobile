@@ -6,9 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
+import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:openvine/widgets/video_editor/text_effects_preview_text.dart';
-import 'package:pro_image_editor/pro_image_editor.dart'
-    show TextGradient, TextLayerEffectType;
+import 'package:pro_image_editor/pro_image_editor.dart' show TextGradient;
 
 void main() {
   group(TextEffectsPreviewText, () {
@@ -143,7 +143,7 @@ void main() {
       testWidgets('casts the halo of a neon look around the glyphs', (
         tester,
       ) async {
-        final neon = TextEffects.none.withLookType(TextLayerEffectType.neon);
+        final neon = TextEffects.none.withLookType(TextLookType.neon);
         await pump(tester, effects: neon);
 
         final shadows = tester.widget<Text>(find.byType(Text)).style?.shadows;
@@ -153,10 +153,53 @@ void main() {
       testWidgets('lays the band of a shine over the fill', (tester) async {
         await pump(
           tester,
-          effects: TextEffects.none.withLookType(TextLayerEffectType.shine),
+          effects: TextEffects.none.withLookType(TextLookType.shine),
         );
 
         expect(find.byType(ShaderMask), findsOneWidget);
+      });
+
+      testWidgets('draws a hollow look as its outline alone', (tester) async {
+        final hollow = TextEffects.none.withLookType(TextLookType.hollow);
+        await pump(tester, effects: hollow);
+
+        final outline = tester
+            .widgetList<Text>(find.byType(Text))
+            .map((text) => text.style?.foreground)
+            .whereType<Paint>()
+            .single;
+        expect(outline.style, PaintingStyle.stroke);
+        expect(outline.color, hollow.look!.color);
+        expect(outline.strokeWidth, greaterThan(0));
+      });
+
+      testWidgets('lets a wave look draw the text in strips along its wave', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          effects: TextEffects.none.withLookType(TextLookType.wave),
+        );
+        final box = tester.renderObject<RenderBox>(
+          find.byType(TextEffectsPreviewText),
+        );
+        final context = TestRecordingPaintingContext(TestRecordingCanvas());
+        box.paint(context, Offset.zero);
+        final calls = (context.canvas as TestRecordingCanvas).invocations;
+        final shifts = {
+          for (final call in calls)
+            if (call.invocation.memberName == #translate)
+              call.invocation.positionalArguments[1] as double,
+        };
+
+        // Drawn by the look, not as plain text.
+        expect(find.byType(Text), findsNothing);
+        expect(box.size.width, greaterThan(style.fontSize!));
+        expect(
+          calls.where((call) => call.invocation.memberName == #drawPicture),
+          isNotEmpty,
+        );
+        expect(shifts.length, greaterThan(3));
       });
     });
   });

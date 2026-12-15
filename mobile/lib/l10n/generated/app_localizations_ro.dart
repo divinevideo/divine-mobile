@@ -11850,6 +11850,15 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorTextLookShine => 'Luciu';
 
   @override
+  String get videoEditorTextLookHollow => 'Gol';
+
+  @override
+  String get videoEditorTextLookChrome => 'Crom';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Respirație';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensitatea efectului';
 
   @override

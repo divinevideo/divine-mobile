@@ -11753,6 +11753,15 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorTextLookShine => 'Riflesso';
 
   @override
+  String get videoEditorTextLookHollow => 'Vuoto';
+
+  @override
+  String get videoEditorTextLookChrome => 'Cromo';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Respiro';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensità dell\'effetto';
 
   @override

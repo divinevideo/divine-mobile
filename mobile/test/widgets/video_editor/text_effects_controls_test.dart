@@ -7,10 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
+import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:openvine/widgets/video_editor/text_effects_controls.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show TextLayerEffectType;
+
+import '../../helpers/scroll.dart';
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
@@ -177,7 +180,7 @@ void main() {
       });
     });
     group('look', () {
-      final neon = TextEffects.none.withLookType(TextLayerEffectType.neon);
+      final neon = TextEffects.none.withLookType(TextLookType.neon);
 
       testWidgets('is left out unless asked for', (tester) async {
         await pumpControls(tester);
@@ -213,6 +216,24 @@ void main() {
         await tester.pump();
 
         expect(changes, [neon]);
+      });
+
+      testWidgets('picking a look Divine draws reports it', (tester) async {
+        await pumpControls(tester, showLook: true);
+        final wave = find.text(l10n.videoEditorEffectWave);
+
+        await scrollUntilTappable(
+          tester,
+          wave,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(wave);
+        await tester.pump();
+
+        expect(changes.last.lookType, TextLookType.wave);
+        expect(changes.last.look?.type, TextLayerEffectType.custom);
+        expect(changes.last.look?.custom, isNotNull);
       });
 
       testWidgets('picking none takes the look away', (tester) async {
@@ -253,7 +274,7 @@ void main() {
       ) async {
         await pumpControls(
           tester,
-          effects: TextEffects.none.withLookType(TextLayerEffectType.glitch),
+          effects: TextEffects.none.withLookType(TextLookType.glitch),
           showLook: true,
         );
 

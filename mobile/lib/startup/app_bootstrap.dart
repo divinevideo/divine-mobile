@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:app_update_repository/app_update_repository.dart';
+import 'package:divine_text_looks/divine_text_looks.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart'
     show DivineVideoPlayerController, kDefaultCacheMaxSizeBytes;
@@ -218,6 +219,10 @@ Future<void> startOpenVineApp({
   // The editor's local search ports js-levenshtein, source the generated
   // NOTICES do not cover either.
   registerJsLevenshteinLicenses();
+
+  // Drafts and exports draw the text looks Divine adds to the editor
+  // package's own, so they are registered before anything is drawn.
+  DivineTextLooks.register();
 
   // Keep the native splash visible until startup auth reaches a terminal
   // state. The release watcher is installed after the ProviderContainer exists

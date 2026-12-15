@@ -11571,6 +11571,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorTextLookShine => 'Vệt sáng';
 
   @override
+  String get videoEditorTextLookHollow => 'Rỗng';
+
+  @override
+  String get videoEditorTextLookChrome => 'Crôm';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Nhịp thở';
+
+  @override
   String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';
 
   @override

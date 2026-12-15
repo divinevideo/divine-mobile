@@ -11377,6 +11377,15 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorTextLookShine => 'አንጸባራቂ';
 
   @override
+  String get videoEditorTextLookHollow => 'ባዶ';
+
+  @override
+  String get videoEditorTextLookChrome => 'ክሮም';
+
+  @override
+  String get videoEditorTextLookBreathe => 'እስትንፋስ';
+
+  @override
   String get videoEditorTextLookStrength => 'የውጤት ጥንካሬ';
 
   @override

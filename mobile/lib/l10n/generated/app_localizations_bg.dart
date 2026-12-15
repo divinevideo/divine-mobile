@@ -11711,6 +11711,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTextLookShine => 'Блясък';
 
   @override
+  String get videoEditorTextLookHollow => 'Кухо';
+
+  @override
+  String get videoEditorTextLookChrome => 'Хром';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Дишане';
+
+  @override
   String get videoEditorTextLookStrength => 'Интензивност на ефекта';
 
   @override

@@ -11536,6 +11536,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTextLookShine => 'Parlama';
 
   @override
+  String get videoEditorTextLookHollow => 'İçi boş';
+
+  @override
+  String get videoEditorTextLookChrome => 'Krom';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Nefes';
+
+  @override
   String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
 
   @override

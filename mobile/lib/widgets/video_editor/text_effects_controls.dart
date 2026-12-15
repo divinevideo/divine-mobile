@@ -7,10 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
+import 'package:openvine/models/video_editor/text_look_type.dart';
+import 'package:openvine/widgets/video_editor/text_effects_preview_text.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
-import 'package:pro_image_editor/pro_image_editor.dart'
-    show TextLayerEffect, TextLayerEffectType;
+import 'package:pro_image_editor/pro_image_editor.dart' show TextLayerEffect;
 
 /// Edits the outline and the shadow of a text: each gets a slider for its
 /// thickness or strength, where the far left is off, and a color row.
@@ -203,7 +204,7 @@ class _LookSection extends StatelessWidget {
     final l10n = context.l10n;
     final inset = EdgeInsets.symmetric(horizontal: horizontalPadding);
     final look = effects.look;
-    final types = <TextLayerEffectType?>[null, ...TextLayerEffectType.values];
+    final types = <TextLookType?>[null, ...TextLookType.values];
     return Column(
       crossAxisAlignment: .start,
       mainAxisSize: .min,
@@ -234,14 +235,12 @@ class _LookSection extends StatelessWidget {
                 final type = types[index];
                 return _LookTile(
                   // The sample shows each look as it starts out.
-                  look: type == null
-                      ? null
-                      : TextLayerEffect(
-                          type: type,
-                          color: TextEffects.defaultLookColor(type),
-                        ),
+                  look: type?.effect(
+                    color: type.defaultColor,
+                    intensity: TextEffects.defaultAmount,
+                  ),
                   label: _lookName(context, type),
-                  selected: look?.type == type,
+                  selected: effects.lookType == type,
                   onTap: () => onChanged(effects.withLookType(type)),
                 );
               },
@@ -279,16 +278,22 @@ class _LookSection extends StatelessWidget {
 }
 
 /// The name of the look of [type], or of no look when it is `null`.
-String _lookName(BuildContext context, TextLayerEffectType? type) {
+String _lookName(BuildContext context, TextLookType? type) {
   final l10n = context.l10n;
   return switch (type) {
     null => l10n.videoEditorEffectNone,
-    TextLayerEffectType.neon => l10n.videoEditorCaptionsPresetNeon,
-    TextLayerEffectType.glow => l10n.videoEditorEffectGlow,
-    TextLayerEffectType.block => l10n.videoEditorTextLookBlock,
-    TextLayerEffectType.rgbSplit => l10n.videoEditorEffectRgbSplit,
-    TextLayerEffectType.glitch => l10n.videoEditorEffectGlitch,
-    TextLayerEffectType.shine => l10n.videoEditorTextLookShine,
+    TextLookType.neon => l10n.videoEditorCaptionsPresetNeon,
+    TextLookType.glow => l10n.videoEditorEffectGlow,
+    TextLookType.block => l10n.videoEditorTextLookBlock,
+    TextLookType.rgbSplit => l10n.videoEditorEffectRgbSplit,
+    TextLookType.glitch => l10n.videoEditorEffectGlitch,
+    TextLookType.shine => l10n.videoEditorTextLookShine,
+    TextLookType.hollow => l10n.videoEditorTextLookHollow,
+    TextLookType.echo => l10n.videoEditorEffectEcho,
+    TextLookType.chrome => l10n.videoEditorTextLookChrome,
+    TextLookType.wave => l10n.videoEditorEffectWave,
+    TextLookType.rainbow => l10n.videoEditorTextGradientRainbow,
+    TextLookType.breathe => l10n.videoEditorTextLookBreathe,
   };
 }
 
@@ -383,7 +388,7 @@ class _LookTile extends StatelessWidget {
 }
 
 /// "Aa" in white with [look] on it, still: an animated look shows its still
-/// frame.
+/// frame, and the wave stays straight.
 class _LookSample extends StatelessWidget {
   const _LookSample({required this.look});
 
@@ -391,25 +396,13 @@ class _LookSample extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = VineTheme.titleLargeFont(color: VineTheme.whiteText);
-    final look = this.look;
-    final fontSize = base.fontSize ?? 22;
-    final text = Text(
-      'Aa',
-      textScaler: TextScaler.noScaling,
-      style: base.copyWith(
-        shadows: look?.shadowsAt(fontSize, frame: look.stillFrame),
+    // A fixed sample on a fixed tile, so it ignores the system text size.
+    return MediaQuery.withNoTextScaling(
+      child: TextEffectsPreviewText(
+        'Aa',
+        style: VineTheme.titleLargeFont(color: VineTheme.whiteText),
+        effects: TextEffects(look: look),
       ),
-    );
-    final gradient = look?.gradientAt(
-      look.stillFrame,
-      textColor: VineTheme.whiteText,
-    );
-    if (gradient == null) return text;
-    return ShaderMask(
-      blendMode: BlendMode.srcIn,
-      shaderCallback: gradient.createShader,
-      child: text,
     );
   }
 }
