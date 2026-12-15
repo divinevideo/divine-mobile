@@ -69,15 +69,20 @@ class VideoEditorTextPanelTabs<T> extends StatelessWidget {
           borderRadius: BorderRadius.circular(_Tab.radius),
           border: Border.all(color: colors.controlOutline),
         ),
-        child: Row(
-          children: [
-            for (final tab in tabs)
-              _Tab(
-                tab: tab,
-                selected: tab.value == selected,
-                onTap: () => onSelected(tab.value),
-              ),
-          ],
+        // Every tab as tall as the tallest, so a picked tab's outline still
+        // fills the row when another tab's label wraps.
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: .stretch,
+            children: [
+              for (final tab in tabs)
+                _Tab(
+                  tab: tab,
+                  selected: tab.value == selected,
+                  onTap: () => onSelected(tab.value),
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -26,22 +26,31 @@ void main() {
 
     setUp(() => picked = []);
 
-    Widget buildWidget({ThemeData? theme, int selected = 1}) {
+    Widget buildWidget({
+      ThemeData? theme,
+      int selected = 1,
+      List<VideoEditorTextPanelTab<int>> tabs = _tabs,
+    }) {
       return MaterialApp(
         theme: theme ?? VineTheme.theme,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        // In a column, as in the panels, the tabs take only the height they
+        // need.
         home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 320,
-              child: VideoEditorTextPanelTabs<int>(
-                semanticLabel: 'Text style',
-                tabs: _tabs,
-                selected: selected,
-                onSelected: picked.add,
+          body: Column(
+            mainAxisAlignment: .center,
+            children: [
+              SizedBox(
+                width: 320,
+                child: VideoEditorTextPanelTabs<int>(
+                  semanticLabel: 'Text style',
+                  tabs: tabs,
+                  selected: selected,
+                  onSelected: picked.add,
+                ),
               ),
-            ),
+            ],
           ),
         ),
       );
@@ -90,6 +99,34 @@ void main() {
           tester.getSize(find.byType(VideoEditorTextPanelTabs<int>)).height,
           greaterThan(48),
         );
+      });
+
+      testWidgets('keeps the picked tab as tall as a tab whose label wraps', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        await tester.pumpWidget(
+          buildWidget(
+            tabs: const [
+              VideoEditorTextPanelTab(value: 1, label: 'Format'),
+              VideoEditorTextPanelTab(
+                value: 2,
+                label: 'A label too long for one line',
+              ),
+            ],
+          ),
+        );
+
+        Size tabSize(String label) => tester.getSize(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(Container))
+              .first,
+        );
+        final wrapped = tabSize('A label too long for one line');
+        expect(wrapped.height, greaterThan(48));
+        expect(tabSize('Format').height, wrapped.height);
       });
     });
 
