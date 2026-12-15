@@ -1246,15 +1246,33 @@ final class BackgroundUploaderEngineTeardownTests: XCTestCase {
 
   func testDetachFromEngineOffTheMainThreadStillReleasesTheChannel() throws {
     let attached = try diagnostic("attachedChannels")
-    let detached = expectation(description: "detach hopped to the main queue")
+    // Captured before dispatch: tearDown clears the fields, and a block that
+    // runs after the test ends must not crash the next one (#12086).
+    let plugin = try XCTUnwrap(self.plugin)
+    let registrar = try XCTUnwrap(self.registrar)
+    // Why the global-queue block started late on CI is not known (#12086).
+    // setUp's .userInitiated warm-up is an unlikely cause: the background
+    // session is created once per process, and every later warm-up only reads
+    // it. The wait below absorbs a slow start; .userInteractive only raises
+    // the call's priority.
+    let offMain = DispatchQueue(
+      label: "RunnerTests.detachOffMain",
+      qos: .userInteractive
+    )
+    let ranOffMain = expectation(description: "detach ran off the main thread")
 
-    DispatchQueue.global().async {
-      self.plugin.detachFromEngine(for: self.registrar)
-      // Queued behind the hop detach itself enqueued, so the fulfil observes it.
-      DispatchQueue.main.async { detached.fulfill() }
+    offMain.async {
+      plugin.detachFromEngine(for: registrar)
+      ranOffMain.fulfill()
     }
 
-    wait(for: [detached], timeout: 5)
+    // How soon the queue is scheduled is not what this test checks.
+    wait(for: [ranOffMain], timeout: 30)
+
+    // Queued behind the hop detach enqueued, so the fulfil observes it.
+    let hopped = expectation(description: "detach hopped to the main queue")
+    DispatchQueue.main.async { hopped.fulfill() }
+    wait(for: [hopped], timeout: 5)
     XCTAssertEqual(try diagnostic("attachedChannels"), attached - 1)
   }
 
