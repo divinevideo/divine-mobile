@@ -18656,6 +18656,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoRecorderModeHintClassic => '画面のどこでも長押しで正方形の6秒ループ';
 
   @override
+  String get videoRecorderModeHintSixtySeconds => '最大1分撮影してシリーズとして投稿';
+
+  @override
   String get videoRecorderModeHintUpload => 'Divineの動画がアプリ内撮影のみの理由';
 
   @override

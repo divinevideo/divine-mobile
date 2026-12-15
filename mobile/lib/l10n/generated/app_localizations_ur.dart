@@ -19541,6 +19541,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'مربع 6 سیکنڈ لوپس کے لیے کہیں بھی دبا کر رکھیں';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'ایک منٹ تک فلم بنائیں، سیریز کے طور پر پوسٹ ہوگی';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Divine ویڈیوز ایپ میں کیوں فلمائی جاتی ہیں';
 

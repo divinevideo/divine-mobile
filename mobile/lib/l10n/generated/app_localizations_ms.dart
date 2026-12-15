@@ -19521,6 +19521,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tahan di mana-mana untuk gelung segi empat 6s';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Rakam sehingga satu minit, disiarkan sebagai siri';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Mengapa video Divine dirakam dalam aplikasi';
 

@@ -19090,6 +19090,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'ካሬ የ6 ሰከንድ ሉፖችን ለመቅረጽ የትኛውም ቦታ ይያዙ';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'እስከ አንድ ደቂቃ ይቅረጹ፣ እንደ ተከታታይ ይለጠፋል';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'ለምን የDivine ቪዲዮዎች በመተግበሪያው ውስጥ ይቀረጻሉ';
 

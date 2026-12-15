@@ -19440,6 +19440,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Kare 6 sn döngüler için herhangi bir yere basılı tut';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Bir dakikaya kadar çek, seri olarak paylaşılır';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Divine videoları neden uygulama içinde çekilir';
 

@@ -19700,6 +19700,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Pindutin kahit saan para sa parisukat na 6s loop';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Mag-film nang hanggang isang minuto, ipo-post bilang series';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Bakit kinukunan sa app ang mga Divine video';
 

@@ -19455,6 +19455,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Giữ bất kỳ đâu để quay vòng lặp vuông 6 giây';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Quay tối đa một phút, đăng thành loạt';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Vì sao video Divine được quay trong ứng dụng';
 

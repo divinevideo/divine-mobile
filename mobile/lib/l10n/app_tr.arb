@@ -7284,6 +7284,7 @@
   "videoRecorderModeHintStopMotion": "Kare kare animasyon yakala",
   "videoRecorderModeHintTogether": "Arkadaşlarla bölünmüş ekran döngüsü çek",
   "videoRecorderModeHintClassic": "Kare 6 sn döngüler için herhangi bir yere basılı tut",
+  "videoRecorderModeHintSixtySeconds": "Bir dakikaya kadar çek, seri olarak paylaşılır",
   "videoRecorderModeHintUpload": "Divine videoları neden uygulama içinde çekilir",
   "videoRecorderShutterHintCapture": "Çekmek için dokun veya basılı tut",
   "videoRecorderShutterHintStopMotion": "Kare yakalamak için dokun",

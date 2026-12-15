@@ -19626,6 +19626,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'اضغط مطولاً في أي مكان لمقاطع مربعة 6ث';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'صوّر حتى دقيقة، تُنشر كسلسلة';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'لماذا تُصوَّر فيديوهات Divine داخل التطبيق';
 

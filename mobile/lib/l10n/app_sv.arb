@@ -7284,6 +7284,7 @@
   "videoRecorderModeHintStopMotion": "Fånga animation bildruta för bildruta",
   "videoRecorderModeHintTogether": "Filma en delad loop med vänner",
   "videoRecorderModeHintClassic": "Håll var som helst för kvadratiska 6s-loopar",
+  "videoRecorderModeHintSixtySeconds": "Filma upp till en minut, publiceras som serie",
   "videoRecorderModeHintUpload": "Varför Divine-videor filmas i appen",
   "videoRecorderShutterHintCapture": "Tryck eller håll för att filma",
   "videoRecorderShutterHintStopMotion": "Tryck för att ta en bildruta",

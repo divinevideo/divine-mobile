@@ -7284,6 +7284,7 @@
   "videoRecorderModeHintStopMotion": "Capture une animation image par image",
   "videoRecorderModeHintTogether": "Filme une boucle en écran partagé entre amis",
   "videoRecorderModeHintClassic": "Maintiens n'importe où pour une boucle carrée 6 s",
+  "videoRecorderModeHintSixtySeconds": "Jusqu'à une minute, publiée en série",
   "videoRecorderModeHintUpload": "Pourquoi les vidéos Divine sont filmées dans l'app",
   "videoRecorderShutterHintCapture": "Appuie ou maintiens pour filmer",
   "videoRecorderShutterHintStopMotion": "Appuie pour capturer une image",
