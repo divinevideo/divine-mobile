@@ -3371,6 +3371,90 @@ void main() {
       },
     );
 
+    group('advertising again after a retraction', () {
+      late List<Event> sent;
+      late Event? relayAdvertisement;
+      final deletionTime = DateTime.fromMillisecondsSinceEpoch(
+        1765500010 * 1000,
+        isUtc: true,
+      );
+
+      CashuWalletRepository walletOn(
+        WalletLocalStore localStore, {
+        bool Function()? canSendZaps,
+      }) {
+        final wallet = CashuWalletRepository(
+          accountPubkey: accountPub,
+          signer: LocalNostrSigner(accountPriv),
+          nostrClient: nostr,
+          localStore: localStore,
+          canSendZaps: canSendZaps,
+          config: const CashuWalletConfig(
+            defaultMintUrl: mintUrl,
+            nutzapsEnabled: true,
+          ),
+          // Every step runs in the deletion's clock second, the case where a
+          // NIP-09 coordinate deletion still covers an advertisement.
+          clock: () => deletionTime,
+          mintClientFactory: (url) =>
+              CashuMintClient(url, httpClient: mint.createHttpClient()),
+        );
+        addTearDown(wallet.dispose);
+        return wallet;
+      }
+
+      setUp(() {
+        sent = [];
+        relayAdvertisement = null;
+        when(
+          () => nostr.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountPub,
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer(
+          (_) async => relayAdvertisement == null
+              ? const CurrentVersionAbsent()
+              : CurrentVersionFound(relayAdvertisement!),
+        );
+        when(
+          () => nostr.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final event = call.positionalArguments.first as Event;
+          sent.add(event);
+          if (event.kind == WalletKind.deletion) relayAdvertisement = null;
+          return okPublish(event);
+        });
+      });
+
+      Iterable<Event> advertisements() =>
+          sent.where((event) => event.kind == WalletKind.nutzapInfo);
+
+      test(
+        'signs a fresh advertisement when relays report none, even if the '
+        'cached one still matches',
+        () async {
+          final localStore = InMemoryWalletLocalStore();
+          await walletOn(localStore).ensureInitialized();
+          final cached = advertisements().single;
+          sent.clear();
+
+          // Relays dropped it (for example, a deletion this device could not
+          // record), while the cached copy is still exactly what the wallet
+          // would advertise.
+          await walletOn(localStore).ensureInitialized();
+
+          final fresh = advertisements().single;
+          expect(fresh.id, isNot(cached.id));
+          expect(fresh.createdAt, greaterThan(cached.createdAt));
+        },
+      );
+    });
+
     test('withdraw-only refresh skips both Lightning address sync and '
         'incoming Nutzap collection', () async {
       final signer = LocalNostrSigner(accountPriv);
