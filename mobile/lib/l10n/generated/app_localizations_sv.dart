@@ -10349,6 +10349,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Hjärtslag';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Långsam zoom';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override

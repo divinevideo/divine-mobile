@@ -10301,6 +10301,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Nhịp tim';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Thu phóng chậm';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasma';
 
   @override

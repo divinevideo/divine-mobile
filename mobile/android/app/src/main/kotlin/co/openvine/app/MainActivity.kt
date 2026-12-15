@@ -72,6 +72,7 @@ import co.openvine.app.videoeffects.RainbowCycleVideoEffect
 import co.openvine.app.videoeffects.RippleVideoEffect
 import co.openvine.app.videoeffects.RisoVideoEffect
 import co.openvine.app.videoeffects.ShatteredGlassVideoEffect
+import co.openvine.app.videoeffects.SlowZoomVideoEffect
 import co.openvine.app.videoeffects.SpeedLinesVideoEffect
 import co.openvine.app.videoeffects.SpinBlurVideoEffect
 import co.openvine.app.videoeffects.SpotlightVideoEffect
@@ -243,6 +244,7 @@ class MainActivity : FlutterFragmentActivity() {
         SpeedLinesVideoEffect.register()
         BassHitVideoEffect.register()
         HeartbeatVideoEffect.register()
+        SlowZoomVideoEffect.register()
         BlastVideoEffect.register()
         ComicVideoEffect.register()
         EightBitVideoEffect.register()

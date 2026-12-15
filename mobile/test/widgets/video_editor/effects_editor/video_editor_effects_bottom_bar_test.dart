@@ -14,6 +14,7 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
+import 'package:openvine/models/video_editor/slow_zoom.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
@@ -893,6 +894,7 @@ void main() {
           l10n.videoEditorEffectShockwave,
           l10n.videoEditorEffectSubwoofer,
           l10n.videoEditorEffectHeartbeat,
+          l10n.videoEditorEffectSlowZoom,
           l10n.videoEditorEffectPlasma,
           l10n.videoEditorEffectEnergyWave,
           l10n.videoEditorEffectSmokeBurst,
@@ -1214,6 +1216,10 @@ void main() {
       final still = handheldSwayTileOf(handheldSwayTileStill);
       expect(shaderTileOf(EditorEffectType.handheldSway)!.asset, still.asset);
       expect(shaderTileOf(EditorEffectType.handheldSway)!.values, still.values);
+      // So does the slow zoom.
+      final zoomed = slowZoomTileOf(slowZoomTileStill);
+      expect(shaderTileOf(EditorEffectType.slowZoom)!.asset, zoomed.asset);
+      expect(shaderTileOf(EditorEffectType.slowZoom)!.values, zoomed.values);
       // One shader draws both bass hits, the subwoofer told apart by its third
       // value: the shockwave with its ring on the way out, the subwoofer
       // bulged out right as it hits.
@@ -1531,6 +1537,52 @@ void main() {
         expect(still[2].abs(), greaterThan(0.9 * still[5]));
       });
     });
+
+    group('slowZoomTileOf', () {
+      test('zooms in as the effect does at full strength and its default '
+          "settings, through the effect's shader", () {
+        final tile = slowZoomTileOf(0.3);
+        final at = const SlowZoom().at(0.3);
+
+        expect(tile.asset, 'shaders/slow_zoom.frag');
+        expect(tile.values, [at.zoom, at.x, at.y]);
+        expect(
+          effectSettingValuesOf(EditorEffectType.slowZoom, const {}),
+          {
+            EffectSettingKeys.direction: 1,
+            EffectSettingKeys.centerX: const SlowZoom().centerX,
+            EffectSettingKeys.centerY: const SlowZoom().centerY,
+          },
+        );
+      });
+
+      test('starts on the whole thumbnail and stands still zoomed in as far '
+          'as it goes', () {
+        expect(slowZoomTileOf(0).values, [1.0, 0.5, 0.5]);
+        expect(
+          slowZoomTileOf(slowZoomTileStill).values.first,
+          closeTo(1 + SlowZoom.reach, 1e-12),
+        );
+      });
+    });
+
+    for (final reduceMotion in [false, true]) {
+      testWidgets(
+        'zooms the slow zoom tile unless motion is reduced '
+        '(reduceMotion: $reduceMotion)',
+        (tester) async {
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(disableAnimations: reduceMotion),
+              child: const SlowZoomTile(path: 'missing.jpg'),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+
+          expect(tester.hasRunningAnimations, !reduceMotion);
+        },
+      );
+    }
 
     group('rainbowCycleTileOf', () {
       test('turns the hues once round the wheel over the loop, through the '

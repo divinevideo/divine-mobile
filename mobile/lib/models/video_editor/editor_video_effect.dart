@@ -234,6 +234,12 @@ const Set<String> bassHitVideoEffectIds = {
 /// do; see [EditorEffectType.hitTiming].
 const heartbeatVideoEffectId = 'divine.heartbeat';
 
+/// The id Divine's slow zoom is registered under with pro_video_editor, by
+/// the native `SlowZoomVideoEffect` on Android, iOS and macOS, which zoom the
+/// picture the way the Dart `SlowZoom` does. It zooms once over its window;
+/// see [loopingEffectWindowUs].
+const slowZoomVideoEffectId = 'divine.slowZoom';
+
 /// The ids Divine's blasts are registered under with pro_video_editor, one
 /// per style, all drawn by the native `BlastVideoEffect` on Android, iOS and
 /// macOS. Each flashes; see [isFlashingCustomVideoEffect].
@@ -964,6 +970,12 @@ class EditorEffectType {
   /// the time or on the beat.
   static const heartbeat = EditorEffectType.custom(heartbeatVideoEffectId);
 
+  /// Slow zoom: the picture zooms slowly and smoothly in or out over the
+  /// effect's window, a Ken Burns move, drifting towards a point if one is
+  /// set. Unlike the zoom blur it stays sharp, and it never shows an edge of
+  /// the frame.
+  static const slowZoom = EditorEffectType.custom(slowZoomVideoEffectId);
+
   /// Plasma: a white-hot blast bursts in the middle of the picture and
   /// spreads as a glowing ring of liquid that bends the picture like water,
   /// on the beat or at a steady pace; see [flashStrikesOnOutput]. It flashes.
@@ -1288,6 +1300,7 @@ class EditorEffectType {
     shockwave,
     subwoofer,
     heartbeat,
+    slowZoom,
     plasma,
     energyWave,
     smokeBurst,
@@ -1477,6 +1490,7 @@ class EditorEffectType {
       shockwaveVideoEffectId ||
       subwooferVideoEffectId ||
       heartbeatVideoEffectId ||
+      slowZoomVideoEffectId ||
       plasmaVideoEffectId ||
       energyWaveVideoEffectId ||
       smokeBurstVideoEffectId => EditorEffectCategory.motion,
@@ -2176,11 +2190,12 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// under [EditorVideoEffect.durationParam] (see [introOutroDurationUs]), as
 /// do the handheld sway, the speed lines and the hologram, which repeat over
 /// it, the film burn, which burns through over it, the firelight, whose
-/// flicker blends back into its start over its last second, and the rainbow
-/// cycle, which turns a whole number of times over it (see
-/// [loopingEffectWindowUs]). One on the beat also gets the times it fires at,
-/// under [EditorVideoEffect.beatsParam]: the [beats] of the exported video
-/// that fall in its window, as microseconds after its start.
+/// flicker blends back into its start over its last second, the rainbow
+/// cycle, which turns a whole number of times over it, and the slow zoom,
+/// which zooms once over it (see [loopingEffectWindowUs]). One on the beat
+/// also gets the times it fires at, under [EditorVideoEffect.beatsParam]: the
+/// [beats] of the exported video that fall in its window, as microseconds
+/// after its start.
 /// It moves with the time since it started in the preview as in the export,
 /// so the beats are counted the same way. For a player whose
 /// timeline is not the exported video's, [toPlayer] maps a time on the editor
@@ -2197,7 +2212,10 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// An effect that fades in or out also gets its fades and how long its window
 /// lasts, all on the time its renderer counts in, under
 /// [EditorVideoEffect.fadeInParam], [EditorVideoEffect.fadeOutParam] and
-/// [EditorVideoEffect.durationParam]; see [renderedEffectFades].
+/// [EditorVideoEffect.durationParam]; see [renderedEffectFades]. The window
+/// of one that moves over it (see [loopingEffectWindowUs]) ends where the
+/// export stops at the latest, as the one it moves over does, so it moves and
+/// fades in the preview as in the export.
 ///
 /// An effect that follows the sound (see [EditorVideoEffect.soundBand]) also
 /// gets how loud its band is, from [soundLevels], under
@@ -2561,8 +2579,9 @@ List<Duration> _spacedForFireworks(List<Duration> beats) {
 /// the film burn, which burns through once over it, the firelight, whose
 /// flicker blends back into its start over the window's last second, the
 /// pixel stretch, whose cut line drifts back to where it began over the
-/// window, and the rainbow cycle, whose hues turn round a whole number of
-/// times over it where that does not turn them too fast; see
+/// window, the rainbow cycle, whose hues turn round a whole number of
+/// times over it where that does not turn them too fast, and the slow zoom,
+/// which zooms once over it; see
 /// [loopingEffectWindowUs].
 const Set<String> _loopingVideoEffectIds = {
   handheldSwayVideoEffectId,
@@ -2573,6 +2592,7 @@ const Set<String> _loopingVideoEffectIds = {
   firelightVideoEffectId,
   pixelStretchVideoEffectId,
   rainbowCycleVideoEffectId,
+  slowZoomVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the
@@ -2815,9 +2835,10 @@ int introOutroDurationUs(
 );
 
 /// How long the window of the handheld sway, the speed lines, the hologram,
-/// the film burn, the firelight, the pixel stretch or the rainbow cycle
-/// [effect] lasts, in microseconds, on the time its renderer counts in: the
-/// exported video, or the player's timeline when [toPlayer] maps onto one.
+/// the film burn, the firelight, the pixel stretch, the rainbow cycle or the
+/// slow zoom [effect] lasts, in microseconds, on the time its renderer counts
+/// in: the exported video, or the player's timeline when [toPlayer] maps onto
+/// one.
 ///
 /// The first three repeat over exactly this long when they play all through
 /// it: the sway drifts along a closed path through its noise (see the native
@@ -2831,7 +2852,8 @@ int introOutroDurationUs(
 /// rainbow cycle fits a whole number of turns into it, at least one and no
 /// faster than its flash cap, and holds its hues still, unfaded, in a window
 /// too short for one, shorter than a second and two thirds (see the native
-/// `RainbowCycle`).
+/// `RainbowCycle`). The slow zoom zooms from where it starts at the window's
+/// start to where it ends at its end (see the native `SlowZoom`).
 /// The window ends where the export stops at the latest, also in a preview
 /// that plays past it, so a sway or speed lines over the whole video end
 /// where they began and loop without a jump, and each of these effects moves
@@ -2857,19 +2879,15 @@ int loopingEffectWindowUs(
 /// It ends where the export stops at the latest, also on a map
 /// [TransitionTimelineMap.throughAllClips], so an effect timed to its window
 /// (an intro or outro covering the picture, a sway, speed lines, a hologram
-/// or a tunnel repeating over it, or a film burn burning through it) moves in
-/// the preview as in the export; one that starts past it runs to where the
-/// clips end.
+/// or a tunnel repeating over it, a film burn burning through it or a slow
+/// zoom zooming over it) moves in the preview as in the export; one that
+/// starts past it runs to where the clips end.
 ({Duration output, Duration rendered}) _renderedWindow(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
   Duration Function(Duration editorTime)? toPlayer,
 }) {
-  final (:start, end: windowEnd) = _outputWindow(effect, timelineMap);
-  final exportEnd = timelineMap.exportEnd;
-  final end = start < exportEnd && windowEnd > exportEnd
-      ? exportEnd
-      : windowEnd;
+  final (:start, :end) = _windowToExportEnd(effect, timelineMap);
   final output = end - start;
   return (
     output: output,
@@ -2877,6 +2895,22 @@ int loopingEffectWindowUs(
         ? output
         : toPlayer(timelineMap.outputToEditor(end)) -
               toPlayer(effect.startTime ?? Duration.zero),
+  );
+}
+
+/// The window of [effect] on the exported video, ending where the video loops
+/// at the latest and where the export stops at the latest, also on a map
+/// [TransitionTimelineMap.throughAllClips]; one that starts past where the
+/// export stops runs to where the clips end.
+({Duration start, Duration end}) _windowToExportEnd(
+  CustomVideoEffect effect,
+  TransitionTimelineMap timelineMap,
+) {
+  final (:start, end: windowEnd) = _outputWindow(effect, timelineMap);
+  final exportEnd = timelineMap.exportEnd;
+  return (
+    start: start,
+    end: start < exportEnd && windowEnd > exportEnd ? exportEnd : windowEnd,
   );
 }
 

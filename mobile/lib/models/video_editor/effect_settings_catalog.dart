@@ -284,6 +284,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       shockwaveVideoEffectId => _shockwaveSettings,
       subwooferVideoEffectId => _subwooferSettings,
       heartbeatVideoEffectId => _heartbeatSettings,
+      slowZoomVideoEffectId => _slowZoomSettings,
       plasmaVideoEffectId => _plasmaSettings,
       energyWaveVideoEffectId => _energyWaveSettings,
       smokeBurstVideoEffectId => _smokeBurstSettings,
@@ -584,6 +585,25 @@ const _heartbeatSettings = <EffectSetting>[
   _hitRepeat,
   _heartbeatInterval,
   _hitPunch,
+];
+
+/// Whether the slow zoom zooms in or out over its window, and the point it
+/// zooms towards, the middle by default. Zoomed out it starts close in on
+/// that point and opens out to the whole frame. How far it zooms is its
+/// intensity.
+const _slowZoomSettings = <EffectSetting>[
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.motion,
+    choices: [
+      (value: 1, label: EffectSettingLabel.zoomIn),
+      (value: -1, label: EffectSettingLabel.zoomOut),
+    ],
+    defaultValue: 1,
+  ),
+  _centerX,
+  _centerY,
 ];
 
 /// The colour of a blast's glow, liquid or smoke: electric blue for the

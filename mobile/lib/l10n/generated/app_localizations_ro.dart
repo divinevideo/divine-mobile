@@ -10569,6 +10569,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectHeartbeat => 'Bătăi de inimă';
 
   @override
+  String get videoEditorEffectSlowZoom => 'Zoom lent';
+
+  @override
   String get videoEditorEffectPlasma => 'Plasmă';
 
   @override

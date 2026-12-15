@@ -1777,7 +1777,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(131));
+      expect(custom, hasLength(132));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1925,6 +1925,12 @@ void main() {
       expect(isFlashingCustomVideoEffect(heartbeatVideoEffectId), isFalse);
     });
 
+    test('does not count the slow zoom as flashing or firing on the beat', () {
+      expect(EditorEffectType.slowZoom.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(slowZoomVideoEffectId), isFalse);
+      expect(EditorEffectType.slowZoom.supportsOnBeat, isFalse);
+    });
+
     test('never counts as flashing', () {
       expect(EditorEffectType.echo.isFlashing, isFalse);
       expect(
@@ -1991,8 +1997,8 @@ void main() {
     });
 
     test('lists the handheld sway, the zoom blur, the spin blur, the speed '
-        'lines, the bass hits, the heartbeat and the blasts under motion, '
-        'after the shake and the zoom pulse', () {
+        'lines, the bass hits, the heartbeat, the slow zoom and the blasts '
+        'under motion, after the shake and the zoom pulse', () {
       expect(EditorEffectCategory.motion.types, [
         const EditorEffectType.builtIn(VideoEffectType.shake),
         const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
@@ -2003,6 +2009,7 @@ void main() {
         EditorEffectType.shockwave,
         EditorEffectType.subwoofer,
         EditorEffectType.heartbeat,
+        EditorEffectType.slowZoom,
         EditorEffectType.plasma,
         EditorEffectType.energyWave,
         EditorEffectType.smokeBurst,
@@ -2915,12 +2922,14 @@ void main() {
         EditorEffectType type, {
         Duration? end = const Duration(seconds: 4),
         bool onBeat = false,
+        int fadeInMs = 0,
         int fadeOutMs = 0,
       }) => CustomVideoEffect(
         id: type.customId!,
         params: {
           EditorVideoEffect.intensityParam: 0.7,
           if (onBeat) EditorVideoEffect.onBeatParam: true,
+          if (fadeInMs > 0) EditorVideoEffect.fadeInParam: fadeInMs * 1000,
           if (fadeOutMs > 0) EditorVideoEffect.fadeOutParam: fadeOutMs * 1000,
         },
         startTime: const Duration(seconds: 1),
@@ -2929,9 +2938,10 @@ void main() {
 
       test(
         'hands the handheld sway, the speed lines, the hologram, the '
-        'film burn, the firelight, the pixel stretch and the rainbow cycle '
-        'how long their window lasts, which they repeat, burn through, '
-        'blend their flicker or drift back over, or fit whole turns into',
+        'film burn, the firelight, the pixel stretch, the rainbow cycle and '
+        'the slow zoom how long their window lasts, which they repeat, burn '
+        'through, blend their flicker or drift back over, fit whole turns '
+        'into or zoom over',
         () {
           for (final type in [
             EditorEffectType.handheldSway,
@@ -2941,6 +2951,7 @@ void main() {
             EditorEffectType.firelight,
             EditorEffectType.pixelStretch,
             EditorEffectType.rainbowCycle,
+            EditorEffectType.slowZoom,
           ]) {
             expect(
               customVideoEffectRenderParams(looping(type), plain, const []),
@@ -3082,6 +3093,50 @@ void main() {
 
         expect(params?[EditorVideoEffect.durationParam], 3000000);
         expect(params?[EditorVideoEffect.fadeOutParam], 500000);
+      });
+
+      test('ends the window of one that fades where the export stops on a '
+          'map through all clips, so the preview moves and fades as the '
+          'export does', () {
+        final exported = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        for (final type in [
+          EditorEffectType.handheldSway,
+          EditorEffectType.speedLines,
+          EditorEffectType.hologram,
+          EditorEffectType.filmBurn,
+          EditorEffectType.firelight,
+          EditorEffectType.slowZoom,
+        ]) {
+          final effect = looping(
+            type,
+            end: null,
+            fadeInMs: 500,
+            fadeOutMs: 500,
+          );
+          final onExport = customVideoEffectRenderParams(
+            effect,
+            exported,
+            const [],
+          );
+
+          // From 1 s to where the export stops at 6.3 s.
+          expect(
+            onExport?[EditorVideoEffect.durationParam],
+            5300000,
+            reason: type.name,
+          );
+          expect(
+            customVideoEffectRenderParams(
+              effect,
+              exported.throughAllClips,
+              const [],
+            ),
+            onExport,
+            reason: type.name,
+          );
+        }
       });
 
       test('caps a faded looping effect at the export cutoff on a map through '
