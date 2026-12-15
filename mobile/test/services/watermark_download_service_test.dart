@@ -114,6 +114,16 @@ class _HeldProVideoEditor extends _FakeProVideoEditor {
       _held[taskId]?.completeError(const RenderCanceledException());
 }
 
+/// Fails every render, as a native encoder that cannot start does.
+class _FailingProVideoEditor extends _FakeProVideoEditor {
+  @override
+  Future<String> renderVideoToFile(
+    String filePath,
+    VideoRenderData value, {
+    NativeLogLevel? nativeLogLevel,
+  }) async => throw Exception('encoder unavailable');
+}
+
 VideoEvent _createTestVideo() => VideoEvent(
   id: 'test-video-id-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
   pubkey:
@@ -609,6 +619,31 @@ void main() {
         );
       });
 
+      test('logs a render that fails with its error and stack', () async {
+        await LogCaptureService().clearAllLogs();
+        addTearDown(LogCaptureService().clearAllLogs);
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-copy-render-fails-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+          fakeEditor: _FailingProVideoEditor(),
+        );
+
+        final result = await service.renderWatermarkedCopy(
+          video: _createTestVideo(),
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+        );
+
+        expect(result, isA<WatermarkDownloadFailure>());
+        final failure = LogCaptureService().getRecentLogs().singleWhere(
+          (entry) => entry.message.startsWith('Failed to render'),
+        );
+        expect(failure.level, equals(LogLevel.error));
+        expect(failure.error, contains('encoder unavailable'));
+        expect(failure.stackTrace, isNotNull);
+      });
+
       test('does not render a copy cancelled while the video was '
           'downloading', () async {
         final editor = _arrangeWatermarkRender(
@@ -700,6 +735,47 @@ void main() {
         expect(await copy, isA<WatermarkDownloadFailure>());
         expect(await save, isA<WatermarkDownloadSuccess>());
         verify(() => mockGallerySave.saveVideoToGallery(any())).called(1);
+      });
+
+      test('logs a copy stopped while rendering as cancelled, not as a '
+          'failure', () async {
+        await LogCaptureService().clearAllLogs();
+        addTearDown(LogCaptureService().clearAllLogs);
+        final editor = _HeldProVideoEditor();
+        addTearDown(editor.close);
+        _arrangeWatermarkRender(
+          tempPrefix: 'watermark-copy-cancel-log-test',
+          mockCache: mockCache,
+          mockGallerySave: mockGallerySave,
+          fakeEditor: editor,
+        );
+        final video = _createTestVideo();
+        var cancelled = false;
+
+        final copy = service.renderWatermarkedCopy(
+          video: video,
+          watermarkText: 'alice@divine.video',
+          onProgress: (_) {},
+          isCancelled: () => cancelled,
+        );
+        await editor.starts.moveNext();
+        cancelled = true;
+        await service.cancelWatermarkedCopy(video);
+
+        expect(await copy, isA<WatermarkDownloadFailure>());
+        final serviceLogs = LogCaptureService().getRecentLogs().where(
+          (entry) => entry.name == 'WatermarkDownloadService',
+        );
+        expect(
+          serviceLogs.map((entry) => entry.message),
+          contains(contains('cancelled while rendering')),
+        );
+        expect(
+          serviceLogs.where(
+            (entry) => entry.level.value >= LogLevel.warning.value,
+          ),
+          isEmpty,
+        );
       });
     });
 

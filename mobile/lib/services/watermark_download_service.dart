@@ -319,6 +319,14 @@ class WatermarkDownloadService {
     );
 
     if (outputPath == null) {
+      if (isCancelled?.call() ?? false) {
+        Log.info(
+          '$operation cancelled while rendering: videoId=${video.id}',
+          name: _logName,
+          category: LogCategory.video,
+        );
+        return const WatermarkDownloadFailure('Cancelled while rendering');
+      }
       Log.warning(
         '$operation failed at stage=watermarking: '
         '_renderWithWatermark returned null for videoId=${video.id}',
@@ -524,11 +532,20 @@ class WatermarkDownloadService {
       );
 
       return outputPath;
-    } catch (e) {
+    } on RenderCanceledException {
+      Log.info(
+        'Watermark render stopped: taskId=$taskId',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return null;
+    } catch (e, stackTrace) {
       Log.error(
         'Failed to render watermarked video: $e',
         name: _logName,
         category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
       );
       return null;
     }
