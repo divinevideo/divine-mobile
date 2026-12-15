@@ -3,6 +3,7 @@ package co.openvine.app
 import android.content.Intent
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertArrayEquals
@@ -159,15 +160,30 @@ class InstagramStorySharePluginTest {
     }
 
     @Test
-    fun `only a file inside the cache directory is handed to Instagram`() {
+    fun `only a watermarked render directly in the cache directory is handed to Instagram`() {
         val cacheDir = temp.newFolder("cache")
         val other = temp.newFolder("cache2")
 
-        assertTrue(isInsideCacheDir(cacheDir, File(cacheDir, "watermarked_1.mp4")))
-        assertTrue(isInsideCacheDir(cacheDir, File(cacheDir, "nested/v.mp4")))
-        assertFalse(isInsideCacheDir(cacheDir, File(other, "v.mp4")))
-        assertFalse(isInsideCacheDir(cacheDir, File(cacheDir, "../cache2/v.mp4")))
-        assertFalse(isInsideCacheDir(cacheDir, cacheDir))
+        assertTrue(isWatermarkedRender(cacheDir, File(cacheDir, "watermarked_1.mp4")))
+        assertFalse(
+            isWatermarkedRender(cacheDir, File(cacheDir, "dm_videos/owner/watermarked_1.mp4")),
+        )
+        assertFalse(isWatermarkedRender(cacheDir, File(cacheDir, "video.mp4")))
+        assertFalse(isWatermarkedRender(cacheDir, File(cacheDir, "watermarked_1.mov")))
+        assertFalse(isWatermarkedRender(cacheDir, File(other, "watermarked_1.mp4")))
+        assertFalse(isWatermarkedRender(cacheDir, File(cacheDir, "../cache2/watermarked_1.mp4")))
+        assertFalse(isWatermarkedRender(cacheDir, cacheDir))
+    }
+
+    @Test
+    fun `a link named like a render does not pass off the file it points to`() {
+        val cacheDir = temp.newFolder("cache")
+        val dmVideo = File(File(cacheDir, "dm_videos").apply { mkdirs() }, "x.mp4")
+            .apply { writeBytes(byteArrayOf(1)) }
+        val link = File(cacheDir, "watermarked_1.mp4")
+        Files.createSymbolicLink(link.toPath(), dmVideo.toPath())
+
+        assertFalse(isWatermarkedRender(cacheDir, link))
     }
 
     @Test

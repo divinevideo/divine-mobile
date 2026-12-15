@@ -175,6 +175,8 @@ class WatermarkDownloadService {
   /// never returns [WatermarkDownloadPermissionDenied], and [onProgress]
   /// never reports [WatermarkDownloadStage.saving]. The copy is swept from
   /// the temporary directory by a later render, like every watermark render.
+  /// It is named by [TempRenderPatterns.watermarkedVideo] and sits directly in
+  /// that directory: the only file the native Instagram share accepts.
   ///
   /// When [isCancelled] answers true once the video is downloaded, the copy is
   /// not rendered and a [WatermarkDownloadFailure] is returned. A copy already
@@ -510,8 +512,10 @@ class WatermarkDownloadService {
   }) async {
     try {
       deleteStaleWatermarkRenders(tempDir);
+      const pattern = TempRenderPatterns.watermarkedVideo;
       final outputPath =
-          '${tempDir.path}/watermarked_${DateTime.now().microsecondsSinceEpoch}.mp4';
+          '${tempDir.path}/${pattern.prefix}'
+          '${DateTime.now().microsecondsSinceEpoch}${pattern.extension}';
 
       final task = VideoRenderData(
         id: taskId,

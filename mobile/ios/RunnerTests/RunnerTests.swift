@@ -10317,7 +10317,7 @@ final class InstagramStoryShareChannelTests: XCTestCase {
   }
 
   /// Reaching the path check proves both argument keys were read.
-  func testShareVideoRefusesAFileOutsideTheCaches() throws {
+  func testShareVideoRefusesAFileThatIsNotTheWatermarkedRender() throws {
     let documents = try XCTUnwrap(
       FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
     )
@@ -10329,37 +10329,43 @@ final class InstagramStoryShareChannelTests: XCTestCase {
     )
 
     XCTAssertEqual(answer.code, "INVALID_ARGUMENT")
-    XCTAssertEqual(answer.message, "The video is not in the app's caches")
+    XCTAssertEqual(answer.message, "The video is not the app's watermarked render")
   }
 
-  func testOnlyAFileInTheAppsCachesOrTemporaryFolderIsShareable() throws {
-    let caches = try XCTUnwrap(
-      FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-    )
-    let documents = try XCTUnwrap(
-      FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-    )
+  func testOnlyAWatermarkedRenderInTheAppsCachesIsShareable() throws {
+    let files = FileManager.default
+    let caches = try XCTUnwrap(files.urls(for: .cachesDirectory, in: .userDomainMask).first)
+    let documents = try XCTUnwrap(files.urls(for: .documentDirectory, in: .userDomainMask).first)
+    let id = UUID().uuidString
+    let render = caches.appendingPathComponent("watermarked_\(id).mp4")
+    let dmFolder = caches.appendingPathComponent("dm_videos/owner-\(id)", isDirectory: true)
+    let dmVideo = dmFolder.appendingPathComponent("watermarked_1.mp4")
+    let link = caches.appendingPathComponent("watermarked_link_\(id).mp4")
+    try files.createDirectory(at: dmFolder, withIntermediateDirectories: true)
+    try Data([1]).write(to: render)
+    try Data([1]).write(to: dmVideo)
+    try files.createSymbolicLink(at: link, withDestinationURL: dmVideo)
+    addTeardownBlock {
+      for url in [render, link, dmFolder] { try? files.removeItem(at: url) }
+    }
+    func shareable(_ path: String) -> Bool {
+      InstagramStoryShareChannel.isShareableVideoPath(path)
+    }
 
-    XCTAssertTrue(
-      InstagramStoryShareChannel.isShareableVideoPath(
-        caches.appendingPathComponent("watermarked_1.mp4").path
-      )
-    )
-    XCTAssertTrue(
-      InstagramStoryShareChannel.isShareableVideoPath(
-        FileManager.default.temporaryDirectory.appendingPathComponent("v.mp4").path
-      )
-    )
+    XCTAssertTrue(shareable(render.path))
+    // Not yet on disk: its folder still resolves the way the caches folder does.
+    XCTAssertTrue(shareable(caches.appendingPathComponent("watermarked_\(id)-gone.mp4").path))
+    XCTAssertFalse(shareable(dmVideo.path))
+    XCTAssertFalse(shareable(link.path))
+    XCTAssertFalse(shareable(caches.appendingPathComponent("video.mp4").path))
+    XCTAssertFalse(shareable(caches.appendingPathComponent("watermarked_1.mov").path))
     XCTAssertFalse(
-      InstagramStoryShareChannel.isShareableVideoPath(
-        documents.appendingPathComponent("v.mp4").path
-      )
+      shareable(files.temporaryDirectory.appendingPathComponent("watermarked_1.mp4").path)
     )
-    XCTAssertFalse(
-      InstagramStoryShareChannel.isShareableVideoPath(caches.path + "/../Documents/v.mp4")
-    )
-    XCTAssertFalse(InstagramStoryShareChannel.isShareableVideoPath(caches.path))
-    XCTAssertFalse(InstagramStoryShareChannel.isShareableVideoPath(""))
+    XCTAssertFalse(shareable(documents.appendingPathComponent("watermarked_1.mp4").path))
+    XCTAssertFalse(shareable(caches.path + "/../Documents/watermarked_1.mp4"))
+    XCTAssertFalse(shareable(caches.path))
+    XCTAssertFalse(shareable(""))
   }
 
   func testShareURLOpensTheStoryComposerAndNamesTheSharingApp() {

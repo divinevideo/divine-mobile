@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/config/app_config.dart';
 import 'package:openvine/services/instagram_story_share_service.dart';
+import 'package:openvine/services/temp_render_janitor.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 void main() {
@@ -301,6 +302,47 @@ void main() {
             contains('android:grantUriPermissions="true"'),
             contains('@xml/instagram_story_share_paths'),
           ),
+        );
+      });
+    });
+
+    // Both native sides accept only the watermarked render, by its name, so
+    // renaming the render would stop every share on a device with every
+    // native test still green.
+    group('native render name', () {
+      const render = TempRenderPatterns.watermarkedVideo;
+
+      String constant(String path, String declaration) =>
+          RegExp('$declaration = "([^"]*)"')
+              .firstMatch(File(path).readAsStringSync())
+              ?.group(1) ??
+          '<missing>';
+
+      test('Android accepts the name the render is given', () {
+        const plugin =
+            'android/app/src/main/kotlin/co/openvine/app/'
+            'InstagramStorySharePlugin.kt';
+
+        expect(
+          constant(plugin, 'const val WATERMARKED_RENDER_PREFIX'),
+          equals(render.prefix),
+        );
+        expect(
+          constant(plugin, 'const val WATERMARKED_RENDER_EXTENSION'),
+          equals(render.extension),
+        );
+      });
+
+      test('iOS accepts the name the render is given', () {
+        const appDelegate = 'ios/Runner/AppDelegate.swift';
+
+        expect(
+          constant(appDelegate, 'static let renderFilePrefix'),
+          equals(render.prefix),
+        );
+        expect(
+          constant(appDelegate, 'static let renderFileExtension'),
+          equals(render.extension),
         );
       });
     });

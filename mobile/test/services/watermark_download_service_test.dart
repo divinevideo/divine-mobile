@@ -11,7 +11,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/gallery_save_service.dart';
+import 'package:openvine/services/temp_render_janitor.dart';
 import 'package:openvine/services/watermark_download_service.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -523,6 +525,12 @@ void main() {
         final outputPath = (result as WatermarkDownloadSuccess).filePath;
         expect(outputPath, isNot(equals(videoFile.path)));
         expect(File(outputPath).existsSync(), isTrue);
+        // The native share accepts only this name, directly in this folder.
+        expect(p.dirname(outputPath), equals(videoFile.parent.path));
+        expect(
+          TempRenderPatterns.watermarkedVideo.matches(p.basename(outputPath)),
+          isTrue,
+        );
         expect(stages, [
           WatermarkDownloadStage.downloading,
           WatermarkDownloadStage.watermarking,

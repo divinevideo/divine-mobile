@@ -1130,20 +1130,25 @@ enum InstagramStoryShareChannel {
     pasteboard.items = []
   }
 
-  /// Whether `path` is inside the app's caches or temporary folder, where the
-  /// watermarked copy is rendered. Symlinks and `..` are resolved first, so no
-  /// other file of the app's can reach the system pasteboard through here.
+  /// Names the watermarked copy `WatermarkDownloadService` renders straight
+  /// into the app's caches folder, `watermarked_<micros>.mp4`.
+  static let renderFilePrefix = "watermarked_"
+  static let renderFileExtension = ".mp4"
+
+  /// Whether `path` is a watermarked render directly in the app's caches
+  /// folder, the only file the share puts on the pasteboard. Symlinks and `..`
+  /// are resolved first, so neither can pass off another file, such as a
+  /// decrypted DM video in a folder under the caches, as one.
   static func isShareableVideoPath(_ path: String) -> Bool {
-    guard !path.isEmpty else { return false }
-    let file = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
-    let roots: [URL?] = [
-      FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
-      FileManager.default.temporaryDirectory,
-    ]
-    return roots.compactMap { $0 }.contains { root in
-      let rootPath = root.standardizedFileURL.resolvingSymlinksInPath().path
-      return file.hasPrefix(rootPath.hasSuffix("/") ? rootPath : rootPath + "/")
-    }
+    guard !path.isEmpty,
+      let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+    else { return false }
+    let file = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
+    let name = file.lastPathComponent
+    // Resolved again: a missing file keeps the `/private` its folder drops.
+    let folder = file.deletingLastPathComponent().resolvingSymlinksInPath().path
+    return folder == caches.resolvingSymlinksInPath().path
+      && name.hasPrefix(renderFilePrefix) && name.hasSuffix(renderFileExtension)
   }
 
   /// The bytes of the video at `path`, for the pasteboard.
@@ -1175,7 +1180,7 @@ enum InstagramStoryShareChannel {
       return result(error("INVALID_ARGUMENT", "A video path and an app id are required"))
     }
     guard isShareableVideoPath(path) else {
-      return result(error("INVALID_ARGUMENT", "The video is not in the app's caches"))
+      return result(error("INVALID_ARGUMENT", "The video is not the app's watermarked render"))
     }
     guard isAvailable else {
       return result(error("UNAVAILABLE", "Instagram is not installed"))

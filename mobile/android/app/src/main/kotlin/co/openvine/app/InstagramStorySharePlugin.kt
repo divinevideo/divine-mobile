@@ -45,6 +45,13 @@ private const val SHARE_FILE_PREFIX = "story-"
 private val SHARE_FILE_MAX_AGE_MS = TimeUnit.MINUTES.toMillis(5)
 
 /**
+ * Names the watermarked copy `WatermarkDownloadService` renders straight into
+ * the app's cache directory, `watermarked_<micros>.mp4`.
+ */
+internal const val WATERMARKED_RENDER_PREFIX = "watermarked_"
+internal const val WATERMARKED_RENDER_EXTENSION = ".mp4"
+
+/**
  * The parts of Instagram's `ADD_TO_STORY` intent that are plain values, kept
  * apart from the `Intent` so the contract is checked on the JVM.
  */
@@ -117,15 +124,17 @@ internal fun copyToInstagramStoryShareDir(cacheDir: File, source: File): File {
 }
 
 /**
- * Whether [file] lies inside [cacheDir], where the watermarked copy is
- * rendered. Both are resolved first, so neither `..` nor a symlink can hand
- * another of the app's files to Instagram.
+ * Whether [file] is a watermarked render directly in [cacheDir], the only file
+ * the share hands to Instagram. Both are resolved first, so neither `..` nor a
+ * symlink can pass off another file, such as a decrypted DM video in a folder
+ * under the cache, as one.
  */
-internal fun isInsideCacheDir(cacheDir: File, file: File): Boolean =
+internal fun isWatermarkedRender(cacheDir: File, file: File): Boolean =
     try {
-        val root = cacheDir.canonicalFile
         val target = file.canonicalFile
-        target != root && target.toPath().startsWith(root.toPath())
+        target.parentFile == cacheDir.canonicalFile &&
+            target.name.startsWith(WATERMARKED_RENDER_PREFIX) &&
+            target.name.endsWith(WATERMARKED_RENDER_EXTENSION)
     } catch (e: IOException) {
         false
     }
@@ -246,8 +255,8 @@ class InstagramStorySharePlugin :
             result.error("INVALID_ARGUMENT", "A video path and an app id are required", null)
             return
         }
-        if (!isInsideCacheDir(context.cacheDir, File(path))) {
-            result.error("INVALID_ARGUMENT", "The video is not in the app's cache", null)
+        if (!isWatermarkedRender(context.cacheDir, File(path))) {
+            result.error("INVALID_ARGUMENT", "The video is not the app's watermarked render", null)
             return
         }
         if (!isAvailable()) {
