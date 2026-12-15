@@ -10369,6 +10369,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Kabartma';
 
   @override
+  String get videoEditorEffectBlueprint => 'Teknik Çizim';
+
+  @override
   String get videoEditorEffectTealOrange => 'Turkuaz ve Turuncu';
 
   @override

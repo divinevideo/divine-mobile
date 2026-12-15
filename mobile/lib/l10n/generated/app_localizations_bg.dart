@@ -10539,6 +10539,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Релеф';
 
   @override
+  String get videoEditorEffectBlueprint => 'Чертеж';
+
+  @override
   String get videoEditorEffectTealOrange => 'Тюркоаз и оранжево';
 
   @override

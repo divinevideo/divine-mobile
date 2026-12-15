@@ -10560,6 +10560,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Relieve';
 
   @override
+  String get videoEditorEffectBlueprint => 'Plano técnico';
+
+  @override
   String get videoEditorEffectTealOrange => 'Turquesa y naranja';
 
   @override

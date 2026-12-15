@@ -10406,6 +10406,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Chạm nổi';
 
   @override
+  String get videoEditorEffectBlueprint => 'Bản thiết kế';
+
+  @override
   String get videoEditorEffectTealOrange => 'Xanh ngọc & Cam';
 
   @override

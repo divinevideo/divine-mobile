@@ -10454,6 +10454,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Cetak Timbul';
 
   @override
+  String get videoEditorEffectBlueprint => 'Cetak Biru';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Oren';
 
   @override

@@ -10501,6 +10501,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Reliëf';
 
   @override
+  String get videoEditorEffectBlueprint => 'Blauwdruk';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override

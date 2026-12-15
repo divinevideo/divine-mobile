@@ -10450,6 +10450,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectEmboss => 'ابھرا نقش';
 
   @override
+  String get videoEditorEffectBlueprint => 'بلیو پرنٹ';
+
+  @override
   String get videoEditorEffectTealOrange => 'ٹیل اور نارنجی';
 
   @override

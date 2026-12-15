@@ -10680,6 +10680,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Płaskorzeźba';
 
   @override
+  String get videoEditorEffectBlueprint => 'Rysunek techniczny';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override

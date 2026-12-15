@@ -607,6 +607,7 @@ flutter:
     - shaders/bass_hit.frag
     - shaders/black_light.frag
     - shaders/blast.frag
+    - shaders/blueprint.frag
     - shaders/bricks.frag
     - shaders/camcorder.frag
     - shaders/cctv.frag

@@ -10716,6 +10716,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectEmboss => 'ఎంబాస్';
 
   @override
+  String get videoEditorEffectBlueprint => 'బ్లూప్రింట్';
+
+  @override
   String get videoEditorEffectTealOrange => 'టీల్ & ఆరెంజ్';
 
   @override

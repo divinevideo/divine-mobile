@@ -10523,6 +10523,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Emboss';
 
   @override
+  String get videoEditorEffectBlueprint => 'Blueprint';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override
