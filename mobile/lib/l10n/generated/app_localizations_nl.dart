@@ -15539,13 +15539,8 @@ class AppLocalizationsNl extends AppLocalizations {
       'Door video scrollen om omslagframe te selecteren';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Deel $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Deel $number van $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Aflevering $number van $count';
   }
 
   @override

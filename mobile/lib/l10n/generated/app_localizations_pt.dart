@@ -15606,13 +15606,8 @@ class AppLocalizationsPt extends AppLocalizations {
       'Percorra o vídeo para selecionar o quadro de capa';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Parte $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Parte $number de $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episódio $number de $count';
   }
 
   @override

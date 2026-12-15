@@ -15373,12 +15373,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'Kapak karesi seçmek için videoda gezin';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Bölüm $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
     return 'Bölüm $number/$count';
   }
 

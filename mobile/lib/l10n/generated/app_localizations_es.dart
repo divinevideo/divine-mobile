@@ -15628,13 +15628,8 @@ class AppLocalizationsEs extends AppLocalizations {
       'Desliza el video para seleccionar el fotograma de portada';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Parte $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Parte $number de $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episodio $number de $count';
   }
 
   @override

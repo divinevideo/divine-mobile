@@ -15479,13 +15479,8 @@ class AppLocalizationsSv extends AppLocalizations {
       'Sök igenom videon för att välja omslagsbild';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Del $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Del $number av $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Avsnitt $number av $count';
   }
 
   @override

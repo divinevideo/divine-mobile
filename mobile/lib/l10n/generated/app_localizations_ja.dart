@@ -14755,13 +14755,8 @@ class AppLocalizationsJa extends AppLocalizations {
       'カバーフレームを選択するために動画をシーク';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'パート$number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'パート$number/$count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return '全$count話中 第$number話';
   }
 
   @override

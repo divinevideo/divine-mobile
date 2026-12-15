@@ -15694,13 +15694,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Faire défiler la vidéo pour sélectionner l\'image de couverture';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Partie $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Partie $number sur $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Épisode $number sur $count';
   }
 
   @override

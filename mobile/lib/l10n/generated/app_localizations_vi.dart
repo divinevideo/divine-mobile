@@ -15407,13 +15407,8 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tua video để chọn khung hình làm ảnh bìa';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Phần $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Phần $number/$count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Tập $number/$count';
   }
 
   @override

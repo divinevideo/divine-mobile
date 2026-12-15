@@ -15466,13 +15466,8 @@ class AppLocalizationsUr extends AppLocalizations {
       'کور فریم منتخب کرنے کے لیے ویڈیو میں آگے پیچھے جائیں';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'حصہ $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'حصہ $number از $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'قسط $number از $count';
   }
 
   @override

@@ -15757,13 +15757,8 @@ class AppLocalizationsRo extends AppLocalizations {
       'Parcurge videoclipul pentru a selecta cadrul copertei';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Partea $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Partea $number din $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episodul $number din $count';
   }
 
   @override
