@@ -209,7 +209,8 @@ Duration _earlier(Duration a, Duration b) => a < b ? a : b;
 ///
 /// The first part is the post itself, so its title, description and cover
 /// live on the editor state like any post's. Only later parts carry one of
-/// these, and an empty title or description falls back to the first part's.
+/// these, and a part posts with exactly its own title and description, empty
+/// ones included.
 class VideoSeriesPartDetails extends Equatable {
   /// Creates the details of a part.
   const VideoSeriesPartDetails({
@@ -228,10 +229,10 @@ class VideoSeriesPartDetails extends Equatable {
     );
   }
 
-  /// The part's own title, or empty to use the first part's.
+  /// The part's own title, empty when it has none.
   final String title;
 
-  /// The part's own description, or empty to use the first part's.
+  /// The part's own description, empty when it has none.
   final String description;
 
   /// The picked cover, as a position in the whole rendered video. Null shows
