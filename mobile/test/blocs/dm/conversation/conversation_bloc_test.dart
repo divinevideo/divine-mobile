@@ -16,6 +16,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/video_dm_outbox.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockDmRepository extends Mock implements DmRepository {}
 
@@ -2779,20 +2780,34 @@ void main() {
       );
 
       blocTest<ConversationBloc, ConversationState>(
-        'a repository error is reported through addError and changes no state',
-        setUp: () {
+        'logs only the error type when the typing repository fails',
+        setUp: () async {
+          await LogCaptureService().clearAllLogs();
+          addTearDown(LogCaptureService().clearAllLogs);
           when(
             () => mockDmRepository.sendTypingSignal(
               peerPubkey: any(named: 'peerPubkey'),
             ),
-          ).thenThrow(StateError('eligibility read failed'));
+          ).thenThrow(
+            StateError('eligibility read failed for $recipientPubkey'),
+          );
         },
         build: buildBloc,
         act: (bloc) => bloc.add(
           const ConversationComposerTyped(recipientPubkeys: [recipientPubkey]),
         ),
         expect: () => const <ConversationState>[],
-        errors: () => [isA<StateError>()],
+        verify: (_) {
+          final logs = LogCaptureService().getRecentLogs();
+          expect(
+            logs.map((entry) => entry.message),
+            contains('Typing signal request failed (StateError)'),
+          );
+          expect(
+            logs.map((entry) => '${entry.message} ${entry.error}'),
+            everyElement(isNot(contains(recipientPubkey))),
+          );
+        },
       );
     });
 

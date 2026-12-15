@@ -214,12 +214,16 @@ class RelayPool {
   String _sentEventIdForLog(String eventId) =>
       _ephemeralWrapIds.contains(eventId) ? '<ephemeral gift wrap>' : eventId;
 
-  /// An `OK` frame for the developer console, its id replaced as
-  /// [_sentEventIdForLog] replaces it.
-  List<dynamic> _okFrameForLog(List<dynamic> frame) =>
-      frame.length > 1 && frame[1] is String
-      ? [frame[0], _sentEventIdForLog(frame[1] as String), ...frame.skip(2)]
-      : frame;
+  /// The developer log omits the relay's free-text reply for a typing wrap.
+  /// The reply can quote the wrap or its identifiers.
+  List<dynamic> _okFrameForLog(List<dynamic> frame) {
+    if (frame.length < 2 || !_ephemeralWrapIds.contains(frame[1])) return frame;
+    return [
+      'OK',
+      '<ephemeral gift wrap>',
+      if (frame.length > 2 && frame[2] is bool) frame[2],
+    ];
+  }
 
   List<EventFilter> eventFilters;
 

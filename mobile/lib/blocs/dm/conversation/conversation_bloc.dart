@@ -18,6 +18,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/video_dm_outbox.dart';
 import 'package:rxdart/rxdart.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 part 'conversation_event.dart';
 part 'conversation_state.dart';
@@ -525,8 +526,12 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       await _dmRepository.sendTypingSignal(
         peerPubkey: event.recipientPubkeys.single,
       );
-    } catch (error, stackTrace) {
-      addError(error, stackTrace);
+    } on Object catch (error) {
+      // Eligibility and storage errors can include chat identifiers.
+      Log.warning(
+        'Typing signal request failed (${error.runtimeType})',
+        category: LogCategory.system,
+      );
     }
   }
 

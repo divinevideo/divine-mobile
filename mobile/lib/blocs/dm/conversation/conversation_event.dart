@@ -24,6 +24,10 @@ class ConversationComposerTyped extends ConversationEvent {
 
   final List<String> recipientPubkeys;
 
+  // The crash observer may render the last event even for an unrelated error.
+  @override
+  bool get stringify => false;
+
   @override
   List<Object?> get props => [recipientPubkeys];
 }
