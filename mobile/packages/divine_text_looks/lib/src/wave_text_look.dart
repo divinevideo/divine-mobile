@@ -7,14 +7,15 @@ import 'package:pro_image_editor/pro_image_editor.dart'
 
 /// The letters ripple up and down in a wave that runs to the right.
 ///
-/// The text is drawn in narrow vertical strips, each shifted by the wave at
-/// its middle, so the strips together bend the line of text.
+/// The text is drawn in narrow vertical strips. Each strip is sheared to
+/// follow the wave from its left edge to its right, so neighbouring strips
+/// meet and the line of text bends without steps.
 class WaveTextLook extends CustomTextLayerEffect {
   /// Creates the look.
   const WaveTextLook();
 
   /// How wide a strip is, as a share of the wavelength: narrow enough that
-  /// the steps between strips do not show.
+  /// the straight pieces of each strip read as a curve.
   static const double _stripShare = 1 / 24;
 
   /// How far the outer strips reach past the text, so nothing drawn beyond
@@ -86,22 +87,44 @@ class WaveTextLook extends CustomTextLayerEffect {
     paintText(Canvas(recorder));
     final picture = recorder.endRecording();
 
-    final stripWidth = math.max(1, wavelength(fontSize) * _stripShare);
+    final stripWidth = math.max<double>(1, wavelength(fontSize) * _stripShare);
     final count = math.max(1, (size.width / stripWidth).ceil());
     for (var i = 0; i < count; i++) {
       final left = i * stripWidth;
-      final middle = math.min(left + stripWidth / 2, size.width);
-      final clip = Rect.fromLTRB(
-        i == 0 ? -_unbounded : left.toDouble(),
-        -_unbounded,
-        i == count - 1 ? _unbounded : left + stripWidth.toDouble(),
-        _unbounded,
-      );
+      final right = left + stripWidth;
+      final first = i == 0;
+      final last = i == count - 1;
       canvas
         ..save()
         // Without anti-aliasing, neighbouring strips meet without a seam.
-        ..clipRect(clip, doAntiAlias: false)
-        ..translate(0, offsetAt(effect, fontSize, frame, middle))
+        ..clipRect(
+          Rect.fromLTRB(
+            first ? -_unbounded : left,
+            -_unbounded,
+            last ? _unbounded : right,
+            _unbounded,
+          ),
+          doAntiAlias: false,
+        );
+      if (first || last) {
+        // The outer strips reach past the text, so they stay level: sheared,
+        // whatever they draw out there, such as a glow, would move further
+        // than reachFor allows. Each meets its neighbour at its inner edge.
+        final edge = count == 1
+            ? math.min(stripWidth / 2, size.width)
+            : first
+            ? right
+            : left;
+        canvas.translate(0, offsetAt(effect, fontSize, frame, edge));
+      } else {
+        final atLeft = offsetAt(effect, fontSize, frame, left);
+        final slope =
+            (offsetAt(effect, fontSize, frame, right) - atLeft) / stripWidth;
+        canvas
+          ..translate(0, atLeft - slope * left)
+          ..skew(0, slope);
+      }
+      canvas
         ..drawPicture(picture)
         ..restore();
     }

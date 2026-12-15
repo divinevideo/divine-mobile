@@ -10,8 +10,11 @@ void main() {
     const effect = TextLayerEffect.custom('divine.wave');
     const fontSize = 40.0;
 
-    /// The downward shifts of the strips [look] draws on a canvas of [size].
-    ({List<double> shifts, int pictures, int drawn}) paint(Size size) {
+    /// The strips [look] draws on a canvas of [size]: where each is cut, and
+    /// how far down it moves the text at `x`, which is `dy + slope * x`.
+    ({List<({Rect clip, double dy, double slope})> strips, int drawn}) paint(
+      Size size,
+    ) {
       final canvas = TestRecordingCanvas();
       var drawn = 0;
       look.paint(
@@ -22,17 +25,26 @@ void main() {
         frame: 0,
         paintText: (_) => drawn++,
       );
-      return (
-        shifts: [
-          for (final call in canvas.invocations)
-            if (call.invocation.memberName == #translate)
-              call.invocation.positionalArguments[1] as double,
-        ],
-        pictures: canvas.invocations
-            .where((call) => call.invocation.memberName == #drawPicture)
-            .length,
-        drawn: drawn,
-      );
+      final strips = <({Rect clip, double dy, double slope})>[];
+      var clip = Rect.zero;
+      var dy = 0.0;
+      var slope = 0.0;
+      for (final call in canvas.invocations) {
+        final arguments = call.invocation.positionalArguments;
+        switch (call.invocation.memberName) {
+          case #clipRect:
+            clip = arguments[0] as Rect;
+            dy = 0;
+            slope = 0;
+          case #translate:
+            dy += arguments[1] as double;
+          case #skew:
+            slope = arguments[1] as double;
+          case #drawPicture:
+            strips.add((clip: clip, dy: dy, slope: slope));
+        }
+      }
+      return (strips: strips, drawn: drawn);
     }
 
     test('loops for two seconds at 30 frames a second', () {
@@ -116,25 +128,46 @@ void main() {
     });
 
     group('paint', () {
-      test('draws the text once and places it in strips along the wave', () {
+      test('draws the text once, in strips', () {
         final drawn = paint(const Size(120, 60));
-        const amplitude = fontSize * 0.15;
 
         expect(drawn.drawn, 1);
-        expect(drawn.pictures, drawn.shifts.length);
-        expect(drawn.shifts.length, greaterThan(10));
-        expect(
-          drawn.shifts,
-          everyElement(inInclusiveRange(-amplitude, amplitude)),
-        );
-        expect(drawn.shifts.toSet().length, greaterThan(3));
+        expect(drawn.strips.length, greaterThan(10));
       });
 
-      test('draws empty text in one strip', () {
+      test('joins each strip to the next on the wave, without a step', () {
+        final strips = paint(const Size(120, 60)).strips;
+
+        for (var i = 0; i < strips.length - 1; i++) {
+          final edge = strips[i].clip.right;
+          final onWave = look.offsetAt(effect, fontSize, 0, edge);
+          expect(strips[i + 1].clip.left, closeTo(edge, 1e-9));
+          expect(strips[i].dy + strips[i].slope * edge, closeTo(onWave, 1e-9));
+          expect(
+            strips[i + 1].dy + strips[i + 1].slope * edge,
+            closeTo(onWave, 1e-9),
+          );
+        }
+      });
+
+      test('keeps the outer strips level and reaching past the text', () {
+        // Sheared, a glow beyond the text would move further than the room
+        // reachFor keeps for it.
+        final strips = paint(const Size(120, 60)).strips;
+
+        for (final outer in [strips.first, strips.last]) {
+          expect(outer.slope, 0);
+        }
+        expect(strips.first.clip.left, lessThan(-1000));
+        expect(strips.last.clip.right, greaterThan(1000));
+      });
+
+      test('draws empty text in one level strip', () {
         final drawn = paint(Size.zero);
 
         expect(drawn.drawn, 1);
-        expect(drawn.shifts, hasLength(1));
+        expect(drawn.strips, hasLength(1));
+        expect(drawn.strips.single.slope, 0);
       });
     });
   });
