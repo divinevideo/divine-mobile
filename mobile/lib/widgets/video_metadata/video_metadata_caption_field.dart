@@ -23,7 +23,6 @@ class VideoMetadataCaptionField extends ConsumerStatefulWidget {
     required this.controller,
     required this.focusNode,
     this.enableMentionAutocomplete = true,
-    this.hintText,
     this.onChanged,
     super.key,
   });
@@ -31,10 +30,6 @@ class VideoMetadataCaptionField extends ConsumerStatefulWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool enableMentionAutocomplete;
-
-  /// The caption an empty field falls back to, kept in view while it is
-  /// empty.
-  final String? hintText;
 
   /// Takes the typed caption instead of the post's description, as for a
   /// later part of a series.
@@ -90,7 +85,6 @@ class _VideoMetadataCaptionFieldState
         controller: widget.controller,
         focusNode: widget.focusNode,
         enableMentionAutocomplete: widget.enableMentionAutocomplete,
-        hintText: widget.hintText,
         onChanged: widget.onChanged,
       ),
     );
@@ -102,14 +96,12 @@ class _CaptionFieldView extends ConsumerWidget {
     required this.controller,
     required this.focusNode,
     required this.enableMentionAutocomplete,
-    required this.hintText,
     required this.onChanged,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool enableMentionAutocomplete;
-  final String? hintText;
   final ValueChanged<String>? onChanged;
 
   void _onChanged(BuildContext context, WidgetRef ref, String value) {
@@ -177,10 +169,6 @@ class _CaptionFieldView extends ConsumerWidget {
         DivineTextField(
           controller: controller,
           labelText: context.l10n.videoMetadataDescriptionLabel,
-          hintText: hintText,
-          floatingLabelBehavior: (hintText?.isNotEmpty ?? false)
-              ? .always
-              : null,
           focusNode: focusNode,
           keyboardType: .multiline,
           textInputAction: .newline,

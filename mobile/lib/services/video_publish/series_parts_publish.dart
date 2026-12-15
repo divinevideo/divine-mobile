@@ -54,9 +54,9 @@ bool isSeriesPartDraft(DivineVideoDraft draft) {
 /// The draft that publishes part [index] of [series]: its [video], cut out
 /// at [window], with that part's title, caption and cover.
 ///
-/// The first part is the post itself. A later part's empty title or caption
-/// falls back to the first part's, as the post details show it, and its
-/// cover is a frame of its own video.
+/// The first part is the post itself. A later part posts with its own title
+/// and caption, left empty where the user wrote none, and its cover is a
+/// frame of its own video.
 DivineVideoDraft seriesPartDraft(
   DivineVideoDraft series, {
   required int index,
@@ -98,14 +98,8 @@ DivineVideoDraft seriesPartDraft(
             'meta': meta,
           },
     id: seriesPartDraftId(series.id, index),
-    title: switch (details?.title) {
-      final String title when title.isNotEmpty => title,
-      _ => series.title,
-    },
-    description: switch (details?.description) {
-      final String description when description.isNotEmpty => description,
-      _ => series.description,
-    },
+    title: index == 0 ? series.title : details?.title ?? '',
+    description: index == 0 ? series.description : details?.description ?? '',
     finalRenderedClip: video.clip,
     proofManifestJson: video.proofManifestJson,
     clearProofManifestJson: video.proofManifestJson == null,
