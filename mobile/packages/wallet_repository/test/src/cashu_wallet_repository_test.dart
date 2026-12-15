@@ -3699,6 +3699,48 @@ void main() {
           expect(deleteRequests, 0);
         },
       );
+
+      test(
+        'retractReceiveEndpoints drops NIP-98 DELETE if disposed while '
+        'awaiting signature',
+        () async {
+          final signer = LocalNostrSigner(accountPriv);
+          final store = InMemoryWalletLocalStore();
+          final signStarted = Completer<void>();
+          final releaseSign = Completer<void>();
+          var deleteRequests = 0;
+          final httpClient = MockClient((request) async {
+            deleteRequests++;
+            return http.Response('{}', 200);
+          });
+          addTearDown(httpClient.close);
+          final repository = CashuWalletRepository(
+            accountPubkey: accountPub,
+            signer: signer,
+            nostrClient: nostr,
+            localStore: store,
+            httpClient: httpClient,
+            config: const CashuWalletConfig(
+              defaultMintUrl: 'https://mint.example.com',
+              lightningAddressApiBaseUrl: 'https://lightning.example.com',
+            ),
+            signRetractionEvent: (event) async {
+              if (!signStarted.isCompleted) signStarted.complete();
+              await releaseSign.future;
+              return signer.signEvent(event);
+            },
+          );
+
+          final retractFuture = repository.retractReceiveEndpoints();
+          await signStarted.future;
+          final disposeFuture = repository.dispose();
+          releaseSign.complete();
+
+          await expectLater(retractFuture, throwsA(isA<CashuException>()));
+          await disposeFuture;
+          expect(deleteRequests, 0);
+        },
+      );
     });
 
     test('withdraw-only refresh skips both Lightning address sync and '

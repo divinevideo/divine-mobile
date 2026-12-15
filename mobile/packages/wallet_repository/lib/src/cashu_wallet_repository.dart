@@ -2639,17 +2639,21 @@ class CashuWalletRepository implements WalletRepository {
     bool Function()? isLightningAddressRetracted,
     void Function()? onLightningAddressRetracted,
   }) => _enqueue(() async {
-    Future<Event?> signForRetraction(Event event) {
-      if (!isEnabled) return Future<Event?>.value();
+    Future<Event?> signForRetraction(Event event) async {
+      if (!isEnabled) return null;
       final interactiveAllowed =
           allowInteractiveSigner && (canUseInteractiveSigner?.call() ?? true);
+      final Event? signed;
       if (interactiveAllowed) {
-        return _signer.signEvent(event);
+        signed = await _signer.signEvent(event);
+      } else {
+        final nonInteractive = _signRetractionEvent;
+        signed = await (nonInteractive != null
+            ? nonInteractive(event)
+            : _signer.signEvent(event));
       }
-      final nonInteractive = _signRetractionEvent;
-      return nonInteractive != null
-          ? nonInteractive(event)
-          : _signer.signEvent(event);
+      if (!isEnabled) return null;
+      return signed;
     }
 
     WalletLocalState? state;

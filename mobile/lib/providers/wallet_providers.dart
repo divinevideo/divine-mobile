@@ -439,6 +439,16 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
     return;
   }
   grant.clearIfDifferent(pubkey);
+  final retractions = ref.read(_receiveRetractionsProvider);
+  final retractedLightning = ref.read(_retractedLightningAddressesProvider);
+  final normalizedPubkey = pubkey.toLowerCase();
+  retractions.removeWhere(
+    (key, entry) => key != pubkey || !identical(entry.client, client),
+  );
+  retractedLightning.removeWhere(
+    (key, entryClient) =>
+        key != normalizedPubkey || !identical(entryClient, client),
+  );
   final enforcementPubkey = ref.watch(activeEnforcementPubkeyProvider);
   if (!session.isReadyForActiveClient || pubkey != enforcementPubkey) {
     grant.clearIfDifferent(null);
@@ -454,9 +464,6 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
     isProtectedMinor: ref.watch(isProtectedMinorProvider),
     isAccountEnforced: ref.watch(isAccountEnforcedProvider),
   );
-  final retractions = ref.read(_receiveRetractionsProvider);
-  final retractedLightning = ref.read(_retractedLightningAddressesProvider);
-  final normalizedPubkey = pubkey.toLowerCase();
   final isInForeground = ref.watch(isAppInForegroundProvider);
   if (!shouldRetract) {
     retractions.remove(pubkey);
@@ -506,10 +513,10 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
           allowInteractiveSigner: allowInteractiveSigner,
           canUseInteractiveSigner: canPrompt,
           isLightningAddressRetracted: () =>
-              retractedLightning.contains(normalizedPubkey),
+              identical(retractedLightning[normalizedPubkey], client),
           onLightningAddressRetracted: () {
             if (identical(retractions[pubkey]?.client, client)) {
-              retractedLightning.add(normalizedPubkey);
+              retractedLightning[normalizedPubkey] = client;
             }
           },
         );
@@ -666,8 +673,8 @@ final _pendingNutzapRetractionsProvider = Provider<Map<String, int>>(
   (ref) => {},
 );
 
-final _retractedLightningAddressesProvider = Provider<Set<String>>(
-  (ref) => <String>{},
+final _retractedLightningAddressesProvider = Provider<Map<String, NostrClient>>(
+  (ref) => {},
 );
 
 /// Optional factory override for injecting a custom [LightningAddressClient]
