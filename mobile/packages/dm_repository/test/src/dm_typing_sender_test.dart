@@ -1095,6 +1095,27 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           expect(published, hasLength(2));
         });
 
+        test(
+          'spaces writes by 30 seconds even when the first is delayed',
+          () async {
+            await peerWrites();
+            final repo = repository();
+            relayAnswer = (publish) {
+              now = now.add(const Duration(seconds: 20));
+              expect(publish.canPublish!(), isTrue);
+              return PublishSuccess(event: publish.event);
+            };
+
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+            relayAnswer = null;
+            now = _start.add(const Duration(seconds: 30));
+            expect(await signal(repo), DmTypingSendOutcome.throttled);
+            now = _start.add(const Duration(seconds: 50));
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+            expect(published, hasLength(2));
+          },
+        );
+
         test('a sent message lets the next keystroke signal at once, dated '
             'after it', () async {
           await peerWrites();

@@ -165,9 +165,10 @@ class DmTypingSender {
   /// the attempt ends [DmTypingSendOutcome.sent], `refused`, `signerFailed`
   /// or `dropped` until a message to the person clears it, so a slow or
   /// failing signer is asked at most once per slot, and never for longer than
-  /// the slot's [dmTypingMaxPublishDelay]. A refusing send policy, a failing
-  /// signer or a failing publish is an outcome; an error reading the chat's
-  /// eligibility or the person's stored messages propagates.
+  /// the slot's [dmTypingMaxPublishDelay]. A successful write starts the
+  /// interval again at the time it went out. A refusing send policy, a
+  /// failing signer or a failing publish is an outcome; an error reading the
+  /// chat's eligibility or the person's stored messages propagates.
   Future<DmTypingSendOutcome> send(
     String peerPubkey, {
     bool Function()? canContinue,
@@ -319,6 +320,7 @@ class DmTypingSender {
     if (_isHidden(peer, session.owner)) return DmTypingSendOutcome.refused;
     if (!live()) return DmTypingSendOutcome.dropped;
 
+    final messagesBeforePublish = state.messagesSent;
     final PublishResult result;
     try {
       result = await _nostrClient.publishEvent(
@@ -337,6 +339,9 @@ class DmTypingSender {
       return DmTypingSendOutcome.dropped;
     }
     if (result is PublishSuccess) {
+      if (state.messagesSent == messagesBeforePublish) {
+        state.slotTakenAt = _now();
+      }
       state.lastSentAt = createdAt;
       return DmTypingSendOutcome.sent;
     }
