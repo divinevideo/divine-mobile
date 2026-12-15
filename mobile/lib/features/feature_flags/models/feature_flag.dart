@@ -162,8 +162,8 @@ enum FeatureFlag {
     'DM Typing Signals Sent',
     'Tell the person you are writing to that you are typing, when you share '
         'typing and their last message does. A signal goes only to the '
-        'Divine relay, and only if it lists that relay for its messages. Off '
-        'until the relay serves typing signals to their recipient alone '
+        'Divine relay, and only if they list that relay as their DM inbox. '
+        'Off until the relay serves typing signals to their recipient alone '
         '(#11819, divinevideo/divine-funnelcake#1810).',
     audience: FeatureFlagAudience.internal,
   ),

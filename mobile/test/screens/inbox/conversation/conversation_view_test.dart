@@ -9511,12 +9511,11 @@ void main() {
       // A group draws the member avatars, which ask the blocklist.
       setUp(stubNobodyHiddenFromDms);
 
-      Matcher composerTyped({List<String> recipients = const [otherPubkey]}) =>
-          isA<ConversationComposerTyped>().having(
-            (event) => event.recipientPubkeys,
-            'recipientPubkeys',
-            recipients,
-          );
+      Matcher composerTyped() => isA<ConversationComposerTyped>().having(
+        (event) => event.recipientPubkeys,
+        'recipientPubkeys',
+        [otherPubkey],
+      );
 
       void verifyComposerTyped(int times, {Matcher? matching}) => verify(
         () => mockBloc.add(
@@ -9540,7 +9539,7 @@ void main() {
         verifyComposerTyped(1, matching: composerTyped());
       });
 
-      testWidgets('names every other participant of a group', (tester) async {
+      testWidgets('typing in a group chat adds nothing', (tester) async {
         await tester.pumpWidget(
           buildSubject(
             counterparties: [otherPubkey, thirdPubkey],
@@ -9552,9 +9551,9 @@ void main() {
         await tester.enterText(composerField, 'h');
         await tester.pump();
 
-        verifyComposerTyped(
-          1,
-          matching: composerTyped(recipients: [otherPubkey, thirdPubkey]),
+        expect(tester.widget<TextField>(composerField).controller?.text, 'h');
+        verifyNever(
+          () => mockBloc.add(any(that: isA<ConversationComposerTyped>())),
         );
       });
 

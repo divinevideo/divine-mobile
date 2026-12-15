@@ -1373,7 +1373,9 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
     final current = _controller.text;
     final typed = isTypingInput(previous: _previousText, current: current);
     _previousText = current;
-    if (!typed) return;
+    // Only a 1:1 chat signals. In a group every keystroke would become the
+    // bloc's last event, the one a crash report names.
+    if (!typed || widget.participantPubkeys.length != 1) return;
     context.read<ConversationBloc>().add(
       ConversationComposerTyped(recipientPubkeys: widget.participantPubkeys),
     );
