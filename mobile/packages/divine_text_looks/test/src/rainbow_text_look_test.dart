@@ -46,6 +46,22 @@ void main() {
         expect(colorsAt(60), colorsAt(0));
       });
 
+      test('runs the colors to the right', () {
+        // The gradient runs left to right, and a twelfth of the loop on,
+        // each color sits one stop further right.
+        expect(
+          look
+              .gradientAt(
+                TextLayerEffect.custom(look.id),
+                0,
+                textColor: white,
+              )!
+              .angle,
+          0,
+        );
+        expect(colorsAt(5).sublist(1), colorsAt(0).sublist(0, 12));
+      });
+
       test('gets more saturated at a higher strength', () {
         expect(
           spread(colorsAt(0, intensity: 1).first),

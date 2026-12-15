@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:divine_text_looks/divine_text_looks.dart';
@@ -21,6 +22,8 @@ void main() {
 
         expect(vivid.colors, hasLength(5));
         expect(vivid.stops, hasLength(5));
+        // Straight down: the first color at the top.
+        expect(vivid.angle, closeTo(math.pi / 2, 1e-9));
         // A horizon below the middle splits a light sky from dark ground.
         expect(
           vivid.colors[1].computeLuminance(),

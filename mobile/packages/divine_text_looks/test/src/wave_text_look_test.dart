@@ -58,6 +58,18 @@ void main() {
         );
       });
 
+      test('runs the wave to the right', () {
+        // A quarter of the loop on, the wave has moved a quarter wavelength
+        // to the right.
+        final quarter = WaveTextLook.wavelength(fontSize) / 4;
+        for (final x in [0.0, 10.0, 33.0]) {
+          expect(
+            look.offsetAt(effect, fontSize, 15, x + quarter),
+            closeTo(look.offsetAt(effect, fontSize, 0, x), 1e-9),
+          );
+        }
+      });
+
       test('ripples further at a higher strength', () {
         expect(
           WaveTextLook.amplitude(
