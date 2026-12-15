@@ -98,7 +98,8 @@ internal fun deleteExpiredInstagramStoryShareCopies(dir: File) {
 /**
  * Copies [source] to the file Instagram reads a shared story from, under
  * [cacheDir]. Each handoff gets its own URI so a previous grant cannot read
- * the new video. Old copies are removed on the next share after they expire.
+ * the new video. Expired copies are removed first, as they are when the
+ * engine attaches.
  *
  * @throws IOException when the folder cannot be created, or [source] is
  *   missing, unreadable or empty.

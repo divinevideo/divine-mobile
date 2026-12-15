@@ -19,9 +19,10 @@ import org.w3c.dom.Element
 
 /**
  * JVM coverage for the parts of the Instagram story share that touch no
- * Android type: the values of Instagram's intent contract, the copy into the
- * folder the provider serves, the error detail Dart logs, and whether the
- * plugin's constants agree with the manifest and the provider's paths file.
+ * Android type: the values of Instagram's intent contract, which file may be
+ * shared, the copy into the folder the provider serves and the sweep of
+ * expired copies, the error detail Dart logs, and whether the plugin's
+ * constants agree with the manifest and the provider's paths file.
  *
  * A mismatch in any of these fails only on a device, as an action that never
  * shows or a share that cannot build its content URI. Building the `Intent`,

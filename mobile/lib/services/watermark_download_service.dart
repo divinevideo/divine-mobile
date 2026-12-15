@@ -557,9 +557,8 @@ class WatermarkDownloadService {
 
   /// Deletes leftover `watermarked_*.mp4` renders in [tempDir] from previous
   /// saves and shares that are older than [TempRenderJanitor.staleRenderAge].
-  /// Called before each new render so the temp directory stays bounded to
-  /// roughly the last hour of renders instead of leaking one full-size video
-  /// per save or share.
+  /// Called before each new render so the temp directory stays bounded by
+  /// that age instead of leaking one full-size video per save or share.
   /// Best-effort: never throws.
   @visibleForTesting
   void deleteStaleWatermarkRenders(Directory tempDir) =>
