@@ -1648,10 +1648,10 @@ const _introOutroStillAmount = 0.5;
 /// The uniforms of the intro or outro [type]'s tile, covered by [amount] when
 /// it is [progress] of the way through its effect: how far it is covered, the
 /// structure of its look at the look's starting intensity, the look, which
-/// the shader branches on, how far a moving curtain's bottom trails behind,
-/// [swing] (see [introOutroSwing]), [progress] itself, the seconds the tile
-/// has played its effect for, and a circle, the shape the circle look starts
-/// in.
+/// the shader branches on, how far a moving curtain's or the blinds' bottom
+/// trails behind, [swing] (see [introOutroSwing]), [progress] itself, the
+/// seconds the tile has played its effect for, and a circle, the shape the
+/// circle look starts in.
 @visibleForTesting
 List<double> introOutroTileValues(
   EditorEffectType type, {
@@ -2071,6 +2071,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroPixelateVideoEffectId => context.l10n.videoEditorEffectPixelateOut,
     introShutterVideoEffectId => context.l10n.videoEditorEffectShutterOpen,
     outroShutterVideoEffectId => context.l10n.videoEditorEffectShutterClose,
+    introBlindsVideoEffectId => context.l10n.videoEditorEffectBlindsOpen,
+    outroBlindsVideoEffectId => context.l10n.videoEditorEffectBlindsClose,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }

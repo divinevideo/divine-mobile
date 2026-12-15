@@ -10121,6 +10121,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => '날개 개수';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => '슬랫 개수';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -10176,6 +10179,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => '셔터 닫기';
+
+  @override
+  String get videoEditorEffectBlindsOpen => '블라인드 열기';
+
+  @override
+  String get videoEditorEffectBlindsClose => '블라인드 닫기';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';

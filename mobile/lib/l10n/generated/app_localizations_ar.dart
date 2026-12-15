@@ -10612,6 +10612,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'عدد الشفرات';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'عدد الشرائح';
+
+  @override
   String get videoEditorEffectFadeIn => 'ظهور تدريجي';
 
   @override
@@ -10667,6 +10670,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'إغلاق الغالق';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'فتح الستارة الفينيسية';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'إغلاق الستارة الفينيسية';
 
   @override
   String get videoEditorFilterCategoryNatural => 'طبيعي';

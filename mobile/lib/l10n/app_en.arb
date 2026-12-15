@@ -8524,6 +8524,10 @@
   "@videoEditorEffectShapeShutterBlades": {
     "description": "Screen reader label of the slider while a shutter intro or outro is picked: it sets how many blades the camera shutter has, from five to twelve."
   },
+  "videoEditorEffectShapeBlindsSlats": "Number of slats",
+  "@videoEditorEffectShapeBlindsSlats": {
+    "description": "Screen reader label of the slider while a blinds intro or outro is picked: it sets how many slats the venetian blinds have, from six to twenty."
+  },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
     "description": "Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video."
@@ -8599,6 +8603,14 @@
   "videoEditorEffectShutterClose": "Shutter Close",
   "@videoEditorEffectShutterClose": {
     "description": "Name of an outro effect in the video effects picker: the dark blades of a camera shutter, or lens aperture, spin shut over the picture at the end of the video."
+  },
+  "videoEditorEffectBlindsOpen": "Blinds Open",
+  "@videoEditorEffectBlindsOpen": {
+    "description": "Name of an intro effect in the video effects picker: the dark slats of venetian blinds turn open, the top ones first, until they are thin lines and vanish, revealing the picture at the start of the video."
+  },
+  "videoEditorEffectBlindsClose": "Blinds Close",
+  "@videoEditorEffectBlindsClose": {
+    "description": "Name of an outro effect in the video effects picker: the dark slats of venetian blinds turn shut over the picture, the top ones first, at the end of the video."
   },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {

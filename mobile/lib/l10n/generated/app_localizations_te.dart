@@ -10855,6 +10855,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'బ్లేడ్‌ల సంఖ్య';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'పలకల సంఖ్య';
+
+  @override
   String get videoEditorEffectFadeIn => 'ఫేడ్ ఇన్';
 
   @override
@@ -10910,6 +10913,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'షట్టర్ మూసుకోవడం';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'బ్లైండ్స్ తెరుచుకోవడం';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'బ్లైండ్స్ మూసుకోవడం';
 
   @override
   String get videoEditorFilterCategoryNatural => 'సహజం';

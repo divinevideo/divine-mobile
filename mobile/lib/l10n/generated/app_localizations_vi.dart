@@ -10545,6 +10545,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Số lá khẩu';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Số nan';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -10600,6 +10603,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Đóng màn trập';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Mở rèm sáo';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Đóng rèm sáo';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';

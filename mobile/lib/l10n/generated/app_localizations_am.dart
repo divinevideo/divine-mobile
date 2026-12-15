@@ -10359,6 +10359,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'የምላጮች ብዛት';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'የሳንቃዎች ብዛት';
+
+  @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
 
   @override
@@ -10414,6 +10417,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'ሸተር መዝጊያ';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'ብላይንድስ መክፈቻ';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'ብላይንድስ መዝጊያ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';

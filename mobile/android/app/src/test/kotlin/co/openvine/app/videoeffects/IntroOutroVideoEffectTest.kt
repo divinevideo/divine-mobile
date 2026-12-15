@@ -11,6 +11,7 @@ class IntroOutroVideoEffectTest {
     fun branchesOnTheIndexOfTheDartLookAndNamesItsIdsAfterIt() {
         val looks = listOf(
             "Fade", "Circle", "Cinema", "Curtain", "Focus", "Tv", "Countdown", "Glitch", "Pixelate", "Shutter",
+            "Blinds",
         )
         assertEquals(looks.size, Style.values().size)
         for ((index, style) in Style.values().withIndex()) {
