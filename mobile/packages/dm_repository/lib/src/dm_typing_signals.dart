@@ -34,8 +34,9 @@ const Duration dmTypingIndicatorDuration = Duration(seconds: 35);
 /// The least time between two typing signals to the same peer.
 const Duration dmTypingSendInterval = Duration(seconds: 30);
 
-/// How long a signal may wait to be published before it is dropped, so a
-/// signal never goes out long after the keystroke that raised it.
+/// How long a typing signal may take to be sealed and written to a relay,
+/// counted from when it is dated, once the person's inbox is known. Past
+/// that it is dropped, so a signal never goes out long after it was dated.
 const Duration dmTypingMaxPublishDelay = Duration(seconds: 30);
 
 /// How long the sender keeps the answer to a person's inbox lookup before it

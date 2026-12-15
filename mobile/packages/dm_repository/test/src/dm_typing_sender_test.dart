@@ -159,6 +159,7 @@ void main() {
       late _MockMessageService messageService;
       late _CountingSigner signer;
       late BehaviorSubject<DmWrapAudience?> audience;
+      late int audienceListens;
       late DateTime now;
       late bool sendEnabled;
       late bool sharesTyping;
@@ -187,6 +188,7 @@ void main() {
         messageService = _MockMessageService();
         signer = _CountingSigner(_ownerSecret);
         audience = BehaviorSubject.seeded(_audience(followed: {_peer}));
+        audienceListens = 0;
         now = _start;
         sendEnabled = true;
         sharesTyping = true;
@@ -353,7 +355,11 @@ void main() {
           processedGiftWrapsDao: ProcessedGiftWrapsDao(db),
           removedConversationsDao: RemovedConversationsDao(db),
           outgoingDmsDao: outgoingDao,
-          watchWrapAudience: (_) => audience.stream,
+          // Counts who listens: a chat's eligibility is read by listening.
+          watchWrapAudience: (_) => Rx.defer(() {
+            audienceListens++;
+            return audience.stream;
+          }, reusable: true),
           isDmRecipientHidden: (_, recipient) =>
               recipient.toLowerCase() == _peer && hiddenFromDms,
           reactionsRepository: DmReactionsRepository(
@@ -708,7 +714,8 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
         test('logs nothing naming the person when their inbox lookup '
             'fails', () async {
           await peerWrites();
-          peerInboxError = StateError('relay pool closed');
+          // The error names them, as a relay layer's error can.
+          peerInboxError = StateError('relay pool closed reading $_peer');
           final repo = repository();
           await captureLogs();
 
@@ -777,11 +784,27 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           expect(loggedLines().where((line) => line.contains(_peer)), isEmpty);
         });
 
+        test("logs nothing naming the person when this build's relay lock "
+            'skips their write relay', () async {
+          await peerWrites();
+          peerWriteRelaysUnsettled = true;
+          lockedOut = {_writeRelay};
+          final repo = repository();
+          await captureLogs();
+
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+
+          expect(inboxLookups, 1, reason: 'their inbox was asked for');
+          expect(loggedLines().where((line) => line.contains(_peer)), isEmpty);
+        });
+
         test('drops a signal whose publish throws, logging only the error '
             'type', () async {
           await peerWrites();
           final repo = repository();
-          relayAnswer = (_) => throw StateError('socket gone');
+          // The error quotes the frame, as a relay layer's error can.
+          relayAnswer = (publish) =>
+              throw StateError('socket gone: ${publish.event.id} to $_peer');
           await captureLogs();
 
           expect(await signal(repo), DmTypingSendOutcome.dropped);
@@ -892,16 +915,33 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           expect(inboxLookups, 0);
         });
 
-        test('while typing is not shared', () async {
+        test('while typing is not shared, without watching the chat', () async {
           await peerWrites();
           sharesTyping = false;
-          await expectNothingSent(DmTypingSendOutcome.notEligible);
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.notEligible);
+
+          expect(published, isEmpty);
+          expect(audienceListens, 0, reason: 'nothing was listened to');
+          // Shared, the same keystroke watches the chat and signals.
+          sharesTyping = true;
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          expect(audienceListens, 1);
         });
 
-        test('from a restricted account', () async {
+        test('from a restricted account, without watching the chat', () async {
           await peerWrites();
           restricted = true;
-          await expectNothingSent(DmTypingSendOutcome.notEligible);
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.notEligible);
+
+          expect(published, isEmpty);
+          expect(audienceListens, 0, reason: 'nothing was listened to');
+          restricted = false;
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          expect(audienceListens, 1);
         });
 
         test('in a message request', () async {
@@ -1001,24 +1041,35 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           expect(signer.encrypts, 0);
         });
 
-        test('when the send policy check fails', () async {
+        test('when the send policy check fails, logging only the error '
+            'type', () async {
           await peerWrites();
           final repo = repository();
+          // The error names them, as a policy lookup's error can.
           when(
             () => messageService.preSendRefusal(any()),
-          ).thenThrow(StateError('policy unavailable'));
+          ).thenThrow(StateError('policy unavailable for $_peer'));
+          await captureLogs();
 
           expect(await signal(repo), DmTypingSendOutcome.refused);
 
           expect(published, isEmpty);
           expect(signer.encrypts, 0);
+          final logged = loggedLines();
+          expect(
+            logged.where((line) => line.contains('StateError')),
+            isNotEmpty,
+            reason: 'the failure is still logged',
+          );
+          expect(logged.where((line) => line.contains(_peer)), isEmpty);
         });
 
-        test('to a person hidden from DMs, before asking the signer '
-            'anything', () async {
+        test('to a person hidden from DMs, before asking the send policy or '
+            'the signer anything', () async {
           await peerWrites();
           hiddenFromDms = true;
           await expectNothingSent(DmTypingSendOutcome.refused);
+          verifyNever(() => messageService.preSendRefusal(any()));
           expect(signer.encrypts, 0);
         });
 
@@ -1112,6 +1163,29 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           expect(await signal(repo), DmTypingSendOutcome.sent);
         });
 
+        for (final (stopped, stop) in <(String, void Function())>[
+          ('sending typing is switched off', () => sendEnabled = false),
+          ('typing stops being shared', () => sharesTyping = false),
+          ('the account becomes restricted', () => restricted = true),
+        ]) {
+          test('publishes nothing when $stopped during the inbox '
+              'lookup', () async {
+            await peerWrites();
+            final held = firstLookupHeld = Completer<void>();
+            final repo = repository();
+            final raised = signal(repo);
+            // The chat was eligible when the keystroke's signal started.
+            await firstLookupReached.future;
+
+            stop();
+            held.complete();
+
+            expect(await raised, DmTypingSendOutcome.dropped);
+            expect(published, isEmpty);
+            expect(signer.encrypts, 0);
+          });
+        }
+
         test('sends one signal at a time to a person', () async {
           await peerWrites();
           final held = firstLookupHeld = Completer<void>();
@@ -1168,13 +1242,23 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           expect(await signal(repo), DmTypingSendOutcome.sent);
         });
 
-        test('a signer that throws spends the 30 s slot', () async {
+        test('a signer that throws spends the 30 s slot, logging only the '
+            'error type', () async {
           await peerWrites();
           final repo = repository();
-          signer.encryptError = StateError('signer offline');
+          // The error names them, as a signer's error can.
+          signer.encryptError = StateError('signer offline sealing for $_peer');
+          await captureLogs();
 
           expect(await signal(repo), DmTypingSendOutcome.signerFailed);
           expect(published, isEmpty);
+          final logged = loggedLines();
+          expect(
+            logged.where((line) => line.contains('StateError')),
+            isNotEmpty,
+            reason: 'the failure is still logged',
+          );
+          expect(logged.where((line) => line.contains(_peer)), isEmpty);
 
           signer.encryptError = null;
           now = now.add(const Duration(seconds: 29));

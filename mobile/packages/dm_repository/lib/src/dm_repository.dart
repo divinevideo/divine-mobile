@@ -17998,6 +17998,7 @@ class DmRepository {
   late final DmTypingSender _typingSender = DmTypingSender(
     nostrClient: _nostrClient,
     isEnabled: _isTypingSendEnabled,
+    policy: _typingPolicy,
     relayAllowlist: _typingRelayAllowlist,
     session: () {
       final owner = _ownerPubkey;

@@ -53,9 +53,10 @@ enum DmTypingSendOutcome {
   /// The signer did not seal the signal.
   signerFailed,
 
-  /// The signal was not sealed or written within [dmTypingMaxPublishDelay],
-  /// a message to the person went out or the session changed first, or its
-  /// publish failed with an error.
+  /// The signal was not sealed or written within [dmTypingMaxPublishDelay];
+  /// a message to the person went out, the session changed, or sending
+  /// stopped (switched off, typing no longer shared, or the account
+  /// restricted) first; or its publish failed with an error.
   dropped,
 }
 
@@ -74,13 +75,28 @@ typedef DmTypingSendSession = ({
 
 /// Sends typing signals to the person in an open 1:1 chat.
 ///
-/// Every gate is checked on each request, in a fixed order: the switch, the
-/// session and the 30-second slot, then the chat's eligibility, the person's
-/// marker and their inbox, before anything is signed. A signal goes only to
-/// the person's kind-10050 relays that are on the allowlist, never to the
-/// relay pool. A signal is one kind-21059 wrap: no copy for the account,
-/// no queue or ledger row and no alert. Neither the sender nor the inbox
-/// lookup it makes logs a public key or a wrap id.
+/// Every gate is checked on each request, in this order:
+///
+/// 1. the switch;
+/// 2. the session, and that the person is not the account itself;
+/// 3. that the account shares typing and is not restricted, read before
+///    anything is listened to;
+/// 4. the 30-second slot, and no signal to the person in flight;
+/// 5. the chat's eligibility, the person's marker and their inbox;
+/// 6. that the signal's date is at most [dmTypingMaxFutureSkew] ahead of
+///    this device;
+/// 7. holding the slot, the person's DM hide state, then the send policy;
+/// 8. sealing, then the hide state again.
+///
+/// Once the inbox is known, and up to the socket write, a request also stops
+/// when the switch, the sharing or the restriction turns against it, the
+/// session changes, a message to the person goes out, or
+/// [dmTypingMaxPublishDelay] runs out.
+///
+/// A signal goes only to the person's kind-10050 relays that are on the
+/// allowlist, never to the relay pool. A signal is one kind-21059 wrap: no
+/// copy for the account, no queue or ledger row and no alert. Neither the
+/// sender nor the inbox lookup it makes logs a public key or a wrap id.
 ///
 /// What it remembers (the 30-second slot, the last signal's date, the newest
 /// message the account sent, the inbox lookup) is per person and per session,
@@ -89,13 +105,16 @@ class DmTypingSender {
   /// Creates a sender from the repository's sources.
   ///
   /// [isEnabled] must be false whenever the account cannot sign right now.
-  /// [isCurrent] answers whether a [DmTypingSendSession] is still the
-  /// repository's. [inboxRelays] reads the person's inbox, logging nothing
-  /// that names them. [isPermitted] applies the send policy. [isHidden] is
-  /// the person's DM hide state, true while unknown.
+  /// [policy] is the one the typing read uses: whether the account shares
+  /// typing and is restricted. [isCurrent] answers whether a
+  /// [DmTypingSendSession] is still the repository's. [inboxRelays] reads
+  /// the person's inbox, logging nothing that names them. [isPermitted]
+  /// applies the send policy. [isHidden] is the person's DM hide state, true
+  /// while unknown.
   DmTypingSender({
     required NostrClient nostrClient,
     required bool Function() isEnabled,
+    required DmTypingPolicy policy,
     required Set<String> relayAllowlist,
     required DmTypingSendSession? Function() session,
     required bool Function(DmTypingSendSession session) isCurrent,
@@ -107,6 +126,7 @@ class DmTypingSender {
     DateTime Function() now = DateTime.now,
   }) : _nostrClient = nostrClient,
        _isEnabled = isEnabled,
+       _policy = policy,
        _allowlist = {
          for (final url in relayAllowlist) normalizeRelayUrl(url) ?? url,
        },
@@ -121,6 +141,7 @@ class DmTypingSender {
 
   final NostrClient _nostrClient;
   final bool Function() _isEnabled;
+  final DmTypingPolicy _policy;
   final Set<String> _allowlist;
   final DmTypingSendSession? Function() _session;
   final bool Function(DmTypingSendSession session) _isCurrent;
@@ -156,7 +177,11 @@ class DmTypingSender {
     if (!_isEnabled()) return DmTypingSendOutcome.sendDisabled;
     final session = _session();
     final peer = peerPubkey.toLowerCase();
-    if (session == null || peer == session.owner.toLowerCase()) {
+    if (session == null) return DmTypingSendOutcome.notEligible;
+    final owner = session.owner.toLowerCase();
+    // Read before any chat or audience stream is listened to: every growth
+    // keystroke asks, and most accounts do not share typing.
+    if (peer == owner || !_mayShare(owner)) {
       return DmTypingSendOutcome.notEligible;
     }
     final state = _stateFor(session, peer);
@@ -170,6 +195,11 @@ class DmTypingSender {
       state.sending = false;
     }
   }
+
+  /// Whether [owner], in lower case as the receiver reads it, shares typing
+  /// and is not restricted.
+  bool _mayShare(String owner) =>
+      _policy.sharesTyping(owner) && !_policy.isRestricted();
 
   /// Records that the account's message to [peerPubkey], dated
   /// [createdAtSeconds], reached a relay: the next keystroke may signal at
@@ -205,10 +235,16 @@ class DmTypingSender {
 
     final startedAt = _now();
     final deadline = startedAt.add(dmTypingMaxPublishDelay);
+    final owner = session.owner.toLowerCase();
+    // The chat's eligibility above was read once, so the switch, sharing and
+    // restriction are read again on every check. The session goes first:
+    // once it has ended, the app is not asked.
     bool live() =>
         _isCurrent(session) &&
         state.messagesSent == messagesBefore &&
-        !_now().isAfter(deadline);
+        !_now().isAfter(deadline) &&
+        _isEnabled() &&
+        _mayShare(owner);
     if (!live()) return DmTypingSendOutcome.dropped;
 
     final nowSeconds = startedAt.millisecondsSinceEpoch ~/ 1000;
@@ -222,13 +258,14 @@ class DmTypingSender {
     }
 
     state.slotTakenAt = startedAt;
+    // Checked before the send policy, which can ask the network, so a hidden
+    // person costs neither it nor the signer, and again after sealing: a
+    // block can land while the signer seals.
+    if (_isHidden(peer, session.owner)) return DmTypingSendOutcome.refused;
     final permitted = await _permitted(peer);
     if (!live()) return DmTypingSendOutcome.dropped;
     if (!permitted) return DmTypingSendOutcome.refused;
 
-    // Checked before sealing, so a hidden person costs no signer call, and
-    // again after it: a block can land while the signer seals.
-    if (_isHidden(peer, session.owner)) return DmTypingSendOutcome.refused;
     final Event? wrap;
     try {
       // The seal gets what is left of the signal's 30 s and no more.
@@ -257,7 +294,7 @@ class DmTypingSender {
         targetRelays: relays,
         // Asked again at every socket write, a replay after AUTH included, so
         // a wrap held for a reconnect never goes out late, after a message,
-        // or for an account that has left.
+        // once sending stopped, or for an account that has left.
         canPublish: live,
       );
     } on Object catch (error) {
