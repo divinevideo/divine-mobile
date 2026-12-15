@@ -2140,7 +2140,13 @@ Map<String, Object?>? customVideoEffectRenderParams(
   if (params == null || EditorEffectType.custom(effect.id).isIntroOutro) {
     return params;
   }
-  final (start: _, :end) = _outputWindow(effect, timelineMap);
+  var (:start, :end) = _outputWindow(effect, timelineMap);
+  if (_loopingVideoEffectIds.contains(effect.id) &&
+      effect.params[EditorVideoEffect.onBeatParam] != true &&
+      start < timelineMap.exportEnd &&
+      end > timelineMap.exportEnd) {
+    end = timelineMap.exportEnd;
+  }
   final fades = renderedEffectFades(
     fadeIn: effectFadeOf(effect.params[EditorVideoEffect.fadeInParam]),
     fadeOut: effectFadeOf(effect.params[EditorVideoEffect.fadeOutParam]),

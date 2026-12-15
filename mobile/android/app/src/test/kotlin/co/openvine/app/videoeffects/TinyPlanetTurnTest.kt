@@ -69,4 +69,20 @@ class TinyPlanetTurnTest {
         assertEquals(PI.toFloat(), turn("spin" to 1).at(3_000_000), 1e-5f)
         assertEquals(PI.toFloat(), turn("spin" to 2).at(1_500_000), 1e-5f)
     }
+
+    @Test
+    fun scalesUnwrappedSpinByRolledSoFadeInAndIntegerCrossingsStaySmooth() {
+        val back = turn("spin" to 1, "direction" to -1, "durationUs" to 6_000_000L)
+        // Early in an anticlockwise fade-in, the turn moves gently anticlockwise
+        // instead of wrapping to +2*PI before scaling by rolled.
+        val early = back.at(60_000, rolled = 0.5).toDouble()
+        val expectedEarly = 2 * PI - 2 * PI * (60_000.0 / 6_000_000.0) * 0.5
+        assertEquals(expectedEarly, early, 1e-5)
+
+        // Crossing an integer turn while rolled < 1 advances continuously.
+        val fast = turn("spin" to 3, "durationUs" to 6_000_000L)
+        val before = fast.at(3_990_000, rolled = 0.74).toDouble()
+        val after = fast.at(4_010_000, rolled = 0.74).toDouble()
+        assertEquals(2 * PI * 0.01 * 0.74, after - before, 1e-4)
+    }
 }

@@ -59,7 +59,7 @@ void main() {
   float f = max(uFade, 0.001);
   float radius = 0.5 * uRadius * min(uSize.x, uSize.y);
   vec2 middle = 0.5 * uSize;
-  float a = uAngle * f;
+  float a = uAngle;
   vec2 m = p - middle;
   p = middle + vec2(cos(a) * m.x - sin(a) * m.y, sin(a) * m.x + cos(a) * m.y);
   float span = pi * f;

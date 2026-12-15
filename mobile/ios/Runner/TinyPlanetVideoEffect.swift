@@ -62,7 +62,7 @@ final class TinyPlanetVideoEffect: ShaderVideoEffect {
   override func values(effectTimeUs: Int64) -> [Double]? {
     let rolled = fade.at(effectTimeUs)
     guard intensity > 0, rolled > 0 else { return nil }
-    return [intensity, rolled, size, turn.at(effectTimeUs)]
+    return [intensity, rolled, size, turn.at(effectTimeUs, rolled: rolled)]
   }
 
   static let function = "divineTinyPlanet"
@@ -102,7 +102,7 @@ final class TinyPlanetVideoEffect: ShaderVideoEffect {
       float f = max(uFade, 0.001);
       float radius = 0.5 * uRadius * min(uSize.x, uSize.y);
       float2 middle = 0.5 * uSize;
-      float a = uAngle * f;
+      float a = uAngle;
       float2 m = p - middle;
       p = middle + float2(cos(a) * m.x - sin(a) * m.y, sin(a) * m.x + cos(a) * m.y);
       float span = pi * f;
@@ -147,14 +147,18 @@ struct TinyPlanetTurn {
     turns = Int(ShaderVideoEffect.readNumber(params, "spin", fallback: 0, in: 0...3).rounded())
     direction = ShaderVideoEffect.readDirection(params)
     let duration = (params[EffectFade.durationParam] as? NSNumber)?.doubleValue ?? 0
-    windowUs = duration > 0 ? duration : Self.naturalWindowUs
+    windowUs = duration.isFinite && duration > 0 ? duration : Self.naturalWindowUs
   }
 
-  /// The planet's turn `effectTimeUs` after its window started.
-  func at(_ effectTimeUs: Int64) -> Double {
-    if turns == 0 { return angle }
-    let spun = direction * Double(turns) * (Double(effectTimeUs) / windowUs)
-    // Whole turns change nothing; dropping them keeps the angle small.
-    return angle + 2 * .pi * (spun - spun.rounded(.down))
+  /// The planet's turn `effectTimeUs` after its window started, scaled by
+  /// `rolled`.
+  func at(_ effectTimeUs: Int64, rolled: Double = 1) -> Double {
+    if turns == 0 { return angle * rolled }
+    let raw = angle + 2 * .pi * direction * Double(turns) * (Double(effectTimeUs) / windowUs)
+    let scaled = raw * rolled
+    // Reduce mod 2*pi after scaling by rolled so whole turns never jump when
+    // rolled < 1.
+    let turnsOut = scaled / (2 * .pi)
+    return 2 * .pi * (turnsOut - turnsOut.rounded(.down))
   }
 }

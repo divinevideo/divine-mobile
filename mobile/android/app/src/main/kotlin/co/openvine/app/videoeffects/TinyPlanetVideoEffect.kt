@@ -51,11 +51,12 @@ class TinyPlanetVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGM
     private val turn = TinyPlanetTurn(params)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
+        val rolled = if (intensity > 0f) fade.at(effectTimeUs) else 0f
         shader.setFloat("uIntensity", intensity)
         // No intensity leaves the frame flat, as iOS and macOS skip drawing it.
-        shader.setFloat("uFade", if (intensity > 0f) fade.at(effectTimeUs) else 0f)
+        shader.setFloat("uFade", rolled)
         shader.setFloat("uRadius", size)
-        shader.setFloat("uAngle", turn.at(effectTimeUs))
+        shader.setFloat("uAngle", turn.at(effectTimeUs, rolled.toDouble()))
     }
 
     companion object {
@@ -91,11 +92,15 @@ float mirrored(float x) {
 
 void main() {
   vec2 p = vTexCoord * uSize;
+  if (uFade <= 0.0) {
+    gl_FragColor = vec4(tap(p), 1.0);
+    return;
+  }
   float pi = 3.14159265;
   float f = max(uFade, 0.001);
   float radius = 0.5 * uRadius * min(uSize.x, uSize.y);
   vec2 middle = 0.5 * uSize;
-  float a = uAngle * f;
+  float a = uAngle;
   vec2 m = p - middle;
   p = middle + vec2(cos(a) * m.x - sin(a) * m.y, sin(a) * m.x + cos(a) * m.y);
   float span = pi * f;
@@ -138,15 +143,18 @@ class TinyPlanetTurn(params: Map<String, Any?>) {
     private val direction = ShaderVideoEffect.directionOf(params).toDouble()
 
     private val windowUs: Double =
-        (params[EffectFade.DURATION_PARAM] as? Number)?.toDouble()?.takeIf { it > 0 }
+        (params[EffectFade.DURATION_PARAM] as? Number)?.toDouble()
+            ?.takeIf { it.isFinite() && it > 0 }
             ?: NATURAL_WINDOW_US.toDouble()
 
-    /** The planet's turn [effectTimeUs] after its window started. */
-    fun at(effectTimeUs: Long): Float {
-        if (turns == 0) return angle.toFloat()
-        val spun = direction * turns * (effectTimeUs / windowUs)
-        // Whole turns change nothing; dropping them keeps the angle small.
-        return (angle + 2 * PI * (spun - Math.floor(spun))).toFloat()
+    /** The planet's turn [effectTimeUs] after its window started, scaled by [rolled]. */
+    fun at(effectTimeUs: Long, rolled: Double = 1.0): Float {
+        if (turns == 0) return (angle * rolled).toFloat()
+        val raw = angle + 2 * PI * direction * turns * (effectTimeUs / windowUs)
+        val scaled = raw * rolled
+        // Reduce mod 2*PI after scaling by rolled so whole turns never jump when rolled < 1.
+        val turnsOut = scaled / (2 * PI)
+        return (2 * PI * (turnsOut - Math.floor(turnsOut))).toFloat()
     }
 
     companion object {

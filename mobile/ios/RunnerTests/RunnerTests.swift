@@ -4607,7 +4607,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       let effect = TinyPlanetVideoEffect(params: params)
       let effectTimeUs = Int64(seconds * 1_000_000)
       let rolled: Double = EffectFade.read(params).at(effectTimeUs)
-      let turn: Double = TinyPlanetTurn(params: params).at(effectTimeUs)
+      let turn: Double = TinyPlanetTurn(params: params).at(effectTimeUs, rolled: rolled)
       let expected = eachPixel { (px: Double, py: Double) -> [Double] in
         self.tinyPlanet(px, py, intensity: intensity, rolled: rolled, size: size, turn: turn)
       }
@@ -4635,6 +4635,14 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(
       TinyPlanetTurn(params: window.merging(["spin": 9]) { $1 }).at(1_500_000), 3 * .pi / 2,
       accuracy: 1e-9)
+    // Anticlockwise fade-in near t = 0 stays gently anticlockwise (no +2*pi jump).
+    let earlyBack = back.at(60_000, rolled: 0.5)
+    XCTAssertEqual(earlyBack, 2 * .pi - 2 * .pi * 0.01 * 0.5, accuracy: 1e-9)
+    // Crossing an integer turn while rolled < 1 advances continuously.
+    let fast = TinyPlanetTurn(params: window.merging(["spin": 3]) { $1 })
+    let before = fast.at(3_990_000, rolled: 0.74)
+    let after = fast.at(4_010_000, rolled: 0.74)
+    XCTAssertEqual(after - before, 2 * .pi * 0.01 * 0.74, accuracy: 1e-6)
   }
 
   func testHandheldSwayDrawsWhatTheAndroidShaderDraws() {
@@ -8456,7 +8464,7 @@ final class ShaderVideoEffectTests: XCTestCase {
     let h = Double(height)
     let f: Double = max(rolled, 0.001)
     let radius: Double = 0.5 * size * min(w, h)
-    let a: Double = turn * f
+    let a: Double = turn
     let mx: Double = px - 0.5 * w
     let my: Double = py - 0.5 * h
     let rx: Double = 0.5 * w + cos(a) * mx - sin(a) * my

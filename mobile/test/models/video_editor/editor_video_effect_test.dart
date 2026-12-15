@@ -2881,6 +2881,61 @@ void main() {
         });
       });
 
+      test('keeps tiny planet fades and spin duration aligned with exportEnd '
+          'when previewing throughAllClips past the export limit', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        const planet = CustomVideoEffect(
+          id: tinyPlanetVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 1,
+            EditorVideoEffect.fadeInParam: 1000000,
+            EditorVideoEffect.fadeOutParam: 1000000,
+          },
+        );
+
+        expect(
+          customVideoEffectRenderParams(planet, long.throughAllClips, const []),
+          customVideoEffectRenderParams(planet, long, const []),
+        );
+      });
+
+      test('keeps fades mapped on throughAllClips when a looping effect starts '
+          'past exportEnd', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        const planet = CustomVideoEffect(
+          id: tinyPlanetVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 1,
+            EditorVideoEffect.fadeInParam: 1000000,
+            EditorVideoEffect.fadeOutParam: 1000000,
+          },
+          startTime: Duration(seconds: 7),
+          endTime: Duration(seconds: 10),
+        );
+
+        expect(
+          customVideoEffectRenderParams(
+            planet,
+            long.throughAllClips,
+            const [],
+            toPlayer: slowed,
+          ),
+          {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 1,
+            EditorVideoEffect.fadeInParam: 2000000,
+            EditorVideoEffect.fadeOutParam: 2000000,
+            EditorVideoEffect.durationParam: 6000000,
+          },
+        );
+      });
+
       test('ends a window without an end where the video loops, so one '
           'over the whole video loops without a jump', () {
         final sway = looping(EditorEffectType.handheldSway, end: null);
