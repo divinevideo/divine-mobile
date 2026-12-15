@@ -3242,13 +3242,13 @@ void main() {
       () async {
         final signer = LocalNostrSigner(accountPriv);
         final freshStore = InMemoryWalletLocalStore();
-        final remoteWalletKey = accountPriv;
+        const remoteWalletKey = accountPriv;
         final remoteWalletEnc = (await signer.nip44Encrypt(
           accountPub,
           encodeWalletMetadataPlaintext(
-            WalletMetadataPayload(
+            const WalletMetadataPayload(
               privkeyHex: remoteWalletKey,
-              mints: const <String>[mintUrl],
+              mints: <String>[mintUrl],
             ),
           ),
         ))!;
