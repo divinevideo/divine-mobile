@@ -18,6 +18,17 @@ void main() {
         expect(annual.toJson()['billingPeriod'], equals('annual'));
       });
 
+      test('carries the numeric price only when the store gave one', () {
+        const priced = SupporterTier(
+          productId: 'divine.supporter.annual',
+          title: 'Annual Supporter',
+          price: r'$69.99',
+          amount: 69.99,
+        );
+        expect(priced.toJson()['amount'], equals(69.99));
+        expect(annual.toJson(), isNot(contains('amount')));
+      });
+
       test('omits the billing period when it is unknown', () {
         const tier = SupporterTier(
           productId: 'divine.supporter.unknown',
@@ -29,6 +40,18 @@ void main() {
     });
 
     group('equality', () {
+      test('differs by numeric price alone', () {
+        const priced = SupporterTier(
+          productId: 'divine.supporter.annual',
+          title: 'Annual Supporter',
+          price: r'$69.99',
+          amount: 69.99,
+          currencyCode: 'USD',
+          billingPeriod: SupporterBillingPeriod.annual,
+        );
+        expect(annual, isNot(equals(priced)));
+      });
+
       test('differs by billing period alone', () {
         const monthly = SupporterTier(
           productId: 'divine.supporter.annual',

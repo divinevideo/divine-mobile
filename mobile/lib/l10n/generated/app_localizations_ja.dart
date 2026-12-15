@@ -439,15 +439,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get contentFiltersOther => 'その他';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'アダルトコンテンツのフィルターを使うには、[安全とプライバシー] 設定で年齢を確認してね';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'これらのフィルターを使うには、「$settingsPage」で18歳以上であることを確認してください。NSFWコンテンツ設定はdivine.videoで管理されます。';
-  }
-
-  @override
   String get contentFiltersShow => '表示';
 
   @override
@@ -455,6 +446,26 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'フィルターで除外';
+
+  @override
+  String get contentFiltersShowDescription => 'いつもどおり再生';
+
+  @override
+  String get contentFiltersWarnDescription => '先に確認';
+
+  @override
+  String get contentFiltersFilterOutDescription => '表示されません';
+
+  @override
+  String get contentFiltersAgeGateTitle => '18歳以上であることを確認してください';
+
+  @override
+  String get contentFiltersAgeGateBody => '鍵マークの付いたフィルターを使えるようになります。';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return '「$settingsPage」を開く';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'このアカウントは見れないよ';
@@ -15289,7 +15300,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'サポーターになる';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -15352,6 +15363,17 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get supporterStoreNotInThisBuild =>
       'このバージョンのDivineでは、メンバーシップはGoogle PlayかApp Store経由だよ。Divineを応援するほかの方法も準備中。';
+
+  @override
+  String get supporterPricePerMonth => '月額';
+
+  @override
+  String get supporterPricePerYear => '年額';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return '$percentお得';
+  }
 
   @override
   String get supporterRestorePurchases => '購入を復元';

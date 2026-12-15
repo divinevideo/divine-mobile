@@ -3399,11 +3399,15 @@
   "contentFiltersViolenceGore": "KARAHASAN AT GORE",
   "contentFiltersSubstances": "MGA SUBSTANSIYA",
   "contentFiltersOther": "IBA PA",
-  "contentFiltersAgeGateMessage": "I-verify ang edad mo sa Safety & Privacy settings para i-unlock ang mga adult content filter",
-  "contentFiltersAgeGateWebNsfwMessage": "Kumpirmahin sa “{settingsPage}” na 18 taong gulang ka na o mas matanda para ma-unlock ang mga filter na ito. Pinamamahalaan ang mga setting ng NSFW content sa divine.video.",
   "contentFiltersShow": "Ipakita",
   "contentFiltersWarn": "Babala",
   "contentFiltersFilterOut": "I-filter Out",
+  "contentFiltersShowDescription": "Nagpe-play gaya ng dati",
+  "contentFiltersWarnDescription": "Magtatanong muna sa iyo",
+  "contentFiltersFilterOutDescription": "Hindi kailanman lalabas",
+  "contentFiltersAgeGateTitle": "Kumpirmahing 18 taong gulang ka na o mas matanda",
+  "contentFiltersAgeGateBody": "Ia-unlock nito ang mga filter na may lock.",
+  "contentFiltersAgeGateOpenSettings": "Buksan ang {settingsPage}",
   "profileSetupImagesTypeGroup": "mga larawan",
   "categoryGalleryNoVideosInCategory": "Walang video sa category na ito",
   "categoriesNoCategoriesAvailable": "Walang available na category",
@@ -3562,6 +3566,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "Sa bersyong ito ng Divine, dumadaan sa Google Play o App Store ang mga membership. Parating na ang iba pang paraan para suportahan ang Divine.",
+  "supporterPricePerMonth": "kada buwan",
+  "supporterPricePerYear": "kada taon",
+  "supporterSavePercent": "Makatipid ng {percent}",
+  "supporterJoinLabel": "Maging supporter",
   "supporterRestorePurchases": "I-restore ang mga purchase",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."

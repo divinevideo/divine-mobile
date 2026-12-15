@@ -4097,11 +4097,15 @@
   "contentFiltersViolenceGore": "ŞİDDET VE KAN",
   "contentFiltersSubstances": "MADDELER",
   "contentFiltersOther": "DİĞER",
-  "contentFiltersAgeGateMessage": "Yetişkin içerik filtrelerini açmak için yaşını Güvenlik ve Gizlilik ayarlarında doğrula",
-  "contentFiltersAgeGateWebNsfwMessage": "Bu filtreleri açmak için “{settingsPage}” bölümünde 18 yaşında veya daha büyük olduğunu doğrula. NSFW içerik ayarları divine.video üzerinden yönetilir.",
   "contentFiltersShow": "Göster",
   "contentFiltersWarn": "Uyar",
   "contentFiltersFilterOut": "Filtrele",
+  "contentFiltersShowDescription": "Her zamanki gibi oynar",
+  "contentFiltersWarnDescription": "Önce sana sorar",
+  "contentFiltersFilterOutDescription": "Hiç görünmez",
+  "contentFiltersAgeGateTitle": "18 yaşında veya daha büyük olduğunu doğrula",
+  "contentFiltersAgeGateBody": "Bu, kilit işaretli filtreleri açar.",
+  "contentFiltersAgeGateOpenSettings": "{settingsPage} bölümünü aç",
   "profileNoSavedVideosTitle": "Henüz kaydedilmiş bir şey yok",
   "profileSavedOwnEmpty": "Paylaşım menüsünden videoları yer imlerine ekle, burada görünsünler.",
   "profileErrorLoadingSaved": "Kaydedilen videolar yüklenirken hata",
@@ -4308,6 +4312,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "Divine'ın bu sürümünde üyelikler Google Play veya App Store üzerinden alınır. Divine'ı desteklemenin başka yolları da yolda.",
+  "supporterPricePerMonth": "aylık",
+  "supporterPricePerYear": "yıllık",
+  "supporterSavePercent": "{percent} tasarruf et",
+  "supporterJoinLabel": "Destekçi ol",
   "supporterRestorePurchases": "Satın alımları geri yükle",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."

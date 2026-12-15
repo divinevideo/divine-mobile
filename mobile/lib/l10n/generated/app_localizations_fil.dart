@@ -495,15 +495,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get contentFiltersOther => 'IBA PA';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'I-verify ang edad mo sa Safety & Privacy settings para i-unlock ang mga adult content filter';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'Kumpirmahin sa “$settingsPage” na 18 taong gulang ka na o mas matanda para ma-unlock ang mga filter na ito. Pinamamahalaan ang mga setting ng NSFW content sa divine.video.';
-  }
-
-  @override
   String get contentFiltersShow => 'Ipakita';
 
   @override
@@ -511,6 +502,28 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'I-filter Out';
+
+  @override
+  String get contentFiltersShowDescription => 'Nagpe-play gaya ng dati';
+
+  @override
+  String get contentFiltersWarnDescription => 'Magtatanong muna sa iyo';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Hindi kailanman lalabas';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      'Kumpirmahing 18 taong gulang ka na o mas matanda';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Ia-unlock nito ang mga filter na may lock.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Buksan ang $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable =>
@@ -16168,7 +16181,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Maging supporter';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16238,6 +16251,17 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get supporterStoreNotInThisBuild =>
       'Sa bersyong ito ng Divine, dumadaan sa Google Play o App Store ang mga membership. Parating na ang iba pang paraan para suportahan ang Divine.';
+
+  @override
+  String get supporterPricePerMonth => 'kada buwan';
+
+  @override
+  String get supporterPricePerYear => 'kada taon';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Makatipid ng $percent';
+  }
 
   @override
   String get supporterRestorePurchases => 'I-restore ang mga purchase';

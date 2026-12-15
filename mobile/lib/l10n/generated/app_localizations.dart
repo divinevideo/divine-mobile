@@ -901,18 +901,6 @@ abstract class AppLocalizations {
   /// **'OTHER'**
   String get contentFiltersOther;
 
-  /// No description provided for @contentFiltersAgeGateMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Verify your age in Safety & Privacy settings to unlock adult content filters'**
-  String get contentFiltersAgeGateMessage;
-
-  /// Banner on Content Filters on storefronts where NSFW settings are managed on the website. The in-app 18+ confirmation unlocks only the alcohol, tobacco, drugs, profanity and gambling filters.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm you\'re 18 or older in {settingsPage} to unlock these filters. NSFW content settings are managed on divine.video.'**
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage);
-
   /// No description provided for @contentFiltersShow.
   ///
   /// In en, this message translates to:
@@ -930,6 +918,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Filter Out'**
   String get contentFiltersFilterOut;
+
+  /// Under "Show" in the key at the top of Content Filters: the video plays as usual. Keep it very short, it sits in a third of the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays as usual'**
+  String get contentFiltersShowDescription;
+
+  /// Under "Warn" in the key at the top of Content Filters: the app asks before playing the video. Keep it very short.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks you first'**
+  String get contentFiltersWarnDescription;
+
+  /// Under "Filter Out" in the key at the top of Content Filters: the video never appears. Keep it very short.
+  ///
+  /// In en, this message translates to:
+  /// **'Never shows up'**
+  String get contentFiltersFilterOutDescription;
+
+  /// Title of the card on Content Filters shown until the person confirmed they are an adult.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm you\'re 18 or older'**
+  String get contentFiltersAgeGateTitle;
+
+  /// Body of the age card on Content Filters. "It" is the confirmation named in contentFiltersAgeGateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It unlocks the filters marked with a lock.'**
+  String get contentFiltersAgeGateBody;
+
+  /// Button on the age card that opens the screen where the age is confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {settingsPage}'**
+  String contentFiltersAgeGateOpenSettings(String settingsPage);
 
   /// No description provided for @profileBlockedAccountNotAvailable.
   ///
@@ -27138,6 +27162,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Memberships in this version of Divine go through Google Play or the App Store. Other ways to back Divine are on the way.'**
   String get supporterStoreNotInThisBuild;
+
+  /// Under a monthly membership price, which is shown above it on its own line.
+  ///
+  /// In en, this message translates to:
+  /// **'per month'**
+  String get supporterPricePerMonth;
+
+  /// Under an annual membership price, which is shown above it on its own line.
+  ///
+  /// In en, this message translates to:
+  /// **'per year'**
+  String get supporterPricePerYear;
+
+  /// Chip on the annual membership: how much less it costs than twelve months of the monthly one.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {percent}'**
+  String supporterSavePercent(String percent);
 
   /// Button label that re-checks the store for an existing supporter subscription.
   ///

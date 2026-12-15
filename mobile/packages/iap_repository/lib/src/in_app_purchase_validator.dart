@@ -27,9 +27,9 @@ import 'package:models/models.dart';
 @visibleForTesting
 const Map<String, SupporterBillingPeriod> supporterProducts =
     <String, SupporterBillingPeriod>{
-      'divine.supporter.monthly': SupporterBillingPeriod.monthly,
       'divine.supporter.annual': SupporterBillingPeriod.annual,
       'divine.supporter.founding.annual': SupporterBillingPeriod.annual,
+      'divine.supporter.monthly': SupporterBillingPeriod.monthly,
     };
 
 /// The product ids in [supporterProducts], in display order.
@@ -229,6 +229,7 @@ class InAppPurchaseValidator implements EntitlementValidator {
     productId: product.id,
     title: _planName(product),
     price: product.price,
+    amount: product.rawPrice,
     currencyCode: product.currencyCode,
     description: product.description,
     billingPeriod: supporterProducts[product.id],

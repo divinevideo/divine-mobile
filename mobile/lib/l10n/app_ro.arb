@@ -4097,11 +4097,15 @@
   "contentFiltersViolenceGore": "VIOLENȚĂ ȘI SÂNGE",
   "contentFiltersSubstances": "SUBSTANȚE",
   "contentFiltersOther": "ALTELE",
-  "contentFiltersAgeGateMessage": "Verifică-ți vârsta în Setări de siguranță și confidențialitate ca să deblochezi filtrele pentru conținut adult",
-  "contentFiltersAgeGateWebNsfwMessage": "Confirmă în „{settingsPage}” că ai cel puțin 18 ani pentru a debloca aceste filtre. Setările de conținut NSFW sunt gestionate pe divine.video.",
   "contentFiltersShow": "Arată",
   "contentFiltersWarn": "Avertizează",
   "contentFiltersFilterOut": "Filtrează",
+  "contentFiltersShowDescription": "Rulează ca de obicei",
+  "contentFiltersWarnDescription": "Te întreabă întâi",
+  "contentFiltersFilterOutDescription": "Nu apare niciodată",
+  "contentFiltersAgeGateTitle": "Confirmă că ai cel puțin 18 ani",
+  "contentFiltersAgeGateBody": "Așa deblochezi filtrele marcate cu un lacăt.",
+  "contentFiltersAgeGateOpenSettings": "Deschide {settingsPage}",
   "profileNoSavedVideosTitle": "Încă nimic salvat",
   "profileSavedOwnEmpty": "Salvează videoclipuri din meniul de partajare și vor apărea aici.",
   "profileErrorLoadingSaved": "Eroare la încărcarea videoclipurilor salvate",
@@ -4308,6 +4312,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "În această versiune Divine, abonamentele merg prin Google Play sau App Store. Vin și alte moduri de a susține Divine.",
+  "supporterPricePerMonth": "pe lună",
+  "supporterPricePerYear": "pe an",
+  "supporterSavePercent": "Economisește {percent}",
+  "supporterJoinLabel": "Susține Divine",
   "supporterRestorePurchases": "Restaurează cumpărăturile",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."

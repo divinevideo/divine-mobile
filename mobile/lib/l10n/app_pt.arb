@@ -4097,11 +4097,15 @@
   "contentFiltersViolenceGore": "VIOLÊNCIA E SANGUE",
   "contentFiltersSubstances": "SUBSTÂNCIAS",
   "contentFiltersOther": "OUTROS",
-  "contentFiltersAgeGateMessage": "Verifique sua idade em Segurança e privacidade para liberar os filtros de conteúdo adulto",
-  "contentFiltersAgeGateWebNsfwMessage": "Confirme em “{settingsPage}” que você tem 18 anos ou mais para liberar estes filtros. As configurações de conteúdo NSFW são gerenciadas em divine.video.",
   "contentFiltersShow": "Mostrar",
   "contentFiltersWarn": "Avisar",
   "contentFiltersFilterOut": "Filtrar",
+  "contentFiltersShowDescription": "Passa normalmente",
+  "contentFiltersWarnDescription": "Pergunta antes",
+  "contentFiltersFilterOutDescription": "Nunca aparece",
+  "contentFiltersAgeGateTitle": "Confirme que você tem 18 anos ou mais",
+  "contentFiltersAgeGateBody": "Isso libera os filtros marcados com um cadeado.",
+  "contentFiltersAgeGateOpenSettings": "Abrir {settingsPage}",
   "profileNoSavedVideosTitle": "Nada salvo ainda",
   "profileSavedOwnEmpty": "Salve vídeos pelo menu de compartilhamento e eles aparecem aqui.",
   "profileErrorLoadingSaved": "Erro ao carregar vídeos salvos",
@@ -4308,6 +4312,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "Nesta versão do Divine, as assinaturas passam pelo Google Play ou pela App Store. Outras formas de apoiar o Divine estão a caminho.",
+  "supporterPricePerMonth": "por mês",
+  "supporterPricePerYear": "por ano",
+  "supporterSavePercent": "Economize {percent}",
+  "supporterJoinLabel": "Apoiar o Divine",
   "supporterRestorePurchases": "Restaurar compras",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."

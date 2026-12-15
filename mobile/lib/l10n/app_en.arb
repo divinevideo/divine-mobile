@@ -378,10 +378,32 @@
   "contentFiltersViolenceGore": "VIOLENCE & GORE",
   "contentFiltersSubstances": "SUBSTANCES",
   "contentFiltersOther": "OTHER",
-  "contentFiltersAgeGateMessage": "Verify your age in Safety & Privacy settings to unlock adult content filters",
-  "contentFiltersAgeGateWebNsfwMessage": "Confirm you're 18 or older in {settingsPage} to unlock these filters. NSFW content settings are managed on divine.video.",
-  "@contentFiltersAgeGateWebNsfwMessage": {
-    "description": "Banner on Content Filters on storefronts where NSFW settings are managed on the website. The in-app 18+ confirmation unlocks only the alcohol, tobacco, drugs, profanity and gambling filters.",
+  "contentFiltersShow": "Show",
+  "contentFiltersWarn": "Warn",
+  "contentFiltersFilterOut": "Filter Out",
+  "contentFiltersShowDescription": "Plays as usual",
+  "@contentFiltersShowDescription": {
+    "description": "Under \"Show\" in the key at the top of Content Filters: the video plays as usual. Keep it very short, it sits in a third of the screen."
+  },
+  "contentFiltersWarnDescription": "Asks you first",
+  "@contentFiltersWarnDescription": {
+    "description": "Under \"Warn\" in the key at the top of Content Filters: the app asks before playing the video. Keep it very short."
+  },
+  "contentFiltersFilterOutDescription": "Never shows up",
+  "@contentFiltersFilterOutDescription": {
+    "description": "Under \"Filter Out\" in the key at the top of Content Filters: the video never appears. Keep it very short."
+  },
+  "contentFiltersAgeGateTitle": "Confirm you're 18 or older",
+  "@contentFiltersAgeGateTitle": {
+    "description": "Title of the card on Content Filters shown until the person confirmed they are an adult."
+  },
+  "contentFiltersAgeGateBody": "It unlocks the filters marked with a lock.",
+  "@contentFiltersAgeGateBody": {
+    "description": "Body of the age card on Content Filters. \"It\" is the confirmation named in contentFiltersAgeGateTitle."
+  },
+  "contentFiltersAgeGateOpenSettings": "Open {settingsPage}",
+  "@contentFiltersAgeGateOpenSettings": {
+    "description": "Button on the age card that opens the screen where the age is confirmed.",
     "placeholders": {
       "settingsPage": {
         "type": "String",
@@ -389,9 +411,6 @@
       }
     }
   },
-  "contentFiltersShow": "Show",
-  "contentFiltersWarn": "Warn",
-  "contentFiltersFilterOut": "Filter Out",
   "profileBlockedAccountNotAvailable": "This account is not available",
   "profileInvalidId": "Invalid profile ID",
   "profileShareText": "Check out {displayName} on Divine!\n\n{url}",
@@ -13723,6 +13742,24 @@
   "supporterStoreNotInThisBuild": "Memberships in this version of Divine go through Google Play or the App Store. Other ways to back Divine are on the way.",
   "@supporterStoreNotInThisBuild": {
     "description": "Shown on the Supporter screen in place of the plan buttons when this build cannot be billed by a store, such as an Android build installed from Zapstore or a GitHub release."
+  },
+  "supporterPricePerMonth": "per month",
+  "@supporterPricePerMonth": {
+    "description": "Under a monthly membership price, which is shown above it on its own line."
+  },
+  "supporterPricePerYear": "per year",
+  "@supporterPricePerYear": {
+    "description": "Under an annual membership price, which is shown above it on its own line."
+  },
+  "supporterSavePercent": "Save {percent}",
+  "@supporterSavePercent": {
+    "description": "Chip on the annual membership: how much less it costs than twelve months of the monthly one.",
+    "placeholders": {
+      "percent": {
+        "type": "String",
+        "description": "The saving as a localized percentage, such as 16%. Includes the percent sign."
+      }
+    }
   },
   "supporterRestorePurchases": "Restore purchases",
   "@supporterRestorePurchases": {

@@ -20,7 +20,9 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/crossposting/crossposting_auto_card.dart';
 import 'package:openvine/widgets/crossposting/crossposting_benefit_card.dart';
+import 'package:openvine/widgets/crossposting/crossposting_platform_icon.dart';
 import 'package:openvine/widgets/rounded_content_panel.dart';
+import 'package:openvine/widgets/settings/settings_card.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Wires authenticated dependencies for the crossposting settings view.
@@ -103,29 +105,53 @@ class _CrosspostingSettingsViewState extends State<CrosspostingSettingsView> {
 
   @override
   Widget build(BuildContext context) {
-    return _CrosspostingScaffold(
-      child: BlocConsumer<CrosspostingSettingsCubit, CrosspostingSettingsState>(
-        listenWhen: (previous, current) =>
-            (current.error != null &&
-                (previous.error != current.error ||
-                    previous.errorAttempt != current.errorAttempt)) ||
-            (current.outcome != null &&
-                (previous.outcome != current.outcome ||
-                    previous.outcomeAttempt != current.outcomeAttempt)),
-        listener: _onTransientEvent,
-        builder: (context, state) => switch (state.status) {
-          CrosspostingSettingsStatus.initial ||
-          CrosspostingSettingsStatus.loading => const Center(
-            child: BrandedLoadingIndicator(),
-          ),
-          CrosspostingSettingsStatus.failure => const _LoadFailed(),
-          CrosspostingSettingsStatus.loaded when state.entries.isEmpty =>
-            const _NoPlatforms(),
-          CrosspostingSettingsStatus.loaded => _LoadedSettingsList(
-            state: state,
-          ),
-        },
-      ),
+    return BlocConsumer<CrosspostingSettingsCubit, CrosspostingSettingsState>(
+      listenWhen: (previous, current) =>
+          (current.error != null &&
+              (previous.error != current.error ||
+                  previous.errorAttempt != current.errorAttempt)) ||
+          (current.outcome != null &&
+              (previous.outcome != current.outcome ||
+                  previous.outcomeAttempt != current.outcomeAttempt)),
+      listener: _onTransientEvent,
+      builder: (context, state) {
+        final canRefresh =
+            state.status == CrosspostingSettingsStatus.loaded &&
+            state.entries.isNotEmpty;
+        final refreshLabel = MaterialLocalizations.of(
+          context,
+        ).refreshIndicatorSemanticLabel;
+        return _CrosspostingScaffold(
+          actions: [
+            if (canRefresh)
+              DiVineAppBarAction(
+                icon: SvgIconSource(DivineIconName.arrowsClockwise.assetPath),
+                tooltip: refreshLabel,
+                semanticLabel: refreshLabel,
+                onPressed: state.hasPendingAction
+                    ? null
+                    : () => runDetached(
+                        context.read<CrosspostingSettingsCubit>().refresh(),
+                        'refresh crossposting settings',
+                        logName: 'CrosspostingSettingsScreen',
+                        category: LogCategory.ui,
+                      ),
+              ),
+          ],
+          child: switch (state.status) {
+            CrosspostingSettingsStatus.initial ||
+            CrosspostingSettingsStatus.loading => const Center(
+              child: BrandedLoadingIndicator(),
+            ),
+            CrosspostingSettingsStatus.failure => const _LoadFailed(),
+            CrosspostingSettingsStatus.loaded when state.entries.isEmpty =>
+              const _NoPlatforms(),
+            CrosspostingSettingsStatus.loaded => _LoadedSettingsList(
+              state: state,
+            ),
+          },
+        );
+      },
     );
   }
 
@@ -186,9 +212,6 @@ class _LoadedSettingsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final refreshLabel = MaterialLocalizations.of(
-      context,
-    ).refreshIndicatorSemanticLabel;
     final benefitPlatform = state.benefitCardPlatform;
     final automaticModePlatform = state.automaticModeCardPlatform;
     return RefreshIndicator(
@@ -196,30 +219,35 @@ class _LoadedSettingsList extends StatelessWidget {
       backgroundColor: context.vineColors.surfaceContainer,
       onRefresh: context.read<CrosspostingSettingsCubit>().refresh,
       child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          32 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: DivineButton(
-                label: refreshLabel,
-                size: DivineButtonSize.small,
-                type: DivineButtonType.secondary,
-                leadingIcon: DivineIconName.arrowClockwise,
-                onPressed: state.hasPendingAction
-                    ? null
-                    : context.read<CrosspostingSettingsCubit>().refresh,
-              ),
-            ),
-          ),
           if (benefitPlatform != null)
-            CrosspostingBenefitCard(platform: benefitPlatform),
+            CrosspostingBenefitCard(
+              platform: benefitPlatform,
+              busy: state.hasPendingAction,
+              connecting: state.pendingPlatform == benefitPlatform,
+            ),
           if (automaticModePlatform != null)
             CrosspostingAutoCard(platform: automaticModePlatform),
-          for (final entry in state.entries) ...[
-            Divider(height: 1, color: context.vineColors.outlineMuted),
-            _PlatformSection(entry: entry, state: state),
+          for (final (index, entry)
+              // The invitation is already this platform's connect button. An
+              // expired connection keeps its row, which says what happened.
+              in state.entries
+                  .where(
+                    (entry) =>
+                        entry.platform != benefitPlatform || entry.needsReauth,
+                  )
+                  .indexed) ...[
+            if (index > 0 ||
+                benefitPlatform != null ||
+                automaticModePlatform != null)
+              const SizedBox(height: 12),
+            _PlatformCard(entry: entry, state: state),
           ],
         ],
       ),
@@ -228,9 +256,10 @@ class _LoadedSettingsList extends StatelessWidget {
 }
 
 class _CrosspostingScaffold extends StatelessWidget {
-  const _CrosspostingScaffold({required this.child});
+  const _CrosspostingScaffold({required this.child, this.actions = const []});
 
   final Widget child;
+  final List<DiVineAppBarAction> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -239,6 +268,7 @@ class _CrosspostingScaffold extends StatelessWidget {
         title: context.l10n.settingsCrosspostingTitle,
         showBackButton: true,
         onBackPressed: context.pop,
+        actions: actions,
       ),
       backgroundColor: context.vineColors.nav,
       body: RoundedContentPanel(
@@ -304,8 +334,8 @@ class _NoPlatforms extends StatelessWidget {
   }
 }
 
-class _PlatformSection extends StatelessWidget {
-  const _PlatformSection({required this.entry, required this.state});
+class _PlatformCard extends StatelessWidget {
+  const _PlatformCard({required this.entry, required this.state});
 
   final CrosspostingPlatformSettings entry;
   final CrosspostingSettingsState state;
@@ -315,88 +345,84 @@ class _PlatformSection extends StatelessWidget {
     final busy = state.hasPendingAction;
     final pending = state.pendingPlatform == entry.platform;
     final identity = _accountIdentity(entry);
-    final status = _statusText(context, entry);
+    final colors = context.vineColors;
+    // Large text leaves no room for the name beside the button.
+    final stacked = MediaQuery.textScalerOf(context).scale(16) > 24;
+    final action = _ConnectionAction(
+      entry: entry,
+      busy: busy,
+      pending:
+          pending &&
+          state.pendingAction != CrosspostingPlatformAction.savingMode,
+    );
+    final modeExplanation = switch (entry.mode) {
+      CrosspostingMode.manual => context.l10n.crosspostingModeManualSubtitle,
+      CrosspostingMode.automatic =>
+        context.l10n.crosspostingModeAutomaticSubtitle,
+      CrosspostingMode.disabled => null,
+    };
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+    return SettingsCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 12,
+        spacing: 16,
         children: [
           Row(
-            spacing: 12,
+            spacing: 10,
             children: [
-              DivineIcon(
-                icon: DivineIconName.shareNetwork,
-                color: entry.isConnected
-                    ? context.vineColors.accentPositive
-                    : entry.needsReauth
-                    ? context.vineColors.accentWarning
-                    : context.vineColors.mutedText,
-              ),
+              SettingsIconTile(icon: entry.platform.icon),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
                   children: [
                     Text(
                       entry.platform.displayName,
                       style: VineTheme.titleMediumFont(
-                        color: context.vineColors.primaryText,
+                        color: colors.primaryText,
                       ),
                     ),
                     if (identity != null)
-                      Text(
-                        identity,
-                        style: VineTheme.bodyMediumFont(
-                          color: context.vineColors.secondaryText,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      _StatusLine(
+                        text: identity,
+                        maxLines: 2,
+                        dotColor: entry.isConnected
+                            ? colors.accentPositive
+                            : null,
+                        textColor: colors.secondaryText,
                       ),
                     if (identity == null || entry.needsReauth)
-                      Text(
-                        status,
-                        style: VineTheme.bodyMediumFont(
-                          color: entry.needsReauth
-                              ? context.vineColors.accentWarning
-                              : context.vineColors.mutedText,
-                        ),
+                      _StatusLine(
+                        text: _statusText(context, entry),
+                        dotColor: entry.isConnected
+                            ? colors.accentPositive
+                            : entry.needsReauth
+                            ? colors.accentWarning
+                            : null,
+                        textColor: entry.needsReauth
+                            ? colors.accentWarning
+                            : colors.secondaryText,
                       ),
                   ],
                 ),
               ),
-              _ConnectionAction(
-                entry: entry,
-                busy: busy,
-                pending:
-                    pending &&
-                    state.pendingAction !=
-                        CrosspostingPlatformAction.savingMode,
-              ),
+              if (!stacked) action,
             ],
           ),
+          if (stacked) action,
           if (entry.isConnected) ...[
             _ModeSelector(
               entry: entry,
-              selectedMode: entry.mode,
               busy: busy,
-              savingMode:
+              saving:
                   pending &&
                   state.pendingAction == CrosspostingPlatformAction.savingMode,
             ),
-            if (entry.mode == CrosspostingMode.manual)
+            if (modeExplanation != null)
               Text(
-                context.l10n.crosspostingModeManualSubtitle,
-                style: VineTheme.bodySmallFont(
-                  color: context.vineColors.mutedText,
-                ),
-              ),
-            if (entry.mode == CrosspostingMode.automatic)
-              Text(
-                context.l10n.crosspostingModeAutomaticSubtitle,
-                style: VineTheme.bodySmallFont(
-                  color: context.vineColors.mutedText,
-                ),
+                modeExplanation,
+                style: VineTheme.bodyMediumFont(color: colors.secondaryText),
               ),
           ],
         ],
@@ -426,6 +452,49 @@ class _PlatformSection extends StatelessWidget {
   }
 }
 
+/// A line under the platform's name, with a dot when the state matters.
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({
+    required this.text,
+    required this.dotColor,
+    required this.textColor,
+    this.maxLines,
+  });
+
+  final String text;
+  final Color? dotColor;
+  final Color textColor;
+
+  /// Cuts off an account name of any length. Null shows every word.
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final dot = dotColor;
+    return Row(
+      spacing: 6,
+      children: [
+        if (dot != null)
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+          ),
+        Flexible(
+          child: Text(
+            text,
+            // Keeps the @ in front of a handle in right-to-left languages.
+            textDirection: text.startsWith('@') ? TextDirection.ltr : null,
+            style: VineTheme.bodySmallFont(color: textColor),
+            maxLines: maxLines,
+            overflow: maxLines == null ? null : TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _ConnectionAction extends StatelessWidget {
   const _ConnectionAction({
     required this.entry,
@@ -449,9 +518,12 @@ class _ConnectionAction extends StatelessWidget {
     return DivineButton(
       key: ValueKey('crossposting-action-${entry.platform.wireName}'),
       label: label,
+      // Reconnecting is the one thing that needs doing, so only it is filled.
       type: entry.isConnected
-          ? DivineButtonType.secondary
-          : DivineButtonType.primary,
+          ? DivineButtonType.ghostSecondary
+          : entry.needsReauth
+          ? DivineButtonType.primary
+          : DivineButtonType.secondary,
       size: DivineButtonSize.small,
       isLoading: pending && busy,
       onPressed: busy
@@ -480,94 +552,46 @@ class _ConnectionAction extends StatelessWidget {
 class _ModeSelector extends StatelessWidget {
   const _ModeSelector({
     required this.entry,
-    required this.selectedMode,
-    required this.busy,
-    required this.savingMode,
-  });
-
-  final CrosspostingPlatformSettings entry;
-  final CrosspostingMode selectedMode;
-  final bool busy;
-  final bool savingMode;
-
-  @override
-  Widget build(BuildContext context) {
-    final options = <(CrosspostingMode, String)>[
-      (CrosspostingMode.disabled, context.l10n.crosspostingModeOff),
-      (CrosspostingMode.manual, context.l10n.crosspostingModeManual),
-      if (entry.supportsAutomatic)
-        (CrosspostingMode.automatic, context.l10n.crosspostingModeAutomatic),
-    ];
-
-    return Row(
-      spacing: 4,
-      children: [
-        for (final (mode, label) in options)
-          Expanded(
-            child: _ModeOption(
-              entry: entry,
-              mode: mode,
-              label: label,
-              selected: mode == selectedMode,
-              busy: busy,
-              saving: savingMode && mode == selectedMode,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _ModeOption extends StatelessWidget {
-  const _ModeOption({
-    required this.entry,
-    required this.mode,
-    required this.label,
-    required this.selected,
     required this.busy,
     required this.saving,
   });
 
   final CrosspostingPlatformSettings entry;
-  final CrosspostingMode mode;
-  final String label;
-  final bool selected;
   final bool busy;
   final bool saving;
 
   @override
   Widget build(BuildContext context) {
-    final VoidCallback? onPressed = busy
-        ? null
-        : () => unawaited(
-            context.read<CrosspostingSettingsCubit>().setMode(
-              entry.platform,
-              mode,
-            ),
-          );
-    return Semantics(
-      key: ValueKey(
-        'crossposting-mode-semantics-'
-        '${entry.platform.wireName}-${mode.wireName}',
-      ),
-      button: true,
-      selected: selected,
-      enabled: onPressed != null,
-      label: label,
-      onTap: onPressed,
-      excludeSemantics: true,
-      child: DivineButton(
-        key: ValueKey(
-          'crossposting-mode-'
-          '${entry.platform.wireName}-${mode.wireName}',
+    final l10n = context.l10n;
+    return DivineSegmentedControl<CrosspostingMode>(
+      key: ValueKey('crossposting-mode-${entry.platform.wireName}'),
+      semanticLabel: entry.platform.displayName,
+      style: DivineSegmentedControlStyle.filled,
+      isLoading: saving,
+      segments: [
+        DivineSegment(
+          value: CrosspostingMode.disabled,
+          label: l10n.crosspostingModeOff,
         ),
-        label: label,
-        type: selected ? DivineButtonType.primary : DivineButtonType.secondary,
-        size: DivineButtonSize.small,
-        expanded: true,
-        isLoading: saving,
-        onPressed: onPressed,
-      ),
+        DivineSegment(
+          value: CrosspostingMode.manual,
+          label: l10n.crosspostingModeManual,
+        ),
+        if (entry.supportsAutomatic)
+          DivineSegment(
+            value: CrosspostingMode.automatic,
+            label: l10n.crosspostingModeAutomatic,
+          ),
+      ],
+      selected: entry.mode,
+      onChanged: busy
+          ? null
+          : (mode) => unawaited(
+              context.read<CrosspostingSettingsCubit>().setMode(
+                entry.platform,
+                mode,
+              ),
+            ),
     );
   }
 }

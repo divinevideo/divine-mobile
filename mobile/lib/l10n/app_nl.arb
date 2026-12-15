@@ -4097,11 +4097,15 @@
   "contentFiltersViolenceGore": "GEWELD & BLOED",
   "contentFiltersSubstances": "MIDDELEN",
   "contentFiltersOther": "OVERIG",
-  "contentFiltersAgeGateMessage": "Verifieer je leeftijd bij Veiligheid & privacy om filters voor volwassen inhoud vrij te schakelen",
-  "contentFiltersAgeGateWebNsfwMessage": "Bevestig onder ‘{settingsPage}’ dat je 18 jaar of ouder bent om deze filters te ontgrendelen. Instellingen voor NSFW-inhoud worden beheerd op divine.video.",
   "contentFiltersShow": "Tonen",
   "contentFiltersWarn": "Waarschuwen",
   "contentFiltersFilterOut": "Eruit filteren",
+  "contentFiltersShowDescription": "Speelt gewoon af",
+  "contentFiltersWarnDescription": "Vraagt het je eerst",
+  "contentFiltersFilterOutDescription": "Verschijnt nooit",
+  "contentFiltersAgeGateTitle": "Bevestig dat je 18 jaar of ouder bent",
+  "contentFiltersAgeGateBody": "Dit ontgrendelt de filters met een slotje.",
+  "contentFiltersAgeGateOpenSettings": "{settingsPage} openen",
   "profileNoSavedVideosTitle": "Nog niets bewaard",
   "profileSavedOwnEmpty": "Bookmark video's vanuit het deelmenu en ze duiken hier op.",
   "profileErrorLoadingSaved": "Fout bij laden van bewaarde video's",
@@ -4308,6 +4312,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "In deze versie van Divine lopen lidmaatschappen via Google Play of de App Store. Andere manieren om Divine te steunen komen eraan.",
+  "supporterPricePerMonth": "per maand",
+  "supporterPricePerYear": "per jaar",
+  "supporterSavePercent": "Bespaar {percent}",
+  "supporterJoinLabel": "Word supporter",
   "supporterRestorePurchases": "Aankopen herstellen",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."

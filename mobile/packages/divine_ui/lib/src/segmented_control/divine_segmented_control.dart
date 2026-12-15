@@ -1,3 +1,5 @@
+import 'package:divine_ui/src/icon/divine_icon.dart';
+import 'package:divine_ui/src/loading/divine_progress_indicator.dart';
 import 'package:divine_ui/src/theme/vine_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +10,7 @@ class DivineSegment<T> {
   const DivineSegment({
     required this.value,
     required this.label,
+    this.icon,
     this.semanticLabel,
   });
 
@@ -16,6 +19,12 @@ class DivineSegment<T> {
 
   /// The text shown on the segment.
   final String label;
+
+  /// Shown in place of [label], which is then only announced.
+  ///
+  /// Say in words beside the control what is chosen: an icon alone leaves
+  /// people guessing.
+  final DivineIconName? icon;
 
   /// What screen readers announce instead of [label], for a label that only
   /// reads well on screen, such as "0.25×" for "Quarter speed".
@@ -33,7 +42,18 @@ enum DivineSegmentedControlSize {
   small,
 }
 
-/// A row of mutually exclusive options, the chosen one tinted and outlined.
+/// How a [DivineSegmentedControl] marks the chosen segment.
+enum DivineSegmentedControlStyle {
+  /// A tint and an outline, on a faint track.
+  tinted,
+
+  /// A solid brand-green pill on a fully rounded track. For a control on a
+  /// card, where a faint track would get lost.
+  filled,
+}
+
+/// A row of mutually exclusive options, the chosen one tinted and outlined, or
+/// filled with [DivineSegmentedControlStyle.filled].
 ///
 /// Every segment keeps a 48px tall tap target: the small control extends it
 /// invisibly above and below its track.
@@ -58,6 +78,8 @@ class DivineSegmentedControl<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.size = DivineSegmentedControlSize.base,
+    this.style = DivineSegmentedControlStyle.tinted,
+    this.isLoading = false,
     this.semanticLabel,
     super.key,
   }) : assert(segments.length >= 2, 'A choice needs at least two segments');
@@ -75,6 +97,13 @@ class DivineSegmentedControl<T> extends StatelessWidget {
   /// The size of the control.
   final DivineSegmentedControlSize size;
 
+  /// How the chosen segment is marked.
+  final DivineSegmentedControlStyle style;
+
+  /// Whether the chosen segment is still being saved: it shows a spinner in
+  /// place of its label. Pass a null [onChanged] with it to hold the control.
+  final bool isLoading;
+
   /// What screen readers announce for the control as a whole.
   final String? semanticLabel;
 
@@ -90,10 +119,14 @@ class DivineSegmentedControl<T> extends StatelessWidget {
   /// Opacity applied to the whole control when [onChanged] is null.
   static const disabledOpacity = 0.5;
 
+  bool get _isFilled => style == DivineSegmentedControlStyle.filled;
+
   double get _trackHeight => switch (size) {
-    DivineSegmentedControlSize.base => 44,
-    DivineSegmentedControlSize.small => 32,
+    DivineSegmentedControlSize.base => _isFilled ? 48 : 44,
+    DivineSegmentedControlSize.small => _isFilled ? 48 : 32,
   };
+
+  double get _padding => _isFilled ? 4 : trackPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +135,7 @@ class DivineSegmentedControl<T> extends StatelessWidget {
     // The track sits centered in the tap height; the segments reach above
     // and below it so each keeps a full tap target.
     final inset = (minTapHeight - _trackHeight) / 2;
-    final radius = _trackHeight * 0.3;
+    final radius = _trackHeight * (_isFilled ? 0.5 : 0.3);
     final segmentWidgets = [
       for (final segment in segments)
         _Segment<T>(
@@ -112,15 +145,20 @@ class DivineSegmentedControl<T> extends StatelessWidget {
               ? null
               : () => onChanged!(segment.value),
           isEnabled: onChanged != null,
+          isLoading: isLoading && segment.value == selected,
           isExpanded: isExpanded,
-          pillHeight: _trackHeight - trackPadding * 2,
-          radius: radius - trackPadding,
-          verticalReach: inset + trackPadding,
-          labelStyle: (color) => switch (size) {
-            DivineSegmentedControlSize.base => VineTheme.titleMediumFont(
+          isFilled: _isFilled,
+          pillHeight: _trackHeight - _padding * 2,
+          radius: radius - _padding,
+          verticalReach: inset + _padding,
+          labelStyle: (color) => switch ((style, size)) {
+            (DivineSegmentedControlStyle.filled, _) => VineTheme.labelLargeFont(
               color: color,
             ),
-            DivineSegmentedControlSize.small => VineTheme.labelMediumFont(
+            (_, DivineSegmentedControlSize.base) => VineTheme.titleMediumFont(
+              color: color,
+            ),
+            (_, DivineSegmentedControlSize.small) => VineTheme.labelMediumFont(
               color: color,
             ),
           },
@@ -140,15 +178,19 @@ class DivineSegmentedControl<T> extends StatelessWidget {
                 padding: EdgeInsets.symmetric(vertical: inset),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: colors.controlFill,
-                    border: Border.all(color: colors.controlOutline),
+                    color: _isFilled ? colors.containerLow : colors.controlFill,
+                    border: Border.all(
+                      color: _isFilled
+                          ? colors.outlineMuted
+                          : colors.controlOutline,
+                    ),
                     borderRadius: BorderRadius.circular(radius),
                   ),
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: trackPadding),
+              padding: EdgeInsets.symmetric(horizontal: _padding),
               child: Row(
                 mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
                 children: [
@@ -170,7 +212,9 @@ class _Segment<T> extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     required this.isEnabled,
+    required this.isLoading,
     required this.isExpanded,
+    required this.isFilled,
     required this.pillHeight,
     required this.radius,
     required this.verticalReach,
@@ -181,7 +225,9 @@ class _Segment<T> extends StatelessWidget {
   final bool isSelected;
   final VoidCallback? onTap;
   final bool isEnabled;
+  final bool isLoading;
   final bool isExpanded;
+  final bool isFilled;
   final double pillHeight;
   final double radius;
 
@@ -191,10 +237,43 @@ class _Segment<T> extends StatelessWidget {
   /// The label's style in the given color, sized for the control.
   final TextStyle Function(Color color) labelStyle;
 
+  static const _iconSize = 20.0;
+  static const _spinnerSize = 16.0;
+
+  /// On both sides of an icon, so its segment is a full tap target wide.
+  static const double _iconPadding =
+      (DivineSegmentedControl.minTapHeight - _iconSize) / 2;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final icon = segment.icon;
+    final (selectedFill, selectedOutline, foreground) = switch ((
+      isFilled,
+      isSelected,
+    )) {
+      (true, true) => (
+        VineTheme.vineGreen,
+        VineTheme.transparent,
+        VineTheme.onPrimaryButton,
+      ),
+      (true, false) => (
+        VineTheme.transparent,
+        VineTheme.transparent,
+        colors.onSurfaceVariant,
+      ),
+      (false, true) => (
+        colors.controlSelectedFill,
+        colors.accentBrand,
+        colors.accentBrand,
+      ),
+      (false, false) => (
+        VineTheme.transparent,
+        VineTheme.transparent,
+        colors.primaryText,
+      ),
+    };
     return Semantics(
       button: true,
       selected: isSelected,
@@ -214,16 +293,17 @@ class _Segment<T> extends StatelessWidget {
                 : DivineSegmentedControl.animationDuration,
             constraints: BoxConstraints(minHeight: pillHeight),
             padding: EdgeInsets.symmetric(
-              horizontal: isExpanded ? 8 : 12,
+              // The outline takes one pixel of each side.
+              horizontal: icon != null && !isExpanded
+                  ? _iconPadding - 1
+                  : isExpanded
+                  ? 8
+                  : 12,
               vertical: 4,
             ),
             decoration: BoxDecoration(
-              color: isSelected
-                  ? colors.controlSelectedFill
-                  : VineTheme.transparent,
-              border: Border.all(
-                color: isSelected ? colors.accentBrand : VineTheme.transparent,
-              ),
+              color: selectedFill,
+              border: Border.all(color: selectedOutline),
               borderRadius: BorderRadius.circular(radius),
             ),
             // Only as tall as the label, and for a small control only as
@@ -231,19 +311,66 @@ class _Segment<T> extends StatelessWidget {
             child: Center(
               widthFactor: isExpanded ? null : 1,
               heightFactor: 1,
-              child: Text(
-                segment.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: labelStyle(
-                  isSelected ? colors.accentBrand : colors.primaryText,
-                ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Kept in the layout so a control that hugs its labels does
+                  // not change width while it saves.
+                  Visibility.maintain(
+                    visible: !isLoading,
+                    child: icon != null
+                        ? DivineIcon(
+                            icon: icon,
+                            size: _iconSize,
+                            color: foreground,
+                          )
+                        : _SegmentLabel(
+                            segment.label,
+                            style: labelStyle(foreground),
+                            shrinkToFit: isFilled && isExpanded,
+                          ),
+                  ),
+                  if (isLoading)
+                    SizedBox.square(
+                      dimension: _spinnerSize,
+                      child: DivineCircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(foreground),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
         ),
       ),
     );
+  }
+}
+
+class _SegmentLabel extends StatelessWidget {
+  const _SegmentLabel(
+    this.label, {
+    required this.style,
+    required this.shrinkToFit,
+  });
+
+  final String label;
+  final TextStyle style;
+
+  /// Whether a label too wide for its share of the track gets smaller rather
+  /// than cut off.
+  final bool shrinkToFit;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: style,
+    );
+    return shrinkToFit ? FittedBox(fit: BoxFit.scaleDown, child: text) : text;
   }
 }

@@ -24,6 +24,7 @@ import 'package:openvine/services/audio_sharing_preference_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
+import 'package:openvine/widgets/settings/settings_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/contrast.dart';
@@ -278,38 +279,43 @@ void main() {
       final disconnectedStatus = tester.widget<Text>(
         find.text(l10n.crosspostingNotConnected),
       );
-      expect(disconnectedStatus.style?.color, VineTheme.lightColors.mutedText);
+      expect(
+        disconnectedStatus.style?.color,
+        VineTheme.lightColors.secondaryText,
+      );
 
       final modeSubtitle = tester.widget<Text>(
         find.text(l10n.crosspostingModeManualSubtitle),
       );
-      expect(modeSubtitle.style?.color, VineTheme.lightColors.mutedText);
+      expect(modeSubtitle.style?.color, VineTheme.lightColors.secondaryText);
 
-      final divider = tester.widget<Divider>(find.byType(Divider).first);
-      expect(divider.color, VineTheme.lightColors.outlineMuted);
+      final card = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(SettingsCard),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(card.color, VineTheme.lightColors.groupedCard);
 
       final reconnect = tester.widget<Text>(
         find.text(l10n.crosspostingNeedsReconnect),
       );
       expect(reconnect.style?.color, VineTheme.lightColors.accentWarning);
 
-      // One per platform row, in `entries` order: connected, disconnected,
-      // needs-reauth. Typed on the icon name so the app bar's own icons — a
-      // plain `find.byType(DivineIcon).first` picks up the back arrow — stay
-      // out of it.
-      final platformIcons = tester
-          .widgetList<DivineIcon>(
-            find.byWidgetPredicate(
-              (widget) =>
-                  widget is DivineIcon &&
-                  widget.icon == DivineIconName.shareNetwork,
-            ),
-          )
-          .toList();
-      expect(platformIcons, hasLength(3));
-      expect(platformIcons.first.color, VineTheme.lightColors.accentPositive);
-      expect(platformIcons[1].color, VineTheme.lightColors.mutedText);
-      expect(platformIcons.last.color, VineTheme.lightColors.accentWarning);
+      for (final logo in const [
+        DivineIconName.instagramLogoFill,
+        DivineIconName.xLogo,
+        DivineIconName.tiktokLogo,
+      ]) {
+        final icon = tester.widget<DivineIcon>(
+          find.byWidgetPredicate(
+            (widget) => widget is DivineIcon && widget.icon == logo,
+          ),
+        );
+        expect(icon.color, VineTheme.lightColors.primaryText, reason: '$logo');
+      }
 
       final refresh = tester.widget<RefreshIndicator>(
         find.byType(RefreshIndicator),

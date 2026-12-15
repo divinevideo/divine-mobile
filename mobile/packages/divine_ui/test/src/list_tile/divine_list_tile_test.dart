@@ -268,6 +268,34 @@ void main() {
       );
     });
 
+    testWidgets('can drop the line under a spacious label', (tester) async {
+      Future<BoxBorder?> borderWith({required bool showDivider}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: VineTheme.theme,
+            home: Scaffold(
+              body: DivineListStyle(
+                layout: DivineListLayout.spacious,
+                child: DivineSectionHeader('NETWORK', showDivider: showDivider),
+              ),
+            ),
+          ),
+        );
+        final box = tester.widget<DecoratedBox>(
+          find
+              .ancestor(
+                of: find.text('Network'),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        return (box.decoration as BoxDecoration).border;
+      }
+
+      expect(await borderWith(showDivider: true), isNotNull);
+      expect(await borderWith(showDivider: false), isNull);
+    });
+
     testWidgets('takes a padding override', (tester) async {
       await tester.pumpWidget(
         MaterialApp(

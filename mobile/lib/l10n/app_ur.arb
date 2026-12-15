@@ -317,11 +317,15 @@
   "contentFiltersViolenceGore": "تشدد اور خون خرابا",
   "contentFiltersSubstances": "منشیات",
   "contentFiltersOther": "دیگر",
-  "contentFiltersAgeGateMessage": "بالغ مواد فلٹرز کھولنے کے لیے حفاظت اور رازداری ترتیبات میں اپنی عمر کی تصدیق کریں",
-  "contentFiltersAgeGateWebNsfwMessage": "ان فلٹرز کو کھولنے کے لیے ”{settingsPage}“ میں تصدیق کریں کہ آپ کی عمر 18 سال یا اس سے زیادہ ہے۔ NSFW مواد کی ترتیبات divine.video پر منظم کی جاتی ہیں۔",
   "contentFiltersShow": "دکھائیں",
   "contentFiltersWarn": "انتباہ",
   "contentFiltersFilterOut": "فلٹر کریں",
+  "contentFiltersShowDescription": "معمول کے مطابق چلتا ہے",
+  "contentFiltersWarnDescription": "پہلے آپ سے پوچھتا ہے",
+  "contentFiltersFilterOutDescription": "کبھی نظر نہیں آتا",
+  "contentFiltersAgeGateTitle": "تصدیق کریں کہ آپ کی عمر 18 سال یا اس سے زیادہ ہے",
+  "contentFiltersAgeGateBody": "اس سے تالے کے نشان والے فلٹرز کھل جاتے ہیں۔",
+  "contentFiltersAgeGateOpenSettings": "{settingsPage} کھولیں",
   "profileBlockedAccountNotAvailable": "یہ اکاؤنٹ دستیاب نہیں ہے",
   "profileInvalidId": "غلط پروفائل ID",
   "profileShareText": "Divine پر {displayName} کو دیکھیں!\n\n{url}",
@@ -7419,6 +7423,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "Divine کے اس ورژن میں ممبرشپ Google Play یا App Store کے ذریعے ہوتی ہے۔ Divine کو سپورٹ کرنے کے دوسرے طریقے جلد آ رہے ہیں۔",
+  "supporterPricePerMonth": "ماہانہ",
+  "supporterPricePerYear": "سالانہ",
+  "supporterSavePercent": "{percent} بچائیں",
+  "supporterJoinLabel": "سپورٹر بنیں",
   "supporterRestorePurchases": "خریداریاں بحال کریں",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."

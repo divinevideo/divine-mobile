@@ -534,15 +534,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get contentFiltersOther => 'INNE';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'Zweryfikuj wiek w Bezpieczeństwie i prywatności, żeby odblokować filtry treści dla dorosłych';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'Aby odblokować te filtry, potwierdź w sekcji „$settingsPage”, że masz co najmniej 18 lat. Ustawienia treści NSFW są zarządzane na divine.video.';
-  }
-
-  @override
   String get contentFiltersShow => 'Pokazuj';
 
   @override
@@ -550,6 +541,28 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Filtruj';
+
+  @override
+  String get contentFiltersShowDescription => 'Odtwarza się normalnie';
+
+  @override
+  String get contentFiltersWarnDescription => 'Najpierw zapyta';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Nigdy się nie pojawia';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      'Potwierdź, że masz co najmniej 18 lat';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'To odblokuje filtry oznaczone kłódką.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Otwórz: $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'To konto jest niedostępne';
@@ -16348,7 +16361,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Wesprzyj Divine';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16416,6 +16429,17 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get supporterStoreNotInThisBuild =>
       'W tej wersji Divine członkostwa działają przez Google Play lub App Store. Inne sposoby wspierania Divine są w drodze.';
+
+  @override
+  String get supporterPricePerMonth => 'miesięcznie';
+
+  @override
+  String get supporterPricePerYear => 'rocznie';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Oszczędź $percent';
+  }
 
   @override
   String get supporterRestorePurchases => 'Przywróć zakupy';

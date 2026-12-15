@@ -156,7 +156,12 @@ class DivineListTile extends StatelessWidget {
 /// case and muted in the [DivineListLayout.spacious] one.
 class DivineSectionHeader extends StatelessWidget {
   /// Creates a Divine design system section header.
-  const DivineSectionHeader(this.title, {this.padding, super.key});
+  const DivineSectionHeader(
+    this.title, {
+    this.padding,
+    this.showDivider = true,
+    super.key,
+  });
 
   /// Default spacing, sized for an unpadded list.
   static const defaultPadding = EdgeInsets.fromLTRB(16, 24, 16, 8);
@@ -171,6 +176,10 @@ class DivineSectionHeader extends StatelessWidget {
   /// no horizontal component, so the inset is not applied twice.
   final EdgeInsetsGeometry? padding;
 
+  /// Whether the [DivineListLayout.spacious] layout draws a line under the
+  /// label. Turn it off above a card, whose own edge separates the two.
+  final bool showDivider;
+
   /// Spacing in the [DivineListLayout.spacious] layout.
   static const spaciousPadding = EdgeInsets.fromLTRB(16, 32, 16, 12);
 
@@ -178,7 +187,11 @@ class DivineSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.vineColors;
     if (DivineListStyle.layoutOf(context) == .spacious) {
-      return _SpaciousSectionHeader(title: title, padding: padding);
+      return _SpaciousSectionHeader(
+        title: title,
+        padding: padding,
+        showDivider: showDivider,
+      );
     }
     return Padding(
       padding: padding ?? defaultPadding,
@@ -193,9 +206,14 @@ class DivineSectionHeader extends StatelessWidget {
 }
 
 class _SpaciousSectionHeader extends StatelessWidget {
-  const _SpaciousSectionHeader({required this.title, this.padding});
+  const _SpaciousSectionHeader({
+    required this.title,
+    required this.showDivider,
+    this.padding,
+  });
 
   final String title;
+  final bool showDivider;
   final EdgeInsetsGeometry? padding;
 
   /// Sentence case for a label written in capitals, so copy authored for the
@@ -226,7 +244,9 @@ class _SpaciousSectionHeader extends StatelessWidget {
       header: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.surface)),
+          border: showDivider
+              ? Border(bottom: BorderSide(color: colors.surface))
+              : null,
         ),
         child: Padding(
           padding: resolved,

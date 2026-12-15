@@ -511,15 +511,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get contentFiltersOther => 'ÖVRIGT';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'Verifiera din ålder under Säkerhet och integritet för att låsa upp filter för vuxeninnehåll';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'Bekräfta under ”$settingsPage” att du är minst 18 år för att låsa upp filtren. Inställningar för NSFW-innehåll hanteras på divine.video.';
-  }
-
-  @override
   String get contentFiltersShow => 'Visa';
 
   @override
@@ -527,6 +518,27 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Filtrera bort';
+
+  @override
+  String get contentFiltersShowDescription => 'Spelas som vanligt';
+
+  @override
+  String get contentFiltersWarnDescription => 'Frågar dig först';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Visas aldrig';
+
+  @override
+  String get contentFiltersAgeGateTitle => 'Bekräfta att du är minst 18 år';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Det låser upp filtren som är märkta med ett lås.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Öppna $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable =>
@@ -16052,7 +16064,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Bli supporter';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16121,6 +16133,17 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get supporterStoreNotInThisBuild =>
       'I den här versionen av Divine går medlemskap via Google Play eller App Store. Fler sätt att stötta Divine är på väg.';
+
+  @override
+  String get supporterPricePerMonth => 'per månad';
+
+  @override
+  String get supporterPricePerYear => 'per år';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Spara $percent';
+  }
 
   @override
   String get supporterRestorePurchases => 'Återställ köp';

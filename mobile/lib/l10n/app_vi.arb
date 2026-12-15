@@ -317,11 +317,15 @@
   "contentFiltersViolenceGore": "BẠO LỰC & MÁU ME",
   "contentFiltersSubstances": "CHẤT KÍCH THÍCH",
   "contentFiltersOther": "KHÁC",
-  "contentFiltersAgeGateMessage": "Xác minh tuổi của bạn trong cài đặt An toàn & Quyền riêng tư để mở khóa bộ lọc nội dung người lớn",
-  "contentFiltersAgeGateWebNsfwMessage": "Xác nhận bạn đủ 18 tuổi trở lên trong mục “{settingsPage}” để mở khóa các bộ lọc này. Cài đặt nội dung NSFW được quản lý trên divine.video.",
   "contentFiltersShow": "Hiện",
   "contentFiltersWarn": "Cảnh báo",
   "contentFiltersFilterOut": "Lọc bỏ",
+  "contentFiltersShowDescription": "Phát như bình thường",
+  "contentFiltersWarnDescription": "Hỏi bạn trước",
+  "contentFiltersFilterOutDescription": "Không bao giờ hiện",
+  "contentFiltersAgeGateTitle": "Xác nhận bạn đủ 18 tuổi trở lên",
+  "contentFiltersAgeGateBody": "Việc này mở khóa các bộ lọc có biểu tượng ổ khóa.",
+  "contentFiltersAgeGateOpenSettings": "Mở {settingsPage}",
   "profileBlockedAccountNotAvailable": "Tài khoản này không khả dụng",
   "profileInvalidId": "ID hồ sơ không hợp lệ",
   "profileShareText": "Xem {displayName} trên Divine nè!\n\n{url}",
@@ -7419,6 +7423,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "Trong phiên bản Divine này, gói thành viên chỉ có qua Google Play hoặc App Store. Những cách khác để ủng hộ Divine sắp ra mắt.",
+  "supporterPricePerMonth": "mỗi tháng",
+  "supporterPricePerYear": "mỗi năm",
+  "supporterSavePercent": "Tiết kiệm {percent}",
+  "supporterJoinLabel": "Trở thành người ủng hộ",
   "supporterRestorePurchases": "Khôi phục giao dịch mua",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."

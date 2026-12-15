@@ -172,6 +172,10 @@ class SupporterCubit extends Cubit<SupporterState> {
     }
   }
 
+  /// Picks the plan the purchase button buys.
+  void selectTier(String productId) =>
+      _emit(state.copyWith(selectedProductId: productId));
+
   /// Begin a purchase for [productId].
   Future<void> subscribe(String productId) async {
     if (state.isBusy) return;

@@ -317,11 +317,15 @@
   "contentFiltersViolenceGore": "暴力与血腥",
   "contentFiltersSubstances": "酒精与药物",
   "contentFiltersOther": "其他",
-  "contentFiltersAgeGateMessage": "在“安全与隐私”设置中完成年龄验证，即可解锁成人内容过滤",
-  "contentFiltersAgeGateWebNsfwMessage": "要解锁这些筛选项，请在“{settingsPage}”中确认你已年满 18 周岁。NSFW 内容设置可在 divine.video 上管理。",
   "contentFiltersShow": "显示",
   "contentFiltersWarn": "提醒",
   "contentFiltersFilterOut": "过滤",
+  "contentFiltersShowDescription": "照常播放",
+  "contentFiltersWarnDescription": "先征求你的同意",
+  "contentFiltersFilterOutDescription": "从不显示",
+  "contentFiltersAgeGateTitle": "确认你已年满 18 周岁",
+  "contentFiltersAgeGateBody": "即可解锁带锁标记的筛选项。",
+  "contentFiltersAgeGateOpenSettings": "打开“{settingsPage}”",
   "profileBlockedAccountNotAvailable": "该账号不可用",
   "profileInvalidId": "无效的个人资料 ID",
   "profileShareText": "快来 Divine 看看 {displayName}！\n\n{url}",
@@ -7419,6 +7423,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "此版本的 Divine 只能通过 Google Play 或 App Store 成为会员。更多支持 Divine 的方式即将推出。",
+  "supporterPricePerMonth": "每月",
+  "supporterPricePerYear": "每年",
+  "supporterSavePercent": "节省 {percent}",
+  "supporterJoinLabel": "成为支持者",
   "supporterRestorePurchases": "恢复购买",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."

@@ -431,11 +431,15 @@
   "contentFiltersViolenceGore": "హింస & గోరే",
   "contentFiltersSubstances": "పదార్థాలు",
   "contentFiltersOther": "ఇతర",
-  "contentFiltersAgeGateMessage": "అడల్ట్ కంటెంట్ ఫిల్టర్‌లను అన్‌లాక్ చేయడానికి భద్రత & గోప్యతా సెట్టింగ్‌లలో మీ వయస్సును ధృవీకరించండి",
-  "contentFiltersAgeGateWebNsfwMessage": "ఈ ఫిల్టర్‌లను అన్‌లాక్ చేయడానికి, “{settingsPage}”లో మీ వయస్సు 18 ఏళ్లు లేదా అంతకంటే ఎక్కువ అని నిర్ధారించండి. NSFW కంటెంట్ సెట్టింగ్‌లు divine.video లో నిర్వహించబడతాయి.",
   "contentFiltersShow": "చూపించు",
   "contentFiltersWarn": "హెచ్చరించండి",
   "contentFiltersFilterOut": "ఫిల్టర్ అవుట్",
+  "contentFiltersShowDescription": "ఎప్పటిలాగే ప్లే అవుతుంది",
+  "contentFiltersWarnDescription": "ముందు మిమ్మల్ని అడుగుతుంది",
+  "contentFiltersFilterOutDescription": "ఎప్పుడూ కనిపించదు",
+  "contentFiltersAgeGateTitle": "మీ వయస్సు 18 ఏళ్లు లేదా అంతకంటే ఎక్కువ అని నిర్ధారించండి",
+  "contentFiltersAgeGateBody": "ఇది లాక్ గుర్తు ఉన్న ఫిల్టర్‌లను అన్‌లాక్ చేస్తుంది.",
+  "contentFiltersAgeGateOpenSettings": "{settingsPage} తెరవండి",
   "profileBlockedAccountNotAvailable": "ఈ ఖాతా అందుబాటులో లేదు",
   "profileInvalidId": "చెల్లని ప్రొఫైల్ ID",
   "profileShareText": "Divineలో {displayName}ని చూడండి!\n\n{url}",
@@ -8442,6 +8446,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "ఈ Divine వెర్షన్‌లో మెంబర్‌షిప్‌లు Google Play లేదా App Store ద్వారా మాత్రమే. Divineకు మద్దతు ఇచ్చే ఇతర మార్గాలు త్వరలో వస్తున్నాయి.",
+  "supporterPricePerMonth": "నెలకు",
+  "supporterPricePerYear": "సంవత్సరానికి",
+  "supporterSavePercent": "{percent} ఆదా చేయండి",
+  "supporterJoinLabel": "మద్దతుదారు అవ్వండి",
   "supporterRestorePurchases": "కొనుగోళ్లను పునరుద్ధరించండి",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."

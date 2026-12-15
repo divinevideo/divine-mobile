@@ -23,6 +23,7 @@ class SupporterTier {
     required this.productId,
     required this.title,
     required this.price,
+    this.amount,
     this.currencyCode,
     this.description,
     this.billingPeriod,
@@ -36,6 +37,11 @@ class SupporterTier {
 
   /// Localized display price as returned by the store (e.g. "$4.99").
   final String price;
+
+  /// The same price as a number in [currencyCode], when the store gives one.
+  ///
+  /// Only for comparing plans: show [price], which the store formats.
+  final double? amount;
 
   /// ISO 4217 currency code for the localized price, when known.
   final String? currencyCode;
@@ -53,6 +59,7 @@ class SupporterTier {
     'productId': productId,
     'title': title,
     'price': price,
+    if (amount != null) 'amount': amount,
     if (currencyCode != null) 'currencyCode': currencyCode,
     if (description != null) 'description': description,
     if (billingPeriod != null) 'billingPeriod': billingPeriod!.name,
@@ -66,6 +73,7 @@ class SupporterTier {
           productId == other.productId &&
           title == other.title &&
           price == other.price &&
+          amount == other.amount &&
           currencyCode == other.currencyCode &&
           description == other.description &&
           billingPeriod == other.billingPeriod;
@@ -75,6 +83,7 @@ class SupporterTier {
     productId,
     title,
     price,
+    amount,
     currencyCode,
     description,
     billingPeriod,

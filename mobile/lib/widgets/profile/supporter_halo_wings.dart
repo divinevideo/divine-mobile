@@ -205,7 +205,9 @@ class _SupporterHaloWingsState extends State<SupporterHaloWings> {
 
   void _onVisibilityChanged(VisibilityInfo info) {
     if (!mounted) return;
-    _visible = info.visibleFraction > 0;
+    // Not visibleFraction: scrolled past the edge of a sheet, the bounds can
+    // turn inside out, which that getter asserts against.
+    _visible = !info.visibleBounds.isEmpty;
     _sync();
   }
 

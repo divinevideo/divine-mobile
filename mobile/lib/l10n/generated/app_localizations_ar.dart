@@ -510,15 +510,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get contentFiltersOther => 'أخرى';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'تحقّق من عمرك في إعدادات الأمان والخصوصية لفتح مرشّحات محتوى البالغين';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'لفتح هذه المرشّحات، يلزم تأكيد بلوغ سن 18 عامًا أو أكثر في «$settingsPage». تُدار إعدادات محتوى NSFW على divine.video.';
-  }
-
-  @override
   String get contentFiltersShow => 'عرض';
 
   @override
@@ -526,6 +517,27 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'إخفاء';
+
+  @override
+  String get contentFiltersShowDescription => 'تشغيل كالمعتاد';
+
+  @override
+  String get contentFiltersWarnDescription => 'سؤال قبل العرض';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'لا يظهر أبدًا';
+
+  @override
+  String get contentFiltersAgeGateTitle => 'تأكيد بلوغ 18 عامًا أو أكثر';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'يفتح ذلك المرشّحات التي تحمل علامة القفل.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'فتح «$settingsPage»';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'هذا الحساب غير متاح';
@@ -16079,7 +16091,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'الانضمام إلى داعمي Divine';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16144,6 +16156,17 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get supporterStoreNotInThisBuild =>
       'العضويات في هذا الإصدار من Divine تتم عبر Google Play أو App Store. طرق أخرى لدعم Divine في الطريق.';
+
+  @override
+  String get supporterPricePerMonth => 'شهريًا';
+
+  @override
+  String get supporterPricePerYear => 'سنويًا';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'توفير $percent';
+  }
 
   @override
   String get supporterRestorePurchases => 'استعادة المشتريات';

@@ -4244,11 +4244,15 @@
   "contentFiltersViolenceGore": "НАСИЛИЕ И КРЪВ",
   "contentFiltersSubstances": "ВЕЩЕСТВА",
   "contentFiltersOther": "ДРУГО",
-  "contentFiltersAgeGateMessage": "Потвърди възрастта си в „Безопасност и поверителност“, за да отключиш филтрите за съдържание за възрастни",
-  "contentFiltersAgeGateWebNsfwMessage": "За да отключиш тези филтри, потвърди в „{settingsPage}“, че си на 18 или повече години. Настройките за NSFW съдържание се управляват на divine.video.",
   "contentFiltersShow": "Показвай",
   "contentFiltersWarn": "Предупреждавай",
   "contentFiltersFilterOut": "Филтрирай",
+  "contentFiltersShowDescription": "Пуска се както обикновено",
+  "contentFiltersWarnDescription": "Първо те пита",
+  "contentFiltersFilterOutDescription": "Никога не се показва",
+  "contentFiltersAgeGateTitle": "Потвърди, че си на 18 или повече години",
+  "contentFiltersAgeGateBody": "Това отключва филтрите, отбелязани с катинар.",
+  "contentFiltersAgeGateOpenSettings": "Отвори „{settingsPage}“",
   "profileSetupImagesTypeGroup": "снимки",
   "profileSetupExternalNip05InvalidFormat": "Невалиден NIP-05 формат (напр. name@domain.com)",
   "profileSetupExternalNip05DivineDomain": "За divine.video използвай полето за потребителско име по-горе",
@@ -4418,6 +4422,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "Членствата в тази версия на Divine минават през Google Play или App Store. Идват и други начини да подкрепиш Divine.",
+  "supporterPricePerMonth": "на месец",
+  "supporterPricePerYear": "на година",
+  "supporterSavePercent": "Спести {percent}",
+  "supporterJoinLabel": "Подкрепи Divine",
   "supporterRestorePurchases": "Възстанови покупките",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."

@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/router/routes/settings_routes.dart';
@@ -23,11 +24,17 @@ import 'package:openvine/screens/settings/supporter_screen.dart';
 import 'package:openvine/services/supporter_repository.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../../helpers/go_router.dart';
 
 class _MockEmailConfirmationCubit extends MockCubit<EmailConfirmationState>
     implements EmailConfirmationCubit {}
+
+class _SignedOutSession extends NostrSession {
+  @override
+  NostrSessionReadiness build() => const NostrSessionReadiness.signedOut();
+}
 
 void main() {
   group(ProfileActionsSheetContent, () {
@@ -510,6 +517,12 @@ void main() {
           prefs: await SharedPreferences.getInstance(),
         );
         addTearDown(repository.dispose);
+        // The halo watches its visibility; report at once so no timer
+        // outlives a test.
+        final controller = VisibilityDetectorController.instance;
+        final interval = controller.updateInterval;
+        controller.updateInterval = Duration.zero;
+        addTearDown(() => controller.updateInterval = interval);
       });
 
       Widget buildSupporterApp({
@@ -519,6 +532,7 @@ void main() {
         overrides: [
           supporterRepositoryProvider.overrideWithValue(repository),
           supporterStoreBillingAvailableProvider.overrideWithValue(true),
+          nostrSessionProvider.overrideWith(_SignedOutSession.new),
         ],
         child: buildApp(actions: actions, onMaybeLater: onMaybeLater),
       );
@@ -611,6 +625,8 @@ void main() {
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.text(l10n.profileMaybeLaterLabel));
+        await tester.pumpAndSettle();
         await tester.tap(find.text(l10n.profileMaybeLaterLabel));
         await tester.pumpAndSettle();
 

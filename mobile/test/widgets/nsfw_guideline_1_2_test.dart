@@ -120,7 +120,6 @@ void main() {
           find.byKey(const ValueKey('content-filter-sexual')),
           findsNothing,
         );
-        expect(find.text(_l10n.contentFiltersAgeGateMessage), findsNothing);
       },
     );
 

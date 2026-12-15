@@ -526,15 +526,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contentFiltersOther => 'OTHER';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'Verify your age in Safety & Privacy settings to unlock adult content filters';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'Confirm you\'re 18 or older in $settingsPage to unlock these filters. NSFW content settings are managed on divine.video.';
-  }
-
-  @override
   String get contentFiltersShow => 'Show';
 
   @override
@@ -542,6 +533,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Filter Out';
+
+  @override
+  String get contentFiltersShowDescription => 'Plays as usual';
+
+  @override
+  String get contentFiltersWarnDescription => 'Asks you first';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Never shows up';
+
+  @override
+  String get contentFiltersAgeGateTitle => 'Confirm you\'re 18 or older';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'It unlocks the filters marked with a lock.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Open $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable =>
@@ -16185,6 +16197,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get supporterStoreNotInThisBuild =>
       'Memberships in this version of Divine go through Google Play or the App Store. Other ways to back Divine are on the way.';
+
+  @override
+  String get supporterPricePerMonth => 'per month';
+
+  @override
+  String get supporterPricePerYear => 'per year';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Save $percent';
+  }
 
   @override
   String get supporterRestorePurchases => 'Restore purchases';

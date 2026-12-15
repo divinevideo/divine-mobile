@@ -90,9 +90,9 @@ void main() {
       expect(
         supporterProductIds.toList(),
         equals(<String>[
-          'divine.supporter.monthly',
           'divine.supporter.annual',
           'divine.supporter.founding.annual',
+          'divine.supporter.monthly',
         ]),
       );
     });
@@ -189,17 +189,17 @@ void main() {
         expect(
           tiers.map((tier) => tier.productId).toList(),
           equals(<String>[
-            'divine.supporter.monthly',
             'divine.supporter.annual',
             'divine.supporter.founding.annual',
+            'divine.supporter.monthly',
           ]),
         );
         expect(
           tiers.map((tier) => tier.billingPeriod).toList(),
           equals(<SupporterBillingPeriod>[
+            SupporterBillingPeriod.annual,
+            SupporterBillingPeriod.annual,
             SupporterBillingPeriod.monthly,
-            SupporterBillingPeriod.annual,
-            SupporterBillingPeriod.annual,
           ]),
         );
       });

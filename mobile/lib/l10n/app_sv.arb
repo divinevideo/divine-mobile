@@ -4097,11 +4097,15 @@
   "contentFiltersViolenceGore": "VÅLD OCH BLOD",
   "contentFiltersSubstances": "SUBSTANSER",
   "contentFiltersOther": "ÖVRIGT",
-  "contentFiltersAgeGateMessage": "Verifiera din ålder under Säkerhet och integritet för att låsa upp filter för vuxeninnehåll",
-  "contentFiltersAgeGateWebNsfwMessage": "Bekräfta under ”{settingsPage}” att du är minst 18 år för att låsa upp filtren. Inställningar för NSFW-innehåll hanteras på divine.video.",
   "contentFiltersShow": "Visa",
   "contentFiltersWarn": "Varna",
   "contentFiltersFilterOut": "Filtrera bort",
+  "contentFiltersShowDescription": "Spelas som vanligt",
+  "contentFiltersWarnDescription": "Frågar dig först",
+  "contentFiltersFilterOutDescription": "Visas aldrig",
+  "contentFiltersAgeGateTitle": "Bekräfta att du är minst 18 år",
+  "contentFiltersAgeGateBody": "Det låser upp filtren som är märkta med ett lås.",
+  "contentFiltersAgeGateOpenSettings": "Öppna {settingsPage}",
   "profileNoSavedVideosTitle": "Inget sparat än",
   "profileSavedOwnEmpty": "Bokmärk videor från dela-menyn så dyker de upp här.",
   "profileErrorLoadingSaved": "Kunde inte ladda sparade videor",
@@ -4308,6 +4312,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "I den här versionen av Divine går medlemskap via Google Play eller App Store. Fler sätt att stötta Divine är på väg.",
+  "supporterPricePerMonth": "per månad",
+  "supporterPricePerYear": "per år",
+  "supporterSavePercent": "Spara {percent}",
+  "supporterJoinLabel": "Bli supporter",
   "supporterRestorePurchases": "Återställ köp",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."

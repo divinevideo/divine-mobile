@@ -530,15 +530,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get contentFiltersOther => 'ДРУГО';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'Потвърди възрастта си в „Безопасност и поверителност“, за да отключиш филтрите за съдържание за възрастни';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'За да отключиш тези филтри, потвърди в „$settingsPage“, че си на 18 или повече години. Настройките за NSFW съдържание се управляват на divine.video.';
-  }
-
-  @override
   String get contentFiltersShow => 'Показвай';
 
   @override
@@ -546,6 +537,28 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Филтрирай';
+
+  @override
+  String get contentFiltersShowDescription => 'Пуска се както обикновено';
+
+  @override
+  String get contentFiltersWarnDescription => 'Първо те пита';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Никога не се показва';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      'Потвърди, че си на 18 или повече години';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Това отключва филтрите, отбелязани с катинар.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Отвори „$settingsPage“';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'Този акаунт не е наличен';
@@ -16171,7 +16184,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Подкрепи Divine';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16240,6 +16253,17 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get supporterStoreNotInThisBuild =>
       'Членствата в тази версия на Divine минават през Google Play или App Store. Идват и други начини да подкрепиш Divine.';
+
+  @override
+  String get supporterPricePerMonth => 'на месец';
+
+  @override
+  String get supporterPricePerYear => 'на година';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Спести $percent';
+  }
 
   @override
   String get supporterRestorePurchases => 'Възстанови покупките';

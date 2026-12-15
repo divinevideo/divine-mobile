@@ -492,15 +492,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get contentFiltersOther => 'KHÁC';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'Xác minh tuổi của bạn trong cài đặt An toàn & Quyền riêng tư để mở khóa bộ lọc nội dung người lớn';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'Xác nhận bạn đủ 18 tuổi trở lên trong mục “$settingsPage” để mở khóa các bộ lọc này. Cài đặt nội dung NSFW được quản lý trên divine.video.';
-  }
-
-  @override
   String get contentFiltersShow => 'Hiện';
 
   @override
@@ -508,6 +499,27 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Lọc bỏ';
+
+  @override
+  String get contentFiltersShowDescription => 'Phát như bình thường';
+
+  @override
+  String get contentFiltersWarnDescription => 'Hỏi bạn trước';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Không bao giờ hiện';
+
+  @override
+  String get contentFiltersAgeGateTitle => 'Xác nhận bạn đủ 18 tuổi trở lên';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Việc này mở khóa các bộ lọc có biểu tượng ổ khóa.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Mở $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable =>
@@ -15954,7 +15966,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Trở thành người ủng hộ';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16023,6 +16035,17 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get supporterStoreNotInThisBuild =>
       'Trong phiên bản Divine này, gói thành viên chỉ có qua Google Play hoặc App Store. Những cách khác để ủng hộ Divine sắp ra mắt.';
+
+  @override
+  String get supporterPricePerMonth => 'mỗi tháng';
+
+  @override
+  String get supporterPricePerYear => 'mỗi năm';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Tiết kiệm $percent';
+  }
 
   @override
   String get supporterRestorePurchases => 'Khôi phục giao dịch mua';
