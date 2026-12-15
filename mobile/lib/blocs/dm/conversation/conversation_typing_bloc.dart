@@ -2,8 +2,11 @@
 // ABOUTME: Shows for 35 s after an accepted typing signal; a newer signal
 // ABOUTME: restarts it and a new message from the peer clears it.
 
+import 'dart:math' as math;
+
 import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:clock/clock.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
@@ -11,6 +14,8 @@ import 'package:rxdart/rxdart.dart';
 
 part 'conversation_typing_event.dart';
 part 'conversation_typing_state.dart';
+
+typedef _NewestPeerMessages = ({int? time, Set<String> ids});
 
 /// Whether the peer of an open 1:1 chat is typing.
 ///
@@ -39,19 +44,24 @@ class ConversationTypingBloc
     ConversationTypingStarted event,
     Emitter<ConversationTypingState> emit,
   ) {
-    final newestPeerMessageAt = _dmRepository
+    final newestPeerMessages = _dmRepository
         .watchMessages(_conversationId)
-        .scan<int?>(
-          (newest, messages, _) => messages
-              .where(
-                (message) => pubkeysEqual(message.senderPubkey, _peerPubkey),
-              )
-              .fold(
-                newest,
-                (latest, message) => _max(latest, message.createdAt),
-              ),
-          null,
-        )
+        .scan<_NewestPeerMessages>((newest, messages, _) {
+          var time = newest.time;
+          var ids = newest.ids;
+          for (final message in messages) {
+            if (!pubkeysEqual(message.senderPubkey, _peerPubkey)) continue;
+            final createdAt = message.createdAt;
+            if (time == null || createdAt > time) {
+              time = createdAt;
+              ids = {message.id};
+            } else if (createdAt == time && !ids.contains(message.id)) {
+              // A second message at the same timestamp can clear typing.
+              ids = {...ids, message.id};
+            }
+          }
+          return (time: time, ids: ids);
+        }, (time: null, ids: const <String>{}))
         .distinct()
         .share();
     final rawSignals = _dmRepository
@@ -62,9 +72,11 @@ class ConversationTypingBloc
     final signals = rawSignals
         .whereType<int>()
         .withLatestFrom(
-          newestPeerMessageAt.handleError((Object _) {}),
-          (signalAt, newest) =>
-              newest == null || signalAt > newest ? signalAt : null,
+          newestPeerMessages.handleError((Object _) {}),
+          (signalAt, newest) {
+            final newestAt = newest.time;
+            return newestAt == null || signalAt > newestAt ? signalAt : null;
+          },
         )
         .whereType<int>()
         .share();
@@ -74,7 +86,11 @@ class ConversationTypingBloc
     // fake-async test never sees the restart.
     final typing = Rx.merge([
       signals.map((signalAt) {
-        latestSignalAt = signalAt;
+        // A valid signal can be one second ahead to order it after a message
+        // from this same second. Keep that order above when deciding whether
+        // to show it. Use the local clock for clearing, like stored messages.
+        final nowSeconds = clock.now().millisecondsSinceEpoch ~/ 1000;
+        latestSignalAt = math.min(signalAt, nowSeconds);
         return true;
       }),
       signals
@@ -92,12 +108,13 @@ class ConversationTypingBloc
           // The first branch carries the same error; report it once.
           .handleError((Object _) {}),
     ]);
-    final peerMessageArrived = newestPeerMessageAt
+    final peerMessageArrived = newestPeerMessages
         .where((newest) {
           final signalAt = latestSignalAt;
+          final newestAt = newest.time;
           // A backfill can arrive after the live signal. Only a message the
           // peer sent at or after the signal means they stopped typing.
-          return newest != null && signalAt != null && newest >= signalAt;
+          return newestAt != null && signalAt != null && newestAt >= signalAt;
         })
         .map((_) => false);
 
@@ -112,6 +129,4 @@ class ConversationTypingBloc
       },
     );
   }
-
-  static int _max(int? a, int b) => a == null || b > a ? b : a;
 }

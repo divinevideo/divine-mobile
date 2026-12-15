@@ -1241,39 +1241,38 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
         expect(fromCarol, equals([carolAt]));
       });
 
-      // A peer whose clock runs ahead dates signals in this device's future,
-      // while a stored message's time never passes this device's clock.
-      test("emits a signal dated ahead of this device at this device's "
-          'time', () async {
-        final received = await listen();
+      test(
+        'preserves a signal timestamp within the allowed future skew',
+        () async {
+          final received = await listen();
 
-        wraps.add(await _wrap(createdAt: now + 30));
-        await pumpUntil(() => received.isNotEmpty, 'the signal never showed');
+          wraps.add(await _wrap(createdAt: now + 30));
+          await pumpUntil(() => received.isNotEmpty, 'the signal never showed');
 
-        expect(received, equals([now]));
-      });
+          expect(received, equals([now + 30]));
+        },
+      );
 
-      test("judges a later signal against the earlier one's own time, not "
-          'the time it was emitted at', () async {
-        final received = await listen();
-        final start = now;
-        wraps.add(await _wrap(createdAt: start + 30));
-        await pumpUntil(() => received.isNotEmpty, 'the signal never showed');
+      test(
+        'rejects an older signal even when both dates are in the future',
+        () async {
+          final received = await listen();
+          final start = now;
+          wraps.add(await _wrap(createdAt: start + 30));
+          await pumpUntil(() => received.isNotEmpty, 'the signal never showed');
 
-        // Dated after the time the first was emitted at, before its own time.
-        final older = await _wrap(createdAt: start + 20);
-        await deliver(older);
-        // A later clock gives the next signal a time of its own to wait for.
-        now = start + 5;
-        wraps.add(await _wrap(createdAt: start + 40));
-        await pumpUntil(
-          () => received.contains(start + 5),
-          'the newer signal never showed',
-        );
+          final older = await _wrap(createdAt: start + 20);
+          await deliver(older);
+          wraps.add(await _wrap(createdAt: start + 40));
+          await pumpUntil(
+            () => received.contains(start + 40),
+            'the newer signal never showed',
+          );
 
-        expect(signer.timesOpened(older), equals(1));
-        expect(received, equals([start, start + 5]));
-      });
+          expect(signer.timesOpened(older), equals(1));
+          expect(received, equals([start + 30, start + 40]));
+        },
+      );
     });
   });
 }

@@ -282,6 +282,42 @@ void main() {
         expect: () => [typing],
       );
 
+      test('a same-second post-message signal shows and a later message '
+          'clears it even while the signal is still ahead of this clock', () {
+        const now = 1700000100;
+        fakeAsync((async) {
+          final bloc = buildBloc();
+          final earlier = messageFrom(peerPubkey, createdAt: now);
+          bloc.add(const ConversationTypingStarted());
+          messages.add([earlier]);
+          async.flushMicrotasks();
+
+          signals.add(now + 1);
+          async.flushMicrotasks();
+          expect(bloc.state, typing);
+
+          final next = messageFrom(peerPubkey, createdAt: now);
+          messages.add([earlier, next]);
+          async.flushMicrotasks();
+          expect(bloc.state, notTyping);
+
+          signals.add(now + 20);
+          async.flushMicrotasks();
+          expect(bloc.state, typing);
+          async.elapse(const Duration(seconds: 1));
+          messages.add([
+            earlier,
+            next,
+            messageFrom(peerPubkey, createdAt: now + 1),
+          ]);
+          async.flushMicrotasks();
+          expect(bloc.state, notTyping);
+
+          unawaited(bloc.close());
+          async.flushMicrotasks();
+        }, initialTime: DateTime.fromMillisecondsSinceEpoch(now * 1000));
+      });
+
       blocTest<ConversationTypingBloc, ConversationTypingState>(
         'a signal that arrives before the message history loads never shows',
         build: buildBloc,
