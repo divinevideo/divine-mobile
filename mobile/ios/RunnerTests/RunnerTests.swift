@@ -9715,7 +9715,7 @@ final class ShaderVideoEffectTests: XCTestCase {
     let cx: Double = qx / s
     let cy: Double = qy / s
     let sheen: Double = 0.86 + 0.12 * cloud + 0.06 * fibre + 0.16 * tone
-    let shade: Double = sheen * (1 - 0.15 * (cx * cx + cy * cy))
+    let shade: Double = sheen * max(0, 1 - 0.15 * (cx * cx + cy * cy))
     let paper: [Double] = [0.04, 0.2, 0.38]
     let gridLine: [Double] = [0.66, 0.86, 0.98]
     let cyan: [Double] = [0.62, 0.87, 0.98]
@@ -11503,6 +11503,28 @@ final class MetalPreviewEffectTests: XCTestCase {
       LightLeakVideoEffect(params: ["intensity": 0.01]),
       StainedGlassVideoEffect(params: ["intensity": 1.0]),
     ])
+  }
+
+  func testBlueprintKeepsGridLinesVisibleWhenDrawnSmaller() throws {
+    // 720x1280 at default density has even grid spacing (g = 30, w = 1). At
+    // scale 0.5 (step = 2), output pixel centres land on odd frame coordinates
+    // while every grid line sits on an even coordinate; box-filtered coverage
+    // keeps the central major axis visibly brighter than neighbouring paper.
+    let source = fill(blank(width: 720, height: 1280)) { _, _ in (0.5, 0.5, 0.5) }
+    let effect = BlueprintVideoEffect(params: ["intensity": 1.0, "sensitivity": 0])
+    let small = try XCTUnwrap(drawChain([effect], over: source, at: 0.5))
+    CVPixelBufferLockBaseAddress(small, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(small, .readOnly) }
+    let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(small))
+      .assumingMemoryBound(to: UInt8.self)
+    let stride = CVPixelBufferGetBytesPerRow(small)
+    func red(_ x: Int, _ y: Int) -> Int {
+      Int(base[y * stride + x * 4 + 2])
+    }
+    let row = 325
+    XCTAssertGreaterThan(
+      red(180, row), red(184, row) + 8,
+      "central blueprint grid line should remain visible at 0.5 preview scale")
   }
 
   private func assertSpatialChainMatches(_ effects: [MetalVideoFrameEffect]) throws {

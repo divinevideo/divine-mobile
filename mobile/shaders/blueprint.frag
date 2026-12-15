@@ -98,7 +98,7 @@ void main() {
   float fibre = grain(floor(p / e));
   float cloud = mottle(q / (0.25 * s));
   vec2 corner = q / s;
-  float shade = (0.86 + 0.12 * cloud + 0.06 * fibre + 0.16 * tone) * (1.0 - 0.15 * dot(corner, corner));
+  float shade = (0.86 + 0.12 * cloud + 0.06 * fibre + 0.16 * tone) * max(0.0, 1.0 - 0.15 * dot(corner, corner));
   vec3 paper = vec3(0.04, 0.2, 0.38) * shade;
   vec3 board = mix(paper, vec3(0.66, 0.86, 0.98), grid);
   vec3 chalk = mix(vec3(0.62, 0.87, 0.98), vec3(0.97, 0.99, 1.0), white);

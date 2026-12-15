@@ -79,11 +79,11 @@ final class BlueprintVideoEffect: ShaderVideoEffect {
       return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
     }
 
-    // How much of the pixel at `x` the grid lines `g` apart and `w` wide
-    // cover, one of them at 0.
-    static float rule(float x, float g, float w) {
+    // How much of the output pixel at `x` (spanning `step` frame pixels) the
+    // grid lines `g` apart and `w` wide cover, one of them at 0.
+    static float rule(float x, float g, float w, float step) {
       float d = abs(fract(x / g + 0.5) - 0.5) * g;
-      return clamp(0.5 * w - d + 0.5, 0.0, 1.0);
+      return clamp(0.5 * w - d + 0.5 * step, 0.0, min(w, step)) / step;
     }
 
     kernel void divineBlueprint(
@@ -118,15 +118,16 @@ final class BlueprintVideoEffect: ShaderVideoEffect {
       float white = smoothstep(lo + 0.2, lo + 0.8, edge);
       float tone = (luma(color) + tl + tc + tr + ml + mr + bl + bc + br) / 9.0;
       float2 q = p - 0.5 * uSize;
+      float2 step = u[2].zw;
       float g = max(6.0, s / 24.0 / uDensity);
       float w = max(1.0, s / 1080.0);
-      float minor = max(rule(q.x, g, w), rule(q.y, g, w));
-      float major = max(rule(q.x, 5.0 * g, w), rule(q.y, 5.0 * g, w));
+      float minor = max(rule(q.x, g, w, step.x), rule(q.y, g, w, step.y));
+      float major = max(rule(q.x, 5.0 * g, w, step.x), rule(q.y, 5.0 * g, w, step.y));
       float grid = max(0.12 * minor, 0.3 * major);
       float fibre = grain(floor(p / e));
       float cloud = mottle(q / (0.25 * s));
       float2 corner = q / s;
-      float shade = (0.86 + 0.12 * cloud + 0.06 * fibre + 0.16 * tone) * (1.0 - 0.15 * dot(corner, corner));
+      float shade = (0.86 + 0.12 * cloud + 0.06 * fibre + 0.16 * tone) * max(0.0, 1.0 - 0.15 * dot(corner, corner));
       float3 paper = float3(0.04, 0.2, 0.38) * shade;
       float3 board = mix(paper, float3(0.66, 0.86, 0.98), grid);
       float3 chalk = mix(float3(0.62, 0.87, 0.98), float3(0.97, 0.99, 1.0), white);
