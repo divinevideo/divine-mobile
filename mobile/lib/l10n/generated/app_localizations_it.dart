@@ -15674,13 +15674,8 @@ class AppLocalizationsIt extends AppLocalizations {
       'Scorri il video per selezionare il fotogramma di copertina';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Parte $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Parte $number di $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episodio $number di $count';
   }
 
   @override

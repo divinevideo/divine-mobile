@@ -10,6 +10,7 @@ void main() {
     Widget buildSubject({
       DivineEpisodeThumbStatus status = DivineEpisodeThumbStatus.unwatched,
       double progress = 0,
+      bool showsProgress = true,
       bool isNew = false,
       Widget? thumbnail,
       VoidCallback? onTap,
@@ -27,6 +28,7 @@ void main() {
                 episodeLabel: '4',
                 status: status,
                 progress: progress,
+                showsProgress: showsProgress,
                 isNew: isNew,
                 thumbnail: thumbnail,
                 onTap: onTap,
@@ -79,6 +81,22 @@ void main() {
         );
 
         expect(filledWidth(tester), DivineEpisodeThumb.thumbnailWidth / 2);
+      });
+
+      testWidgets('the picture alone without showsProgress', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            status: DivineEpisodeThumbStatus.current,
+            progress: 0.5,
+            showsProgress: false,
+          ),
+        );
+
+        expect(find.byType(FractionallySizedBox), findsNothing);
+        expect(
+          tester.getSize(find.byType(DivineEpisodeThumb)).height,
+          DivineEpisodeThumb.thumbnailHeight,
+        );
       });
 
       testWidgets('a full bar when progress runs past the end', (tester) async {

@@ -15650,13 +15650,8 @@ class AppLocalizationsDe extends AppLocalizations {
       'Durch Video scrollen, um Cover-Frame auszuwählen';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Teil $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Teil $number von $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Folge $number von $count';
   }
 
   @override

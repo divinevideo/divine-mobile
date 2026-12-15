@@ -15371,13 +15371,8 @@ class AppLocalizationsId extends AppLocalizations {
       'Gulir video untuk memilih bingkai sampul';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return 'Bagian $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return 'Bagian $number dari $count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episode $number dari $count';
   }
 
   @override

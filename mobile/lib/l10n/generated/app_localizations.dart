@@ -26140,17 +26140,11 @@ abstract class AppLocalizations {
   /// **'Seek through video to select cover frame'**
   String get videoMetadataEditCoverStripSemanticLabel;
 
-  /// Tab label for one part of a 60-second recording posted as a series. The number is the part's position, not a quantity, so it is passed already formatted.
+  /// Names one episode in the strip on the post details screen of a 60-second recording, which is posted as a series: the screen reader label of its thumbnail, and in bold under the strip for the open episode. For example 'Episode 2 of 10'. The numbers are a position and a total, not quantities, so they are passed already formatted.
   ///
   /// In en, this message translates to:
-  /// **'Part {number}'**
-  String videoMetadataSeriesPartLabel(String number);
-
-  /// Screen reader label of a part tab, for example 'Part 2 of 10'. The numbers are a position and a total, not quantities, so they are passed already formatted.
-  ///
-  /// In en, this message translates to:
-  /// **'Part {number} of {count}'**
-  String videoMetadataSeriesPartSemanticLabel(String number, String count);
+  /// **'Episode {number} of {count}'**
+  String videoMetadataSeriesEpisodeLabel(String number, String count);
 
   /// Button in the editor of a 60-second recording, which is posted as a series of short parts. It cuts the video into a new part at the playhead.
   ///

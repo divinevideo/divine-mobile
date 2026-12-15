@@ -14790,13 +14790,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoMetadataEditCoverStripSemanticLabel => '커버 프레임 선택을 위해 동영상 탐색';
 
   @override
-  String videoMetadataSeriesPartLabel(String number) {
-    return '파트 $number';
-  }
-
-  @override
-  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
-    return '파트 $number/$count';
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return '$count화 중 $number화';
   }
 
   @override

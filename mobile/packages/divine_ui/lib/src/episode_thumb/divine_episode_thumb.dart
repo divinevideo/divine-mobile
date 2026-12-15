@@ -20,7 +20,9 @@ enum DivineEpisodeThumbStatus {
 ///
 /// Shows [thumbnail] at 44×78 with the episode's [episodeLabel] in its
 /// corner and a progress bar under it, so a row of them reads like a stories
-/// paginator. The touch target is at least 48 dp wide. The empty picture and
+/// paginator. Without [showsProgress] it is the picture alone, for a strip
+/// where no one has watched anything yet. The touch target is at least 48 dp
+/// wide. The empty picture and
 /// bar follow the appearance; the label and scrim sit on the picture, so they
 /// stay fixed.
 class DivineEpisodeThumb extends StatelessWidget {
@@ -29,6 +31,7 @@ class DivineEpisodeThumb extends StatelessWidget {
     required this.episodeLabel,
     required this.status,
     this.progress = 0,
+    this.showsProgress = true,
     this.isNew = false,
     this.thumbnail,
     this.onTap,
@@ -66,6 +69,10 @@ class DivineEpisodeThumb extends StatelessWidget {
   /// How far the current episode has played, from 0 to 1. Ignored unless
   /// [status] is [DivineEpisodeThumbStatus.current].
   final double progress;
+
+  /// Whether the progress bar shows under the picture. Turn it off where
+  /// watching has no meaning, such as a creator's own unposted episodes.
+  final bool showsProgress;
 
   /// Whether the episode came out since the viewer last watched the series.
   final bool isNew;
@@ -111,7 +118,7 @@ class DivineEpisodeThumb extends StatelessWidget {
                 isNew: isNew,
                 thumbnail: thumbnail,
               ),
-              _ProgressBar(filled: _filled),
+              if (showsProgress) _ProgressBar(filled: _filled),
             ],
           ),
         ),
