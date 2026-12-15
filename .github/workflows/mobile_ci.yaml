@@ -676,16 +676,21 @@ jobs:
         # --simulator already implies a debug build, so --debug is redundant.
         #
         # Podfile.lock is not checked in, so pod install looks every pod up
-        # on the CocoaPods CDN. On 2026-12-13 the CDN served an empty version
-        # list for LegacyUTType for at least eight minutes. pod install
-        # stopped with "specs repository is too out-of-date" before any test
-        # ran, in three merge-queue runs in a row (49164437107, 49164763102,
-        # 49165245909), and the pull requests dropped out of the queue. A
-        # plain retry would have hit the same empty file, so on that error
-        # alone the step retries with the spec index the last main run used,
-        # in which the lookup had succeeded. CocoaPods reads index files it
-        # already has without asking the CDN. If that index is missing or too
-        # old for a new pod, the last try fetches a fresh one. Any other
+        # on the CocoaPods CDN. On 2026-12-13 the CDN failed for at least
+        # eight minutes, and three merge-queue runs in a row stopped at pod
+        # install before any test ran, dropping their pull requests from the
+        # queue. It failed in two ways. In 49164437107 and 49164763102 the
+        # CDN did not answer its version check, so CocoaPods took the URL
+        # for a git repository, its clone failed, and it reported "Unable to
+        # add a source with url `https://cdn.cocoapods.org/` named `trunk`".
+        # In 49165245909 the CDN served an empty version list for
+        # LegacyUTType, reported as "specs repository is too out-of-date".
+        # A plain retry would have hit the same outage, so on those two
+        # errors alone the step retries with the spec index the last main
+        # run used, in which the lookup had succeeded. With that index in
+        # place the source already exists, and CocoaPods reads the index
+        # files it has without asking the CDN. If that index is missing or
+        # too old for a new pod, the last try fetches a fresh one. Any other
         # failure fails the step at once.
         run: |
           trunk="${HOME}/.cocoapods/repos/trunk"
@@ -699,18 +704,19 @@ jobs:
             if [ "$status" -eq 0 ]; then
               break
             fi
-            if [ "$attempt" -eq 3 ] || ! grep -q \
-              "specs repository is too out-of-date" \
+            if [ "$attempt" -eq 3 ] || ! grep -qF \
+              -e "specs repository is too out-of-date" \
+              -e "Unable to add a source with url \`https://cdn.cocoapods.org/\` named \`trunk\`" \
               "${RUNNER_TEMP}/config-only-${attempt}.log"; then
               exit "$status"
             fi
             rm -rf "$trunk"
             if [ "$attempt" -eq 1 ] && [ -d "$fallback" ]; then
-              echo "::warning::CocoaPods could not find a pod on its CDN; retrying with the spec index of the last main run"
+              echo "::warning::The CocoaPods CDN failed; retrying with the spec index of the last main run"
               mkdir -p "$(dirname "$trunk")"
               cp -R "$fallback" "$trunk"
             else
-              echo "::warning::CocoaPods could not find a pod on its CDN; retrying with a fresh spec index"
+              echo "::warning::The CocoaPods CDN failed; retrying with a fresh spec index"
               sleep 30
             fi
           done

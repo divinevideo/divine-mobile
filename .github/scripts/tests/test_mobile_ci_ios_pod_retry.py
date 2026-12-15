@@ -1,9 +1,11 @@
 """Runs the iOS Native Tests job's project-generation step against stubs.
 
-The step retries `flutter build ios --config-only` only when CocoaPods reports
-an out-of-date spec repository, which is how a CDN serving an empty version
-list for a pod shows up. The first retry uses the spec index the last main run
-saved, the last one a fresh index. Every other failure fails the step at once.
+The step retries `flutter build ios --config-only` only on the two errors a
+failing CocoaPods CDN produced: an out-of-date spec repository, when the CDN
+served an empty version list for a pod, and the trunk source that could not be
+added, when the CDN did not answer at all. The first retry uses the spec index
+the last main run saved, the last one a fresh index. Every other failure fails
+the step at once.
 """
 
 import json
@@ -24,11 +26,24 @@ STALE_SPECS = (
     "Error: CocoaPods's specs repository is too out-of-date to satisfy "
     "dependencies.\nTo update the CocoaPods specs, run:\n  pod repo update"
 )
+# What pod install printed in runs 49164437107 and 49164763102, when the CDN
+# did not answer and CocoaPods tried to clone its URL as a git repository.
+CDN_UNREACHABLE = (
+    "    [!] Unable to add a source with url `https://cdn.cocoapods.org/` "
+    "named `trunk`.\n"
+    "    (/opt/homebrew/bin/git clone https://cdn.cocoapods.org/ -- trunk\n"
+    "    fatal: repository 'https://cdn.cocoapods.org/' not found"
+)
+OTHER_SOURCE = (
+    "    [!] Unable to add a source with url "
+    "`https://github.com/example/specs.git` named `example-specs`."
+)
 
-# Each call takes the next outcome from FLUTTER_OUTCOMES: `stale` prints what
-# Flutter prints when pod install cannot find a pod, `broken` is any other
-# failure, `ok` succeeds. Every call also records which spec index CocoaPods
-# would read: the marker file of the trunk it finds, or `none`.
+# Each call takes the next outcome from FLUTTER_OUTCOMES: `stale` and
+# `unreachable` print what Flutter printed when the CocoaPods CDN failed,
+# `othersource` is a failing spec repository that is not the CDN, `broken` is
+# any other failure, `ok` succeeds. Every call also records which spec index
+# CocoaPods would read: the marker file of the trunk it finds, or `none`.
 FLUTTER_STUB = f"""#!/bin/bash
 index=$(cat "$HOME/.cocoapods/repos/trunk/source" 2>/dev/null || echo none)
 echo "flutter $* [index: $index]" >> "$CALLS"
@@ -36,7 +51,18 @@ count=$(grep -c '^flutter ' "$CALLS")
 outcome=$(echo "$FLUTTER_OUTCOMES" | cut -d, -f"$count")
 case "$outcome" in
   ok) exit 0 ;;
-  stale) printf '%s\\n' "{STALE_SPECS}"; exit 1 ;;
+  stale) cat <<'OUT'
+{STALE_SPECS}
+OUT
+    exit 1 ;;
+  unreachable) cat <<'OUT'
+{CDN_UNREACHABLE}
+OUT
+    exit 1 ;;
+  othersource) cat <<'OUT'
+{OTHER_SOURCE}
+OUT
+    exit 1 ;;
   broken) echo "Error: Xcode build settings could not be read"; exit 66 ;;
 esac
 echo "unexpected call $count" >&2
@@ -137,6 +163,26 @@ class MobileCiIosPodRetryTest(unittest.TestCase):
         self.assertTrue(calls[2].startswith("ruby "), calls)
         self.assertEqual(3, len(calls), calls)
         self.assertIn("spec index of the last main run", result.stdout)
+
+    def test_retries_with_the_main_index_when_the_cdn_does_not_answer(
+        self,
+    ) -> None:
+        result, calls = self._run("unreachable", "ok", main_index=True)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(
+            [f"{FLUTTER_CALL} [index: cdn]", f"{FLUTTER_CALL} [index: main]"],
+            calls[:2],
+        )
+        self.assertTrue(calls[2].startswith("ruby "), calls)
+
+    def test_fails_at_once_when_another_spec_source_cannot_be_added(
+        self,
+    ) -> None:
+        result, calls = self._run("othersource", main_index=True)
+
+        self.assertEqual(1, result.returncode)
+        self.assertEqual([f"{FLUTTER_CALL} [index: cdn]"], calls)
 
     def test_retries_with_a_fresh_index_when_main_saved_none(self) -> None:
         result, calls = self._run("stale", "ok", main_index=False)
