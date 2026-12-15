@@ -10439,6 +10439,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectColorSplash => 'Điểm nhấn màu';
 
   @override
+  String get videoEditorEffectCyberpunk => 'Cyberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Chu kỳ cầu vồng';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Retro';
 
   @override

@@ -10487,6 +10487,15 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectColorSplash => 'Percikan Warna';
 
   @override
+  String get videoEditorEffectCyberpunk => 'Cyberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Kitaran pelangi';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Retro';
 
   @override

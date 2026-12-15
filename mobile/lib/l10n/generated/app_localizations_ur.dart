@@ -10483,6 +10483,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectColorSplash => 'رنگ کی جھلک';
 
   @override
+  String get videoEditorEffectCyberpunk => 'سائبر پنک';
+
+  @override
+  String get videoEditorEffectVaporwave => 'ویپر ویو';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'قوس قزح کا چکر';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'ریٹرو';
 
   @override

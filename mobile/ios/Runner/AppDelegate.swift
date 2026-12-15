@@ -87,6 +87,8 @@ extension FlutterError: @retroactive Error {}
     IntroOutroVideoEffect.register()
     LookVideoEffect.register()
     ColorSplashVideoEffect.register()
+    StylizedLookVideoEffect.register()
+    RainbowCycleVideoEffect.register()
     AdjustVideoEffect.register()
     if #available(iOS 16.2, *) {
       // A Live Activity while the camera is open puts the Apple Watch remote
@@ -1067,6 +1069,18 @@ enum InstagramStoryShareChannel {
   /// while `LSApplicationQueriesSchemes` lists it.
   static let scheme = "instagram-stories"
 
+  /// The methods `InstagramStoryShareService` calls.
+  enum Method {
+    static let isAvailable = "isAvailable"
+    static let shareVideo = "shareVideo"
+  }
+
+  /// The arguments of `shareVideo`.
+  enum Argument {
+    static let path = "path"
+    static let appId = "appId"
+  }
+
   /// The video file exists but holds no bytes.
   struct EmptyVideoError: LocalizedError {
     var errorDescription: String? { "The video file is empty" }
@@ -1076,13 +1090,13 @@ enum InstagramStoryShareChannel {
     FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
       .setMethodCallHandler { call, result in
         switch call.method {
-        case "isAvailable":
+        case Method.isAvailable:
           result(isAvailable)
-        case "shareVideo":
+        case Method.shareVideo:
           let args = call.arguments as? [String: Any]
           shareVideo(
-            path: args?["path"] as? String,
-            appId: args?["appId"] as? String,
+            path: args?[Argument.path] as? String,
+            appId: args?[Argument.appId] as? String,
             result: result
           )
         default:
@@ -1106,6 +1120,8 @@ enum InstagramStoryShareChannel {
     [[backgroundVideoType: video]]
   }
 
+  /// Local only, so Universal Clipboard never carries the video to the
+  /// person's other devices.
   static func writeVideo(_ video: Data, to pasteboard: UIPasteboard) -> Int {
     pasteboard.setItems(
       pasteboardItems(video: video),
@@ -1120,6 +1136,27 @@ enum InstagramStoryShareChannel {
   static func clearVideo(from pasteboard: UIPasteboard, ifUnchangedSince changeCount: Int) {
     guard pasteboard.changeCount == changeCount else { return }
     pasteboard.items = []
+  }
+
+  /// Names the watermarked copy `WatermarkDownloadService` renders straight
+  /// into the app's caches folder, `watermarked_<micros>.mp4`.
+  static let renderFilePrefix = "watermarked_"
+  static let renderFileExtension = ".mp4"
+
+  /// Whether `path` is a watermarked render directly in the app's caches
+  /// folder, the only file the share puts on the pasteboard. Symlinks and `..`
+  /// are resolved first, so neither can pass off another file, such as a
+  /// decrypted DM video in a folder under the caches, as one.
+  static func isShareableVideoPath(_ path: String) -> Bool {
+    guard !path.isEmpty,
+      let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+    else { return false }
+    let file = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
+    let name = file.lastPathComponent
+    // Resolved again: a missing file keeps the `/private` its folder drops.
+    let folder = file.deletingLastPathComponent().resolvingSymlinksInPath().path
+    return folder == caches.resolvingSymlinksInPath().path
+      && name.hasPrefix(renderFilePrefix) && name.hasSuffix(renderFileExtension)
   }
 
   /// The bytes of the video at `path`, for the pasteboard.
@@ -1149,6 +1186,9 @@ enum InstagramStoryShareChannel {
   private static func shareVideo(path: String?, appId: String?, result: @escaping FlutterResult) {
     guard let path, let appId, !appId.isEmpty, let url = shareURL(appId: appId) else {
       return result(error("INVALID_ARGUMENT", "A video path and an app id are required"))
+    }
+    guard isShareableVideoPath(path) else {
+      return result(error("INVALID_ARGUMENT", "The video is not the app's watermarked render"))
     }
     guard isAvailable else {
       return result(error("UNAVAILABLE", "Instagram is not installed"))

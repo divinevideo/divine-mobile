@@ -1,11 +1,14 @@
 package co.openvine.app
 
+import android.content.Intent
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -16,9 +19,10 @@ import org.w3c.dom.Element
 
 /**
  * JVM coverage for the parts of the Instagram story share that touch no
- * Android type: the values of Instagram's intent contract, the copy into the
- * folder the provider serves, the error detail Dart logs, and whether the
- * plugin's constants agree with the manifest and the provider's paths file.
+ * Android type: the values of Instagram's intent contract, which file may be
+ * shared, the copy into the folder the provider serves and the sweep of
+ * expired copies, the error detail Dart logs, and whether the plugin's
+ * constants agree with the manifest and the provider's paths file.
  *
  * A mismatch in any of these fails only on a device, as an action that never
  * shows or a share that cannot build its content URI. Building the `Intent`,
@@ -52,14 +56,19 @@ class InstagramStorySharePluginTest {
                 targetPackage = "com.instagram.android",
                 mimeType = "video/mp4",
                 extras = mapOf("source_application" to "1234567890"),
+                // Without it Instagram cannot read the content URI.
+                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION,
             ),
-            instagramStoryIntentSpec("1234567890"),
+            instagramStoryIntentSpec("1234567890", sharesVideo = true),
         )
     }
 
     @Test
-    fun `the lookup for whether Instagram is installed carries no app id`() {
-        assertEquals(emptyMap<String, String>(), instagramStoryIntentSpec(null).extras)
+    fun `the lookup for whether Instagram is installed carries no app id or grant`() {
+        val lookup = instagramStoryIntentSpec(null, sharesVideo = false)
+
+        assertEquals(emptyMap<String, String>(), lookup.extras)
+        assertEquals(0, lookup.flags)
     }
 
     @Test
@@ -99,6 +108,28 @@ class InstagramStorySharePluginTest {
     }
 
     @Test
+    fun `the expiry sweep removes only expired share copies`() {
+        val dir = temp.newFolder("instagram_story_share")
+        val longAgo = System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(10)
+        fun file(name: String, modified: Long = System.currentTimeMillis()) =
+            File(dir, name).apply {
+                writeBytes(byteArrayOf(1))
+                assertTrue(setLastModified(modified))
+            }
+        val expired = file("story-1.mp4", longAgo)
+        val fresh = file("story-2.mp4")
+        val otherName = file("notes.mp4", longAgo)
+        val otherKind = file("story-3.mov", longAgo)
+
+        deleteExpiredInstagramStoryShareCopies(dir)
+
+        assertFalse(expired.exists())
+        assertTrue(fresh.exists())
+        assertTrue(otherName.exists())
+        assertTrue(otherKind.exists())
+    }
+
+    @Test
     fun `fails when the video does not exist`() {
         val cacheDir = temp.newFolder("cache")
 
@@ -127,6 +158,33 @@ class InstagramStorySharePluginTest {
         assertThrows(IOException::class.java) {
             copyToInstagramStoryShareDir(notADirectory, video("v.mp4", byteArrayOf(1)))
         }
+    }
+
+    @Test
+    fun `only a watermarked render directly in the cache directory is handed to Instagram`() {
+        val cacheDir = temp.newFolder("cache")
+        val other = temp.newFolder("cache2")
+
+        assertTrue(isWatermarkedRender(cacheDir, File(cacheDir, "watermarked_1.mp4")))
+        assertFalse(
+            isWatermarkedRender(cacheDir, File(cacheDir, "dm_videos/owner/watermarked_1.mp4")),
+        )
+        assertFalse(isWatermarkedRender(cacheDir, File(cacheDir, "video.mp4")))
+        assertFalse(isWatermarkedRender(cacheDir, File(cacheDir, "watermarked_1.mov")))
+        assertFalse(isWatermarkedRender(cacheDir, File(other, "watermarked_1.mp4")))
+        assertFalse(isWatermarkedRender(cacheDir, File(cacheDir, "../cache2/watermarked_1.mp4")))
+        assertFalse(isWatermarkedRender(cacheDir, cacheDir))
+    }
+
+    @Test
+    fun `a link named like a render does not pass off the file it points to`() {
+        val cacheDir = temp.newFolder("cache")
+        val dmVideo = File(File(cacheDir, "dm_videos").apply { mkdirs() }, "x.mp4")
+            .apply { writeBytes(byteArrayOf(1)) }
+        val link = File(cacheDir, "watermarked_1.mp4")
+        Files.createSymbolicLink(link.toPath(), dmVideo.toPath())
+
+        assertFalse(isWatermarkedRender(cacheDir, link))
     }
 
     @Test
@@ -173,7 +231,7 @@ class InstagramStorySharePluginTest {
 
         assertTrue(
             "queries: $visiblePackages",
-            instagramStoryIntentSpec(null).targetPackage in visiblePackages,
+            instagramStoryIntentSpec(null, sharesVideo = false).targetPackage in visiblePackages,
         )
     }
 }

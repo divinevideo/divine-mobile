@@ -190,6 +190,8 @@ class _EffectItem extends StatelessWidget {
           ? StutterTile(path: path)
           : type == EditorEffectType.handheldSway
           ? HandheldSwayTile(path: path)
+          : type == EditorEffectType.rainbowCycle
+          ? RainbowCycleTile(path: path)
           : type.isIntroOutro
           ? IntroOutroTile(path: path, type: type)
           : type == EditorEffectType.emojiRain && emojiPicture == null
@@ -490,6 +492,81 @@ ShaderTile handheldSwayTileOf(double loopValue) {
     ],
   );
 }
+
+/// The rainbow cycle tile: the thumbnail's hues turn round the colour wheel,
+/// once per [loop], through the effect's own shader; see
+/// [rainbowCycleTileOf]. It turns faster than the effect does by default, so
+/// the picker shows a whole turn in a few seconds, and still slower than the
+/// effect's flash-safe top speed.
+///
+/// With reduced motion it stands still, turned [rainbowCycleTileStill] of the
+/// way round.
+@visibleForTesting
+class RainbowCycleTile extends StatefulWidget {
+  const RainbowCycleTile({required this.path, super.key});
+
+  /// How long one turn of the tile takes.
+  static const loop = Duration(seconds: 3);
+
+  final String path;
+
+  @override
+  State<RainbowCycleTile> createState() => _RainbowCycleTileState();
+}
+
+class _RainbowCycleTileState extends State<RainbowCycleTile>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: RainbowCycleTile.loop,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      return;
+    }
+    if (!_controller.isAnimating) _controller.repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return _ShaderThumbnail(
+        path: widget.path,
+        tile: rainbowCycleTileOf(rainbowCycleTileStill),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => _ShaderThumbnail(
+        path: widget.path,
+        tile: rainbowCycleTileOf(_controller.value),
+      ),
+    );
+  }
+}
+
+/// How far round the colour wheel the rainbow cycle tile stands with reduced
+/// motion, and in the picker's still: a third of a turn, where reds lean
+/// green and greens blue.
+const double rainbowCycleTileStill = 1 / 3;
+
+/// The rainbow cycle tile [turn] of the way round the colour wheel, at full
+/// intensity, through the effect's own shader.
+@visibleForTesting
+ShaderTile rainbowCycleTileOf(double turn) => (
+  asset: 'shaders/rainbow_cycle.frag',
+  values: [1.0, 2 * math.pi * turn],
+);
 
 /// How the tile of an effect Divine draws itself shows it: the thumbnail
 /// through [asset], the same shader the native effect runs, with [values] for
@@ -1528,6 +1605,16 @@ ShaderTile? shaderTileOf(
       ]),
     ],
   ),
+  // One shader draws both stylized looks, told apart by its second value.
+  cyberpunkVideoEffectId => (
+    asset: 'shaders/stylized_look.frag',
+    values: const [1.0, 0.0],
+  ),
+  vaporwaveVideoEffectId => (
+    asset: 'shaders/stylized_look.frag',
+    values: const [1.0, 1.0],
+  ),
+  rainbowCycleVideoEffectId => rainbowCycleTileOf(rainbowCycleTileStill),
   _ when type.introOutroLook != null => (
     asset: _introOutroShader,
     values: introOutroTileValues(
@@ -1951,6 +2038,9 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     moonlightLookId => context.l10n.videoEditorEffectMoonlight,
     silverLookId => context.l10n.videoEditorEffectSilver,
     colorSplashVideoEffectId => context.l10n.videoEditorEffectColorSplash,
+    cyberpunkVideoEffectId => context.l10n.videoEditorEffectCyberpunk,
+    vaporwaveVideoEffectId => context.l10n.videoEditorEffectVaporwave,
+    rainbowCycleVideoEffectId => context.l10n.videoEditorEffectRainbowCycle,
     introFadeVideoEffectId => context.l10n.videoEditorEffectFadeIn,
     outroFadeVideoEffectId => context.l10n.videoEditorEffectFadeOut,
     introCircleVideoEffectId => context.l10n.videoEditorEffectCircleOpen,

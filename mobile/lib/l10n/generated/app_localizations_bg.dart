@@ -10572,6 +10572,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectColorSplash => 'Цветен акцент';
 
   @override
+  String get videoEditorEffectCyberpunk => 'Киберпънк';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Вейпъруейв';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Цикъл на дъгата';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Ретро';
 
   @override

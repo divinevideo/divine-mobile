@@ -17634,6 +17634,24 @@ abstract class AppLocalizations {
   /// **'Color Splash'**
   String get videoEditorEffectColorSplash;
 
+  /// Name of a video effect in the Looks group: a neon night colour grade with deep blacks, teal shadows, hot pink highlights and a glow round the lights. Keep the English genre name where speakers use it.
+  ///
+  /// In en, this message translates to:
+  /// **'Cyberpunk'**
+  String get videoEditorEffectCyberpunk;
+
+  /// Name of a video effect in the Looks group: a soft, faded pastel colour grade in pink, lavender and turquoise, after the 2010s internet art style that recalls the 80s and 90s. Keep the English name where speakers use it.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaporwave'**
+  String get videoEditorEffectVaporwave;
+
+  /// Name of a video effect in the Looks group: every colour of the video slowly turns round the colour wheel, through all the colours of the rainbow, while the brightness stays the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Rainbow Cycle'**
+  String get videoEditorEffectRainbowCycle;
+
   /// Name of a group in the video effects picker: effects that look like old media, such as VHS tape, old film or an old TV.
   ///
   /// In en, this message translates to:
