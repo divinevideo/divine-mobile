@@ -250,6 +250,70 @@ void main() {
         expect(changes.last.look?.custom, isNotNull);
       });
 
+      testWidgets('name each look Divine draws', (tester) async {
+        final names = {
+          TextLookType.hollow: l10n.videoEditorTextLookHollow,
+          TextLookType.echo: l10n.videoEditorEffectEcho,
+          TextLookType.chrome: l10n.videoEditorTextLookChrome,
+          TextLookType.wave: l10n.videoEditorEffectWave,
+          TextLookType.rainbow: l10n.videoEditorTextGradientRainbow,
+          TextLookType.breathe: l10n.videoEditorTextLookBreathe,
+        };
+        await pumpLook(tester);
+
+        for (final MapEntry(key: type, value: name) in names.entries) {
+          final tile = find.text(name);
+          await scrollUntilTappable(
+            tester,
+            tile,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(tile);
+          await tester.pump();
+
+          expect(changes.last.lookType, type, reason: name);
+        }
+      });
+
+      testWidgets('mark the look in use as selected', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpLook(
+          tester,
+          effects: TextEffects.none.withLookType(TextLookType.wave),
+        );
+        final wave = find.text(l10n.videoEditorEffectWave);
+        await scrollUntilTappable(
+          tester,
+          wave,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+        expect(
+          tester.getSemantics(wave),
+          isSemantics(
+            label: l10n.videoEditorEffectWave,
+            isSelected: true,
+          ),
+        );
+        final rainbow = find.text(l10n.videoEditorTextGradientRainbow);
+        await scrollUntilTappable(
+          tester,
+          rainbow,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(
+          tester.getSemantics(rainbow),
+          isSemantics(
+            label: l10n.videoEditorTextGradientRainbow,
+            isSelected: false,
+          ),
+        );
+        semantics.dispose();
+      });
+
       testWidgets('picking none takes the look away', (tester) async {
         await pumpLook(tester, effects: neon);
 

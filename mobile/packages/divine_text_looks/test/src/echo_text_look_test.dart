@@ -29,6 +29,10 @@ void main() {
         // The furthest copy is painted first, under the others.
         expect(alphas, orderedEquals(faintFirst));
         expect(distances, orderedEquals(farFirst));
+        // Each copy is fainter than the one nearer the text, and even the
+        // nearest is fainter than the letters.
+        expect(alphas.toSet(), hasLength(3));
+        expect(alphas.last, lessThan(pink.a));
         expect(copies.first.offset.dx, greaterThan(0));
         expect(copies.first.offset.dy, greaterThan(0));
       });

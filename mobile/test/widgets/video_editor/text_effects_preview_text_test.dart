@@ -5,6 +5,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -204,6 +205,49 @@ void main() {
           isNotEmpty,
         );
         expect(shifts.length, greaterThan(3));
+      });
+
+      testWidgets('fills a wave look with the gradient', (tester) async {
+        const red = Color(0xFFFF0000);
+        final boundary = GlobalKey();
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: RepaintBoundary(
+                key: boundary,
+                child: TextEffectsPreviewText(
+                  'Hello',
+                  style: style,
+                  effects: TextEffects.none.withLookType(TextLookType.wave),
+                  gradient: const TextGradient(colors: [red, red]),
+                ),
+              ),
+            ),
+          ),
+        );
+        final render =
+            boundary.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        final pixels = await tester.runAsync(() async {
+          final image = await render.toImage();
+          final data = await image.toByteData();
+          image.dispose();
+          return data!;
+        });
+
+        // White letters with the gradient lose their green: count the
+        // opaque pixels that are red, not white.
+        var redPixels = 0;
+        for (var i = 0; i < pixels!.lengthInBytes; i += 4) {
+          final (r, g, a) = (
+            pixels.getUint8(i),
+            pixels.getUint8(i + 1),
+            pixels.getUint8(i + 3),
+          );
+          if (a > 200 && r > 200 && g < 60) redPixels++;
+        }
+        expect(redPixels, greaterThan(50));
       });
 
       testWidgets('lays a wave look out again once its font loads', (
