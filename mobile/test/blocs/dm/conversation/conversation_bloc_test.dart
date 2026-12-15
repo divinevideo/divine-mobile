@@ -1041,12 +1041,11 @@ void main() {
             ),
             // Soft-unconfirmed: the durable queue keeps the pending bubble and
             // the retry sweep re-drives it, so surface no failure — treated as
-            // optimistically sent with no retry payload.
-            isA<ConversationState>().having(
-              (s) => s.sendStatus,
-              'sendStatus',
-              SendStatus.sent,
-            ),
+            // optimistically sent with no retry payload. This is the result
+            // every production send gets, so it must count the message.
+            isA<ConversationState>()
+                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
+                .having((s) => s.sentMessageCount, 'sentMessageCount', 1),
           ],
         );
 
@@ -1723,6 +1722,9 @@ void main() {
               ],
             );
           },
+          // A loaded, empty group: this queued first message starts it.
+          seed: () =>
+              const ConversationState(status: ConversationStatus.loaded),
           build: buildBloc,
           act: (bloc) => bloc.add(
             const ConversationMessageSent(
@@ -1736,11 +1738,16 @@ void main() {
               'sendStatus',
               SendStatus.sending,
             ),
-            isA<ConversationState>().having(
-              (s) => s.sendStatus,
-              'sendStatus',
-              SendStatus.sent,
-            ),
+            // Every production group send ends here, so it must count the
+            // message and the new group.
+            isA<ConversationState>()
+                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
+                .having((s) => s.sentMessageCount, 'sentMessageCount', 1)
+                .having(
+                  (s) => s.createdGroupChatCount,
+                  'createdGroupChatCount',
+                  1,
+                ),
           ],
         );
       });
