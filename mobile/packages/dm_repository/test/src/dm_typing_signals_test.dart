@@ -58,7 +58,138 @@ void main() {
       expect(dmTypingRumorKind, equals(23311));
       expect(dmTypingMaxAge, equals(const Duration(seconds: 60)));
       expect(dmTypingMaxFutureSkew, equals(const Duration(seconds: 60)));
-      expect(dmTypingIndicatorDuration, equals(const Duration(seconds: 30)));
+      expect(dmTypingSendInterval, equals(const Duration(seconds: 30)));
+      expect(dmTypingMaxPublishDelay, equals(const Duration(seconds: 30)));
+    });
+
+    test('the indicator shows for 35 seconds', () {
+      expect(dmTypingIndicatorDuration, equals(const Duration(seconds: 35)));
+    });
+  });
+
+  group('dmTypingSignalCreatedAt', () {
+    test('dates a signal now when nothing is newer', () {
+      expect(dmTypingSignalCreatedAt(nowSeconds: _now), equals(_now));
+      expect(
+        dmTypingSignalCreatedAt(
+          nowSeconds: _now,
+          lastSentAtSeconds: _now - 30,
+          newestOwnMessageAtSeconds: _now - 5,
+        ),
+        equals(_now),
+      );
+    });
+
+    test(
+      "dates it one second after the account's newest message when that is "
+      'this second or later',
+      () {
+        expect(
+          dmTypingSignalCreatedAt(
+            nowSeconds: _now,
+            newestOwnMessageAtSeconds: _now,
+          ),
+          equals(_now + 1),
+        );
+        expect(
+          dmTypingSignalCreatedAt(
+            nowSeconds: _now,
+            newestOwnMessageAtSeconds: _now + 3,
+          ),
+          equals(_now + 4),
+        );
+      },
+    );
+
+    test('dates it now when the newest message or last signal is a second '
+        'earlier', () {
+      expect(
+        dmTypingSignalCreatedAt(
+          nowSeconds: _now,
+          newestOwnMessageAtSeconds: _now - 1,
+        ),
+        equals(_now),
+      );
+      expect(
+        dmTypingSignalCreatedAt(
+          nowSeconds: _now,
+          lastSentAtSeconds: _now - 1,
+        ),
+        equals(_now),
+      );
+    });
+
+    test('dates it one second after the later of the last signal and the '
+        'newest message when both are ahead of now', () {
+      expect(
+        dmTypingSignalCreatedAt(
+          nowSeconds: _now,
+          lastSentAtSeconds: _now + 5,
+          newestOwnMessageAtSeconds: _now + 2,
+        ),
+        equals(_now + 6),
+      );
+      expect(
+        dmTypingSignalCreatedAt(
+          nowSeconds: _now,
+          lastSentAtSeconds: _now + 2,
+          newestOwnMessageAtSeconds: _now + 5,
+        ),
+        equals(_now + 6),
+      );
+    });
+
+    test('never dates a signal at or below the last one sent', () {
+      expect(
+        dmTypingSignalCreatedAt(
+          nowSeconds: _now - 10,
+          lastSentAtSeconds: _now,
+        ),
+        equals(_now + 1),
+      );
+      expect(
+        dmTypingSignalCreatedAt(nowSeconds: _now, lastSentAtSeconds: _now),
+        equals(_now + 1),
+      );
+    });
+  });
+
+  group('dmTypingRumor', () {
+    test('is an unsigned kind 23311 rumor with only the peer p tag', () {
+      final rumor = dmTypingRumor(
+        ownerPubkey: _owner,
+        peerPubkey: _peer.toUpperCase(),
+        createdAt: _now,
+      );
+
+      expect(rumor.kind, equals(dmTypingRumorKind));
+      expect(rumor.pubkey, equals(_owner));
+      expect(rumor.content, isEmpty);
+      expect(rumor.createdAt, equals(_now));
+      expect(
+        rumor.tags,
+        equals([
+          ['p', _peer],
+        ]),
+      );
+    });
+
+    test('is accepted by the receiver check', () {
+      final rumor = dmTypingRumor(
+        ownerPubkey: _peer,
+        peerPubkey: _owner,
+        createdAt: _now,
+      );
+
+      expect(
+        rejectTypingRumor(
+          rumorJson: rumor.toJson(),
+          ownerPubkey: _owner,
+          peerPubkey: _peer,
+          nowSeconds: _now,
+        ),
+        isNull,
+      );
     });
   });
 
