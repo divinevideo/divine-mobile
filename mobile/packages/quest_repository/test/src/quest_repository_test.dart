@@ -823,6 +823,118 @@ void main() {
       );
     });
 
+    group('local midnight', () {
+      // A day unlocks at local midnight, so a snapshot only describes the
+      // day its request started in, however late the response lands.
+      void stubFetches(List<Future<QuestProgressDocument> Function()> replies) {
+        var calls = 0;
+        when(
+          () => client.fetchProgress(
+            pubkey: _alice,
+            timeZone: any(named: 'timeZone'),
+          ),
+        ).thenAnswer((_) => replies[calls++]());
+      }
+
+      test('treats a refresh sent before midnight as stale after it', () async {
+        final beforeMidnight = Completer<QuestProgressDocument>();
+        stubFetches([
+          () => beforeMidnight.future,
+          () async => progressDocument(today: 11),
+        ]);
+        stubReport(progressDocument(today: 11, days: {11: withState('done')}));
+        final repository = build();
+        now = DateTime(2026, 11, 25, 23, 59, 59);
+        final refresh = repository.refreshProgress();
+        await pumpEventQueue();
+
+        now = DateTime(2026, 11, 26, 0, 0, 1);
+        beforeMidnight.complete(progressDocument(today: 10));
+        await refresh;
+        now = DateTime(2026, 11, 26, 0, 0, 30);
+        final reported = await repository.reportAppAction(
+          QuestAppAction.messageSent,
+        );
+
+        expect(reported?.day, equals(11));
+      });
+
+      test(
+        'treats a watched read sent before midnight as stale after it',
+        () async {
+          final beforeMidnight = Completer<QuestProgressDocument>();
+          stubFetches([
+            () => beforeMidnight.future,
+            () async => progressDocument(today: 11),
+          ]);
+          stubReport(
+            progressDocument(today: 11, days: {11: withState('done')}),
+          );
+          final repository = build();
+          now = DateTime(2026, 11, 25, 23, 59, 59);
+          final watched = repository.watchProgress().toList();
+          await pumpEventQueue();
+
+          now = DateTime(2026, 11, 26, 0, 0, 1);
+          beforeMidnight.complete(progressDocument(today: 10));
+          await watched;
+          now = DateTime(2026, 11, 26, 0, 0, 30);
+          final reported = await repository.reportAppAction(
+            QuestAppAction.messageSent,
+          );
+
+          expect(reported?.day, equals(11));
+        },
+      );
+
+      test('treats a report sent before midnight as stale after it', () async {
+        stubFetches([
+          () async => progressDocument(today: 10),
+          () async => progressDocument(
+            today: 11,
+            days: {7: withState('done')},
+          ),
+        ]);
+        final inviteReply = Completer<QuestProgressDocument>();
+        var reports = 0;
+        when(
+          () => client.reportQuest(
+            pubkey: any(named: 'pubkey'),
+            report: any(named: 'report'),
+          ),
+        ).thenAnswer(
+          (_) => reports++ == 0
+              ? inviteReply.future
+              : Future.value(
+                  progressDocument(
+                    today: 11,
+                    days: {7: withState('done'), 11: withState('done')},
+                  ),
+                ),
+        );
+        final repository = build();
+        now = DateTime(2026, 11, 25, 23, 59);
+        await repository.refreshProgress();
+
+        now = DateTime(2026, 11, 25, 23, 59, 59);
+        final invite = repository.reportAppAction(
+          QuestAppAction.inviteLinkShared,
+        );
+        await pumpEventQueue();
+        now = DateTime(2026, 11, 26, 0, 0, 1);
+        inviteReply.complete(
+          progressDocument(today: 10, days: {7: withState('done')}),
+        );
+        await invite;
+        now = DateTime(2026, 11, 26, 0, 0, 30);
+        final reported = await repository.reportAppAction(
+          QuestAppAction.messageSent,
+        );
+
+        expect(reported?.day, equals(11));
+      });
+    });
+
     group('dispose', () {
       test('keeps a read that lands afterwards out of the cache', () async {
         final reply = Completer<QuestProgressDocument>();

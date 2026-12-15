@@ -61,11 +61,13 @@ class QuestRepository {
   Stream<QuestProgress> watchProgress() {
     final initialEpoch = _writeEpoch;
     var fetchEpoch = initialEpoch;
+    DateTime? fetchStartedAt;
     return CacheSync.watchOne<QuestProgressDocument>(
           key: progressCacheKey,
           ttl: _progressTtl,
           fetch: () {
             fetchEpoch = _writeEpoch;
+            fetchStartedAt = _now();
             return _fetch();
           },
           fromJson: QuestProgressDocument.parse,
@@ -79,7 +81,10 @@ class QuestRepository {
               _writeEpoch == (result.isLive ? fetchEpoch : initialEpoch),
         )
         .map((result) {
-          _publish(result.data.progress, live: result.isLive);
+          _publish(
+            result.data.progress,
+            requestedAt: result.isLive ? fetchStartedAt : null,
+          );
           return result.data.progress;
         });
   }
@@ -89,9 +94,10 @@ class QuestRepository {
   /// Throws the exceptions [watchProgress] forwards.
   Future<QuestProgress> refreshProgress() async {
     final epoch = _writeEpoch;
+    final requestedAt = _now();
     final document = await _fetch();
     if (_writeEpoch != epoch) return _latest ?? document.progress;
-    await _store(document);
+    await _store(document, requestedAt: requestedAt);
     return document.progress;
   }
 
@@ -167,12 +173,13 @@ class QuestRepository {
         : await refreshProgress();
     final day = _reportableDay(progress, action);
     if (day == null) return null;
+    final requestedAt = _now();
     final document = await _client.reportQuest(
       pubkey: pubkey,
       report: QuestReport(questId: day.questId, day: day.day),
     );
     _writeEpoch++;
-    await _store(document);
+    await _store(document, requestedAt: requestedAt);
     return day;
   }
 
@@ -187,11 +194,14 @@ class QuestRepository {
         now.difference(liveAt) < _progressTtl;
   }
 
-  Future<void> _store(QuestProgressDocument document) async {
+  Future<void> _store(
+    QuestProgressDocument document, {
+    required DateTime requestedAt,
+  }) async {
     // Sign-out clears this account's cache entries and then disposes the
     // repository. A response that lands after that must not write them back.
     if (_changes.isClosed) return;
-    _publish(document.progress, live: true);
+    _publish(document.progress, requestedAt: requestedAt);
     try {
       await CacheSync.write<QuestProgressDocument>(
         key: progressCacheKey,
@@ -205,9 +215,12 @@ class QuestRepository {
     }
   }
 
-  void _publish(QuestProgress progress, {required bool live}) {
+  /// Publishes [progress]. A live snapshot passes the time its request
+  /// started as [requestedAt]: it describes the day that request was sent
+  /// in, so a response landing after local midnight is already stale.
+  void _publish(QuestProgress progress, {DateTime? requestedAt}) {
     _latest = progress;
-    if (live) _liveAt = _now();
+    if (requestedAt != null) _liveAt = requestedAt;
     if (!_changes.isClosed) _changes.add(progress);
   }
 }
