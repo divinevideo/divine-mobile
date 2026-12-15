@@ -3383,5 +3383,126 @@ void main() {
         expect(countB, equals(1));
       });
     });
+
+    group('getNewestMessageFromSender', () {
+      const owner = 'pubkey_owner';
+      const peer = 'pubkey_peer';
+      const kinds = {14, 15};
+
+      Future<void> insert(
+        String id, {
+        required int createdAt,
+        String sender = peer,
+        String conversation = conversationId1,
+        String ownerPubkey = owner,
+        int messageKind = 14,
+      }) async {
+        await dao.insertMessage(
+          id: id,
+          conversationId: conversation,
+          senderPubkey: sender,
+          content: 'hi',
+          createdAt: createdAt,
+          giftWrapId: 'wrap_$id',
+          messageKind: messageKind,
+          ownerPubkey: ownerPubkey,
+        );
+      }
+
+      Future<DirectMessageRow?> newest({
+        String conversation = conversationId1,
+        String sender = peer,
+        String ownerPubkey = owner,
+        Set<int> kindSet = kinds,
+      }) => dao.getNewestMessageFromSender(
+        conversationId: conversation,
+        senderPubkey: sender,
+        ownerPubkey: ownerPubkey,
+        kinds: kindSet,
+      );
+
+      test('returns the newest row from the sender', () async {
+        await insert('old', createdAt: 100);
+        await insert('new', createdAt: 200);
+        await insert('mid', createdAt: 150);
+
+        expect((await newest())?.id, equals('new'));
+      });
+
+      test('is null when the sender has no row', () async {
+        await insert('own', createdAt: 100, sender: owner);
+
+        expect(await newest(), isNull);
+      });
+
+      test('ignores rows from other senders', () async {
+        await insert('peer_row', createdAt: 100);
+        await insert('own_newer', createdAt: 200, sender: owner);
+
+        expect((await newest())?.id, equals('peer_row'));
+      });
+
+      test('ignores other conversations', () async {
+        await insert('here', createdAt: 100);
+        await insert('there', createdAt: 200, conversation: conversationId2);
+
+        expect((await newest())?.id, equals('here'));
+      });
+
+      test('ignores rows of kinds outside the set', () async {
+        await insert('text', createdAt: 100);
+        await insert('reaction', createdAt: 200, messageKind: 7);
+        await insert('deletion', createdAt: 300, messageKind: 5);
+
+        expect((await newest())?.id, equals('text'));
+      });
+
+      test('counts the kinds it is given', () async {
+        await insert('text', createdAt: 100);
+        await insert('nip04', createdAt: 200, messageKind: 4);
+
+        expect((await newest())?.id, equals('text'));
+        expect((await newest(kindSet: {4, 14, 15}))?.id, equals('nip04'));
+      });
+
+      test('returns a newer row the sender later deleted', () async {
+        await insert('kept', createdAt: 100);
+        await insert('gone', createdAt: 200);
+        await dao.markMessageDeleted('gone', ownerPubkey: owner);
+
+        final row = await newest();
+
+        expect(row?.id, equals('gone'));
+        expect(row?.isDeleted, isTrue);
+      });
+
+      test('returns a legacy row with an empty owner for the owner', () async {
+        await dao.insertMessage(
+          id: 'legacy',
+          conversationId: conversationId1,
+          senderPubkey: peer,
+          content: 'hi',
+          createdAt: 100,
+          giftWrapId: 'wrap_legacy',
+        );
+
+        expect((await newest())?.id, equals('legacy'));
+      });
+
+      test("reads only the given owner's copy", () async {
+        await insert('mine', createdAt: 100);
+        await insert('theirs', createdAt: 200, ownerPubkey: 'pubkey_other');
+
+        expect((await newest())?.id, equals('mine'));
+      });
+
+      test('breaks a created_at tie by the larger id', () async {
+        await insert('aaa', createdAt: 100);
+        await insert('zzz', createdAt: 100);
+        await insert('mmm', createdAt: 100);
+
+        expect((await newest())?.id, equals('zzz'));
+      });
+    });
   });
 }

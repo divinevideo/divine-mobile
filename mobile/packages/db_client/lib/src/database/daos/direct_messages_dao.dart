@@ -1190,6 +1190,37 @@ class DirectMessagesDao extends DatabaseAccessor<AppDatabase>
     return subject == null || subject.isEmpty ? null : subject;
   }
 
+  /// The newest message [senderPubkey] sent in [conversationId] for
+  /// [ownerPubkey], among rows whose inner kind is in [kinds]. Null when there
+  /// is none.
+  ///
+  /// Rows the sender later deleted count: a deletion takes back the content,
+  /// not what the sender chose when they wrote it, and the row keeps its tags.
+  ///
+  /// Ordered like [newestSubject]: newest `created_at` first, a tie going to
+  /// the larger id.
+  Future<DirectMessageRow?> getNewestMessageFromSender({
+    required String conversationId,
+    required String senderPubkey,
+    required String ownerPubkey,
+    required Set<int> kinds,
+  }) {
+    return (select(directMessages)
+          ..where(
+            (t) =>
+                t.conversationId.equals(conversationId) &
+                t.senderPubkey.equals(senderPubkey) &
+                t.messageKind.isIn(kinds) &
+                _visibleToOwner(t, ownerPubkey),
+          )
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.createdAt),
+            (t) => OrderingTerm.desc(t.id),
+          ])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
   /// The characters [String.trim] removes, so [newestSubject] skips every
   /// subject it would otherwise return empty.
   static const _subjectWhitespace =
