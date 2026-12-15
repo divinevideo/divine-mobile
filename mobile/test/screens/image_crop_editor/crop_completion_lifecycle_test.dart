@@ -181,13 +181,16 @@ void main() {
         testMaterialApp(home: editorWidget),
       );
       if (convertToUint8List) {
+        // Step one frame at a time: the editor fits the image 60 ms after
+        // decoding it, using the size of the last layout. A longer step can
+        // skip that layout, and the fit then scales the image to infinity.
         for (
           var i = 0;
-          i < 50 && (!ready || key.currentState?.imageInfos == null);
+          i < 300 && (!ready || key.currentState?.imageInfos == null);
           i++
         ) {
           await tester.runAsync(pumpEventQueue);
-          await tester.pump(const Duration(milliseconds: 100));
+          await tester.pump(const Duration(milliseconds: 16));
         }
         expect(ready, isTrue);
         expect(key.currentState!.imageInfos, isNotNull);
