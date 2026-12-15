@@ -1203,12 +1203,10 @@ void main() {
         when(() => client.hasKeys).thenReturn(true);
         when(() => client.publicKey).thenReturn(account);
         when(() => client.signer).thenReturn(bunkerSigner);
-        when(
-          () => client.writableRelays,
-        ).thenReturn(const ['wss://relay.example.com']);
-        when(
-          () => walletStore.hasLocalWallet(account),
-        ).thenAnswer((_) async => false);
+        when(() => client.writableRelays)
+            .thenReturn(const ['wss://relay.example.com']);
+        when(() => walletStore.hasLocalWallet(account))
+            .thenAnswer((_) async => false);
         when(() => walletStore.read(account)).thenAnswer((_) async => null);
         when(bunkerSigner.getPublicKey).thenAnswer((_) async => account);
 
@@ -1297,13 +1295,11 @@ void main() {
           await tester.pump(Duration.zero);
           expect(nip98Started.isCompleted, isTrue);
 
-          // Restrictions lift while the external signer approval is in flight.
+          // Restrictions lift while the external signer approval is in flight,
+          // and the pending signer completes in the same turn (before any
+          // Riverpod rebuild flush).
           isEnforced = false;
           container.invalidate(isAccountEnforcedProvider);
-          await tester.pump(Duration.zero);
-
-          // Completing the stale signature must not send DELETE or kind 5
-          // or issue a trailing relay read.
           releaseNip98.complete();
           await tester.pump(Duration.zero);
           expect(deleteRequests, 0);
@@ -1348,9 +1344,8 @@ void main() {
           when(() => entry.$1.hasKeys).thenReturn(true);
           when(() => entry.$1.publicKey).thenReturn(account);
           when(() => entry.$1.signer).thenReturn(entry.$2);
-          when(
-            () => entry.$1.writableRelays,
-          ).thenReturn(const ['wss://relay.example.com']);
+          when(() => entry.$1.writableRelays)
+              .thenReturn(const ['wss://relay.example.com']);
           when(entry.$2.getPublicKey).thenAnswer((_) async => account);
           when(
             () => entry.$1.readCurrentVersion(
@@ -1359,9 +1354,8 @@ void main() {
             ),
           ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
         }
-        when(
-          () => walletStore.hasLocalWallet(account),
-        ).thenAnswer((_) async => false);
+        when(() => walletStore.hasLocalWallet(account))
+            .thenAnswer((_) async => false);
         when(() => walletStore.read(account)).thenAnswer((_) async => null);
 
         final staleNip98Started = Completer<void>();
@@ -1460,7 +1454,8 @@ void main() {
           await tester.pump(Duration.zero);
           expect(staleNip98Started.isCompleted, isTrue);
 
-          // Replace NostrClient for the same pubkey (fresh session reconnect).
+          // Replace NostrClient for the same pubkey and complete the stale
+          // signer in the same turn (before any Riverpod rebuild flush).
           container
               .read(nostrSessionProvider.notifier)
               .update(
@@ -1469,10 +1464,6 @@ void main() {
                   client: freshClient,
                 ),
               );
-          await tester.pump(Duration.zero);
-
-          // Completing the stale signature must not send DELETE or kind 5
-          // or issue a trailing relay read on the replaced client.
           releaseStaleNip98.complete();
           await tester.pump(Duration.zero);
           expect(staleDeletes, 0);
@@ -1512,12 +1503,10 @@ void main() {
         when(() => client.hasKeys).thenReturn(true);
         when(() => client.publicKey).thenReturn(account);
         when(() => client.signer).thenReturn(bunkerSigner);
-        when(
-          () => client.writableRelays,
-        ).thenReturn(const ['wss://relay.example.com']);
-        when(
-          () => walletStore.hasLocalWallet(account),
-        ).thenAnswer((_) async => false);
+        when(() => client.writableRelays)
+            .thenReturn(const ['wss://relay.example.com']);
+        when(() => walletStore.hasLocalWallet(account))
+            .thenAnswer((_) async => false);
         when(() => walletStore.read(account)).thenAnswer((_) async => null);
         when(() => walletStore.delete(account)).thenAnswer((_) async {});
         when(bunkerSigner.getPublicKey).thenAnswer((_) async => account);
@@ -1658,15 +1647,12 @@ void main() {
         when(() => client.hasKeys).thenReturn(true);
         when(() => client.publicKey).thenReturn(account);
         when(() => client.signer).thenReturn(bunkerSigner);
-        when(
-          () => client.writableRelays,
-        ).thenReturn(const ['wss://relay.example.com']);
-        when(
-          () => walletStore.hasLocalWallet(account),
-        ).thenAnswer((_) async => true);
-        when(
-          () => walletStore.read(account),
-        ).thenAnswer((_) async => WalletLocalState.empty(account));
+        when(() => client.writableRelays)
+            .thenReturn(const ['wss://relay.example.com']);
+        when(() => walletStore.hasLocalWallet(account))
+            .thenAnswer((_) async => true);
+        when(() => walletStore.read(account))
+            .thenAnswer((_) async => WalletLocalState.empty(account));
         when(() => walletStore.write(any())).thenAnswer((_) async {});
         when(bunkerSigner.getPublicKey).thenAnswer((_) async => account);
 
@@ -1688,12 +1674,11 @@ void main() {
             pubkey: account,
           ),
         ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
-        when(
-          () => client.readEvents(any(), useCache: any(named: 'useCache')),
-        ).thenAnswer(
-          (_) async =>
-              const QueryResult(events: [], endedBy: QueryEnd.complete),
-        );
+        when(() => client.readEvents(any(), useCache: any(named: 'useCache')))
+            .thenAnswer(
+              (_) async =>
+                  const QueryResult(events: [], endedBy: QueryEnd.complete),
+            );
         final published = <Event>[];
         when(
           () => client.publishEventAwaitOk(
@@ -1829,12 +1814,10 @@ void main() {
         when(() => client.hasKeys).thenReturn(true);
         when(() => client.publicKey).thenReturn(account);
         when(() => client.signer).thenReturn(bunkerSigner);
-        when(
-          () => client.writableRelays,
-        ).thenReturn(const ['wss://relay.example.com']);
-        when(
-          () => walletStore.hasLocalWallet(account),
-        ).thenAnswer((_) async => false);
+        when(() => client.writableRelays)
+            .thenReturn(const ['wss://relay.example.com']);
+        when(() => walletStore.hasLocalWallet(account))
+            .thenAnswer((_) async => false);
         when(() => walletStore.read(account)).thenAnswer((_) async => null);
         when(bunkerSigner.getPublicKey).thenAnswer((_) async => account);
 
@@ -2017,14 +2000,12 @@ void main() {
               ),
               authServiceProvider.overrideWithValue(auth),
               activeEnforcementPubkeyProvider.overrideWithValue(account),
-              accountEnforcementStatusProvider.overrideWith(
-                (ref) async {
-                  statusFetches++;
-                  return const AccountEnforcementStatus(
-                    kind: AccountEnforcementKind.noRestrictionReported,
-                  );
-                },
-              ),
+              accountEnforcementStatusProvider.overrideWith((ref) async {
+                statusFetches++;
+                return const AccountEnforcementStatus(
+                  kind: AccountEnforcementKind.noRestrictionReported,
+                );
+              }),
               isProtectedMinorProvider.overrideWithValue(true),
               protectedMinorClearanceProvider.overrideWithValue(false),
               isAccountEnforcedProvider.overrideWithValue(false),

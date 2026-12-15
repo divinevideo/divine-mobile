@@ -176,6 +176,194 @@ void main() {
       expect(approvals, [false, true, false]);
     });
 
+    test('resume invalidation coalesces with an in-flight interactive retry '
+        'instead of discarding it for a passive read', () async {
+      final authService = _MockAuthService();
+      when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      final nip98 = _MockNip98AuthService();
+      final approvals = <bool>[];
+      final interactiveStarted = Completer<void>();
+      final releaseInteractive = Completer<void>();
+      when(
+        () => nip98.createAuthToken(
+          url: any(named: 'url'),
+          method: HttpMethod.get,
+          allowUserInteraction: any(named: 'allowUserInteraction'),
+        ),
+      ).thenAnswer((call) async {
+        final interactive = call.namedArguments[#allowUserInteraction] as bool;
+        approvals.add(interactive);
+        if (!interactive) return null;
+        if (!interactiveStarted.isCompleted) {
+          interactiveStarted.complete();
+          await releaseInteractive.future;
+        }
+        final now = DateTime.utc(2026);
+        return Nip98Token(
+          token: 'approved-token',
+          signedEvent: Event(_pubkeyA, 27235, const [], ''),
+          createdAt: now,
+          expiresAt: now.add(const Duration(minutes: 1)),
+        );
+      });
+      var httpRequests = 0;
+      final container = ProviderContainer(
+        overrides: [
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          currentAuthRpcCapabilityProvider.overrideWithValue(
+            AuthRpcCapability.rpcReady,
+          ),
+          authServiceProvider.overrideWithValue(authService),
+          nip98AuthServiceProvider.overrideWithValue(nip98),
+          currentEnvironmentProvider.overrideWithBuild(
+            (_, _) => EnvironmentConfig.production,
+          ),
+          instrumentedHttpClientFactoryProvider.overrideWithValue(
+            () => MockClient((request) async {
+              httpRequests++;
+              expect(request.headers['authorization'], 'Nostr approved-token');
+              return http.Response(
+                jsonEncode({'pubkey': _pubkeyA, 'status': 'suspended'}),
+                200,
+              );
+            }),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(accountEnforcementStatusProvider, (_, _) {});
+
+      // Passive cold read fails because external signer refuses silent auth.
+      await expectLater(
+        container.read(accountEnforcementStatusProvider.future),
+        throwsA(_failedRead),
+      );
+
+      // User taps Retry, launching interactive signer approval.
+      retryAccountEnforcementStatus(container);
+      final firstFuture = container.read(
+        accountEnforcementStatusProvider.future,
+      );
+      await interactiveStarted.future;
+
+      // AppLifecycleHandler invalidates on resume while interactive approval
+      // or the HTTP request is still in flight.
+      container.invalidate(accountEnforcementStatusProvider);
+      final resumedFuture = container.read(
+        accountEnforcementStatusProvider.future,
+      );
+      await container.pump();
+
+      // Completing the interactive signer resolves the resumed read and
+      // records enforcement memory without spawning a passive read.
+      releaseInteractive.complete();
+      final status = await resumedFuture;
+      await firstFuture;
+
+      expect(status.kind, AccountEnforcementKind.suspended);
+      expect(approvals, [false, true]);
+      expect(httpRequests, 1);
+      expect(container.read(isAccountEnforcedProvider), isTrue);
+      expect(
+        container.read(accountRestrictionMemoryProvider).read(_pubkeyA)?.kind,
+        AccountEnforcementKind.suspended,
+      );
+    });
+
+    test('account switch does not coalesce onto a prior account in-flight '
+        'interactive retry', () async {
+      final authService = _MockAuthService();
+      when(() => authService.canPublishNostrWritesNow).thenReturn(true);
+      final active = NotifierProvider<_ActivePubkey, String?>(
+        _ActivePubkey.new,
+      );
+      final nip98 = _MockNip98AuthService();
+      final interactiveStarted = Completer<void>();
+      final releaseInteractive = Completer<void>();
+      final approvals = <bool>[];
+      when(
+        () => nip98.createAuthToken(
+          url: any(named: 'url'),
+          method: HttpMethod.get,
+          allowUserInteraction: any(named: 'allowUserInteraction'),
+        ),
+      ).thenAnswer((call) async {
+        final interactive = call.namedArguments[#allowUserInteraction] as bool;
+        approvals.add(interactive);
+        if (!interactive) return null;
+        if (!interactiveStarted.isCompleted) {
+          interactiveStarted.complete();
+          await releaseInteractive.future;
+        }
+        final now = DateTime.utc(2026);
+        return Nip98Token(
+          token: 'approved-a',
+          signedEvent: Event(_pubkeyA, 27235, const [], ''),
+          createdAt: now,
+          expiresAt: now.add(const Duration(minutes: 1)),
+        );
+      });
+      final httpCompleted = Completer<void>();
+      final container = ProviderContainer(
+        overrides: [
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          currentAuthRpcCapabilityProvider.overrideWithValue(
+            AuthRpcCapability.rpcReady,
+          ),
+          authServiceProvider.overrideWithValue(authService),
+          activeEnforcementPubkeyProvider.overrideWith(
+            (ref) => ref.watch(active),
+          ),
+          nip98AuthServiceProvider.overrideWithValue(nip98),
+          currentEnvironmentProvider.overrideWithBuild(
+            (_, _) => EnvironmentConfig.production,
+          ),
+          instrumentedHttpClientFactoryProvider.overrideWithValue(
+            () => MockClient((request) async {
+              if (!httpCompleted.isCompleted) {
+                httpCompleted.complete();
+              }
+              return http.Response(
+                jsonEncode({'pubkey': _pubkeyA, 'status': 'suspended'}),
+                200,
+              );
+            }),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(accountEnforcementStatusProvider, (_, _) {});
+
+      await expectLater(
+        container.read(accountEnforcementStatusProvider.future),
+        throwsA(_failedRead),
+      );
+
+      retryAccountEnforcementStatus(container);
+      await interactiveStarted.future;
+
+      // Switching to account B must not inherit account A's interactive fetch.
+      container.read(active.notifier).switchTo(_pubkeyB);
+      await expectLater(
+        container.read(accountEnforcementStatusProvider.future),
+        throwsA(_failedRead),
+      );
+      expect(approvals, [false, true, false]);
+
+      releaseInteractive.complete();
+      await httpCompleted.future;
+      await container.pump();
+      expect(
+        container.read(accountRestrictionMemoryProvider).read(_pubkeyB),
+        isNull,
+      );
+      expect(
+        container.read(accountRestrictionMemoryProvider).read(_pubkeyA),
+        isNull,
+      );
+    });
+
     test('a developer override answers without a request', () async {
       final authService = _MockAuthService();
       when(() => authService.currentPublicKeyHex).thenReturn(_pubkeyA);
@@ -190,9 +378,7 @@ void main() {
 
       container
           .read(accountEnforcementDevOverrideProvider.notifier)
-          .simulate(
-            simulated,
-          );
+          .simulate(simulated);
       final result = await container.read(
         accountEnforcementStatusProvider.future,
       );

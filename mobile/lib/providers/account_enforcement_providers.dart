@@ -1,6 +1,8 @@
 // ABOUTME: Riverpod infrastructure exposing Funnelcake enforcement status for the active account.
 // ABOUTME: Retains only confirmed restrictions so unavailable refreshes cannot erase warnings.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -40,17 +42,40 @@ final accountStatusApiClientProvider = Provider<AccountStatusApiClient>(
 
 class _InteractiveStatusRetry {
   String? owner;
+  String? inFlightPubkey;
+  AccountStatusApiClient? inFlightClient;
+  Future<AccountEnforcementStatus>? inFlightFetch;
 
   bool consume(String pubkey) {
     final interactive = owner == pubkey;
     owner = null;
     return interactive;
   }
+
+  void clearIfDifferent(String? pubkey) {
+    if (owner != pubkey) owner = null;
+    if (inFlightPubkey != pubkey) {
+      inFlightPubkey = null;
+      inFlightClient = null;
+      inFlightFetch = null;
+    }
+  }
+
+  void clear() {
+    owner = null;
+    inFlightPubkey = null;
+    inFlightClient = null;
+    inFlightFetch = null;
+  }
 }
 
-final _interactiveStatusRetryProvider = Provider<_InteractiveStatusRetry>(
-  (ref) => _InteractiveStatusRetry(),
-);
+final _interactiveStatusRetryProvider = Provider<_InteractiveStatusRetry>((
+  ref,
+) {
+  final retry = _InteractiveStatusRetry();
+  ref.onDispose(retry.clear);
+  return retry;
+});
 
 class _InteractiveStatusRetrySignal
     extends Notifier<({String? pubkey, int nonce})> {
@@ -170,11 +195,12 @@ accountEnforcementStatusProvider =
       final pubkey = ref.watch(activeEnforcementPubkeyProvider);
       final retry = ref.read(_interactiveStatusRetryProvider);
       if (authState != AuthState.authenticated) {
-        retry.owner = null;
+        retry.clear();
         return const AccountEnforcementStatus(
           kind: AccountEnforcementKind.signedOut,
         );
       }
+      retry.clearIfDifferent(pubkey);
       final interactive = pubkey != null && retry.consume(pubkey);
       if (kDebugMode) {
         final devOverride = ref.watch(accountEnforcementDevOverrideProvider);
@@ -188,13 +214,55 @@ accountEnforcementStatusProvider =
         throw const AccountStatusSignerNotReady();
       }
 
-      final repository = interactive
-          ? AccountEnforcementRepository(
-              apiClient: ref.watch(_accountStatusClientProvider(true)),
-            )
-          : ref.watch(accountEnforcementRepositoryProvider);
       final memory = ref.read(accountRestrictionMemoryProvider);
-      final status = await repository.fetchCurrentStatus(pubkey: pubkey);
+      final Future<AccountEnforcementStatus> fetch;
+      if (interactive || retry.inFlightPubkey == pubkey) {
+        final interactiveClient = ref.watch(_accountStatusClientProvider(true));
+        final existingInteractive =
+            retry.inFlightPubkey == pubkey &&
+                identical(retry.inFlightClient, interactiveClient)
+            ? retry.inFlightFetch
+            : null;
+        if (existingInteractive != null) {
+          // Keep an in-flight user-approved interactive fetch alive across a
+          // same-account resume invalidation (e.g. returning from an external
+          // signer app) instead of discarding it for a passive read whose
+          // signer returns null.
+          fetch = existingInteractive;
+        } else if (interactive) {
+          final repository = AccountEnforcementRepository(
+            apiClient: interactiveClient,
+          );
+          final started = repository.fetchCurrentStatus(pubkey: pubkey);
+          retry
+            ..inFlightPubkey = pubkey
+            ..inFlightClient = interactiveClient
+            ..inFlightFetch = started;
+          void clearInFlight() {
+            if (identical(retry.inFlightFetch, started)) {
+              retry
+                ..inFlightPubkey = null
+                ..inFlightClient = null
+                ..inFlightFetch = null;
+            }
+          }
+
+          unawaited(
+            started.then<void>(
+              (_) => clearInFlight(),
+              onError: (Object _, StackTrace _) => clearInFlight(),
+            ),
+          );
+          fetch = started;
+        } else {
+          final repository = ref.watch(accountEnforcementRepositoryProvider);
+          fetch = repository.fetchCurrentStatus(pubkey: pubkey);
+        }
+      } else {
+        final repository = ref.watch(accountEnforcementRepositoryProvider);
+        fetch = repository.fetchCurrentStatus(pubkey: pubkey);
+      }
+      final status = await fetch;
       if (!ref.mounted) return status;
       memory.record(pubkey, status);
       return status;

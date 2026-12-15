@@ -386,18 +386,52 @@ final _foregroundRetractionEpochProvider = Provider<_ForegroundRetractionEpoch>(
   },
 );
 
-/// A pending or completed retraction for the signer-backed session.
-final _receiveRetractionsProvider = Provider<Map<String, _RetractionAttempt>>((
-  ref,
-) {
-  final attempts = <String, _RetractionAttempt>{};
-  ref.onDispose(() {
+class _RetractionRegistry {
+  _RetractionRegistry(this._ref);
+
+  final Ref _ref;
+  final Map<String, _RetractionAttempt> attempts = {};
+
+  bool isLiveFor(
+    String pubkey,
+    NostrClient client,
+    _RetractionAttempt attempt,
+  ) {
+    if (attempt.cancelled || !_ref.mounted) return false;
+    if (!identical(attempts[pubkey], attempt)) return false;
+    if (_ref.read(currentAuthStateProvider) != AuthState.authenticated) {
+      return false;
+    }
+    final session = _ref.read(nostrSessionProvider);
+    if (session.pubkey != pubkey ||
+        !identical(session.client, client) ||
+        !session.isReadyForActiveClient) {
+      return false;
+    }
+    if (_ref.read(activeEnforcementPubkeyProvider) != pubkey) {
+      return false;
+    }
+    return shouldRetractWalletReceiveEndpoints(
+      isAuthenticated: true,
+      isNostrSessionReady: true,
+      isProtectedMinor: _ref.read(isProtectedMinorProvider),
+      isAccountEnforced: _ref.read(isAccountEnforcedProvider),
+    );
+  }
+
+  void dispose() {
     for (final attempt in attempts.values) {
       attempt.cancel();
     }
     attempts.clear();
-  });
-  return attempts;
+  }
+}
+
+/// A pending or completed retraction for the signer-backed session.
+final _receiveRetractionsProvider = Provider<_RetractionRegistry>((ref) {
+  final registry = _RetractionRegistry(ref);
+  ref.onDispose(registry.dispose);
+  return registry;
 });
 
 class _InteractiveReceiveRetractionGrant {
@@ -522,8 +556,9 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
   if (isNewStatusRetry) {
     grant.lastHandledRetryNonce = statusRetry.nonce;
   }
+  final retractionRegistry = ref.read(_receiveRetractionsProvider);
+  final retractions = retractionRegistry.attempts;
   if (auth != AuthState.authenticated || pubkey == null || client == null) {
-    final retractions = ref.read(_receiveRetractionsProvider);
     for (final attempt in retractions.values) {
       attempt.cancel();
     }
@@ -534,7 +569,6 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
     return;
   }
   grant.clearIfDifferent(pubkey);
-  final retractions = ref.read(_receiveRetractionsProvider);
   final retractedLightning = ref.read(_retractedLightningAddressesProvider);
   final incomplete = ref.read(_incompleteReceiveRetractionsProvider);
   final normalizedPubkey = pubkey.toLowerCase();
@@ -618,36 +652,44 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
         );
         attempt = created;
         retractions[pubkey] = created;
+        bool isAttemptLive() =>
+            retractionRegistry.isLiveFor(pubkey, client, created);
         created.task = _retractWalletReceiveEndpoints(
           ref,
           pubkey,
           client,
           allowInteractiveSigner: allowInteractiveSigner,
           canUseInteractiveSigner: canPrompt,
-          isRetractionActive: () => !created.cancelled,
+          isRetractionActive: isAttemptLive,
           isLightningAddressRetracted: () =>
               identical(retractedLightning[normalizedPubkey], client),
           onLightningAddressRetracted: () {
-            if (!created.cancelled && identical(retractions[pubkey], created)) {
+            if (isAttemptLive()) {
               retractedLightning[normalizedPubkey] = client;
             }
           },
         );
       }
       await attempt.task;
-      if (!attempt.cancelled && identical(retractions[pubkey], attempt)) {
+      final stillLive = retractionRegistry.isLiveFor(pubkey, client, attempt);
+      if (stillLive) {
         attempt.completed = true;
         incomplete.remove(pubkey);
       }
-      if (ref.mounted && !attempt.cancelled) {
+      if (ref.mounted && stillLive) {
         ref.read(_receiveRetractionStatusRevisionProvider.notifier).bump();
       }
     } on Object catch (error) {
-      if (attempt != null && identical(retractions[pubkey], attempt)) {
+      final stillLive =
+          attempt != null &&
+          retractionRegistry.isLiveFor(pubkey, client, attempt);
+      if (stillLive) {
         retractions.remove(pubkey);
         incomplete[pubkey] = client;
+      } else if (attempt != null && identical(retractions[pubkey], attempt)) {
+        retractions.remove(pubkey);
       }
-      if (!ref.mounted || (attempt?.cancelled ?? false)) return;
+      if (!ref.mounted || !stillLive) return;
       ref.read(_receiveRetractionStatusRevisionProvider.notifier).bump();
       Log.warning(
         'Wallet endpoint retraction incomplete (${error.runtimeType})',
@@ -824,7 +866,7 @@ final walletAccountCleanupProvider =
         return (_) async {};
       }
       return (pubkey) async {
-        ref.read(_receiveRetractionsProvider).remove(pubkey)?.cancel();
+        ref.read(_receiveRetractionsProvider).attempts.remove(pubkey)?.cancel();
         final removedIncomplete =
             ref.read(_incompleteReceiveRetractionsProvider).remove(pubkey) !=
             null;
