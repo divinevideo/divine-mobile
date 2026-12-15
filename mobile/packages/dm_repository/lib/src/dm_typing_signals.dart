@@ -1,12 +1,19 @@
 // ABOUTME: Pure typing-signal pieces for NIP-17 DMs (#11817): the constants,
 // ABOUTME: the injected share policy, the `["signals","typing"]` marker
-// ABOUTME: builder and the rumor-level validator for received typing signals.
+// ABOUTME: builder and reader, and the rumor-level validator for received
+// ABOUTME: typing signals.
 
 /// Tag name of the signals marker inside a kind-14 or kind-15 rumor.
 const String dmSignalsTagName = 'signals';
 
 /// The only signal value this client writes.
 const String dmSignalsTypingValue = 'typing';
+
+/// The most values a `signals` tag may list for its marker to count.
+const int dmSignalsMaxValues = 8;
+
+/// The longest a single `signals` value may be for the marker to count.
+const int dmSignalsMaxValueLength = 32;
 
 /// Rumor kind of an ephemeral typing signal.
 const int dmTypingRumorKind = 23311;
@@ -86,6 +93,27 @@ List<List<String>> dmSignalsMarkerTags({
   return const [
     [dmSignalsTagName, dmSignalsTypingValue],
   ];
+}
+
+/// Whether a stored message's decoded `tags_json` carries the typing marker.
+///
+/// True only for exactly one `signals` tag whose values are all strings, at
+/// most [dmSignalsMaxValues] of them, each at most [dmSignalsMaxValueLength]
+/// UTF-16 code units long (Dart `String.length`), and one of them is
+/// [dmSignalsTypingValue]. Anything else, including
+/// a value that is not a list of tags, is false. Never throws.
+bool dmSignalsListTyping(Object? tags) {
+  if (tags is! List) return false;
+  final signalsTags = tags.whereType<List<dynamic>>().where(
+    (tag) => tag.isNotEmpty && tag.first == dmSignalsTagName,
+  );
+  if (signalsTags.length != 1) return false;
+  final values = signalsTags.single.skip(1).toList();
+  return values.length <= dmSignalsMaxValues &&
+      values.every(
+        (value) => value is String && value.length <= dmSignalsMaxValueLength,
+      ) &&
+      values.contains(dmSignalsTypingValue);
 }
 
 /// Why a decrypted typing rumor was refused.

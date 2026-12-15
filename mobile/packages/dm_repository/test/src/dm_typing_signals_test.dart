@@ -329,4 +329,160 @@ void main() {
       });
     });
   });
+
+  group('dmSignalsListTyping', () {
+    test('is true for a signals tag beside a p tag', () {
+      expect(
+        dmSignalsListTyping([
+          ['p', _peer],
+          ['signals', 'typing'],
+        ]),
+        isTrue,
+      );
+    });
+
+    test('is true when typing sits among other signal values', () {
+      expect(
+        dmSignalsListTyping([
+          ['signals', 'read', 'typing'],
+        ]),
+        isTrue,
+      );
+    });
+
+    test('is false for a null value', () {
+      expect(dmSignalsListTyping(null), isFalse);
+    });
+
+    test('is false for a value that is not a list', () {
+      expect(dmSignalsListTyping('not a list'), isFalse);
+    });
+
+    test('is false for an empty list', () {
+      expect(dmSignalsListTyping(<Object>[]), isFalse);
+    });
+
+    test('is false for a signals tag with no values', () {
+      expect(
+        dmSignalsListTyping([
+          ['signals'],
+        ]),
+        isFalse,
+      );
+    });
+
+    test('is false for a signals tag without typing', () {
+      expect(
+        dmSignalsListTyping([
+          ['signals', 'read'],
+        ]),
+        isFalse,
+      );
+    });
+
+    test('is false when the signals tag is repeated', () {
+      expect(
+        dmSignalsListTyping([
+          ['signals', 'typing'],
+          ['signals', 'typing'],
+        ]),
+        isFalse,
+      );
+    });
+
+    test('is false when a signals tag lists more than the value cap', () {
+      final values = [
+        for (var i = 0; i < dmSignalsMaxValues; i++) 'v$i',
+        dmSignalsTypingValue,
+      ];
+      expect(values, hasLength(dmSignalsMaxValues + 1));
+      expect(
+        dmSignalsListTyping([
+          [dmSignalsTagName, ...values],
+        ]),
+        isFalse,
+      );
+    });
+
+    test('is true at exactly the value cap', () {
+      final values = [
+        for (var i = 0; i < dmSignalsMaxValues - 1; i++) 'v$i',
+        dmSignalsTypingValue,
+      ];
+      expect(values, hasLength(dmSignalsMaxValues));
+      expect(
+        dmSignalsListTyping([
+          [dmSignalsTagName, ...values],
+        ]),
+        isTrue,
+      );
+    });
+
+    test('is false when a value is longer than the length cap', () {
+      expect(
+        dmSignalsListTyping([
+          [dmSignalsTagName, dmSignalsTypingValue, 'x' * 33],
+        ]),
+        isFalse,
+      );
+    });
+
+    test('is true when a value is exactly the length cap', () {
+      expect(
+        dmSignalsListTyping([
+          [dmSignalsTagName, dmSignalsTypingValue, 'x' * 32],
+        ]),
+        isTrue,
+      );
+    });
+
+    test('is false when a value is not a string', () {
+      expect(
+        dmSignalsListTyping([
+          [dmSignalsTagName, dmSignalsTypingValue, 1],
+        ]),
+        isFalse,
+      );
+    });
+
+    test('is false for a tag name in another case', () {
+      expect(
+        dmSignalsListTyping([
+          ['Signals', 'typing'],
+        ]),
+        isFalse,
+      );
+    });
+
+    test('is false when the value is in another case', () {
+      expect(
+        dmSignalsListTyping([
+          ['signals', 'Typing'],
+        ]),
+        isFalse,
+      );
+    });
+
+    test('is false when only a tag with another name lists typing', () {
+      expect(
+        dmSignalsListTyping([
+          ['t', 'typing'],
+        ]),
+        isFalse,
+      );
+    });
+
+    test('does not throw on malformed tag entries', () {
+      expect(
+        dmSignalsListTyping([
+          'signals',
+          null,
+          <Object>[],
+          [1, 'typing'],
+          {'signals': 'typing'},
+        ]),
+        isFalse,
+      );
+    });
+  });
 }
