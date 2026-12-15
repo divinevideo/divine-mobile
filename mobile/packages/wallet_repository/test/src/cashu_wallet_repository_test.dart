@@ -3374,6 +3374,7 @@ void main() {
     group('advertising again after a retraction', () {
       late List<Event> sent;
       late Event? relayAdvertisement;
+      late bool relaysHonorDeletion;
       final deletionTime = DateTime.fromMillisecondsSinceEpoch(
         1765500010 * 1000,
         isUtc: true,
@@ -3382,6 +3383,7 @@ void main() {
       CashuWalletRepository walletOn(
         WalletLocalStore localStore, {
         bool Function()? canSendZaps,
+        DateTime? at,
       }) {
         final wallet = CashuWalletRepository(
           accountPubkey: accountPub,
@@ -3393,9 +3395,10 @@ void main() {
             defaultMintUrl: mintUrl,
             nutzapsEnabled: true,
           ),
-          // Every step runs in the deletion's clock second, the case where a
-          // NIP-09 coordinate deletion still covers an advertisement.
-          clock: () => deletionTime,
+          // Unless told otherwise, a step runs in the deletion's clock
+          // second, the case where a NIP-09 coordinate deletion still covers
+          // an advertisement.
+          clock: () => at ?? deletionTime,
           mintClientFactory: (url) =>
               CashuMintClient(url, httpClient: mint.createHttpClient()),
         );
@@ -3406,6 +3409,7 @@ void main() {
       setUp(() {
         sent = [];
         relayAdvertisement = null;
+        relaysHonorDeletion = true;
         when(
           () => nostr.readCurrentVersion(
             kind: WalletKind.nutzapInfo,
@@ -3426,7 +3430,9 @@ void main() {
         ).thenAnswer((call) async {
           final event = call.positionalArguments.first as Event;
           sent.add(event);
-          if (event.kind == WalletKind.deletion) relayAdvertisement = null;
+          if (event.kind == WalletKind.deletion && relaysHonorDeletion) {
+            relayAdvertisement = null;
+          }
           return okPublish(event);
         });
       });
@@ -3453,6 +3459,61 @@ void main() {
           expect(fresh.createdAt, greaterThan(cached.createdAt));
         },
       );
+
+      for (final honored in [true, false]) {
+        test(
+          'the same wallet advertises past the deletion second after a '
+          'retraction it could not record locally '
+          '(relays ${honored ? 'honor' : 'ignore'} the deletion)',
+          () async {
+            relaysHonorDeletion = honored;
+            registerFallbackValue(WalletLocalState.empty(accountPub));
+            final backing = InMemoryWalletLocalStore();
+            var readable = true;
+            final flakyStore = _MockWalletLocalStore();
+            when(() => flakyStore.read(accountPub)).thenAnswer((_) async {
+              if (!readable) throw StateError('keystore unavailable');
+              return backing.read(accountPub);
+            });
+            when(() => flakyStore.write(any())).thenAnswer(
+              (call) => backing.write(
+                call.positionalArguments.single as WalletLocalState,
+              ),
+            );
+            await walletOn(
+              backing,
+              at: deletionTime.subtract(const Duration(minutes: 1)),
+            ).ensureInitialized();
+            relayAdvertisement = advertisements().single;
+            sent.clear();
+
+            // A wallet caches its state after the first read, so the failure
+            // has to hit the instance's first load: the retraction itself.
+            var receiving = false;
+            final wallet = walletOn(flakyStore, canSendZaps: () => receiving);
+            readable = false;
+            await wallet.retractReceiveEndpoints();
+            final deletion = sent.single;
+            expect(deletion.kind, WalletKind.deletion);
+            sent.clear();
+
+            // Storage recovers without the cutoff, and receiving is allowed
+            // again on the same instance.
+            readable = true;
+            receiving = true;
+            expect(
+              (await backing.read(accountPub))?.nutzapRetractionAt,
+              isNull,
+            );
+            await wallet.refresh();
+
+            expect(
+              advertisements().single.createdAt,
+              greaterThan(deletion.createdAt),
+            );
+          },
+        );
+      }
     });
 
     test('withdraw-only refresh skips both Lightning address sync and '

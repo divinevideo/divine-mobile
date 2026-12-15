@@ -571,6 +571,7 @@ class CashuWalletRepository implements WalletRepository {
     final needsPublish =
         read is CurrentVersionAbsent ||
         retractionAt != null ||
+        _lastNutzapRetractionAt != null ||
         local10019 == null ||
         existingInfo == null ||
         existingInfo.pubkeyXOnly != expectedXOnly ||
