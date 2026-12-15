@@ -9,6 +9,7 @@ import android.util.Base64;
 import android.util.Log;
 
 import androidx.annotation.RequiresApi;
+import androidx.annotation.VisibleForTesting;
 import androidx.security.crypto.EncryptedSharedPreferences;
 import androidx.security.crypto.MasterKey;
 
@@ -34,6 +35,10 @@ public class FlutterSecureStorage {
     private StorageCipher storageCipher;
     private StorageCipherFactory storageCipherFactory;
     private Boolean failedToUseEncryptedSharedPreferences = false;
+    // Divine: one EncryptedSharedPreferences per preferences name. Building it
+    // opens the Keystore master key and decrypts both Tink keysets, 20-60 ms on
+    // a Galaxy S26, and upstream 9.2.4 did that on every call (#11990).
+    private final Map<String, SharedPreferences> encryptedPreferencesByName = new HashMap<>();
 
     public FlutterSecureStorage(Context context, Map<String, Object> options) {
         this.options = options;
@@ -132,6 +137,11 @@ public class FlutterSecureStorage {
         editor.clear();
         if (!getUseEncryptedSharedPreferences()) {
             storageCipherFactory.storeCurrentAlgorithms(editor);
+            // Divine: clearing the raw file also removes the Tink keysets that a
+            // cached EncryptedSharedPreferences for this name still holds in
+            // memory. Rebuild it on next use, as upstream would, so it writes a
+            // keyset to the file again instead of encrypting with a lost one.
+            encryptedPreferencesByName.remove(SHARED_PREFERENCES_NAME);
         }
         editor.apply();
     }
@@ -147,9 +157,10 @@ public class FlutterSecureStorage {
     }
     @SuppressWarnings({"ConstantConditions"})
     private void ensureInitialized() {
-        // Check if already initialized.
-        // TODO: Disable for now because this will break mixed usage of secureSharedPreference
-//        if (preferences != null) return;
+        // Divine: upstream's `if (preferences != null) return;` stays off, because
+        // one instance serves calls with different options and would hand an
+        // encrypted store to an unencrypted call. getEncryptedSharedPreferences()
+        // caches per name instead, and the migration below still runs per call.
 
         ensureOptions();
 
@@ -167,7 +178,7 @@ public class FlutterSecureStorage {
         }
         if (getUseEncryptedSharedPreferences() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
-                preferences = initializeEncryptedSharedPreferencesManager(applicationContext);
+                preferences = getEncryptedSharedPreferences();
                 checkAndMigrateToEncrypted(nonEncryptedPreferences, preferences);
             } catch (Exception e) {
                 Log.e(TAG, "EncryptedSharedPreferences initialization failed", e);
@@ -236,7 +247,21 @@ public class FlutterSecureStorage {
     }
 
     @RequiresApi(api = Build.VERSION_CODES.M)
-    private SharedPreferences initializeEncryptedSharedPreferencesManager(Context context) throws GeneralSecurityException, IOException {
+    private SharedPreferences getEncryptedSharedPreferences() throws GeneralSecurityException, IOException {
+        SharedPreferences cached = encryptedPreferencesByName.get(SHARED_PREFERENCES_NAME);
+        if (cached != null) {
+            return cached;
+        }
+        // A failed build throws before anything is cached, so the caller's
+        // fallback to the unencrypted file is the same as upstream's.
+        SharedPreferences created = initializeEncryptedSharedPreferencesManager(applicationContext);
+        encryptedPreferencesByName.put(SHARED_PREFERENCES_NAME, created);
+        return created;
+    }
+
+    @VisibleForTesting
+    @RequiresApi(api = Build.VERSION_CODES.M)
+    SharedPreferences initializeEncryptedSharedPreferencesManager(Context context) throws GeneralSecurityException, IOException {
         MasterKey key = new MasterKey.Builder(context)
                 .setKeyGenParameterSpec(
                         new KeyGenParameterSpec
