@@ -100,6 +100,14 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
     /// the main thread at plugin registration. Idempotent — safe to call
     /// once per process.
     private static func preWarmFrameworks() {
+        #if targetEnvironment(simulator)
+        // The iOS Simulator has no hardware camera, capture microphone, or
+        // hardware H.264 encoder to pre-warm. Running a throwaway 1080p
+        // AVAssetWriter + AVAudioSession.setCategory at utility QoS on a busy
+        // simulator can stall mediaserverd/VideoToolbox for over a minute,
+        // starving concurrent AVPlayer item preparation.
+        return
+        #else
         DispatchQueue.global(qos: .utility).async {
             #if os(iOS)
             // 1. AudioToolbox + AVAudioSession + mediaserverd XPC roundtrip.
@@ -158,6 +166,7 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
                 DivineCameraLog.shared.warning("VideoToolbox pre-warm failed: \(error.localizedDescription)", name: "DivineCamera.Prewarm")
             }
         }
+        #endif
     }
     
     @objc private func handleAutoStop(_ notification: Notification) {
