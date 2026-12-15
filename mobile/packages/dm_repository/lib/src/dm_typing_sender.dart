@@ -1,0 +1,399 @@
+// ABOUTME: Sends ephemeral typing signals for an open 1:1 chat (#11819): at
+// ABOUTME: most one per person every 30 s, only to an allowlisted inbox relay.
+
+import 'dart:async';
+
+import 'package:dm_repository/src/dm_send_budget.dart';
+import 'package:dm_repository/src/dm_typing_signals.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
+import 'package:nostr_sdk/nostr.dart';
+import 'package:nostr_sdk/signer/nostr_signer.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+/// What became of one request to send a typing signal.
+enum DmTypingSendOutcome {
+  /// The wrap went out to the person's allowlisted inbox relays.
+  sent,
+
+  /// A signal to this person started less than [dmTypingSendInterval] ago, or
+  /// one is being sent now.
+  throttled,
+
+  /// Sending typing is switched off, or the account cannot sign right now.
+  sendDisabled,
+
+  /// The chat is not one typing goes to: no account is signed in with a
+  /// signer, the app is not in the foreground, typing is not shared, the
+  /// account is restricted, the chat is a message request, or the person is
+  /// hidden from DMs (or that is not known yet), an official account or the
+  /// account itself.
+  notEligible,
+
+  /// The person's newest message in the chat does not list `typing`.
+  peerDoesNotShare,
+
+  /// None of the person's inbox relays is on the allowlist, or their inbox
+  /// is not advertised or could not be read.
+  noQualifyingRelay,
+
+  /// The newest message to the person that this device sent and a relay
+  /// confirmed this session, or the last signal, is dated more than 59
+  /// seconds ahead of this device: the signal after it would be more than
+  /// [dmTypingMaxFutureSkew] ahead, which receivers refuse, and one dated
+  /// earlier would never show.
+  ownMessageInFuture,
+
+  /// Nothing went out: the send policy or the person's DM hide state,
+  /// checked before and after sealing, refused them, or no relay took the
+  /// wrap.
+  refused,
+
+  /// The signer did not seal the signal.
+  signerFailed,
+
+  /// The signal was not sealed or written within [dmTypingMaxPublishDelay],
+  /// a message to the person went out or the session changed first, or its
+  /// publish failed with an error.
+  dropped,
+}
+
+/// A person's inbox as a typing signal reads it: the relays their kind-10050
+/// lists when a relay returned it, else `null`, and whether the read was
+/// inconclusive rather than finding no list.
+typedef DmTypingInbox = ({List<String>? relays, bool unreadable});
+
+/// The account a typing signal goes out for: its owner, the session it was
+/// read in, and its signer.
+typedef DmTypingSendSession = ({
+  String owner,
+  int generation,
+  NostrSigner signer,
+});
+
+/// Sends typing signals to the person in an open 1:1 chat.
+///
+/// Every gate is checked on each request, in a fixed order: the switch, the
+/// session and the 30-second slot, then the chat's eligibility, the person's
+/// marker and their inbox, before anything is signed. A signal goes only to
+/// the person's kind-10050 relays that are on the allowlist, never to the
+/// relay pool. A signal is one kind-21059 wrap: no copy for the account,
+/// no queue or ledger row and no alert. Neither the sender nor the inbox
+/// lookup it makes logs a public key or a wrap id.
+///
+/// What it remembers (the 30-second slot, the last signal's date, the newest
+/// message the account sent, the inbox lookup) is per person and per session,
+/// and is dropped when the session changes.
+class DmTypingSender {
+  /// Creates a sender from the repository's sources.
+  ///
+  /// [isEnabled] must be false whenever the account cannot sign right now.
+  /// [isCurrent] answers whether a [DmTypingSendSession] is still the
+  /// repository's. [inboxRelays] reads the person's inbox, logging nothing
+  /// that names them. [isPermitted] applies the send policy. [isHidden] is
+  /// the person's DM hide state, true while unknown.
+  DmTypingSender({
+    required NostrClient nostrClient,
+    required bool Function() isEnabled,
+    required Set<String> relayAllowlist,
+    required DmTypingSendSession? Function() session,
+    required bool Function(DmTypingSendSession session) isCurrent,
+    required Stream<bool> Function(String peer) watchEligible,
+    required Future<bool> Function(String peer) peerSharesTyping,
+    required Future<DmTypingInbox> Function(String peer) inboxRelays,
+    required Future<bool> Function(String peer) isPermitted,
+    required bool Function(String peer, String owner) isHidden,
+    DateTime Function() now = DateTime.now,
+  }) : _nostrClient = nostrClient,
+       _isEnabled = isEnabled,
+       _allowlist = {
+         for (final url in relayAllowlist) normalizeRelayUrl(url) ?? url,
+       },
+       _session = session,
+       _isCurrent = isCurrent,
+       _watchEligible = watchEligible,
+       _peerSharesTyping = peerSharesTyping,
+       _inboxRelays = inboxRelays,
+       _isPermitted = isPermitted,
+       _isHidden = isHidden,
+       _now = now;
+
+  final NostrClient _nostrClient;
+  final bool Function() _isEnabled;
+  final Set<String> _allowlist;
+  final DmTypingSendSession? Function() _session;
+  final bool Function(DmTypingSendSession session) _isCurrent;
+  final Stream<bool> Function(String peer) _watchEligible;
+  final Future<bool> Function(String peer) _peerSharesTyping;
+  final Future<DmTypingInbox> Function(String peer) _inboxRelays;
+  final Future<bool> Function(String peer) _isPermitted;
+  final bool Function(String peer, String owner) _isHidden;
+  final DateTime Function() _now;
+
+  /// The session [_people] belongs to; it is cleared when that changes.
+  ({String owner, int generation})? _scope;
+  final Map<String, _PersonState> _people = {};
+
+  _PersonState _stateFor(DmTypingSendSession session, String peer) {
+    if (_scope != (owner: session.owner, generation: session.generation)) {
+      _people.clear();
+      _scope = (owner: session.owner, generation: session.generation);
+    }
+    return _people.putIfAbsent(peer, _PersonState.new);
+  }
+
+  /// Sends one typing signal to [peerPubkey] when every gate allows it.
+  ///
+  /// The 30-second slot is taken once the cheap gates pass, and kept whether
+  /// the attempt ends [DmTypingSendOutcome.sent], `refused`, `signerFailed`
+  /// or `dropped` until a message to the person clears it, so a slow or
+  /// failing signer is asked at most once per slot, and never for longer than
+  /// the slot's [dmTypingMaxPublishDelay]. A refusing send policy, a failing
+  /// signer or a failing publish is an outcome; an error reading the chat's
+  /// eligibility or the person's stored messages propagates.
+  Future<DmTypingSendOutcome> send(String peerPubkey) async {
+    if (!_isEnabled()) return DmTypingSendOutcome.sendDisabled;
+    final session = _session();
+    final peer = peerPubkey.toLowerCase();
+    if (session == null || peer == session.owner.toLowerCase()) {
+      return DmTypingSendOutcome.notEligible;
+    }
+    final state = _stateFor(session, peer);
+    if (state.sending || state.holdsSlot(_now())) {
+      return DmTypingSendOutcome.throttled;
+    }
+    state.sending = true;
+    try {
+      return await _send(session, peer, state);
+    } finally {
+      state.sending = false;
+    }
+  }
+
+  /// Records that the account's message to [peerPubkey], dated
+  /// [createdAtSeconds], reached a relay: the next keystroke may signal at
+  /// once, and its signal is dated after that message. A signal still being
+  /// sent is dropped: raised before the message, it must not show the person
+  /// typing once they have finished.
+  void messageSent(String peerPubkey, int createdAtSeconds) {
+    final session = _session();
+    if (session == null) return;
+    final state = _stateFor(session, peerPubkey.toLowerCase())
+      ..slotTakenAt = null
+      ..messagesSent += 1;
+    final newest = state.newestOwnMessageAt;
+    if (newest == null || createdAtSeconds > newest) {
+      state.newestOwnMessageAt = createdAtSeconds;
+    }
+  }
+
+  Future<DmTypingSendOutcome> _send(
+    DmTypingSendSession session,
+    String peer,
+    _PersonState state,
+  ) async {
+    final messagesBefore = state.messagesSent;
+    if (!await _watchEligible(peer).first) {
+      return DmTypingSendOutcome.notEligible;
+    }
+    if (!await _peerSharesTyping(peer)) {
+      return DmTypingSendOutcome.peerDoesNotShare;
+    }
+    final relays = await _qualifyingRelays(peer, state);
+    if (relays.isEmpty) return DmTypingSendOutcome.noQualifyingRelay;
+
+    final startedAt = _now();
+    final deadline = startedAt.add(dmTypingMaxPublishDelay);
+    bool live() =>
+        _isCurrent(session) &&
+        state.messagesSent == messagesBefore &&
+        !_now().isAfter(deadline);
+    if (!live()) return DmTypingSendOutcome.dropped;
+
+    final nowSeconds = startedAt.millisecondsSinceEpoch ~/ 1000;
+    final createdAt = dmTypingSignalCreatedAt(
+      nowSeconds: nowSeconds,
+      lastSentAtSeconds: state.lastSentAt,
+      newestOwnMessageAtSeconds: state.newestOwnMessageAt,
+    );
+    if (createdAt > nowSeconds + dmTypingMaxFutureSkew.inSeconds) {
+      return DmTypingSendOutcome.ownMessageInFuture;
+    }
+
+    state.slotTakenAt = startedAt;
+    final permitted = await _permitted(peer);
+    if (!live()) return DmTypingSendOutcome.dropped;
+    if (!permitted) return DmTypingSendOutcome.refused;
+
+    // Checked before sealing, so a hidden person costs no signer call, and
+    // again after it: a block can land while the signer seals.
+    if (_isHidden(peer, session.owner)) return DmTypingSendOutcome.refused;
+    final Event? wrap;
+    try {
+      // The seal gets what is left of the signal's 30 s and no more.
+      wrap = await _seal(
+        session,
+        peer,
+        createdAt,
+        nowSeconds,
+        live,
+      ).timeout(deadline.difference(_now()));
+    } on TimeoutException {
+      return DmTypingSendOutcome.dropped;
+    }
+    if (wrap == null) {
+      return live()
+          ? DmTypingSendOutcome.signerFailed
+          : DmTypingSendOutcome.dropped;
+    }
+    if (_isHidden(peer, session.owner)) return DmTypingSendOutcome.refused;
+    if (!live()) return DmTypingSendOutcome.dropped;
+
+    final PublishResult result;
+    try {
+      result = await _nostrClient.publishEvent(
+        wrap,
+        targetRelays: relays,
+        // Asked again at every socket write, a replay after AUTH included, so
+        // a wrap held for a reconnect never goes out late, after a message,
+        // or for an account that has left.
+        canPublish: live,
+      );
+    } on Object catch (error) {
+      // The type only: an error from the relay layer can quote the frame.
+      Log.warning(
+        'Typing signal not published (${error.runtimeType})',
+        category: LogCategory.system,
+      );
+      return DmTypingSendOutcome.dropped;
+    }
+    if (result is PublishSuccess) {
+      state.lastSentAt = createdAt;
+      return DmTypingSendOutcome.sent;
+    }
+    return live() ? DmTypingSendOutcome.refused : DmTypingSendOutcome.dropped;
+  }
+
+  /// The person's inbox relays that are on the allowlist and that this build
+  /// may dial. A relay this build refuses is left out here because
+  /// `publishEvent` would otherwise send to the whole pool.
+  ///
+  /// The lookup is kept for [dmTypingInboxMemory], or for
+  /// [dmTypingSendInterval] when it could not be read, so a passing failure
+  /// costs one signal rather than ten minutes of them.
+  Future<List<String>> _qualifyingRelays(
+    String peer,
+    _PersonState state,
+  ) async {
+    final askedAt = _now();
+    var inbox = state.inbox;
+    if (inbox == null ||
+        askedAt.isBefore(inbox.at) ||
+        askedAt.difference(inbox.at) >=
+            (inbox.unreadable ? dmTypingSendInterval : dmTypingInboxMemory)) {
+      final read = await _inboxRelays(peer);
+      inbox = (relays: read.relays, unreadable: read.unreadable, at: askedAt);
+      state.inbox = inbox;
+    }
+    final listed = inbox.relays;
+    if (listed == null) return const [];
+    return [
+      for (final url in {
+        for (final relay in listed) normalizeRelayUrl(relay) ?? relay,
+      })
+        if (_allowlist.contains(url) && _nostrClient.isRelayAllowed(url)) url,
+    ];
+  }
+
+  Future<bool> _permitted(String peer) async {
+    try {
+      return await _isPermitted(peer);
+    } on Object catch (error) {
+      Log.warning(
+        'Typing signal not sent: the send policy check failed '
+        '(${error.runtimeType})',
+        category: LogCategory.system,
+      );
+      return false;
+    }
+  }
+
+  /// Seals a typing rumor dated [createdAt] for [peer] in a kind-21059 wrap
+  /// dated [nowSeconds], or `null` when the signer gives nothing back or
+  /// [canContinue] turns false.
+  Future<Event?> _seal(
+    DmTypingSendSession session,
+    String peer,
+    int createdAt,
+    int nowSeconds,
+    bool Function() canContinue,
+  ) async {
+    try {
+      final nostr = Nostr(session.signer, [], _noRelay);
+      await nostr.refreshPublicKey().timeout(DmSendBudget.signerPubkeyRefresh);
+      // The receiver takes a rumor only from the key that sealed it, so a
+      // signer holding another account's key seals nothing.
+      if (nostr.publicKey.toLowerCase() != session.owner.toLowerCase()) {
+        return null;
+      }
+      final rumor = dmTypingRumor(
+        ownerPubkey: nostr.publicKey,
+        peerPubkey: peer,
+        createdAt: createdAt,
+      );
+      return await GiftWrapUtil.getEphemeralGiftWrapEvent(
+        nostr,
+        rumor,
+        peer,
+        nowSeconds: nowSeconds,
+        canContinue: canContinue,
+      );
+    } on Object catch (error) {
+      // The type only: a signer's error can quote the keys it was given.
+      Log.warning(
+        'Typing signal not sealed (${error.runtimeType})',
+        category: LogCategory.system,
+      );
+      return null;
+    }
+  }
+
+  // coverage:ignore-start
+  // Unreachable: sealing only asks the signer, but Nostr needs a dialer.
+  static Never _noRelay(String url) =>
+      throw UnimplementedError('Relay not needed to seal a typing signal');
+  // coverage:ignore-end
+}
+
+/// What the sender remembers about one person in one session.
+final class _PersonState {
+  /// Local time the current 30-second slot was taken, or `null` when free.
+  DateTime? slotTakenAt;
+
+  /// Whether a signal to this person is being sent now.
+  bool sending = false;
+
+  /// How many messages to this person a relay accepted this session; a
+  /// signal raised before the latest one is not sent.
+  int messagesSent = 0;
+
+  /// The `created_at` of the last signal sent to this person.
+  int? lastSentAt;
+
+  /// The `created_at` of the newest message the account sent this person
+  /// that a relay accepted this session.
+  int? newestOwnMessageAt;
+
+  /// The person's inbox as last looked up, and when.
+  ({List<String>? relays, bool unreadable, DateTime at})? inbox;
+
+  /// Whether the slot is taken at [now]. A clock set back restarts the wait
+  /// rather than stalling it until the clock catches up.
+  bool holdsSlot(DateTime now) {
+    var takenAt = slotTakenAt;
+    if (takenAt == null) return false;
+    if (now.isBefore(takenAt)) slotTakenAt = takenAt = now;
+    return now.difference(takenAt) < dmTypingSendInterval;
+  }
+}

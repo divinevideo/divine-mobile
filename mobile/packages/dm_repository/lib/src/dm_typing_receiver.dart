@@ -120,6 +120,19 @@ class DmTypingReceiver {
     );
   }
 
+  /// Whether the 1:1 chat with [peerPubkey] is one typing signals go to and
+  /// come from now: the rule [watch] opens its read on, so a sender and the
+  /// reader agree. Emits again whenever that answer changes.
+  Stream<bool> watchEligible({required String peerPubkey}) {
+    final peer = peerPubkey.toLowerCase();
+    return Rx.defer(
+      () => _watchSession()
+          .switchMap((session) => _windows(session, peer))
+          .map((window) => window != null)
+          .distinct(),
+    );
+  }
+
   Stream<_TypingWindow?> _windows(DmTypingSession? session, String peer) {
     if (session == null) return Stream.value(null);
     final ownerHex = session.owner.toLowerCase();

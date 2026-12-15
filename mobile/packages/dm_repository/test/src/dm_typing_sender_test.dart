@@ -1,0 +1,1431 @@
+// ABOUTME: Real-crypto tests for sending typing signals (#11819): one wrap to
+// ABOUTME: the person's allowlisted inbox relay, at most every 30 s, unstored.
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:db_client/db_client.dart' hide Filter;
+import 'package:dm_repository/dm_repository.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/client_utils/keys.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
+import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
+import 'package:nostr_sdk/nostr.dart';
+import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:nostr_sdk/signer/nostr_signer.dart';
+import 'package:rxdart/rxdart.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockMessageService extends Mock implements NIP17MessageService {}
+
+class _FakeEvent extends Fake implements Event {}
+
+/// Counts the round trips a signal costs the signer; can refuse to sign the
+/// seal, and can run [whileSealing] while the seal is being encrypted.
+class _CountingSigner implements NostrSigner {
+  _CountingSigner(String secret) : _inner = LocalNostrSigner(secret);
+
+  final LocalNostrSigner _inner;
+  int encrypts = 0;
+  int signs = 0;
+  bool refusesToSign = false;
+  Error? encryptError;
+  Completer<String?>? encryptHeld;
+  void Function()? whileSealing;
+
+  @override
+  Future<String?> nip44Encrypt(String pubkey, String plaintext) {
+    encrypts++;
+    final error = encryptError;
+    if (error != null) throw error;
+    final held = encryptHeld;
+    if (held != null) return held.future;
+    whileSealing?.call();
+    return _inner.nip44Encrypt(pubkey, plaintext);
+  }
+
+  @override
+  Future<Event?> signEvent(Event event) async {
+    signs++;
+    if (refusesToSign) return null;
+    return _inner.signEvent(event);
+  }
+
+  @override
+  Future<String?> getPublicKey() => _inner.getPublicKey();
+
+  @override
+  Future<String?> nip44Decrypt(String pubkey, String ciphertext) =>
+      _inner.nip44Decrypt(pubkey, ciphertext);
+
+  @override
+  Future<Map<dynamic, dynamic>?> getRelays() => _inner.getRelays();
+
+  @override
+  Future<String?> encrypt(String pubkey, String plaintext) =>
+      _inner.encrypt(pubkey, plaintext);
+
+  @override
+  Future<String?> decrypt(String pubkey, String ciphertext) =>
+      _inner.decrypt(pubkey, ciphertext);
+
+  @override
+  void close() => _inner.close();
+}
+
+/// Records every alert request instead of sending it.
+class _RecordingNotifyClient implements DmNotifyClient {
+  final requests = <Uri>[];
+
+  @override
+  Future<DmNotifyOutcome> send({
+    required Uri url,
+    required String body,
+    required String authorization,
+  }) async {
+    requests.add(url);
+    return DmNotifyOutcome.accepted;
+  }
+}
+
+/// One `publishEvent` call the repository made.
+typedef _Publish = ({
+  Event event,
+  List<String>? relays,
+  bool Function()? canPublish,
+});
+
+// Throwaway test-only keys; they sign nothing outside this file.
+final String _ownerSecret = '1' * 64;
+final String _peerSecret = '3' * 64;
+final String _otherSecret = '4' * 64;
+final String _owner = getPublicKey(_ownerSecret);
+final String _peer = getPublicKey(_peerSecret);
+final String _other = getPublicKey(_otherSecret);
+
+const _divineRelay = 'wss://relay.divine.example';
+const _otherRelay = 'wss://inbox.example';
+const _localRelay = 'ws://localhost:47777';
+const _writeRelay = 'wss://write.example';
+const _indexerRelay = 'wss://indexer.example';
+final Uri _notifyUrl = Uri.parse('https://relay.divine.example/api/dm/notify');
+
+final DateTime _start = DateTime.utc(2027);
+
+int _seconds(DateTime at) => at.millisecondsSinceEpoch ~/ 1000;
+
+final List<List<String>> _markerTags = [
+  ['p', _owner],
+  ['signals', 'typing'],
+];
+
+DmWrapAudience _audience({
+  Set<String> followed = const {},
+  Set<String> hidden = const {},
+}) => (hidden: hidden, followed: followed, supportPubkey: null);
+
+Never _noRelay(String url) => throw UnimplementedError('no relay: $url');
+
+/// Opens [wrap] as the person it is addressed to.
+Future<Map<String, dynamic>> _openAsPeer(Event wrap) async {
+  final opened = await GiftWrapUtil.openGiftWrap(
+    Nostr(LocalNostrSigner(_peerSecret), [], _noRelay),
+    wrap,
+  );
+  expect(opened, isNotNull, reason: 'the wrap opens with their key');
+  return opened!.rumorJson;
+}
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(_FakeEvent());
+    registerFallbackValue(Duration.zero);
+  });
+
+  group(DmRepository, () {
+    group('sendTypingSignal', () {
+      late AppDatabase db;
+      late SharedPreferences prefs;
+      late _MockNostrClient client;
+      late _MockMessageService messageService;
+      late _CountingSigner signer;
+      late BehaviorSubject<DmWrapAudience?> audience;
+      late DateTime now;
+      late bool sendEnabled;
+      late bool sharesTyping;
+      late bool restricted;
+      late Set<String> officials;
+      late bool hiddenFromDms;
+      late List<String>? peerInbox;
+      late bool peerInboxUnreadable;
+      late Error? peerInboxError;
+      late bool peerInboxOffFilter;
+      late bool peerWriteRelaysUnsettled;
+      late Set<String> lockedOut;
+      late int inboxLookups;
+      late Completer<void> firstLookupReached;
+      late Completer<void>? firstLookupHeld;
+      late NIP17SendResult? sendPolicyRefusal;
+      late List<_Publish> published;
+      late FutureOr<PublishResult> Function(_Publish publish)? relayAnswer;
+      late _RecordingNotifyClient notifyClient;
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        prefs = await SharedPreferences.getInstance();
+        db = AppDatabase.test(NativeDatabase.memory());
+        client = _MockNostrClient();
+        messageService = _MockMessageService();
+        signer = _CountingSigner(_ownerSecret);
+        audience = BehaviorSubject.seeded(_audience(followed: {_peer}));
+        now = _start;
+        sendEnabled = true;
+        sharesTyping = true;
+        restricted = false;
+        officials = {};
+        hiddenFromDms = false;
+        peerInbox = [_otherRelay, _divineRelay];
+        peerInboxUnreadable = false;
+        peerInboxError = null;
+        peerInboxOffFilter = false;
+        peerWriteRelaysUnsettled = false;
+        lockedOut = {};
+        inboxLookups = 0;
+        firstLookupReached = Completer<void>();
+        firstLookupHeld = null;
+        sendPolicyRefusal = null;
+        published = [];
+        relayAnswer = null;
+        notifyClient = _RecordingNotifyClient();
+      });
+
+      tearDown(() async {
+        await audience.close();
+        await db.close();
+      });
+
+      /// The person's kind-10050, listing [relays].
+      Event inboxList(List<String> relays) => Event(
+        _peer,
+        EventKind.dmRelaysList,
+        [
+          for (final relay in relays) ['relay', relay],
+        ],
+        '',
+        createdAt: _seconds(_start) - 3600,
+      );
+
+      void stubClient() {
+        when(() => client.connectedRelayCount).thenReturn(1);
+        when(() => client.configuredRelayCount).thenReturn(1);
+        when(() => client.configuredRelays).thenReturn(const [_divineRelay]);
+        when(
+          () => client.isRelayAllowed(any()),
+        ).thenAnswer(
+          (call) => !lockedOut.contains(call.positionalArguments[0]),
+        );
+        when(() => client.unsubscribe(any())).thenAnswer((_) async {});
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+            useCache: any(named: 'useCache'),
+            tempRelays: any(named: 'tempRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            acceptRelayClosedWhenOthersAnswered: any(
+              named: 'acceptRelayClosedWhenOthersAnswered',
+            ),
+            timeout: any(named: 'timeout'),
+            silentRelayTimeout: any(named: 'silentRelayTimeout'),
+          ),
+        ).thenAnswer((call) async {
+          final filters = call.positionalArguments.first as List<Filter>;
+          final tempRelays = call.namedArguments[#tempRelays] as List<String>?;
+          if (tempRelays?.contains(_writeRelay) ?? false) {
+            // Their write relays never settle.
+            return (events: const <Event>[], timedOut: true, noRelays: false);
+          }
+          final asksPeer = filters.any(
+            (filter) => filter.authors?.contains(_peer) ?? false,
+          );
+          if (!asksPeer) {
+            return (events: const <Event>[], timedOut: false, noRelays: false);
+          }
+          inboxLookups++;
+          final error = peerInboxError;
+          if (error != null) throw error;
+          final held = firstLookupHeld;
+          if (inboxLookups == 1 && held != null) {
+            firstLookupReached.complete();
+            await held.future;
+          }
+          if (peerInboxOffFilter) {
+            // A list by someone else, which the lookup must ignore.
+            return (
+              events: [
+                Event(_other, EventKind.dmRelaysList, [
+                  ['relay', _divineRelay],
+                ], ''),
+              ],
+              timedOut: false,
+              noRelays: false,
+            );
+          }
+          if (peerWriteRelaysUnsettled) {
+            // No inbox list, only their NIP-65 list naming a write relay.
+            return (
+              events: [
+                Event(_peer, EventKind.relayListMetadata, [
+                  ['r', _writeRelay],
+                ], ''),
+              ],
+              timedOut: false,
+              noRelays: false,
+            );
+          }
+          final relays = peerInbox;
+          return (
+            events: [if (relays != null) inboxList(relays)],
+            timedOut: peerInboxUnreadable,
+            noRelays: false,
+          );
+        });
+        when(
+          () => client.publishEvent(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final publish = (
+            event: call.positionalArguments.first as Event,
+            relays: call.namedArguments[#targetRelays] as List<String>?,
+            canPublish: call.namedArguments[#canPublish] as bool Function()?,
+          );
+          published.add(publish);
+          final answer = relayAnswer;
+          if (answer != null) return answer(publish);
+          // As the relay pool does: a frame goes out only while its gate
+          // allows it.
+          return (publish.canPublish?.call() ?? true)
+              ? PublishSuccess(event: publish.event)
+              : const PublishFailed();
+        });
+      }
+
+      void stubMessageService() {
+        when(
+          () => messageService.preSendRefusal(any()),
+        ).thenAnswer((_) async => sendPolicyRefusal);
+        when(
+          () => messageService.canSendTo(any()),
+        ).thenAnswer((_) async => true);
+      }
+
+      DmRepository repository({
+        bool withAlerts = false,
+        bool withSwitch = true,
+        NostrSigner? withSigner,
+        Set<String> allowlist = const {_divineRelay},
+        List<String> lookupRelays = const [],
+      }) {
+        stubClient();
+        stubMessageService();
+        final messagesDao = DirectMessagesDao(db);
+        final conversationsDao = ConversationsDao(db);
+        final outgoingDao = OutgoingDmsDao(db);
+        final repo = DmRepository(
+          nostrClient: client,
+          messageService: messageService,
+          directMessagesDao: messagesDao,
+          conversationsDao: conversationsDao,
+          pendingGiftWrapsDao: PendingGiftWrapsDao(db),
+          processedGiftWrapsDao: ProcessedGiftWrapsDao(db),
+          removedConversationsDao: RemovedConversationsDao(db),
+          outgoingDmsDao: outgoingDao,
+          watchWrapAudience: (_) => audience.stream,
+          isDmRecipientHidden: (_, recipient) =>
+              recipient.toLowerCase() == _peer && hiddenFromDms,
+          reactionsRepository: DmReactionsRepository(
+            reactionsDao: DmReactionsDao(db),
+            conversationsDao: conversationsDao,
+            directMessagesDao: messagesDao,
+            userPubkey: _owner,
+          ),
+          syncState: DmSyncState(prefs),
+          userPubkey: _owner,
+          signer: withSigner ?? signer,
+          typingPolicy: DmTypingPolicy(
+            sharesTyping: (owner) => owner == _owner && sharesTyping,
+            isOfficialAccount: officials.contains,
+            isRestricted: () => restricted,
+          ),
+          isTypingSendEnabled: withSwitch ? () => sendEnabled : null,
+          typingRelayAllowlist: allowlist,
+          dmInboxLookupRelays: lookupRelays,
+          typingNow: () => now,
+          pushTickets: withAlerts
+              ? DmPushTickets(
+                  notifyUrl: _notifyUrl,
+                  dao: db.dmPushTicketsDao,
+                  conversationsDao: conversationsDao,
+                  outgoingDmsDao: outgoingDao,
+                  hiddenPeers: (_) => const {},
+                  mayIssue: (_) async => true,
+                )
+              : null,
+          notifyRequestsDao: withAlerts ? db.dmNotifyRequestsDao : null,
+          notify: withAlerts
+              ? DmNotifyConfig(
+                  client: notifyClient,
+                  url: _notifyUrl,
+                  relayUrl: _divineRelay,
+                  status: () => DmNotifyStatus.enabled,
+                )
+              : null,
+        );
+        addTearDown(repo.stopListening);
+        return repo;
+      }
+
+      /// Stores the person's newest message in the chat, carrying [tags].
+      Future<void> peerWrites({List<List<String>>? tags}) =>
+          DirectMessagesDao(db).insertMessage(
+            id: 'peer-message',
+            conversationId: DmRepository.computeConversationId([
+              _owner,
+              _peer,
+            ]),
+            senderPubkey: _peer,
+            content: 'hi',
+            createdAt: _seconds(_start) - 60,
+            giftWrapId: 'peer-wrap',
+            tagsJson: jsonEncode(tags ?? _markerTags),
+            ownerPubkey: _owner,
+          );
+
+      /// Starts capturing log lines for this test.
+      Future<void> captureLogs() async {
+        await LogCaptureService().clearAllLogs();
+        addTearDown(LogCaptureService().clearAllLogs);
+      }
+
+      /// The lines logged since [captureLogs], with any error text.
+      List<String> loggedLines() => [
+        for (final entry in LogCaptureService().getRecentLogs())
+          '${entry.message} ${entry.error ?? ''}',
+      ];
+
+      Future<DmTypingSendOutcome> signal(
+        DmRepository repo, {
+        String? peer,
+      }) => repo.sendTypingSignal(peerPubkey: peer ?? _peer);
+
+      /// Makes the next 1:1 text message dated [createdAt], and makes a relay
+      /// accept it.
+      void stubMessageAt(int createdAt) {
+        when(
+          () => messageService.buildRumor(
+            recipientPubkey: any(named: 'recipientPubkey'),
+            content: any(named: 'content'),
+            eventKind: any(named: 'eventKind'),
+            additionalTags: any(named: 'additionalTags'),
+            createdAt: any(named: 'createdAt'),
+          ),
+        ).thenAnswer(
+          (call) => Event(
+            _owner,
+            EventKind.privateDirectMessage,
+            [
+              ['p', _peer],
+              ...call.namedArguments[#additionalTags] as List<List<String>>,
+            ],
+            call.namedArguments[#content] as String,
+            createdAt: createdAt,
+          ),
+        );
+        when(
+          () => messageService.sendRumor(
+            rumorEvent: any(named: 'rumorEvent'),
+            recipientPubkey: any(named: 'recipientPubkey'),
+            targetRelays: any(named: 'targetRelays'),
+            selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+            awaitRecipientOk: any(named: 'awaitRecipientOk'),
+            selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
+            recipientWrapBuildTimeout: any(named: 'recipientWrapBuildTimeout'),
+            selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
+            onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            recipientWrap: any(named: 'recipientWrap'),
+            publishRefusal: any(named: 'publishRefusal'),
+            sessionRefusal: any(named: 'sessionRefusal'),
+            grantRefusal: any(named: 'grantRefusal'),
+            canNotify: any(named: 'canNotify'),
+            recipientNotify: any(named: 'recipientNotify'),
+            recipientWrapNotifyRequest: any(
+              named: 'recipientWrapNotifyRequest',
+            ),
+            notifyRelayUrl: any(named: 'notifyRelayUrl'),
+            onRecipientNotify: any(named: 'onRecipientNotify'),
+          ),
+        ).thenAnswer(
+          (call) async => NIP17SendResult.success(
+            rumorEventId: (call.namedArguments[#rumorEvent] as Event).id,
+            messageEventId: 'e' * 64,
+            recipientPubkey: _peer,
+          ),
+        );
+      }
+
+      /// Sends a 1:1 text message dated [createdAt] that a relay accepts.
+      Future<void> sendMessageAt(DmRepository repo, int createdAt) async {
+        stubMessageAt(createdAt);
+        final result = await repo.sendMessage(
+          recipientPubkey: _peer,
+          content: 'see you',
+        );
+        expect(result.success, isTrue, reason: 'a relay took the message');
+      }
+
+      /// Sends a 1:1 file message dated [createdAt] that a relay accepts.
+      Future<void> sendFileAt(DmRepository repo, int createdAt) async {
+        when(
+          () => messageService.sendPrivateMessage(
+            recipientPubkey: any(named: 'recipientPubkey'),
+            content: any(named: 'content'),
+            eventKind: any(named: 'eventKind'),
+            additionalTags: any(named: 'additionalTags'),
+            createdAt: any(named: 'createdAt'),
+            targetRelays: any(named: 'targetRelays'),
+            selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+            awaitRecipientOk: any(named: 'awaitRecipientOk'),
+            selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
+            publishRefusal: any(named: 'publishRefusal'),
+            sessionRefusal: any(named: 'sessionRefusal'),
+            grantRefusal: any(named: 'grantRefusal'),
+            canNotify: any(named: 'canNotify'),
+            recipientNotify: any(named: 'recipientNotify'),
+            notifyRelayUrl: any(named: 'notifyRelayUrl'),
+            onRecipientNotify: any(named: 'onRecipientNotify'),
+          ),
+        ).thenAnswer(
+          (_) async => NIP17SendResult.success(
+            rumorEventId: 'f' * 64,
+            messageEventId: 'e' * 64,
+            recipientPubkey: _peer,
+          ),
+        );
+        final result = await repo.sendFileMessage(
+          recipientPubkey: _peer,
+          fileUrl: 'https://media.example/clip',
+          fileMetadata: const DmFileMetadata(
+            fileType: 'video/mp4',
+            encryptionAlgorithm: 'aes-gcm',
+            decryptionKey: 'key',
+            decryptionNonce: 'nonce',
+            fileHash: 'hash',
+          ),
+          createdAt: createdAt,
+        );
+        expect(result.success, isTrue, reason: 'a relay took the file');
+      }
+
+      group('sending', () {
+        test("publishes one kind-21059 wrap to the person's allowlisted "
+            'inbox relay only', () async {
+          await peerWrites();
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          final publish = published.single;
+          expect(publish.relays, equals([_divineRelay]));
+          expect(publish.event.kind, EventKind.ephemeralGiftWrap);
+          expect(publish.event.createdAt, _seconds(now));
+          expect(
+            publish.event.tags,
+            equals([
+              ['p', _peer],
+            ]),
+          );
+          final rumor = await _openAsPeer(publish.event);
+          expect(rumor['kind'], dmTypingRumorKind);
+          expect(rumor['pubkey'], _owner);
+          expect(rumor['content'], isEmpty);
+          expect(
+            rumor['tags'],
+            equals([
+              ['p', _peer],
+            ]),
+          );
+          expect(rumor['created_at'], _seconds(now));
+        });
+
+        test('sends while the newest own message is 59 seconds ahead, dated '
+            'a second after it', () async {
+          await peerWrites();
+          final repo = repository();
+          final at = _seconds(now);
+          await sendMessageAt(repo, at + 59);
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          final rumor = await _openAsPeer(published.single.event);
+          expect(rumor['created_at'], at + 60);
+        });
+
+        test('addresses the wrap to the person in lower case', () async {
+          await peerWrites();
+          final repo = repository();
+
+          expect(
+            await signal(repo, peer: _peer.toUpperCase()),
+            DmTypingSendOutcome.sent,
+          );
+
+          expect(
+            published.single.event.tags,
+            equals([
+              ['p', _peer],
+            ]),
+          );
+        });
+
+        test('publishes nothing p-tagged to the account', () async {
+          await peerWrites();
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          expect(published, hasLength(1));
+          for (final publish in published) {
+            expect(
+              publish.event.tags.where(
+                (tag) => tag.length > 1 && tag[0] == 'p' && tag[1] == _owner,
+              ),
+              isEmpty,
+            );
+          }
+          verifyNever(
+            () => client.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              diagnosticTag: any(named: 'diagnosticTag'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          );
+        });
+
+        test('writes no outgoing row, ledger row or pending wrap', () async {
+          await peerWrites();
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          final rows = await db.customSelect('''
+SELECT (SELECT COUNT(*) FROM outgoing_dms)
+  + (SELECT COUNT(*) FROM processed_gift_wraps)
+  + (SELECT COUNT(*) FROM pending_gift_wraps) AS written,
+  (SELECT COUNT(*) FROM direct_messages) AS messages
+''').getSingle();
+          expect(rows.read<int>('written'), 0);
+          expect(rows.read<int>('messages'), 1, reason: 'their message only');
+        });
+
+        test('asks for no alert', () async {
+          await peerWrites();
+          await db.dmPushTicketsDao.store(
+            ownerPubkey: _owner,
+            peerPubkey: _peer,
+            direction: DmPushTicketDirection.received,
+            ticket: '7' * 64,
+            updatedAt: _seconds(_start) - 60,
+            notifyUrl: _notifyUrl.toString(),
+          );
+          final repo = repository(withAlerts: true);
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          await pumpEventQueue();
+
+          expect(notifyClient.requests, isEmpty);
+          final rows = await db
+              .customSelect('SELECT COUNT(*) AS c FROM dm_notify_requests')
+              .getSingle();
+          expect(rows.read<int>('c'), 0);
+        });
+
+        test('logs no public key or wrap id', () async {
+          await peerWrites();
+          final repo = repository();
+          await captureLogs();
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          final wrap = published.single.event;
+          final logged = loggedLines();
+          for (final secret in [_owner, _peer, wrap.id, wrap.pubkey]) {
+            expect(logged.where((line) => line.contains(secret)), isEmpty);
+          }
+        });
+
+        test('logs nothing naming the person when their inbox cannot be '
+            'read', () async {
+          await peerWrites();
+          peerInbox = null;
+          peerInboxUnreadable = true;
+          final repo = repository();
+          await captureLogs();
+
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+
+          expect(inboxLookups, 1, reason: 'their inbox was asked for');
+          expect(loggedLines().where((line) => line.contains(_peer)), isEmpty);
+        });
+
+        test('logs nothing naming the person when their inbox lists only '
+            'relays this device refuses', () async {
+          await peerWrites();
+          peerInbox = ['wss://192.168.1.20', 'ws://localhost:9999'];
+          final repo = repository();
+          await captureLogs();
+
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+
+          expect(inboxLookups, 1, reason: 'their inbox was asked for');
+          expect(loggedLines().where((line) => line.contains(_peer)), isEmpty);
+        });
+
+        test('logs nothing naming the person when their inbox lookup '
+            'fails', () async {
+          await peerWrites();
+          peerInboxError = StateError('relay pool closed');
+          final repo = repository();
+          await captureLogs();
+
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+
+          final logged = loggedLines();
+          expect(
+            logged.where((line) => line.contains('StateError')),
+            isNotEmpty,
+            reason: 'the failure is still logged',
+          );
+          expect(logged.where((line) => line.contains(_peer)), isEmpty);
+        });
+
+        test('logs nothing naming the person when a relay answers for '
+            'someone else', () async {
+          await peerWrites();
+          peerInboxOffFilter = true;
+          final repo = repository();
+          await captureLogs();
+
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+
+          expect(inboxLookups, 1, reason: 'their inbox was asked for');
+          expect(loggedLines().where((line) => line.contains(_peer)), isEmpty);
+        });
+
+        test('logs nothing naming the person when their inbox lookup runs '
+            'out of time', () async {
+          await peerWrites();
+          final budget = DmRepository.inboxResolutionBudget;
+          addTearDown(() => DmRepository.inboxResolutionBudget = budget);
+          DmRepository.inboxResolutionBudget = const Duration(milliseconds: 20);
+          firstLookupHeld = Completer<void>();
+          final repo = repository();
+          await captureLogs();
+
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+
+          expect(firstLookupReached.isCompleted, isTrue);
+          expect(loggedLines().where((line) => line.contains(_peer)), isEmpty);
+        });
+
+        test("logs nothing naming the person when this build's relay lock "
+            'skips a lookup relay', () async {
+          await peerWrites();
+          lockedOut = {_indexerRelay};
+          final repo = repository(lookupRelays: const [_indexerRelay]);
+          await captureLogs();
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          expect(loggedLines().where((line) => line.contains(_peer)), isEmpty);
+        });
+
+        test('logs nothing naming the person when their write relays do not '
+            'answer', () async {
+          await peerWrites();
+          peerWriteRelaysUnsettled = true;
+          final repo = repository();
+          await captureLogs();
+
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+
+          expect(inboxLookups, 1, reason: 'their inbox was asked for');
+          expect(loggedLines().where((line) => line.contains(_peer)), isEmpty);
+        });
+
+        test('drops a signal whose publish throws, logging only the error '
+            'type', () async {
+          await peerWrites();
+          final repo = repository();
+          relayAnswer = (_) => throw StateError('socket gone');
+          await captureLogs();
+
+          expect(await signal(repo), DmTypingSendOutcome.dropped);
+
+          final wrap = published.single.event;
+          final logged = loggedLines();
+          expect(
+            logged.where((line) => line.contains('StateError')),
+            isNotEmpty,
+          );
+          for (final secret in [_owner, _peer, wrap.id, wrap.pubkey]) {
+            expect(logged.where((line) => line.contains(secret)), isEmpty);
+          }
+        });
+
+        test(
+          'leaves the DM send lookup logging an inbox it cannot read',
+          () async {
+            peerInbox = null;
+            peerInboxUnreadable = true;
+            final repo = repository();
+            await captureLogs();
+
+            final inbox = await repo.resolveDmInboxRelaysDetailed(_peer);
+
+            expect(inbox.state, DmInboxResolution.unreadable);
+            expect(
+              loggedLines().where((line) => line.contains(_peer)),
+              isNotEmpty,
+            );
+          },
+        );
+
+        test('sends to an allowlisted relay on a local host that the person '
+            'lists', () async {
+          await peerWrites();
+          peerInbox = [_localRelay];
+          final repo = repository(allowlist: const {_localRelay});
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          expect(published.single.relays, equals([_localRelay]));
+        });
+
+        test('leaves the DM send lookup refusing that local relay', () async {
+          peerInbox = [_localRelay];
+          final repo = repository(allowlist: const {_localRelay});
+
+          final inbox = await repo.resolveDmInboxRelaysDetailed(_peer);
+
+          expect(inbox.state, DmInboxResolution.unreadable);
+          expect(inbox.relays, isNull);
+        });
+
+        test('never dials a local or private relay the person lists that is '
+            'not allowlisted', () async {
+          await peerWrites();
+          peerInbox = [
+            'ws://127.0.0.1:9999',
+            _localRelay,
+            'wss://192.168.1.20',
+          ];
+          final repo = repository(allowlist: const {_localRelay});
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          expect(published.single.relays, equals([_localRelay]));
+        });
+      });
+
+      group('sends nothing', () {
+        Future<void> expectNothingSent(
+          DmTypingSendOutcome expected, {
+          String? peer,
+        }) async {
+          final repo = repository();
+
+          expect(await signal(repo, peer: peer), expected);
+
+          expect(published, isEmpty);
+        }
+
+        test('while sending typing is switched off, before asking the '
+            'signer anything', () async {
+          await peerWrites();
+          sendEnabled = false;
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.sendDisabled);
+
+          expect(published, isEmpty);
+          expect(signer.encrypts, 0);
+          expect(signer.signs, 0);
+          expect(inboxLookups, 0);
+          // Nothing was spent: switched on, the same moment sends at once.
+          sendEnabled = true;
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+        });
+
+        test('unless the app supplies the switch', () async {
+          await peerWrites();
+          final repo = repository(withSwitch: false);
+
+          expect(await signal(repo), DmTypingSendOutcome.sendDisabled);
+
+          expect(published, isEmpty);
+          expect(signer.encrypts, 0);
+          expect(inboxLookups, 0);
+        });
+
+        test('while typing is not shared', () async {
+          await peerWrites();
+          sharesTyping = false;
+          await expectNothingSent(DmTypingSendOutcome.notEligible);
+        });
+
+        test('from a restricted account', () async {
+          await peerWrites();
+          restricted = true;
+          await expectNothingSent(DmTypingSendOutcome.notEligible);
+        });
+
+        test('in a message request', () async {
+          await peerWrites();
+          audience.add(_audience());
+          await expectNothingSent(DmTypingSendOutcome.notEligible);
+        });
+
+        test('to a person hidden from DMs', () async {
+          await peerWrites();
+          audience.add(_audience(followed: {_peer}, hidden: {_peer}));
+          await expectNothingSent(DmTypingSendOutcome.notEligible);
+        });
+
+        test('while who is hidden is not known yet', () async {
+          await peerWrites();
+          audience.add(null);
+          await expectNothingSent(DmTypingSendOutcome.notEligible);
+        });
+
+        test('to an official account', () async {
+          await peerWrites();
+          officials = {_peer};
+          await expectNothingSent(DmTypingSendOutcome.notEligible);
+        });
+
+        test('to the account itself', () async {
+          await peerWrites();
+          await expectNothingSent(
+            DmTypingSendOutcome.notEligible,
+            peer: _owner,
+          );
+        });
+
+        test('when their newest message has no marker', () async {
+          await peerWrites(
+            tags: [
+              ['p', _owner],
+            ],
+          );
+          await expectNothingSent(DmTypingSendOutcome.peerDoesNotShare);
+        });
+
+        test('when their newest message has two signals tags', () async {
+          await peerWrites(
+            tags: [
+              ..._markerTags,
+              ['signals', 'typing'],
+            ],
+          );
+          await expectNothingSent(DmTypingSendOutcome.peerDoesNotShare);
+        });
+
+        test('when their signals tag lists nine values', () async {
+          await peerWrites(
+            tags: [
+              ['p', _owner],
+              ['signals', 'typing', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+            ],
+          );
+          await expectNothingSent(DmTypingSendOutcome.peerDoesNotShare);
+        });
+
+        test('when they advertise no inbox', () async {
+          await peerWrites();
+          peerInbox = null;
+          await expectNothingSent(DmTypingSendOutcome.noQualifyingRelay);
+        });
+
+        test('when their inbox cannot be read', () async {
+          await peerWrites();
+          peerInbox = null;
+          peerInboxUnreadable = true;
+          await expectNothingSent(DmTypingSendOutcome.noQualifyingRelay);
+        });
+
+        test('when none of their inbox relays is on the allowlist', () async {
+          await peerWrites();
+          peerInbox = [_otherRelay];
+          await expectNothingSent(DmTypingSendOutcome.noQualifyingRelay);
+        });
+
+        test("when this build's relay lock refuses the allowlisted relay, "
+            'rather than falling back to the pool', () async {
+          await peerWrites();
+          lockedOut = {_divineRelay};
+          await expectNothingSent(DmTypingSendOutcome.noQualifyingRelay);
+        });
+
+        test('when the send policy refuses them, before asking the '
+            'signer anything', () async {
+          await peerWrites();
+          sendPolicyRefusal = const NIP17SendResult.blocked(
+            'blocked: recipient not permitted by send policy',
+          );
+          await expectNothingSent(DmTypingSendOutcome.refused);
+          expect(signer.encrypts, 0);
+        });
+
+        test('when the send policy check fails', () async {
+          await peerWrites();
+          final repo = repository();
+          when(
+            () => messageService.preSendRefusal(any()),
+          ).thenThrow(StateError('policy unavailable'));
+
+          expect(await signal(repo), DmTypingSendOutcome.refused);
+
+          expect(published, isEmpty);
+          expect(signer.encrypts, 0);
+        });
+
+        test('to a person hidden from DMs, before asking the signer '
+            'anything', () async {
+          await peerWrites();
+          hiddenFromDms = true;
+          await expectNothingSent(DmTypingSendOutcome.refused);
+          expect(signer.encrypts, 0);
+        });
+
+        test(
+          'when they are hidden from DMs while the signal is sealed',
+          () async {
+            await peerWrites();
+            signer.whileSealing = () => hiddenFromDms = true;
+            await expectNothingSent(DmTypingSendOutcome.refused);
+            expect(signer.encrypts, 1, reason: 'it was sealed, then held back');
+          },
+        );
+
+        test('while the newest own message is more than 59 seconds '
+            'ahead', () async {
+          await peerWrites();
+          final repo = repository();
+          final at = _seconds(now);
+          await sendMessageAt(repo, at + 60);
+
+          expect(await signal(repo), DmTypingSendOutcome.ownMessageInFuture);
+          expect(published, isEmpty);
+
+          // One second on, that message is 59 seconds ahead. The signal goes
+          // out at once: the refusal took no 30-second slot.
+          now = now.add(const Duration(seconds: 1));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          final rumor = await _openAsPeer(published.single.event);
+          expect(rumor['created_at'], at + 61);
+        });
+      });
+
+      group('timing', () {
+        test('sends at most one signal per 30 seconds', () async {
+          await peerWrites();
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          now = now.add(const Duration(seconds: 29));
+          expect(await signal(repo), DmTypingSendOutcome.throttled);
+          now = now.add(const Duration(seconds: 1));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          expect(published, hasLength(2));
+        });
+
+        test('a sent message lets the next keystroke signal at once, dated '
+            'after it', () async {
+          await peerWrites();
+          final repo = repository();
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          now = now.add(const Duration(seconds: 5));
+          final at = _seconds(now);
+
+          await sendMessageAt(repo, at);
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          final rumor = await _openAsPeer(published.last.event);
+          expect(rumor['created_at'], at + 1);
+        });
+
+        test('a sent file message lets the next keystroke signal at once, '
+            'dated after it', () async {
+          await peerWrites();
+          final repo = repository();
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          now = now.add(const Duration(seconds: 5));
+          final at = _seconds(now);
+
+          await sendFileAt(repo, at);
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          final rumor = await _openAsPeer(published.last.event);
+          expect(rumor['created_at'], at + 1);
+        });
+
+        test('a signal raised before a message is not sent after it', () async {
+          await peerWrites();
+          final held = firstLookupHeld = Completer<void>();
+          final repo = repository();
+          final raised = signal(repo);
+          // The keystroke's signal is still looking up their inbox.
+          await firstLookupReached.future;
+
+          await sendMessageAt(repo, _seconds(now));
+          held.complete();
+
+          expect(await raised, DmTypingSendOutcome.dropped);
+          expect(published, isEmpty);
+          // It took no slot either: the keystroke after the message signals.
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+        });
+
+        test('sends one signal at a time to a person', () async {
+          await peerWrites();
+          final held = firstLookupHeld = Completer<void>();
+          final repo = repository();
+          final first = signal(repo);
+          await firstLookupReached.future;
+
+          expect(await signal(repo), DmTypingSendOutcome.throttled);
+          held.complete();
+
+          expect(await first, DmTypingSendOutcome.sent);
+          expect(published, hasLength(1));
+        });
+
+        test(
+          'drops a signal the signer has not sealed when its 30 s run out',
+          () async {
+            await peerWrites();
+            final repo = repository();
+            signer.encryptHeld = Completer<String?>();
+            when(() => messageService.preSendRefusal(any())).thenAnswer((
+              _,
+            ) async {
+              // Leaves the seal a tenth of a second of its 30.
+              now = now.add(const Duration(seconds: 29, milliseconds: 900));
+              return null;
+            });
+
+            expect(await signal(repo), DmTypingSendOutcome.dropped);
+            expect(published, isEmpty);
+
+            // Nothing still waits on that signer: once the slot is free, the
+            // next keystroke signals.
+            signer.encryptHeld = null;
+            stubMessageService();
+            now = now.add(const Duration(milliseconds: 100));
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+          },
+          timeout: const Timeout(Duration(seconds: 15)),
+        );
+
+        test('a signer failure spends the 30 s slot', () async {
+          await peerWrites();
+          final repo = repository();
+          signer.refusesToSign = true;
+
+          expect(await signal(repo), DmTypingSendOutcome.signerFailed);
+          expect(published, isEmpty);
+
+          signer.refusesToSign = false;
+          now = now.add(const Duration(seconds: 29));
+          expect(await signal(repo), DmTypingSendOutcome.throttled);
+          now = now.add(const Duration(seconds: 1));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+        });
+
+        test('a signer that throws spends the 30 s slot', () async {
+          await peerWrites();
+          final repo = repository();
+          signer.encryptError = StateError('signer offline');
+
+          expect(await signal(repo), DmTypingSendOutcome.signerFailed);
+          expect(published, isEmpty);
+
+          signer.encryptError = null;
+          now = now.add(const Duration(seconds: 29));
+          expect(await signal(repo), DmTypingSendOutcome.throttled);
+        });
+
+        test("a signer holding another account's key seals nothing", () async {
+          await peerWrites();
+          final other = _CountingSigner(_otherSecret);
+          final repo = repository(withSigner: other);
+
+          expect(await signal(repo), DmTypingSendOutcome.signerFailed);
+
+          expect(other.encrypts, 0);
+          expect(published, isEmpty);
+        });
+
+        test('a wrap no relay takes spends the 30 s slot', () async {
+          await peerWrites();
+          final repo = repository();
+          relayAnswer = (_) => const PublishFailed();
+
+          expect(await signal(repo), DmTypingSendOutcome.refused);
+          expect(published, hasLength(1));
+
+          relayAnswer = null;
+          now = now.add(const Duration(seconds: 29));
+          expect(await signal(repo), DmTypingSendOutcome.throttled);
+          now = now.add(const Duration(seconds: 1));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+        });
+
+        test('a clock set back restarts the 30 s, and the next signal is '
+            'still dated after the last', () async {
+          await peerWrites();
+          final repo = repository();
+          final first = _seconds(now);
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          now = now.subtract(const Duration(seconds: 40));
+          expect(await signal(repo), DmTypingSendOutcome.throttled);
+          now = now.add(const Duration(seconds: 30));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          final rumor = await _openAsPeer(published.last.event);
+          expect(rumor['created_at'], first + 1);
+        });
+
+        test('drops a signal that could not be written within 30 s', () async {
+          await peerWrites();
+          final repo = repository();
+          bool? writableAt30;
+          bool? writableAt31;
+          // The relay holds the frame, for a reconnect or an AUTH, and asks
+          // the gate again when it can finally write it.
+          relayAnswer = (publish) {
+            now = now.add(const Duration(seconds: 30));
+            writableAt30 = publish.canPublish!();
+            now = now.add(const Duration(seconds: 1));
+            writableAt31 = publish.canPublish!();
+            return writableAt31!
+                ? PublishSuccess(event: publish.event)
+                : const PublishFailed();
+          };
+
+          expect(await signal(repo), DmTypingSendOutcome.dropped);
+
+          expect(writableAt30, isTrue);
+          expect(writableAt31, isFalse);
+        });
+
+        test('publishes nothing when the session changes mid-send', () async {
+          await peerWrites();
+          final repo = repository();
+          signer.whileSealing = () => repo.setCredentials(
+            userPubkey: _other,
+            signer: LocalNostrSigner(_otherSecret),
+            messageService: _MockMessageService(),
+          );
+
+          expect(await signal(repo), DmTypingSendOutcome.dropped);
+
+          expect(signer.encrypts, 1, reason: 'the seal was under way');
+          expect(published, isEmpty);
+        });
+
+        test('the relay write is refused once the account signs out', () async {
+          await peerWrites();
+          final repo = repository();
+          bool? writable;
+          relayAnswer = (publish) {
+            unawaited(repo.stopListening());
+            writable = publish.canPublish!();
+            return const PublishFailed();
+          };
+
+          expect(await signal(repo), DmTypingSendOutcome.dropped);
+
+          expect(published, hasLength(1));
+          expect(writable, isFalse);
+        });
+
+        test("looks the person's inbox up once for signals 30 seconds "
+            'apart', () async {
+          await peerWrites();
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          now = now.add(const Duration(seconds: 30));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          expect(inboxLookups, 1);
+        });
+
+        test('a message the retry sweep delivers lets the next keystroke '
+            'signal at once, dated after it', () async {
+          await peerWrites();
+          final repo = repository();
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          now = now.add(const Duration(seconds: 5));
+          final at = _seconds(now);
+          stubMessageAt(at);
+          final queued = await repo.enqueueSend(
+            recipientPubkey: _peer,
+            content: 'see you',
+          );
+          // Queued is not sent: no relay has taken it yet.
+          expect(await signal(repo), DmTypingSendOutcome.throttled);
+
+          final delivered = await repo.recoverFullSend(
+            rumorId: queued.queuedRumorId!,
+          );
+          expect(delivered.success, isTrue, reason: 'a relay took it');
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          final rumor = await _openAsPeer(published.last.event);
+          expect(rumor['created_at'], at + 1);
+        });
+
+        test('a group message the retry sweep delivers does not restart '
+            'it', () async {
+          await peerWrites();
+          final repo = repository();
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          now = now.add(const Duration(seconds: 5));
+          final at = _seconds(now);
+          stubMessageAt(at);
+          final rumor = Event(
+            _owner,
+            EventKind.privateDirectMessage,
+            [
+              ['p', _peer],
+              ['p', _other],
+            ],
+            'hi all',
+            createdAt: at,
+          );
+          await OutgoingDmsDao(db).enqueue(
+            OutgoingDm(
+              id: rumor.id,
+              conversationId: DmRepository.computeConversationId([
+                _owner,
+                _peer,
+                _other,
+              ]),
+              recipientPubkey: _peer,
+              content: 'hi all',
+              createdAt: at,
+              rumorEventJson: jsonEncode(rumor.toJson()),
+              recipientWrapStatus: OutgoingWrapStatus.pending,
+              selfWrapStatus: OutgoingWrapStatus.pending,
+              queuedAt: _start,
+              ownerPubkey: _owner,
+            ),
+          );
+
+          final delivered = await repo.recoverFullSend(rumorId: rumor.id);
+          expect(delivered.success, isTrue, reason: 'a relay took it');
+
+          expect(await signal(repo), DmTypingSendOutcome.throttled);
+        });
+
+        test('remembers for ten minutes that the person advertises no '
+            'inbox', () async {
+          await peerWrites();
+          peerInbox = null;
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+          now = now.add(dmTypingInboxMemory - const Duration(seconds: 1));
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+          expect(inboxLookups, 1, reason: 'still remembered');
+
+          peerInbox = [_divineRelay];
+          now = now.add(const Duration(seconds: 1));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          expect(inboxLookups, 2);
+        });
+
+        test("looks the person's inbox up again 30 seconds after it could "
+            'not be read', () async {
+          await peerWrites();
+          peerInbox = null;
+          peerInboxUnreadable = true;
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+          peerInbox = [_divineRelay];
+          peerInboxUnreadable = false;
+          now = now.add(const Duration(seconds: 29));
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+          expect(inboxLookups, 1, reason: 'still remembered');
+
+          now = now.add(const Duration(seconds: 1));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          expect(inboxLookups, 2);
+        });
+
+        test("looks the person's inbox up again after ten minutes", () async {
+          await peerWrites();
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          now = now.add(dmTypingInboxMemory);
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          expect(inboxLookups, 2);
+        });
+
+        test('a new session starts with no slot and no remembered '
+            'inbox', () async {
+          await peerWrites();
+          final repo = repository();
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          repo
+            ..setCredentials(
+              userPubkey: _other,
+              signer: LocalNostrSigner(_otherSecret),
+              messageService: messageService,
+            )
+            ..setCredentials(
+              userPubkey: _owner,
+              signer: signer,
+              messageService: messageService,
+            );
+
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          expect(inboxLookups, 2, reason: 'the lookup was not kept either');
+        });
+      });
+    });
+  });
+}

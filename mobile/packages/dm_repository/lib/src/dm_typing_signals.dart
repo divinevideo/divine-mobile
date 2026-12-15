@@ -38,6 +38,10 @@ const Duration dmTypingSendInterval = Duration(seconds: 30);
 /// signal never goes out long after the keystroke that raised it.
 const Duration dmTypingMaxPublishDelay = Duration(seconds: 30);
 
+/// How long the sender keeps the answer to a person's inbox lookup before it
+/// asks again, so typing does not read their kind-10050 on every signal.
+const Duration dmTypingInboxMemory = Duration(minutes: 10);
+
 /// How many typing wraps one open chat opens in a row before it waits for
 /// [dmTypingDecryptRefill].
 const int dmTypingDecryptBurst = 3;

@@ -18,6 +18,7 @@ export 'src/dm_send_policy.dart';
 export 'src/dm_subject.dart';
 export 'src/dm_subscription_ids.dart';
 export 'src/dm_sync_state.dart';
+export 'src/dm_typing_sender.dart' show DmTypingSendOutcome;
 export 'src/dm_typing_signals.dart';
 export 'src/dm_verify_isolate.dart';
 export 'src/dm_wrap_lookup.dart';
