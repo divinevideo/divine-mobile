@@ -322,11 +322,13 @@ extension AccountActivationAuthority on AuthService {
   }
 
   /// Imports and real generation fence the device before mutating PRIMARY.
-  /// The lease includes archive writes, cache updates and durable readback.
+  /// The lease includes archive writes, cache updates and a PRIMARY readback,
+  /// which reads storage unless [primaryReadBeforeFence] is set.
   ///
   /// Pass [primaryReadBeforeFence] only when [mutation] writes nothing and
   /// PRIMARY was read from storage right before the fence: the readback then
-  /// checks that cached read instead of reading PRIMARY again (#11993).
+  /// checks that cached read instead of reading PRIMARY again (#11993). That
+  /// holds only while no other PRIMARY writer can run, as on a cold start.
   Future<_AccountPrimaryMutation<T>> _mutateAccountPrimary<T>(
     String ownerPubkey,
     Future<T> Function() mutation, {
