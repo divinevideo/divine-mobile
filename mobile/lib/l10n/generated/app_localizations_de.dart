@@ -11798,6 +11798,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorTextCurve => 'Rundung';
 
   @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Stärke';
+
+  @override
+  String get videoEditorTextStrength => 'Stärke';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Aktiv';
+
+  @override
   String get videoEditorTextFillSolid => 'Einfarbig';
 
   @override

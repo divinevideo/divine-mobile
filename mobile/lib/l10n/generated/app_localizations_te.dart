@@ -11931,6 +11931,18 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorTextCurve => 'వంపు';
 
   @override
+  String get videoEditorTextStyleFormat => 'ఫార్మాట్';
+
+  @override
+  String get videoEditorTextThickness => 'మందం';
+
+  @override
+  String get videoEditorTextStrength => 'తీవ్రత';
+
+  @override
+  String get videoEditorTextStyleInUse => 'వాడుకలో ఉంది';
+
+  @override
   String get videoEditorTextFillSolid => 'ఒకే రంగు';
 
   @override

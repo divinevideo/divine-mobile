@@ -11713,6 +11713,18 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorTextCurve => 'Kromming';
 
   @override
+  String get videoEditorTextStyleFormat => 'Opmaak';
+
+  @override
+  String get videoEditorTextThickness => 'Dikte';
+
+  @override
+  String get videoEditorTextStrength => 'Sterkte';
+
+  @override
+  String get videoEditorTextStyleInUse => 'In gebruik';
+
+  @override
   String get videoEditorTextFillSolid => 'Effen';
 
   @override

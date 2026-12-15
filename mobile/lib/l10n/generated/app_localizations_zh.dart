@@ -11050,6 +11050,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTextCurve => '弯曲';
 
   @override
+  String get videoEditorTextStyleFormat => '格式';
+
+  @override
+  String get videoEditorTextThickness => '粗细';
+
+  @override
+  String get videoEditorTextStrength => '强度';
+
+  @override
+  String get videoEditorTextStyleInUse => '使用中';
+
+  @override
   String get videoEditorTextFillSolid => '纯色';
 
   @override

@@ -9581,6 +9581,22 @@
   "@videoEditorTextCurve": {
     "description": "Label and slider name in the video editor's text style panel that bends the lines of a text into an arc: up into an arch, or down into a bowl."
   },
+  "videoEditorTextStyleFormat": "Format",
+  "@videoEditorTextStyleFormat": {
+    "description": "Tab in the video editor's text style panel with the bold, italic, underline, strikethrough and capitals toggles and the line height, letter spacing and curve sliders."
+  },
+  "videoEditorTextThickness": "Thickness",
+  "@videoEditorTextThickness": {
+    "description": "Label in front of the slider on the Outline tab of the video editor's text style panel: how thick the outline around the letters is. The tab names the outline, so this only names the amount."
+  },
+  "videoEditorTextStrength": "Strength",
+  "@videoEditorTextStrength": {
+    "description": "Label in front of the slider on the Effect and Shadow tabs of the video editor's text style panel: how strongly the effect or the shadow shows. The tab names what it is the strength of."
+  },
+  "videoEditorTextStyleInUse": "In use",
+  "@videoEditorTextStyleInUse": {
+    "description": "Read out by screen readers after the name of a tab in the video editor's text style panel whose setting the text uses, such as Shadow while the text has a shadow. A dot marks the tab on screen."
+  },
   "videoEditorTextFillSolid": "Solid",
   "@videoEditorTextFillSolid": {
     "description": "Tab in the text color panel of the video editor that fills the letters with a single color."

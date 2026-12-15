@@ -11743,6 +11743,18 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorTextCurve => 'Kurba';
 
   @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Kapal';
+
+  @override
+  String get videoEditorTextStrength => 'Tindi';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Ginagamit';
+
+  @override
   String get videoEditorTextFillSolid => 'Solid';
 
   @override

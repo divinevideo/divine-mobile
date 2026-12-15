@@ -11176,6 +11176,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTextCurve => '곡선';
 
   @override
+  String get videoEditorTextStyleFormat => '서식';
+
+  @override
+  String get videoEditorTextThickness => '두께';
+
+  @override
+  String get videoEditorTextStrength => '강도';
+
+  @override
+  String get videoEditorTextStyleInUse => '사용 중';
+
+  @override
   String get videoEditorTextFillSolid => '단색';
 
   @override

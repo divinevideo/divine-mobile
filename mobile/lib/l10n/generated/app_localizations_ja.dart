@@ -11157,6 +11157,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorTextCurve => 'カーブ';
 
   @override
+  String get videoEditorTextStyleFormat => '書式';
+
+  @override
+  String get videoEditorTextThickness => '太さ';
+
+  @override
+  String get videoEditorTextStrength => '強さ';
+
+  @override
+  String get videoEditorTextStyleInUse => '使用中';
+
+  @override
   String get videoEditorTextFillSolid => '単色';
 
   @override

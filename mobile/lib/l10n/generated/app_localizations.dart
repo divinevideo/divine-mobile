@@ -19860,6 +19860,30 @@ abstract class AppLocalizations {
   /// **'Curve'**
   String get videoEditorTextCurve;
 
+  /// Tab in the video editor's text style panel with the bold, italic, underline, strikethrough and capitals toggles and the line height, letter spacing and curve sliders.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get videoEditorTextStyleFormat;
+
+  /// Label in front of the slider on the Outline tab of the video editor's text style panel: how thick the outline around the letters is. The tab names the outline, so this only names the amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Thickness'**
+  String get videoEditorTextThickness;
+
+  /// Label in front of the slider on the Effect and Shadow tabs of the video editor's text style panel: how strongly the effect or the shadow shows. The tab names what it is the strength of.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get videoEditorTextStrength;
+
+  /// Read out by screen readers after the name of a tab in the video editor's text style panel whose setting the text uses, such as Shadow while the text has a shadow. A dot marks the tab on screen.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get videoEditorTextStyleInUse;
+
   /// Tab in the text color panel of the video editor that fills the letters with a single color.
   ///
   /// In en, this message translates to:
