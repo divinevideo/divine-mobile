@@ -874,6 +874,7 @@ void main() {
           l10n.videoEditorEffectFrostedGlass,
           l10n.videoEditorEffectHeatHaze,
           l10n.videoEditorEffectShatteredGlass,
+          l10n.videoEditorEffectTinyPlanet,
           l10n.videoEditorEffectHandheldSway,
           l10n.videoEditorEffectSpeedLines,
           l10n.videoEditorEffectLightRays,
@@ -914,6 +915,8 @@ void main() {
           l10n.videoEditorEffectFocusOut,
           l10n.videoEditorEffectShutterOpen,
           l10n.videoEditorEffectShutterClose,
+          l10n.videoEditorEffectBlindsOpen,
+          l10n.videoEditorEffectBlindsClose,
         ]),
       );
     });
@@ -1148,6 +1151,13 @@ void main() {
         isA<ShaderTile>()
             .having((tile) => tile.asset, 'asset', 'shaders/frosted_glass.frag')
             .having((tile) => tile.values, 'values', [1.0, 1.0]),
+      );
+      // A whole tiny planet at full strength, its default size, upright.
+      expect(
+        shaderTileOf(EditorEffectType.tinyPlanet),
+        isA<ShaderTile>()
+            .having((tile) => tile.asset, 'asset', 'shaders/tiny_planet.frag')
+            .having((tile) => tile.values, 'values', [1.0, 1.0, 1.0, 0.0]),
       );
       // The heat haze before its waves rise, at their default size.
       expect(shaderTileOf(EditorEffectType.heatHaze)!.values, [

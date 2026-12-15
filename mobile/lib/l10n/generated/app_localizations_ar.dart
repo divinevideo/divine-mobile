@@ -10403,6 +10403,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'زجاج محطّم';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'كوكب صغير';
+
+  @override
   String get videoEditorEffectEightBit => '8 بت';
 
   @override
@@ -10612,6 +10615,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'عدد الشفرات';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'عدد الشرائح';
+
+  @override
   String get videoEditorEffectFadeIn => 'ظهور تدريجي';
 
   @override
@@ -10667,6 +10673,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'إغلاق الغالق';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'فتح الستارة الفينيسية';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'إغلاق الستارة الفينيسية';
 
   @override
   String get videoEditorFilterCategoryNatural => 'طبيعي';
@@ -11674,6 +11686,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'انحناء';
+
+  @override
+  String get videoEditorTextStyleFormat => 'التنسيق';
+
+  @override
+  String get videoEditorTextThickness => 'السُمك';
+
+  @override
+  String get videoEditorTextStrength => 'القوة';
+
+  @override
+  String get videoEditorTextStyleInUse => 'قيد الاستخدام';
 
   @override
   String get videoEditorTextFillSolid => 'لون واحد';

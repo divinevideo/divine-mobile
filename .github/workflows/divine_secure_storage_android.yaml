@@ -1,0 +1,51 @@
+# ABOUTME: CI workflow for the divine_secure_storage_android package.
+# ABOUTME: The package is Android-only Java, so CI runs its Robolectric tests.
+
+name: Divine Secure Storage Android CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/packages/divine_secure_storage_android/**"
+      - ".github/workflows/divine_secure_storage_android.yaml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "mobile/packages/divine_secure_storage_android/**"
+      - ".github/workflows/divine_secure_storage_android.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-unit-tests:
+    name: Android Unit Tests
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: mobile/
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: "stable"
+          cache: true
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.14.3"
+          cache-provider: basic
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Run divine_secure_storage_android Android unit tests
+        working-directory: mobile/android
+        run: gradle :divine_secure_storage_android:testDebugUnitTest

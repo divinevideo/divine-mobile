@@ -10470,6 +10470,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Счупено стъкло';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Малка планета';
+
+  @override
   String get videoEditorEffectEightBit => '8-битов';
 
   @override
@@ -10679,6 +10682,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Брой ламели';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Брой ламели';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -10734,6 +10740,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Затваряне на блендата';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Отваряне на щорите';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Затваряне на щорите';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';
@@ -11748,6 +11760,18 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Извиване';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Формат';
+
+  @override
+  String get videoEditorTextThickness => 'Дебелина';
+
+  @override
+  String get videoEditorTextStrength => 'Интензивност';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Използва се';
 
   @override
   String get videoEditorTextFillSolid => 'Плътен';

@@ -53,6 +53,7 @@ workspace:
   - packages/divine_camera
   - packages/divine_device_attestation
   - packages/divine_quick_actions
+  - packages/divine_secure_storage_android
   - packages/divine_status_client
   - packages/divine_text_looks
   - packages/dm_repository
@@ -204,6 +205,8 @@ dependencies:
     path: packages/divine_device_attestation
   divine_quick_actions:
     path: packages/divine_quick_actions
+  divine_secure_storage_android:
+    path: packages/divine_secure_storage_android
   divine_video_player:
     path: packages/divine_video_player
   infinite_video_feed:
@@ -234,6 +237,7 @@ dependencies:
   shared_preferences: ^2.2.3
   sqflite: ^2.3.3+1
   path_provider: ^2.1.4
+  # Android runs divine_secure_storage_android, a copy of 9.2.4's code (#11990).
   flutter_secure_storage: ^9.0.0
   flutter_secure_storage_platform_interface: ^1.1.2
   local_auth: ^3.0.2
@@ -675,6 +679,7 @@ flutter:
     - shaders/tilt_shift.frag
     - shaders/time_split.frag
     - shaders/time_warp.frag
+    - shaders/tiny_planet.frag
     - shaders/tunnel.frag
     - shaders/window_light.frag
     - shaders/x_ray.frag

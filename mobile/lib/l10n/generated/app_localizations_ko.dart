@@ -9914,6 +9914,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => '깨진 유리';
 
   @override
+  String get videoEditorEffectTinyPlanet => '리틀 플래닛';
+
+  @override
   String get videoEditorEffectEightBit => '8비트';
 
   @override
@@ -10121,6 +10124,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => '날개 개수';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => '슬랫 개수';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -10176,6 +10182,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => '셔터 닫기';
+
+  @override
+  String get videoEditorEffectBlindsOpen => '블라인드 열기';
+
+  @override
+  String get videoEditorEffectBlindsClose => '블라인드 닫기';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';
@@ -11171,6 +11183,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => '곡선';
+
+  @override
+  String get videoEditorTextStyleFormat => '서식';
+
+  @override
+  String get videoEditorTextThickness => '두께';
+
+  @override
+  String get videoEditorTextStrength => '강도';
+
+  @override
+  String get videoEditorTextStyleInUse => '사용 중';
 
   @override
   String get videoEditorTextFillSolid => '단색';

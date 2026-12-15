@@ -10385,6 +10385,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Kaca Pecah';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Planet Kecil';
+
+  @override
   String get videoEditorEffectEightBit => '8-Bit';
 
   @override
@@ -10593,6 +10596,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Bilangan Bilah';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Bilangan Bilah';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -10648,6 +10654,12 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Pengatup Tutup';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Bidai Buka';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Bidai Tutup';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Semula jadi';
@@ -11657,6 +11669,18 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Lengkungan';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Ketebalan';
+
+  @override
+  String get videoEditorTextStrength => 'Kekuatan';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Digunakan';
 
   @override
   String get videoEditorTextFillSolid => 'Padu';

@@ -17430,6 +17430,12 @@ abstract class AppLocalizations {
   /// **'Shattered Glass'**
   String get videoEditorEffectShatteredGlass;
 
+  /// Name of a video effect: the picture is rolled up into a little planet, the bottom of the frame becoming the ground in the middle and the top the sky all around it, as in a 'tiny planet' or 'little planet' photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiny Planet'**
+  String get videoEditorEffectTinyPlanet;
+
   /// Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics.
   ///
   /// In en, this message translates to:
@@ -17826,6 +17832,12 @@ abstract class AppLocalizations {
   /// **'Number of blades'**
   String get videoEditorEffectShapeShutterBlades;
 
+  /// Screen reader label of the slider while a blinds intro or outro is picked: it sets how many slats the venetian blinds have, from six to twenty.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of slats'**
+  String get videoEditorEffectShapeBlindsSlats;
+
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
   /// In en, this message translates to:
@@ -17939,6 +17951,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shutter Close'**
   String get videoEditorEffectShutterClose;
+
+  /// Name of an intro effect in the video effects picker: the dark slats of venetian blinds turn open, the top ones first, until they are thin lines and vanish, revealing the picture at the start of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Blinds Open'**
+  String get videoEditorEffectBlindsOpen;
+
+  /// Name of an outro effect in the video effects picker: the dark slats of venetian blinds turn shut over the picture, the top ones first, at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Blinds Close'**
+  String get videoEditorEffectBlindsClose;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///
@@ -19853,6 +19877,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Curve'**
   String get videoEditorTextCurve;
+
+  /// Tab in the video editor's text style panel with the bold, italic, underline, strikethrough and capitals toggles and the line height, letter spacing and curve sliders.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get videoEditorTextStyleFormat;
+
+  /// Label in front of the slider on the Outline tab of the video editor's text style panel: how thick the outline around the letters is. The tab names the outline, so this only names the amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Thickness'**
+  String get videoEditorTextThickness;
+
+  /// Label in front of the slider on the Effect and Shadow tabs of the video editor's text style panel: how strongly the effect or the shadow shows. The tab names what it is the strength of.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get videoEditorTextStrength;
+
+  /// Read out by screen readers after the name of a tab in the video editor's text style panel whose setting the text uses, such as Shadow while the text has a shadow. A dot marks the tab on screen.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get videoEditorTextStyleInUse;
 
   /// Tab in the text color panel of the video editor that fills the letters with a single color.
   ///

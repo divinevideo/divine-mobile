@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/text_editor/video_editor_text_bloc.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
 import 'package:openvine/models/video_editor/text_formatting.dart';
+import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 void main() {
@@ -588,6 +589,60 @@ void main() {
       );
     });
 
+    group('VideoEditorTextStyleTabSelected', () {
+      blocTest<VideoEditorTextBloc, VideoEditorTextState>(
+        'shows the picked tab',
+        build: buildBloc,
+        seed: () => const VideoEditorTextState(showEffectsPanel: true),
+        act: (bloc) => bloc.add(
+          const VideoEditorTextStyleTabSelected(VideoEditorTextStyleTab.shadow),
+        ),
+        expect: () => const [
+          VideoEditorTextState(
+            showEffectsPanel: true,
+            styleTab: VideoEditorTextStyleTab.shadow,
+          ),
+        ],
+      );
+
+      blocTest<VideoEditorTextBloc, VideoEditorTextState>(
+        'keeps the picked tab while the panels close',
+        build: buildBloc,
+        seed: () => const VideoEditorTextState(
+          showEffectsPanel: true,
+          styleTab: VideoEditorTextStyleTab.look,
+        ),
+        act: (bloc) => bloc.add(const VideoEditorTextClosePanels()),
+        expect: () => const [
+          VideoEditorTextState(styleTab: VideoEditorTextStyleTab.look),
+        ],
+      );
+
+      blocTest<VideoEditorTextBloc, VideoEditorTextState>(
+        'starts the next text on the first tab',
+        build: buildBloc,
+        seed: () => const VideoEditorTextState(
+          styleTab: VideoEditorTextStyleTab.outline,
+        ),
+        act: (bloc) => bloc.add(
+          const VideoEditorTextInitFromLayer(
+            text: 'Next',
+            alignment: TextAlign.center,
+            color: Colors.white,
+            backgroundStyle: LayerBackgroundMode.onlyColor,
+            selectedFontIndex: 0,
+          ),
+        ),
+        expect: () => [
+          isA<VideoEditorTextState>().having(
+            (s) => s.styleTab,
+            'styleTab',
+            VideoEditorTextStyleTab.format,
+          ),
+        ],
+      );
+    });
+
     group('VideoEditorTextClosePanels', () {
       blocTest<VideoEditorTextBloc, VideoEditorTextState>(
         'closes the outline and shadow panel',
@@ -828,6 +883,68 @@ void main() {
       const state1 = VideoEditorTextState(showColorPicker: true);
       const state2 = VideoEditorTextState();
       expect(state1, isNot(equals(state2)));
+    });
+
+    test('different styleTab values are not equal', () {
+      const state1 = VideoEditorTextState(
+        styleTab: VideoEditorTextStyleTab.shadow,
+      );
+      const state2 = VideoEditorTextState();
+      expect(state1, isNot(equals(state2)));
+    });
+
+    group('isStyleTabInUse', () {
+      test('is false for every tab of plain text', () {
+        const state = VideoEditorTextState();
+        for (final tab in VideoEditorTextStyleTab.values) {
+          expect(state.isStyleTabInUse(tab), isFalse, reason: '$tab');
+        }
+      });
+
+      test('marks Format for any formatting', () {
+        const bold = VideoEditorTextState(
+          formatting: TextFormatting(bold: true),
+        );
+        const curved = VideoEditorTextState(
+          formatting: TextFormatting(curvature: -0.5),
+        );
+
+        expect(bold.isStyleTabInUse(VideoEditorTextStyleTab.format), isTrue);
+        expect(curved.isStyleTabInUse(VideoEditorTextStyleTab.format), isTrue);
+        expect(bold.isStyleTabInUse(VideoEditorTextStyleTab.look), isFalse);
+      });
+
+      test('marks Effect for a look', () {
+        final state = VideoEditorTextState(
+          effects: TextEffects.none.withLookType(TextLookType.glow),
+        );
+
+        expect(state.isStyleTabInUse(VideoEditorTextStyleTab.look), isTrue);
+        expect(state.isStyleTabInUse(VideoEditorTextStyleTab.shadow), isFalse);
+      });
+
+      test('marks Outline and Shadow for their effect alone', () {
+        const outline = VideoEditorTextState(
+          effects: TextEffects(outlineThickness: 0.3),
+        );
+        const shadow = VideoEditorTextState(
+          effects: TextEffects(shadowStrength: 0.3),
+        );
+
+        expect(
+          outline.isStyleTabInUse(VideoEditorTextStyleTab.outline),
+          isTrue,
+        );
+        expect(
+          outline.isStyleTabInUse(VideoEditorTextStyleTab.shadow),
+          isFalse,
+        );
+        expect(shadow.isStyleTabInUse(VideoEditorTextStyleTab.shadow), isTrue);
+        expect(
+          shadow.isStyleTabInUse(VideoEditorTextStyleTab.outline),
+          isFalse,
+        );
+      });
     });
 
     test('copyWith creates a copy with updated values', () {

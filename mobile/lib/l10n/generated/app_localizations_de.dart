@@ -10515,6 +10515,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Zersplittertes Glas';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Mini-Planet';
+
+  @override
   String get videoEditorEffectEightBit => '8-Bit';
 
   @override
@@ -10723,6 +10726,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Anzahl Lamellen';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Anzahl Lamellen';
+
+  @override
   String get videoEditorEffectFadeIn => 'Einblenden';
 
   @override
@@ -10778,6 +10784,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Blende zu';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Jalousie auf';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Jalousie zu';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natürlich';
@@ -11793,6 +11805,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Rundung';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Stärke';
+
+  @override
+  String get videoEditorTextStrength => 'Stärke';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Aktiv';
 
   @override
   String get videoEditorTextFillSolid => 'Einfarbig';

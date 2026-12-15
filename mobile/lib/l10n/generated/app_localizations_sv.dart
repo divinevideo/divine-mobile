@@ -10385,6 +10385,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Krossat glas';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Liten planet';
+
+  @override
   String get videoEditorEffectEightBit => '8-bitars';
 
   @override
@@ -10593,6 +10596,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Antal lameller';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Antal lameller';
+
+  @override
   String get videoEditorEffectFadeIn => 'Tona in';
 
   @override
@@ -10648,6 +10654,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Slutaren stängs';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Persiennen öppnas';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Persiennen stängs';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturlig';
@@ -11659,6 +11671,18 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Böjning';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Tjocklek';
+
+  @override
+  String get videoEditorTextStrength => 'Styrka';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Används';
 
   @override
   String get videoEditorTextFillSolid => 'Enfärgad';

@@ -10152,6 +10152,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'የተሰበረ መስታወት';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'ትንሽ ፕላኔት';
+
+  @override
   String get videoEditorEffectEightBit => '8-ቢት';
 
   @override
@@ -10359,6 +10362,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'የምላጮች ብዛት';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'የሳንቃዎች ብዛት';
+
+  @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
 
   @override
@@ -10414,6 +10420,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'ሸተር መዝጊያ';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'ብላይንድስ መክፈቻ';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'ብላይንድስ መዝጊያ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';
@@ -11414,6 +11426,18 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'ጥምዝ';
+
+  @override
+  String get videoEditorTextStyleFormat => 'ቅርጸት';
+
+  @override
+  String get videoEditorTextThickness => 'ውፍረት';
+
+  @override
+  String get videoEditorTextStrength => 'ጥንካሬ';
+
+  @override
+  String get videoEditorTextStyleInUse => 'በጥቅም ላይ';
 
   @override
   String get videoEditorTextFillSolid => 'ነጠላ ቀለም';

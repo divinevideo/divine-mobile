@@ -1777,7 +1777,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(128));
+      expect(custom, hasLength(131));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2010,8 +2010,8 @@ void main() {
     });
 
     test('lists the pinch after the fisheye, and the swirl, ripple, fluted '
-        'glass, frosted glass, the tunnels, heat haze and shattered glass '
-        'under distort, after the tilt-shift', () {
+        'glass, frosted glass, the tunnels, heat haze, shattered glass and '
+        'the tiny planet under distort, after the tilt-shift', () {
       expect(EditorEffectCategory.distort.types, [
         const EditorEffectType.builtIn(VideoEffectType.mirror),
         const EditorEffectType.builtIn(VideoEffectType.kaleidoscope),
@@ -2029,6 +2029,7 @@ void main() {
         EditorEffectType.spiralTunnel,
         EditorEffectType.heatHaze,
         EditorEffectType.shatteredGlass,
+        EditorEffectType.tinyPlanet,
       ]);
     });
 
@@ -2408,6 +2409,7 @@ void main() {
         EditorEffectType.introGlitch,
         EditorEffectType.introPixelate,
         EditorEffectType.introShutter,
+        EditorEffectType.introBlinds,
       ]);
       expect(EditorEffectCategory.outro.types, [
         EditorEffectType.outroFade,
@@ -2419,6 +2421,7 @@ void main() {
         EditorEffectType.outroGlitch,
         EditorEffectType.outroPixelate,
         EditorEffectType.outroShutter,
+        EditorEffectType.outroBlinds,
       ]);
       expect(
         EditorEffectCategory.intro.types.map((type) => type.introOutroLook),
@@ -2708,6 +2711,7 @@ void main() {
         EditorEffectType.introGlitch,
         EditorEffectType.introPixelate,
         EditorEffectType.introShutter,
+        EditorEffectType.introBlinds,
       ];
       final outros = [
         EditorEffectType.outroFade,
@@ -2719,6 +2723,7 @@ void main() {
         EditorEffectType.outroGlitch,
         EditorEffectType.outroPixelate,
         EditorEffectType.outroShutter,
+        EditorEffectType.outroBlinds,
       ];
       for (final type in EditorEffectType.values) {
         expect(
@@ -2948,6 +2953,82 @@ void main() {
           }
         },
       );
+
+      test('hands the tiny planet how long its window lasts, which its spin '
+          'turns whole times over, and keeps its settings', () {
+        const planet = CustomVideoEffect(
+          id: tinyPlanetVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 2,
+            EffectSettingKeys.direction: -1,
+          },
+          startTime: Duration(seconds: 1),
+          endTime: Duration(seconds: 4),
+        );
+
+        expect(customVideoEffectRenderParams(planet, plain, const []), {
+          EditorVideoEffect.intensityParam: 0.7,
+          EffectSettingKeys.spin: 2,
+          EffectSettingKeys.direction: -1,
+          EditorVideoEffect.durationParam: 3000000,
+        });
+      });
+
+      test('keeps tiny planet fades and spin duration aligned with exportEnd '
+          'when previewing throughAllClips past the export limit', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        const planet = CustomVideoEffect(
+          id: tinyPlanetVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 1,
+            EditorVideoEffect.fadeInParam: 1000000,
+            EditorVideoEffect.fadeOutParam: 1000000,
+          },
+        );
+
+        expect(
+          customVideoEffectRenderParams(planet, long.throughAllClips, const []),
+          customVideoEffectRenderParams(planet, long, const []),
+        );
+      });
+
+      test('keeps fades mapped on throughAllClips when a looping effect starts '
+          'past exportEnd', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        const planet = CustomVideoEffect(
+          id: tinyPlanetVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 1,
+            EditorVideoEffect.fadeInParam: 1000000,
+            EditorVideoEffect.fadeOutParam: 1000000,
+          },
+          startTime: Duration(seconds: 7),
+          endTime: Duration(seconds: 10),
+        );
+
+        expect(
+          customVideoEffectRenderParams(
+            planet,
+            long.throughAllClips,
+            const [],
+            toPlayer: slowed,
+          ),
+          {
+            EditorVideoEffect.intensityParam: 0.7,
+            EffectSettingKeys.spin: 1,
+            EditorVideoEffect.fadeInParam: 2000000,
+            EditorVideoEffect.fadeOutParam: 2000000,
+            EditorVideoEffect.durationParam: 6000000,
+          },
+        );
+      });
 
       test('ends a window without an end where the video loops, so one '
           'over the whole video loops without a jump', () {

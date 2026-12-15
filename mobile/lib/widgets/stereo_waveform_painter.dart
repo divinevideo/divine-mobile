@@ -221,9 +221,22 @@ class StereoWaveformPainter extends CustomPainter {
   /// audible track reads as silent. Normalizing against the whole source
   /// rather than the visible window keeps a trim from restyling the bars.
   late final double _normalizer = math.max(
-    peak ?? peakOf(leftChannel, rightChannel),
+    peak ?? _cachedPeakOf(leftChannel, rightChannel),
     WaveformConstants.amplitudeNormalizerFloor,
   );
+
+  /// [peakOf], remembered for the channels it was taken of. A sound's
+  /// timeline strip makes a new painter on every frame it is zoomed or
+  /// trimmed, which would otherwise read every sample again each time.
+  static double _cachedPeakOf(Float32List left, Float32List? right) {
+    final cached = _peaks[left];
+    if (cached != null && identical(cached.right, right)) return cached.peak;
+    final peak = peakOf(left, right);
+    _peaks[left] = (right: right, peak: peak);
+    return peak;
+  }
+
+  static final _peaks = Expando<({Float32List? right, double peak})>();
 
   /// Maps a raw sample to its share (0..1) of the available half-height.
   ///
@@ -336,14 +349,11 @@ class StereoWaveformPainter extends CustomPainter {
     required double progressX,
   }) {
     const totalHeight = WaveformConstants.minBarHeight * 2;
+    final activePaint = Paint()..color = activeColor;
+    final inactivePaint = Paint()..color = inactiveColor;
 
     var x = startX;
     while (x < endX) {
-      final isActive = x <= progressX;
-      final paint = Paint()
-        ..color = isActive ? activeColor : inactiveColor
-        ..style = PaintingStyle.fill;
-
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(
@@ -354,7 +364,7 @@ class StereoWaveformPainter extends CustomPainter {
           ),
           WaveformConstants.barRadius,
         ),
-        paint,
+        x <= progressX ? activePaint : inactivePaint,
       );
       x += _barStep;
     }
@@ -392,6 +402,8 @@ class StereoWaveformPainter extends CustomPainter {
         halfHeight * WaveformConstants.amplitudeScale * heightFactor;
     final revealedSamples = revealedFraction * leftSamples.length;
     final rampSamples = _revealRampBars * visibleSampleCount / barCount;
+    final activePaint = Paint()..color = activeColor;
+    final inactivePaint = Paint()..color = inactiveColor;
 
     for (var i = 0; i < barCount; i++) {
       final x = i * _barStep;
@@ -444,19 +456,14 @@ class StereoWaveformPainter extends CustomPainter {
       final totalHeight = topHeight + bottomHeight;
       final topY = centerY - topHeight;
 
-      // Determine color based on progress
-      final isActive = x <= progressX;
-      final paint = Paint()
-        ..color = isActive ? activeColor : inactiveColor
-        ..style = PaintingStyle.fill;
-
-      // Draw single connected bar spanning both channels
+      // Draw single connected bar spanning both channels, colored by
+      // progress.
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(x, topY, barWidth, totalHeight),
           WaveformConstants.barRadius,
         ),
-        paint,
+        x <= progressX ? activePaint : inactivePaint,
       );
     }
   }

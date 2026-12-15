@@ -10605,6 +10605,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Sticlă spartă';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Planetă mică';
+
+  @override
   String get videoEditorEffectEightBit => '8 biți';
 
   @override
@@ -10814,6 +10817,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => 'Numărul de lamele';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => 'Numărul de lamele';
+
+  @override
   String get videoEditorEffectFadeIn => 'Apariție treptată';
 
   @override
@@ -10869,6 +10875,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => 'Închiderea obturatorului';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Deschiderea jaluzelelor';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Închiderea jaluzelelor';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -11887,6 +11899,18 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Curbură';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Grosime';
+
+  @override
+  String get videoEditorTextStrength => 'Intensitate';
+
+  @override
+  String get videoEditorTextStyleInUse => 'În uz';
 
   @override
   String get videoEditorTextFillSolid => 'Uniformă';

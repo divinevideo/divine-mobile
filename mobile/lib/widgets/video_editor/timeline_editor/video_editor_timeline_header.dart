@@ -251,16 +251,45 @@ class _TimeDisplay extends StatelessWidget {
     final total = TimeFormatter.formatCompactDuration(
       timelineMap.outputDuration,
     );
+    final text = '$total / $total';
+    final direction = Directionality.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final last = _lastMeasure;
+    if (last != null &&
+        last.text == text &&
+        last.style == style &&
+        last.direction == direction &&
+        last.scaler == scaler) {
+      return last.width;
+    }
     final painter = TextPainter(
-      text: TextSpan(text: '$total / $total', style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
+      text: TextSpan(text: text, style: style),
+      textDirection: direction,
+      textScaler: scaler,
       maxLines: 1,
     )..layout();
     final width = painter.width;
     painter.dispose();
+    _lastMeasure = (
+      text: text,
+      style: style,
+      direction: direction,
+      scaler: scaler,
+      width: width,
+    );
     return width;
   }
+
+  /// The last [widthOf] result. The header rebuilds on every clip change
+  /// while a trim handle is dragged, and the text it measures rarely changes.
+  static ({
+    String text,
+    TextStyle style,
+    TextDirection direction,
+    TextScaler scaler,
+    double width,
+  })?
+  _lastMeasure;
 
   @override
   Widget build(BuildContext context) {

@@ -9798,6 +9798,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => '碎玻璃';
 
   @override
+  String get videoEditorEffectTinyPlanet => '小星球';
+
+  @override
   String get videoEditorEffectEightBit => '8 位';
 
   @override
@@ -10004,6 +10007,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeShutterBlades => '叶片数量';
 
   @override
+  String get videoEditorEffectShapeBlindsSlats => '叶片数量';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -10059,6 +10065,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectShutterClose => '快门关闭';
+
+  @override
+  String get videoEditorEffectBlindsOpen => '百叶窗开启';
+
+  @override
+  String get videoEditorEffectBlindsClose => '百叶窗关闭';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';
@@ -11045,6 +11057,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => '弯曲';
+
+  @override
+  String get videoEditorTextStyleFormat => '格式';
+
+  @override
+  String get videoEditorTextThickness => '粗细';
+
+  @override
+  String get videoEditorTextStrength => '强度';
+
+  @override
+  String get videoEditorTextStyleInUse => '使用中';
 
   @override
   String get videoEditorTextFillSolid => '纯色';
