@@ -91,6 +91,21 @@ assert_file_matches() {
 # means reading funnelcake's migration history by hand.
 assert_file_matches '^[[:space:]]+echo "refresh-interval tuning skipped: \$\$stmt"$' "$COMPOSE_FILE" \
     "a skipped tuning statement should name itself"
+
+# An image built from this directory has to be rebuilt on every run. Compose
+# otherwise reuses any image it already has, so after a fix to seed.py, up.sh's
+# `run --rm e2e-seed` would still run the old seeder (#12126).
+not_rebuilt="$(awk '
+    /^  [a-z0-9-]+:$/ { service = substr($1, 1, length($1) - 1) }
+    /^    build:/ { built[service] = 1 }
+    /^    pull_policy: build$/ { rebuilt[service] = 1 }
+    END { for (s in built) if (!(s in rebuilt)) print s }
+' "$COMPOSE_FILE")"
+if [[ -n "$not_rebuilt" ]]; then
+    fail "every service built from this directory should set pull_policy: build" \
+        "missing on: ${not_rebuilt//$'\n'/, }"
+fi
+
 # --- Sandbox ----------------------------------------------------------------
 
 # Only what these scripts and the stubs actually shell out to. `ss` and `lsof`
