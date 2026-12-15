@@ -571,8 +571,11 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       return;
     }
 
+    // Only a loaded, empty thread is a new group: before history is read,
+    // an existing group also looks empty.
     final isNewGroupChat =
         event.recipientPubkeys.length > 1 &&
+        state.status == ConversationStatus.loaded &&
         state.messages.isEmpty &&
         state.pendingOutgoing.isEmpty &&
         state.pendingVideoSends.isEmpty;

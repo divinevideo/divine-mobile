@@ -1321,6 +1321,8 @@ void main() {
               ],
             );
           },
+          seed: () =>
+              const ConversationState(status: ConversationStatus.loaded),
           build: buildBloc,
           act: (bloc) => bloc.add(
             const ConversationMessageSent(
@@ -1344,6 +1346,59 @@ void main() {
                 ),
           ],
         );
+
+        for (final status in [
+          ConversationStatus.initial,
+          ConversationStatus.loading,
+          ConversationStatus.error,
+        ]) {
+          blocTest<ConversationBloc, ConversationState>(
+            'does not increment createdGroupChatCount for a group send while '
+            'history is ${status.name}',
+            setUp: () {
+              when(
+                () => mockDmRepository.sendGroupMessage(
+                  backgroundDelivery: true,
+                  recipientPubkeys: const [recipientPubkey, senderPubkey],
+                  content: 'Reply',
+                ),
+              ).thenAnswer(
+                (_) async => [
+                  NIP17SendResult.success(
+                    rumorEventId: sentEventId,
+                    messageEventId: sentEventId,
+                    recipientPubkey: recipientPubkey,
+                  ),
+                ],
+              );
+            },
+            // An existing group whose history has not been read yet looks
+            // empty; a reply sent then must not count as starting the group.
+            seed: () => ConversationState(status: status),
+            build: buildBloc,
+            act: (bloc) => bloc.add(
+              const ConversationMessageSent(
+                recipientPubkeys: [recipientPubkey, senderPubkey],
+                content: 'Reply',
+              ),
+            ),
+            expect: () => [
+              isA<ConversationState>().having(
+                (s) => s.sendStatus,
+                'sendStatus',
+                SendStatus.sending,
+              ),
+              isA<ConversationState>()
+                  .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
+                  .having((s) => s.sentMessageCount, 'sentMessageCount', 1)
+                  .having(
+                    (s) => s.createdGroupChatCount,
+                    'createdGroupChatCount',
+                    0,
+                  ),
+            ],
+          );
+        }
 
         blocTest<ConversationBloc, ConversationState>(
           'does not increment createdGroupChatCount when replying in a group '
