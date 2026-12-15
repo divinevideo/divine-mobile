@@ -346,8 +346,9 @@ extension AccountActivationAuthority on AuthService {
       );
     }
     // Dropping the cache does not dispose a signer held by the leaving account.
-    // An attempt that changes PRIMARY retires this one, so a read taken just
-    // before the fence still holds; a cleared cache falls back to storage.
+    // Only the cold-start restore keeps a read taken before the fence: it runs
+    // at startup with no other PRIMARY writer in flight, and a later attempt
+    // retires it. A cleared cache falls back to storage.
     if (!primaryReadBeforeFence) {
       _keyStorage.clearCache();
     }
