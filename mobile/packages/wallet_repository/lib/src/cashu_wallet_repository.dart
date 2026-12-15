@@ -2636,8 +2636,11 @@ class CashuWalletRepository implements WalletRepository {
   Future<void> retractReceiveEndpoints({
     bool allowInteractiveSigner = false,
     bool Function()? canUseInteractiveSigner,
+    bool Function()? isLightningAddressRetracted,
+    void Function()? onLightningAddressRetracted,
   }) => _enqueue(() async {
     Future<Event?> signForRetraction(Event event) {
+      if (!isEnabled) return Future<Event?>.value();
       final interactiveAllowed =
           allowInteractiveSigner && (canUseInteractiveSigner?.call() ?? true);
       if (interactiveAllowed) {
@@ -2657,12 +2660,16 @@ class CashuWalletRepository implements WalletRepository {
       // endpoints still need to be retracted.
     }
     final api = _lightningAddressClient;
-    var lightningRetracted = api == null;
-    if (api != null) {
+    var lightningRetracted =
+        api == null || (isLightningAddressRetracted?.call() ?? false);
+    if (api != null && !lightningRetracted) {
       try {
         lightningRetracted = await api.deleteWallet(sign: signForRetraction);
       } on Object {
         // A Lightning outage must not prevent the NIP-61 attempt below.
+      }
+      if (lightningRetracted) {
+        onLightningAddressRetracted?.call();
       }
     }
 

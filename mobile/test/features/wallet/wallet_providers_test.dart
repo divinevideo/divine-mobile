@@ -8,6 +8,8 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
@@ -151,6 +153,8 @@ class _FakeDeletionWalletRepository implements WalletRepository {
   Future<void> retractReceiveEndpoints({
     bool allowInteractiveSigner = false,
     bool Function()? canUseInteractiveSigner,
+    bool Function()? isLightningAddressRetracted,
+    void Function()? onLightningAddressRetracted,
   }) async {}
 
   @override
@@ -1003,19 +1007,194 @@ void main() {
           container.invalidate(isAppInForegroundProvider);
           await tester.pump(Duration.zero);
 
-          inFlightRead.complete(const CurrentVersionFailed(noRelay: true));
-          await tester.pump(Duration.zero);
-
-          // Neither backgrounding nor passive resume may prompt the signer.
+          // Passive resume must not have prompted the signer.
           expect(published, isEmpty);
           verifyNever(() => bunkerSigner.signEvent(any()));
 
-          // A fresh explicit retry in the new foreground session succeeds.
+          // An explicit retry while the downgraded task is still in flight
+          // bypasses the stale task (existing.canPrompt() == false) and starts
+          // a fresh interactive attempt queued behind it.
           retryAccountEnforcementStatus(container);
           await tester.pump(Duration.zero);
+
+          // Releasing the first task's relay read must not prompt for the
+          // downgraded task; only the fresh foreground retry signs and
+          // publishes once.
+          inFlightRead.complete(const CurrentVersionFailed(noRelay: true));
+          await tester.pump(Duration.zero);
+
+          expect(readCalls, 3);
           expect(published, hasLength(1));
           expect(published.single.kind, WalletKind.deletion);
           verify(() => bunkerSigner.signEvent(any())).called(1);
+        } finally {
+          container.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'completes two-step Lightning and NIP-61 retraction without repeating '
+      'DELETE after backgrounding during NIP-98 approval',
+      (tester) async {
+        final localSigner = LocalNostrSigner(
+          '1111111111111111111111111111111111111111111111111111111111111111',
+        );
+        final account = (await localSigner.getPublicKey())!;
+        final bunkerSigner = _MockBunkerSigner();
+        final bunkerIdentity = BunkerNostrIdentity(
+          pubkey: account,
+          remoteSigner: bunkerSigner,
+        );
+        final client = MockNostrClient();
+        final walletStore = _MockWalletStore();
+        final auth = _MockWalletAuthService();
+        var isInForeground = true;
+        var isEnforced = true;
+        var deleteRequests = 0;
+        final signedKinds = <int>[];
+        Completer<void>? nip98Started;
+        Completer<void>? releaseNip98;
+        registerFallbackValue(Event(account, WalletKind.deletion, [], ''));
+        when(() => auth.currentPublicKeyHex).thenReturn(account);
+        when(() => auth.currentIdentity).thenReturn(bunkerIdentity);
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.publicKey).thenReturn(account);
+        when(() => client.signer).thenReturn(bunkerSigner);
+        when(() => client.writableRelays).thenReturn(
+          const ['wss://relay.example.com'],
+        );
+        when(() => walletStore.read(account)).thenAnswer((_) async => null);
+        when(bunkerSigner.getPublicKey).thenAnswer((_) async => account);
+        when(() => bunkerSigner.signEvent(any()))
+            .thenAnswer((invocation) async {
+              final event = invocation.positionalArguments.first as Event;
+              signedKinds.add(event.kind);
+              final pending = releaseNip98;
+              if (event.kind == WalletKind.httpAuth && pending != null) {
+                final started = nip98Started;
+                if (started != null && !started.isCompleted) {
+                  started.complete();
+                }
+                await pending.future;
+              }
+              return localSigner.signEvent(event);
+            });
+        when(
+          () => client.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: account,
+          ),
+        ).thenAnswer(
+          (_) async => const CurrentVersionFailed(noRelay: true),
+        );
+        final published = <Event>[];
+        when(
+          () => client.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((invocation) async {
+          final event = invocation.positionalArguments.first as Event;
+          published.add(event);
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: const ['wss://relay.example.com'],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          );
+        });
+
+        final httpClient = MockClient((request) async {
+          if (request.method == 'DELETE' &&
+              request.url.path == '/api/lightning/wallet') {
+            deleteRequests++;
+            return http.Response('{}', 200);
+          }
+          return http.Response('not found', 404);
+        });
+        addTearDown(httpClient.close);
+
+        final container = ProviderContainer(
+          overrides: [
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            authServiceProvider.overrideWithValue(auth),
+            activeEnforcementPubkeyProvider.overrideWithValue(account),
+            isProtectedMinorProvider.overrideWithValue(false),
+            isAccountEnforcedProvider.overrideWith((_) => isEnforced),
+            isAppInForegroundProvider.overrideWith((_) => isInForeground),
+            walletLocalStoreProvider.overrideWithValue(walletStore),
+            walletLightningAddressClientFactoryProvider.overrideWithValue(
+              (pubkey, nostrClient) => LightningAddressClient(
+                baseUrl: 'https://lightning.example.com',
+                signer: nostrClient.signer,
+                expectedAccountPubkey: pubkey,
+                httpClient: httpClient,
+              ),
+            ),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: account,
+                  client: client,
+                ),
+              ),
+            ),
+          ],
+        );
+        try {
+          container.listen(walletReceiveEndpointRetractionProvider, (_, _) {});
+          await tester.pump(Duration.zero);
+          // Background attempt stays silent.
+          expect(deleteRequests, 0);
+          expect(signedKinds, isEmpty);
+
+          // First explicit retry starts NIP-98 approval in external signer.
+          nip98Started = Completer<void>();
+          releaseNip98 = Completer<void>();
+          retryAccountEnforcementStatus(container);
+          await tester.pump(Duration.zero);
+          expect(nip98Started.isCompleted, isTrue);
+
+          // Simulate Android external signer (Amber / bunker) backgrounding
+          // Divine while the user approves NIP-98, then returning to foreground.
+          isInForeground = false;
+          container.invalidate(isAppInForegroundProvider);
+          await tester.pump(Duration.zero);
+          isInForeground = true;
+          container.invalidate(isAppInForegroundProvider);
+          await tester.pump(Duration.zero);
+
+          // Approving NIP-98 finishes Step 1 DELETE, while Step 2 (kind 5)
+          // degrades to silent in the invalidated foreground session.
+          releaseNip98.complete();
+          releaseNip98 = null;
+          await tester.pump(Duration.zero);
+          expect(deleteRequests, 1);
+          expect(signedKinds, [WalletKind.httpAuth]);
+          expect(published, isEmpty);
+
+          // Second explicit retry: skips the already-completed Lightning
+          // DELETE and proceeds directly to signing and publishing kind 5.
+          retryAccountEnforcementStatus(container);
+          await tester.pump(Duration.zero);
+          expect(deleteRequests, 1);
+          expect(signedKinds, [WalletKind.httpAuth, WalletKind.deletion]);
+          expect(published, hasLength(1));
+          expect(published.single.kind, WalletKind.deletion);
+
+          // Clearing enforcement resets Lightning tracking so a future
+          // enforcement cycle retracts the Lightning address again.
+          isEnforced = false;
+          container.invalidate(isAccountEnforcedProvider);
+          await tester.pump(Duration.zero);
+          isEnforced = true;
+          container.invalidate(isAccountEnforcedProvider);
+          await tester.pump(Duration.zero);
+          retryAccountEnforcementStatus(container);
+          await tester.pump(Duration.zero);
+          expect(deleteRequests, 2);
         } finally {
           container.dispose();
         }

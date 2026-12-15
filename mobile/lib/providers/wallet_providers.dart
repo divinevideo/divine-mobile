@@ -434,6 +434,7 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
   }
   if (auth != AuthState.authenticated || pubkey == null || client == null) {
     ref.read(_receiveRetractionsProvider).clear();
+    ref.read(_retractedLightningAddressesProvider).clear();
     grant.clearIfDifferent(null);
     return;
   }
@@ -454,9 +455,12 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
     isAccountEnforced: ref.watch(isAccountEnforcedProvider),
   );
   final retractions = ref.read(_receiveRetractionsProvider);
+  final retractedLightning = ref.read(_retractedLightningAddressesProvider);
+  final normalizedPubkey = pubkey.toLowerCase();
   final isInForeground = ref.watch(isAppInForegroundProvider);
   if (!shouldRetract) {
     retractions.remove(pubkey);
+    retractedLightning.remove(normalizedPubkey);
     final statusLoading = ref.watch(
       accountEnforcementStatusProvider.select((status) => status.isLoading),
     );
@@ -501,6 +505,13 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
           client,
           allowInteractiveSigner: allowInteractiveSigner,
           canUseInteractiveSigner: canPrompt,
+          isLightningAddressRetracted: () =>
+              retractedLightning.contains(normalizedPubkey),
+          onLightningAddressRetracted: () {
+            if (identical(retractions[pubkey]?.client, client)) {
+              retractedLightning.add(normalizedPubkey);
+            }
+          },
         );
         retractions[pubkey] = (
           client: client,
@@ -566,12 +577,16 @@ Future<void> _retractWalletReceiveEndpoints(
   NostrClient client, {
   bool allowInteractiveSigner = false,
   bool Function()? canUseInteractiveSigner,
+  bool Function()? isLightningAddressRetracted,
+  void Function()? onLightningAddressRetracted,
 }) {
   final active = ref.read(_activeWalletsProvider)[pubkey];
   if (active != null && active.isEnabled) {
     return active.retractReceiveEndpoints(
       allowInteractiveSigner: allowInteractiveSigner,
       canUseInteractiveSigner: canUseInteractiveSigner,
+      isLightningAddressRetracted: isLightningAddressRetracted,
+      onLightningAddressRetracted: onLightningAddressRetracted,
     );
   }
 
@@ -584,6 +599,9 @@ Future<void> _retractWalletReceiveEndpoints(
     signer: client.signer,
     nostrClient: client,
     localStore: ref.read(walletLocalStoreProvider),
+    lightningAddressClient: ref
+        .read(walletLightningAddressClientFactoryProvider)
+        ?.call(pubkey, client),
     previousSessionClosed: closingWallets[pubkey],
     isSessionActive: () => authService.currentPublicKeyHex == pubkey,
     canSendZaps: () => false,
@@ -606,6 +624,8 @@ Future<void> _retractWalletReceiveEndpoints(
       .retractReceiveEndpoints(
         allowInteractiveSigner: allowInteractiveSigner,
         canUseInteractiveSigner: canUseInteractiveSigner,
+        isLightningAddressRetracted: isLightningAddressRetracted,
+        onLightningAddressRetracted: onLightningAddressRetracted,
       )
       .whenComplete(repository.dispose);
   // Cleanup and replacement repositories wait for the writer to drain even
@@ -646,6 +666,18 @@ final _pendingNutzapRetractionsProvider = Provider<Map<String, int>>(
   (ref) => {},
 );
 
+final _retractedLightningAddressesProvider = Provider<Set<String>>(
+  (ref) => <String>{},
+);
+
+/// Optional factory override for injecting a custom [LightningAddressClient]
+/// in tests without compile-time `--dart-define` flags.
+@visibleForTesting
+final walletLightningAddressClientFactoryProvider =
+    Provider<
+      LightningAddressClient? Function(String pubkey, NostrClient client)?
+    >((ref) => null);
+
 /// Guard invoked by the account deletion flow before destructive confirmation.
 ///
 /// Returns a non-null [WalletAccountDeletionBlock] when deleting signing keys
@@ -685,6 +717,9 @@ final walletAccountCleanupProvider =
         ref
             .read(_pendingNutzapRetractionsProvider)
             .remove(pubkey.toLowerCase());
+        ref
+            .read(_retractedLightningAddressesProvider)
+            .remove(pubkey.toLowerCase());
         ref.invalidate(walletHasLocalStateProvider(pubkey));
       };
     });
@@ -721,6 +756,9 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
     signer: nostrClient.signer,
     nostrClient: nostrClient,
     localStore: localStore,
+    lightningAddressClient: ref
+        .read(walletLightningAddressClientFactoryProvider)
+        ?.call(pubkey, nostrClient),
     previousSessionClosed: closingWallets[pubkey],
     readPendingNutzapRetractionAt: () => pendingRetractions[normalizedPubkey],
     writePendingNutzapRetractionAt: (createdAt) {

@@ -151,6 +151,8 @@ class _TestWalletRepository implements WalletRepository {
   Future<void> retractReceiveEndpoints({
     bool allowInteractiveSigner = false,
     bool Function()? canUseInteractiveSigner,
+    bool Function()? isLightningAddressRetracted,
+    void Function()? onLightningAddressRetracted,
   }) async {}
 
   @override

@@ -1,6 +1,7 @@
 // ABOUTME: End-to-end unit tests for CashuWalletRepository and WAL recovery.
 // ABOUTME: Uses synthetic keys, mocked mint HTTP, and mocked NostrClient.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -3650,6 +3651,52 @@ void main() {
           );
           expect(sentTargetRelays[adIndex], nostr.writableRelays);
           expect(sharedPendingRetractionAt, isNull);
+        },
+      );
+
+      test(
+        'retractReceiveEndpoints does not sign NIP-98 DELETE after disposal',
+        () async {
+          final signer = LocalNostrSigner(accountPriv);
+          final loadStarted = Completer<void>();
+          final releaseLoad = Completer<WalletLocalState?>();
+          final store = _MockWalletLocalStore();
+          when(() => store.read(accountPub)).thenAnswer((_) {
+            if (!loadStarted.isCompleted) loadStarted.complete();
+            return releaseLoad.future;
+          });
+          var deleteRequests = 0;
+          var signCalls = 0;
+          final httpClient = MockClient((request) async {
+            deleteRequests++;
+            return http.Response('{}', 200);
+          });
+          addTearDown(httpClient.close);
+          final repository = CashuWalletRepository(
+            accountPubkey: accountPub,
+            signer: signer,
+            nostrClient: nostr,
+            localStore: store,
+            httpClient: httpClient,
+            config: const CashuWalletConfig(
+              defaultMintUrl: 'https://mint.example.com',
+              lightningAddressApiBaseUrl: 'https://lightning.example.com',
+            ),
+            signRetractionEvent: (event) async {
+              signCalls++;
+              return signer.signEvent(event);
+            },
+          );
+
+          final retractFuture = repository.retractReceiveEndpoints();
+          await loadStarted.future;
+          final disposeFuture = repository.dispose();
+          releaseLoad.complete(null);
+
+          await expectLater(retractFuture, throwsA(isA<CashuException>()));
+          await disposeFuture;
+          expect(signCalls, 0);
+          expect(deleteRequests, 0);
         },
       );
     });
