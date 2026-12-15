@@ -11783,12 +11783,34 @@ final class MetalPreviewEffectTests: XCTestCase {
   }
 }
 
-/// The parts of the Instagram story share that need no Instagram: the URL
-/// and the pasteboard item its story composer is handed, the video read, and
-/// the error detail Dart logs. Instagram's side of the contract is literal
-/// here on purpose, so a changed scheme, query name or pasteboard type fails
-/// a test, not a share on someone's phone.
+/// The parts of the Instagram story share that need no Instagram: the
+/// channel's method names and argument keys, which files it will share, the
+/// URL and the pasteboard item its story composer is handed, the pasteboard
+/// cleanup after a failed launch, the video read, the error detail Dart logs,
+/// and the queried scheme. Instagram's side of the contract is literal here
+/// on purpose, so a changed scheme, query name or pasteboard type fails a
+/// test, not a share on someone's phone.
 final class InstagramStoryShareChannelTests: XCTestCase {
+  private static let codec = FlutterStandardMethodCodec.sharedInstance()
+
+  /// Calls [method] on a channel set up the way the app sets it up, and
+  /// returns its answer, which every path gives at once when no Instagram is
+  /// involved.
+  private func invoke(_ method: String, _ arguments: Any? = nil) throws -> Any? {
+    let messenger = FakeBinaryMessenger()
+    InstagramStoryShareChannel.setup(messenger: messenger)
+    let handler = try XCTUnwrap(messenger.handlers[InstagramStoryShareChannel.channelName])
+    var answer: Any?
+    var answered = false
+    handler(Self.codec.encode(FlutterMethodCall(methodName: method, arguments: arguments))) {
+      reply in
+      XCTAssertFalse(answered, "\(method) answered twice")
+      answered = true
+      answer = reply.flatMap { Self.codec.decodeEnvelope($0) }
+    }
+    XCTAssertTrue(answered, "\(method) did not answer")
+    return answer
+  }
   private func temporaryPasteboard() throws -> UIPasteboard {
     let name = UIPasteboard.Name(rawValue: UUID().uuidString)
     let pasteboard = try XCTUnwrap(UIPasteboard(name: name, create: true))
@@ -11802,6 +11824,69 @@ final class InstagramStoryShareChannelTests: XCTestCase {
     try bytes.write(to: url)
     addTeardownBlock { try? FileManager.default.removeItem(at: url) }
     return url.path
+  }
+
+  func testIsAvailableAnswersWhetherInstagramCanBeOpened() throws {
+    XCTAssertTrue(try invoke("isAvailable") is Bool)
+  }
+
+  func testShareVideoNeedsAPathAndAnAppId() throws {
+    let answer = try XCTUnwrap(try invoke("shareVideo") as? FlutterError)
+
+    XCTAssertEqual(answer.code, "INVALID_ARGUMENT")
+    XCTAssertEqual(answer.message, "A video path and an app id are required")
+  }
+
+  /// Reaching the path check proves both argument keys were read.
+  func testShareVideoRefusesAFileThatIsNotTheWatermarkedRender() throws {
+    let documents = try XCTUnwrap(
+      FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+    )
+    let answer = try XCTUnwrap(
+      try invoke(
+        "shareVideo",
+        ["path": documents.appendingPathComponent("v.mp4").path, "appId": "1234567890"]
+      ) as? FlutterError
+    )
+
+    XCTAssertEqual(answer.code, "INVALID_ARGUMENT")
+    XCTAssertEqual(answer.message, "The video is not the app's watermarked render")
+  }
+
+  func testOnlyAWatermarkedRenderInTheAppsCachesIsShareable() throws {
+    let files = FileManager.default
+    let caches = try XCTUnwrap(files.urls(for: .cachesDirectory, in: .userDomainMask).first)
+    let documents = try XCTUnwrap(files.urls(for: .documentDirectory, in: .userDomainMask).first)
+    let id = UUID().uuidString
+    let render = caches.appendingPathComponent("watermarked_\(id).mp4")
+    let dmFolder = caches.appendingPathComponent("dm_videos/owner-\(id)", isDirectory: true)
+    let dmVideo = dmFolder.appendingPathComponent("watermarked_1.mp4")
+    let link = caches.appendingPathComponent("watermarked_link_\(id).mp4")
+    try files.createDirectory(at: dmFolder, withIntermediateDirectories: true)
+    try Data([1]).write(to: render)
+    try Data([1]).write(to: dmVideo)
+    try files.createSymbolicLink(at: link, withDestinationURL: dmVideo)
+    addTeardownBlock {
+      for url in [render, link, dmFolder] { try? files.removeItem(at: url) }
+    }
+    func shareable(_ path: String) -> Bool {
+      InstagramStoryShareChannel.isShareableVideoPath(path)
+    }
+
+    XCTAssertTrue(shareable(render.path))
+    // Not yet on disk: its folder still resolves the way the caches folder does.
+    XCTAssertTrue(shareable(caches.appendingPathComponent("watermarked_\(id)-gone.mp4").path))
+    XCTAssertFalse(shareable(dmVideo.path))
+    XCTAssertFalse(shareable(link.path))
+    XCTAssertFalse(shareable(caches.appendingPathComponent("video.mp4").path))
+    XCTAssertFalse(shareable(caches.appendingPathComponent("watermarked_1.mov").path))
+    XCTAssertFalse(
+      shareable(files.temporaryDirectory.appendingPathComponent("watermarked_1.mp4").path)
+    )
+    XCTAssertFalse(shareable(documents.appendingPathComponent("watermarked_1.mp4").path))
+    XCTAssertFalse(shareable(caches.path + "/../Documents/watermarked_1.mp4"))
+    XCTAssertFalse(shareable(caches.path))
+    XCTAssertFalse(shareable(""))
   }
 
   func testShareURLOpensTheStoryComposerAndNamesTheSharingApp() {

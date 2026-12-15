@@ -23,6 +23,7 @@ enum InstagramStoryShareStatus {
   failure,
 }
 
+/// The state of one share to Instagram Stories.
 class InstagramStoryShareState extends Equatable {
   const InstagramStoryShareState({
     this.status = InstagramStoryShareStatus.downloading,
