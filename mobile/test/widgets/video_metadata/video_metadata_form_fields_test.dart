@@ -286,27 +286,18 @@ void main() {
         expect(textOf(tester, 'Description'), equals('The whole climb'));
       });
 
-      testWidgets("shows the first part's text in an empty field without "
-          'focus', (tester) async {
-        double hintOpacity(String hint) => tester
-            .widget<AnimatedOpacity>(
-              find
-                  .ancestor(
-                    of: find.text(hint),
-                    matching: find.byType(AnimatedOpacity),
-                  )
-                  .first,
-            )
-            .opacity;
+      testWidgets("leaves a later part's empty field empty", (tester) async {
         final partIndex = ValueNotifier(2);
         addTearDown(partIndex.dispose);
         await pumpPart(tester, partIndex);
 
-        expect(hintOpacity('Summit day'), equals(1));
+        expect(textOf(tester, 'Title'), isEmpty);
+        expect(find.text('Summit day'), findsNothing);
 
         partIndex.value = 1;
         await tester.pumpAndSettle();
-        expect(hintOpacity('The whole climb'), equals(1));
+        expect(textOf(tester, 'Description'), isEmpty);
+        expect(find.text('The whole climb'), findsNothing);
       });
 
       testWidgets('writes a later part, not the post', (tester) async {

@@ -30,7 +30,7 @@ DivineVideoClip _clip(String id, Duration duration) => DivineVideoClip(
   targetAspectRatio: .vertical,
 );
 
-/// A 20 s recording: four parts, the last 1.1 s long.
+/// A 20 s recording: four parts, the last 2 s long.
 DivineVideoDraft _seriesDraft({
   Duration? thumbnailTimestamp,
   Map<int, VideoSeriesPartDetails> seriesParts = const {},
@@ -353,7 +353,7 @@ void main() {
       });
     });
 
-    test("falls back to the first part's text and a default cover", () {
+    test("leaves a later part's empty text empty, with a default cover", () {
       final series = _seriesDraft(
         seriesParts: const {1: VideoSeriesPartDetails()},
       );
@@ -365,12 +365,24 @@ void main() {
         video: _video('publish_1_part2'),
       );
 
-      expect(part.title, 'Summit day');
-      expect(part.description, 'The whole climb');
+      expect(part.title, isEmpty);
+      expect(part.description, isEmpty);
       expect(
         part.thumbnailTimestamp,
         _windows[1].defaultCoverTimestamp - _windows[1].start,
       );
+    });
+
+    test('posts a part the user never opened without text', () {
+      final part = seriesPartDraft(
+        _seriesDraft(),
+        index: 1,
+        window: _windows[1],
+        video: _video('publish_1_part2'),
+      );
+
+      expect(part.title, isEmpty);
+      expect(part.description, isEmpty);
     });
   });
 
