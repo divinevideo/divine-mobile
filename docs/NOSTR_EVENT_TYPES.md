@@ -331,14 +331,15 @@ their own part of one split-screen video
 **Implementation:**
 - Two parts: a marker on messages the account sends, and a short-lived signal
   sent while someone types. Both are off unless the user turns on Settings →
-  Privacy & safety → Messages → Typing indicators, which is off by default. Divine receives typing
-  signals; it does not send them yet (#11819)
+  Privacy & safety → Messages → Typing indicators, which is off by default.
+  Divine receives typing signals. It also sends them behind the `dmTypingSend`
+  flag, which is off by default in every build until Divine's relay asks clients to sign
+  in in production (#11819, divinevideo/divine-funnelcake#1810)
 - The marker is the rumor tag `["signals", "typing"]`: tag name `signals`, one
   string per signal. It sits inside the encrypted rumor of a kind 14 or kind 15
-  NIP-17 message, so relays never see it. Today it says that this account
-  handles typing signals and has them switched on; this build receives typing
-  and does not send it yet (#11819). Divine writes only `typing`. Divine does
-  not advertise `read`: read receipts wait for #7989
+  NIP-17 message, so relays never see it. It says that this account handles
+  typing signals and has them switched on. Divine writes only `typing`. Divine
+  does not advertise `read`: read receipts wait for #7989
 - A message carries the marker only while the user shares typing. It never
   does when the account is a protected minor or signs through Amber, a NIP-46
   bunker or NIP-07, when any recipient is a moderation or official account,
@@ -351,18 +352,41 @@ their own part of one split-screen video
   reuses the stored rumor unchanged. A retry keeps the retained rumor even if
   the preference changed since, and a rumor built without the marker never
   gains it later
-- Reading the marker is not built yet; it ships with the sender (#11819). The
-  rule it will follow: a missing, malformed or oversized `signals` tag means no
-  signals, unknown values are ignored, and the latest message from a peer wins.
-  Divine does not read the tag today
+- Divine reads the marker to decide whom it sends typing to (#11819). The
+  newest stored message the person wrote in the 1:1 chat decides: a NIP-04
+  copy counts and means no, because it is stored without tags (when a NIP-04
+  copy arrives before its NIP-17 twin, the twin and its tags are dropped), and
+  a message the person later deleted counts too. A message counts as sharing
+  typing only with exactly one `signals` tag of at most 8 values, each at most
+  32 characters, one of them `typing`. Unknown values are ignored; a missing,
+  malformed or oversized tag means no
+- Who gets a typing signal: only a 1:1 chat that passes the same eligibility
+  rule as the indicator, only while the user shares typing (so never for
+  Amber, a NIP-46 bunker or NIP-07, and never for a protected minor), only
+  when the account can sign right now, and only when the person's latest
+  message shares typing. In the composer, text counts as typing when it grows
+  and does not start with `/`
+- A signal goes only to the person's inbox relays (kind 10050) that are the
+  environment's Divine relay, the same address the app advertises as its own
+  inbox, and never to the default pool. A local-network relay is admitted for
+  typing only when it is that same configured relay, which the local stack
+  needs; message sends keep the stricter rule
+- Timing: at most one signal per person every 30 seconds, sent on the leading
+  edge. A message a relay accepts lets the next keystroke signal at once and
+  stops a signal still in flight. A signal is dated now, or one second after
+  the last signal or the newest message to that person that this device had a
+  relay accept this session, if later. Nothing goes while that date would be
+  more than 60 seconds ahead, so a newest message or last signal more than 59
+  seconds ahead stops it, and a signal not written within 30 seconds is
+  dropped
 - A typing signal is Armada's format: a rumor of kind `23311` with empty
   content and only `p` tags, sealed in a kind `13` seal, wrapped in a kind
   `21059` ephemeral gift wrap. A relay is not expected to store an ephemeral
   kind, but some keep one for a few minutes (strfry's default is five) and
   replay it to every new subscription, so a signal can also reach a client
   that subscribes shortly after it was sent. A relay has to accept kind 21059
-  at all: receiving through Divine's own relay waits on the relay change
-  #11819 lists under "Requires"
+  at all; what Divine's own relay must change first is tracked in
+  divinevideo/divine-funnelcake#1810
 - Divine subscribes to kind 21059 wraps tagged to the account (a `p` filter
   and no `since`) on the default relay pool plus the account's own inbox
   relays when it advertises them, and only while an accepted one-to-one
@@ -397,15 +421,18 @@ their own part of one split-screen video
     ahead of now
   - it is newer than the last signal accepted from that peer, and newer than
     the peer's newest message in the chat
-- The indicator shows "Typing…" for 30 seconds after an accepted signal; a
-  newer one restarts the 30 seconds, and a message the peer sent at or after
+- The indicator shows "Typing…" for 35 seconds after an accepted signal; a
+  newer one restarts the 35 seconds, and a message the peer sent at or after
   the active signal (or loss of eligibility or backgrounding) clears it. Both
   times are capped at this device's clock before they are compared, so a peer
   whose clock runs ahead is cleared too
 - Signals are never stored: not in the message tables, the processed gift wrap
   ledger, the pending wrap queue or the Nostr event cache, and they never raise
-  a notification. The typing read's own rejections do not log the wrap ID or
-  sender; the relay pool's shared checks, which run for every kind, still log
+  a notification. A sent signal is never copied to the account itself, queued,
+  retried or cached, and no log line names the person, the one-time key or the
+  wrap id (the relay pool logs a kind 21059 id as `<ephemeral gift wrap>`).
+  The typing read's own rejections do not log the wrap ID or sender; the relay
+  pool's shared checks, which run for every kind, still log
   the public ID of an event whose id or signature is invalid, that falls
   outside the subscription's filter, or whose read closes while its signature
   is checked. A kind 21059 wrap is never written to the
@@ -414,7 +441,8 @@ their own part of one split-screen video
 - Accounts signed in with Amber, a NIP-46 bunker or NIP-07 get no typing
   indicators at all, as protected minors get none: those signers can ask the
   person to approve each request. The setting, its search result and the
-  indicator are hidden, no signal is read and no message carries the marker
+  indicator are hidden, no signal is read or sent and no message carries the
+  marker
 - The preference is the pubkey-scoped boolean
   `dm_share_typing_<lowercase owner pubkey hex>` in `SharedPreferences`,
   removed when the account's data is deleted
