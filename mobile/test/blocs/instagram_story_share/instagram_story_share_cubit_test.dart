@@ -227,6 +227,36 @@ void main() {
           await started;
         },
       );
+
+      test('keeps a render that has not started from starting once '
+          'closed', () async {
+        final render = Completer<WatermarkDownloadResult>();
+        late bool Function() isCancelled;
+        when(
+          () => watermarkDownloadService.renderWatermarkedCopy(
+            video: any(named: 'video'),
+            watermarkText: any(named: 'watermarkText'),
+            onProgress: any(named: 'onProgress'),
+            isCancelled: any(named: 'isCancelled'),
+          ),
+        ).thenAnswer((invocation) {
+          isCancelled =
+              invocation.namedArguments[#isCancelled] as bool Function();
+          return render.future;
+        });
+        final cubit = buildCubit();
+
+        final started = cubit.start();
+        expect(isCancelled(), isFalse);
+        // Closing leaves the status as it was, so only `isClosed` answers.
+        await cubit.close();
+
+        expect(isCancelled(), isTrue);
+        render.complete(
+          const WatermarkDownloadFailure('Cancelled before rendering'),
+        );
+        await started;
+      });
     });
 
     group('cancel', () {
