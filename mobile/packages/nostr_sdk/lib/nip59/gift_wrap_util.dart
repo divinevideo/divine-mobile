@@ -285,6 +285,9 @@ class GiftWrapUtil {
   /// one naming any other signer, or a builder that throws, yields no
   /// companion and leaves the wrap as it is.
   /// [canContinue] lets an ended session abandon subsequent signing steps.
+  ///
+  /// Returns `null` when the seal cannot be encrypted or signed, so the caller
+  /// can keep its durable queue row and retry rather than report a delivery.
   static Future<GiftWrapWithCompanion?> getGiftWrapEventWithCompanion(
     Nostr nostr,
     Event e,
@@ -296,41 +299,14 @@ class GiftWrapUtil {
     // independently, up to two days into the past, using a CSPRNG — so a relay
     // observer cannot correlate the two layers by timestamp nor learn the true
     // send time. The canonical time stays on the (unsigned) inner rumor.
-    final sealCreatedAt = _randomizedPastTimestamp();
     final giftEventCreatedAt = _randomizedPastTimestamp();
-    var rumorEventMap = e.toJson();
-    rumorEventMap.remove("sig");
-
-    if (canContinue?.call() == false) return null;
-    var sealEventContent = await nostr.nostrSigner.nip44Encrypt(
+    final sealEvent = await _buildSignedSeal(
+      nostr,
+      e,
       receiverPublicKey,
-      jsonEncode(rumorEventMap),
+      canContinue: canContinue,
     );
-    if (sealEventContent == null || canContinue?.call() == false) {
-      return null;
-    }
-    var sealEvent = Event(
-      nostr.publicKey,
-      EventKind.sealEventKind,
-      [],
-      sealEventContent,
-      createdAt: sealCreatedAt,
-    );
-    await nostr.signEvent(sealEvent);
-
-    // [Nostr.signEvent] is a no-op when the signer returns null, which is a
-    // reachable outcome for every remote signer: an Amber user dismissing the
-    // approval prompt, a NIP-46 bunker RPC timing out, a NIP-07 rejection.
-    // Without this check the seal ships with an empty `sig`, the wrap around
-    // it is signed with a valid ephemeral key so relays accept it, the send
-    // reports as delivered — and every recipient drops it at the seal
-    // signature check. Returning null routes the caller to a retryable
-    // failure that keeps its durable queue row instead.
-    if (canContinue?.call() == false) return null;
-    if (sealEvent.sig.isEmpty) {
-      log('GiftWrap seal was not signed; refusing to publish an unsigned DM.');
-      return null;
-    }
+    if (sealEvent == null) return null;
 
     var randomPrivateKey = generatePrivateKey();
     var randomPubkey = getPublicKey(randomPrivateKey);
@@ -360,6 +336,95 @@ class GiftWrapUtil {
         canContinue: canContinue,
       ),
     );
+  }
+
+  /// Builds an ephemeral NIP-59 gift wrap (kind 21059) for [rumor]: the same
+  /// seal as [getGiftWrapEvent], wrapped by a fresh one-time key.
+  ///
+  /// The wrap is dated [nowSeconds] instead of backdated, since an ephemeral
+  /// signal only means something while it is live. The seal is still backdated
+  /// up to two days, as in [getGiftWrapEvent].
+  ///
+  /// Returns `null` when the signer's `nip44Encrypt` returns nothing, the
+  /// signer does not return a seal signature, or [canContinue] turns false.
+  static Future<Event?> getEphemeralGiftWrapEvent(
+    Nostr nostr,
+    Event rumor,
+    String receiverPublicKey, {
+    required int nowSeconds,
+    bool Function()? canContinue,
+  }) async {
+    final sealEvent = await _buildSignedSeal(
+      nostr,
+      rumor,
+      receiverPublicKey,
+      canContinue: canContinue,
+    );
+    if (sealEvent == null) return null;
+
+    final randomPrivateKey = generatePrivateKey();
+    final randomPubkey = getPublicKey(randomPrivateKey);
+    final randomKey = NIP44V2.shareSecret(randomPrivateKey, receiverPublicKey);
+    final giftWrapEventContent = await NIP44V2.encrypt(
+      jsonEncode(sealEvent.toJson()),
+      randomKey,
+    );
+    if (canContinue?.call() == false) return null;
+    return Event(
+      randomPubkey,
+      EventKind.ephemeralGiftWrap,
+      [
+        ['p', receiverPublicKey],
+      ],
+      giftWrapEventContent,
+      createdAt: nowSeconds,
+    )..sign(randomPrivateKey);
+  }
+
+  /// Seals [rumor] for [receiverPublicKey] (kind 13, backdated up to two days)
+  /// and signs it through the signer, or returns `null` when the signer's
+  /// `nip44Encrypt` returns nothing, the signer returns no signature, or
+  /// [canContinue] turns false.
+  static Future<Event?> _buildSignedSeal(
+    Nostr nostr,
+    Event rumor,
+    String receiverPublicKey, {
+    bool Function()? canContinue,
+  }) async {
+    final sealCreatedAt = _randomizedPastTimestamp();
+    final rumorEventMap = rumor.toJson();
+    rumorEventMap.remove("sig");
+
+    if (canContinue?.call() == false) return null;
+    final sealEventContent = await nostr.nostrSigner.nip44Encrypt(
+      receiverPublicKey,
+      jsonEncode(rumorEventMap),
+    );
+    if (sealEventContent == null || canContinue?.call() == false) {
+      return null;
+    }
+    final sealEvent = Event(
+      nostr.publicKey,
+      EventKind.sealEventKind,
+      [],
+      sealEventContent,
+      createdAt: sealCreatedAt,
+    );
+    await nostr.signEvent(sealEvent);
+
+    // [Nostr.signEvent] is a no-op when the signer returns null, which is a
+    // reachable outcome for every remote signer: an Amber user dismissing the
+    // approval prompt, a NIP-46 bunker RPC timing out, a NIP-07 rejection.
+    // Without this check the seal ships with an empty `sig`, the wrap around
+    // it is signed with a valid ephemeral key so relays accept it, the send
+    // reports as delivered — and every recipient drops it at the seal
+    // signature check.
+    if (canContinue?.call() == false) return null;
+    if (sealEvent.sig.isEmpty) {
+      log('GiftWrap seal was not signed; refusing to publish the wrap.');
+      return null;
+    }
+    return sealEvent;
   }
 }
 
