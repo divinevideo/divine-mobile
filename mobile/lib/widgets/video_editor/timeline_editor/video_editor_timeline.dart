@@ -100,6 +100,9 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
 
   TimelineControlsBar? _controlsBar;
 
+  /// Whether a canvas tool was open when [_controlsBar] was built.
+  bool? _controlsBarCanvasToolOpen;
+
   /// Scope notifier for the fine editor play time, cached in
   /// [didChangeDependencies]. Driven from the scroll offset while the user
   /// scrubs so canvas overlays (the CC caption pill) follow the scrub live.
@@ -177,18 +180,26 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
 
   /// The controls bar for these inputs, reused while they stay the same so
   /// the controls do not rebuild on every frame of a zoom or a trim drag.
+  ///
+  /// A canvas tool opening or closing builds a new bar. Some overlay
+  /// controls read the editor's history in build, such as whether an effect
+  /// has a shape mask, and a tool like the mask editor changes that history
+  /// without changing the selected item the bar selects.
   TimelineControlsBar _controlsBarFor({
     required bool isEditing,
     required bool isMarkerMode,
     required bool showEditingTools,
+    required bool isCanvasToolOpen,
   }) {
     final bar = _controlsBar;
     if (bar != null &&
         bar.isEditing == isEditing &&
         bar.isMarkerMode == isMarkerMode &&
-        bar.showEditingTools == showEditingTools) {
+        bar.showEditingTools == showEditingTools &&
+        _controlsBarCanvasToolOpen == isCanvasToolOpen) {
       return bar;
     }
+    _controlsBarCanvasToolOpen = isCanvasToolOpen;
     return _controlsBar = TimelineControlsBar(
       isEditing: isEditing,
       isMarkerMode: isMarkerMode,
@@ -530,6 +541,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
               isEditing: isEditing,
               isMarkerMode: isMarkerMode,
               showEditingTools: showEditingTools,
+              isCanvasToolOpen: isCanvasToolOpen,
             ),
           ],
         ),
