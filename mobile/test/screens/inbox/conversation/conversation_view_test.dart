@@ -464,6 +464,8 @@ void main() {
         WidgetTester tester, {
         required SendStatus outcome,
         List<String>? counterparties,
+        int sentMessageCount = 1,
+        int createdGroupChatCount = 0,
       }) async {
         await tester.pumpWidget(
           buildSubject(
@@ -475,6 +477,8 @@ void main() {
             state: ConversationState(
               status: ConversationStatus.loaded,
               sendStatus: outcome,
+              sentMessageCount: sentMessageCount,
+              createdGroupChatCount: createdGroupChatCount,
             ),
             extraOverrides: [
               reportQuestActionProvider.overrideWithValue(reported.add),
@@ -490,7 +494,23 @@ void main() {
         expect(reported, equals([QuestAppAction.messageSent]));
       });
 
-      testWidgets('reports a message and a group chat in a group', (
+      testWidgets('reports a message and a group chat when creating a group', (
+        tester,
+      ) async {
+        await pumpSend(
+          tester,
+          outcome: SendStatus.sent,
+          counterparties: const [otherPubkey, secondPeer],
+          createdGroupChatCount: 1,
+        );
+
+        expect(
+          reported,
+          equals([QuestAppAction.messageSent, QuestAppAction.groupChatCreated]),
+        );
+      });
+
+      testWidgets('reports only a message when replying in an existing group', (
         tester,
       ) async {
         await pumpSend(
@@ -499,10 +519,7 @@ void main() {
           counterparties: const [otherPubkey, secondPeer],
         );
 
-        expect(
-          reported,
-          equals([QuestAppAction.messageSent, QuestAppAction.groupChatCreated]),
-        );
+        expect(reported, equals([QuestAppAction.messageSent]));
       });
 
       testWidgets('reports a message whose self copy is still pending', (
@@ -513,8 +530,22 @@ void main() {
         expect(reported, equals([QuestAppAction.messageSent]));
       });
 
+      testWidgets(
+        'reports nothing when self-copy recovery transitions to sent',
+        (tester) async {
+          await pumpSend(
+            tester,
+            outcome: SendStatus.sent,
+            counterparties: const [otherPubkey, secondPeer],
+            sentMessageCount: 0,
+          );
+
+          expect(reported, isEmpty);
+        },
+      );
+
       testWidgets('reports nothing for a failed send', (tester) async {
-        await pumpSend(tester, outcome: SendStatus.failed);
+        await pumpSend(tester, outcome: SendStatus.failed, sentMessageCount: 0);
 
         expect(reported, isEmpty);
       });

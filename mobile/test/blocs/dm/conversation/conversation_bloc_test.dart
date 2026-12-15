@@ -1285,11 +1285,120 @@ void main() {
               'sendStatus',
               SendStatus.sending,
             ),
+            isA<ConversationState>()
+                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
+                .having((s) => s.sentMessageCount, 'sentMessageCount', 1)
+                .having(
+                  (s) => s.createdGroupChatCount,
+                  'createdGroupChatCount',
+                  0,
+                ),
+          ],
+        );
+
+        blocTest<ConversationBloc, ConversationState>(
+          'increments createdGroupChatCount only for the first message in an '
+          'empty group conversation',
+          setUp: () {
+            when(
+              () => mockDmRepository.sendGroupMessage(
+                backgroundDelivery: true,
+                recipientPubkeys: const [recipientPubkey, senderPubkey],
+                content: 'Hello group',
+              ),
+            ).thenAnswer(
+              (_) async => [
+                NIP17SendResult.success(
+                  rumorEventId: sentEventId,
+                  messageEventId: sentEventId,
+                  recipientPubkey: recipientPubkey,
+                ),
+                NIP17SendResult.success(
+                  rumorEventId: sentEventId,
+                  messageEventId: sentEventId,
+                  recipientPubkey: senderPubkey,
+                ),
+              ],
+            );
+          },
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const ConversationMessageSent(
+              recipientPubkeys: [recipientPubkey, senderPubkey],
+              content: 'Hello group',
+            ),
+          ),
+          expect: () => [
             isA<ConversationState>().having(
               (s) => s.sendStatus,
               'sendStatus',
-              SendStatus.sent,
+              SendStatus.sending,
             ),
+            isA<ConversationState>()
+                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
+                .having((s) => s.sentMessageCount, 'sentMessageCount', 1)
+                .having(
+                  (s) => s.createdGroupChatCount,
+                  'createdGroupChatCount',
+                  1,
+                ),
+          ],
+        );
+
+        blocTest<ConversationBloc, ConversationState>(
+          'does not increment createdGroupChatCount when replying in a group '
+          'with existing messages',
+          setUp: () {
+            when(
+              () => mockDmRepository.sendGroupMessage(
+                backgroundDelivery: true,
+                recipientPubkeys: const [recipientPubkey, senderPubkey],
+                content: 'Reply',
+              ),
+            ).thenAnswer(
+              (_) async => [
+                NIP17SendResult.success(
+                  rumorEventId: sentEventId,
+                  messageEventId: sentEventId,
+                  recipientPubkey: recipientPubkey,
+                ),
+              ],
+            );
+          },
+          seed: () => const ConversationState(
+            status: ConversationStatus.loaded,
+            messages: [
+              DmMessage(
+                id: 'existing-1',
+                conversationId: conversationId,
+                senderPubkey: recipientPubkey,
+                content: 'Prior message',
+                createdAt: 1700000000,
+                giftWrapId: 'wrap-1',
+              ),
+            ],
+          ),
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const ConversationMessageSent(
+              recipientPubkeys: [recipientPubkey, senderPubkey],
+              content: 'Reply',
+            ),
+          ),
+          expect: () => [
+            isA<ConversationState>().having(
+              (s) => s.sendStatus,
+              'sendStatus',
+              SendStatus.sending,
+            ),
+            isA<ConversationState>()
+                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
+                .having((s) => s.sentMessageCount, 'sentMessageCount', 1)
+                .having(
+                  (s) => s.createdGroupChatCount,
+                  'createdGroupChatCount',
+                  0,
+                ),
           ],
         );
 
@@ -1872,11 +1981,13 @@ void main() {
             ),
             // The SECOND send completes while the first is still parked —
             // this emission proves the second never waited.
-            isA<ConversationState>().having(
-              (s) => s.sendStatus,
-              'sendStatus',
-              SendStatus.sent,
-            ),
+            isA<ConversationState>()
+                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
+                .having((s) => s.sentMessageCount, 'sentMessageCount', 1),
+            // Then the first send completes and increments sentMessageCount.
+            isA<ConversationState>()
+                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
+                .having((s) => s.sentMessageCount, 'sentMessageCount', 2),
           ],
         );
 
@@ -1934,19 +2045,19 @@ void main() {
           },
           expect: () => [
             // Both handlers start together; the second's identical `sending`
-            // emit is suppressed by state equality, as is the second `sent`.
-            // The two repository calls verified below prove the second event
-            // was processed, not dropped.
+            // emit is suppressed by state equality. Each completion increments
+            // `sentMessageCount` so both sends are observable.
             isA<ConversationState>().having(
               (s) => s.sendStatus,
               'sendStatus',
               SendStatus.sending,
             ),
-            isA<ConversationState>().having(
-              (s) => s.sendStatus,
-              'sendStatus',
-              SendStatus.sent,
-            ),
+            isA<ConversationState>()
+                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
+                .having((s) => s.sentMessageCount, 'sentMessageCount', 1),
+            isA<ConversationState>()
+                .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
+                .having((s) => s.sentMessageCount, 'sentMessageCount', 2),
           ],
           verify: (_) {
             verify(
@@ -2129,6 +2240,12 @@ void main() {
           ),
           isA<ConversationState>()
               .having((s) => s.sendStatus, 'sendStatus', SendStatus.sent)
+              .having((s) => s.sentMessageCount, 'sentMessageCount', 0)
+              .having(
+                (s) => s.createdGroupChatCount,
+                'createdGroupChatCount',
+                0,
+              )
               .having(
                 (s) => s.lastPartialSend,
                 'lastPartialSend cleared on full recovery',
@@ -3123,6 +3240,8 @@ void main() {
           ConversationStatus.initial,
           <DmMessage>[],
           SendStatus.idle,
+          0,
+          0,
           <String>{},
           null,
           <OutgoingDm>[],

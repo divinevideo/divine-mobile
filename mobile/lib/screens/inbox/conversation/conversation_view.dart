@@ -762,14 +762,19 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                 listener: _onDeliveryStopped,
               ),
               BlocListener<ConversationBloc, ConversationState>(
-                // A message accepted into the outgoing queue completes the
-                // 30 Days of Divine message quest, and in a group the group
-                // chat quest. Only the action is reported, never the message.
+                // A new message accepted into the outgoing queue completes the
+                // 30 Days of Divine message quest; recovery retries do not.
                 listenWhen: (previous, current) =>
-                    previous.sendStatus != current.sendStatus &&
-                    (current.sendStatus == SendStatus.sent ||
-                        current.sendStatus == SendStatus.sentPartial),
+                    current.sentMessageCount > previous.sentMessageCount,
                 listener: _onMessageSent,
+              ),
+              BlocListener<ConversationBloc, ConversationState>(
+                // Sending the first message in an empty group conversation
+                // completes the group chat creation quest; replies do not.
+                listenWhen: (previous, current) =>
+                    current.createdGroupChatCount >
+                    previous.createdGroupChatCount,
+                listener: _onGroupChatCreated,
               ),
               BlocListener<
                 ConversationReactionsCubit,
@@ -1081,11 +1086,11 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
   }
 
   void _onMessageSent(BuildContext context, ConversationState state) {
-    final reportQuestAction = ref.read(reportQuestActionProvider);
-    reportQuestAction(QuestAppAction.messageSent);
-    if (widget.participantPubkeys.length > 1) {
-      reportQuestAction(QuestAppAction.groupChatCreated);
-    }
+    ref.read(reportQuestActionProvider)(QuestAppAction.messageSent);
+  }
+
+  void _onGroupChatCreated(BuildContext context, ConversationState state) {
+    ref.read(reportQuestActionProvider)(QuestAppAction.groupChatCreated);
   }
 
   void _onSendOutcome(BuildContext context, ConversationState state) {

@@ -571,6 +571,12 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       return;
     }
 
+    final isNewGroupChat =
+        event.recipientPubkeys.length > 1 &&
+        state.messages.isEmpty &&
+        state.pendingOutgoing.isEmpty &&
+        state.pendingVideoSends.isEmpty;
+
     try {
       // Partial-delivery: recipient got the message and DmRepository
       // persisted it locally, but the self-addressed gift wrap did not
@@ -600,7 +606,12 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
             // Accepted into the durable queue: inbox lookup, encryption and
             // relay confirmation continue without holding the composer.
             // The outgoing-row stream owns subsequent delivery feedback.
-            emit(state.copyWith(sendStatus: SendStatus.sent));
+            emit(
+              state.copyWith(
+                sendStatus: SendStatus.sent,
+                sentMessageCount: state.sentMessageCount + 1,
+              ),
+            );
             return;
           }
           if (result.tooLong) {
@@ -643,7 +654,14 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
             (r) => !r.success && !r.blocked && !r.retryablePending,
           );
           if (!anyHard && results.any((r) => r.retryablePending)) {
-            emit(state.copyWith(sendStatus: SendStatus.sent));
+            emit(
+              state.copyWith(
+                sendStatus: SendStatus.sent,
+                sentMessageCount: state.sentMessageCount + 1,
+                createdGroupChatCount:
+                    state.createdGroupChatCount + (isNewGroupChat ? 1 : 0),
+              ),
+            );
             return;
           }
           throw Exception(
@@ -671,12 +689,22 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         emit(
           state.copyWith(
             sendStatus: SendStatus.sentPartial,
+            sentMessageCount: state.sentMessageCount + 1,
+            createdGroupChatCount:
+                state.createdGroupChatCount + (isNewGroupChat ? 1 : 0),
             lastPartialSend: PartialSend(rumorIds: unioned.toList()),
           ),
         );
         return;
       }
-      emit(state.copyWith(sendStatus: SendStatus.sent));
+      emit(
+        state.copyWith(
+          sendStatus: SendStatus.sent,
+          sentMessageCount: state.sentMessageCount + 1,
+          createdGroupChatCount:
+              state.createdGroupChatCount + (isNewGroupChat ? 1 : 0),
+        ),
+      );
     } catch (e, stackTrace) {
       // Dominated by the explicit `throw Exception(result.error)` above
       // and repo IO — per .claude/rules/error_handling.md, matrix-NO.

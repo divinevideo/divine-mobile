@@ -121,6 +121,8 @@ class ConversationState extends Equatable {
     this.status = ConversationStatus.initial,
     this.messages = const [],
     this.sendStatus = SendStatus.idle,
+    this.sentMessageCount = 0,
+    this.createdGroupChatCount = 0,
     this.awaitingRetraction = const <String>{},
     this.lastPartialSend,
     this.pendingOutgoing = const <OutgoingDm>[],
@@ -134,6 +136,14 @@ class ConversationState extends Equatable {
   /// Replaced wholesale on every watch tick.
   final List<DmMessage> messages;
   final SendStatus sendStatus;
+
+  /// Count of new user messages accepted into the outgoing queue during this
+  /// bloc's lifetime. Recovery retries do not increment it.
+  final int sentMessageCount;
+
+  /// Count of brand-new group chats initiated by sending the first message in
+  /// an empty group conversation during this bloc's lifetime.
+  final int createdGroupChatCount;
 
   /// Rumor ids this screen is actively trying to retract (#8201).
   ///
@@ -545,6 +555,8 @@ class ConversationState extends Equatable {
     ConversationStatus? status,
     List<DmMessage>? messages,
     SendStatus? sendStatus,
+    int? sentMessageCount,
+    int? createdGroupChatCount,
     Set<String>? awaitingRetraction,
     PartialSend? lastPartialSend,
     List<OutgoingDm>? pendingOutgoing,
@@ -555,6 +567,9 @@ class ConversationState extends Equatable {
       status: status ?? this.status,
       messages: messages ?? this.messages,
       sendStatus: sendStatus ?? this.sendStatus,
+      sentMessageCount: sentMessageCount ?? this.sentMessageCount,
+      createdGroupChatCount:
+          createdGroupChatCount ?? this.createdGroupChatCount,
       awaitingRetraction: awaitingRetraction ?? this.awaitingRetraction,
       lastPartialSend: clearLastPartialSend
           ? null
@@ -569,6 +584,8 @@ class ConversationState extends Equatable {
     status,
     messages,
     sendStatus,
+    sentMessageCount,
+    createdGroupChatCount,
     awaitingRetraction,
     lastPartialSend,
     pendingOutgoing,
