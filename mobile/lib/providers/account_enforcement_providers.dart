@@ -52,21 +52,25 @@ final _interactiveStatusRetryProvider = Provider<_InteractiveStatusRetry>(
   (ref) => _InteractiveStatusRetry(),
 );
 
-class _InteractiveStatusRetryNonce extends Notifier<int> {
+class _InteractiveStatusRetrySignal
+    extends Notifier<({String? pubkey, int nonce})> {
   @override
-  int build() => 0;
+  ({String? pubkey, int nonce}) build() => (pubkey: null, nonce: 0);
 
-  void bump() => state = state + 1;
+  void record(String pubkey) =>
+      state = (pubkey: pubkey, nonce: state.nonce + 1);
 }
 
-/// Incremented whenever the user explicitly retries Account Status so
-/// dependent enforcement side-effects (such as pending wallet endpoint
-/// retraction for NIP-46 / interactive signers) can perform one user-approved
-/// interactive signing attempt.
+/// Emits the retrying account pubkey and monotonic nonce whenever the user
+/// explicitly retries Account Status so dependent enforcement side-effects
+/// (such as pending wallet endpoint retraction for NIP-46 / interactive
+/// signers) can perform one user-approved interactive signing attempt for that
+/// account only.
 final interactiveAccountEnforcementRetryProvider =
-    NotifierProvider<_InteractiveStatusRetryNonce, int>(
-      _InteractiveStatusRetryNonce.new,
-    );
+    NotifierProvider<
+      _InteractiveStatusRetrySignal,
+      ({String? pubkey, int nonce})
+    >(_InteractiveStatusRetrySignal.new);
 
 final accountEnforcementRepositoryProvider =
     Provider<AccountEnforcementRepository>((ref) {
@@ -239,7 +243,11 @@ final Provider<bool> isAccountEnforcementClearedProvider =
 void retryAccountEnforcementStatus(ProviderContainer container) {
   final pubkey = container.read(activeEnforcementPubkeyProvider);
   container.read(_interactiveStatusRetryProvider).owner = pubkey;
-  container.read(interactiveAccountEnforcementRetryProvider.notifier).bump();
+  if (pubkey != null) {
+    container
+        .read(interactiveAccountEnforcementRetryProvider.notifier)
+        .record(pubkey);
+  }
   container.invalidate(accountEnforcementStatusProvider);
 }
 

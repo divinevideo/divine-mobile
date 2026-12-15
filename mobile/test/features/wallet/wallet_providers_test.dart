@@ -15,6 +15,7 @@ import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:openvine/features/wallet/wallet_payment_failure_message.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/account_enforcement_status.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -507,6 +508,266 @@ void main() {
         expect(published, hasLength(1));
         expect(published.single.kind, WalletKind.deletion);
         verify(() => bunkerSigner.signEvent(any())).called(1);
+      },
+    );
+
+    testWidgets(
+      'does not arm a stale interactive grant when Wallet Refresh runs '
+      'before retraction is required',
+      (tester) async {
+        final localSigner = LocalNostrSigner(
+          '1111111111111111111111111111111111111111111111111111111111111111',
+        );
+        final account = (await localSigner.getPublicKey())!;
+        final bunkerSigner = _MockBunkerSigner();
+        final bunkerIdentity = BunkerNostrIdentity(
+          pubkey: account,
+          remoteSigner: bunkerSigner,
+        );
+        final client = MockNostrClient();
+        final walletStore = _MockWalletStore();
+        final auth = _MockWalletAuthService();
+        var isEnforced = false;
+        registerFallbackValue(Event(account, WalletKind.deletion, [], ''));
+        when(() => auth.currentPublicKeyHex).thenReturn(account);
+        when(() => auth.currentIdentity).thenReturn(bunkerIdentity);
+        when(bunkerSigner.getPublicKey).thenAnswer((_) async => account);
+        when(() => bunkerSigner.signEvent(any())).thenAnswer(
+          (call) => localSigner.signEvent(
+            call.positionalArguments.single as Event,
+          ),
+        );
+        when(() => walletStore.read(account)).thenAnswer((_) async => null);
+        when(() => client.signer).thenReturn(bunkerIdentity);
+        when(() => client.writableRelays).thenReturn(
+          const ['wss://relay.example.com'],
+        );
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.publicKey).thenReturn(account);
+        when(
+          () => client.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: account,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+
+        final container = ProviderContainer(
+          overrides: [
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            authServiceProvider.overrideWithValue(auth),
+            activeEnforcementPubkeyProvider.overrideWithValue(account),
+            isProtectedMinorProvider.overrideWithValue(false),
+            isAccountEnforcedProvider.overrideWith((_) => isEnforced),
+            accountEnforcementStatusProvider.overrideWith(
+              (_) => Future<AccountEnforcementStatus>.error(
+                Exception('offline'),
+              ),
+            ),
+            isAppInForegroundProvider.overrideWithValue(true),
+            walletLocalStoreProvider.overrideWithValue(walletStore),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: account,
+                  client: client,
+                ),
+              ),
+            ),
+          ],
+        );
+        try {
+          container.listen(walletReceiveEndpointRetractionProvider, (_, _) {});
+          await tester.pump(Duration.zero);
+
+          // Refresh while enforcement status is indeterminate (!shouldRetract).
+          retryWalletReceiveEndpointRetractionInteractively(container);
+          await tester.pump(Duration.zero);
+
+          // Later background transition to enforced must remain silent.
+          isEnforced = true;
+          container.invalidate(isAccountEnforcedProvider);
+          await tester.pump(Duration.zero);
+          verifyNever(() => bunkerSigner.signEvent(any()));
+        } finally {
+          container.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'clears Account Status retry grant when the status fetch settles in '
+      'error so a later background flip stays silent',
+      (tester) async {
+        final localSigner = LocalNostrSigner(
+          '1111111111111111111111111111111111111111111111111111111111111111',
+        );
+        final account = (await localSigner.getPublicKey())!;
+        final bunkerSigner = _MockBunkerSigner();
+        final bunkerIdentity = BunkerNostrIdentity(
+          pubkey: account,
+          remoteSigner: bunkerSigner,
+        );
+        final client = MockNostrClient();
+        final walletStore = _MockWalletStore();
+        final auth = _MockWalletAuthService();
+        var isEnforced = false;
+        registerFallbackValue(Event(account, WalletKind.deletion, [], ''));
+        when(() => auth.currentPublicKeyHex).thenReturn(account);
+        when(() => auth.currentIdentity).thenReturn(bunkerIdentity);
+        when(bunkerSigner.getPublicKey).thenAnswer((_) async => account);
+        when(() => bunkerSigner.signEvent(any())).thenAnswer(
+          (call) => localSigner.signEvent(
+            call.positionalArguments.single as Event,
+          ),
+        );
+        when(() => walletStore.read(account)).thenAnswer((_) async => null);
+        when(() => client.signer).thenReturn(bunkerIdentity);
+        when(() => client.writableRelays).thenReturn(
+          const ['wss://relay.example.com'],
+        );
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.publicKey).thenReturn(account);
+        when(
+          () => client.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: account,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+
+        final statusCompleter = Completer<AccountEnforcementStatus>();
+        var fetchCalls = 0;
+        final container = ProviderContainer(
+          overrides: [
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            authServiceProvider.overrideWithValue(auth),
+            activeEnforcementPubkeyProvider.overrideWithValue(account),
+            isProtectedMinorProvider.overrideWithValue(false),
+            isAccountEnforcedProvider.overrideWith((_) => isEnforced),
+            accountEnforcementStatusProvider.overrideWith((_) {
+              fetchCalls++;
+              return fetchCalls == 1
+                  ? Future<AccountEnforcementStatus>.error(
+                      Exception('initial error'),
+                    )
+                  : statusCompleter.future;
+            }),
+            isAppInForegroundProvider.overrideWithValue(true),
+            walletLocalStoreProvider.overrideWithValue(walletStore),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: account,
+                  client: client,
+                ),
+              ),
+            ),
+          ],
+        );
+        try {
+          container.listen(walletReceiveEndpointRetractionProvider, (_, _) {});
+          await tester.pump(Duration.zero);
+
+          // User retries Account Status, but the retry fails/cancels.
+          retryAccountEnforcementStatus(container);
+          await tester.pump(Duration.zero);
+          statusCompleter.completeError(Exception('user cancelled'));
+          await tester.pump(Duration.zero);
+
+          // A later background flip to enforced must NOT inherit the old grant.
+          isEnforced = true;
+          container.invalidate(isAccountEnforcedProvider);
+          await tester.pump(Duration.zero);
+          verifyNever(() => bunkerSigner.signEvent(any()));
+        } finally {
+          container.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'never transfers an Account Status retry grant across an account switch',
+      (tester) async {
+        final signerA = LocalNostrSigner(
+          '1111111111111111111111111111111111111111111111111111111111111111',
+        );
+        final signerB = LocalNostrSigner(
+          '2222222222222222222222222222222222222222222222222222222222222222',
+        );
+        final accountA = (await signerA.getPublicKey())!;
+        final accountB = (await signerB.getPublicKey())!;
+        final bunkerSignerB = _MockBunkerSigner();
+        final bunkerIdentityB = BunkerNostrIdentity(
+          pubkey: accountB,
+          remoteSigner: bunkerSignerB,
+        );
+        final clientB = MockNostrClient();
+        final walletStore = _MockWalletStore();
+        final auth = _MockWalletAuthService();
+        final activeSessionPubkey = accountB;
+        var activeEnforcementPubkey = accountA;
+        registerFallbackValue(Event(accountB, WalletKind.deletion, [], ''));
+        when(() => auth.currentPublicKeyHex).thenAnswer(
+          (_) => activeSessionPubkey,
+        );
+        when(() => auth.currentIdentity).thenReturn(bunkerIdentityB);
+        when(bunkerSignerB.getPublicKey).thenAnswer((_) async => accountB);
+        when(() => bunkerSignerB.signEvent(any())).thenAnswer(
+          (call) => signerB.signEvent(
+            call.positionalArguments.single as Event,
+          ),
+        );
+        when(() => walletStore.read(accountB)).thenAnswer((_) async => null);
+        when(() => clientB.signer).thenReturn(bunkerIdentityB);
+        when(() => clientB.writableRelays).thenReturn(
+          const ['wss://relay.example.com'],
+        );
+        when(() => clientB.hasKeys).thenReturn(true);
+        when(() => clientB.publicKey).thenReturn(accountB);
+        when(
+          () => clientB.readCurrentVersion(
+            kind: WalletKind.nutzapInfo,
+            pubkey: accountB,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+
+        final container = ProviderContainer(
+          overrides: [
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            authServiceProvider.overrideWithValue(auth),
+            activeEnforcementPubkeyProvider.overrideWith(
+              (_) => activeEnforcementPubkey,
+            ),
+            isProtectedMinorProvider.overrideWithValue(false),
+            isAccountEnforcedProvider.overrideWithValue(true),
+            isAppInForegroundProvider.overrideWithValue(true),
+            walletLocalStoreProvider.overrideWithValue(walletStore),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: activeSessionPubkey,
+                  client: clientB,
+                ),
+              ),
+            ),
+          ],
+        );
+        try {
+          container.listen(walletReceiveEndpointRetractionProvider, (_, _) {});
+          await tester.pump(Duration.zero);
+
+          // Account A triggers Account Status retry while session is switching
+          // to B.
+          retryAccountEnforcementStatus(container);
+          await tester.pump(Duration.zero);
+
+          // Once enforcement catches up to Account B, B must stay silent.
+          activeEnforcementPubkey = accountB;
+          container.invalidate(activeEnforcementPubkeyProvider);
+          await tester.pump(Duration.zero);
+          verifyNever(() => bunkerSignerB.signEvent(any()));
+        } finally {
+          container.dispose();
+        }
       },
     );
 

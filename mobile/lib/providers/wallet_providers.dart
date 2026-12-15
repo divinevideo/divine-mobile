@@ -396,8 +396,23 @@ void retryWalletReceiveEndpointRetractionInteractively(
   ProviderContainer container,
 ) {
   if (!kZapWalletCompiled) return;
-  final pubkey = container.read(nostrSessionProvider).pubkey;
-  if (pubkey == null) return;
+  if (container.read(currentAuthStateProvider) != AuthState.authenticated) {
+    return;
+  }
+  final session = container.read(nostrSessionProvider);
+  final pubkey = session.pubkey;
+  if (pubkey == null ||
+      !session.isReadyForActiveClient ||
+      pubkey != container.read(activeEnforcementPubkeyProvider)) {
+    return;
+  }
+  final shouldRetract = shouldRetractWalletReceiveEndpoints(
+    isAuthenticated: true,
+    isNostrSessionReady: true,
+    isProtectedMinor: container.read(isProtectedMinorProvider),
+    isAccountEnforced: container.read(isAccountEnforcedProvider),
+  );
+  if (!shouldRetract) return;
   container.read(_interactiveReceiveRetractionGrantProvider).grant(pubkey);
   container.read(_interactiveReceiveRetractionNonceProvider.notifier).bump();
 }
@@ -410,23 +425,25 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
   final pubkey = session.pubkey;
   final client = session.client;
   final grant = ref.read(_interactiveReceiveRetractionGrantProvider);
-  final statusRetryNonce = ref.watch(
-    interactiveAccountEnforcementRetryProvider,
-  );
+  final statusRetry = ref.watch(interactiveAccountEnforcementRetryProvider);
   ref.watch(_interactiveReceiveRetractionNonceProvider);
+  final isNewStatusRetry = statusRetry.nonce > grant.lastHandledRetryNonce;
+  if (isNewStatusRetry) {
+    grant.lastHandledRetryNonce = statusRetry.nonce;
+  }
   if (auth != AuthState.authenticated || pubkey == null || client == null) {
     ref.read(_receiveRetractionsProvider).clear();
     grant.clearIfDifferent(null);
     return;
   }
   grant.clearIfDifferent(pubkey);
-  if (statusRetryNonce > grant.lastHandledRetryNonce) {
-    grant.lastHandledRetryNonce = statusRetryNonce;
-    grant.grant(pubkey);
-  }
-  if (!session.isReadyForActiveClient ||
-      pubkey != ref.watch(activeEnforcementPubkeyProvider)) {
+  final enforcementPubkey = ref.watch(activeEnforcementPubkeyProvider);
+  if (!session.isReadyForActiveClient || pubkey != enforcementPubkey) {
+    grant.clearIfDifferent(null);
     return;
+  }
+  if (isNewStatusRetry && statusRetry.pubkey == pubkey) {
+    grant.grant(pubkey);
   }
 
   final shouldRetract = shouldRetractWalletReceiveEndpoints(
@@ -438,12 +455,18 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
   final retractions = ref.read(_receiveRetractionsProvider);
   if (!shouldRetract) {
     retractions.remove(pubkey);
-    if (ref.watch(isAccountEnforcementClearedProvider)) {
+    final statusLoading = ref.watch(
+      accountEnforcementStatusProvider.select((status) => status.isLoading),
+    );
+    if (!statusLoading) {
       grant.clearIfDifferent(null);
     }
     return;
   }
-  if (!ref.watch(isAppInForegroundProvider)) return;
+  if (!ref.watch(isAppInForegroundProvider)) {
+    grant.clearIfDifferent(null);
+    return;
+  }
 
   final initialAllowInteractive = grant.consume(pubkey);
   Timer? retry;
