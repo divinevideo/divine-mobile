@@ -1777,7 +1777,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(124));
+      expect(custom, hasLength(127));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2921,29 +2921,32 @@ void main() {
         endTime: end,
       );
 
-      test('hands the handheld sway, the speed lines, the hologram, the '
-          'film burn, the firelight, the pixel stretch and the rainbow cycle '
-          'how long their window lasts, which they repeat, burn through, '
-          'blend their flicker or drift back over, or fit whole turns into', () {
-        for (final type in [
-          EditorEffectType.handheldSway,
-          EditorEffectType.speedLines,
-          EditorEffectType.hologram,
-          EditorEffectType.filmBurn,
-          EditorEffectType.firelight,
-          EditorEffectType.pixelStretch,
-          EditorEffectType.rainbowCycle,
-        ]) {
-          expect(
-            customVideoEffectRenderParams(looping(type), plain, const []),
-            {
-              EditorVideoEffect.intensityParam: 0.7,
-              EditorVideoEffect.durationParam: 3000000,
-            },
-            reason: type.name,
-          );
-        }
-      });
+      test(
+        'hands the handheld sway, the speed lines, the hologram, the '
+        'film burn, the firelight, the pixel stretch and the rainbow cycle '
+        'how long their window lasts, which they repeat, burn through, '
+        'blend their flicker or drift back over, or fit whole turns into',
+        () {
+          for (final type in [
+            EditorEffectType.handheldSway,
+            EditorEffectType.speedLines,
+            EditorEffectType.hologram,
+            EditorEffectType.filmBurn,
+            EditorEffectType.firelight,
+            EditorEffectType.pixelStretch,
+            EditorEffectType.rainbowCycle,
+          ]) {
+            expect(
+              customVideoEffectRenderParams(looping(type), plain, const []),
+              {
+                EditorVideoEffect.intensityParam: 0.7,
+                EditorVideoEffect.durationParam: 3000000,
+              },
+              reason: type.name,
+            );
+          }
+        },
+      );
 
       test('ends a window without an end where the video loops, so one '
           'over the whole video loops without a jump', () {
@@ -2997,6 +3000,37 @@ void main() {
 
         expect(params?[EditorVideoEffect.durationParam], 3000000);
         expect(params?[EditorVideoEffect.fadeOutParam], 500000);
+      });
+
+      test('caps a faded looping effect at the export cutoff on a map through '
+          'all clips so preview and export agree', () {
+        final exportMap = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]);
+        final previewMap = exportMap.throughAllClips;
+        const fadedRainbow = CustomVideoEffect(
+          id: rainbowCycleVideoEffectId,
+          params: {
+            EditorVideoEffect.intensityParam: 1.0,
+            EditorVideoEffect.fadeInParam: 100000,
+          },
+          startTime: Duration(seconds: 5),
+        );
+
+        final previewParams = customVideoEffectRenderParams(
+          fadedRainbow,
+          previewMap,
+          const [],
+        );
+        final exportParams = customVideoEffectRenderParams(
+          fadedRainbow,
+          exportMap,
+          const [],
+        );
+
+        expect(previewParams, exportParams);
+        expect(previewParams?[EditorVideoEffect.durationParam], 1300000);
+        expect(previewParams?[EditorVideoEffect.fadeInParam], 100000);
       });
 
       test('hands speed lines on the beat their beats instead', () {
