@@ -129,6 +129,20 @@ void main() {
       );
     });
 
+    test('dmTypingSend is internal and off by default', () {
+      // Sending typing signals waits on a relay that serves them only to the
+      // person they are for, so no build sends one unless it asks to.
+      expect(FeatureFlag.dmTypingSend.isInternal, isTrue);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.dmTypingSend),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(FeatureFlag.dmTypingSend),
+        'FF_DM_TYPING_SEND',
+      );
+    });
+
     test('dmPushTicketIssuance is internal and off by default', () {
       // The kill switch: a build issues and registers no ticket unless it
       // asks to.

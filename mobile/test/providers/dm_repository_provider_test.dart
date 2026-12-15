@@ -267,6 +267,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(<nostr_filter.Filter>[_FakeFilter()]);
     registerFallbackValue(Duration.zero);
+    registerFallbackValue(Event(syntheticTestPubkey, 1, const [], ''));
   });
 
   group('dmRepositoryProvider (#2931)', () {
@@ -741,6 +742,209 @@ void main() {
         );
       });
     }
+
+    /// The account whose key [signer] holds, which a typing signal is sealed
+    /// by, and the person it signals.
+    final sendingOwner = getPublicKey(testPrivateKey);
+    final typingPeer = testPubkeyFromSeed(7);
+    const otherInboxRelay = 'wss://relay.other.example';
+
+    /// Feature flags with every switch off but typing send, set to [on].
+    FeatureFlagService typingSendFlags({required bool on}) {
+      final flags = _MockFeatureFlagService();
+      when(() => flags.isLoaded).thenReturn(true);
+      for (final flag in FeatureFlag.values) {
+        when(
+          () => flags.isEnabled(flag),
+        ).thenReturn(flag == FeatureFlag.dmTypingSend && on);
+      }
+      return flags;
+    }
+
+    /// Builds the container for an account that shares typing, in a 1:1 chat
+    /// with a person who does too and lists the environment's relay and
+    /// another as their inbox. Returns the events the client published.
+    /// A helper, not a nested group, for the same reason as above.
+    Future<
+      ({
+        ProviderContainer container,
+        List<({Event event, List<String>? relays})> published,
+      })
+    >
+    arrangeTypingSend({required bool flagOn, bool canSign = true}) async {
+      final following = _FollowListHarness(const []);
+      addTearDown(following.close);
+      when(
+        () => mockAuthService.authenticationSource,
+      ).thenReturn(AuthenticationSource.importedKeys);
+      when(
+        () => mockAuthService.canPublishNostrWritesNow,
+      ).thenReturn(canSign);
+      when(() => mockNostrClient.publicKey).thenReturn(sendingOwner);
+      when(() => mockNostrClient.isRelayAllowed(any())).thenReturn(true);
+      final published = <({Event event, List<String>? relays})>[];
+      when(
+        () => mockNostrClient.publishEvent(
+          any(),
+          targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
+        ),
+      ).thenAnswer((call) async {
+        final event = call.positionalArguments.first as Event;
+        published.add((
+          event: event,
+          relays: call.namedArguments[#targetRelays] as List<String>?,
+        ));
+        return PublishSuccess(event: event);
+      });
+      final environmentRelay = EnvironmentConfig.production.relayUrl;
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          subscriptionId: any(named: 'subscriptionId'),
+          useCache: any(named: 'useCache'),
+          tempRelays: any(named: 'tempRelays'),
+          relayTypes: any(named: 'relayTypes'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          acceptRelayClosedWhenOthersAnswered: any(
+            named: 'acceptRelayClosedWhenOthersAnswered',
+          ),
+          timeout: any(named: 'timeout'),
+          silentRelayTimeout: any(named: 'silentRelayTimeout'),
+        ),
+      ).thenAnswer((call) async {
+        final filters =
+            call.positionalArguments.first as List<nostr_filter.Filter>;
+        final asksPeer = filters.any(
+          (filter) => filter.authors?.contains(typingPeer) ?? false,
+        );
+        return (
+          events: [
+            if (asksPeer)
+              Event(
+                typingPeer,
+                EventKind.dmRelaysList,
+                [
+                  ['relay', otherInboxRelay],
+                  ['relay', environmentRelay],
+                ],
+                '',
+                createdAt: 100,
+              ),
+          ],
+          noRelays: false,
+          timedOut: false,
+        );
+      });
+      await prefs.setString('blocklist_active_pubkey', sendingOwner);
+      await prefs.setBool(
+        DmTypingPreferenceService.storageKey(sendingOwner),
+        true,
+      );
+      final conversationId = DmRepository.computeConversationId([
+        sendingOwner,
+        typingPeer,
+      ]);
+      await database.conversationsDao.upsertConversation(
+        id: conversationId,
+        participantPubkeys: '["$sendingOwner","$typingPeer"]',
+        isGroup: false,
+        createdAt: 100,
+        currentUserHasSent: true,
+        ownerPubkey: sendingOwner,
+      );
+      await database.directMessagesDao.insertMessage(
+        id: 'peer-message',
+        conversationId: conversationId,
+        senderPubkey: typingPeer,
+        content: 'hi',
+        createdAt: 100,
+        giftWrapId: 'peer-wrap',
+        tagsJson: jsonEncode([
+          ['p', sendingOwner],
+          [dmSignalsTagName, dmSignalsTypingValue],
+        ]),
+        ownerPubkey: sendingOwner,
+      );
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: sendingOwner,
+          client: mockNostrClient,
+        ),
+        featureFlagService: typingSendFlags(on: flagOn),
+        followRepository: following.follows,
+        extraOverrides: [
+          isDmRestrictedProvider.overrideWithValue(false),
+          dmSendPolicyProvider.overrideWithValue(
+            (_) async => DmSendPolicyDecision.allowed,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+      await pumpEventQueue();
+      return (container: container, published: published);
+    }
+
+    test(
+      'typing send follows the dmTypingSend flag: off sends nothing',
+      () async {
+        final (:container, :published) = await arrangeTypingSend(flagOn: false);
+
+        final outcome = await container
+            .read(dmRepositoryProvider)
+            .sendTypingSignal(peerPubkey: typingPeer);
+
+        expect(outcome, DmTypingSendOutcome.sendDisabled);
+        expect(published, isEmpty);
+      },
+    );
+
+    // The sender waits for the first value of every stream the repository
+    // was given, so a stream that does not replay would hang this send.
+    test('typing send follows the dmTypingSend flag: on resolves and '
+        'sends', () async {
+      final (:container, :published) = await arrangeTypingSend(flagOn: true);
+
+      final outcome = await container
+          .read(dmRepositoryProvider)
+          .sendTypingSignal(peerPubkey: typingPeer)
+          .timeout(const Duration(seconds: 10));
+
+      expect(outcome, DmTypingSendOutcome.sent);
+      expect(published, hasLength(1));
+      expect(published.single.event.kind, EventKind.ephemeralGiftWrap);
+    });
+
+    test('typing send stays off while the account cannot sign, whatever the '
+        'flag says', () async {
+      final (:container, :published) = await arrangeTypingSend(
+        flagOn: true,
+        canSign: false,
+      );
+
+      final outcome = await container
+          .read(dmRepositoryProvider)
+          .sendTypingSignal(peerPubkey: typingPeer);
+
+      expect(outcome, DmTypingSendOutcome.sendDisabled);
+      expect(published, isEmpty);
+    });
+
+    test('passes the environment relay as the only typing relay', () async {
+      final (:container, :published) = await arrangeTypingSend(flagOn: true);
+
+      await container
+          .read(dmRepositoryProvider)
+          .sendTypingSignal(peerPubkey: typingPeer)
+          .timeout(const Duration(seconds: 10));
+
+      expect(published, hasLength(1));
+      expect(published.single.relays, [
+        container.read(currentEnvironmentProvider).relayUrl,
+      ]);
+    });
 
     test('a protected minor sharing typing gets no read until the '
         'restriction lifts', () async {
