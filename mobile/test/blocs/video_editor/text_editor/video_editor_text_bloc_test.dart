@@ -923,6 +923,18 @@ void main() {
         expect(state.isStyleTabInUse(VideoEditorTextStyleTab.shadow), isFalse);
       });
 
+      test('does not mark Effect for a look this version lacks', () {
+        // Such as one a newer version added, in a restored draft: the Effect
+        // tab shows None for it.
+        const state = VideoEditorTextState(
+          effects: TextEffects(
+            look: TextLayerEffect.custom('divine.not-offered'),
+          ),
+        );
+
+        expect(state.isStyleTabInUse(VideoEditorTextStyleTab.look), isFalse);
+      });
+
       test('marks Outline and Shadow for their effect alone', () {
         const outline = VideoEditorTextState(
           effects: TextEffects(outlineThickness: 0.3),
