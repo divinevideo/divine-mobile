@@ -3384,7 +3384,7 @@ void main() {
       });
     });
 
-    group('getNewestMessageFromSender', () {
+    group('watchNewestMessageFromSender', () {
       const owner = 'pubkey_owner';
       const peer = 'pubkey_peer';
       const kinds = {14, 15};
@@ -3414,12 +3414,14 @@ void main() {
         String sender = peer,
         String ownerPubkey = owner,
         Set<int> kindSet = kinds,
-      }) => dao.getNewestMessageFromSender(
-        conversationId: conversation,
-        senderPubkey: sender,
-        ownerPubkey: ownerPubkey,
-        kinds: kindSet,
-      );
+      }) => dao
+          .watchNewestMessageFromSender(
+            conversationId: conversation,
+            senderPubkey: sender,
+            ownerPubkey: ownerPubkey,
+            kinds: kindSet,
+          )
+          .first;
 
       test('returns the newest row from the sender', () async {
         await insert('old', createdAt: 100);

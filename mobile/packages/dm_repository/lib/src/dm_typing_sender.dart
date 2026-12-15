@@ -10,6 +10,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
 import 'package:nostr_sdk/nostr.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
+import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// What became of one request to send a typing signal.
@@ -86,11 +87,11 @@ typedef DmTypingSendSession = ({
 /// 6. that the signal's date is at most [dmTypingMaxFutureSkew] ahead of
 ///    this device;
 /// 7. holding the slot, the person's DM hide state, then the send policy;
-/// 8. sealing, then the person's marker and hide state again.
+/// 8. sealing, then the hide state again.
 ///
-/// An in-flight request stops when the chat loses eligibility, the switch or
-/// sharing turns off, the account becomes restricted, the session changes,
-/// the composer closes, a message to the person goes out, or
+/// An in-flight request stops when the chat loses eligibility, either person
+/// stops sharing, the switch turns off, the account becomes restricted, the
+/// session changes, the composer closes, a message to the person goes out, or
 /// [dmTypingMaxPublishDelay] runs out.
 ///
 /// A signal goes only to the person's kind-10050 relays that are on the
@@ -119,7 +120,7 @@ class DmTypingSender {
     required DmTypingSendSession? Function() session,
     required bool Function(DmTypingSendSession session) isCurrent,
     required Stream<bool> Function(String peer) watchEligible,
-    required Future<bool> Function(String peer) peerSharesTyping,
+    required Stream<bool> Function(String peer) watchPeerSharesTyping,
     required Future<DmTypingInbox> Function(String peer) inboxRelays,
     required Future<bool> Function(String peer) isPermitted,
     required bool Function(String peer, String owner) isHidden,
@@ -133,7 +134,7 @@ class DmTypingSender {
        _session = session,
        _isCurrent = isCurrent,
        _watchEligible = watchEligible,
-       _peerSharesTyping = peerSharesTyping,
+       _watchPeerSharesTyping = watchPeerSharesTyping,
        _inboxRelays = inboxRelays,
        _isPermitted = isPermitted,
        _isHidden = isHidden,
@@ -146,7 +147,7 @@ class DmTypingSender {
   final DmTypingSendSession? Function() _session;
   final bool Function(DmTypingSendSession session) _isCurrent;
   final Stream<bool> Function(String peer) _watchEligible;
-  final Future<bool> Function(String peer) _peerSharesTyping;
+  final Stream<bool> Function(String peer) _watchPeerSharesTyping;
   final Future<DmTypingInbox> Function(String peer) _inboxRelays;
   final Future<bool> Function(String peer) _isPermitted;
   final bool Function(String peer, String owner) _isHidden;
@@ -194,37 +195,44 @@ class DmTypingSender {
     }
     state.sending = true;
     final messagesBefore = state.messagesSent;
-    final initialEligibility = Completer<bool>();
+    final initialEligibility = Completer<DmTypingSendOutcome?>();
     var eligible = false;
-    StreamSubscription<bool>? eligibility;
+    StreamSubscription<DmTypingSendOutcome?>? eligibility;
     try {
-      eligibility = _watchEligible(peer).listen(
-        (value) {
-          if (!initialEligibility.isCompleted) {
-            eligible = value;
-            initialEligibility.complete(value);
-          } else if (!value) {
-            // A signal raised before the chat closed must not go out if it
-            // becomes eligible again while this request is still in flight.
-            eligible = false;
-          }
-        },
-        onError: (Object error, StackTrace stackTrace) {
-          eligible = false;
-          if (!initialEligibility.isCompleted) {
-            initialEligibility.completeError(error, stackTrace);
-          }
-        },
-        onDone: () {
-          eligible = false;
-          if (!initialEligibility.isCompleted) {
-            initialEligibility.complete(false);
-          }
-        },
-      );
-      if (!await initialEligibility.future) {
-        return DmTypingSendOutcome.notEligible;
-      }
+      eligibility =
+          Rx.combineLatest2(
+            _watchEligible(peer),
+            _watchPeerSharesTyping(peer),
+            (chatOpen, peerShares) {
+              if (!chatOpen) return DmTypingSendOutcome.notEligible;
+              return peerShares ? null : DmTypingSendOutcome.peerDoesNotShare;
+            },
+          ).listen(
+            (refusal) {
+              if (!initialEligibility.isCompleted) {
+                eligible = refusal == null;
+                initialEligibility.complete(refusal);
+              } else if (refusal != null) {
+                // A signal raised before the chat closed must not go out if it
+                // becomes eligible again while this request is still in flight.
+                eligible = false;
+              }
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              eligible = false;
+              if (!initialEligibility.isCompleted) {
+                initialEligibility.completeError(error, stackTrace);
+              }
+            },
+            onDone: () {
+              eligible = false;
+              if (!initialEligibility.isCompleted) {
+                initialEligibility.complete(DmTypingSendOutcome.notEligible);
+              }
+            },
+          );
+      final refusal = await initialEligibility.future;
+      if (refusal != null) return refusal;
       bool isCurrent() =>
           eligible &&
           canContinue?.call() != false &&
@@ -268,10 +276,6 @@ class DmTypingSender {
     _PersonState state,
     bool Function() isCurrent,
   ) async {
-    if (!isCurrent()) return DmTypingSendOutcome.dropped;
-    if (!await _peerSharesTyping(peer)) {
-      return DmTypingSendOutcome.peerDoesNotShare;
-    }
     if (!isCurrent()) return DmTypingSendOutcome.dropped;
     final relays = await _qualifyingRelays(peer, state);
     if (relays.isEmpty) return DmTypingSendOutcome.noQualifyingRelay;
@@ -317,12 +321,6 @@ class DmTypingSender {
       return live()
           ? DmTypingSendOutcome.signerFailed
           : DmTypingSendOutcome.dropped;
-    }
-    if (!live()) return DmTypingSendOutcome.dropped;
-    // An inbox lookup or signing can take long enough for a newer message
-    // to arrive. That message decides whether the peer still shares typing.
-    if (!await _peerSharesTyping(peer)) {
-      return DmTypingSendOutcome.peerDoesNotShare;
     }
     if (_isHidden(peer, session.owner)) return DmTypingSendOutcome.refused;
     if (!live()) return DmTypingSendOutcome.dropped;

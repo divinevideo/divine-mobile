@@ -17951,33 +17951,37 @@ class DmRepository {
   Stream<int?> watchTypingSignals({required String peerPubkey}) =>
       _typingReceiver.watch(peerPubkey: peerPubkey);
 
-  /// Whether the newest message [peerPubkey] sent in the 1:1 chat with the
-  /// current user carries the typing marker, i.e. they share typing.
+  /// Watches whether the newest message [peerPubkey] sent in the 1:1 chat
+  /// with the current user carries the typing marker.
   ///
   /// Kind-4 rows count so a NIP-04 copy stored without tags, which drops its
   /// NIP-17 twin, only turns a yes into a no. A row the peer later deleted
   /// still counts: what they last wrote decides. False with no owner, no such
   /// message, or tags that do not decode.
-  Future<bool> peerSharesTyping(String peerPubkey) async {
+  Stream<bool> watchPeerSharesTyping(String peerPubkey) {
     final owner = _ownerPubkey;
-    if (owner == null) return false;
-    final row = await _directMessagesDao.getNewestMessageFromSender(
-      conversationId: computeConversationId([owner, peerPubkey]),
-      senderPubkey: peerPubkey,
-      ownerPubkey: owner,
-      kinds: const {
-        EventKind.directMessage,
-        EventKind.privateDirectMessage,
-        EventKind.fileMessage,
-      },
-    );
-    final tagsJson = row?.tagsJson;
-    if (tagsJson == null) return false;
-    try {
-      return dmSignalsListTyping(jsonDecode(tagsJson));
-    } on FormatException {
-      return false;
-    }
+    if (owner == null) return Stream.value(false);
+    return _directMessagesDao
+        .watchNewestMessageFromSender(
+          conversationId: computeConversationId([owner, peerPubkey]),
+          senderPubkey: peerPubkey,
+          ownerPubkey: owner,
+          kinds: const {
+            EventKind.directMessage,
+            EventKind.privateDirectMessage,
+            EventKind.fileMessage,
+          },
+        )
+        .map((row) {
+          final tagsJson = row?.tagsJson;
+          if (tagsJson == null) return false;
+          try {
+            return dmSignalsListTyping(jsonDecode(tagsJson));
+          } on FormatException {
+            return false;
+          }
+        })
+        .distinct();
   }
 
   /// Sends one typing signal to [peerPubkey], the other person in an open
@@ -18013,7 +18017,7 @@ class DmRepository {
     isCurrent: (session) =>
         !_ingestSessionEnded(session.owner, session.generation),
     watchEligible: (peer) => _typingReceiver.watchEligible(peerPubkey: peer),
-    peerSharesTyping: peerSharesTyping,
+    watchPeerSharesTyping: watchPeerSharesTyping,
     inboxRelays: _typingInbox,
     isPermitted: (peer) async {
       final service = _messageService;

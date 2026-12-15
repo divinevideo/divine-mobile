@@ -1384,26 +1384,31 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           },
         );
 
-        test('drops a signal when the peer sends a newer unmarked message '
-            'during inbox discovery', () async {
+        test('refuses the socket write when the peer sends a newer unmarked '
+            'message', () async {
           await peerWrites();
-          final held = firstLookupHeld = Completer<void>();
           final repo = repository();
-          final raised = signal(repo);
-          await firstLookupReached.future;
-          await db.directMessagesDao.insertMessage(
-            id: 'newer-peer-message',
-            conversationId: DmRepository.computeConversationId([_owner, _peer]),
-            senderPubkey: _peer,
-            content: 'hi again',
-            createdAt: _seconds(now),
-            giftWrapId: 'newer-peer-wrap',
-            ownerPubkey: _owner,
-          );
-          held.complete();
+          bool? writable;
+          relayAnswer = (publish) async {
+            await db.directMessagesDao.insertMessage(
+              id: 'newer-peer-message',
+              conversationId: DmRepository.computeConversationId([
+                _owner,
+                _peer,
+              ]),
+              senderPubkey: _peer,
+              content: 'hi again',
+              createdAt: _seconds(now),
+              giftWrapId: 'newer-peer-wrap',
+              ownerPubkey: _owner,
+            );
+            await pumpEventQueue();
+            writable = publish.canPublish!();
+            return const PublishFailed();
+          };
 
-          expect(await raised, DmTypingSendOutcome.peerDoesNotShare);
-          expect(published, isEmpty);
+          expect(await signal(repo), DmTypingSendOutcome.dropped);
+          expect(writable, isFalse);
         });
 
         test('the relay write is refused once the account signs out', () async {

@@ -29,7 +29,7 @@ final String _plainTags = jsonEncode([
 
 void main() {
   group(DmRepository, () {
-    group('peerSharesTyping', () {
+    group('watchPeerSharesTyping', () {
       late AppDatabase db;
       late DirectMessagesDao messagesDao;
       late String conversation;
@@ -94,27 +94,39 @@ void main() {
         await store('old', createdAt: 100, tagsJson: _plainTags);
         await store('new', createdAt: 200, tagsJson: _markerTags);
 
-        expect(await (await repository()).peerSharesTyping(_peer), isTrue);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isTrue,
+        );
       });
 
       test('is true for a kind-15 file message with the marker', () async {
         await store('file', createdAt: 100, tagsJson: _markerTags, kind: 15);
 
-        expect(await (await repository()).peerSharesTyping(_peer), isTrue);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isTrue,
+        );
       });
 
       test('is false when a newer peer message has no marker', () async {
         await store('old', createdAt: 100, tagsJson: _markerTags);
         await store('new', createdAt: 200, tagsJson: _plainTags);
 
-        expect(await (await repository()).peerSharesTyping(_peer), isFalse);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isFalse,
+        );
       });
 
       test('is false when a newer peer message has no tags at all', () async {
         await store('old', createdAt: 100, tagsJson: _markerTags);
         await store('new', createdAt: 200);
 
-        expect(await (await repository()).peerSharesTyping(_peer), isFalse);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isFalse,
+        );
       });
 
       test('is false when a newer NIP-04 copy, stored without tags, follows '
@@ -122,7 +134,10 @@ void main() {
         await store('old', createdAt: 100, tagsJson: _markerTags);
         await store('nip04', createdAt: 200, kind: 4);
 
-        expect(await (await repository()).peerSharesTyping(_peer), isFalse);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isFalse,
+        );
       });
 
       test('ignores a newer own message when the peer marked theirs', () async {
@@ -134,7 +149,10 @@ void main() {
           tagsJson: _plainTags,
         );
 
-        expect(await (await repository()).peerSharesTyping(_peer), isTrue);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isTrue,
+        );
       });
 
       test("does not take an own marker for the peer's", () async {
@@ -146,7 +164,10 @@ void main() {
           tagsJson: _markerTags,
         );
 
-        expect(await (await repository()).peerSharesTyping(_peer), isFalse);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isFalse,
+        );
       });
 
       test('ignores a marked message the peer sent in a group room', () async {
@@ -161,7 +182,10 @@ void main() {
           ]),
         );
 
-        expect(await (await repository()).peerSharesTyping(_peer), isFalse);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isFalse,
+        );
       });
 
       test('ignores a newer peer reaction or deletion row', () async {
@@ -169,7 +193,10 @@ void main() {
         await store('reaction', createdAt: 200, kind: 7);
         await store('deletion', createdAt: 300, kind: 5);
 
-        expect(await (await repository()).peerSharesTyping(_peer), isTrue);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isTrue,
+        );
       });
 
       test('is false when a newer peer message without the marker was '
@@ -178,14 +205,20 @@ void main() {
         await store('gone', createdAt: 200, tagsJson: _plainTags);
         await messagesDao.markMessageDeleted('gone', ownerPubkey: _owner);
 
-        expect(await (await repository()).peerSharesTyping(_peer), isFalse);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isFalse,
+        );
       });
 
       test('is true when the newest marked peer message was deleted', () async {
         await store('marked', createdAt: 100, tagsJson: _markerTags);
         await messagesDao.markMessageDeleted('marked', ownerPubkey: _owner);
 
-        expect(await (await repository()).peerSharesTyping(_peer), isTrue);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isTrue,
+        );
       });
 
       test('is false with no stored message from the peer', () async {
@@ -196,13 +229,19 @@ void main() {
           tagsJson: _markerTags,
         );
 
-        expect(await (await repository()).peerSharesTyping(_peer), isFalse);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isFalse,
+        );
       });
 
       test('is false when the stored tags do not decode', () async {
         await store('bad', createdAt: 100, tagsJson: '[["signals", "typing"');
 
-        expect(await (await repository()).peerSharesTyping(_peer), isFalse);
+        expect(
+          await (await repository()).watchPeerSharesTyping(_peer).first,
+          isFalse,
+        );
       });
 
       test('is false when no account is signed in', () async {
@@ -210,7 +249,7 @@ void main() {
 
         final repo = await repository(owner: '');
 
-        expect(await repo.peerSharesTyping(_peer), isFalse);
+        expect(await repo.watchPeerSharesTyping(_peer).first, isFalse);
       });
     });
   });
