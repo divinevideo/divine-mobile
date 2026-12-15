@@ -53,6 +53,13 @@ class AuthServiceChannelMocks {
   /// The platform message a failed write carries when [failWrites] is set.
   String writeFailureMessage = 'javax.crypto.BadPaddingException: BAD_DECRYPT';
 
+  /// The keys read from secure storage, in order.
+  final List<String?> reads = [];
+
+  /// Runs after a read took its value and before it answers, so a test can
+  /// land a write while the read is still in flight.
+  Future<void> Function(String? key)? onRead;
+
   /// Installs the secure-storage, capability, and native-signer channel mocks
   /// AuthService reaches during sign-in / restore.
   factory AuthServiceChannelMocks.install() {
@@ -89,7 +96,11 @@ class AuthServiceChannelMocks {
       ..setMockMethodCallHandler(_secureStorageChannel, (call) async {
         switch (call.method) {
           case 'read':
-            return store[call.arguments['key'] as String?];
+            final key = call.arguments['key'] as String?;
+            mocks.reads.add(key);
+            final value = store[key];
+            await mocks.onRead?.call(key);
+            return value;
           case 'write':
             if (mocks.failWrites) {
               throw PlatformException(

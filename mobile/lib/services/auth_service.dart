@@ -18,6 +18,7 @@ import 'package:nostr_key_manager/nostr_key_manager.dart'
     show
         LoginRecordsSnapshot,
         PlatformSecureStorageException,
+        PrimaryKeyRead,
         SecureKeyContainer,
         SecureKeyStorage,
         SecureKeyStorageException;
@@ -3690,21 +3691,23 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
           name: 'AuthService',
           category: LogCategory.auth,
         );
-        final cachedPrimaryIdentity = await _restoreFromLoadedPrimaryIdentity(
+        final loadedPrimary = await _restoreFromLoadedPrimaryIdentity(
           lastNpub,
         );
         ensureRestoreAttempt();
-        if (cachedPrimaryIdentity != null) {
+        if (loadedPrimary != null) {
+          final (:keys, :primaryRead) = loadedPrimary;
           Log.info(
             '_restoreLastUsedAccountOrFallback: '
             'reused already-loaded primary identity — '
-            'pubkey=${pubkeyForLogs(cachedPrimaryIdentity.publicKeyHex)}',
+            'pubkey=${pubkeyForLogs(keys.publicKeyHex)}',
             name: 'AuthService',
             category: LogCategory.auth,
           );
           final restored = await _mutateAccountPrimary(
-            cachedPrimaryIdentity.publicKeyHex,
-            () async => cachedPrimaryIdentity,
+            keys.publicKeyHex,
+            () async => keys,
+            primaryRead: primaryRead,
           );
           restored.entry.ensureCurrent();
           await _setupUserSession(
@@ -3865,15 +3868,14 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   /// Fast path: reuse the PRIMARY key when it matches the last-used npub,
   /// avoiding a redundant per-identity storage read.
   ///
-  /// Reads the primary container from [SecureKeyStorage] — a cache hit when it
-  /// was already loaded during init, otherwise a single platform read. The
-  /// npub guard keeps the reuse correct.
-  Future<SecureKeyContainer?> _restoreFromLoadedPrimaryIdentity(
-    String lastNpub,
-  ) async {
-    final SecureKeyContainer? primary;
+  /// Reads PRIMARY from platform storage once. The read goes back with the
+  /// keys, so the activation can skip reading PRIMARY again while nothing has
+  /// written it since. The npub guard keeps the reuse correct.
+  Future<({SecureKeyContainer keys, PrimaryKeyRead primaryRead})?>
+  _restoreFromLoadedPrimaryIdentity(String lastNpub) async {
+    final PrimaryKeyRead primaryRead;
     try {
-      primary = await _keyStorage.getKeyContainer();
+      primaryRead = await _keyStorage.readPrimaryKey();
     } catch (e) {
       Log.warning(
         '_restoreFromLoadedPrimaryIdentity: failed to load primary identity: '
@@ -3884,6 +3886,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       return null;
     }
 
+    final primary = primaryRead.keyContainer;
     if (primary == null || !primary.hasPrivateKey) {
       return null;
     }
@@ -3900,7 +3903,10 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
     }
 
     try {
-      return SecureKeyContainer.fromPrivateKeyHex(privateKeyHex!);
+      return (
+        keys: SecureKeyContainer.fromPrivateKeyHex(privateKeyHex!),
+        primaryRead: primaryRead,
+      );
     } catch (e) {
       Log.warning(
         '_restoreFromLoadedPrimaryIdentity: failed to reuse loaded identity: '

@@ -70,6 +70,32 @@ class SecurityConfig {
   );
 }
 
+/// PRIMARY as [SecureKeyStorage.readPrimaryKey] read it from platform storage.
+final class PrimaryKeyRead {
+  PrimaryKeyRead._(this.keyContainer, this._isUnchanged)
+    : publicKeyHex = keyContainer?.publicKeyHex;
+
+  /// Creates the result of a test double's [SecureKeyStorage.readPrimaryKey].
+  @visibleForTesting
+  PrimaryKeyRead.forTesting(this.keyContainer, {required bool isUnchanged})
+    : publicKeyHex = keyContainer?.publicKeyHex,
+      _isUnchanged = (() => isUnchanged);
+
+  /// The container read, or `null` when PRIMARY was empty.
+  ///
+  /// This is the cached container, so later storage calls can dispose it.
+  final SecureKeyContainer? keyContainer;
+
+  /// The public key PRIMARY held when it was read.
+  final String? publicKeyHex;
+
+  final bool Function() _isUnchanged;
+
+  /// Whether PRIMARY still holds what was read: no write to it was running
+  /// when the read began, and none has begun since.
+  bool get isUnchanged => _isUnchanged();
+}
+
 /// Secure key storage service with hardware-backed protection.
 ///
 /// REFACTORED: Removed ChangeNotifier - uses pure state management.
@@ -455,6 +481,27 @@ class SecureKeyStorage {
       return _cachedKeyContainer;
     }
 
+    return _retrievePrimaryKey();
+  }
+
+  /// Reads PRIMARY from platform storage, skipping the cache, and caches it.
+  ///
+  /// The result tells later whether PRIMARY has been written since, so a
+  /// caller that relies on it can skip reading PRIMARY again.
+  Future<PrimaryKeyRead> readPrimaryKey() async {
+    await _ensureInitialized();
+
+    final writes = _platformStorage.settledWriteCount(_primaryKeyId);
+    final keyContainer = await _retrievePrimaryKey();
+    return PrimaryKeyRead._(
+      keyContainer,
+      () =>
+          writes != null &&
+          _platformStorage.settledWriteCount(_primaryKeyId) == writes,
+    );
+  }
+
+  Future<SecureKeyContainer?> _retrievePrimaryKey() async {
     try {
       _log.fine('📱 Retrieving secure key container from storage');
 

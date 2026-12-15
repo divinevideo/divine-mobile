@@ -38,6 +38,12 @@ class _MockSecureKeyStorage extends Mock implements SecureKeyStorage {
 
   final identitySnapshots = <String, SecureKeyContainer>{};
 
+  // The restore read goes through the same stub as the readback and never
+  // vouches for itself, so the readback still runs.
+  @override
+  Future<PrimaryKeyRead> readPrimaryKey() async =>
+      PrimaryKeyRead.forTesting(await getKeyContainer(), isUnchanged: false);
+
   @override
   Future<bool> hasKeysStrict() async => (await getKeyContainer()) != null;
 

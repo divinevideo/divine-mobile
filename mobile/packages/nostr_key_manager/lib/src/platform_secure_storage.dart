@@ -207,6 +207,37 @@ class PlatformSecureStorage {
   bool _nativeBackendObserved = false;
   (Object, StackTrace)? _nativeInitializationFailure;
 
+  // Per key: writes begun so far, and writes not yet finished.
+  final Map<String, int> _writesBegun = {};
+  final Map<String, int> _writesRunning = {};
+
+  /// The number of writes and deletions begun on [keyId], or `null` while one
+  /// is still running.
+  ///
+  /// A value read from [keyId] is still the stored value as long as this
+  /// returns the number it returned just before the read began. Every
+  /// `SecureKeyStorage` uses [instance] unless given another, so this covers
+  /// writes from all of them.
+  int? settledWriteCount(String keyId) =>
+      (_writesRunning[keyId] ?? 0) > 0 ? null : _writesBegun[keyId] ?? 0;
+
+  Future<T> _trackWrite<T>(
+    List<String> keyIds,
+    Future<T> Function() write,
+  ) async {
+    for (final keyId in keyIds) {
+      _writesBegun.update(keyId, (count) => count + 1, ifAbsent: () => 1);
+      _writesRunning.update(keyId, (count) => count + 1, ifAbsent: () => 1);
+    }
+    try {
+      return await write();
+    } finally {
+      for (final keyId in keyIds) {
+        _writesRunning.update(keyId, (count) => count - 1);
+      }
+    }
+  }
+
   /// Initialize platform-specific secure storage
   Future<void> initialize() async {
     if (_isInitialized) return;
@@ -255,6 +286,19 @@ class PlatformSecureStorage {
     required String keyId,
     required SecureKeyContainer keyContainer,
     bool requireHardwareBacked = true,
+  }) => _trackWrite(
+    [keyId],
+    () => _storeKey(
+      keyId: keyId,
+      keyContainer: keyContainer,
+      requireHardwareBacked: requireHardwareBacked,
+    ),
+  );
+
+  Future<SecureStorageResult> _storeKey({
+    required String keyId,
+    required SecureKeyContainer keyContainer,
+    required bool requireHardwareBacked,
   }) async {
     await _ensureInitialized();
 
@@ -494,7 +538,9 @@ class PlatformSecureStorage {
   /// Delete a key from platform-specific secure storage
   Future<bool> deleteKey({
     required String keyId,
-  }) async {
+  }) => _trackWrite([keyId], () => _deleteKey(keyId));
+
+  Future<bool> _deleteKey(String keyId) async {
     await _ensureInitialized();
 
     _log.fine('📱️ Deleting key with ID: $keyId');
@@ -647,6 +693,21 @@ class PlatformSecureStorage {
     required String identityKeyId,
     required String ownerPubkey,
     void Function()? ensureCurrent,
+  }) => _trackWrite(
+    [primaryKeyId, identityKeyId],
+    () => _deleteOwnedLoginRecordsStrict(
+      primaryKeyId: primaryKeyId,
+      identityKeyId: identityKeyId,
+      ownerPubkey: ownerPubkey,
+      ensureCurrent: ensureCurrent,
+    ),
+  );
+
+  Future<void> _deleteOwnedLoginRecordsStrict({
+    required String primaryKeyId,
+    required String identityKeyId,
+    required String ownerPubkey,
+    required void Function()? ensureCurrent,
   }) async {
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(ownerPubkey)) {
       throw const PlatformSecureStorageException(

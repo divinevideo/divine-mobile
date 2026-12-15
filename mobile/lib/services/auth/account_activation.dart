@@ -323,10 +323,15 @@ extension AccountActivationAuthority on AuthService {
 
   /// Imports and real generation fence the device before mutating PRIMARY.
   /// The lease includes archive writes, cache updates and durable readback.
+  ///
+  /// [primaryRead] is the PRIMARY read a [mutation] that writes nothing relies
+  /// on. While no write to PRIMARY has begun since, it proves the owner and
+  /// replaces the readback.
   Future<_AccountPrimaryMutation<T>> _mutateAccountPrimary<T>(
     String ownerPubkey,
     Future<T> Function() mutation, {
     bool clearPrimaryFirst = false,
+    PrimaryKeyRead? primaryRead,
     _AccountActivationEntry? preparedEntry,
   }) => _mutateAccountNative<T>(ownerPubkey, (ensureCurrent) async {
     if (clearPrimaryFirst) {
@@ -339,6 +344,11 @@ extension AccountActivationAuthority on AuthService {
       throw const AccountStorageException(
         'Imported identity does not match its requested owner',
       );
+    }
+    if (primaryRead != null &&
+        primaryRead.isUnchanged &&
+        primaryRead.publicKeyHex == ownerPubkey) {
+      return result;
     }
     // Dropping the cache does not dispose a signer held by the leaving account.
     _keyStorage.clearCache();

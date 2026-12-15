@@ -1,5 +1,5 @@
-// ABOUTME: Tests that AuthService.initialize reports a signed-in session whose
-// ABOUTME: stored key is gone, instead of signing the user out silently.
+// ABOUTME: Tests that AuthService.initialize restores the last-used account
+// ABOUTME: from one PRIMARY read and reports a session whose key is gone.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -35,17 +35,27 @@ class _RecordingCrashReporter implements CrashReporter {
   }
 }
 
+const _primaryKeyId = 'nostr_primary_key';
+
+String _primaryRecord(SecureKeyContainer keys) => keys.withPrivateKey(
+  (privateKeyHex) =>
+      'privateKeyHex:$privateKeyHex'
+      '|publicKeyHex:${keys.publicKeyHex}'
+      '|npub:${keys.npub}',
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('AuthService session restore', () {
     late _MockUserDataCleanupService mockCleanupService;
     late _RecordingCrashReporter crashReporter;
+    late AuthServiceChannelMocks channels;
 
     setUp(() {
       mockCleanupService = _MockUserDataCleanupService();
       stubUserDataCleanupSuccess(mockCleanupService);
-      AuthServiceChannelMocks.install();
+      channels = AuthServiceChannelMocks.install();
       crashReporter = _RecordingCrashReporter();
     });
 
@@ -57,6 +67,73 @@ void main() {
     );
 
     group('initialize', () {
+      test('restores the last-used account with one PRIMARY read', () async {
+        final keys = SecureKeyContainer.fromPrivateKeyHex(generatePrivateKey());
+        addTearDown(keys.dispose);
+        channels.secureStorage[_primaryKeyId] = _primaryRecord(keys);
+        SharedPreferences.setMockInitialValues({
+          kKnownAccountsKey: '[]',
+          'authentication_source': 'imported_keys',
+          'last_used_npub': keys.npub,
+        });
+        final authService = createAuthService();
+        addTearDown(authService.dispose);
+
+        await ignoringDiscoveryErrors(authService.initialize);
+
+        expect(authService.authState, equals(AuthState.authenticated));
+        expect(authService.currentPublicKeyHex, equals(keys.publicKeyHex));
+        expect(
+          channels.reads.where((key) => key == _primaryKeyId),
+          hasLength(1),
+        );
+      });
+
+      test(
+        'reads PRIMARY again when a write lands during the restore read',
+        () async {
+          final keys = SecureKeyContainer.fromPrivateKeyHex(
+            generatePrivateKey(),
+          );
+          addTearDown(keys.dispose);
+          final replacement = SecureKeyContainer.fromPrivateKeyHex(
+            generatePrivateKey(),
+          );
+          addTearDown(replacement.dispose);
+          channels.secureStorage[_primaryKeyId] = _primaryRecord(keys);
+          SharedPreferences.setMockInitialValues({
+            kKnownAccountsKey: '[]',
+            'authentication_source': 'imported_keys',
+            'last_used_npub': keys.npub,
+          });
+          var replaced = false;
+          channels.onRead = (key) async {
+            if (key != _primaryKeyId || replaced) return;
+            replaced = true;
+            await PlatformSecureStorage.instance.storeKey(
+              keyId: _primaryKeyId,
+              keyContainer: replacement,
+              requireHardwareBacked: false,
+            );
+          };
+          final authService = createAuthService();
+          addTearDown(authService.dispose);
+
+          await ignoringDiscoveryErrors(authService.initialize);
+
+          expect(replaced, isTrue);
+          expect(authService.isAuthenticated, isFalse);
+          expect(
+            authService.lastFailureReason,
+            equals(AuthFailureReason.accountCleanupFailed),
+          );
+          expect(
+            channels.reads.where((key) => key == _primaryKeyId),
+            hasLength(2),
+          );
+        },
+      );
+
       test('reports a signed-in session whose stored key is gone', () async {
         final npub = SecureKeyContainer.fromPrivateKeyHex(
           generatePrivateKey(),

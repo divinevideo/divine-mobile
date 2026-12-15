@@ -34,6 +34,12 @@ class _MockSecureKeyStorage extends Mock implements SecureKeyStorage {
     // In-memory keys cannot supply positive native storage evidence.
     return null;
   }
+
+  // The restore read goes through the same stub as the readback and never
+  // vouches for itself, so the readback still runs.
+  @override
+  Future<PrimaryKeyRead> readPrimaryKey() async =>
+      PrimaryKeyRead.forTesting(await getKeyContainer(), isUnchanged: false);
 }
 
 /// Invokes AuthService's real persistence boundary around a storage-only fake.
