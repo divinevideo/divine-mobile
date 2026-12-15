@@ -3,11 +3,14 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:nostr_key_manager/nostr_key_manager.dart';
 import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test_setup.dart';
+
+class _MockSecureKeyStorage extends Mock implements SecureKeyStorage {}
 
 void main() {
   group('migrateLegacyNostrKeys', () {
@@ -25,10 +28,12 @@ void main() {
       'version': 1,
     });
 
-    test('does nothing when no legacy key is present', () async {
-      await migrateLegacyNostrKeys(storage);
+    test('leaves secure storage untouched without a legacy key', () async {
+      final untouched = _MockSecureKeyStorage();
 
-      expect(await storage.hasKeys(), isFalse);
+      await migrateLegacyNostrKeys(untouched);
+
+      verifyZeroInteractions(untouched);
     });
 
     test('migrates a legacy key and removes the legacy prefs', () async {
