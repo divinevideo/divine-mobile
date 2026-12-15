@@ -8453,6 +8453,7 @@
   "videoRecorderModeHintStopMotion": "逐帧拍摄定格动画",
   "videoRecorderModeHintTogether": "与好友合拍分屏循环",
   "videoRecorderModeHintClassic": "任意位置长按拍摄方形6秒循环",
+  "videoRecorderModeHintSixtySeconds": "最长拍摄一分钟，作为系列发布",
   "videoRecorderModeHintUpload": "为什么 Divine 视频都在应用内拍摄",
   "videoRecorderShutterHintCapture": "轻点或长按即可拍摄",
   "videoRecorderShutterHintStopMotion": "轻点拍摄一帧",

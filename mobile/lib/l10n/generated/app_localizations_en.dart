@@ -19395,6 +19395,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hold anywhere to shoot square 6s loops';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Film up to a minute, posted as a series';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Why Divine videos are filmed in-app';
 

@@ -19440,6 +19440,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Задръж някъде за квадратни 6-сек. цикли';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Снимай до минута, публикува се като поредица';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Защо видеата в Divine се снимат в приложението';
 

@@ -19386,6 +19386,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Houd overal vast voor vierkante 6s-loops';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Film tot een minuut, gepost als serie';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Waarom Divine-video\'s in de app worden gefilmd';
 

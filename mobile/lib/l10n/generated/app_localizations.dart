@@ -32264,6 +32264,12 @@ abstract class AppLocalizations {
   /// **'Hold anywhere to shoot square 6s loops'**
   String get videoRecorderModeHintClassic;
 
+  /// Brief 1-line description shown above the camera mode wheel when switching to 60s Series mode, which records up to a minute and posts it as a series of parts.
+  ///
+  /// In en, this message translates to:
+  /// **'Film up to a minute, posted as a series'**
+  String get videoRecorderModeHintSixtySeconds;
+
   /// Brief 1-line description shown above the camera mode wheel when switching to Upload mode.
   ///
   /// In en, this message translates to:

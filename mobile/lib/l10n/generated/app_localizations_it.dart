@@ -19534,6 +19534,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Tieni premuto ovunque per loop quadrati da 6s';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Fino a un minuto, pubblicato come serie';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Perché i video Divine si girano nell\'app';
 

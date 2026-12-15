@@ -19488,6 +19488,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Segure em qualquer lugar para loops quadrados de 6s';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Grave até um minuto e publique como série';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Por que os vídeos do Divine são gravados no app';
 

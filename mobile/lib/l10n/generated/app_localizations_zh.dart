@@ -18155,6 +18155,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderModeHintClassic => '任意位置长按拍摄方形6秒循环';
 
   @override
+  String get videoRecorderModeHintSixtySeconds => '最长拍摄一分钟，作为系列发布';
+
+  @override
   String get videoRecorderModeHintUpload => '为什么 Divine 视频都在应用内拍摄';
 
   @override

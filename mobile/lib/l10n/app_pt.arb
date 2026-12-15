@@ -7211,6 +7211,7 @@
   "videoRecorderModeHintStopMotion": "Capture animação quadro a quadro",
   "videoRecorderModeHintTogether": "Grave um loop em tela dividida com amigos",
   "videoRecorderModeHintClassic": "Segure em qualquer lugar para loops quadrados de 6s",
+  "videoRecorderModeHintSixtySeconds": "Grave até um minuto e publique como série",
   "videoRecorderModeHintUpload": "Por que os vídeos do Divine são gravados no app",
   "videoRecorderShutterHintCapture": "Toque ou segure para filmar",
   "videoRecorderShutterHintStopMotion": "Toque para capturar um quadro",

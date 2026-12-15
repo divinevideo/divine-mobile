@@ -17620,6 +17620,10 @@
   "@videoRecorderModeHintClassic": {
     "description": "Brief 1-line description shown above the camera mode wheel when switching to Classic mode."
   },
+  "videoRecorderModeHintSixtySeconds": "Film up to a minute, posted as a series",
+  "@videoRecorderModeHintSixtySeconds": {
+    "description": "Brief 1-line description shown above the camera mode wheel when switching to 60s Series mode, which records up to a minute and posts it as a series of parts."
+  },
   "videoRecorderModeHintUpload": "Why Divine videos are filmed in-app",
   "@videoRecorderModeHintUpload": {
     "description": "Brief 1-line description shown above the camera mode wheel when switching to Upload mode."

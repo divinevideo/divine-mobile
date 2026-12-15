@@ -19315,6 +19315,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Håll var som helst för kvadratiska 6s-loopar';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Filma upp till en minut, publiceras som serie';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Varför Divine-videor filmas i appen';
 

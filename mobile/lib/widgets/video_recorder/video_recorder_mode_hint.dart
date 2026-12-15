@@ -128,5 +128,6 @@ String _modeHintText(AppLocalizations l10n, VideoRecorderMode mode) =>
       VideoRecorderMode.stopMotion => l10n.videoRecorderModeHintStopMotion,
       VideoRecorderMode.together => l10n.videoRecorderModeHintTogether,
       VideoRecorderMode.classic => l10n.videoRecorderModeHintClassic,
+      VideoRecorderMode.sixtySeconds => l10n.videoRecorderModeHintSixtySeconds,
       VideoRecorderMode.upload => l10n.videoRecorderModeHintUpload,
     };
