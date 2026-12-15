@@ -7209,6 +7209,7 @@
   "videoRecorderModeHintStopMotion": "Ambil animasi frame demi frame",
   "videoRecorderModeHintTogether": "Rekam loop layar terbagi bersama teman",
   "videoRecorderModeHintClassic": "Tahan di mana saja untuk loop persegi 6 dtk",
+  "videoRecorderModeHintSixtySeconds": "Rekam hingga satu menit, diposting sebagai seri",
   "videoRecorderModeHintUpload": "Alasan video Divine direkam di dalam aplikasi",
   "videoRecorderShutterHintCapture": "Ketuk atau tahan untuk merekam",
   "videoRecorderShutterHintStopMotion": "Ketuk untuk mengambil frame",

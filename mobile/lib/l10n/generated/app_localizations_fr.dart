@@ -19562,6 +19562,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Maintiens n\'importe où pour une boucle carrée 6 s';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Jusqu\'à une minute, publiée en série';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Pourquoi les vidéos Divine sont filmées dans l\'app';
 

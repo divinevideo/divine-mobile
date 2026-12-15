@@ -19665,6 +19665,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'చతురస్ర 6సె లూప్‌ల కోసం ఎక్కడైనా పట్టుకోండి';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'ఒక నిమిషం వరకు చిత్రీకరించండి, సిరీస్‌గా పోస్ట్ అవుతుంది';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Divine వీడియోలు యాప్‌లోనే ఎందుకు తీస్తారు';
 

@@ -6762,6 +6762,7 @@
   "videoRecorderModeHintStopMotion": "프레임별로 찍는 스톱모션 애니메이션",
   "videoRecorderModeHintTogether": "친구와 분할 화면 루프 함께 촬영",
   "videoRecorderModeHintClassic": "아무 곳이나 길게 눌러 정사각형 6초 루프",
+  "videoRecorderModeHintSixtySeconds": "최대 1분 촬영, 시리즈로 게시",
   "videoRecorderModeHintUpload": "Divine 영상이 앱 내에서만 촬영되는 이유",
   "videoRecorderShutterHintCapture": "탭하거나 길게 눌러 촬영",
   "videoRecorderShutterHintStopMotion": "탭하여 프레임 촬영",

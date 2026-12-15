@@ -19646,6 +19646,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Przytrzymaj dowolnie dla kwadratowych pętli 6 s';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Nagraj do minuty, opublikowane jako seria';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Dlaczego filmy Divine nagrywa się w aplikacji';
 

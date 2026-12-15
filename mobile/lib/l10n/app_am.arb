@@ -7262,6 +7262,7 @@
   "videoRecorderModeHintStopMotion": "ፍሬም በፍሬም አኒሜሽን ያንሱ",
   "videoRecorderModeHintTogether": "ከጓደኞች ጋር የተከፈለ ማያ ገጽ ሉፕ ይቅረጹ",
   "videoRecorderModeHintClassic": "ካሬ የ6 ሰከንድ ሉፖችን ለመቅረጽ የትኛውም ቦታ ይያዙ",
+  "videoRecorderModeHintSixtySeconds": "እስከ አንድ ደቂቃ ይቅረጹ፣ እንደ ተከታታይ ይለጠፋል",
   "videoRecorderModeHintUpload": "ለምን የDivine ቪዲዮዎች በመተግበሪያው ውስጥ ይቀረጻሉ",
   "videoRecorderShutterHintCapture": "ለመቅረጽ ይንኩ ወይም ይያዙ",
   "videoRecorderShutterHintStopMotion": "ፍሬም ለማንሳት ይንኩ",

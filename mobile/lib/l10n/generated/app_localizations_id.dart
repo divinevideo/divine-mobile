@@ -19137,6 +19137,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Tahan di mana saja untuk loop persegi 6 dtk';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Rekam hingga satu menit, diposting sebagai seri';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Alasan video Divine direkam di dalam aplikasi';
 

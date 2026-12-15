@@ -6246,6 +6246,7 @@
   "videoRecorderModeHintStopMotion": "Kumuha ng frame-by-frame na animation",
   "videoRecorderModeHintTogether": "Mag-film ng split-screen loop kasama ang kaibigan",
   "videoRecorderModeHintClassic": "Pindutin kahit saan para sa parisukat na 6s loop",
+  "videoRecorderModeHintSixtySeconds": "Mag-film nang hanggang isang minuto, ipo-post bilang series",
   "videoRecorderModeHintUpload": "Bakit kinukunan sa app ang mga Divine video",
   "videoRecorderShutterHintCapture": "I-tap o hawakan para mag-film",
   "videoRecorderShutterHintStopMotion": "I-tap para kumuha ng frame",

@@ -7209,6 +7209,7 @@
   "videoRecorderModeHintStopMotion": "التقط حركة إطاراً تلو الآخر",
   "videoRecorderModeHintTogether": "صوّر مقطعاً بشاشة مقسمة مع الأصدقاء",
   "videoRecorderModeHintClassic": "اضغط مطولاً في أي مكان لمقاطع مربعة 6ث",
+  "videoRecorderModeHintSixtySeconds": "صوّر حتى دقيقة، تُنشر كسلسلة",
   "videoRecorderModeHintUpload": "لماذا تُصوَّر فيديوهات Divine داخل التطبيق",
   "videoRecorderShutterHintCapture": "اضغط أو استمر بالضغط للتصوير",
   "videoRecorderShutterHintStopMotion": "اضغط لالتقاط إطار",

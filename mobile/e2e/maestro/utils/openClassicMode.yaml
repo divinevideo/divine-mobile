@@ -11,7 +11,7 @@ appId: co.openvine.app.staging
 # and falls back to Capture when the key is absent, so a first run after a
 # `clearState` never opens here on its own.
 #
-# Classic sits three places from Capture, past Stop Motion and Together,
+# Classic sits four places from Capture, past Stop Motion, Together and 60s,
 # which is further than any other mode a flow has to travel. Passing over
 # Together pauses the camera for a moment; Classic resumes it. The wheel is a lazy ListView that only builds entries
 # near the armed one, so the hop below steps one entry at a time rather than
@@ -35,6 +35,8 @@ appId: co.openvine.app.staging
           id: camera_mode_stopMotion
       - tapOn:
           id: camera_mode_together
+      - tapOn:
+          id: camera_mode_sixtySeconds
 
 # Tapping the armed entry is a no-op in the bloc, so this is also safe on the
 # rerun path that skipped the hop above.

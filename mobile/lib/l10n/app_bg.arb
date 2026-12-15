@@ -7326,6 +7326,7 @@
   "videoRecorderModeHintStopMotion": "Снимай анимация кадър по кадър",
   "videoRecorderModeHintTogether": "Заснеми цикъл на разделен екран с приятели",
   "videoRecorderModeHintClassic": "Задръж някъде за квадратни 6-сек. цикли",
+  "videoRecorderModeHintSixtySeconds": "Снимай до минута, публикува се като поредица",
   "videoRecorderModeHintUpload": "Защо видеата в Divine се снимат в приложението",
   "videoRecorderShutterHintCapture": "Докосни или задръж за запис",
   "videoRecorderShutterHintStopMotion": "Докосни за да заснемеш кадър",

@@ -18409,6 +18409,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoRecorderModeHintClassic => '아무 곳이나 길게 눌러 정사각형 6초 루프';
 
   @override
+  String get videoRecorderModeHintSixtySeconds => '최대 1분 촬영, 시리즈로 게시';
+
+  @override
   String get videoRecorderModeHintUpload => 'Divine 영상이 앱 내에서만 촬영되는 이유';
 
   @override

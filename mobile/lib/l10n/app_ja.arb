@@ -7209,6 +7209,7 @@
   "videoRecorderModeHintStopMotion": "1コマずつ撮影してアニメを作成",
   "videoRecorderModeHintTogether": "友だちと分割画面のループを撮影",
   "videoRecorderModeHintClassic": "画面のどこでも長押しで正方形の6秒ループ",
+  "videoRecorderModeHintSixtySeconds": "最大1分撮影してシリーズとして投稿",
   "videoRecorderModeHintUpload": "Divineの動画がアプリ内撮影のみの理由",
   "videoRecorderShutterHintCapture": "タップまたは長押しで撮影",
   "videoRecorderShutterHintStopMotion": "タップして1コマ撮影",

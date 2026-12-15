@@ -7209,6 +7209,7 @@
   "videoRecorderModeHintStopMotion": "Twórz animację klatka po klatce",
   "videoRecorderModeHintTogether": "Nagraj pętlę na podzielonym ekranie ze znajomymi",
   "videoRecorderModeHintClassic": "Przytrzymaj dowolnie dla kwadratowych pętli 6 s",
+  "videoRecorderModeHintSixtySeconds": "Nagraj do minuty, opublikowane jako seria",
   "videoRecorderModeHintUpload": "Dlaczego filmy Divine nagrywa się w aplikacji",
   "videoRecorderShutterHintCapture": "Stuknij lub przytrzymaj, by nagrywać",
   "videoRecorderShutterHintStopMotion": "Stuknij, aby uchwycić klatkę",

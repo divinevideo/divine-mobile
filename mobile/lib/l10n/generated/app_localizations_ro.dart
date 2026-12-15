@@ -19625,6 +19625,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Ține apăsat oriunde pentru bucle pătrate de 6s';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Filmează până la un minut, publicat ca serie';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'De ce videoclipurile Divine sunt filmate în aplicație';
 
