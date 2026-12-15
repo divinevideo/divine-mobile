@@ -1,5 +1,5 @@
-// ABOUTME: A signed-in viewer wired through the real providers, with Keycast and
-// ABOUTME: the account's synced settings replaced by test doubles.
+// ABOUTME: A signed-in viewer over the real providers, with Keycast answering
+// ABOUTME: through a fake HTTP client and synced settings seeded in storage.
 
 import 'dart:convert';
 
@@ -23,6 +23,8 @@ import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'test_pubkeys.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -48,8 +50,7 @@ class _AuthStateNotifier extends CurrentAuthState {
   void change(AuthState next) => state = next;
 }
 
-const _viewerPubkey =
-    '1111111111111111111111111111111111111111111111111111111111111111';
+const String _viewerPubkey = syntheticTestPubkey;
 
 typedef KeycastHandler = Future<http.Response> Function(http.Request request);
 
@@ -103,13 +104,20 @@ class AccountStatusViewer {
   ContentFilterPreference get nudity =>
       filters.getPreference(ContentLabel.nudity);
 
+  /// Starts the 18+ service, as the first screen that reads it does.
+  void startAgeVerification() => container.read(ageVerificationServiceProvider);
+
+  /// Starts the content filters, as the first screen that reads them does.
+  void startContentFilters() => container.read(contentFilterServiceProvider);
+
   /// Attaches the account's synced settings, as the app does at sign-in.
   Future<void> loadAccountSettings() async {
     container.listen(accountPreferenceSyncProvider, (_, _) {});
     await settle();
   }
 
-  /// Counts what feeds, filters and media caches are told from here on.
+  /// From here on, counts each change of the content-filter and 18+ versions,
+  /// and each revocation of adult media access.
   void countRefreshes() {
     container
       ..listen(contentFilterVersionProvider, (_, _) => filterRefreshes++)

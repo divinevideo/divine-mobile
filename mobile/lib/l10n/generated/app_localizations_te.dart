@@ -533,6 +533,11 @@ class AppLocalizationsTe extends AppLocalizations {
       'అడల్ట్ కంటెంట్ ఫిల్టర్‌లను అన్‌లాక్ చేయడానికి భద్రత & గోప్యతా సెట్టింగ్‌లలో మీ వయస్సును ధృవీకరించండి';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'ఈ ఫిల్టర్‌లను అన్‌లాక్ చేయడానికి, “$settingsPage”లో మీ వయస్సు 18 ఏళ్లు లేదా అంతకంటే ఎక్కువ అని నిర్ధారించండి. NSFW కంటెంట్ సెట్టింగ్‌లు divine.video లో నిర్వహించబడతాయి.';
+  }
+
+  @override
   String get contentFiltersShow => 'చూపించు';
 
   @override
@@ -3577,7 +3582,25 @@ class AppLocalizationsTe extends AppLocalizations {
       'పెద్దల కంటెంట్‌ని వీక్షించడానికి అవసరం';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'మద్యం, పొగాకు, మాదకద్రవ్యాలు, అసభ్య పదజాలం, జూదానికి సంబంధించిన ఫిల్టర్‌లను అన్‌లాక్ చేస్తుంది. NSFW కంటెంట్ సెట్టింగ్‌లు divine.video లో నిర్వహించబడతాయి.';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'మీ ఖాతా కోసం లాక్ చేయబడింది';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'మీ ఖాతా ఇంకా నిర్ధారించబడలేదు, కాబట్టి ఈ సెట్టింగ్ నిలిపివేయబడింది.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'మళ్లీ ప్రయత్నించండి';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'తనిఖీ చేస్తోంది...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'ప్రస్తుతం మీ ఖాతాను తనిఖీ చేయడం సాధ్యపడలేదు. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -5480,6 +5503,13 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'మీరు అనుసరించే వ్యక్తుల నుండి కొత్తగా ఏమీ లేదు.\nమీకు నచ్చిన మరిన్ని సృష్టికర్తలను కనుగొని వారిని అనుసరించండి.';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'మీరు అన్నీ చూశారు.\nమీరు అనుసరించే వ్యక్తుల అన్ని వీడియోలను మీరు ఇప్పటికే చూశారు.';
+
+  @override
+  String get feedFollowingShowSeen => 'మళ్లీ చూడండి';
 
   @override
   String get feedLatestEmpty =>
@@ -10122,6 +10152,12 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఆడియో జోడించి ఉన్నప్పుడు అందుబాటులో లేదు';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'ఆటో';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'మాన్యువల్';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'మాన్యువల్ ఎక్స్‌పోజర్';
 
@@ -10470,6 +10506,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'పిక్సెల్ సార్ట్';
 
   @override
+  String get videoEditorEffectDeepFried => 'డీప్ ఫ్రైడ్';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'పిక్సెల్ స్ట్రెచ్';
+
+  @override
   String get videoEditorEffectFisheye => 'ఫిష్‌ఐ';
 
   @override
@@ -10513,6 +10555,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectAurora => 'ధ్రువ కాంతి';
+
+  @override
+  String get videoEditorEffectFirelight => 'నిప్పు వెలుగు';
+
+  @override
+  String get videoEditorEffectBlackLight => 'బ్లాక్ లైట్';
 
   @override
   String get videoEditorEffectSnow => 'మంచు';
@@ -10578,6 +10626,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'రాలే నక్షత్రాలు';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'కాగితపు విమానాలు';
+
+  @override
   String get videoEditorEffectTiltShift => 'టిల్ట్-షిఫ్ట్';
 
   @override
@@ -10621,6 +10672,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectFlutedGlass => 'ఫ్లూటెడ్ గ్లాస్';
+
+  @override
+  String get videoEditorEffectFrostedGlass => 'మసక గాజు';
 
   @override
   String get videoEditorEffectTunnel => 'సొరంగం';
@@ -10699,6 +10753,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectHologram => 'హోలోగ్రామ్';
+
+  @override
+  String get videoEditorEffectEmboss => 'ఎంబాస్';
 
   @override
   String get videoEditorEffectTealOrange => 'టీల్ & ఆరెంజ్';
@@ -11135,6 +11192,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectSettingOutline => 'అవుట్‌లైన్';
 
   @override
+  String get videoEditorEffectSettingDepth => 'లోతు';
+
+  @override
   String get videoEditorEffectSettingLevels => 'స్థాయిలు';
 
   @override
@@ -11214,6 +11274,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'మిణుకు';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'మెరుపు';
 
   @override
   String get videoEditorEffectSettingVignette => 'విగ్నెట్';
@@ -19278,4 +19341,485 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' అభ్యంతరకరమైన కంటెంట్ లేదా దుర్వినియోగ వినియోగదారుల పట్ల Divine కు ఎటువంటి సహనం లేదు.';
+
+  @override
+  String get cameraTipsOpenLabel => '6 సెకన్ల చిట్కాలు';
+
+  @override
+  String get cameraTipsSheetTitle => '6 సెకన్ల చిట్కాలు';
+
+  @override
+  String get cameraTipsAttribution => '@howtodivine ట్యుటోరియల్స్';
+
+  @override
+  String get cameraTipsRecommendedSection => 'ఈ టూల్ కోసం';
+
+  @override
+  String get cameraTipsMoreSection => 'మరిన్ని 6 సెకన్ల చిట్కాలు';
+
+  @override
+  String get cameraTipsAllSection => '6 సెకన్ల ట్యుటోరియల్స్ చూడండి';
+
+  @override
+  String get cameraTipsLoadErrorTitle =>
+      'వీడియో ట్యుటోరియల్స్ లోడ్ చేయలేకపోయాము';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'మళ్ళీ ప్రయత్నించండి';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      '@howtodivine నుండి కొత్త 6 సెకన్ల ట్యుటోరియల్స్ కోసం త్వరలో మళ్ళీ చూడండి.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'ప్లే అవుతోంది';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'ట్యుటోరియల్ ప్లే చేయండి';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'ట్యుటోరియల్ పాజ్ చేయండి';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'ట్యుటోరియల్ మ్యూట్ చేయండి';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'ట్యుటోరియల్ అన్‌మ్యూట్ చేయండి';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'ట్యుటోరియల్ ప్లేయర్ మూసివేయండి';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'ప్రివ్యూ ప్రస్తుతం అందుబాటులో లేదు';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$secondsసె';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      '6 సెకన్ల వరకు క్లిప్‌లు తీయడానికి షట్టర్‌ను ట్యాప్ చేయండి లేదా నొక్కి పట్టుకోండి, తర్వాత ఎడిటర్‌లో మెరుగుపరచండి.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'ఒక్కో ఫ్రేమ్‌ను తీసి లూపింగ్ యానిమేషన్ రూపొందించడానికి షట్టర్‌ను ట్యాప్ చేయండి.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'స్ప్లిట్-స్క్రీన్ 6 సెకన్ల లూప్‌ను కలిసి చిత్రీకరించడానికి స్నేహితులను ఆహ్వానించండి.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'తక్షణ 6 సెకన్ల లూప్‌ల కోసం చతురస్ర ప్రివ్యూపై ఎక్కడైనా ట్యాప్ చేసి పట్టుకోండి.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'ఫీడ్ మానవ-నిర్మితంగా ఉండటానికి ప్రతి Divine వీడియో యాప్‌లోనే చిత్రీకరించబడుతుంది.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'క్లిప్‌లను ట్రిమ్ చేయండి, శబ్దాలు జోడించండి, గీయండి లేదా స్టిక్కర్లు వేయండి — మీ డ్రాఫ్ట్ సురక్షితంగా ఉంటుంది.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'టెక్స్ట్ ఓవర్‌లేలను స్టైల్ చేసి మీ ఫ్రేమ్‌లో ఎక్కడికైనా లాగండి.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'వీడియోపై నేరుగా గీయండి, క్షణాలను హైలైట్ చేయండి లేదా దాచాలనుకున్న భాగాలను కప్పివేయండి.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'ఇతరులు మీ లూప్‌లో చేరడానికి మెన్షన్లు, ప్రాంప్ట్‌లు లేదా రిప్లై స్టిక్కర్లను జోడించండి.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'సంగీతం, కస్టమ్ శబ్దాలు లేదా వాయిస్-ఓవర్ జోడించి మీ క్లిప్‌లకు సరిపోయేలా టైమ్ చేయండి.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'క్లిప్‌లను స్ప్లిట్-స్క్రీన్ లేఅవుట్‌లో అమర్చండి లేదా ఫ్లోటింగ్ ఓవర్‌లేలుగా వేరు చేయండి.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'మీ లూప్‌కు ప్రత్యేక రూపం ఇవ్వడానికి విజువల్ ఎఫెక్ట్స్, ఫిల్టర్లు లేదా రంగు మార్పులను జత చేయండి.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'శబ్దాలు & ఎఫెక్ట్‌లతో మల్టీ-క్లిప్ చిత్రీకరణ';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'ఫ్రేమ్-బై-ఫ్రేమ్ యానిమేషన్ తీయండి';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'స్నేహితులతో స్ప్లిట్-స్క్రీన్ లూప్ తీయండి';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'చతురస్ర 6సె లూప్‌ల కోసం ఎక్కడైనా పట్టుకోండి';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Divine వీడియోలు యాప్‌లోనే ఎందుకు తీస్తారు';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'చిత్రీకరించడానికి ట్యాప్ చేయండి లేదా పట్టుకోండి';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'ఫ్రేమ్ తీయడానికి ట్యాప్ చేయండి';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'చిత్రీకరించడానికి ఎక్కడైనా ట్యాప్ చేసి పట్టుకోండి';
+
+  @override
+  String get walletTitle => 'వాలెట్';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash మరియు Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'ఈ ఖాతాకు వాలెట్ అందుబాటులో లేదు.';
+
+  @override
+  String get walletApprovalNeededTitle => 'వాలెట్ సెటప్ ఆమోదించండి';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'మీ Cashu వాలెట్ సెటప్ చేయడానికి మీ సైనర్‌కు అనుమతి అవసరం.';
+
+  @override
+  String get walletApprovalNeededAction => 'మళ్ళీ ప్రయత్నించండి';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'మునుపటి చెల్లింపు నేపథ్యంలో తనిఖీ చేయబడుతోంది. బ్యాలెన్స్ అసంపూర్ణంగా కనిపిస్తే రిఫ్రెష్ చేయండి.';
+
+  @override
+  String get walletRefreshTooltip => 'వాలెట్ రిఫ్రెష్ చేయండి';
+
+  @override
+  String get walletDepositAction => 'డిపాజిట్';
+
+  @override
+  String get walletWithdrawAction => 'విత్‌డ్రా';
+
+  @override
+  String get walletReceiveTokenAction => 'టోకెన్ పొందండి';
+
+  @override
+  String get walletSendTokenAction => 'టోకెన్ పంపండి';
+
+  @override
+  String get walletDepositTitle => 'Lightning ద్వారా డిపాజిట్';
+
+  @override
+  String get walletAmountSatsLabel => 'మొత్తం (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'ఇన్వాయిస్ సృష్టించండి';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning ఇన్వాయిస్';
+
+  @override
+  String get walletCopyInvoiceAction => 'ఇన్వాయిస్ కాపీ చేయండి';
+
+  @override
+  String get walletInvoiceCopied => 'ఇన్వాయిస్ క్లిప్‌బోర్డ్‌కు కాపీ చేయబడింది';
+
+  @override
+  String get walletCheckPaymentAction => 'చెల్లింపు తనిఖీ చేయండి';
+
+  @override
+  String get walletDismissAction => 'మూసివేయండి';
+
+  @override
+  String get walletWithdrawTitle => 'Lightning ఇన్వాయిస్ చెల్లించండి';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 ఇన్వాయిస్';
+
+  @override
+  String get walletPayInvoiceAction => 'ఇన్వాయిస్ చెల్లించండి';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashu టోకెన్ రిడీమ్ చేయండి';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu టోకెన్ (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'రిడీమ్ చేయండి';
+
+  @override
+  String get walletSendTokenTitle => 'Cashu టోకెన్ సృష్టించండి';
+
+  @override
+  String get walletExportTokenAction => 'టోకెన్ సృష్టించండి';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu టోకెన్ సిద్ధంగా ఉంది';
+
+  @override
+  String get walletCopyTokenAction => 'టోకెన్ కాపీ చేయండి';
+
+  @override
+  String get walletTokenCopied => 'టోకెన్ క్లిప్‌బోర్డ్‌కు కాపీ చేయబడింది';
+
+  @override
+  String get walletLightningAddressCopied =>
+      'Lightning చిరునామా కాపీ చేయబడింది';
+
+  @override
+  String get walletMintsSectionTitle => 'మింట్లు';
+
+  @override
+  String get walletNoMintsConfigured => 'ఇంకా మింట్లు కాన్ఫిగర్ చేయబడలేదు.';
+
+  @override
+  String get walletAddMintAction => 'మింట్ జోడించండి';
+
+  @override
+  String get walletAddMintTitle => 'Cashu మింట్ జోడించండి';
+
+  @override
+  String get walletMintUrlLabel => 'మింట్ URL';
+
+  @override
+  String get walletHistorySectionTitle => 'ఇటీవలి కార్యకలాపం';
+
+  @override
+  String get walletHistoryEmpty => 'ఇంకా వాలెట్ కార్యకలాపం లేదు.';
+
+  @override
+  String get walletHistoryReceived => 'స్వీకరించబడింది';
+
+  @override
+  String get walletHistorySent => 'పంపబడింది';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'మీ వాలెట్‌లో $count sats జోడించబడ్డాయి',
+      one: 'మీ వాలెట్‌లో $count sat జోడించబడింది',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'ఇన్వాయిస్ ఇంకా చెల్లించబడలేదు. చెల్లించి మళ్ళీ తనిఖీ చేయండి.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats రిడీమ్ చేయబడ్డాయి',
+      one: '$count sat రిడీమ్ చేయబడింది',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats టోకెన్ సృష్టించబడింది',
+      one: '$count sat టోకెన్ సృష్టించబడింది',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats చెల్లించబడ్డాయి',
+      one: '$count sat చెల్లించబడింది',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending =>
+      'చెల్లింపు నిర్ధారణ కోసం వేచి ఉంది.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'చెల్లింపు స్థితి అనిశ్చితంగా ఉంది — నిధులు ఇంకా ప్రాసెస్‌లో ఉండవచ్చు. మళ్ళీ ప్రయత్నించే ముందు వాలెట్ రిఫ్రెష్ చేయండి.';
+
+  @override
+  String get walletFeedbackMintAdded => 'మింట్ జోడించబడింది';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'మొత్తం, రుసుములు చెల్లించడానికి సరిపడా sats లేవు.';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'ఈ వ్యక్తి Zaps స్వీకరించలేరు.';
+
+  @override
+  String get walletGenericError => 'వాలెట్ ఆపరేషన్ విఫలమైంది';
+
+  @override
+  String get walletNotReadyError =>
+      'వాలెట్ ఇంకా సిద్ధంగా లేదు. సెటప్ పూర్తి చేయడానికి సెట్టింగ్‌లలో వాలెట్ తెరవండి.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '$recipient కు Zap పంపండి';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zap పంపండి';
+
+  @override
+  String get zapCustomAmountLabel => 'కస్టమ్ మొత్తం (sats)';
+
+  @override
+  String get zapCommentLabel => 'గమనిక (అందరికీ కనిపించవచ్చు)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap పంపండి',
+      one: '$count sat Zap పంపండి',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'తగినంత బ్యాలెన్స్ లేదు. కొనసాగడానికి Lightning ద్వారా sats డిపాజిట్ చేయండి.';
+
+  @override
+  String get zapAddSatsAction => 'Lightning ద్వారా sats జోడించండి';
+
+  @override
+  String get zapSendingLabel => 'Zap పంపుతోంది...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap పంపబడ్డాయి',
+      one: '$count sat Zap పంపబడింది',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap నిర్ధారణ కోసం వేచి ఉంది';
+
+  @override
+  String get zapUncertainTitle => 'Zap స్థితి అనిశ్చితం';
+
+  @override
+  String get zapUncertainBody =>
+      'ఈ చెల్లింపు ఇంకా ప్రాసెస్‌లో ఉండవచ్చు. వెంటనే మళ్ళీ ప్రయత్నించవద్దు — ముందుగా మీ వాలెట్ రిఫ్రెష్ చేయండి.';
+
+  @override
+  String get zapFailedTitle => 'Zap విఫలమైంది';
+
+  @override
+  String get zapDoneAction => 'పూర్తయింది';
+
+  @override
+  String get zapRetryAction => 'మళ్ళీ ప్రయత్నించండి';
+
+  @override
+  String get zapCancelAction => 'రద్దు చేయండి';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'ఈ ఖాతాకు Zaps పంపడం నిలిపివేయబడింది.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'దయచేసి ఇన్‌వాయిస్ లేదా టోకెన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'ముందుగా మీ వాలెట్ నిధులను తరలించండి';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'మీ వాలెట్‌లో ఇంకా ecash sats ఉన్నాయి. ఈ ఖాతాను తొలగించే ముందు మీ బ్యాలెన్స్‌ను విత్‌డ్రా చేయండి లేదా ఎగుమతి చేయండి — తొలగించిన సైనింగ్ కీలను తిరిగి పొందలేము.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'వాలెట్ చెల్లింపు ఇంకా నేపథ్యంలో పూర్తవుతోంది. ఈ ఖాతాను తొలగించే ముందు మీ వాలెట్‌ను తెరిచి అది పూర్తయ్యే వరకు రిఫ్రెష్ చేయండి.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'ఇంకా క్లెయిమ్ చేయబడని ఎగుమతి చేసిన Cashu టోకెన్ మీ వద్ద ఉంది. ఈ ఖాతాను తొలగించే ముందు దాని స్థితిని తనిఖీ చేయండి లేదా వెనక్కి తీసుకోండి.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'ఈ పరికరంలో స్థానిక వాలెట్ ఫైల్ ఉంది, కానీ దాని ఎన్‌క్రిప్షన్ కీని చదవడం సాధ్యం కాలేదు. ఈ ఖాతాను తొలగించే ముందు మీ వాలెట్‌ను తనిఖీ చేయండి.';
+
+  @override
+  String get walletOpenWalletAction => 'వాలెట్ తెరవండి';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'ecash బ్యాలెన్స్‌లు Divine వద్ద కాకుండా మీ Cashu మింట్ వద్ద ఉంచబడతాయి. ఒక మింట్ మూసివేయబడితే లేదా టోకెన్‌లను ఆమోదించడం ఆపివేస్తే Divine నిధులను తిరిగి పొందలేదు.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'ఈ ఖాతాకు Zaps పంపడం మరియు కొత్త డిపాజిట్లు నిలిపివేయబడ్డాయి. మీరు ఇప్పటికీ మీ మిగిలిన బ్యాలెన్స్‌ను విత్‌డ్రా చేయవచ్చు లేదా ఎగుమతి చేయవచ్చు.';
+
+  @override
+  String get walletTakeBackTokenAction => 'వెనక్కి తీసుకోండి';
+
+  @override
+  String get walletReviewPaymentAction => 'చెల్లింపును సమీక్షించండి';
+
+  @override
+  String get walletReviewTokenAction => 'టోకెన్‌ను సమీక్షించండి';
+
+  @override
+  String get walletPreviewAmountLabel => 'మొత్తం';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'గరిష్ట రుసుము రిజర్వ్';
+
+  @override
+  String get walletPreviewMintLabel => 'మింట్';
+
+  @override
+  String get walletEditInputAction => 'సవరించండి';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'ఈ టోకెన్ తెలియని మింట్ ($mintHost) నుండి వచ్చింది. మీరు నమ్మే మింట్‌ల నుండి మాత్రమే టోకెన్‌లను రిడీమ్ చేయండి.';
+  }
 }

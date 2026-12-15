@@ -469,6 +469,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contentFiltersAgeGateMessage => '在“安全与隐私”设置中完成年龄验证，即可解锁成人内容过滤';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return '要解锁这些筛选项，请在“$settingsPage”中确认你已年满 18 周岁。NSFW 内容设置可在 divine.video 上管理。';
+  }
+
+  @override
   String get contentFiltersShow => '显示';
 
   @override
@@ -3255,7 +3260,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get safetySettingsAgeRequired => '查看成人内容前必须完成验证';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      '解锁酒精、烟草、毒品、粗口和赌博内容的筛选项。NSFW 内容设置可在 divine.video 上管理。';
+
+  @override
   String get safetySettingsAgeLockedForMinor => '你的账号已锁定此项';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed => '你的账号还没有确认，所以这项设置暂时搁置。';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => '再试一次';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => '正在检查...';
+
+  @override
+  String get safetySettingsAgeCheckFailed => '现在无法检查你的账号，请稍后再试。';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -4976,6 +4997,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get feedFollowingNothingNew => '你关注的人暂时没有新视频。\n去找找更多喜欢的创作者，关注他们吧。';
+
+  @override
+  String get feedFollowingAllSeen => '你已经看完啦。\n你关注的人的视频你都看过了。';
+
+  @override
+  String get feedFollowingShowSeen => '再看一遍';
 
   @override
   String get feedLatestEmpty => '还没有新视频。\n过会儿再来看看。';
@@ -9290,6 +9317,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderCameraSettingsSlowMotionSoundHint => '添加音频时不可用';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => '自动';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => '手动';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => '手动曝光';
 
   @override
@@ -9624,6 +9657,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectPixelSort => '像素排序';
 
   @override
+  String get videoEditorEffectDeepFried => '油炸风';
+
+  @override
+  String get videoEditorEffectPixelStretch => '像素拉伸';
+
+  @override
   String get videoEditorEffectFisheye => '鱼眼';
 
   @override
@@ -9667,6 +9706,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectAurora => '极光';
+
+  @override
+  String get videoEditorEffectFirelight => '火光';
+
+  @override
+  String get videoEditorEffectBlackLight => '黑光';
 
   @override
   String get videoEditorEffectSnow => '雪花';
@@ -9732,6 +9777,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShootingStars => '流星';
 
   @override
+  String get videoEditorEffectPaperPlanes => '纸飞机';
+
+  @override
   String get videoEditorEffectTiltShift => '移轴';
 
   @override
@@ -9775,6 +9823,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectFlutedGlass => '长虹玻璃';
+
+  @override
+  String get videoEditorEffectFrostedGlass => '磨砂玻璃';
 
   @override
   String get videoEditorEffectTunnel => '隧道';
@@ -9853,6 +9904,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectHologram => '全息投影';
+
+  @override
+  String get videoEditorEffectEmboss => '浮雕';
 
   @override
   String get videoEditorEffectTealOrange => '青橙';
@@ -10282,6 +10336,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectSettingOutline => '轮廓';
 
   @override
+  String get videoEditorEffectSettingDepth => '深度';
+
+  @override
   String get videoEditorEffectSettingLevels => '层级';
 
   @override
@@ -10361,6 +10418,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => '闪烁';
+
+  @override
+  String get videoEditorEffectSettingGlow => '辉光';
 
   @override
   String get videoEditorEffectSettingVignette => '暗角';
@@ -17796,4 +17856,442 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get authTermsZeroToleranceNotice => ' Divine 对不当内容和滥用行为的用户零容忍。';
+
+  @override
+  String get cameraTipsOpenLabel => '6秒技巧';
+
+  @override
+  String get cameraTipsSheetTitle => '6秒技巧';
+
+  @override
+  String get cameraTipsAttribution => '教程来自 @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => '适用于此工具';
+
+  @override
+  String get cameraTipsMoreSection => '更多6秒技巧';
+
+  @override
+  String get cameraTipsAllSection => '观看6秒教程';
+
+  @override
+  String get cameraTipsLoadErrorTitle => '无法加载视频教程';
+
+  @override
+  String get cameraTipsLoadErrorRetry => '重试';
+
+  @override
+  String get cameraTipsEmptyMessage => '请稍后再来看看 @howtodivine 的新6秒教程。';
+
+  @override
+  String get cameraTipsPlayingBadge => '播放中';
+
+  @override
+  String get cameraTipsPlayVideoLabel => '播放教程';
+
+  @override
+  String get cameraTipsPauseVideoLabel => '暂停教程';
+
+  @override
+  String get cameraTipsMuteVideoLabel => '静音教程';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => '取消静音教程';
+
+  @override
+  String get cameraTipsClosePlayerLabel => '关闭教程播放器';
+
+  @override
+  String get cameraTipsVideoUnavailable => '当前无法预览';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$seconds秒';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture => '轻点或长按快门拍摄最长6秒的片段，然后在编辑器中细调。';
+
+  @override
+  String get cameraTipsQuickTipStopMotion => '轻点快门逐帧拍摄，制作循环定格动画。';
+
+  @override
+  String get cameraTipsQuickTipTogether => '邀请好友一起拍摄分屏6秒循环视频。';
+
+  @override
+  String get cameraTipsQuickTipClassic => '在方形取景框任意位置长按，即可即拍6秒循环视频。';
+
+  @override
+  String get cameraTipsQuickTipUpload => '每条 Divine 视频都在应用内拍摄，让动态保持由人类亲手创作。';
+
+  @override
+  String get cameraTipsQuickTipEditorMain => '剪辑片段、添加音频、涂鸦或叠加贴纸——探索时你的草稿始终安全。';
+
+  @override
+  String get cameraTipsQuickTipEditorText => '自定义文字样式，并拖动到画面的任意位置。';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw => '直接在视频上涂鸦、标注精彩瞬间，或遮盖需要隐藏的区域。';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers => '添加提及、话题提示或回复贴纸，让更多人加入你的循环。';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio => '叠加音乐、自定义音效或配音，并与片段精准对齐。';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout => '将片段排成分屏布局，或分离片段作为悬浮画中画。';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects => '叠加视觉特效、滤镜或调色，为循环打造专属风格。';
+
+  @override
+  String get videoRecorderModeHintCapture => '多片段拍摄，支持音效与特效';
+
+  @override
+  String get videoRecorderModeHintStopMotion => '逐帧拍摄定格动画';
+
+  @override
+  String get videoRecorderModeHintTogether => '与好友合拍分屏循环';
+
+  @override
+  String get videoRecorderModeHintClassic => '任意位置长按拍摄方形6秒循环';
+
+  @override
+  String get videoRecorderModeHintUpload => '为什么 Divine 视频都在应用内拍摄';
+
+  @override
+  String get videoRecorderShutterHintCapture => '轻点或长按即可拍摄';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => '轻点拍摄一帧';
+
+  @override
+  String get videoRecorderShutterHintClassic => '任意位置轻点并长按即可拍摄';
+
+  @override
+  String get walletTitle => '钱包';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu 电子现金与 Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => '此账号暂不可使用钱包。';
+
+  @override
+  String get walletApprovalNeededTitle => '批准钱包设置';
+
+  @override
+  String get walletApprovalNeededBody => '您的签名器需要授权才能设置 Cashu 钱包。';
+
+  @override
+  String get walletApprovalNeededAction => '重试';
+
+  @override
+  String get walletPendingRecoveryNotice => '正在后台核对上一笔付款。如果余额显示不完整，请刷新。';
+
+  @override
+  String get walletRefreshTooltip => '刷新钱包';
+
+  @override
+  String get walletDepositAction => '充值';
+
+  @override
+  String get walletWithdrawAction => '提现';
+
+  @override
+  String get walletReceiveTokenAction => '收取代币';
+
+  @override
+  String get walletSendTokenAction => '发送代币';
+
+  @override
+  String get walletDepositTitle => '通过 Lightning 充值';
+
+  @override
+  String get walletAmountSatsLabel => '金额 (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => '创建发票';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning 发票';
+
+  @override
+  String get walletCopyInvoiceAction => '复制发票';
+
+  @override
+  String get walletInvoiceCopied => '发票已复制到剪贴板';
+
+  @override
+  String get walletCheckPaymentAction => '检查付款';
+
+  @override
+  String get walletDismissAction => '关闭';
+
+  @override
+  String get walletWithdrawTitle => '支付 Lightning 发票';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 发票';
+
+  @override
+  String get walletPayInvoiceAction => '支付发票';
+
+  @override
+  String get walletReceiveTokenTitle => '兑换 Cashu 代币';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu 代币 (cashuB...)';
+
+  @override
+  String get walletRedeemAction => '兑换';
+
+  @override
+  String get walletSendTokenTitle => '创建 Cashu 代币';
+
+  @override
+  String get walletExportTokenAction => '创建代币';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu 代币已就绪';
+
+  @override
+  String get walletCopyTokenAction => '复制代币';
+
+  @override
+  String get walletTokenCopied => '代币已复制到剪贴板';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning 地址已复制';
+
+  @override
+  String get walletMintsSectionTitle => '铸币厂';
+
+  @override
+  String get walletNoMintsConfigured => '尚未配置铸币厂。';
+
+  @override
+  String get walletAddMintAction => '添加铸币厂';
+
+  @override
+  String get walletAddMintTitle => '添加 Cashu 铸币厂';
+
+  @override
+  String get walletMintUrlLabel => '铸币厂 URL';
+
+  @override
+  String get walletHistorySectionTitle => '最近记录';
+
+  @override
+  String get walletHistoryEmpty => '暂无钱包记录。';
+
+  @override
+  String get walletHistoryReceived => '收入';
+
+  @override
+  String get walletHistorySent => '支出';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已向钱包添加 $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending => '发票尚未支付。请支付后再检查。';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已兑换 $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已创建 $count sats 代币',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已支付 $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => '付款正在等待确认。';
+
+  @override
+  String get walletFeedbackWithdrawUncertain => '付款状态不确定——资金可能仍在处理中。重试前请先刷新钱包。';
+
+  @override
+  String get walletFeedbackMintAdded => '已添加铸币厂';
+
+  @override
+  String get walletPaymentInsufficientBalance => '余额不足，无法支付所需金额和手续费。';
+
+  @override
+  String get zapRecipientWalletUnavailable => '此接收者无法接收 Zap。';
+
+  @override
+  String get walletGenericError => '钱包操作失败';
+
+  @override
+  String get walletNotReadyError => '钱包尚未就绪。请在设置中打开钱包以完成配置。';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '向 $recipient 发送 Zap';
+  }
+
+  @override
+  String get zapSheetTitleFallback => '发送 Zap';
+
+  @override
+  String get zapCustomAmountLabel => '自定义金额 (sats)';
+
+  @override
+  String get zapCommentLabel => '留言（可能会公开）';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '发送 $count sats Zap',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance => '余额不足。请通过 Lightning 充值 sats 后继续。';
+
+  @override
+  String get zapAddSatsAction => '通过 Lightning 充值 sats';
+
+  @override
+  String get zapSendingLabel => '正在发送 Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已发送 $count sats Zap',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap 等待确认';
+
+  @override
+  String get zapUncertainTitle => 'Zap 状态不确定';
+
+  @override
+  String get zapUncertainBody => '此付款可能仍在处理中。请勿盲目重试——先刷新钱包核对状态。';
+
+  @override
+  String get zapFailedTitle => 'Zap 失败';
+
+  @override
+  String get zapDoneAction => '完成';
+
+  @override
+  String get zapRetryAction => '重试';
+
+  @override
+  String get zapCancelAction => '取消';
+
+  @override
+  String get walletPaymentSendingDisabled => '此账号已禁用发送 Zap。';
+
+  @override
+  String get walletPaymentInvalidInput => '请检查发票或代币后重试。';
+
+  @override
+  String get walletDeleteAccountBlockedTitle => '请先转移钱包资金';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      '你的钱包中仍有 ecash 余额。删除此账号前请先提现或导出余额——已删除的签名密钥无法恢复。';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      '有一笔钱包支付仍在后台结算中。删除此账号前，请打开钱包并刷新直至完成。';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      '你有一个已导出但尚未领取的 Cashu 代币。删除此账号前请先检查状态或将其取回。';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      '此设备上存在本地钱包文件，但无法读取其加密密钥。删除此账号前请先检查钱包。';
+
+  @override
+  String get walletOpenWalletAction => '打开钱包';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'ecash 余额由你的 Cashu 铸币厂保管，而非由 Divine 保管。如果铸币厂关闭或停止兑付代币，Divine 无法找回资金。';
+
+  @override
+  String get walletWithdrawOnlyNotice => '此账号已禁用发送 Zap 和新的充值，你仍可提现或导出剩余余额。';
+
+  @override
+  String get walletTakeBackTokenAction => '取回代币';
+
+  @override
+  String get walletReviewPaymentAction => '确认付款详情';
+
+  @override
+  String get walletReviewTokenAction => '查看代币详情';
+
+  @override
+  String get walletPreviewAmountLabel => '金额';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => '最高手续费预留';
+
+  @override
+  String get walletPreviewMintLabel => '铸币厂';
+
+  @override
+  String get walletEditInputAction => '编辑';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return '此代币来自不熟悉的铸币厂（$mintHost）。请仅兑换你信任的铸币厂发行的代币。';
+  }
 }

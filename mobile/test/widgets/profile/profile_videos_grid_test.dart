@@ -14,6 +14,8 @@ import 'package:models/models.dart' as model;
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -105,6 +107,13 @@ Finder _thumbnail(int number) => find.bySemanticsLabel(
   lookupAppLocalizations(const Locale('en')).profileVideoThumbnailLabel(number),
 );
 
+/// Overrides that leave the series shelf out of the grid. It reads series
+/// from relays, so these tests cover the grid alone and
+/// profile_series_shelf_test.dart covers the shelf.
+final List<Override> _withoutSeriesShelf = [
+  isFeatureEnabledProvider(FeatureFlag.seriesPlayer).overrideWithValue(false),
+];
+
 /// The kind-5 a successful delete carries, handed on to enforcement.
 final _deletionEvent = Event.fromJson({
   'id': 'delete-event-id',
@@ -170,6 +179,7 @@ void main() {
       profileFeedCubit ??= _stubbedProfileFeedCubit();
       return testProviderScope(
         additionalOverrides: [
+          ..._withoutSeriesShelf,
           ...additionalOverrides,
           collaboratorInviteRecoveryRepositoryProvider.overrideWithValue(
             mockDmRepository,
@@ -282,6 +292,7 @@ void main() {
               GoRoute(
                 path: '/',
                 builder: (context, state) => testProviderScope(
+                  additionalOverrides: _withoutSeriesShelf,
                   mockAuthService: mockAuth,
                   child: BlocProvider<BackgroundPublishBloc>.value(
                     value: mockBloc,
@@ -347,6 +358,7 @@ void main() {
               GoRoute(
                 path: '/',
                 builder: (context, state) => testProviderScope(
+                  additionalOverrides: _withoutSeriesShelf,
                   mockAuthService: mockAuth,
                   child: BlocProvider<BackgroundPublishBloc>.value(
                     value: mockBloc,
@@ -422,6 +434,7 @@ void main() {
               GoRoute(
                 path: '/',
                 builder: (context, state) => testProviderScope(
+                  additionalOverrides: _withoutSeriesShelf,
                   mockAuthService: mockAuth,
                   child: BlocProvider<BackgroundPublishBloc>.value(
                     value: mockBloc,
@@ -499,6 +512,7 @@ void main() {
               GoRoute(
                 path: '/',
                 builder: (context, state) => testProviderScope(
+                  additionalOverrides: _withoutSeriesShelf,
                   mockAuthService: mockAuth,
                   child: BlocProvider<BackgroundPublishBloc>.value(
                     value: mockBloc,
@@ -659,6 +673,7 @@ void main() {
               GoRoute(
                 path: '/',
                 builder: (context, state) => testProviderScope(
+                  additionalOverrides: _withoutSeriesShelf,
                   mockAuthService: mockAuth,
                   child: BlocProvider<BackgroundPublishBloc>.value(
                     value: mockBloc,
@@ -710,6 +725,7 @@ void main() {
               GoRoute(
                 path: '/',
                 builder: (context, state) => testProviderScope(
+                  additionalOverrides: _withoutSeriesShelf,
                   mockAuthService: mockAuth,
                   child: BlocProvider<BackgroundPublishBloc>.value(
                     value: mockBloc,
@@ -1528,8 +1544,9 @@ void main() {
           await tester.tap(find.text(l10n.shareMenuDelete));
           await tester.pumpAndSettle();
 
-          verify(() => cubit.add(const ProfileFeedRefreshRequested()))
-              .called(1);
+          verify(
+            () => cubit.add(const ProfileFeedRefreshRequested()),
+          ).called(1);
           verify(
             () => cubit.add(ProfileFeedUnpinRequested(videos[0], quiet: true)),
           ).called(1);
@@ -2136,6 +2153,7 @@ void main() {
 
           await tester.pumpWidget(
             testProviderScope(
+              additionalOverrides: _withoutSeriesShelf,
               mockAuthService: mockAuth,
               child: BlocProvider<BackgroundPublishBloc>.value(
                 value: mockBloc,
@@ -2179,6 +2197,7 @@ void main() {
 
         await tester.pumpWidget(
           testProviderScope(
+            additionalOverrides: _withoutSeriesShelf,
             mockAuthService: mockAuth,
             child: BlocProvider<BackgroundPublishBloc>.value(
               value: mockBloc,

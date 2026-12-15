@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
@@ -24,6 +25,7 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_text_wrap
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 import 'package:openvine/widgets/video_editor/stop_motion/stop_motion_frame_commands.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_control_bar.dart';
+import 'package:openvine/widgets/video_editor/video_editor_tips_button.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar_chip.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -66,8 +68,8 @@ class _TopActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scope = VideoEditorScope.of(context);
-    final isFinishing = context.select(
-      (VideoEditorMainBloc b) => b.state.isFinishing,
+    final (isFinishing, openSubEditor) = context.select(
+      (VideoEditorMainBloc b) => (b.state.isFinishing, b.state.openSubEditor),
     );
     final hasLoopSuggestion = context.select(
       (LoopSuggestionCubit cubit) =>
@@ -146,6 +148,10 @@ class _TopActions extends ConsumerWidget {
               : isRoomPart
               ? const CollabRoomEditorCallButton()
               : null,
+        ),
+        secondaryTrailing: VideoEditorTipsButton(
+          tipsContext: CameraTipsContext.fromSubEditor(openSubEditor),
+          enabled: !isFinishing,
         ),
         onClose: close,
         onDone: hasLoopSuggestion || isFinishing

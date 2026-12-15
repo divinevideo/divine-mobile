@@ -64,7 +64,7 @@ void main() {
                 expect(viewer.age.isAdultContentVerified, isFalse);
               }
               await viewer.loadAccountSettings();
-              expect(viewer.age, isNotNull);
+              viewer.startAgeVerification();
               await viewer.settle();
 
               final account = viewer.container.read(

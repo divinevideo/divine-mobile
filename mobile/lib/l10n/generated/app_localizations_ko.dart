@@ -444,6 +444,11 @@ class AppLocalizationsKo extends AppLocalizations {
       '성인 콘텐츠 필터를 사용하려면 안전 및 개인정보 설정에서 나이를 인증해주세요';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return '이 필터를 사용하려면 ‘$settingsPage’에서 만 18세 이상임을 확인해 주세요. NSFW 콘텐츠 설정은 divine.video에서 관리됩니다.';
+  }
+
+  @override
   String get contentFiltersShow => '보이기';
 
   @override
@@ -3261,7 +3266,25 @@ class AppLocalizationsKo extends AppLocalizations {
   String get safetySettingsAgeRequired => '성인 콘텐츠를 보려면 필요해요';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      '음주, 담배, 약물, 욕설, 도박 필터를 사용할 수 있어요. NSFW 콘텐츠 설정은 divine.video에서 관리됩니다.';
+
+  @override
   String get safetySettingsAgeLockedForMinor => '계정을 위해 잠겨 있어요';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      '계정이 아직 확인되지 않아서 이 설정은 보류 중이에요.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => '다시 시도';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => '확인 중...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      '지금은 계정을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -5023,6 +5046,12 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       '팔로우한 사람들의 새 동영상이 없어요.\n마음에 드는 크리에이터를 더 찾아 팔로우해 보세요.';
+
+  @override
+  String get feedFollowingAllSeen => '모두 확인했어요.\n팔로우한 사람들의 동영상을 모두 봤어요.';
+
+  @override
+  String get feedFollowingShowSeen => '다시 보기';
 
   @override
   String get feedLatestEmpty => '아직 새로운 동영상이 없어요.\n잠시 후 다시 확인해 주세요.';
@@ -9403,6 +9432,12 @@ class AppLocalizationsKo extends AppLocalizations {
       '오디오를 추가한 동안에는 쓸 수 없어요';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => '자동';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => '수동';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel => '수동 노출';
 
   @override
@@ -9738,6 +9773,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectPixelSort => '픽셀 정렬';
 
   @override
+  String get videoEditorEffectDeepFried => '딥프라이드';
+
+  @override
+  String get videoEditorEffectPixelStretch => '픽셀 늘이기';
+
+  @override
   String get videoEditorEffectFisheye => '피시아이';
 
   @override
@@ -9781,6 +9822,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectAurora => '오로라';
+
+  @override
+  String get videoEditorEffectFirelight => '모닥불 빛';
+
+  @override
+  String get videoEditorEffectBlackLight => '블랙라이트';
 
   @override
   String get videoEditorEffectSnow => '눈';
@@ -9846,6 +9893,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShootingStars => '별똥별';
 
   @override
+  String get videoEditorEffectPaperPlanes => '종이비행기';
+
+  @override
   String get videoEditorEffectTiltShift => '틸트 시프트';
 
   @override
@@ -9889,6 +9939,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectFlutedGlass => '플루티드 글라스';
+
+  @override
+  String get videoEditorEffectFrostedGlass => '젖빛 유리';
 
   @override
   String get videoEditorEffectTunnel => '터널';
@@ -9967,6 +10020,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectHologram => '홀로그램';
+
+  @override
+  String get videoEditorEffectEmboss => '엠보싱';
 
   @override
   String get videoEditorEffectTealOrange => '틸 & 오렌지';
@@ -10399,6 +10455,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectSettingOutline => '윤곽선';
 
   @override
+  String get videoEditorEffectSettingDepth => '깊이';
+
+  @override
   String get videoEditorEffectSettingLevels => '단계';
 
   @override
@@ -10478,6 +10537,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => '깜빡임';
+
+  @override
+  String get videoEditorEffectSettingGlow => '글로우';
 
   @override
   String get videoEditorEffectSettingVignette => '비네트';
@@ -18047,4 +18109,459 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine은 불쾌감을 주는 콘텐츠나 악의적인 사용자를 일절 용납하지 않습니다.';
+
+  @override
+  String get cameraTipsOpenLabel => '6초 팁';
+
+  @override
+  String get cameraTipsSheetTitle => '6초 팁';
+
+  @override
+  String get cameraTipsAttribution => '@howtodivine 튜토리얼';
+
+  @override
+  String get cameraTipsRecommendedSection => '이 도구에 맞는 팁';
+
+  @override
+  String get cameraTipsMoreSection => '더 많은 6초 팁';
+
+  @override
+  String get cameraTipsAllSection => '6초 튜토리얼 보기';
+
+  @override
+  String get cameraTipsLoadErrorTitle => '동영상 튜토리얼을 불러올 수 없어요';
+
+  @override
+  String get cameraTipsLoadErrorRetry => '다시 시도';
+
+  @override
+  String get cameraTipsEmptyMessage => '@howtodivine의 새 6초 튜토리얼이 곧 올라올 예정이에요.';
+
+  @override
+  String get cameraTipsPlayingBadge => '재생 중';
+
+  @override
+  String get cameraTipsPlayVideoLabel => '튜토리얼 재생';
+
+  @override
+  String get cameraTipsPauseVideoLabel => '튜토리얼 일시정지';
+
+  @override
+  String get cameraTipsMuteVideoLabel => '튜토리얼 음소거';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => '튜토리얼 음소거 해제';
+
+  @override
+  String get cameraTipsClosePlayerLabel => '튜토리얼 플레이어 닫기';
+
+  @override
+  String get cameraTipsVideoUnavailable => '지금은 미리보기를 재생할 수 없어요';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$seconds초';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      '셔터를 탭하거나 길게 눌러 최대 6초 클립을 찍고 편집기에서 다듬어 보세요.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      '셔터를 탭해 한 프레임씩 찍으며 반복 애니메이션을 만들어 보세요.';
+
+  @override
+  String get cameraTipsQuickTipTogether => '친구를 초대해 분할 화면 6초 루프를 함께 촬영해 보세요.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      '정사각형 미리보기 아무 곳이나 길게 눌러 즉시 6초 루프를 촬영하세요.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      '모든 Divine 영상은 사람이 직접 만든 피드를 지키기 위해 앱 안에서 촬영돼요.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      '클립 자르기, 사운드 추가, 그리기, 스티커 넣기를 둘러보는 동안 초안은 안전하게 유지돼요.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      '텍스트 오버레이를 꾸미고 화면 원하는 위치로 드래그해 보세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      '영상 위에 직접 그리거나 장면을 강조하고, 가리고 싶은 부분을 덮어 보세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      '멘션, 프롬프트, 답장 스티커를 넣어 다른 사람들이 루프에 참여하게 하세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      '음악, 커스텀 사운드, 보이스오버를 겹쳐 클립에 맞게 타이밍을 조절하세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      '클립을 분할 화면 레이아웃으로 배치하거나 떠 있는 오버레이로 분리해 보세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      '시각 효과, 필터, 색상 보정을 조합해 나만의 루프 스타일을 만들어 보세요.';
+
+  @override
+  String get videoRecorderModeHintCapture => '사운드와 효과를 더한 멀티 클립 촬영';
+
+  @override
+  String get videoRecorderModeHintStopMotion => '프레임별로 찍는 스톱모션 애니메이션';
+
+  @override
+  String get videoRecorderModeHintTogether => '친구와 분할 화면 루프 함께 촬영';
+
+  @override
+  String get videoRecorderModeHintClassic => '아무 곳이나 길게 눌러 정사각형 6초 루프';
+
+  @override
+  String get videoRecorderModeHintUpload => 'Divine 영상이 앱 내에서만 촬영되는 이유';
+
+  @override
+  String get videoRecorderShutterHintCapture => '탭하거나 길게 눌러 촬영';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => '탭하여 프레임 촬영';
+
+  @override
+  String get videoRecorderShutterHintClassic => '아무 곳이나 길게 눌러 촬영';
+
+  @override
+  String get walletTitle => '지갑';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash 및 Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => '이 계정에서는 지갑을 사용할 수 없습니다.';
+
+  @override
+  String get walletApprovalNeededTitle => '지갑 설정 승인';
+
+  @override
+  String get walletApprovalNeededBody => 'Cashu 지갑을 설정하려면 서명자의 권한 승인이 필요합니다.';
+
+  @override
+  String get walletApprovalNeededAction => '다시 시도';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      '이전 결제를 백그라운드에서 확인 중입니다. 잔액이 부족해 보이면 새로고침하세요.';
+
+  @override
+  String get walletRefreshTooltip => '지갑 새로고침';
+
+  @override
+  String get walletDepositAction => '입금';
+
+  @override
+  String get walletWithdrawAction => '출금';
+
+  @override
+  String get walletReceiveTokenAction => '토큰 받기';
+
+  @override
+  String get walletSendTokenAction => '토큰 보내기';
+
+  @override
+  String get walletDepositTitle => 'Lightning으로 입금';
+
+  @override
+  String get walletAmountSatsLabel => '금액 (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => '인보이스 생성';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning 인보이스';
+
+  @override
+  String get walletCopyInvoiceAction => '인보이스 복사';
+
+  @override
+  String get walletInvoiceCopied => '인보이스가 클립보드에 복사되었습니다';
+
+  @override
+  String get walletCheckPaymentAction => '결제 확인';
+
+  @override
+  String get walletDismissAction => '닫기';
+
+  @override
+  String get walletWithdrawTitle => 'Lightning 인보이스 결제';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 인보이스';
+
+  @override
+  String get walletPayInvoiceAction => '인보이스 결제';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashu 토큰 사용';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu 토큰 (cashuB...)';
+
+  @override
+  String get walletRedeemAction => '받기';
+
+  @override
+  String get walletSendTokenTitle => 'Cashu 토큰 생성';
+
+  @override
+  String get walletExportTokenAction => '토큰 생성';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu 토큰 준비됨';
+
+  @override
+  String get walletCopyTokenAction => '토큰 복사';
+
+  @override
+  String get walletTokenCopied => '토큰이 클립보드에 복사되었습니다';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning 주소가 복사되었습니다';
+
+  @override
+  String get walletMintsSectionTitle => '민트';
+
+  @override
+  String get walletNoMintsConfigured => '설정된 민트가 아직 없습니다.';
+
+  @override
+  String get walletAddMintAction => '민트 추가';
+
+  @override
+  String get walletAddMintTitle => 'Cashu 민트 추가';
+
+  @override
+  String get walletMintUrlLabel => '민트 URL';
+
+  @override
+  String get walletHistorySectionTitle => '최근 활동';
+
+  @override
+  String get walletHistoryEmpty => '지갑 활동이 아직 없습니다.';
+
+  @override
+  String get walletHistoryReceived => '받음';
+
+  @override
+  String get walletHistorySent => '보냄';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '지갑에 $count sats가 추가되었습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      '인보이스가 아직 결제되지 않았습니다. 결제 후 다시 확인하세요.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats를 받았습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats 토큰을 생성했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats를 결제했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => '결제 확인을 기다리는 중입니다.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      '결제 상태를 확인할 수 없습니다 — 자금이 아직 전송 중일 수 있습니다. 다시 시도하기 전에 지갑을 새로고침하세요.';
+
+  @override
+  String get walletFeedbackMintAdded => '민트가 추가되었습니다';
+
+  @override
+  String get walletPaymentInsufficientBalance => '금액과 수수료를 내기에 sats가 부족해요.';
+
+  @override
+  String get zapRecipientWalletUnavailable => '이 상대는 Zap을 받을 수 없어요.';
+
+  @override
+  String get walletGenericError => '지갑 작업에 실패했습니다';
+
+  @override
+  String get walletNotReadyError => '지갑이 아직 준비되지 않았습니다. 설정에서 지갑을 열어 설정을 완료하세요.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '$recipient님에게 Zap';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zap 보내기';
+
+  @override
+  String get zapCustomAmountLabel => '직접 입력 (sats)';
+
+  @override
+  String get zapCommentLabel => '메모(공개될 수 있어요)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap 보내기',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      '잔액이 부족합니다. 계속하려면 Lightning으로 sats를 입금하세요.';
+
+  @override
+  String get zapAddSatsAction => 'Lightning으로 sats 추가';
+
+  @override
+  String get zapSendingLabel => 'Zap 전송 중...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats를 Zap했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap 확인 대기 중';
+
+  @override
+  String get zapUncertainTitle => 'Zap 상태 불확실';
+
+  @override
+  String get zapUncertainBody =>
+      '이 결제가 아직 진행 중일 수 있습니다. 무작정 다시 시도하지 말고 먼저 지갑을 새로고침하여 확인하세요.';
+
+  @override
+  String get zapFailedTitle => 'Zap 실패';
+
+  @override
+  String get zapDoneAction => '완료';
+
+  @override
+  String get zapRetryAction => '다시 시도';
+
+  @override
+  String get zapCancelAction => '취소';
+
+  @override
+  String get walletPaymentSendingDisabled => '이 계정에서는 Zap 보내기가 비활성화되어 있습니다.';
+
+  @override
+  String get walletPaymentInvalidInput => '인보이스 또는 토큰을 확인하고 다시 시도하세요.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle => '먼저 지갑 잔액을 옮기세요';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      '지갑에 아직 ecash 사토시가 남아 있습니다. 이 계정을 삭제하기 전에 잔액을 출금하거나 내보내세요 — 삭제된 서명 키는 복구할 수 없습니다.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      '지갑 결제가 백그라운드에서 아직 정산 중입니다. 계정을 삭제하기 전에 지갑을 열어 완료될 때까지 새로고침하세요.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      '아직 수령되지 않은 내보낸 Cashu 토큰이 있습니다. 계정을 삭제하기 전에 상태를 확인하거나 되찾으세요.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      '이 기기에 로컬 지갑 파일이 있지만 암호화 키를 읽을 수 없습니다. 계정을 삭제하기 전에 지갑을 확인하세요.';
+
+  @override
+  String get walletOpenWalletAction => '지갑 열기';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'ecash 잔액은 Divine이 아니라 사용 중인 Cashu 민트가 보관합니다. 민트가 종료되거나 토큰 교환을 중단하면 Divine은 자금을 복구할 수 없습니다.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      '이 계정에서는 Zap 보내기와 새 입금이 비활성화되어 있습니다. 남은 잔액의 출금 및 내보내기는 계속할 수 있습니다.';
+
+  @override
+  String get walletTakeBackTokenAction => '되찾기';
+
+  @override
+  String get walletReviewPaymentAction => '결제 검토';
+
+  @override
+  String get walletReviewTokenAction => '토큰 검토';
+
+  @override
+  String get walletPreviewAmountLabel => '금액';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => '최대 수수료 예비금';
+
+  @override
+  String get walletPreviewMintLabel => '민트';
+
+  @override
+  String get walletEditInputAction => '수정';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return '이 토큰은 익숙하지 않은 민트($mintHost)에서 발행되었습니다. 신뢰하는 민트의 토큰만 수령하세요.';
+  }
 }

@@ -1757,7 +1757,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(117));
+      expect(custom, hasLength(124));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1955,8 +1955,8 @@ void main() {
       );
     });
 
-    test('lists the datamosh and the pixel sort under glitch, after the '
-        'built-in glitches', () {
+    test('lists the datamosh, the pixel sort, deep fried and the pixel '
+        'stretch under glitch, after the built-in glitches', () {
       expect(EditorEffectCategory.glitch.types, [
         const EditorEffectType.builtIn(VideoEffectType.glitch),
         const EditorEffectType.builtIn(VideoEffectType.rgbSplit),
@@ -1965,6 +1965,8 @@ void main() {
         const EditorEffectType.builtIn(VideoEffectType.blockGlitch),
         EditorEffectType.datamosh,
         EditorEffectType.pixelSort,
+        EditorEffectType.deepFried,
+        EditorEffectType.pixelStretch,
       ]);
     });
 
@@ -1988,8 +1990,8 @@ void main() {
     });
 
     test('lists the pinch after the fisheye, and the swirl, ripple, fluted '
-        'glass, the tunnels, heat haze and shattered glass under distort, '
-        'after the tilt-shift', () {
+        'glass, frosted glass, the tunnels, heat haze and shattered glass '
+        'under distort, after the tilt-shift', () {
       expect(EditorEffectCategory.distort.types, [
         const EditorEffectType.builtIn(VideoEffectType.mirror),
         const EditorEffectType.builtIn(VideoEffectType.kaleidoscope),
@@ -2002,6 +2004,7 @@ void main() {
         EditorEffectType.swirl,
         EditorEffectType.ripple,
         EditorEffectType.flutedGlass,
+        EditorEffectType.frostedGlass,
         EditorEffectType.tunnel,
         EditorEffectType.spiralTunnel,
         EditorEffectType.heatHaze,
@@ -2010,8 +2013,8 @@ void main() {
     });
 
     test('lists the light rays, anamorphic, prism, window light, spotlight, '
-        'disco, laser, lightning, lens flare, police lights and aurora under '
-        'light, after the light leak', () {
+        'disco, laser, lightning, lens flare, police lights, aurora, '
+        'firelight and black light under light, after the light leak', () {
       expect(EditorEffectCategory.light.types, [
         const EditorEffectType.builtIn(VideoEffectType.strobe),
         const EditorEffectType.builtIn(VideoEffectType.negativeFlash),
@@ -2029,6 +2032,8 @@ void main() {
         EditorEffectType.lensFlare,
         EditorEffectType.policeLights,
         EditorEffectType.aurora,
+        EditorEffectType.firelight,
+        EditorEffectType.blackLight,
       ]);
     });
 
@@ -2105,6 +2110,7 @@ void main() {
         EditorEffectType.leaves,
         EditorEffectType.blossoms,
         EditorEffectType.butterflies,
+        EditorEffectType.paperPlanes,
         EditorEffectType.confetti,
         EditorEffectType.emojiRain,
         EditorEffectType.money,
@@ -2148,11 +2154,93 @@ void main() {
       expect(EditorEffectType.shootingStars.customId, 'divine.shootingStars');
     });
 
+    test('lets the paper planes glide by as particles that never count as '
+        'flashing, all through their window', () {
+      const type = EditorEffectType.paperPlanes;
+      expect(type.customId, 'divine.paperPlanes');
+      expect(type.category, EditorEffectCategory.particles);
+      expect(type.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(paperPlanesVideoEffectId), isFalse);
+      expect(type.supportsOnBeat, isFalse);
+      expect(type.exclusiveGroup, isNull);
+      expect(type.placement, EditorEffectPlacement.wholeVideo);
+    });
+
     test('lets the fireworks burst without counting as flashing, so they '
         'neither replace a flashing effect nor need the content warning', () {
       expect(EditorEffectType.fireworks.isFlashing, isFalse);
       expect(EditorEffectType.fireworks.exclusiveGroup, isNull);
       expect(isFlashingCustomVideoEffect(fireworksVideoEffectId), isFalse);
+    });
+
+    test('lets the firelight flicker without counting as flashing, so it '
+        'needs no content warning and plays all through its window', () {
+      const firelight = EditorEffectType.firelight;
+      expect(firelight.customId, 'divine.firelight');
+      expect(firelight.category, EditorEffectCategory.light);
+      expect(firelight.isFlashing, isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: firelightVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(firelight.supportsOnBeat, isFalse);
+      expect(firelight.exclusiveGroup, isNull);
+      expect(firelight.placement, EditorEffectPlacement.wholeVideo);
+    });
+
+    test('holds the black light still, so it needs no content warning and '
+        'plays all through its window without being timed to it', () {
+      const blackLight = EditorEffectType.blackLight;
+      expect(blackLight.customId, 'divine.blackLight');
+      expect(blackLight.category, EditorEffectCategory.light);
+      expect(blackLight.isFlashing, isFalse);
+      expect(isFlashingCustomVideoEffect(blackLightVideoEffectId), isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: blackLightVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(blackLight.supportsOnBeat, isFalse);
+      expect(blackLight.exclusiveGroup, isNull);
+      expect(blackLight.placement, EditorEffectPlacement.wholeVideo);
+    });
+
+    test('lets the pixel stretch drift its cut line without counting as '
+        'flashing, so it needs no content warning', () {
+      const stretch = EditorEffectType.pixelStretch;
+      expect(stretch.customId, 'divine.pixelStretch');
+      expect(stretch.category, EditorEffectCategory.glitch);
+      expect(stretch.isFlashing, isFalse);
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: const [
+            CustomVideoEffect(
+              id: pixelStretchVideoEffectId,
+              params: {EditorVideoEffect.intensityParam: 1.0},
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+      expect(stretch.exclusiveGroup, isNull);
+      expect(stretch.placement, EditorEffectPlacement.wholeVideo);
+      expect(stretch.canFade, isTrue);
     });
 
     test('plays the camcorder, the handheld screen, the film burn, the LED '
@@ -2290,7 +2378,8 @@ void main() {
     });
 
     test('lists the paintings, drawing, prints, crafts, neon, characters, '
-        'camera views and the hologram under art, right after retro', () {
+        'camera views, the hologram and the emboss under art, right after '
+        'retro', () {
       expect(EditorEffectCategory.values.indexOf(EditorEffectCategory.art), 1);
       expect(EditorEffectCategory.art.types, [
         EditorEffectType.watercolor,
@@ -2309,6 +2398,7 @@ void main() {
         EditorEffectType.nightVision,
         EditorEffectType.xRay,
         EditorEffectType.hologram,
+        EditorEffectType.emboss,
       ]);
       for (final type in EditorEffectCategory.art.types) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
@@ -2746,14 +2836,17 @@ void main() {
         endTime: end,
       );
 
-      test('hands the handheld sway, the speed lines, the hologram and the '
-          'film burn how long their window lasts, which they repeat or burn '
-          'through over', () {
+      test('hands the handheld sway, the speed lines, the hologram, the '
+          'film burn, the firelight and the pixel stretch how long their '
+          'window lasts, which they repeat, burn through or blend their '
+          'flicker or drift back over', () {
         for (final type in [
           EditorEffectType.handheldSway,
           EditorEffectType.speedLines,
           EditorEffectType.hologram,
           EditorEffectType.filmBurn,
+          EditorEffectType.firelight,
+          EditorEffectType.pixelStretch,
         ]) {
           expect(
             customVideoEffectRenderParams(looping(type), plain, const []),

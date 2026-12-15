@@ -590,11 +590,22 @@ final class DivineCameraSlowMotionTests: XCTestCase {
     XCTAssertEqual(SlowMotion.writerTime(frame, anchor: anchor, slowdown: 1), frame)
   }
 
+  func testWritesTakesInATimeScaleEveryRateDivides() {
+    // The committed take is already in this time scale, so the retime test
+    // cannot catch it changing: at the writer's default, 600, a 240 fps
+    // take's frames land 2 and 3 ticks apart.
+    for rate in SlowMotion.frameRates {
+      XCTAssertEqual(SlowMotion.mediaTimeScale % CMTimeScale(rate), 0, "\(rate) fps")
+    }
+  }
+
   func testRetimeSlowsAFileWithoutDroppingFrames() throws {
     let url = FileManager.default.temporaryDirectory
       .appendingPathComponent("slowmo-\(UUID().uuidString).mp4")
     defer { try? FileManager.default.removeItem(at: url) }
-    try writeClip(to: url, frames: 24, frameRate: 240)
+    try XCTUnwrap(
+      Data(base64Encoded: Self.takeBase64, options: .ignoreUnknownCharacters)
+    ).write(to: url)
 
     XCTAssertNil(SlowMotion.retime(fileAt: url, slowdown: 8))
 
@@ -617,55 +628,59 @@ final class DivineCameraSlowMotionTests: XCTestCase {
     XCTAssertEqual(try Data(contentsOf: url), Data("not a movie".utf8))
   }
 
-  /// Writes `frames` gray frames, `1 / frameRate` apart, as an H.264 file
-  /// the way the camera writes a slow-motion take.
-  private func writeClip(to url: URL, frames: Int, frameRate: Int32) throws {
-    let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-    let input = AVAssetWriterInput(
-      mediaType: .video,
-      outputSettings: [
-        AVVideoCodecKey: AVVideoCodecType.h264,
-        AVVideoWidthKey: 128,
-        AVVideoHeightKey: 128,
-        // As the camera writes a slow-motion take.
-        AVVideoCompressionPropertiesKey: [AVVideoAllowFrameReorderingKey: false],
-      ]
-    )
-    input.expectsMediaDataInRealTime = false
-    input.mediaTimeScale = SlowMotion.mediaTimeScale
-    let adaptor = AVAssetWriterInputPixelBufferAdaptor(
-      assetWriterInput: input,
-      sourcePixelBufferAttributes: [
-        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-        kCVPixelBufferWidthKey as String: 128,
-        kCVPixelBufferHeightKey as String: 128,
-      ]
-    )
-    writer.add(input)
-    XCTAssertTrue(writer.startWriting())
-    writer.startSession(atSourceTime: .zero)
-    for index in 0..<frames {
-      while !input.isReadyForMoreMediaData {
-        RunLoop.current.run(until: Date().addingTimeInterval(0.01))
-      }
-      var buffer: CVPixelBuffer?
-      CVPixelBufferPoolCreatePixelBuffer(nil, try XCTUnwrap(adaptor.pixelBufferPool), &buffer)
-      let frame = try XCTUnwrap(buffer)
-      CVPixelBufferLockBaseAddress(frame, [])
-      memset(
-        CVPixelBufferGetBaseAddress(frame), Int32(index * 8 % 256),
-        CVPixelBufferGetDataSize(frame))
-      CVPixelBufferUnlockBaseAddress(frame, [])
-      XCTAssertTrue(
-        adaptor.append(frame, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: frameRate)))
-    }
-    input.markAsFinished()
-    writer.endSession(atSourceTime: CMTime(value: CMTimeValue(frames), timescale: frameRate))
-    let finished = expectation(description: "clip written")
-    writer.finishWriting { finished.fulfill() }
-    wait(for: [finished], timeout: 10)
-    XCTAssertEqual(writer.status, .completed)
-  }
+  /// A 240 fps take as the camera writes one: 24 grey 64×64 H.264 frames,
+  /// 1/240 s apart in the 9600 media timescale, without frame reordering.
+  /// Committed rather than encoded per run: `AVAssetWriter` runs an offline
+  /// encode at utility priority, and on a busy CI simulator that encode made
+  /// no progress for minutes.
+  private static let takeBase64 = """
+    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
+    AAA2AAAAFHN0Y28AAAAAAAAAAQAAACw=
+    """
 
   /// The presentation times of `asset`'s video samples, in seconds, sorted.
   private func presentationTimes(in asset: AVAsset) throws -> [Double] {
@@ -1924,6 +1939,754 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     }
   }
 
+  func testLoopingRebuildWaitsForSeekBeforePlayingReplacement() throws {
+    let player = try playLooping()
+    var replacementRates: [Float] = []
+    let observation = player.observe(\.currentItem, options: [.prior, .new]) { player, _ in
+      replacementRates.append(player.rate)
+    }
+
+    _ = try invoke("setLooping", ["looping": false])
+    observation.invalidate()
+
+    // A replacement inherits the player's rate. It must not run from its
+    // own start and finish while the seek back to the old position waits.
+    XCTAssertFalse(replacementRates.isEmpty, "the rebuild must replace the queue")
+    XCTAssertEqual(
+      replacementRates.filter { $0 != 0 }, [],
+      "the replacement must stay paused until its restoration seek lands"
+    )
+    try waitForState("the restored clip plays on to its end") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testConsecutiveLoopingRebuildsPreservePlaybackIntent() throws {
+    try playLooping()
+    let reportsBeforeRebuilds = registrar.fakeMessenger.sentMessages.count
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("setLooping", ["looping": false])
+
+    try waitForState("the latest rebuild plays on to its end", since: reportsBeforeRebuilds) {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testLoopingRebuildFollowedBySeekKeepsPlaying() throws {
+    try playLooping()
+    let reportsBeforeSeek = registrar.fakeMessenger.sentMessages.count
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("seekTo", ["positionMs": 400])
+
+    try waitForState("the resynchronized clip plays on to its end", since: reportsBeforeSeek) {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testLoopingRebuildWhileInactivePreservesForegroundResume() throws {
+    let player = try playLooping()
+    _ = try invoke("setLooping", ["looping": false])
+    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    defer {
+      NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+    // Complete a resynchronization seek while inactive, as detached clips
+    // send, before returning to the foreground.
+    _ = try invoke("seekTo", ["positionMs": 400])
+    XCTAssertEqual(player.rate, 0, "the rebuilding player must stay paused while inactive")
+
+    let reportsBeforeForeground = registrar.fakeMessenger.sentMessages.count
+    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+    try waitForState("the rebuild resumes and plays to its end", since: reportsBeforeForeground) {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testPlayDuringLoopingRebuildWaitsForRestoration() throws {
+    let player = try playLooping()
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("play")
+
+    XCTAssertEqual(player.rate, 0, "play must wait for the pending restoration seek")
+    try waitForState("explicit play resumes after restoration") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testPlaybackSpeedDuringLoopingRebuildWaitsForRestoration() throws {
+    let player = try playLooping()
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("setPlaybackSpeed", ["speed": 2.0])
+
+    XCTAssertEqual(player.rate, 0, "a speed change must not start the replacement before seeking")
+    try waitForState("the restored clip plays at the new speed") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testImmediateForegroundDuringLoopingRebuildWaitsForRestoration() throws {
+    let player = try playLooping()
+    _ = try invoke("setLooping", ["looping": false])
+    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+    XCTAssertEqual(player.rate, 0, "foreground must wait for the pending restoration seek")
+    try waitForState("foreground resumes after restoration") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testConsecutiveLoopingRebuildsRestoreTheOriginalPlayhead() throws {
+    let player = try playLooping()
+    try pollUntil("the original clip moves away from its start") {
+      let position = player.currentTime().seconds
+      return position > 0.35 && position < 0.65
+    }
+    let originalPosition = player.currentTime().seconds
+    let resumed = expectation(description: "latest rebuild resumes")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("setLooping", ["looping": false])
+    wait(for: [resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(
+      try XCTUnwrap(resumedPosition), originalPosition - 0.01,
+      "the second rebuild must retain the original playhead, not the replacement's start"
+    )
+  }
+
+  func testNewerSeekOwnsLoopingRebuildResume() throws {
+    let player = try playLooping()
+    let resumed = expectation(description: "latest seek resumes")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("seekTo", ["positionMs": 700])
+    wait(for: [resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(
+      try XCTUnwrap(resumedPosition), 0.69,
+      "a superseded rebuild completion must not resume before the winning seek"
+    )
+  }
+
+  func testPlayCanResumeAPausedLoopingRebuild() throws {
+    let player = try playLooping()
+    _ = try invoke("pause")
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("play")
+
+    XCTAssertEqual(player.rate, 0, "play still waits for the paused rebuild's seek")
+    try waitForState("a new play request resumes the paused rebuild") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testPositiveSpeedCanResumeAPausedLoopingRebuild() throws {
+    let player = try playLooping()
+    _ = try invoke("pause")
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("setPlaybackSpeed", ["speed": 2.0])
+
+    XCTAssertEqual(player.rate, 0, "speed still waits for the paused rebuild's seek")
+    try waitForState("a positive speed request resumes the paused rebuild") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testJumpSupersedingALoopingRebuildRetainsPlaybackIntent() throws {
+    let player = try playLooping()
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let jumped = expectation(description: "the winning jump is answered")
+    var rateWhenAnswered: Float = 0
+
+    _ = try invoke("setLooping", ["looping": false])
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "jumpToClip", arguments: ["index": 0]
+    ))) { _ in
+      rateWhenAnswered = player.rate
+      jumped.fulfill()
+    }
+    wait(for: [jumped], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThan(rateWhenAnswered, 0, "the winning jump must consume the pending resume")
+    try waitForState("playback continues after the winning jump") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testRebuildAfterANewerSeekRetainsTheNewTarget() throws {
+    let player = try playLooping()
+    let resumed = expectation(description: "last rebuild resumes at the newer target")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let sought = expectation(description: "superseded user seek is answered")
+
+    _ = try invoke("setLooping", ["looping": false])
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 700]
+    ))) { _ in sought.fulfill() }
+    _ = try invoke("setLooping", ["looping": false])
+    wait(for: [sought, resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(
+      try XCTUnwrap(resumedPosition), 0.69,
+      "a later rebuild must carry the newer seek target, not the abandoned original target"
+    )
+  }
+
+  func testFrameRecoveryDuringLoopingRebuildRetainsPlaybackIntent() throws {
+    let player = try playLooping()
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let recover = try XCTUnwrap(instance.textureOutput?.onSeekStuck)
+    _ = try invoke("setLooping", ["looping": false])
+    // A recovery callback for another position must not cancel the pending
+    // looping restoration or drop its playback intent.
+    recover(CMTime(seconds: 0.4, preferredTimescale: 600))
+
+    try waitForState("frame recovery retains the rebuilding player's resume") {
+      $0["status"] as? String == "completed"
+    }
+    XCTAssertEqual(player.rate, 0, "the non-looping clip ends normally")
+  }
+
+  func testCancelledLoopingRebuildSeekDoesNotStrandPlayback() throws {
+    let player = try playLooping()
+    _ = try invoke("setLooping", ["looping": false])
+    let item = try XCTUnwrap(player.currentItem)
+    item.cancelPendingSeeks()
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    try waitForPendingSeekToFinish(instance)
+
+    _ = try invoke("play")
+    XCTAssertGreaterThan(
+      player.rate, 0,
+      "an interrupted restoration seek must release the playback gate"
+    )
+    try waitForState("explicit play after a cancelled rebuild plays to its end") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testCancelledSeekFromTheEndDoesNotAutoPlayLaterSeek() throws {
+    _ = try invoke("play")
+    try waitForState("the clip plays to its end") { $0["status"] as? String == "completed" }
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let player = try XCTUnwrap(instance.getPlayer())
+    let item = try XCTUnwrap(player.currentItem)
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let cancelled = expectation(description: "abandoned seek from the end is answered")
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 0]
+    ))) { _ in cancelled.fulfill() }
+    item.cancelPendingSeeks()
+    wait(for: [cancelled], timeout: Self.mediaTimeout)
+    try waitForPendingSeekToFinish(instance)
+    XCTAssertEqual(player.rate, 0)
+
+    _ = try invoke("seekTo", ["positionMs": 300])
+    let output = try XCTUnwrap(instance.textureOutput)
+    try pollUntil("the later paused seek delivers its frame") {
+      output.shownFrameTime.isNumeric && abs(output.shownFrameTime.seconds - 0.3) < 0.04
+    }
+    XCTAssertEqual(
+      player.rate, 0,
+      "an abandoned seek from the end must not auto-play a later paused seek"
+    )
+  }
+
+  func testEnablingLoopingRestoresAPlayingClip() throws {
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    _ = try invoke("play")
+    try pollUntil("the non-looping clip moves away from its start") {
+      let position = player.currentTime().seconds
+      return position > 0.2 && position < 0.7
+    }
+    let originalPosition = player.currentTime().seconds
+    let resumed = expectation(description: "the looping queue resumes")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+
+    _ = try invoke("setLooping", ["looping": true])
+    wait(for: [resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(resumedPosition), originalPosition - 0.01)
+  }
+
+  func testNewLoadRetiresAnOldMediaLoopingRestoration() throws {
+    let player = try playLooping()
+    try pollUntil("the outgoing clip moves away from its start") {
+      let position = player.currentTime().seconds
+      return position > 0.35 && position < 0.65
+    }
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let loaded = expectation(description: "the new media is installed")
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips",
+      arguments: ["clips": [["uri": clipURL.path, "startMs": 0]], "startPositionMs": 700]
+    ))) { _ in loaded.fulfill() }
+    _ = try invoke("setLooping", ["looping": false])
+    let outgoingItem = try XCTUnwrap(player.currentItem)
+    // Cancelling the outgoing seek keeps the old item from resuming before
+    // `setClips` finishes preparing, while install-time invalidation also
+    // retires any still-live outgoing gate when replacement arrives first.
+    outgoingItem.cancelPendingSeeks()
+    wait(for: [loaded], timeout: Self.mediaTimeout)
+    XCTAssertFalse(player.currentItem === outgoingItem)
+
+    _ = try invoke("play")
+
+    XCTAssertGreaterThan(player.rate, 0, "an old media gate must not hold the incoming media")
+    XCTAssertGreaterThanOrEqual(player.currentTime().seconds, 0.69)
+  }
+
+  func testStaleFrameRecoveryCannotConsumeANewerOrdinarySeek() throws {
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let player = try XCTUnwrap(instance.getPlayer())
+    let recover = try XCTUnwrap(instance.textureOutput?.onSeekStuck)
+    _ = try invoke("play")
+    try waitForState("the clip reaches its end") { $0["status"] as? String == "completed" }
+    let resumed = expectation(description: "the current seek resumes")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let sought = expectation(description: "the current seek is answered")
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 700]
+    ))) { _ in sought.fulfill() }
+    recover(.zero)
+    wait(for: [sought, resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(
+      try XCTUnwrap(resumedPosition), 0.69,
+      "an obsolete recovery must not redirect and resume the current ordinary seek"
+    )
+  }
+
+  func testMatchingFrameRecoveryKeepsOrdinarySeekPlaybackIntent() throws {
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let player = try XCTUnwrap(instance.getPlayer())
+    let recover = try XCTUnwrap(instance.textureOutput?.onSeekStuck)
+    _ = try invoke("play")
+    try waitForState("the clip reaches its end") { $0["status"] as? String == "completed" }
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let sought = expectation(description: "the retried seek is answered")
+    let reportsBeforeSeek = registrar.fakeMessenger.sentMessages.count
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 700]
+    ))) { _ in sought.fulfill() }
+    recover(CMTime(value: 700, timescale: 1000))
+    wait(for: [sought], timeout: Self.mediaTimeout)
+    try waitForState("a current-position recovery still plays to the end", since: reportsBeforeSeek) {
+      $0["status"] as? String == "completed"
+    }
+    XCTAssertEqual(player.rate, 0)
+  }
+
+  func testMatchingFrameRecoveryKeepsLoopingRestorationIntent() throws {
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let player = try XCTUnwrap(instance.getPlayer())
+    let recover = try XCTUnwrap(instance.textureOutput?.onSeekStuck)
+    _ = try invoke("seekTo", ["positionMs": 400])
+    let target = player.currentTime()
+    _ = try invoke("setLooping", ["looping": false])
+    recover(target)
+    _ = try invoke("play")
+
+    XCTAssertEqual(player.rate, 0, "a matching retry still owns the deferred play")
+    try waitForState("the matching restoration retry plays to the end") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testLoopingRestorationPausesOverlayTransportAndSpeed() throws {
+    let audioURL = try makeSilentOverlay()
+    defer {
+      _ = try? invoke("removeAllAudioTracks")
+      try? FileManager.default.removeItem(at: audioURL)
+    }
+    _ = try invoke("setAudioTracks", ["tracks": [["uri": audioURL.path]]])
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let manager = try XCTUnwrap(
+      Mirror(reflecting: instance).descendant("audioOverlayManager") as? AudioOverlayManager
+    )
+    let entries = try XCTUnwrap(
+      Mirror(reflecting: manager).descendant("overlays") as? [AudioOverlayEntry]
+    )
+    let overlay = try XCTUnwrap(entries.first?.player)
+    let video = try playLooping()
+    try pollUntil("the real audio overlay clock is playing") {
+      overlay.rate > 0 && overlay.currentTime().seconds > 0.02
+    }
+
+    _ = try invoke("setLooping", ["looping": false])
+    XCTAssertEqual(overlay.rate, 0, "the overlay must pause with the rebuilding picture")
+    _ = try invoke("setPlaybackSpeed", ["speed": 2.0])
+    XCTAssertEqual(overlay.rate, 0, "a pending speed change must not restart the overlay")
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let sought = expectation(description: "the winning seek answers after restoring transport")
+    var videoRateWhenAnswered: Float = 0
+    var overlayRateWhenAnswered: Float = 0
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 400]
+    ))) { _ in
+      videoRateWhenAnswered = video.rate
+      overlayRateWhenAnswered = overlay.rate
+      sought.fulfill()
+    }
+    wait(for: [sought], timeout: Self.mediaTimeout)
+    XCTAssertGreaterThan(videoRateWhenAnswered, 0)
+    XCTAssertGreaterThan(
+      overlayRateWhenAnswered, 0, "the winning seek must resync/reactivate the audio transport"
+    )
+  }
+
+  func testLoopingRebuildRetainsAnOrdinarySeeksEndResumeIntent() throws {
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    _ = try invoke("play")
+    try waitForState("the clip reaches its end") { $0["status"] as? String == "completed" }
+    let resumed = expectation(description: "the rebuild retains the ordinary seek's resume")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let sought = expectation(description: "the superseded ordinary seek is answered")
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 700]
+    ))) { _ in sought.fulfill() }
+    _ = try invoke("setLooping", ["looping": false])
+    wait(for: [sought, resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(resumedPosition), 0.69)
+  }
+
+  func testOlderPausedFrameCompletionCannotStrandANewerRestoration() throws {
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let player = try XCTUnwrap(instance.getPlayer())
+    _ = try invoke("seekTo", ["positionMs": 400])
+    let item = try XCTUnwrap(player.currentItem)
+    let oldFrameTime = player.currentTime()
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let sought = expectation(description: "the newer seek is answered")
+    let resumed = expectation(description: "the newer restoration resumes")
+    var resumedPosition: Double?
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      guard player.rate > 0, resumedPosition == nil else { return }
+      resumedPosition = player.currentTime().seconds
+      resumed.fulfill()
+    }
+    defer { observation.invalidate() }
+
+    _ = try invoke("setLooping", ["looping": false])
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "seekTo", arguments: ["positionMs": 700]
+    ))) { _ in sought.fulfill() }
+    _ = try invoke("play")
+    // The existing paused-frame callback must not step a newer seek out
+    // from under its owner just because restoration intentionally pauses it.
+    instance.finishPausedPreroll(player, item: item, at: oldFrameTime)
+    wait(for: [sought, resumed], timeout: Self.mediaTimeout)
+
+    XCTAssertGreaterThanOrEqual(try XCTUnwrap(resumedPosition), 0.59)
+  }
+
+  func testNewLoadDropsTheOutgoingLoopResume() throws {
+    let player = try playLooping()
+    try pollUntil("the outgoing clip moves away from its start") {
+      let position = player.currentTime().seconds
+      return position > 0.35 && position < 0.65
+    }
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let loaded = expectation(description: "the new media is installed")
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips",
+      arguments: ["clips": [["uri": clipURL.path, "startMs": 0]], "startPositionMs": 700]
+    ))) { _ in loaded.fulfill() }
+    _ = try invoke("setLooping", ["looping": false])
+    let outgoingItem = try XCTUnwrap(player.currentItem)
+    outgoingItem.cancelPendingSeeks()
+    wait(for: [loaded], timeout: Self.mediaTimeout)
+    XCTAssertFalse(player.currentItem === outgoingItem)
+    XCTAssertEqual(player.rate, 0, "the incoming media starts paused")
+    var unexpectedPlay = false
+    let observation = player.observe(\.rate, options: [.new]) { player, _ in
+      if player.rate > 0 { unexpectedPlay = true }
+    }
+    defer { observation.invalidate() }
+    // The ordinary seek's reply follows consumption of any deferred intent;
+    // observe the real transport rather than waiting an arbitrary interval.
+    _ = try invoke("seekTo", ["positionMs": 300])
+    if !unexpectedPlay, player.rate == 0 {
+      let output = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.textureOutput)
+      try pollUntil("the paused ordinary seek delivers its new frame") {
+        output.shownFrameTime.isNumeric && abs(output.shownFrameTime.seconds - 0.3) < 0.04
+      }
+    }
+
+    XCTAssertEqual(player.rate, 0, "outgoing restoration must not start the new media")
+    XCTAssertFalse(unexpectedPlay, "no play was requested on the incoming media")
+  }
+
+  func testLoopingChangeKeepsAnEarnedForegroundSeekResume() throws {
+    defer {
+      NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+    let player = try prepareEarnedForegroundSeekResume()
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+
+    _ = try invoke("setLooping", ["looping": false])
+    try waitForPendingSeekToFinish(instance)
+    XCTAssertEqual(player.rate, 0, "the rebuilt clip must remain paused while inactive")
+    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+    XCTAssertGreaterThan(player.rate, 0, "the completed background seek earned a foreground resume")
+    XCTAssertGreaterThanOrEqual(player.currentTime().seconds, 0.39)
+  }
+
+  func testPauseAfterLoopingChangeCancelsAnEarnedForegroundResume() throws {
+    defer {
+      NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+    let player = try prepareEarnedForegroundSeekResume()
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("pause")
+    try waitForPendingSeekToFinish(instance)
+    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+    XCTAssertEqual(player.rate, 0, "explicit pause still cancels the earned foreground resume")
+  }
+
+  func testStopAfterLoopingChangeCancelsAnEarnedForegroundResume() throws {
+    defer {
+      NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+    let player = try prepareEarnedForegroundSeekResume()
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("stop")
+    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+    XCTAssertEqual(player.rate, 0)
+    XCTAssertNil(player.currentItem)
+    XCTAssertEqual(latestState()?["status"] as? String, "idle")
+  }
+
+  func testSupersededLoadStartDoesNotRefreshItsOldFrameTarget() throws {
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId))
+    let player = try XCTUnwrap(instance.getPlayer())
+    let output = try XCTUnwrap(instance.textureOutput)
+    let outgoingItem = try XCTUnwrap(player.currentItem)
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let loaded = expectation(description: "the superseded load start is answered")
+    let sought = expectation(description: "the newer user seek is answered")
+    var newerSeekSent = false
+    var targetAtLoadReply = CMTime.invalid
+    let observation = player.observe(\.currentItem, options: [.new]) { player, _ in
+      guard let item = player.currentItem, item !== outgoingItem, !newerSeekSent else { return }
+      // Issue the ordinary next command after installation has reached its
+      // awaited start seek, without delaying or replacing AVFoundation callbacks.
+      DispatchQueue.main.async {
+        guard !newerSeekSent else { return }
+        newerSeekSent = true
+        handler(Self.codec.encode(FlutterMethodCall(
+          methodName: "seekTo", arguments: ["positionMs": 700]
+        ))) { _ in sought.fulfill() }
+      }
+    }
+    defer { observation.invalidate() }
+
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips",
+      arguments: ["clips": [["uri": clipURL.path, "startMs": 0]], "startPositionMs": 100]
+    ))) { _ in
+      XCTAssertTrue(newerSeekSent, "the start seek must actually have been superseded")
+      targetAtLoadReply = Mirror(reflecting: output).descendant("pendingSeekTime") as? CMTime ?? .invalid
+      loaded.fulfill()
+    }
+    wait(for: [loaded, sought], timeout: Self.mediaTimeout)
+
+    XCTAssertFalse(
+      targetAtLoadReply.isNumeric && abs(targetAtLoadReply.seconds - 0.1) < 0.001,
+      "the superseded load must not prime its obsolete 100 ms frame"
+    )
+    XCTAssertGreaterThanOrEqual(player.currentTime().seconds, 0.69)
+    try pollUntil("the newer seek produces its requested frame") {
+      output.shownFrameTime.isNumeric && output.shownFrameTime.seconds >= 0.69
+    }
+  }
+
+  func testFreshLoadStartStillWarmsItsRequestedFrame() throws {
+    let id = Self.playerId - 1
+    let channel = "divine_video_player/player_\(id)"
+    plugin.handle(
+      FlutterMethodCall(methodName: "create", arguments: ["id": id, "useTexture": true])
+    ) { _ in }
+    defer {
+      plugin.handle(FlutterMethodCall(methodName: "dispose", arguments: ["id": id])) { _ in }
+    }
+    let instance = try XCTUnwrap(PlayerRegistry.shared.get(id))
+    XCTAssertNil(instance.getPlayer(), "this control must exercise initial player creation")
+
+    _ = try invoke(
+      "setClips",
+      ["clips": [["uri": clipURL.path, "startMs": 0]], "startPositionMs": 400],
+      on: channel
+    )
+    let player = try XCTUnwrap(instance.getPlayer())
+    let output = try XCTUnwrap(instance.textureOutput)
+    try pollUntil("the current load start produces its requested paused frame") {
+      output.shownFrameTime.isNumeric && abs(output.shownFrameTime.seconds - 0.4) < 0.04
+    }
+
+    XCTAssertEqual(player.rate, 0)
+    XCTAssertGreaterThanOrEqual(player.currentTime().seconds, 0.39)
+  }
+
+  func testStopRetiresPendingClipLoadWithoutCancellingPreload() throws {
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let loaded = expectation(description: "the stopped load caller is settled")
+    let preloaded = expectation(description: "instance-free preload still completes")
+    var loadReply: Any?
+    var preloadReply: Any?
+    plugin.handle(FlutterMethodCall(
+      methodName: "preload", arguments: ["clips": [["uri": clipURL.path, "startMs": 0]]]
+    )) { reply in
+      preloadReply = reply
+      preloaded.fulfill()
+    }
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips",
+      arguments: ["clips": [["uri": clipURL.path, "startMs": 0]], "startPositionMs": 700]
+    ))) { reply in
+      loadReply = reply.flatMap { Self.codec.decodeEnvelope($0) }
+      loaded.fulfill()
+    }
+
+    _ = try invoke("stop")
+    wait(for: [loaded, preloaded], timeout: Self.mediaTimeout)
+
+    XCTAssertEqual((loadReply as? FlutterError)?.code, "CANCELLED")
+    XCTAssertNil(preloadReply, "stopping an instance must not cancel global metadata preload")
+    XCTAssertNil(player.currentItem, "the accepted old load must not reinstall media after stop")
+    XCTAssertEqual(latestState()?["status"] as? String, "idle")
+
+    _ = try invoke("setClips", ["clips": [["uri": clipURL.path, "startMs": 0]]])
+    try waitForLoad("a new load after stop still succeeds paused")
+    XCTAssertNotNil(player.currentItem)
+    XCTAssertEqual(player.rate, 0)
+  }
+
+  func testSetClipsAfterCompletedAndErrorLoadsReadyAndPlays() throws {
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    _ = try invoke("play")
+    try waitForState("the outgoing clip plays to its end") {
+      $0["status"] as? String == "completed"
+    }
+
+    let reportsAfterComplete = registrar.fakeMessenger.sentMessages.count
+    _ = try invoke("setClips", ["clips": [["uri": clipURL.path, "startMs": 0]]])
+    XCTAssertEqual(
+      latestState()?["status"] as? String, "paused",
+      "reloading directly after completion must clear the outgoing completed status"
+    )
+    XCTAssertEqual(player.rate, 0, "the reloaded clip starts paused")
+
+    _ = try invoke("play")
+    XCTAssertGreaterThan(player.rate, 0)
+    try waitForState("the reloaded clip plays to its end", since: reportsAfterComplete) {
+      $0["status"] as? String == "completed"
+    }
+
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    let errored = expectation(description: "an empty setClips fails with COMPOSITION_ERROR")
+    var errorReply: Any?
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips", arguments: ["clips": []]
+    ))) { reply in
+      errorReply = reply.flatMap { Self.codec.decodeEnvelope($0) }
+      errored.fulfill()
+    }
+    wait(for: [errored], timeout: Self.mediaTimeout)
+    XCTAssertEqual((errorReply as? FlutterError)?.code, "COMPOSITION_ERROR")
+    XCTAssertEqual(latestState()?["status"] as? String, "error")
+    XCTAssertNotNil(latestState()?["errorCode"])
+
+    let reportsAfterError = registrar.fakeMessenger.sentMessages.count
+    _ = try invoke("setClips", ["clips": [["uri": clipURL.path, "startMs": 0]]])
+    XCTAssertEqual(
+      latestState()?["status"] as? String, "paused",
+      "reloading directly after an error must clear the outgoing error status"
+    )
+    XCTAssertNil(latestState()?["errorCode"])
+    XCTAssertNil(latestState()?["errorMessage"])
+    XCTAssertEqual(player.rate, 0, "the clip reloaded after error starts paused")
+
+    _ = try invoke("play")
+    XCTAssertGreaterThan(player.rate, 0)
+    try waitForState("the clip reloaded after error plays to its end", since: reportsAfterError) {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  private func prepareEarnedForegroundSeekResume() throws -> AVPlayer {
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    _ = try invoke("play")
+    try waitForState("the clip reaches its end") { $0["status"] as? String == "completed" }
+    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    _ = try invoke("seekTo", ["positionMs": 400])
+    XCTAssertEqual(player.rate, 0)
+    return player
+  }
+
+  private func waitForPendingSeekToFinish(_ instance: DivineVideoPlayerInstance) throws {
+    try pollUntil("the real restoration seek finishes while inactive") {
+      let owner = try XCTUnwrap(
+        Mirror(reflecting: instance).children.first { $0.label == "pendingSeek" }
+      )
+      return Mirror(reflecting: owner.value).children.isEmpty
+    }
+  }
+
   func testPauseDuringLoopingRebuildStaysPaused() throws {
     let player = try playLooping()
     // Far enough in that the rebuild's seek back to here is told apart from
@@ -1974,6 +2737,30 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     RunLoop.main.run(until: Date().addingTimeInterval(0.5))
     XCTAssertEqual(player.rate, 0)
     XCTAssertEqual(latestState()?["status"] as? String, "paused")
+  }
+
+  /// A real, silent PCM audio track; transport can be measured without
+  /// requiring an audible output device or reusing the video-only fixture.
+  private func makeSilentOverlay() throws -> URL {
+    func littleEndian(_ value: UInt32) -> Data {
+      Data((0..<4).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) })
+    }
+    let samples = Data(repeating: 0, count: 22_050 * 2 * 2)
+    var wave = Data("RIFF".utf8)
+    wave.append(littleEndian(UInt32(36 + samples.count)))
+    wave.append(Data("WAVEfmt ".utf8))
+    wave.append(littleEndian(16))
+    wave.append(contentsOf: [1, 0, 1, 0])
+    wave.append(littleEndian(22_050))
+    wave.append(littleEndian(44_100))
+    wave.append(contentsOf: [2, 0, 16, 0])
+    wave.append(Data("data".utf8))
+    wave.append(littleEndian(UInt32(samples.count)))
+    wave.append(samples)
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("playback_overlay_\(UUID().uuidString).wav")
+    try wave.write(to: url)
+    return url
   }
 
   /// Plays the clip with looping on, so that a `setLooping(false)` after it
@@ -2538,10 +3325,11 @@ final class DropsVideoEffectTests: XCTestCase {
 
 /// Light leak, light rays, anamorphic, prism, window light, spotlight, disco,
 /// laser, lightning, particles, the intros and outros, tilt-shift, swirl,
-/// ripple, fluted glass, the tunnels, zoom blur, spin blur, comic, 8-bit, 3D
-/// glasses, riso print, colour splash, watercolour, oil paint, pencil sketch,
-/// neon edges, stained glass, ASCII, thermal camera, night vision, X-ray, pop
-/// art, bricks, cross-stitch, paper cut and pixel sort are drawn with Metal
+/// ripple, fluted glass, frosted glass, the tunnels, zoom blur, spin blur,
+/// comic, 8-bit, 3D glasses, riso print, colour splash, watercolour, oil
+/// paint, pencil sketch, neon edges, stained glass, ASCII, thermal camera,
+/// night vision, X-ray, pop art, bricks, cross-stitch, paper cut and pixel
+/// sort are drawn with Metal
 /// kernels on iOS
 /// and macOS (`ShaderVideoEffect`), and with the same shaders in GLSL on
 /// Android and in the effects picker (`shaders/*.frag`). These tests check
@@ -2978,6 +3766,75 @@ final class ShaderVideoEffectTests: XCTestCase {
       // edge, colours or rays moves far more.
       XCTAssertLessThan(difference.worst, 0.003, "intensity \(intensity), \(seconds) s")
     }
+  }
+
+  func testFirelightDrawsWhatTheAndroidShaderDraws() {
+    // Include the loop blend, saturated red and a case with no flicker.
+    let cases:
+      [(
+        intensity: Double, seconds: Double, loop: Double, center: Double, color: Int64,
+        reach: Double, flicker: Double, speed: Double
+      )] = [
+        (0.7, 0.0, 0, 0.35, 0xFFFF_8A2E, 0.55, 1, 1),
+        (1.0, 2.6, 6.3, 0.35, 0xFFFF_8A2E, 0.55, 2, 3),
+        (0.85, 5.9, 6.3, 0.1, 0xFF33_66FF, 0.9, 1.5, 0.5),
+        (1.0, 6.3, 6.3, 0.6, 0xFFFF_D27A, 0.3, 2, 2),
+        (1.0, 2.6, 6.3, 1, 0xFFFF_0000, 1, 2, 3),
+        (1.0, 4.2, 0, 0.9, 0xFFFF_8A2E, 0.25, 0, 1),
+      ]
+    for (intensity, seconds, loop, center, color, reach, flicker, speed) in cases {
+      let effect = FirelightVideoEffect(params: [
+        "intensity": intensity, "durationUs": Int64(loop * 1_000_000), "centerX": center,
+        "color": color, "reach": reach, "flicker": flicker, "speed": speed,
+      ])
+      let rgb: [Double] = [16, 8, 0].map { Double((color >> $0) & 0xFF) / 255 }
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.firelight(
+          px, py, intensity: intensity, seconds: seconds, loop: loop, center: center,
+          color: rgb, reach: reach, flicker: flicker, speed: speed)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // Half-float textures round to about 0.0005; a change to the glow, the
+      // grade or the flicker moves far more.
+      XCTAssertLessThan(difference.worst, 0.003, "intensity \(intensity), \(seconds) s")
+    }
+  }
+
+  func testBlackLightDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, glow: Double)] = [
+      (1.0, 1), (0.45, 1), (0.8, 2), (1.0, 0),
+    ]
+    for (intensity, glow) in cases {
+      let effect = BlackLightVideoEffect(params: ["intensity": intensity, "glow": glow])
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.blackLight(px, py, intensity: intensity, glow: glow)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // Half-float textures round to about 0.0005; a change to the grade, the
+      // colours or the glow moves far more.
+      XCTAssertLessThan(difference.worst, 0.004, "intensity \(intensity), glow \(glow)")
+    }
+  }
+
+  func testBlackLightKeepsTheDarkVioletAndMakesTheBlueSquaresGlow() {
+    // At the bottom left the frame is near black, apart from the
+    // checkerboard's blue squares, which are bright and vivid.
+    let plain = drawn(BlackLightVideoEffect(params: ["intensity": 1.0, "glow": 0]))
+    func at(_ x: Int, _ y: Int) -> [Double] {
+      let i: Int = (y * width + x) * 3
+      return Array(plain[i..<(i + 3)])
+    }
+    let dark: [Double] = at(6, 6)
+    XCTAssertGreaterThan(dark[2], 0.1, "dark parts stay visible")
+    XCTAssertGreaterThan(dark[2], dark[0], "dark parts turn violet")
+    XCTAssertGreaterThan(dark[0], dark[1], "dark parts turn violet")
+    let blue: [Double] = at(18, 6)
+    XCTAssertGreaterThan(blue[2], 0.9, "a vivid blue fluoresces")
+    XCTAssertGreaterThan(blue[2], dark[2] + 0.5, "a vivid blue fluoresces")
+    // The glow spills from the blue square onto the dark one beside it.
+    let glowing = drawn(BlackLightVideoEffect(params: ["intensity": 1.0, "glow": 2]))
+    let i: Int = (6 * width + 10) * 3
+    XCTAssertGreaterThan(glowing[i + 2], plain[i + 2] + 0.05)
   }
 
   func testIntroOutroDrawsWhatTheAndroidShaderDraws() {
@@ -3546,6 +4403,27 @@ final class ShaderVideoEffectTests: XCTestCase {
       }
       let difference = compare(effect, seconds: 0, expected)
       XCTAssertLessThan(difference.worst, 0.003, "intensity \(intensity), angle \(angle)")
+    }
+  }
+
+  func testFrostedGlassDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, frost: Double)] = [
+      (1.0, 1), (0.45, 1), (0.8, 2.6), (1.0, 3),
+    ]
+    for (intensity, frost) in cases {
+      let effect = FrostedGlassVideoEffect(params: ["intensity": intensity, "frost": frost])
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.frostedGlass(px, py, intensity: intensity, frost: frost)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // The GPU and this copy part only where a read lands right on a cell
+      // edge, a few channels a frame. At full frost the reads reach 13 px past
+      // the frame's edges, which pins the mirror there.
+      XCTAssertLessThan(difference.share, 0.0005, "intensity \(intensity), frost \(frost)")
+      // A change to the milk or the sparkle moves each channel by less than
+      // the 0.01 the share counts, but moves the mean well past where the GPU's
+      // rounding leaves it.
+      XCTAssertLessThan(difference.mean, 0.0005, "intensity \(intensity), frost \(frost)")
     }
   }
 
@@ -4376,6 +5254,40 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testEmbossDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, settings: [String: Any])] = [
+      (1.0, [:]), (0.45, [:]), (0.8, ["depth": 2]), (1.0, ["depth": 0]),
+    ]
+    for (intensity, settings) in cases {
+      let effect = EmbossVideoEffect(params: settings.merging(["intensity": intensity]) { $1 })
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.emboss(px, py, intensity: intensity, settings: settings)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      XCTAssertLessThan(
+        difference.worst, 0.006, "intensity \(intensity), \(settings)")
+    }
+  }
+
+  func testEmbossLightsTheSlopesThatFaceTheTopLeft() {
+    // The checkerboard square from x 12 to 24 and y 24 to 36 is brighter than
+    // its neighbours, so it stands up from the plate: its left and top edges
+    // face the light, its right and bottom edges are turned away from it.
+    let plate = drawn(EmbossVideoEffect(params: ["intensity": 1.0]))
+    func at(_ x: Int, _ y: Int) -> Double {
+      let i: Int = (y * width + x) * 3
+      return luma(Array(plate[i..<(i + 3)]))
+    }
+    let middle: Double = at(18, 30)
+    XCTAssertGreaterThan(at(12, 30), middle + 0.1, "left edge")
+    XCTAssertGreaterThan(at(18, 35), middle + 0.1, "top edge")
+    XCTAssertLessThan(at(23, 30), middle - 0.1, "right edge")
+    XCTAssertLessThan(at(18, 24), middle - 0.1, "bottom edge")
+    // Without depth the plate is flat across the edges.
+    let flat = drawn(EmbossVideoEffect(params: ["intensity": 1.0, "depth": 0]))
+    XCTAssertEqual(flat[(30 * width + 12) * 3], flat[(30 * width + 18) * 3], accuracy: 0.02)
+  }
+
   func testPopArtDrawsWhatTheAndroidShaderDraws() {
     let cases: [(intensity: Double, settings: [String: Any])] = [
       (1.0, [:]), (0.45, [:]), (0.8, ["grid": 3]),
@@ -4475,6 +5387,59 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testDeepFriedDrawsWhatTheAndroidShaderDraws() {
+    // On this 144-pixel-wide frame a block pixel is never smaller than one of
+    // the frame's, so every size up to 2.5 draws the default blocks; size 3
+    // is what makes them larger, and off the frame's pixel grid.
+    let cases: [(intensity: Double, settings: [String: Any])] = [
+      (1.0, [:]), (0.7, [:]), (0.9, ["color": 0xFF20_80FF, "size": 3, "grain": 3]),
+      (1.0, ["size": 0.5, "grain": 0]),
+    ]
+    for (intensity, settings) in cases {
+      let effect = DeepFriedVideoEffect(params: settings.merging(["intensity": intensity]) { $1 })
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.deepFried(px, py, intensity: intensity, settings: settings)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // A coefficient right on a quantization step, or a channel right on a
+      // posterized level, can round either way on the GPU and here, and one
+      // coefficient moves its whole block; a change to the blocks, the
+      // tables, the cast or the posterizing moves far more.
+      XCTAssertLessThan(difference.share, 0.005, "intensity \(intensity), \(settings)")
+    }
+  }
+
+  func testPixelStretchDrawsWhatTheAndroidShaderDraws() {
+    // The direction's axis, as the Android shader reads it: down, up, right
+    // and left. The cases cover each direction, a cut line that has drifted
+    // and one at the end of its window, back where it began.
+    let axes: [[Double]] = [[0, -1, 1], [0, 1, 0], [1, 0, 0], [-1, 0, 1]]
+    let cases: [(intensity: Double, seconds: Double, settings: [String: Any])] = [
+      (1.0, 0, [:]), (0.7, 2.4, ["reach": 0.3, "direction": 2, "durationUs": 4_000_000]),
+      (1.0, 5.1, ["reach": 0.75, "speed": 2, "direction": 1, "durationUs": 6_300_000]),
+      (0.8, 1.3, ["speed": 0.5, "direction": 3, "durationUs": 1_500_000]),
+      (1.0, 4.0, ["reach": 0.6, "speed": 1.7, "durationUs": 4_000_000]),
+    ]
+    for (intensity, seconds, settings) in cases {
+      let effect = PixelStretchVideoEffect(
+        params: settings.merging(["intensity": intensity]) { $1 })
+      let direction = (settings["direction"] as? Int) ?? 0
+      let loop = ((settings["durationUs"] as? NSNumber)?.doubleValue ?? 6_300_000) / 1_000_000
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.pixelStretch(
+          px, py, intensity: intensity, seconds: seconds, loop: loop,
+          reach: self.setting(settings, "reach", 0.5), speed: self.setting(settings, "speed", 1),
+          axis: axes[direction])
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // A pixel right on the cut line can fall on either side of it on the
+      // GPU and here; a change to where the cut line lies or drifts, or to
+      // the streaks' colours, moves far more.
+      XCTAssertLessThan(
+        difference.share, 0.01, "intensity \(intensity), \(seconds) s, \(settings)")
+    }
+  }
+
   func testLeavesTheFrameAloneAtNoIntensity() {
     let effects: [ShaderVideoEffect] = [
       LightLeakVideoEffect(params: ["intensity": 0]),
@@ -4486,6 +5451,8 @@ final class ShaderVideoEffectTests: XCTestCase {
       DiscoVideoEffect(params: ["intensity": 0]),
       LaserVideoEffect(params: ["intensity": 0]),
       AuroraVideoEffect(params: ["intensity": 0]),
+      FirelightVideoEffect(params: ["intensity": 0]),
+      BlackLightVideoEffect(params: ["intensity": 0]),
       LightningVideoEffect(params: [
         "intensity": 0, "strikesUs": [0],
         "bolts": [Double](repeating: 0.5, count: LightningStrikes.boltValues),
@@ -4497,6 +5464,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       SwirlVideoEffect(params: ["intensity": 0]),
       RippleVideoEffect(params: ["intensity": 0]),
       FlutedGlassVideoEffect(params: ["intensity": 0]),
+      FrostedGlassVideoEffect(params: ["intensity": 0]),
       TunnelVideoEffect(spiral: false, params: ["intensity": 0]),
       TunnelVideoEffect(spiral: true, params: ["intensity": 0]),
       FisheyeVideoEffect(params: ["intensity": 0]),
@@ -4533,11 +5501,14 @@ final class ShaderVideoEffectTests: XCTestCase {
       NightVisionVideoEffect(params: ["intensity": 0]),
       XRayVideoEffect(params: ["intensity": 0]),
       HologramVideoEffect(params: ["intensity": 0]),
+      EmbossVideoEffect(params: ["intensity": 0]),
       PopArtVideoEffect(params: ["intensity": 0]),
       BricksVideoEffect(params: ["intensity": 0]),
       CrossStitchVideoEffect(params: ["intensity": 0]),
       PaperCutVideoEffect(params: ["intensity": 0]),
       PixelSortVideoEffect(params: ["intensity": 0]),
+      DeepFriedVideoEffect(params: ["intensity": 0]),
+      PixelStretchVideoEffect(params: ["intensity": 0]),
     ]
     for effect in effects {
       let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 1_000_000)
@@ -4563,10 +5534,11 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(allThrough, 0.8)
   }
 
-  /// How far `effect`'s output is from `expected`: the worst channel, and the
-  /// share of channels off by more than 0.01.
+  /// How far `effect`'s output is from `expected`: the worst channel, the
+  /// share of channels off by more than 0.01, and the mean difference over
+  /// every channel.
   private func compare(_ effect: ShaderVideoEffect, seconds: Double, _ expected: [Double])
-    -> (worst: Double, share: Double)
+    -> (worst: Double, share: Double, mean: Double)
   {
     let effectTimeUs = Int64(seconds * 1_000_000)
     let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: effectTimeUs)
@@ -4579,17 +5551,20 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
     var worst: Double = 0
     var off = 0
+    var total: Double = 0
     for y in 0..<height {
       for x in 0..<width {
         for k in 0..<3 {
           let got = Double(drawn[((height - 1 - y) * width + x) * 4 + k])
           let difference: Double = abs(got - expected[(y * width + x) * 3 + k])
           worst = max(worst, difference)
+          total += difference
           if difference > 0.01 { off += 1 }
         }
       }
     }
-    return (worst, Double(off) / Double(width * height * 3))
+    let channels = Double(width * height * 3)
+    return (worst, Double(off) / channels, total / channels)
   }
 
   // MARK: The shaders on the CPU, for the RGB frame stored bottom row first.
@@ -4699,6 +5674,136 @@ final class ShaderVideoEffectTests: XCTestCase {
       sorted = mix(c0, c1, r - r0)
     }
     return mix(own, sorted, intensity)
+  }
+
+  /// 1, cos a, cos 2a and cos 3a, from `c`, cos a, as deep fried's shader
+  /// works them out.
+  private func deepFriedWaves(_ c: Double) -> [Double] {
+    let c2: Double = 2 * c * c - 1
+    let c3: Double = c * (4 * c * c - 3)
+    return [1, c, c2, c3]
+  }
+
+  /// Deep fried's shader: each 8 × 8 block's 16 coarsest brightness
+  /// frequencies and mean colour, quantized and drawn back at the point, then
+  /// the cast, the contrast, the saturation, the grain and the posterizing.
+  private func deepFried(
+    _ px: Double, _ py: Double, intensity: Double, settings: [String: Any]
+  ) -> [Double] {
+    let s = Double(min(width, height))
+    let j: Double = max(1, s / 360 * setting(settings, "size", 1))
+    let b: Double = 8 * j
+    let cellX: Double = (px / b).rounded(.down)
+    let cellY: Double = (py / b).rounded(.down)
+    let ox: Double = cellX * b
+    let oy: Double = cellY * b
+    var k: [[Double]] = []
+    for i in 0..<8 {
+      let a: Double = (Double(i) + 0.5) * 0.39269908
+      k.append(deepFriedWaves(cos(a)))
+    }
+    var m = [[Double]](repeating: [0, 0, 0, 0], count: 4)
+    var cb: Double = 0
+    var cr: Double = 0
+    for y in 0..<8 {
+      var row: [Double] = [0, 0, 0, 0]
+      for x in 0..<8 {
+        let qx: Double = ox + (Double(x) + 0.5) * j
+        let qy: Double = oy + (Double(y) + 0.5) * j
+        let c: [Double] = tap(qx, qy)
+        let luma: Double = c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114
+        for u in 0..<4 { row[u] += luma * k[x][u] }
+        cb += c[0] * -0.168736 + c[1] * -0.331264 + c[2] * 0.5
+        cr += c[0] * 0.5 + c[1] * -0.418688 + c[2] * -0.081312
+      }
+      for v in 0..<4 {
+        for u in 0..<4 { m[v][u] += row[u] * k[y][v] }
+      }
+    }
+    let table: [[Double]] = [
+      [16, 11, 10, 16], [12, 12, 14, 19], [14, 13, 16, 24], [14, 17, 22, 29],
+    ]
+    let ax: Double = (px - ox) / j * 0.39269908
+    let ay: Double = (py - oy) / j * 0.39269908
+    let across: [Double] = deepFriedWaves(cos(ax))
+    let up: [Double] = deepFriedWaves(cos(ay))
+    let dc: Double = hash1(cellX, cellY)
+    var luma: Double = 0
+    for v in 0..<4 {
+      var band: Double = 0
+      for u in 0..<4 {
+        let alphaU: Double = u == 0 ? 0.70710678 : 1
+        let alphaV: Double = v == 0 ? 0.70710678 : 1
+        let scale: Double = alphaU * alphaV * 0.25
+        let boost: Double = 1 + 0.8 * Double(u + v)
+        let quant: Double = table[v][u] * (6.0 / 255.0)
+        let dither: Double = u == 0 && v == 0 ? dc : 0.5
+        let n: Double = (m[v][u] * scale * boost / quant + dither).rounded(.down)
+        band += n * quant * scale * across[u]
+      }
+      luma += up[v] * band
+    }
+    let quant: Double = 17.0 * 6.0 / 255.0 / 8.0
+    let cbDither: Double = hash1(cellX + 37, cellY + 11)
+    let crDither: Double = hash1(cellX + 71, cellY + 53)
+    let cbq: Double = (cb / 64 / quant + cbDither).rounded(.down) * quant
+    let crq: Double = (cr / 64 / quant + crDither).rounded(.down) * quant
+    let red: Double = luma + 1.402 * crq
+    let green: Double = luma - 0.344136 * cbq - 0.714136 * crq
+    let blue: Double = luma + 1.772 * cbq
+    let cast: [Double] = settingColor(settings, "color", 0xFFFF_5914)
+    var c: [Double] = [red, green, blue]
+    for i in 0..<3 {
+      let pushed: Double = c[i] * (0.7 + 0.6 * cast[i])
+      c[i] = (pushed - 0.5) * 1.55 + 0.56
+    }
+    let l: Double = c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114
+    let gx: Double = (px / j).rounded(.down) + 0.5
+    let gy: Double = (py / j).rounded(.down) + 0.5
+    let grain: Double = (hash1(gx, gy) - 0.5) * 0.2 * setting(settings, "grain", 1)
+    var fried = [Double](repeating: 0, count: 3)
+    for i in 0..<3 {
+      let saturated: Double = l + (c[i] - l) * 2
+      let level: Double = ((saturated + grain) * 6 + 0.5).rounded(.down)
+      fried[i] = min(max(level / 6, 0), 1)
+    }
+    return mix(tap(px, py), fried, intensity)
+  }
+
+  /// The pixel stretch's shader: past the drifting cut line, the line's
+  /// colours averaged along the streaks by a tent of 17 taps.
+  private func pixelStretch(
+    _ px: Double, _ py: Double, intensity: Double, seconds: Double, loop: Double,
+    reach: Double, speed: Double, axis: [Double]
+  ) -> [Double] {
+    func drift(_ t: Double) -> Double {
+      0.65 * sin(t * 0.8975979) + 0.35 * sin(t * 2.0268536)
+    }
+    let w = Double(width)
+    let h = Double(height)
+    let own = tap(px, py)
+    let extent: Double = abs(w * axis[0] + h * axis[1])
+    let along: Double = ((px / w) * axis[0] + (py / h) * axis[1] + axis[2]) * extent
+    let t: Double = seconds * speed
+    let x: Double = min(max(seconds / loop, 0), 1)
+    let blend: Double = x * x * (3 - 2 * x)
+    let wander: Double = drift(t) + (drift(t - loop * speed) - drift(t)) * blend
+    let reachOfDrift: Double = 0.05 * min(max(loop / 3, 0), 1)
+    let cut: Double = (1 - reach - reachOfDrift * wander) * extent
+    guard along > cut else { return own }
+    let qx: Double = px + (cut - along) * axis[0]
+    let qy: Double = py + (cut - along) * axis[1]
+    let span: Double = extent * 0.02
+    let count = Int(min(span.rounded(.up), 39))
+    let gap: Double = max(1, span / 39)
+    let total = Double((count + 1) * (count + 1))
+    var streak: [Double] = [0, 0, 0]
+    for k in -count...count {
+      let weight = Double(count + 1 - abs(k)) / total
+      let c = tap(qx + Double(k) * gap * axis[0], qy + Double(k) * gap * axis[1])
+      for i in 0..<3 { streak[i] += weight * c[i] }
+    }
+    return mix(own, streak, intensity)
   }
 
   private func sign(_ x: Double) -> Double { x > 0 ? 1 : (x < 0 ? -1 : 0) }
@@ -5701,6 +6806,170 @@ final class ShaderVideoEffectTests: XCTestCase {
     return out
   }
 
+  private func fireWobble(_ t: Double, _ seed: Double) -> Double {
+    let a: Double = 0.5 * sin(3.1 * t + 1.7 * sin(0.83 * t + seed) + seed)
+    let b: Double = 0.3 * sin(7.3 * t + 1.1 * sin(1.9 * t + 2 * seed) + 3 * seed)
+    let c: Double = 0.2 * sin(13.1 * t + 0.6 * sin(3.7 * t + 3 * seed) + 5 * seed)
+    return a + b + c
+  }
+
+  /// The firelight's wobble `seed`, ahead by `lead`, blended into its start
+  /// over the end of a `loop` long window.
+  private func fireFlicker(
+    _ lead: Double, _ seed: Double, time: Double, loop: Double, speed: Double
+  ) -> Double {
+    let t: Double = time * speed + lead
+    let fadeStart: Double = loop - min(1, 0.3 * loop)
+    let blend: Double = loop > 0 ? smoothstep(fadeStart, loop, time) : 0
+    let now: Double = fireWobble(t, seed)
+    let start: Double = fireWobble(t - loop * speed, seed)
+    return now + (start - now) * blend
+  }
+
+  /// `base` lit by the firelight's glow at `qx`, `qy` of its radii from the
+  /// fire, `lick` times as bright, on top of `ambient`.
+  private func firelit(
+    _ base: [Double], _ ambient: [Double], _ qx: Double, _ qy: Double, lick: Double,
+    color: [Double]
+  ) -> [Double] {
+    let glow: Double = exp(-(qx * qx + qy * qy))
+    let heat: [Double] = mix(color, [1.0, 0.85, 0.6], 0.4 * glow)
+    var out = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let light: Double = ambient[k] + heat[k] * (0.9 * glow * lick)
+      let lit: Double = clamp(base[k] * light)
+      let haze: Double = clamp(heat[k] * (0.3 * glow * glow * lick))
+      out[k] = 1 - (1 - lit) * (1 - haze)
+    }
+    return out
+  }
+
+  private func limitFireFlicker(_ steady: [Double], _ flickering: [Double]) -> [Double] {
+    func linear(_ c: Double) -> Double {
+      c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+    }
+    let start = steady.map(linear)
+    let end = flickering.map(linear)
+    let delta = zip(end, start).map { $0.0 - $0.1 }
+    let lumaSwing = abs(0.2126 * delta[0] + 0.7152 * delta[1] + 0.0722 * delta[2])
+    let redStart = start[0] - start[1] - start[2]
+    let redEnd = end[0] - end[1] - end[2]
+    let redSwing = max(redStart, redEnd) > 0 ? abs(redEnd - redStart) : 0
+    let limit = 1 + max(lumaSwing / 0.035, redSwing / 0.016)
+    return zip(start, delta).map { start, delta in
+      let c = start + delta / limit
+      return c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1.0 / 2.4) - 0.055
+    }
+  }
+
+  private func firelight(
+    _ px: Double, _ py: Double, intensity: Double, seconds: Double, loop: Double,
+    center: Double, color: [Double], reach: Double, flicker: Double, speed: Double
+  ) -> [Double] {
+    let w = Double(width)
+    let h = Double(height)
+    let s: Double = min(w, h)
+    let rx: Double = 1.5 * reach * h
+    let ry: Double = reach * h
+    let fx: Double = center * w
+    let fy: Double = -0.15 * ry
+    let stillX: Double = (px - fx) / rx
+    let stillY: Double = (py - fy) / ry
+    let base: [Double] = tap(px, py)
+    let brightest: Double = max(max(color[0], color[1]), max(color[2], 0.001))
+    let cx: Double = px / w * 2 - 1
+    let cy: Double = py / h * 2 - 1
+    let corner: Double = smoothstep(0.5, 1.4, (cx * cx + cy * cy).squareRoot())
+    let still: Double = (stillX * stillX + stillY * stillY).squareRoot()
+    let far: Double = smoothstep(0.6, 1.8, still)
+    let shade: Double = clamp(0.6 * far + 0.4 * corner)
+    let cool: [Double] = [0.4, 0.46, 0.6]
+    var ambient = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let tint: Double = 1 + (color[k] / brightest - 1) * 0.35
+      let dim: Double = 0.8 + (cool[k] - 0.8) * shade
+      ambient[k] = dim * tint
+    }
+    let steady: [Double] = firelit(base, ambient, stillX, stillY, lick: 1, color: color)
+    let swayWobble: Double = fireFlicker(0, 4.1, time: seconds, loop: loop, speed: speed)
+    let reachWobble: Double = fireFlicker(0, 0, time: seconds, loop: loop, speed: speed)
+    let lickWobble: Double = fireFlicker(
+      0.4 * px / s, 2.3, time: seconds, loop: loop, speed: speed)
+    let sway: Double = 0.03 * s * flicker * swayWobble
+    let reachNow: Double = 1 + 0.12 * flicker * reachWobble
+    let lick: Double = 1 + 0.1 * flicker * lickWobble
+    let qx: Double = (px - fx - sway) / (rx * reachNow)
+    let qy: Double = (py - fy) / (ry * reachNow)
+    let flickering: [Double] = firelit(base, ambient, qx, qy, lick: lick, color: color)
+    return limitFireFlicker(mix(base, steady, intensity), mix(base, flickering, intensity))
+  }
+
+  /// How the black light makes `c` fluoresce: the colour it glows in, and
+  /// how strongly, 0 to 1.
+  private func fluoresce(_ c: [Double]) -> (neon: [Double], amount: Double) {
+    let hi: Double = max(max(c[0], c[1]), c[2])
+    let lo: Double = min(min(c[0], c[1]), c[2])
+    let chroma: Double = hi - lo
+    let level: Double = c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114
+    let white: Double = smoothstep(0.55, 0.95, level)
+    let vivid: Double = smoothstep(0.4, 0.9, hi) * smoothstep(0.25, 0.65, chroma)
+    let hue: [Double] = c.map { (channel: Double) -> Double in
+      (channel - lo) / max(chroma, 0.001)
+    }
+    let lean: Double = smoothstep(0.1, 0.4, chroma)
+    let pink: Double = hue[0] * (1 - hue[1])
+    let green: Double = hue[1] * hue[1] * (1 - hue[2])
+    let blue: Double = hue[2] * (1 - hue[0])
+    let violet: [Double] = [0.55, 0.3, 1.0]
+    let pinkColor: [Double] = [1.0, 0.2, 0.7]
+    let greenColor: [Double] = [0.3, 1.0, 0.25]
+    let blueColor: [Double] = [0.25, 0.45, 1.0]
+    let weight: Double = 0.15 + pink + green + blue
+    var neon = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let sum: Double =
+        0.15 * violet[k] + pink * pinkColor[k] + green * greenColor[k] + blue * blueColor[k]
+      neon[k] = sum / weight
+    }
+    neon = mix(violet, neon, lean)
+    neon = mix(neon, [0.75, 0.75, 1.0], 0.5 * white * (1 - lean))
+    return (neon, max(white, vivid))
+  }
+
+  /// The black light's shader.
+  private func blackLight(_ px: Double, _ py: Double, intensity: Double, glow: Double)
+    -> [Double]
+  {
+    let s = Double(min(width, height))
+    let color: [Double] = tap(px, py)
+    let level: Double = color[0] * 0.299 + color[1] * 0.587 + color[2] * 0.114
+    let own = fluoresce(color)
+    let shadow: [Double] = [0.06, 0.02, 0.13]
+    let tone: [Double] = [0.22, 0.08, 0.4]
+    let reach: Double = s * (0.035 + 0.025 * glow)
+    let spin: Double = 6.2832 * noise(px, py)
+    var halo = [Double](repeating: 0, count: 3)
+    for k in 0..<3 { halo[k] = own.amount * own.amount * own.neon[k] }
+    var total: Double = 1
+    for i in 0..<32 {
+      let n = Double(i)
+      let r: Double = ((n + 0.5) / 32).squareRoot()
+      let angle: Double = n * 2.399963 + spin
+      let g = fluoresce(tap(px + reach * r * cos(angle), py + reach * r * sin(angle)))
+      let w: Double = exp(-3 * r * r)
+      for k in 0..<3 { halo[k] += w * g.amount * g.amount * g.neon[k] }
+      total += w
+    }
+    var black = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let dark: Double = shadow[k] + level * (0.3 + 0.7 * level) * tone[k]
+      let lit: Double = 1 - (1 - dark) * (1 - own.amount * own.neon[k])
+      let bloom: Double = clamp(0.7 * glow * halo[k] / total)
+      black[k] = 1 - (1 - lit) * (1 - bloom)
+    }
+    return mix(color, black, intensity)
+  }
+
   private func hash3(_ px: Double, _ py: Double) -> [Double] {
     let qx: Double = fract(px * 0.1031)
     let qy: Double = fract(py * 0.1030)
@@ -5799,6 +7068,11 @@ final class ShaderVideoEffectTests: XCTestCase {
       return meteors(
         color, px, py, s: s, scale: scale, speed: speed, wind: wind, seconds: t,
         chance: 0.9 * intensity)
+    }
+    if look.style == 20 {
+      return paperPlanes(
+        color, px, py, s: s, scale: scale, speed: speed, wind: wind, seconds: t,
+        intensity: intensity)
     }
     // The flames' sparks die out a little above them.
     let reach: Double = 0.08 + 0.22 * intensity
@@ -6141,6 +7415,143 @@ final class ShaderVideoEffectTests: XCTestCase {
       var light: [Double] = [0, 0, 0]
       for c in 0..<3 { light[c] = (tint[c] * streak + head + haze[c] * halo) * flare }
       out = glow(out, light)
+    }
+    return out
+  }
+
+  /// Signed distance to the triangle (ax, ay), (bx, by), (cx, cy).
+  private func planeTriangle(
+    _ px: Double, _ py: Double, _ ax: Double, _ ay: Double, _ bx: Double, _ by: Double,
+    _ cx: Double, _ cy: Double
+  ) -> Double {
+    let e0x: Double = bx - ax
+    let e0y: Double = by - ay
+    let e1x: Double = cx - bx
+    let e1y: Double = cy - by
+    let e2x: Double = ax - cx
+    let e2y: Double = ay - cy
+    let v0x: Double = px - ax
+    let v0y: Double = py - ay
+    let v1x: Double = px - bx
+    let v1y: Double = py - by
+    let v2x: Double = px - cx
+    let v2y: Double = py - cy
+    let h0: Double = clamp((v0x * e0x + v0y * e0y) / (e0x * e0x + e0y * e0y))
+    let h1: Double = clamp((v1x * e1x + v1y * e1y) / (e1x * e1x + e1y * e1y))
+    let h2: Double = clamp((v2x * e2x + v2y * e2y) / (e2x * e2x + e2y * e2y))
+    let q0x: Double = v0x - e0x * h0
+    let q0y: Double = v0y - e0y * h0
+    let q1x: Double = v1x - e1x * h1
+    let q1y: Double = v1y - e1y * h1
+    let q2x: Double = v2x - e2x * h2
+    let q2y: Double = v2y - e2y * h2
+    let o: Double = sign(e0x * e2y - e0y * e2x)
+    let s0: Double = o * (v0x * e0y - v0y * e0x)
+    let s1: Double = o * (v1x * e1y - v1y * e1x)
+    let s2: Double = o * (v2x * e2y - v2y * e2x)
+    let d0: Double = q0x * q0x + q0y * q0y
+    let d1: Double = q1x * q1x + q1y * q1y
+    let d2: Double = q2x * q2x + q2y * q2y
+    let d: Double = min(min(d0, d1), d2)
+    let inside: Double = min(min(s0, s1), s2)
+    return -d.squareRoot() * sign(inside)
+  }
+
+  /// Signed distance to a paper plane one unit long, its nose ahead at x =
+  /// 0.55 and its wings `left` and `right` as wide as when level, notched at
+  /// the back.
+  private func paperPlane(_ qx: Double, _ qy: Double, _ left: Double, _ right: Double)
+    -> Double
+  {
+    let tipLeft: Double = 0.28 * left
+    let tipRight: Double = -0.28 * right
+    let body: Double = planeTriangle(qx, qy, 0.55, 0, -0.45, tipLeft, -0.45, tipRight)
+    let notch: Double = planeTriangle(qx, qy, -0.45, tipLeft, -0.38, 0, -0.45, tipRight)
+    return max(body, -notch)
+  }
+
+  /// Paper planes: each of six lanes sends one plane after another across
+  /// the picture on a winding way a hash picks, the plane banking into its
+  /// turns over a soft shadow.
+  private func paperPlanes(
+    _ color: [Double], _ px: Double, _ py: Double, s: Double, scale: Double, speed: Double,
+    wind: Double, seconds t: Double, intensity: Double
+  ) -> [Double] {
+    let lightX: Double = -0.4056
+    let lightY: Double = 0.5070
+    let lightZ: Double = 0.7605
+    let w = Double(width)
+    let h = Double(height)
+    var out: [Double] = color
+    for i in 0..<6 {
+      let lane = Double(i)
+      let rank: Double = lane < 2 ? lane + 4 : lane - 2
+      if rank > 0.5 && rank >= 6 * intensity * intensity { continue }
+      let altitude: Double = (lane + 0.5) / 6
+      let len: Double = 0.17 * s * scale * (0.8 + 0.4 * altitude)
+      let lift: Double = len * (0.25 + 0.5 * altitude)
+      let blur: Double = 0.04 + 0.1 * altitude
+      let reach: Double = (0.5 * w + 0.62 * len + lift + 0.03 * s) / 0.9394
+      let way: Double = 2 * reach
+      let pace: Double = 0.38 * s * (0.85 + 0.3 * fract(0.3 + 0.754877 * lane))
+      let travelled: Double = pace * speed * t + fract(0.5 + 0.381966 * rank) * way
+      let flight: Double = (travelled / way).rounded(.down)
+      let along: Double = travelled - flight * way - reach
+      let k: [Double] = hash3(flight, 3 + 7 * lane)
+      let r: [Double] = hash3(flight, 5 + 7 * lane)
+      let side: Double = k[0] < 0.5 + 0.5 * wind ? 1 : -1
+      let tilt: Double = 0.7 * (k[1] - 0.5)
+      let dirX: Double = side * cos(tilt)
+      let dirY: Double = sin(tilt)
+      let swing: Double = s * (0.03 + 0.05 * r[0])
+      let wave: Double = 6.2832 / (s * (0.8 + 0.7 * r[1]))
+      let phase: Double = wave * along + 6.2832 * r[2]
+      let slope: Double = swing * wave * cos(phase)
+      let offset: Double = swing * sin(phase)
+      let ex: Double = px - 0.5 * w - dirX * along + dirY * offset
+      let ey: Double = py - (0.12 + 0.76 * k[2]) * h - dirY * along - dirX * offset
+      let bound: Double = (0.55 + blur) * len + 0.86 * lift
+      if ex * ex + ey * ey > bound * bound { continue }
+      let headX: Double = dirX - dirY * slope
+      let headY: Double = dirY + dirX * slope
+      let headLength: Double = hypot(headX, headY)
+      let aheadX: Double = headX / headLength
+      let aheadY: Double = headY / headLength
+      let leftX: Double = -aheadY
+      let leftY: Double = aheadX
+      let bend: Double = pow(1 + slope * slope, 1.5)
+      let turning: Double = -0.3 * s * swing * wave * wave * sin(phase) / bend
+      let bank: Double = 0.5 * turning / (1 + turning * turning).squareRoot()
+      let raiseLeft: Double = 0.3 - bank
+      let raiseRight: Double = 0.3 + bank
+      let wideLeft: Double = cos(raiseLeft)
+      let wideRight: Double = cos(raiseRight)
+      let gx: Double = ex - 0.533 * lift
+      let gy: Double = ey + 0.667 * lift
+      let sx: Double = (gx * aheadX + gy * aheadY) / len
+      let sy: Double = (gx * leftX + gy * leftY) / len
+      let shadow: Double = paperPlane(sx, sy, wideLeft, wideRight)
+      let shade: Double = (0.3 - 0.1 * altitude) * (1 - smoothstep(-blur, blur, shadow))
+      out = scaled(out, 1 - shade)
+      let qx: Double = (ex * aheadX + ey * aheadY) / len
+      let qy: Double = (ex * leftX + ey * leftY) / len
+      let d: Double = paperPlane(qx, qy, wideLeft, wideRight)
+      let pixel: Double = 0.8 / len
+      if d >= pixel { continue }
+      let towards: Double = lightX * leftX + lightY * leftY
+      let litLeft: Double = max(cos(raiseLeft) * lightZ - sin(raiseLeft) * towards, 0)
+      let litRight: Double = max(cos(raiseRight) * lightZ + sin(raiseRight) * towards, 0)
+      let onLeft: Double = smoothstep(-pixel, pixel, qy)
+      let lit: Double = litRight + (litLeft - litRight) * onLeft
+      let crease: Double = 1 - 0.22 * exp(-abs(qy) / 0.02)
+      let layerLeft: Double = segment(qx, qy, 0.55, 0, -0.4, 0.1 * wideLeft)
+      let layerRight: Double = segment(qx, qy, 0.55, 0, -0.4, -0.1 * wideRight)
+      let layerEdge: Double = smoothstep(0, 0.012, min(layerLeft, layerRight))
+      let layer: Double = 1 - 0.12 * (1 - layerEdge)
+      let rim: Double = 1 - 0.25 * (1 - smoothstep(0, 0.035, -d))
+      let tone: Double = (0.62 + 0.4 * lit) * crease * layer * rim
+      let paper: [Double] = [min(0.98 * tone, 1), min(0.98 * tone, 1), min(0.96 * tone, 1)]
+      out = mix(out, paper, 1 - smoothstep(-pixel, pixel, d))
     }
     return out
   }
@@ -6649,6 +8060,59 @@ final class ShaderVideoEffectTests: XCTestCase {
     let glint: Double = 1 - smoothstep(0, 0.15, abs(across + 0.22))
     var out = [Double](repeating: 0, count: 3)
     for k in 0..<3 { out[k] = clamp(color[k] * shade + 0.1 * intensity * glint) }
+    return out
+  }
+
+  /// The frosted glass's shader. Its grid and hash are worked out in single
+  /// precision, as on the GPU: the hash keeps only the fraction of numbers
+  /// in the hundreds, which double precision would move to another value.
+  private func frostedGlass(
+    _ px: Double, _ py: Double, intensity: Double, frost: Double
+  ) -> [Double] {
+    func fract(_ x: Float) -> Float { x - x.rounded(.down) }
+    func hash(_ x: Float, _ y: Float) -> [Float] {
+      let qx: Float = fract(x * 0.1031)
+      let qy: Float = fract(y * 0.1030)
+      let qz: Float = fract(x * 0.0973)
+      let dx: Float = qx * (qy + 3.33)
+      let dy: Float = qy * (qx + 3.33)
+      let dz: Float = qz * (qz + 3.33)
+      let d: Float = dx + dy + dz
+      let a: Float = qx + d
+      let b: Float = qy + d
+      let c: Float = qz + d
+      return [fract((a + b) * c), fract((a + c) * b), fract((b + c) * a)]
+    }
+    let w = Double(width)
+    let h = Double(height)
+    let s = Float(min(width, height))
+    let gx: Float = Float(px) * (540 / s)
+    let gy: Float = Float(py) * (540 / s)
+    let reach: Double = 0.03 * frost * intensity * Double(s)
+    var sum: [Double] = [0, 0, 0]
+    var sparkle: Double = 0
+    for i in 0..<8 {
+      let k = Float(i)
+      let cx: Float = (gx + fract(k * 0.7548777)).rounded(.down)
+      let cy: Float = (gy + fract(k * 0.5698403)).rounded(.down)
+      let r: [Float] = hash(cx + k * 61.37, cy + k * 37.61)
+      let a: Double = 6.2831853 * Double(r[0])
+      let far: Double = reach * Double(r[1])
+      let qx: Double = abs(px + far * cos(a))
+      let qy: Double = abs(py + far * sin(a))
+      let color: [Double] = tap(w - abs(w - qx), h - abs(h - qy))
+      for c in 0..<3 { sum[c] += color[c] }
+      sparkle += Double(r[2])
+    }
+    let haze: [Double] = sum.map { $0 / 8 }
+    let luma: Double = haze[0] * 0.299 + haze[1] * 0.587 + haze[2] * 0.114
+    let glint: Double = 0.1 * intensity * (sparkle / 8 - 0.5)
+    var out = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let washed: Double = haze[k] + (luma - haze[k]) * 0.3 * intensity
+      let milky: Double = washed + (1 - washed) * 0.14 * intensity
+      out[k] = clamp(milky + glint)
+    }
     return out
   }
 
@@ -8117,6 +9581,63 @@ final class ShaderVideoEffectTests: XCTestCase {
       return clamp(floor[k] + light * scan * stripes * clock[3] * (1 + 0.25 * band))
     }
     return mix(tap(px, py), holo, intensity)
+  }
+
+  /// The emboss's shader.
+  private func emboss(
+    _ px: Double, _ py: Double, intensity: Double, settings: [String: Any]
+  ) -> [Double] {
+    let s = Double(min(width, height))
+    let r: Double = 2 * max(1, s / 540)
+    let depth: Double = setting(settings, "depth", 1)
+    let color: [Double] = tap(px, py)
+    let tl: Double = luma(tap(px - r, py + r))
+    let tc: Double = luma(tap(px, py + r))
+    let tr: Double = luma(tap(px + r, py + r))
+    let ml: Double = luma(tap(px - r, py))
+    let mr: Double = luma(tap(px + r, py))
+    let bl: Double = luma(tap(px - r, py - r))
+    let bc: Double = luma(tap(px, py - r))
+    let br: Double = luma(tap(px + r, py - r))
+    let gx: Double = tr + 2 * mr + br - tl - 2 * ml - bl
+    let gy: Double = tl + 2 * tc + tr - bl - 2 * bc - br
+    let sum: Double = luma(color) + tl + tc + tr + ml + mr + bl + bc + br
+    let level: Double = sum / 9
+    let nx: Double = -0.5 * depth * gx
+    let ny: Double = -0.5 * depth * gy
+    let norm: Double = sqrt(nx * nx + ny * ny + 1)
+    let facing: Double = 0.57735027 * (-nx + ny + 1) / norm
+    let lit: Double = max(facing, 0) / 0.57735027
+    let halfway: Double = (-0.32505758 * nx + 0.32505758 * ny + 0.88807383) / norm
+    let shine: Double = pow(max(halfway, 0), 16)
+    let diagonal: Double = (0.5 - px / Double(width)) + (py / Double(height) - 0.5)
+    let tone: Double = (0.8 + 0.3 * level) * (1 + 0.14 * diagonal)
+    let shade: Double = 0.1 + 0.9 * lit
+    let plate: [Double] = [0.56, 0.58, 0.61].map { (metal: Double) -> Double in
+      clamp(metal * tone * shade + 0.6 * shine)
+    }
+    return mix(color, plate, intensity)
+  }
+
+  /// What `effect` draws over the frame at its start, as red, green and blue
+  /// for each pixel, bottom row first, as ``eachPixel`` lays them out.
+  private func drawn(_ effect: ShaderVideoEffect) -> [Double] {
+    let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 0)
+    var pixels = [Float](repeating: 0, count: width * height * 4)
+    pixels.withUnsafeMutableBytes {
+      context.render(
+        output, toBitmap: $0.baseAddress!, rowBytes: width * 16,
+        bounds: frame.extent, format: .RGBAf, colorSpace: nil)
+    }
+    var out = [Double](repeating: 0, count: rgb.count)
+    for y in 0..<height {
+      for x in 0..<width {
+        for k in 0..<3 {
+          out[(y * width + x) * 3 + k] = Double(pixels[((height - 1 - y) * width + x) * 4 + k])
+        }
+      }
+    }
+    return out
   }
 
   /// Pop art's colour for copy `i` among `a`, `b`, `c` and `d`.

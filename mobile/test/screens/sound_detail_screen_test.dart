@@ -2234,6 +2234,7 @@ void main() {
           (tester) async {
             SharedPreferences.setMockInitialValues({});
             final age = AgeVerificationService(
+              hasProtectedMinorClearance: () => true,
               preferences: await SharedPreferences.getInstance(),
               currentPubkeyHex: () => testPubkeyFromSeed(3),
             );
@@ -2269,6 +2270,7 @@ void main() {
         ) async {
           SharedPreferences.setMockInitialValues({});
           final age = AgeVerificationService(
+            hasProtectedMinorClearance: () => true,
             preferences: await SharedPreferences.getInstance(),
             currentPubkeyHex: () => testPubkeyFromSeed(3),
           );

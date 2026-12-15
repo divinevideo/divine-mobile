@@ -13,6 +13,7 @@ sealed class ViewerAuthResult {
     ViewerAuthAuthorized(:final headers) => headers,
     ViewerAuthSignerUnreachable() => null,
     ViewerAuthBlockedByPreference() => null,
+    ViewerAuthAccountStatusUnknown() => null,
     ViewerAuthUnavailable() => null,
   };
 }
@@ -38,9 +39,17 @@ class ViewerAuthBlockedByPreference extends ViewerAuthResult {
   const ViewerAuthBlockedByPreference();
 }
 
+/// It is still not known whether the account is a protected minor, even after
+/// asking, so the viewer could neither be let in nor asked to confirm 18+. The
+/// remedy is trying again once the status is known, not declining.
+class ViewerAuthAccountStatusUnknown extends ViewerAuthResult {
+  const ViewerAuthAccountStatusUnknown();
+}
+
 /// No viewer-auth headers could be created for any other reason: the user is not
 /// authenticated, the signature came back empty, the request shape is
-/// unsupported, or the viewer declined/was blocked upstream.
+/// unsupported, the viewer is a protected minor, or the viewer declined/was
+/// blocked upstream.
 class ViewerAuthUnavailable extends ViewerAuthResult {
   const ViewerAuthUnavailable();
 }

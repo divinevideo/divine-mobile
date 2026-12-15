@@ -21,7 +21,7 @@ class SeriesShelfCard extends StatelessWidget {
     required this.episodeCountLabel,
     this.imageUrl,
     this.firstEpisode,
-    this.hideFirstEpisodeThumbnail = false,
+    this.withholdCover = false,
     this.progress,
     this.onTap,
     super.key,
@@ -51,9 +51,10 @@ class SeriesShelfCard extends StatelessWidget {
   /// [imageUrl]; with neither, the cover is a plain placeholder.
   final VideoEvent? firstEpisode;
 
-  /// Whether [firstEpisode]'s thumbnail must be withheld behind a content
-  /// warning.
-  final bool hideFirstEpisodeThumbnail;
+  /// Whether the viewer's policy withholds both [imageUrl] and the fallback
+  /// thumbnail. A caller can also withhold both while [firstEpisode] is
+  /// unavailable, since a creator's cover can show what the warning hides.
+  final bool withholdCover;
 
   /// How far along the series the viewer is, from 0 to 1, or null to leave
   /// the progress bar out.
@@ -89,7 +90,7 @@ class SeriesShelfCard extends StatelessWidget {
                     _Cover(
                       imageUrl: imageUrl,
                       firstEpisode: firstEpisode,
-                      hideFirstEpisodeThumbnail: hideFirstEpisodeThumbnail,
+                      withholdCover: withholdCover,
                     ),
                     PositionedDirectional(
                       start: 6,
@@ -130,22 +131,22 @@ class _Cover extends StatelessWidget {
   const _Cover({
     required this.imageUrl,
     required this.firstEpisode,
-    required this.hideFirstEpisodeThumbnail,
+    required this.withholdCover,
   });
 
   final String? imageUrl;
   final VideoEvent? firstEpisode;
-  final bool hideFirstEpisodeThumbnail;
+  final bool withholdCover;
 
   @override
   Widget build(BuildContext context) {
     final firstEpisode = this.firstEpisode;
-    final withholdFallback =
-        firstEpisode == null ||
-        hideFirstEpisodeThumbnail ||
-        firstEpisode.warnLabels.isNotEmpty;
-    final placeholder = withholdFallback
-        ? ColoredBox(color: context.vineColors.surfaceContainer)
+    final plain = ColoredBox(color: context.vineColors.surfaceContainer);
+    final isWarned =
+        withholdCover || (firstEpisode?.warnLabels.isNotEmpty ?? false);
+    if (isWarned) return plain;
+    final placeholder = firstEpisode == null
+        ? plain
         // Its thumbnail, or its blurhash while there is none.
         : VideoThumbnailWidget(video: firstEpisode);
     final imageUrl = this.imageUrl;

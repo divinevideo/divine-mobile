@@ -16,18 +16,29 @@ typedef CreateSeriesForPublish = Future<ExistingVideoSeries?> Function(
   NewVideoSeries request,
 );
 
+/// Whether a video can be posted into a series: [FeatureFlag.videoSeries]
+/// and [FeatureFlag.seriesPlayer] are both on.
+///
+/// Posting needs the player too, so a build that turns series playback off
+/// never lets a creator post into a series it cannot play.
+final canPostIntoSeriesProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries)) &&
+      ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer)),
+);
+
 /// Creates the new series a publish asks for, before its first episode is
 /// uploaded and signed (#8105).
 ///
 /// A series counts as created only once a relay accepted it and this device
 /// saved it, so a video is never signed into a series no one can see.
 ///
-/// Null while [FeatureFlag.videoSeries] is off: a series a draft chose while
-/// it was on is not created, and the video posts outside any series.
+/// Null while [canPostIntoSeriesProvider] is false: a series a draft chose
+/// while it was true is not created, and the video posts outside any series.
 final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
   ref,
 ) {
-  if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries))) {
+  if (!ref.watch(canPostIntoSeriesProvider)) {
     return null;
   }
   return (request) async {
@@ -74,10 +85,10 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
 
 /// Adds a published video to the end of its creator's series (#8105).
 ///
-/// Null while [FeatureFlag.videoSeries] is off, so a publish signs no series
-/// into the video and adds it to none (see [PublishedSeriesEpisode]).
+/// Null while [canPostIntoSeriesProvider] is false, so a publish signs no
+/// series into the video and adds it to none (see [PublishedSeriesEpisode]).
 final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
-  if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries))) {
+  if (!ref.watch(canPostIntoSeriesProvider)) {
     return null;
   }
   return (seriesId, episodeCoordinate) =>

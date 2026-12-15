@@ -137,13 +137,11 @@ class SafetySettingsView extends StatelessWidget {
               }
               return SettingsSearchList(
                 children: [
-                  if (!usesWebOnlyNsfwControls) ...[
-                    DivineSectionHeader(
-                      context.l10n.safetySettingsAgeVerification,
-                    ),
-                    const _AgeVerificationTile(),
-                    const SizedBox(height: 8),
-                  ],
+                  DivineSectionHeader(
+                    context.l10n.safetySettingsAgeVerification,
+                  ),
+                  const _AgeVerificationTile(),
+                  const SizedBox(height: 8),
                   const _DivineHostedOnlyTile(),
                   const _VerifiedOnlyTile(),
                   DivineSectionHeader(context.l10n.safetySettingsModeration),
@@ -182,20 +180,91 @@ class _AgeVerificationTile extends StatelessWidget {
     final isAwaitingAccountStatus = context.select(
       (SafetySettingsCubit cubit) => cubit.state.isAwaitingAccountStatus,
     );
-    return SettingsSearchTarget(
-      id: SettingsSearchItem.safetySettingsAgeConfirmation.name,
-      child: DivineCheckboxTile(
-        title: SettingsSearchItem.safetySettingsAgeConfirmation.title(
-          context.l10n,
+    final isManagedOnWeb = context.select(
+      (SafetySettingsCubit cubit) => cubit.state.isAgeVerificationManagedOnWeb,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SettingsSearchTarget(
+          id: SettingsSearchItem.safetySettingsAgeConfirmation.name,
+          // One node, announced when the account's status arrives, since Try
+          // again, which had focus, goes away then. Merged here because the
+          // tile's own merge sits below the live-region flag.
+          child: MergeSemantics(
+            child: Semantics(
+              liveRegion: true,
+              child: DivineCheckboxTile(
+                title: SettingsSearchItem.safetySettingsAgeConfirmation.title(
+                  context.l10n,
+                ),
+                // While the status is unknown the box reads unticked even for
+                // someone who ticked it, so say why rather than "required".
+                subtitle: isLocked
+                    ? context.l10n.safetySettingsAgeLockedForMinor
+                    : isAwaitingAccountStatus
+                    ? context.l10n.safetySettingsAgeAccountNotConfirmed
+                    : usesWebOnlyNsfwControls
+                    ? context.l10n.safetySettingsAgeRequiredWebNsfw
+                    : context.l10n.safetySettingsAgeRequired,
+                value: !isLocked && isAgeVerified,
+                onChanged: isLocked || isAwaitingAccountStatus || isManagedOnWeb
+                    ? null
+                    : (value) => context
+                          .read<SafetySettingsCubit>()
+                          .setAgeVerified(value),
+              ),
+            ),
+          ),
         ),
-        subtitle: isLocked
-            ? context.l10n.safetySettingsAgeLockedForMinor
-            : context.l10n.safetySettingsAgeRequired,
-        value: !isLocked && isAgeVerified,
-        onChanged: isLocked || isAwaitingAccountStatus
-            ? null
-            : (value) =>
-                  context.read<SafetySettingsCubit>().setAgeVerified(value),
+        // Never shown to a protected minor: the service reports a known
+        // minor as not awaiting.
+        if (isAwaitingAccountStatus) const _AccountStatusTryAgain(),
+      ],
+    );
+  }
+}
+
+/// Asks Keycast again for the account's status, under the 18+ row while that
+/// status is unknown. The scheduled checks stop after a few minutes, until the
+/// app next comes back to the foreground.
+class _AccountStatusTryAgain extends StatelessWidget {
+  const _AccountStatusTryAgain();
+
+  Future<void> _tryAgain(BuildContext context) async {
+    final cubit = context.read<SafetySettingsCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final noAnswer = context.l10n.safetySettingsAgeCheckFailed;
+    final stillUnknown = await cubit.checkAccountStatus();
+    if (!stillUnknown || !messenger.mounted) return;
+    messenger.showSnackBar(DivineSnackbarContainer.snackBar(noAnswer));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isCheckingAccountStatus = context.select(
+      (SafetySettingsCubit cubit) => cubit.state.isCheckingAccountStatus,
+    );
+    // The label changes while it runs, so a screen reader hears what is
+    // happening rather than only that the button is dimmed.
+    final label = isCheckingAccountStatus
+        ? context.l10n.safetySettingsAgeCheckInProgress
+        : context.l10n.safetySettingsAgeCheckTryAgain;
+    return Padding(
+      // Lines the button text up with the row text: the link button pads its
+      // label by its own 4 px halo plus 16 px.
+      padding: const EdgeInsetsDirectional.only(start: 36),
+      child: DivineButton(
+        label: label,
+        // Repeats the visible label because a DivineButton, at any size, only
+        // reports a button role and an enabled state when it is given one.
+        // Here, without it, the label and tap also merge into the list item
+        // around the 18+ row.
+        semanticLabel: label,
+        type: DivineButtonType.link,
+        size: DivineButtonSize.small,
+        isLoading: isCheckingAccountStatus,
+        onPressed: () => _tryAgain(context),
       ),
     );
   }

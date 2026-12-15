@@ -1,4 +1,5 @@
 import 'package:account_state_repository/account_state_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -10,8 +11,9 @@ import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _testPubkey =
-    '1111111111111111111111111111111111111111111111111111111111111111';
+import '../helpers/test_pubkeys.dart';
+
+const String _testPubkey = syntheticTestPubkey;
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -53,6 +55,7 @@ void main() {
       'blocks in-app adult verification and adult filter mutations',
       () async {
         final ageService = AgeVerificationService(
+          hasProtectedMinorClearance: () => true,
           preferences: preferences,
           accountPreferences: store,
           isProtectedMinor: () => protectedMinor,
@@ -96,6 +99,7 @@ void main() {
     test('honors synced web adult verification and NSFW filter preferences '
         'only for logged-in non-minor accounts', () async {
       final ageService = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: preferences,
         accountPreferences: store,
         isProtectedMinor: () => protectedMinor,
@@ -175,6 +179,7 @@ void main() {
     test('an unverified choice to show drug use does not take effect once the '
         'website verifies the viewer', () async {
       final ageService = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: preferences,
         accountPreferences: store,
         currentPubkeyHex: () => currentPubkey,
@@ -216,5 +221,18 @@ void main() {
       expect(hasNsfwHashtag(const ['adult']), isTrue);
       expect(hasNsfwHashtag(const ['comedy', 'music']), isFalse);
     });
+  });
+
+  group('usesWebOnlyNsfwControls', () {
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    for (final platform in TargetPlatform.values) {
+      final webOnly =
+          platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
+      test('is $webOnly on ${platform.name}', () {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(usesWebOnlyNsfwControls, webOnly);
+      });
+    }
   });
 }

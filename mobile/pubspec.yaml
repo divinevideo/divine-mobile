@@ -36,6 +36,7 @@ workspace:
   - packages/bookmarks_repository
   - packages/cache_sync
   - packages/caption_generator
+  - packages/cashu_client
   - packages/categories_repository
   - packages/collaborator_repository
   - packages/comments_repository
@@ -101,6 +102,7 @@ workspace:
   - packages/video_responses_repository
   - packages/videos_repository
   - packages/voice_effects
+  - packages/wallet_repository
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -113,6 +115,8 @@ dependencies:
     path: packages/account_state_repository
   publishing_suggestions:
     path: packages/publishing_suggestions
+  wallet_repository:
+    path: packages/wallet_repository
   flutter:
     sdk: flutter
 
@@ -445,7 +449,8 @@ dependencies:
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
   pro_video_editor: ^2.61.0
-  pro_image_editor: ^14.33.0
+  # 14.33.1: stop crop completion after editor teardown (#12093).
+  pro_image_editor: ^14.33.1
   stream_transform: ^2.1.1
   flutter_staggered_grid_view: ^0.7.0
   qr_flutter: ^4.1.0
@@ -600,6 +605,7 @@ flutter:
     - shaders/ascii.frag
     - shaders/aurora.frag
     - shaders/bass_hit.frag
+    - shaders/black_light.frag
     - shaders/blast.frag
     - shaders/bricks.frag
     - shaders/camcorder.frag
@@ -610,14 +616,18 @@ flutter:
     - shaders/comic.frag
     - shaders/cross_stitch.frag
     - shaders/datamosh.frag
+    - shaders/deep_fried.frag
     - shaders/disco.frag
     - shaders/drops.frag
     - shaders/eight_bit.frag
+    - shaders/emboss.frag
     - shaders/emoji_rain.frag
     - shaders/film_burn.frag
+    - shaders/firelight.frag
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
     - shaders/focus_peaking.frag
+    - shaders/frosted_glass.frag
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
     - shaders/heartbeat.frag
@@ -641,6 +651,7 @@ flutter:
     - shaders/particles.frag
     - shaders/pencil_sketch.frag
     - shaders/pixel_sort.frag
+    - shaders/pixel_stretch.frag
     - shaders/police_lights.frag
     - shaders/pop_art.frag
     - shaders/prism.frag

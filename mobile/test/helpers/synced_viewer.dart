@@ -46,6 +46,7 @@ Future<SyncedViewer> createSyncedViewer({
   final store = AccountPreferenceStore(preferences);
   await store.bind(account);
   final age = AgeVerificationService(
+    hasProtectedMinorClearance: () => true,
     preferences: preferences,
     accountPreferences: store,
     currentPubkeyHex: () => pubkey,

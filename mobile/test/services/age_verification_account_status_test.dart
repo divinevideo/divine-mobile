@@ -8,9 +8,9 @@ import 'package:openvine/widgets/age_verification_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 
-const _pubkey =
-    '1111111111111111111111111111111111111111111111111111111111111111';
+const String _pubkey = syntheticTestPubkey;
 
 void main() {
   late SharedPreferences preferences;

@@ -21,8 +21,14 @@ abstract final class EffectSettingKeys {
   /// subwoofer's cone is half the shorter side wide. For the speed lines, how
   /// far in from the edge the longest of them reach, as a share of the way to
   /// their centre. For the aurora, how far down its front curtain hangs, as a
-  /// share of the height from the top.
+  /// share of the height from the top. For the firelight, how far up its glow
+  /// rises, as a share of the height. For the pixel stretch, how much of the
+  /// frame its streaks cover, as a share of the frame along them.
   static const reach = 'reach';
+
+  /// How strongly and how far the black light's glow spreads around what
+  /// fluoresces, as a share of the default: 0 leaves no glow.
+  static const glow = 'glow';
 
   /// How hard a hit rattles the picture, how far it punches in and how far
   /// the shockwave splits the colours: 1 is the effect's own, 0 leaves it
@@ -40,7 +46,9 @@ abstract final class EffectSettingKeys {
   /// How fast an effect moves, as a share of its default pace.
   static const speed = 'speed';
 
-  /// Which way an effect turns or zooms: 1 its default way, -1 the other.
+  /// Which way an effect turns or zooms: 1 its default way, -1 the other. For
+  /// the pixel sort and the pixel stretch, which way their streaks run: 0
+  /// down, 1 up, 2 right, 3 left.
   static const direction = 'direction';
 
   /// Where tilt-shift's sharp band lies, as a share of the frame.
@@ -82,6 +90,10 @@ abstract final class EffectSettingKeys {
   /// How dark or wide an effect's outlines are, as a share of the default.
   static const outline = 'outline';
 
+  /// How deep the emboss presses the picture into its plate, as a share of
+  /// the default: 0 leaves the plate flat.
+  static const depth = 'depth';
+
   /// How many shades or bands an effect uses.
   static const levels = 'levels';
 
@@ -99,6 +111,10 @@ abstract final class EffectSettingKeys {
 
   /// How much grain an effect adds, as a share of the default.
   static const grain = 'grain';
+
+  /// How far the frosted glass scatters the picture, as a share of the
+  /// default.
+  static const frost = 'frost';
 
   /// How many copies the pop art lines up along each side.
   static const grid = 'grid';
@@ -181,6 +197,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       swirlVideoEffectId => _swirlSettings,
       rippleVideoEffectId => _rippleSettings,
       flutedGlassVideoEffectId => _flutedGlassSettings,
+      frostedGlassVideoEffectId => _frostedGlassSettings,
       tunnelVideoEffectId || spiralTunnelVideoEffectId => _tunnelSettings,
       heatHazeVideoEffectId => _heatHazeSettings,
       shatteredGlassVideoEffectId => _shatteredGlassSettings,
@@ -199,6 +216,8 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       lensFlareVideoEffectId => _lensFlareSettings,
       policeLightsVideoEffectId => _policeLightsSettings,
       auroraVideoEffectId => _auroraSettings,
+      firelightVideoEffectId => _firelightSettings,
+      blackLightVideoEffectId => _blackLightSettings,
       snowVideoEffectId ||
       confettiVideoEffectId ||
       heartsVideoEffectId ||
@@ -218,7 +237,8 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       fogVideoEffectId ||
       butterfliesVideoEffectId ||
       flamesVideoEffectId ||
-      shootingStarsVideoEffectId => _particleSettings,
+      shootingStarsVideoEffectId ||
+      paperPlanesVideoEffectId => _particleSettings,
       emojiRainVideoEffectId => _emojiRainSettings,
       comicVideoEffectId => _comicSettings,
       eightBitVideoEffectId => _eightBitSettings,
@@ -240,6 +260,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       nightVisionVideoEffectId => _nightVisionSettings,
       xRayVideoEffectId => _xRaySettings,
       hologramVideoEffectId => _hologramSettings,
+      embossVideoEffectId => _embossSettings,
       popArtVideoEffectId => _popArtSettings,
       paperCutVideoEffectId => _paperCutSettings,
       crossStitchVideoEffectId => _crossStitchSettings,
@@ -251,6 +272,8 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       timeWarpVideoEffectId => _timeWarpSettings,
       cloneTrailVideoEffectId => _cloneTrailSettings,
       pixelSortVideoEffectId => _pixelSortSettings,
+      deepFriedVideoEffectId => _deepFriedSettings,
+      pixelStretchVideoEffectId => _pixelStretchSettings,
       shockwaveVideoEffectId => _shockwaveSettings,
       subwooferVideoEffectId => _subwooferSettings,
       heartbeatVideoEffectId => _heartbeatSettings,
@@ -810,6 +833,19 @@ const _flutedGlassSettings = <EffectSetting>[
   ),
 ];
 
+/// How far the frosted glass scatters the picture, from a light frost to a
+/// pane three times as rough as the default.
+const _frostedGlassSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.frost,
+    label: EffectSettingLabel.reach,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.3,
+    max: 3,
+  ),
+];
+
 /// On the beat each beat zooms one step, so the speed only applies off it.
 const _tunnelSettings = <EffectSetting>[
   EffectSliderSetting(
@@ -1080,6 +1116,52 @@ const _auroraSettings = <EffectSetting>[
     max: 0.8,
   ),
   _lightSpeed,
+];
+
+/// The fire's colour, amber by default; where it sits along the bottom edge
+/// and how far up its glow rises; and how strongly and how fast it flickers.
+/// However strongly and fast it flickers, it does not flash; see the native
+/// `FirelightVideoEffect`.
+const _firelightSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFF8A2E,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.centerX,
+    label: EffectSettingLabel.horizontal,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.35,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.reach,
+    label: EffectSettingLabel.reach,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.55,
+    min: 0.25,
+  ),
+  EffectSliderSetting(
+    key: VideoEffectParams.flicker,
+    label: EffectSettingLabel.flicker,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
+  ),
+  _lightSpeed,
+];
+
+/// How strongly and how far the glow around what fluoresces spreads, from
+/// none to twice the default; see the native `BlackLightVideoEffect`.
+const _blackLightSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.glow,
+    label: EffectSettingLabel.glow,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
 ];
 
 /// Every kind of particle: how large, how fast they fall or rise, and how
@@ -1574,6 +1656,18 @@ const _hologramSettings = <EffectSetting>[
   ),
 ];
 
+/// How deep the emboss presses the picture into its plate, from flat to
+/// twice the default; see the native `EmbossVideoEffect`.
+const _embossSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.depth,
+    label: EffectSettingLabel.depth,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+];
+
 const _popArtSettings = <EffectSetting>[
   EffectSliderSetting(
     key: EffectSettingKeys.grid,
@@ -1751,6 +1845,72 @@ const _pixelSortSettings = <EffectSetting>[
       (value: 3, label: EffectSettingLabel.left),
     ],
     defaultValue: 0,
+  ),
+];
+
+/// The colour the deep fried look pushes the picture towards, red-orange by
+/// default; how large its compression blocks are, from half to three times
+/// the default of 45 across the shorter side; and how much grain it adds, up
+/// to three times the default. A block never gets smaller than 8 of the
+/// video's own pixels, as no re-save of the video could have finer blocks, so
+/// on a 480p classic Vine the sizes below 0.75 draw the same blocks. See the
+/// native `DeepFriedVideoEffect`.
+const _deepFriedSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFF5914,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 3,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.grain,
+    label: EffectSettingLabel.grain,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 3,
+  ),
+];
+
+/// How much of the frame the pixel stretch's streaks cover before its cut line
+/// drifts, from a fifth to four fifths; which way they run from the cut line,
+/// down, up, right or left; and how fast the cut line drifts, from holding
+/// still to twice the default pace. The cut line drifts up to 5% of the frame
+/// either way. See the native `PixelStretchVideoEffect`.
+const _pixelStretchSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.reach,
+    label: EffectSettingLabel.reach,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+    min: 0.2,
+    max: 0.8,
+  ),
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.look,
+    choices: [
+      (value: 0, label: EffectSettingLabel.down),
+      (value: 1, label: EffectSettingLabel.up),
+      (value: 2, label: EffectSettingLabel.right),
+      (value: 3, label: EffectSettingLabel.left),
+    ],
+    defaultValue: 0,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.speed,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
   ),
 ];
 

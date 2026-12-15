@@ -22,7 +22,9 @@ class SafetySettingsState extends Equatable {
     this.status = SafetySettingsStatus.loading,
     this.isAgeVerified = false,
     this.isAdultContentLocked = false,
+    this.isAgeVerificationManagedOnWeb = false,
     this.isAwaitingAccountStatus = false,
+    this.isCheckingAccountStatus = false,
     this.isPeopleIFollowEnabled = false,
     this.showDivineHostedOnly = true,
     this.showVerifiedOnly = false,
@@ -38,9 +40,17 @@ class SafetySettingsState extends Equatable {
   /// locked off and cannot be enabled (#175).
   final bool isAdultContentLocked;
 
+  /// True on an Apple storefront once 18+ was confirmed on divine.video: that
+  /// confirmation covers the in-app one, so the toggle shows it and cannot be
+  /// changed here.
+  final bool isAgeVerificationManagedOnWeb;
+
   /// True while it is not known whether the account is a protected minor: the
   /// adult-content toggle cannot be changed until it is.
   final bool isAwaitingAccountStatus;
+
+  /// True while the viewer's Try again asks Keycast for the account's status.
+  final bool isCheckingAccountStatus;
   final bool isPeopleIFollowEnabled;
   final bool showDivineHostedOnly;
 
@@ -62,7 +72,9 @@ class SafetySettingsState extends Equatable {
     SafetySettingsStatus? status,
     bool? isAgeVerified,
     bool? isAdultContentLocked,
+    bool? isAgeVerificationManagedOnWeb,
     bool? isAwaitingAccountStatus,
+    bool? isCheckingAccountStatus,
     bool? isPeopleIFollowEnabled,
     bool? showDivineHostedOnly,
     bool? showVerifiedOnly,
@@ -74,8 +86,12 @@ class SafetySettingsState extends Equatable {
       status: status ?? this.status,
       isAgeVerified: isAgeVerified ?? this.isAgeVerified,
       isAdultContentLocked: isAdultContentLocked ?? this.isAdultContentLocked,
+      isAgeVerificationManagedOnWeb:
+          isAgeVerificationManagedOnWeb ?? this.isAgeVerificationManagedOnWeb,
       isAwaitingAccountStatus:
           isAwaitingAccountStatus ?? this.isAwaitingAccountStatus,
+      isCheckingAccountStatus:
+          isCheckingAccountStatus ?? this.isCheckingAccountStatus,
       isPeopleIFollowEnabled:
           isPeopleIFollowEnabled ?? this.isPeopleIFollowEnabled,
       showDivineHostedOnly: showDivineHostedOnly ?? this.showDivineHostedOnly,
@@ -91,7 +107,9 @@ class SafetySettingsState extends Equatable {
     status,
     isAgeVerified,
     isAdultContentLocked,
+    isAgeVerificationManagedOnWeb,
     isAwaitingAccountStatus,
+    isCheckingAccountStatus,
     isPeopleIFollowEnabled,
     showDivineHostedOnly,
     showVerifiedOnly,

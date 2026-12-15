@@ -19,6 +19,7 @@ import 'package:openvine/services/dm_video_blur_preference_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockAgeVerificationService extends Mock
@@ -69,6 +70,7 @@ void main() {
       blocklistStream = StreamController<ContentPolicyState>.broadcast();
 
       when(() => ageService.isAdultContentVerified).thenReturn(false);
+      when(() => ageService.isMatureContentVerified).thenReturn(false);
 
       when(
         () => divineHostFilterService.showDivineHostedOnly,
@@ -151,7 +153,38 @@ void main() {
       build: () => buildCubit(isAdultContentLocked: true),
       act: (cubit) => cubit.setAgeVerified(true),
       verify: (_) {
-        verifyNever(() => ageService.setAdultContentVerified(true));
+        verifyNever(() => ageService.setMatureContentVerified(true));
+      },
+    );
+
+    blocTest<SafetySettingsCubit, SafetySettingsState>(
+      'marks age verification web-managed on Apple storefronts and ignores '
+      'setAgeVerified(false)',
+      setUp: () {
+        debugUsesWebOnlyNsfwControlsOverride = true;
+        stubSettingsInitialization();
+        when(() => ageService.isAdultContentVerified).thenReturn(true);
+        when(() => ageService.isMatureContentVerified).thenReturn(true);
+      },
+      tearDown: () => debugUsesWebOnlyNsfwControlsOverride = null,
+      build: buildCubit,
+      act: (cubit) async {
+        await cubit.load();
+        await cubit.setAgeVerified(false);
+      },
+      expect: () => [
+        const SafetySettingsState(),
+        isA<SafetySettingsState>()
+            .having((s) => s.status, 'status', SafetySettingsStatus.ready)
+            .having((s) => s.isAgeVerified, 'isAgeVerified', true)
+            .having(
+              (s) => s.isAgeVerificationManagedOnWeb,
+              'isAgeVerificationManagedOnWeb',
+              true,
+            ),
+      ],
+      verify: (_) {
+        verifyNever(() => ageService.setMatureContentVerified(any()));
       },
     );
 
@@ -161,6 +194,7 @@ void main() {
         stubSettingsInitialization();
 
         when(() => ageService.isAdultContentVerified).thenReturn(true);
+        when(() => ageService.isMatureContentVerified).thenReturn(true);
         when(
           () => moderationLabelService.isFollowingModerationEnabled,
         ).thenReturn(true);
@@ -213,7 +247,7 @@ void main() {
       'setAgeVerified(true) unlocks adult categories and emits',
       seed: () => const SafetySettingsState(status: SafetySettingsStatus.ready),
       setUp: () {
-        when(() => ageService.setAdultContentVerified(true))
+        when(() => ageService.setMatureContentVerified(true))
             .thenAnswer((_) async => true);
         when(filterService.unlockAdultCategories).thenAnswer((_) async {});
       },
@@ -227,7 +261,7 @@ void main() {
         ),
       ],
       verify: (_) {
-        verify(() => ageService.setAdultContentVerified(true)).called(1);
+        verify(() => ageService.setMatureContentVerified(true)).called(1);
         verify(filterService.unlockAdultCategories).called(1);
         verifyNever(filterService.lockAdultCategories);
         verifyNever(videoEventService.filterAdultContentFromExistingVideos);
@@ -241,7 +275,7 @@ void main() {
         isAgeVerified: true,
       ),
       setUp: () {
-        when(() => ageService.setAdultContentVerified(false))
+        when(() => ageService.setMatureContentVerified(false))
             .thenAnswer((_) async => true);
         when(filterService.lockAdultCategories).thenAnswer((_) async {});
         when(videoEventService.filterAdultContentFromExistingVideos)
@@ -257,7 +291,7 @@ void main() {
         ),
       ],
       verify: (_) {
-        verify(() => ageService.setAdultContentVerified(false)).called(1);
+        verify(() => ageService.setMatureContentVerified(false)).called(1);
         verify(filterService.lockAdultCategories).called(1);
         verify(
           videoEventService.filterAdultContentFromExistingVideos,
@@ -271,7 +305,7 @@ void main() {
       seed: () => const SafetySettingsState(status: SafetySettingsStatus.ready),
       setUp: () {
         when(
-          () => ageService.setAdultContentVerified(true),
+          () => ageService.setMatureContentVerified(true),
         ).thenAnswer((_) async => false);
       },
       build: buildCubit,
@@ -644,7 +678,257 @@ void main() {
       );
     });
 
+    group('refreshAgeVerification', () {
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'shows the 18+ confirmation once the account status is known',
+        setUp: () {
+          when(() => ageService.isAdultContentVerified).thenReturn(true);
+          when(() => ageService.isMatureContentVerified).thenReturn(true);
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(false);
+        },
+        build: buildCubit,
+        seed: () => const SafetySettingsState(
+          status: SafetySettingsStatus.ready,
+          isAwaitingAccountStatus: true,
+        ),
+        act: (cubit) => cubit.refreshAgeVerification(),
+        expect: () => const [
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAgeVerified: true,
+          ),
+        ],
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'clears the 18+ confirmation while the account status is unknown',
+        setUp: () {
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+        },
+        build: buildCubit,
+        seed: () => const SafetySettingsState(
+          status: SafetySettingsStatus.ready,
+          isAgeVerified: true,
+        ),
+        act: (cubit) => cubit.refreshAgeVerification(),
+        expect: () => const [
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAwaitingAccountStatus: true,
+          ),
+        ],
+      );
+    });
+
+    group('checkAccountStatus', () {
+      const awaiting = SafetySettingsState(
+        status: SafetySettingsStatus.ready,
+        isAwaitingAccountStatus: true,
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'shows the check as busy until it ends without an answer',
+        setUp: () {
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+          when(ageService.askForAccountStatus).thenAnswer((_) async {});
+        },
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) async => expect(await cubit.checkAccountStatus(), isTrue),
+        expect: () => const [
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAwaitingAccountStatus: true,
+            isCheckingAccountStatus: true,
+          ),
+          awaiting,
+        ],
+        verify: (_) => verify(ageService.askForAccountStatus).called(1),
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'shows a verified adult their 18+ confirmation once Keycast answers',
+        setUp: () {
+          var answered = false;
+          when(
+            () => ageService.isAwaitingAccountStatus,
+          ).thenAnswer((_) => !answered);
+          when(
+            () => ageService.isAdultContentVerified,
+          ).thenAnswer((_) => answered);
+          when(
+            () => ageService.isMatureContentVerified,
+          ).thenAnswer((_) => answered);
+          when(ageService.askForAccountStatus).thenAnswer((_) async {
+            answered = true;
+          });
+        },
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) async => expect(await cubit.checkAccountStatus(), isFalse),
+        expect: () => const [
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAwaitingAccountStatus: true,
+            isCheckingAccountStatus: true,
+          ),
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAgeVerified: true,
+          ),
+        ],
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'marks web-confirmed 18+ as managed on web after Keycast answers on '
+        'an Apple storefront',
+        setUp: () {
+          debugUsesWebOnlyNsfwControlsOverride = true;
+          var answered = false;
+          when(
+            () => ageService.isAwaitingAccountStatus,
+          ).thenAnswer((_) => !answered);
+          when(
+            () => ageService.isAdultContentVerified,
+          ).thenAnswer((_) => answered);
+          when(
+            () => ageService.isMatureContentVerified,
+          ).thenAnswer((_) => answered);
+          when(ageService.askForAccountStatus).thenAnswer((_) async {
+            answered = true;
+          });
+        },
+        tearDown: () => debugUsesWebOnlyNsfwControlsOverride = null,
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) async => expect(await cubit.checkAccountStatus(), isFalse),
+        expect: () => const [
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAwaitingAccountStatus: true,
+            isCheckingAccountStatus: true,
+          ),
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAgeVerified: true,
+            isAgeVerificationManagedOnWeb: true,
+          ),
+        ],
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'keeps 18+ unticked when Keycast answers that the account is a '
+        'protected minor',
+        setUp: () {
+          var answered = false;
+          when(
+            () => ageService.isAwaitingAccountStatus,
+          ).thenAnswer((_) => !answered);
+          // A protected minor is never verified, whatever was saved before.
+          when(() => ageService.isAdultContentVerified).thenReturn(false);
+          when(ageService.askForAccountStatus).thenAnswer((_) async {
+            answered = true;
+          });
+        },
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) async => expect(await cubit.checkAccountStatus(), isFalse),
+        verify: (cubit) {
+          expect(cubit.state.isAgeVerified, isFalse);
+          expect(cubit.state.isCheckingAccountStatus, isFalse);
+        },
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'never shows 18+ as confirmed while the status is still unknown',
+        setUp: () {
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+          when(() => ageService.isAdultContentVerified).thenReturn(false);
+          when(ageService.askForAccountStatus).thenAnswer((_) async {});
+        },
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) => cubit.checkAccountStatus(),
+        verify: (cubit) => expect(cubit.state.isAgeVerified, isFalse),
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'asks once when tapped again while a check runs',
+        setUp: () {
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+          final pending = Completer<void>();
+          when(
+            ageService.askForAccountStatus,
+          ).thenAnswer((_) => pending.future);
+        },
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) {
+          unawaited(cubit.checkAccountStatus());
+          unawaited(cubit.checkAccountStatus());
+        },
+        verify: (_) => verify(ageService.askForAccountStatus).called(1),
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'does not ask when the status is already known',
+        setUp: () {
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(false);
+        },
+        build: buildCubit,
+        seed: () => const SafetySettingsState(
+          status: SafetySettingsStatus.ready,
+        ),
+        act: (cubit) async => expect(await cubit.checkAccountStatus(), isFalse),
+        expect: () => <SafetySettingsState>[],
+        verify: (_) => verifyNever(ageService.askForAccountStatus),
+      );
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'stops showing the check as busy when asking fails',
+        setUp: () {
+          when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+          when(
+            ageService.askForAccountStatus,
+          ).thenAnswer((_) async => throw StateError('no session'));
+        },
+        build: buildCubit,
+        seed: () => awaiting,
+        act: (cubit) async => expect(await cubit.checkAccountStatus(), isTrue),
+        expect: () => const [
+          SafetySettingsState(
+            status: SafetySettingsStatus.ready,
+            isAwaitingAccountStatus: true,
+            isCheckingAccountStatus: true,
+          ),
+          awaiting,
+        ],
+        errors: () => [isA<StateError>()],
+      );
+    });
+
     group('closed mid-flight', () {
+      test('checkAccountStatus drops its result after close', () async {
+        when(() => ageService.isAwaitingAccountStatus).thenReturn(true);
+        final pending = Completer<void>();
+        when(ageService.askForAccountStatus).thenAnswer((_) => pending.future);
+
+        final cubit = buildCubit();
+        final checking = cubit.checkAccountStatus();
+        await cubit.close();
+        pending.complete();
+
+        await expectLater(checking, completion(isFalse));
+      });
+
+      test('refreshAgeVerification does nothing after close', () async {
+        when(() => ageService.isAwaitingAccountStatus).thenReturn(false);
+        final cubit = buildCubit();
+        await cubit.close();
+
+        expect(cubit.refreshAgeVerification, returnsNormally);
+      });
+
       test('setPeopleIFollowEnabled drops a rollback after close', () async {
         final toggle = Completer<void>();
         when(

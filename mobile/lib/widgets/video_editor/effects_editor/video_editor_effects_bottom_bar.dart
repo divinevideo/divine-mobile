@@ -853,6 +853,34 @@ ShaderTile? shaderTileOf(
       1.0,
     ],
   ),
+  deepFriedVideoEffectId => (
+    asset: 'shaders/deep_fried.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.color,
+        EffectSettingKeys.size,
+        EffectSettingKeys.grain,
+      ]),
+    ],
+  ),
+  // A still holds the cut line where the reach puts it: at its start, with no
+  // window to drift over. At the default direction the streaks run down.
+  pixelStretchVideoEffectId => (
+    asset: 'shaders/pixel_stretch.frag',
+    values: [
+      1.0,
+      0.0,
+      0.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.reach,
+        EffectSettingKeys.speed,
+      ]),
+      0.0,
+      -1.0,
+      1.0,
+    ],
+  ),
   fisheyeVideoEffectId => (
     asset: 'shaders/fisheye.frag',
     values: [0.8, ..._settingDefaults(type, _centerAndSize)],
@@ -1001,6 +1029,28 @@ ShaderTile? shaderTileOf(
       ]),
     ],
   ),
+  firelightVideoEffectId => (
+    asset: 'shaders/firelight.frag',
+    values: [
+      1.0,
+      0.0,
+      0.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.centerX,
+        EffectSettingKeys.color,
+        EffectSettingKeys.reach,
+        VideoEffectParams.flicker,
+        EffectSettingKeys.speed,
+      ]),
+    ],
+  ),
+  blackLightVideoEffectId => (
+    asset: 'shaders/black_light.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.glow]),
+    ],
+  ),
   snowVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 0.0, ..._particleDefaults(type)],
@@ -1086,6 +1136,10 @@ ShaderTile? shaderTileOf(
     asset: 'shaders/particles.frag',
     values: [1.0, _shootingStarsTileSeconds, 19.0, ..._particleDefaults(type)],
   ),
+  paperPlanesVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 20.0, ..._particleDefaults(type)],
+  ),
   emojiRainVideoEffectId => (
     asset: 'shaders/emoji_rain.frag',
     values: [
@@ -1141,6 +1195,13 @@ ShaderTile? shaderTileOf(
       ..._settingDefaults(type, const [EffectSettingKeys.width]),
       // The direction across the ribs, with y up.
       ..._turnOf(_degreesOf(type, EffectSettingKeys.angle)),
+    ],
+  ),
+  frostedGlassVideoEffectId => (
+    asset: 'shaders/frosted_glass.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.frost]),
     ],
   ),
   tunnelVideoEffectId => (
@@ -1401,6 +1462,13 @@ ShaderTile? shaderTileOf(
       0.0,
       0.0,
       0.0,
+    ],
+  ),
+  embossVideoEffectId => (
+    asset: 'shaders/emboss.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.depth]),
     ],
   ),
   popArtVideoEffectId => (
@@ -1788,6 +1856,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     tapeRewindVideoEffectId => context.l10n.videoEditorEffectTapeRewind,
     datamoshVideoEffectId => context.l10n.videoEditorEffectDatamosh,
     pixelSortVideoEffectId => context.l10n.videoEditorEffectPixelSort,
+    deepFriedVideoEffectId => context.l10n.videoEditorEffectDeepFried,
+    pixelStretchVideoEffectId => context.l10n.videoEditorEffectPixelStretch,
     fisheyeVideoEffectId => context.l10n.videoEditorEffectFisheye,
     pinchVideoEffectId => context.l10n.videoEditorEffectPinch,
     dropsVideoEffectId => context.l10n.videoEditorEffectDrops,
@@ -1803,6 +1873,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     lensFlareVideoEffectId => context.l10n.videoEditorEffectLensFlare,
     policeLightsVideoEffectId => context.l10n.videoEditorEffectPoliceLights,
     auroraVideoEffectId => context.l10n.videoEditorEffectAurora,
+    firelightVideoEffectId => context.l10n.videoEditorEffectFirelight,
+    blackLightVideoEffectId => context.l10n.videoEditorEffectBlackLight,
     snowVideoEffectId => context.l10n.videoEditorEffectSnow,
     confettiVideoEffectId => context.l10n.videoEditorEffectConfetti,
     heartsVideoEffectId => context.l10n.videoEditorEffectHearts,
@@ -1823,11 +1895,13 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     butterfliesVideoEffectId => context.l10n.videoEditorEffectButterflies,
     flamesVideoEffectId => context.l10n.videoEditorEffectFlames,
     shootingStarsVideoEffectId => context.l10n.videoEditorEffectShootingStars,
+    paperPlanesVideoEffectId => context.l10n.videoEditorEffectPaperPlanes,
     emojiRainVideoEffectId => context.l10n.videoEditorEffectEmojiRain,
     tiltShiftVideoEffectId => context.l10n.videoEditorEffectTiltShift,
     swirlVideoEffectId => context.l10n.videoEditorEffectSwirl,
     rippleVideoEffectId => context.l10n.videoEditorEffectRipple,
     flutedGlassVideoEffectId => context.l10n.videoEditorEffectFlutedGlass,
+    frostedGlassVideoEffectId => context.l10n.videoEditorEffectFrostedGlass,
     tunnelVideoEffectId => context.l10n.videoEditorEffectTunnel,
     spiralTunnelVideoEffectId => context.l10n.videoEditorEffectSpiralTunnel,
     heatHazeVideoEffectId => context.l10n.videoEditorEffectHeatHaze,
@@ -1861,6 +1935,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     nightVisionVideoEffectId => context.l10n.videoEditorEffectNightVision,
     xRayVideoEffectId => context.l10n.videoEditorEffectXRay,
     hologramVideoEffectId => context.l10n.videoEditorEffectHologram,
+    embossVideoEffectId => context.l10n.videoEditorEffectEmboss,
     popArtVideoEffectId => context.l10n.videoEditorEffectPopArt,
     paperCutVideoEffectId => context.l10n.videoEditorEffectPaperCut,
     crossStitchVideoEffectId => context.l10n.videoEditorEffectCrossStitch,

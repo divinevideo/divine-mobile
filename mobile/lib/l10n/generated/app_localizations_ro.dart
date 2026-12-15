@@ -549,6 +549,11 @@ class AppLocalizationsRo extends AppLocalizations {
       'Verifică-ți vârsta în Setări de siguranță și confidențialitate ca să deblochezi filtrele pentru conținut adult';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'Confirmă în „$settingsPage” că ai cel puțin 18 ani pentru a debloca aceste filtre. Setările de conținut NSFW sunt gestionate pe divine.video.';
+  }
+
+  @override
   String get contentFiltersShow => 'Arată';
 
   @override
@@ -3579,7 +3584,25 @@ class AppLocalizationsRo extends AppLocalizations {
       'Necesar pentru a vedea conținut pentru adulți';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Deblochează filtrele pentru alcool, tutun, droguri, limbaj vulgar și jocuri de noroc. Setările de conținut NSFW sunt gestionate pe divine.video.';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'Blocat pentru contul tău';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Contul tău nu a fost confirmat încă, așa că această setare este în așteptare.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Încearcă din nou';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Se verifică...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Nu putem verifica contul tău acum. Încearcă din nou puțin mai târziu.';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -5460,6 +5483,13 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'Nimic nou de la persoanele pe care le urmărești.\nGăsește mai mulți creatori care îți plac și urmărește-i.';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'Ești la zi.\nAi văzut toate videoclipurile de la persoanele pe care le urmărești.';
+
+  @override
+  String get feedFollowingShowSeen => 'Revezi-le';
 
   @override
   String get feedLatestEmpty =>
@@ -10079,6 +10109,12 @@ class AppLocalizationsRo extends AppLocalizations {
       'Indisponibil cât timp e adăugat un audio';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manual';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Expunere manuală';
 
@@ -10429,6 +10465,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Sortare de pixeli';
 
   @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'Întindere de pixeli';
+
+  @override
   String get videoEditorEffectFisheye => 'Ochi de pește';
 
   @override
@@ -10472,6 +10514,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectAurora => 'Aurora boreală';
+
+  @override
+  String get videoEditorEffectFirelight => 'Lumina focului';
+
+  @override
+  String get videoEditorEffectBlackLight => 'Lumină UV';
 
   @override
   String get videoEditorEffectSnow => 'Zăpadă';
@@ -10537,6 +10585,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'Stele căzătoare';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'Avioane de hârtie';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override
@@ -10580,6 +10631,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectFlutedGlass => 'Sticlă striată';
+
+  @override
+  String get videoEditorEffectFrostedGlass => 'Sticlă mată';
 
   @override
   String get videoEditorEffectTunnel => 'Tunel';
@@ -10658,6 +10712,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectHologram => 'Hologramă';
+
+  @override
+  String get videoEditorEffectEmboss => 'Relief';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
@@ -11096,6 +11153,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectSettingOutline => 'Contur';
 
   @override
+  String get videoEditorEffectSettingDepth => 'Adâncime';
+
+  @override
   String get videoEditorEffectSettingLevels => 'Niveluri';
 
   @override
@@ -11175,6 +11235,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'Pâlpâire';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'Strălucire';
 
   @override
   String get videoEditorEffectSettingVignette => 'Vignetare';
@@ -19236,4 +19299,493 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine nu tolerează conținutul inacceptabil sau utilizatorii abuzivi.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Sfaturi de 6 secunde';
+
+  @override
+  String get cameraTipsSheetTitle => 'Sfaturi de 6 secunde';
+
+  @override
+  String get cameraTipsAttribution => 'Tutoriale de la @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Pentru acest instrument';
+
+  @override
+  String get cameraTipsMoreSection => 'Mai multe sfaturi de 6 secunde';
+
+  @override
+  String get cameraTipsAllSection => 'Urmărește tutoriale de 6 secunde';
+
+  @override
+  String get cameraTipsLoadErrorTitle =>
+      'Nu s-au putut încărca tutorialele video';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Încearcă din nou';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Revino curând pentru noi tutoriale de 6 secunde de la @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Se redă';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Redă tutorialul';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Pune tutorialul pe pauză';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Oprește sunetul tutorialului';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Pornește sunetul tutorialului';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Închide playerul tutorialului';
+
+  @override
+  String get cameraTipsVideoUnavailable =>
+      'Previzualizarea nu este disponibilă acum';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Atinge sau ține apăsat declanșatorul pentru clipuri de până la 6 secunde, apoi finisează-le în editor.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Atinge declanșatorul ca să surprinzi cadru cu cadru o animație în buclă.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Invită prieteni să filmați împreună o buclă de 6 secunde pe ecran împărțit.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Atinge și ține apăsat oriunde pe previzualizarea pătrată pentru bucle instant de 6 secunde.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Fiecare video Divine este filmat în aplicație ca fluxul să rămână creat de oameni.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Taie clipuri, adaugă sunete, desenează sau pune stickere — schița ta rămâne în siguranță.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Stilizează textele și trage-le oriunde pe cadru.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Desenează direct peste video, scoate în evidență momente sau acoperă zonele pe care vrei să le ascunzi.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Adaugă mențiuni, provocări sau stickere de răspuns ca și alții să intre în bucla ta.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Adaugă muzică, sunete proprii sau voce și sincronizează-le cu clipurile tale.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Aranjează clipurile în ecran împărțit sau detașează-le ca suprapuneri plutitoare.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Combină efecte vizuale, filtre sau ajustări de culoare pentru un stil propriu.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Filmare multi-clip cu sunete și efecte';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Surprinde animație cadru cu cadru';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Filmează o buclă pe ecran împărțit cu prietenii';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Ține apăsat oriunde pentru bucle pătrate de 6s';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'De ce videoclipurile Divine sunt filmate în aplicație';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Atinge sau ține apăsat ca să filmezi';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Atinge pentru a captura un cadru';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Atinge și ține apăsat oriunde ca să filmezi';
+
+  @override
+  String get walletTitle => 'Portofel';
+
+  @override
+  String get walletSettingsSubtitle => 'Ecash Cashu și Zap-uri';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      few: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'Portofelul nu este disponibil pentru acest cont.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Aprobă configurarea portofelului';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Semnatarul tău are nevoie de permisiune pentru a configura portofelul Cashu.';
+
+  @override
+  String get walletApprovalNeededAction => 'Încearcă din nou';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Se verifică o plată anterioară în fundal. Reîmprospătează dacă soldul pare incomplet.';
+
+  @override
+  String get walletRefreshTooltip => 'Reîmprospătează portofelul';
+
+  @override
+  String get walletDepositAction => 'Depune';
+
+  @override
+  String get walletWithdrawAction => 'Retrage';
+
+  @override
+  String get walletReceiveTokenAction => 'Primește token';
+
+  @override
+  String get walletSendTokenAction => 'Trimite token';
+
+  @override
+  String get walletDepositTitle => 'Depune prin Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Sumă (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Creează factură';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Factură Lightning';
+
+  @override
+  String get walletCopyInvoiceAction => 'Copiază factura';
+
+  @override
+  String get walletInvoiceCopied => 'Factura a fost copiată în clipboard';
+
+  @override
+  String get walletCheckPaymentAction => 'Verifică plata';
+
+  @override
+  String get walletDismissAction => 'Închide';
+
+  @override
+  String get walletWithdrawTitle => 'Plătește factură Lightning';
+
+  @override
+  String get walletInvoiceInputLabel => 'Factură BOLT11';
+
+  @override
+  String get walletPayInvoiceAction => 'Plătește factura';
+
+  @override
+  String get walletReceiveTokenTitle => 'Revendică token Cashu';
+
+  @override
+  String get walletTokenInputLabel => 'Token Cashu (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Revendică';
+
+  @override
+  String get walletSendTokenTitle => 'Creează token Cashu';
+
+  @override
+  String get walletExportTokenAction => 'Creează token';
+
+  @override
+  String get walletExportedTokenTitle => 'Token Cashu gata';
+
+  @override
+  String get walletCopyTokenAction => 'Copiază token';
+
+  @override
+  String get walletTokenCopied => 'Tokenul a fost copiat în clipboard';
+
+  @override
+  String get walletLightningAddressCopied => 'Adresa Lightning a fost copiată';
+
+  @override
+  String get walletMintsSectionTitle => 'Mint-uri';
+
+  @override
+  String get walletNoMintsConfigured => 'Nu există mint-uri configurate încă.';
+
+  @override
+  String get walletAddMintAction => 'Adaugă mint';
+
+  @override
+  String get walletAddMintTitle => 'Adaugă mint Cashu';
+
+  @override
+  String get walletMintUrlLabel => 'URL mint';
+
+  @override
+  String get walletHistorySectionTitle => 'Activitate recentă';
+
+  @override
+  String get walletHistoryEmpty => 'Nicio activitate în portofel încă.';
+
+  @override
+  String get walletHistoryReceived => 'Primit';
+
+  @override
+  String get walletHistorySent => 'Trimis';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'S-au adăugat $count sats în portofel',
+      few: 'S-au adăugat $count sats în portofel',
+      one: 'S-a adăugat $count sat în portofel',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Factura nu este încă plătită. Plătește factura și verifică din nou.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'S-au revendicat $count sats',
+      few: 'S-au revendicat $count sats',
+      one: 'S-a revendicat $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'S-a creat un token de $count sats',
+      few: 'S-a creat un token de $count sats',
+      one: 'S-a creat un token de $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'S-au plătit $count sats',
+      few: 'S-au plătit $count sats',
+      one: 'S-a plătit $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'Plata așteaptă confirmarea.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Starea plății este incertă — fondurile pot fi încă în tranzit. Reîmprospătează portofelul înainte de a reîncerca.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint adăugat';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Nu ai destui sats pentru a acoperi suma și comisioanele.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Această persoană nu poate primi Zap-uri.';
+
+  @override
+  String get walletGenericError => 'Operațiunea portofelului a eșuat';
+
+  @override
+  String get walletNotReadyError =>
+      'Portofelul nu este încă gata. Deschide Portofel din Setări pentru a finaliza configurarea.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Trimite Zap lui $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Trimite un Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Sumă personalizată (sats)';
+
+  @override
+  String get zapCommentLabel => 'Notă (poate fi publică)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Trimite $count sats',
+      few: 'Trimite $count sats',
+      one: 'Trimite $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Sold insuficient. Depune sats prin Lightning pentru a continua.';
+
+  @override
+  String get zapAddSatsAction => 'Adaugă sats prin Lightning';
+
+  @override
+  String get zapSendingLabel => 'Se trimite Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ai trimis $count sats',
+      few: 'Ai trimis $count sats',
+      one: 'Ai trimis $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap în așteptarea confirmării';
+
+  @override
+  String get zapUncertainTitle => 'Stare Zap incertă';
+
+  @override
+  String get zapUncertainBody =>
+      'Această plată poate fi încă în tranzit. Nu reîncerca orbește — reîmprospătează portofelul înainte de a trimite din nou.';
+
+  @override
+  String get zapFailedTitle => 'Zap eșuat';
+
+  @override
+  String get zapDoneAction => 'Gata';
+
+  @override
+  String get zapRetryAction => 'Încearcă din nou';
+
+  @override
+  String get zapCancelAction => 'Anulează';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Trimiterea de Zaps este dezactivată pentru acest cont.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Verifică factura sau tokenul și încearcă din nou.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Mută mai întâi fondurile din portofel';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Portofelul tău conține încă sats ecash. Retrage sau exportă soldul înainte de a șterge acest cont — cheile de semnare șterse nu pot fi recuperate.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'O plată din portofel este încă în curs de decontare în fundal. Deschide portofelul și reîmprospătează până se finalizează înainte de a șterge acest cont.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Ai un token Cashu exportat care nu a fost încă revendicat. Verifică-i starea sau recuperează-l înainte de a șterge acest cont.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Există un fișier local de portofel pe acest dispozitiv, dar cheia sa de criptare nu a putut fi citită. Verifică portofelul înainte de a șterge acest cont.';
+
+  @override
+  String get walletOpenWalletAction => 'Deschide portofelul';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Soldurile ecash sunt păstrate de mint-ul tău Cashu, nu de Divine. Divine nu poate recupera fonduri dacă un mint se închide sau nu mai onorează tokenurile.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Trimiterea de Zaps și depunerile noi sunt dezactivate pentru acest cont. Poți în continuare să retragi sau să exporți soldul rămas.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Ia înapoi';
+
+  @override
+  String get walletReviewPaymentAction => 'Verifică plata';
+
+  @override
+  String get walletReviewTokenAction => 'Verifică tokenul';
+
+  @override
+  String get walletPreviewAmountLabel => 'Sumă';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Rezervă max. comision';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Editează';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Acest token provine de la un mint necunoscut ($mintHost). Revendică doar tokenuri de la mint-uri de încredere.';
+  }
 }

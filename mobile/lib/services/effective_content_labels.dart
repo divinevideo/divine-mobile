@@ -59,7 +59,7 @@ ContentFilterHideReason _hideReasonFor(
   if (ContentFilterService.ageRestrictedCategories.contains(label)) {
     final age = contentFilterService.ageVerificationService;
     if (age.isProtectedMinor) return ContentFilterHideReason.protectedMinor;
-    if (!age.isAdultContentVerified) {
+    if (!ContentFilterService.ageGateCleared(label, age)) {
       return ContentFilterHideReason.ageVerificationRequired;
     }
   }
@@ -74,6 +74,17 @@ ContentFilterHideReason _hideReasonFor(
 bool contentOwnerMatches(String authorPubkey, String? viewerPubkey) =>
     viewerPubkey != null &&
     authorPubkey.toLowerCase() == viewerPubkey.toLowerCase();
+
+/// Matches the legacy cache filter, which treated any raw content warning
+/// as adult content.
+bool hasLegacyAdultContentWarning(VideoEvent video) =>
+    video.hashtags.any((tag) {
+      final normalized = tag.toLowerCase();
+      return normalized == 'nsfw' || normalized == 'adult';
+    }) ||
+    video.rawTags.containsKey('content-warning') ||
+    video.rawTags['L'] == 'content-warning' ||
+    video.isFlaggedContent;
 
 /// Applies content preferences without losing label provenance.
 ///

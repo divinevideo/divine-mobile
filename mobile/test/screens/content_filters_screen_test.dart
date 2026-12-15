@@ -15,6 +15,7 @@ import 'package:openvine/screens/content_filters_screen.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 
 import '../helpers/scroll.dart';
 import '../helpers/test_provider_overrides.dart';
@@ -65,6 +66,7 @@ void main() {
       ).thenAnswer((_) async {});
       when(ageService.initialize).thenAnswer((_) async {});
       when(() => ageService.isAdultContentVerified).thenReturn(false);
+      when(() => ageService.isMatureContentVerified).thenReturn(false);
     });
 
     Widget buildSubject() => testMaterialApp(
@@ -182,6 +184,7 @@ void main() {
 
     testWidgets('hides the age-gate banner when verified', (tester) async {
       when(() => ageService.isAdultContentVerified).thenReturn(true);
+      when(() => ageService.isMatureContentVerified).thenReturn(true);
 
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
@@ -192,10 +195,71 @@ void main() {
       );
     });
 
+    group('on an Apple storefront', () {
+      setUp(() => debugUsesWebOnlyNsfwControlsOverride = true);
+      tearDown(() => debugUsesWebOnlyNsfwControlsOverride = null);
+
+      testWidgets('explains the age gate without promising NSFW settings', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        final l10n = l10nOf(tester);
+        expect(
+          find.text(
+            l10n.contentFiltersAgeGateWebNsfwMessage(
+              l10n.settingsContentSafetyTitle,
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.contentFiltersAgeGateMessage), findsNothing);
+      });
+
+      testWidgets('lets an adult confirmed in the app change alcohol', (
+        tester,
+      ) async {
+        when(() => ageService.isMatureContentVerified).thenReturn(true);
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        final l10n = l10nOf(tester);
+        expect(
+          find.text(
+            l10n.contentFiltersAgeGateWebNsfwMessage(
+              l10n.settingsContentSafetyTitle,
+            ),
+          ),
+          findsNothing,
+        );
+        final row = find.byKey(
+          ValueKey('content-filter-${ContentLabel.alcohol.value}'),
+        );
+        await scrollUntilTappable(tester, row, 80);
+        await tester.tap(
+          find.descendant(
+            of: row,
+            matching: find.text(l10n.contentFiltersWarn),
+          ),
+        );
+        await tester.pump();
+
+        verify(
+          () => filterService.setPreference(
+            ContentLabel.alcohol,
+            ContentFilterPreference.warn,
+          ),
+        ).called(1);
+      });
+    });
+
     testWidgets('tapping a segment persists the preference via the service', (
       tester,
     ) async {
       when(() => ageService.isAdultContentVerified).thenReturn(true);
+      when(() => ageService.isMatureContentVerified).thenReturn(true);
 
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
@@ -210,6 +274,7 @@ void main() {
 
     testWidgets('adult can choose the drug-use preference', (tester) async {
       when(() => ageService.isAdultContentVerified).thenReturn(true);
+      when(() => ageService.isMatureContentVerified).thenReturn(true);
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
 
@@ -267,6 +332,7 @@ void main() {
     ) async {
       final handle = tester.ensureSemantics();
       when(() => ageService.isAdultContentVerified).thenReturn(true);
+      when(() => ageService.isMatureContentVerified).thenReturn(true);
 
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
@@ -291,6 +357,7 @@ void main() {
     testWidgets('announces a locked segment as disabled', (tester) async {
       final handle = tester.ensureSemantics();
       when(() => ageService.isAdultContentVerified).thenReturn(false);
+      when(() => ageService.isMatureContentVerified).thenReturn(false);
 
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
@@ -343,6 +410,7 @@ void main() {
         tester,
       ) async {
         when(() => ageService.isAdultContentVerified).thenReturn(true);
+        when(() => ageService.isMatureContentVerified).thenReturn(true);
         when(
           () => filterService.setPreference(any(), any()),
         ).thenAnswer((_) => Future<void>.error(StateError('save invariant')));

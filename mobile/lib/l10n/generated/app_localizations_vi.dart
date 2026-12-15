@@ -496,6 +496,11 @@ class AppLocalizationsVi extends AppLocalizations {
       'Xác minh tuổi của bạn trong cài đặt An toàn & Quyền riêng tư để mở khóa bộ lọc nội dung người lớn';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'Xác nhận bạn đủ 18 tuổi trở lên trong mục “$settingsPage” để mở khóa các bộ lọc này. Cài đặt nội dung NSFW được quản lý trên divine.video.';
+  }
+
+  @override
   String get contentFiltersShow => 'Hiện';
 
   @override
@@ -3433,7 +3438,25 @@ class AppLocalizationsVi extends AppLocalizations {
   String get safetySettingsAgeRequired => 'Bắt buộc để xem nội dung người lớn';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Mở khóa bộ lọc về rượu bia, thuốc lá, ma túy, ngôn từ thô tục và cờ bạc. Cài đặt nội dung NSFW được quản lý trên divine.video.';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'Đã khóa cho tài khoản của bạn';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Tài khoản của bạn chưa được xác nhận, nên cài đặt này đang tạm dừng.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Thử lại';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Đang kiểm tra...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Hiện không kiểm tra được tài khoản của bạn. Thử lại sau một lát nhé.';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -5269,6 +5292,13 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'Không có gì mới từ người bạn theo dõi.\nTìm thêm nhà sáng tạo bạn thích và theo dõi họ nhé.';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'Bạn đã xem hết rồi.\nBạn đã xem tất cả video từ những người bạn theo dõi.';
+
+  @override
+  String get feedFollowingShowSeen => 'Xem lại';
 
   @override
   String get feedLatestEmpty => 'Chưa có video mới.\nQuay lại sau nhé.';
@@ -9814,6 +9844,12 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không dùng được khi đã thêm âm thanh';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Tự động';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Thủ công';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Phơi sáng thủ công';
 
@@ -10160,6 +10196,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Sắp xếp điểm ảnh';
 
   @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'Kéo giãn điểm ảnh';
+
+  @override
   String get videoEditorEffectFisheye => 'Mắt cá';
 
   @override
@@ -10203,6 +10245,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectAurora => 'Cực quang';
+
+  @override
+  String get videoEditorEffectFirelight => 'Ánh lửa';
+
+  @override
+  String get videoEditorEffectBlackLight => 'Đèn UV';
 
   @override
   String get videoEditorEffectSnow => 'Tuyết';
@@ -10268,6 +10316,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'Sao băng';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'Máy bay giấy';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override
@@ -10311,6 +10362,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectFlutedGlass => 'Kính gân';
+
+  @override
+  String get videoEditorEffectFrostedGlass => 'Kính mờ';
 
   @override
   String get videoEditorEffectTunnel => 'Đường hầm';
@@ -10389,6 +10443,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectHologram => 'Ảnh toàn ký';
+
+  @override
+  String get videoEditorEffectEmboss => 'Chạm nổi';
 
   @override
   String get videoEditorEffectTealOrange => 'Xanh ngọc & Cam';
@@ -10825,6 +10882,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectSettingOutline => 'Đường viền';
 
   @override
+  String get videoEditorEffectSettingDepth => 'Độ sâu';
+
+  @override
   String get videoEditorEffectSettingLevels => 'Mức';
 
   @override
@@ -10904,6 +10964,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'Nhấp nháy';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'Quầng sáng';
 
   @override
   String get videoEditorEffectSettingVignette => 'Viền tối';
@@ -18814,4 +18877,473 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine không dung thứ cho nội dung phản cảm hoặc người dùng lạm dụng.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Mẹo 6 giây';
+
+  @override
+  String get cameraTipsSheetTitle => 'Mẹo 6 giây';
+
+  @override
+  String get cameraTipsAttribution => 'Hướng dẫn bởi @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Cho công cụ này';
+
+  @override
+  String get cameraTipsMoreSection => 'Thêm mẹo 6 giây';
+
+  @override
+  String get cameraTipsAllSection => 'Xem hướng dẫn 6 giây';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Không thể tải video hướng dẫn';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Thử lại';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Hãy quay lại sớm để xem các hướng dẫn 6 giây mới từ @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Đang phát';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Phát hướng dẫn';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Tạm dừng hướng dẫn';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Tắt tiếng hướng dẫn';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Bật tiếng hướng dẫn';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Đóng trình phát hướng dẫn';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Hiện chưa xem trước được';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$seconds giây';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Chạm hoặc giữ nút chụp để quay các đoạn tối đa 6 giây, rồi chỉnh sửa trong trình biên tập.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Chạm nút chụp để chụp từng khung hình và tạo hoạt ảnh lặp lại.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Mời bạn bè cùng quay vòng lặp 6 giây chia đôi màn hình.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Chạm và giữ bất kỳ đâu trên khung xem trước vuông để quay vòng lặp 6 giây tức thì.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Mọi video Divine đều được quay trong ứng dụng để giữ bảng tin hoàn toàn do con người tạo ra.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Cắt clip, thêm âm thanh, vẽ hoặc dán nhãn — bản nháp của bạn luôn an toàn khi bạn khám phá.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Tùy chỉnh kiểu chữ và kéo đến bất kỳ vị trí nào trên khung hình.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Vẽ trực tiếp lên video, làm nổi bật khoảnh khắc hoặc che đi phần bạn muốn ẩn.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Thêm lượt nhắc, gợi ý hoặc nhãn trả lời để mọi người cùng tham gia vòng lặp của bạn.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Lồng nhạc, âm thanh riêng hoặc thuyết minh và căn chỉnh khớp với các clip.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Sắp xếp clip theo bố cục chia màn hình hoặc tách clip thành lớp phủ nổi.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Kết hợp hiệu ứng hình ảnh, bộ lọc hoặc chỉnh màu để tạo phong cách riêng cho vòng lặp.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Quay nhiều clip kèm âm thanh & hiệu ứng';
+
+  @override
+  String get videoRecorderModeHintStopMotion => 'Chụp hoạt ảnh từng khung hình';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Quay vòng lặp chia màn hình cùng bạn bè';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Giữ bất kỳ đâu để quay vòng lặp vuông 6 giây';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Vì sao video Divine được quay trong ứng dụng';
+
+  @override
+  String get videoRecorderShutterHintCapture => 'Chạm hoặc giữ để quay';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Chạm để chụp một khung hình';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Chạm và giữ bất kỳ đâu để quay';
+
+  @override
+  String get walletTitle => 'Ví';
+
+  @override
+  String get walletSettingsSubtitle => 'Ecash Cashu và Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => 'Ví không khả dụng cho tài khoản này.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Phê duyệt thiết lập ví';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Trình ký của bạn cần quyền để thiết lập ví Cashu.';
+
+  @override
+  String get walletApprovalNeededAction => 'Thử lại';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Đang kiểm tra giao dịch trước ở chế độ nền. Làm mới nếu số dư có vẻ chưa đủ.';
+
+  @override
+  String get walletRefreshTooltip => 'Làm mới ví';
+
+  @override
+  String get walletDepositAction => 'Nạp';
+
+  @override
+  String get walletWithdrawAction => 'Rút';
+
+  @override
+  String get walletReceiveTokenAction => 'Nhận token';
+
+  @override
+  String get walletSendTokenAction => 'Gửi token';
+
+  @override
+  String get walletDepositTitle => 'Nạp qua Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Số lượng (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Tạo hóa đơn';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Hóa đơn Lightning';
+
+  @override
+  String get walletCopyInvoiceAction => 'Sao chép hóa đơn';
+
+  @override
+  String get walletInvoiceCopied => 'Đã sao chép hóa đơn vào bộ nhớ tạm';
+
+  @override
+  String get walletCheckPaymentAction => 'Kiểm tra thanh toán';
+
+  @override
+  String get walletDismissAction => 'Đóng';
+
+  @override
+  String get walletWithdrawTitle => 'Thanh toán hóa đơn Lightning';
+
+  @override
+  String get walletInvoiceInputLabel => 'Hóa đơn BOLT11';
+
+  @override
+  String get walletPayInvoiceAction => 'Thanh toán hóa đơn';
+
+  @override
+  String get walletReceiveTokenTitle => 'Đổi token Cashu';
+
+  @override
+  String get walletTokenInputLabel => 'Token Cashu (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Đổi';
+
+  @override
+  String get walletSendTokenTitle => 'Tạo token Cashu';
+
+  @override
+  String get walletExportTokenAction => 'Tạo token';
+
+  @override
+  String get walletExportedTokenTitle => 'Token Cashu đã sẵn sàng';
+
+  @override
+  String get walletCopyTokenAction => 'Sao chép token';
+
+  @override
+  String get walletTokenCopied => 'Đã sao chép token vào bộ nhớ tạm';
+
+  @override
+  String get walletLightningAddressCopied => 'Đã sao chép địa chỉ Lightning';
+
+  @override
+  String get walletMintsSectionTitle => 'Mint';
+
+  @override
+  String get walletNoMintsConfigured => 'Chưa cấu hình mint nào.';
+
+  @override
+  String get walletAddMintAction => 'Thêm mint';
+
+  @override
+  String get walletAddMintTitle => 'Thêm mint Cashu';
+
+  @override
+  String get walletMintUrlLabel => 'URL mint';
+
+  @override
+  String get walletHistorySectionTitle => 'Hoạt động gần đây';
+
+  @override
+  String get walletHistoryEmpty => 'Chưa có hoạt động ví.';
+
+  @override
+  String get walletHistoryReceived => 'Đã nhận';
+
+  @override
+  String get walletHistorySent => 'Đã gửi';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã thêm $count sats vào ví của bạn',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Hóa đơn chưa được thanh toán. Thanh toán rồi kiểm tra lại.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã đổi $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã tạo token $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã thanh toán $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => 'Thanh toán đang chờ xác nhận.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Trạng thái thanh toán chưa chắc chắn — tiền có thể vẫn đang được xử lý. Hãy làm mới ví trước khi thử lại.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Đã thêm mint';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Không đủ sats để trả số tiền và phí.';
+
+  @override
+  String get zapRecipientWalletUnavailable => 'Người này không thể nhận Zap.';
+
+  @override
+  String get walletGenericError => 'Thao tác ví thất bại';
+
+  @override
+  String get walletNotReadyError =>
+      'Ví chưa sẵn sàng. Mở Ví trong Cài đặt để hoàn tất thiết lập.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Zap cho $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Gửi Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Số lượng tùy chỉnh (sats)';
+
+  @override
+  String get zapCommentLabel => 'Lời nhắn (có thể công khai)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zap $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Số dư không đủ. Nạp sats qua Lightning để tiếp tục.';
+
+  @override
+  String get zapAddSatsAction => 'Thêm sats qua Lightning';
+
+  @override
+  String get zapSendingLabel => 'Đang gửi Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã Zap $count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap đang chờ xác nhận';
+
+  @override
+  String get zapUncertainTitle => 'Trạng thái Zap chưa chắc chắn';
+
+  @override
+  String get zapUncertainBody =>
+      'Thanh toán này có thể vẫn đang được xử lý. Đừng thử lại vội — hãy làm mới ví để kiểm tra trước.';
+
+  @override
+  String get zapFailedTitle => 'Zap thất bại';
+
+  @override
+  String get zapDoneAction => 'Xong';
+
+  @override
+  String get zapRetryAction => 'Thử lại';
+
+  @override
+  String get zapCancelAction => 'Hủy';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Tính năng gửi Zap đã bị tắt cho tài khoản này.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Vui lòng kiểm tra hóa đơn hoặc token rồi thử lại.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Hãy chuyển tiền trong ví trước';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Ví của bạn vẫn còn sats ecash. Hãy rút hoặc xuất số dư trước khi xóa tài khoản này — khóa ký đã xóa không thể khôi phục.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Một giao dịch ví vẫn đang xử lý ở nền. Hãy mở ví và làm mới cho đến khi hoàn tất trước khi xóa tài khoản này.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Bạn có một token Cashu đã xuất nhưng chưa có ai nhận. Hãy kiểm tra trạng thái hoặc thu hồi lại trước khi xóa tài khoản này.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Có tệp ví cục bộ trên thiết bị này nhưng không thể đọc khóa mã hóa của tệp. Hãy kiểm tra ví trước khi xóa tài khoản này.';
+
+  @override
+  String get walletOpenWalletAction => 'Mở ví';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Số dư ecash được giữ bởi mint Cashu của bạn, không phải Divine. Divine không thể khôi phục tiền nếu một mint ngừng hoạt động hoặc ngừng chấp nhận token.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Tính năng gửi Zap và nạp mới đã bị tắt cho tài khoản này. Bạn vẫn có thể rút hoặc xuất số dư còn lại.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Thu hồi lại';
+
+  @override
+  String get walletReviewPaymentAction => 'Xem lại thanh toán';
+
+  @override
+  String get walletReviewTokenAction => 'Xem lại token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Số tiền';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Dự phòng phí tối đa';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Chỉnh sửa';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Token này đến từ một mint lạ ($mintHost). Chỉ nhận token từ các mint bạn tin tưởng.';
+  }
 }

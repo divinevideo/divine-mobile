@@ -345,7 +345,10 @@ void main() {
 
     for (final (type, label) in [
       (EditorEffectType.tiltShift, l10n.videoEditorEffectTiltShift),
-      (EditorEffectType.sparkles, l10n.videoEditorEffectSparkles),
+      // The picker opens at the start of the effect's section, and the
+      // particles' section is taller than the grid: an effect from its first
+      // rows.
+      (EditorEffectType.butterflies, l10n.videoEditorEffectButterflies),
     ]) {
       testWidgets('opening on a timeline "$label" effect starts at its '
           'section', (tester) async {
@@ -841,6 +844,8 @@ void main() {
           l10n.videoEditorEffectTapeRewind,
           l10n.videoEditorEffectDatamosh,
           l10n.videoEditorEffectPixelSort,
+          l10n.videoEditorEffectDeepFried,
+          l10n.videoEditorEffectPixelStretch,
           l10n.videoEditorEffectEightBit,
           l10n.videoEditorEffectAnaglyph,
           l10n.videoEditorEffectCamcorder,
@@ -859,11 +864,13 @@ void main() {
           l10n.videoEditorEffectNightVision,
           l10n.videoEditorEffectXRay,
           l10n.videoEditorEffectHologram,
+          l10n.videoEditorEffectEmboss,
           l10n.videoEditorEffectPopArt,
           l10n.videoEditorEffectPaperCut,
           l10n.videoEditorEffectCrossStitch,
           l10n.videoEditorEffectBricks,
           l10n.videoEditorEffectPinch,
+          l10n.videoEditorEffectFrostedGlass,
           l10n.videoEditorEffectHeatHaze,
           l10n.videoEditorEffectShatteredGlass,
           l10n.videoEditorEffectHandheldSway,
@@ -879,6 +886,8 @@ void main() {
           l10n.videoEditorEffectLensFlare,
           l10n.videoEditorEffectPoliceLights,
           l10n.videoEditorEffectAurora,
+          l10n.videoEditorEffectFirelight,
+          l10n.videoEditorEffectBlackLight,
           l10n.videoEditorEffectShockwave,
           l10n.videoEditorEffectSubwoofer,
           l10n.videoEditorEffectHeartbeat,
@@ -941,13 +950,15 @@ void main() {
           EditorEffectType.butterflies,
           EditorEffectType.flames,
           EditorEffectType.shootingStars,
+          EditorEffectType.paperPlanes,
         ].map((type) => shaderTileOf(type)!.values[2]),
-        [for (var style = 0; style < 20; style++) style],
+        [for (var style = 0; style < 21; style++) style],
       );
       // The shooting stars' tile is half a second later than the others, when
       // two meteors are on their way across.
       expect(shaderTileOf(EditorEffectType.shootingStars)!.values[1], 3.5);
       expect(shaderTileOf(EditorEffectType.flames)!.values[1], 3.0);
+      expect(shaderTileOf(EditorEffectType.paperPlanes)!.values[1], 3.0);
       // After the size, speed, wind and fade come the fireworks' twelve
       // bursts, each an age and a seed: none for the other particles, and two
       // bursts and a rising rocket for the fireworks.
@@ -1113,6 +1124,13 @@ void main() {
             .having((tile) => tile.asset, 'asset', 'shaders/fisheye.frag')
             .having((tile) => tile.values, 'values', [-0.8, 0.5, 0.5, 0.5]),
       );
+      // Frosted glass at full strength, frosted as much as by default.
+      expect(
+        shaderTileOf(EditorEffectType.frostedGlass),
+        isA<ShaderTile>()
+            .having((tile) => tile.asset, 'asset', 'shaders/frosted_glass.frag')
+            .having((tile) => tile.values, 'values', [1.0, 1.0]),
+      );
       // The heat haze before its waves rise, at their default size.
       expect(shaderTileOf(EditorEffectType.heatHaze)!.values, [
         1.0,
@@ -1156,6 +1174,10 @@ void main() {
         0.0, 0.4, 1.0, //
         1.0, 0.0, 0.0, 0.0, //
       ]);
+      // The emboss at full strength and its default depth.
+      final emboss = shaderTileOf(EditorEffectType.emboss)!;
+      expect(emboss.asset, 'shaders/emboss.frag');
+      expect(emboss.values, [1.0, 1.0]);
       // The handheld sway stands where its tile does with reduced motion.
       final still = handheldSwayTileOf(handheldSwayTileStill);
       expect(shaderTileOf(EditorEffectType.handheldSway)!.asset, still.asset);
@@ -1378,6 +1400,26 @@ void main() {
             .having((tile) => tile.asset, 'asset', 'shaders/datamosh.frag')
             .having((tile) => tile.values.single, 'shift', greaterThan(0)),
       );
+    });
+
+    // The native DeepFriedVideoEffect reads its cast as red, green and blue,
+    // then the block size and the grain, after the intensity.
+    test('fries the deep fried tile in its red-orange cast, at the default '
+        'block size and grain', () {
+      final tile = shaderTileOf(EditorEffectType.deepFried)!;
+
+      expect(tile.asset, 'shaders/deep_fried.frag');
+      expect(tile.values, [1.0, 1.0, 89 / 255, 20 / 255, 1.0, 1.0]);
+    });
+
+    // The native PixelStretchVideoEffect reads the time and the window after
+    // the intensity, then the reach, the speed and the streaks' axis.
+    test('holds the cut line of the pixel stretch tile halfway down, its '
+        'streaks running down from it', () {
+      final tile = shaderTileOf(EditorEffectType.pixelStretch)!;
+
+      expect(tile.asset, 'shaders/pixel_stretch.frag');
+      expect(tile.values, [1.0, 0.0, 0.0, 0.5, 1.0, 0.0, -1.0, 1.0]);
     });
 
     // The clone trail tile's subject stands at 72% of the width, and its

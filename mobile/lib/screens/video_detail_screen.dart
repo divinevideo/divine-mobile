@@ -1,10 +1,13 @@
 // ABOUTME: Screen for viewing a specific video by ID (from deep links)
 // ABOUTME: Fetches video from Nostr and displays it in full-screen player
 
+import 'dart:async';
+
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +27,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/feed_viewer_preference_hints.dart';
 import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/repositories/single_video_feed_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
@@ -115,6 +119,10 @@ class VideoDetailScreen extends ConsumerWidget {
               (statuses) => statuses.values.any((status) => status.isConnected),
             ),
         visibilityOf: (video) => ref.read(videoVisibilityProvider)(video),
+        isAwaitingAccountStatus: () =>
+            ref.read(ageVerificationServiceProvider).isAwaitingAccountStatus,
+        askForAccountStatus: () =>
+            ref.read(protectedMinorStatusRetryProvider).askNow(),
         loadTelemetry: ScreenLoadTelemetry(
           tracker: ref.read(surfacePerformanceTrackerProvider),
           surface: AnalyticsSurface.videoDetail,
@@ -151,6 +159,25 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
   void initState() {
     super.initState();
     _search();
+    // A setting, an age verification or a label can change while the video or
+    // its notice is open. Subscribed once when the screen opens: a listener
+    // registered in build never heard the answer Verify age asks for. The
+    // builder can be what recomputes the visibility, so a change seen
+    // mid-build is handled after the frame.
+    ref.listenManual(videoVisibilityProvider, (_, visibilityOf) {
+      if (SchedulerBinding.instance.schedulerPhase !=
+          SchedulerPhase.persistentCallbacks) {
+        // Not always deferred: a post-frame callback does not schedule a
+        // frame, so the change could wait for an unrelated one.
+        _onVisibilityMayHaveChanged(visibilityOf);
+        return;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _onVisibilityMayHaveChanged(ref.read(videoVisibilityProvider));
+        }
+      });
+    });
     if (widget.screen.initialVideo != null) {
       ref.read(screenAnalyticsServiceProvider).markDataLoaded('video_detail');
     }
@@ -249,11 +276,6 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
     // the next read — this build — where it schedules a refresh mid-build.
     final videoEventService = ref.watch(videoEventServiceProvider);
     final screen = widget.screen;
-    // A setting, an age verification or a label can change while the video or
-    // its notice is open.
-    ref.listen(videoVisibilityProvider, (_, visibilityOf) {
-      _onVisibilityMayHaveChanged(visibilityOf);
-    });
 
     return BlocConsumer<VideoDetailCubit, VideoDetailState>(
       listenWhen: (previous, current) =>
@@ -533,6 +555,25 @@ class _HiddenBySettingsScreen extends StatelessWidget {
 
   final VoidCallback onClose;
 
+  /// Opens Safety settings, unless confirming 18+ still waits on whether the
+  /// account is a protected minor; then the cubit asks first.
+  Future<void> _verifyAge(BuildContext context) async {
+    final outcome = await context.read<VideoDetailCubit>().verifyAge();
+    if (!context.mounted) return;
+    switch (outcome) {
+      case VerifyAgeOutcome.openSettings:
+        unawaited(context.push(SafetySettingsScreen.path));
+      case VerifyAgeOutcome.noAnswer:
+        ScaffoldMessenger.of(context).showSnackBar(
+          DivineSnackbarContainer.snackBar(
+            context.l10n.videoErrorVerifyAgeFailed,
+          ),
+        );
+      case VerifyAgeOutcome.answered:
+        break;
+    }
+  }
+
   String _host() {
     final url = video.videoUrl;
     if (url == null || url.isEmpty) return '';
@@ -582,9 +623,14 @@ class _HiddenBySettingsScreen extends StatelessWidget {
           context.read<VideoDetailCubit>().showHiddenVideoAnyway,
         HiddenVideoReason.ageVerificationRequired
             when !usesWebOnlyNsfwControls =>
-          () => context.push(SafetySettingsScreen.path),
+          () => _verifyAge(context),
         _ => null,
       },
+      actionLoading:
+          reason == HiddenVideoReason.ageVerificationRequired &&
+          context.select(
+            (VideoDetailCubit cubit) => cubit.state.isVerifyingAge,
+          ),
       onClose: onClose,
       closeSemanticLabel: l10n.videoDetailCloseSemanticLabel,
       footer: overridable

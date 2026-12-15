@@ -440,7 +440,7 @@ class _PassiveAuthThumbnailImageState extends State<PassiveAuthThumbnailImage> {
           category: LogCategory.video,
         );
         _markPassiveAuthUnavailable(retryUrl);
-      case ViewerAuthUnavailable():
+      case ViewerAuthUnavailable() || ViewerAuthAccountStatusUnknown():
         Log.info(
           '${widget.logPrefix}: Passive auth retry unavailable for $retryUrl',
           name: widget.logName,

@@ -273,6 +273,7 @@ void main() {
     Future<ContentFilterService> unverifiedFilters() async {
       SharedPreferences.setMockInitialValues({});
       final age = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: await SharedPreferences.getInstance(),
         currentPubkeyHex: () => pubkey,
       );
@@ -365,6 +366,7 @@ void main() {
     test('leaves out a labeled video until an adult opts in', () async {
       SharedPreferences.setMockInitialValues({});
       final age = AgeVerificationService(
+        hasProtectedMinorClearance: () => true,
         preferences: await SharedPreferences.getInstance(),
         currentPubkeyHex: () => pubkey,
       );

@@ -379,6 +379,16 @@
   "contentFiltersSubstances": "SUBSTANCES",
   "contentFiltersOther": "OTHER",
   "contentFiltersAgeGateMessage": "Verify your age in Safety & Privacy settings to unlock adult content filters",
+  "contentFiltersAgeGateWebNsfwMessage": "Confirm you're 18 or older in {settingsPage} to unlock these filters. NSFW content settings are managed on divine.video.",
+  "@contentFiltersAgeGateWebNsfwMessage": {
+    "description": "Banner on Content Filters on storefronts where NSFW settings are managed on the website. The in-app 18+ confirmation unlocks only the alcohol, tobacco, drugs, profanity and gambling filters.",
+    "placeholders": {
+      "settingsPage": {
+        "type": "String",
+        "description": "Localized title of the Content & Safety settings screen."
+      }
+    }
+  },
   "contentFiltersShow": "Show",
   "contentFiltersWarn": "Warn",
   "contentFiltersFilterOut": "Filter Out",
@@ -2742,9 +2752,29 @@
   "safetySettingsAgeVerification": "AGE VERIFICATION",
   "safetySettingsAgeConfirmation": "I confirm I am 18 years or older",
   "safetySettingsAgeRequired": "Required to view adult content",
+  "safetySettingsAgeRequiredWebNsfw": "Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW content settings are managed on divine.video.",
+  "@safetySettingsAgeRequiredWebNsfw": {
+    "description": "Subtitle under the 18+ confirmation in Safety settings on storefronts where NSFW settings are managed on the website."
+  },
   "safetySettingsAgeLockedForMinor": "Locked for your account",
   "@safetySettingsAgeLockedForMinor": {
     "description": "Subtitle on the disabled adult-content toggle for protected minors"
+  },
+  "safetySettingsAgeAccountNotConfirmed": "Your account hasn't been confirmed yet, so this setting is on hold.",
+  "@safetySettingsAgeAccountNotConfirmed": {
+    "description": "Subtitle on the disabled 18+ checkbox while it is not yet known whether the account is a protected minor. Shown both while a check runs and after the checks have stopped, so it must not say a check is in progress. Must not say the setting was removed or that age verification failed."
+  },
+  "safetySettingsAgeCheckTryAgain": "Try again",
+  "@safetySettingsAgeCheckTryAgain": {
+    "description": "Button under the 18+ checkbox that asks again whether the account is a protected minor."
+  },
+  "safetySettingsAgeCheckInProgress": "Checking…",
+  "@safetySettingsAgeCheckInProgress": {
+    "description": "Label of the Try again button under the 18+ checkbox while it asks whether the account is a protected minor."
+  },
+  "safetySettingsAgeCheckFailed": "Couldn't check your account right now. Try again in a bit.",
+  "@safetySettingsAgeCheckFailed": {
+    "description": "Snackbar when Try again under the 18+ checkbox ends without learning whether the account is a protected minor. Must not imply age verification failed."
   },
   "safetySettingsDivine": "Divine",
   "safetySettingsDivineSubtitle": "Official moderation service (on by default)",
@@ -4068,6 +4098,14 @@
   },
   "feedForYouEmpty": "Your For You feed is empty.\nExplore videos and follow creators to shape it.",
   "feedFollowingNothingNew": "Nothing new from people you follow.\nFind more creators you like and follow them.",
+  "feedFollowingAllSeen": "You're all caught up.\nYou've seen every video from people you follow.",
+  "@feedFollowingAllSeen": {
+    "description": "Following feed empty state when the viewer has already seen every video from the people they follow."
+  },
+  "feedFollowingShowSeen": "Watch them again",
+  "@feedFollowingShowSeen": {
+    "description": "Button in the Following caught-up state that shows the videos the viewer has already seen again."
+  },
   "feedLatestEmpty": "No new videos yet.\nCheck back soon.",
   "feedClassicEmpty": "No classic Vines yet.\nCheck back soon.",
   "feedExploreVideos": "Explore Videos",
@@ -7620,6 +7658,14 @@
   "@videoRecorderCameraSettingsSlowMotionSoundHint": {
     "description": "Shown in the camera settings slow-motion section instead of the speeds while an audio track is added to record against: a slowed take cannot stay in sync with it."
   },
+  "videoRecorderCameraSettingsModeAuto": "Auto",
+  "@videoRecorderCameraSettingsModeAuto": {
+    "description": "Segment of the Auto/Manual switch beside the exposure, focus and white balance headings on the camera settings page: the camera controls the section on its own. Keep it short; it sits beside the heading."
+  },
+  "videoRecorderCameraSettingsModeManual": "Manual",
+  "@videoRecorderCameraSettingsModeManual": {
+    "description": "Segment of the Auto/Manual switch beside the exposure, focus and white balance headings on the camera settings page: the section's sliders are set by hand. Keep it short; it sits beside the heading."
+  },
   "videoRecorderCameraSettingsManualExposureLabel": "Manual exposure",
   "@videoRecorderCameraSettingsManualExposureLabel": {
     "description": "Switch on the camera settings page that sets ISO and shutter speed by hand instead of letting the camera meter them."
@@ -8005,6 +8051,14 @@
   "@videoEditorEffectPixelSort": {
     "description": "Name of a video effect ('pixel sorting', a glitch-art technique): the bright pixels of each column or row are sorted by brightness, so they run into long streaks from dark to bright. Keep it short."
   },
+  "videoEditorEffectDeepFried": "Deep Fried",
+  "@videoEditorEffectDeepFried": {
+    "description": "Name of a video effect (the 'deep-fried meme' look, internet slang): the picture looks like a meme saved as a low-quality JPEG over and over, with blown-out colours, a red-orange cast, bright halos on its edges and blocky compression. Keep the English term where your language's internet uses it; keep it short."
+  },
+  "videoEditorEffectPixelStretch": "Pixel Stretch",
+  "@videoEditorEffectPixelStretch": {
+    "description": "Name of a video effect ('pixel stretch' or 'pixel drag', a glitch-art technique): past a line across the picture, the pixels of that one line smear in long streaks to the edge of the frame. Keep it short."
+  },
   "videoEditorEffectFisheye": "Fisheye",
   "@videoEditorEffectFisheye": {
     "description": "Name of a video effect: the middle of the picture bulges out, as through a fisheye (very wide-angle) lens."
@@ -8064,6 +8118,14 @@
   "videoEditorEffectAurora": "Aurora",
   "@videoEditorEffectAurora": {
     "description": "Name of a video effect: soft curtains of green and violet light, like the northern lights, ripple and drift slowly across the upper part of the picture."
+  },
+  "videoEditorEffectFirelight": "Firelight",
+  "@videoEditorEffectFirelight": {
+    "description": "Name of a video effect: the picture is lit warm and orange by a campfire just below its bottom edge, darker towards the corners, and the light flickers gently."
+  },
+  "videoEditorEffectBlackLight": "Black Light",
+  "@videoEditorEffectBlackLight": {
+    "description": "Name of a video effect: the picture looks lit by a UV black light at a party, dark violet, with whites and bright colours glowing violet, blue, neon green or pink. Use the term your language uses for an ultraviolet party lamp."
   },
   "videoEditorEffectSnow": "Snow",
   "@videoEditorEffectSnow": {
@@ -8149,6 +8211,10 @@
   "@videoEditorEffectShootingStars": {
     "description": "Name of a video effect: now and then a meteor streaks diagonally across the picture, a bright head trailing a fading tail, like a shooting star in the night sky."
   },
+  "videoEditorEffectPaperPlanes": "Paper Planes",
+  "@videoEditorEffectPaperPlanes": {
+    "description": "Name of a video effect: a few white folded paper planes glide across the picture on gently curving paths, tilting into their turns, each casting a soft shadow."
+  },
   "videoEditorEffectTiltShift": "Tilt-Shift",
   "@videoEditorEffectTiltShift": {
     "description": "Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look."
@@ -8208,6 +8274,10 @@
   "videoEditorEffectFlutedGlass": "Fluted Glass",
   "@videoEditorEffectFlutedGlass": {
     "description": "Name of a video effect: the picture is seen through ribbed (fluted or reeded) glass, made of upright ribs that each show a squeezed slice of it."
+  },
+  "videoEditorEffectFrostedGlass": "Frosted Glass",
+  "@videoEditorEffectFrostedGlass": {
+    "description": "Name of a video effect: the picture is seen through frosted (sandblasted, milky) glass, which scatters its detail into a soft, grainy haze."
   },
   "videoEditorEffectTunnel": "Tunnel",
   "@videoEditorEffectTunnel": {
@@ -8312,6 +8382,10 @@
   "videoEditorEffectHologram": "Hologram",
   "@videoEditorEffectHologram": {
     "description": "Name of a video effect: the picture looks like a sci-fi hologram, a translucent cyan-blue projection with scanlines, glowing outlines, a band rolling through and an occasional flicker."
+  },
+  "videoEditorEffectEmboss": "Emboss",
+  "@videoEditorEffectEmboss": {
+    "description": "Name of a video effect: the picture looks pressed into a grey metal plate, its shapes standing out in relief, lit from the top left like a stamped coin or medal."
   },
   "videoEditorEffectTealOrange": "Teal & Orange",
   "@videoEditorEffectTealOrange": {
@@ -8905,6 +8979,10 @@
   "@videoEditorEffectSettingOutline": {
     "description": "Slider label in a video effect's settings: how strong or wide the drawn outlines are, such as the comic effect's ink or the lead between stained glass panes."
   },
+  "videoEditorEffectSettingDepth": "Depth",
+  "@videoEditorEffectSettingDepth": {
+    "description": "Slider label in the Emboss video effect's settings: how deep the picture is pressed into the metal plate, from flat to a strong relief."
+  },
   "videoEditorEffectSettingLevels": "Levels",
   "@videoEditorEffectSettingLevels": {
     "description": "Slider label in a video effect's settings: how many shades or colour steps the effect uses."
@@ -9012,6 +9090,10 @@
   "videoEditorEffectSettingFlicker": "Flicker",
   "@videoEditorEffectSettingFlicker": {
     "description": "Slider label in a video effect's settings: how much the old film effect's brightness flickers."
+  },
+  "videoEditorEffectSettingGlow": "Glow",
+  "@videoEditorEffectSettingGlow": {
+    "description": "Slider label in the Black light video effect's settings: how strongly and how far the soft glow around the glowing parts of the picture spreads."
   },
   "videoEditorEffectSettingVignette": "Vignette",
   "@videoEditorEffectSettingVignette": {
@@ -16926,5 +17008,559 @@
   "authTermsZeroToleranceNotice": " Divine has no tolerance for objectionable content or abusive users.",
   "@authTermsZeroToleranceNotice": {
     "description": "Sentence appended to the onboarding Terms/EULA notice stating zero tolerance for objectionable content or abusive users."
+  },
+  "cameraTipsOpenLabel": "6-second tips",
+  "@cameraTipsOpenLabel": {
+    "description": "Accessibility label for the question-mark button in the camera and video editor toolbars that opens contextual 6-second tips."
+  },
+  "cameraTipsSheetTitle": "6-Second Tips",
+  "@cameraTipsSheetTitle": {
+    "description": "Header title of the contextual camera and video editor tips bottom sheet."
+  },
+  "cameraTipsAttribution": "Tutorials by @howtodivine",
+  "@cameraTipsAttribution": {
+    "description": "Footer attribution crediting the @howtodivine tutorial account."
+  },
+  "cameraTipsRecommendedSection": "For this tool",
+  "@cameraTipsRecommendedSection": {
+    "description": "Section heading for tutorials matching the currently open camera mode or editor tool."
+  },
+  "cameraTipsMoreSection": "More 6-second tips",
+  "@cameraTipsMoreSection": {
+    "description": "Section heading for additional tutorials beyond the context-matched ones."
+  },
+  "cameraTipsAllSection": "Watch 6-second tutorials",
+  "@cameraTipsAllSection": {
+    "description": "Section heading when all @howtodivine tutorials are displayed in a single list."
+  },
+  "cameraTipsLoadErrorTitle": "Couldn't load video tutorials",
+  "@cameraTipsLoadErrorTitle": {
+    "description": "Error message shown inside the tips sheet when fetching @howtodivine videos fails."
+  },
+  "cameraTipsLoadErrorRetry": "Try again",
+  "@cameraTipsLoadErrorRetry": {
+    "description": "Button label to retry loading @howtodivine tutorials."
+  },
+  "cameraTipsEmptyMessage": "Check back soon for new 6-second tutorials from @howtodivine.",
+  "@cameraTipsEmptyMessage": {
+    "description": "Empty-state message shown if no tutorial videos are returned."
+  },
+  "cameraTipsPlayingBadge": "Playing",
+  "@cameraTipsPlayingBadge": {
+    "description": "Short pill label shown on the tutorial card currently playing inline."
+  },
+  "cameraTipsPlayVideoLabel": "Play tutorial",
+  "@cameraTipsPlayVideoLabel": {
+    "description": "Semantic label for the play button on the inline tutorial video player."
+  },
+  "cameraTipsPauseVideoLabel": "Pause tutorial",
+  "@cameraTipsPauseVideoLabel": {
+    "description": "Semantic label for the pause button on the inline tutorial video player."
+  },
+  "cameraTipsMuteVideoLabel": "Mute tutorial",
+  "@cameraTipsMuteVideoLabel": {
+    "description": "Semantic label for the mute button on the inline tutorial video player."
+  },
+  "cameraTipsUnmuteVideoLabel": "Unmute tutorial",
+  "@cameraTipsUnmuteVideoLabel": {
+    "description": "Semantic label for the unmute button on the inline tutorial video player."
+  },
+  "cameraTipsClosePlayerLabel": "Close tutorial player",
+  "@cameraTipsClosePlayerLabel": {
+    "description": "Semantic label for the close button on the inline tutorial video player."
+  },
+  "cameraTipsVideoUnavailable": "Preview unavailable right now",
+  "@cameraTipsVideoUnavailable": {
+    "description": "Fallback message shown if an inline tutorial video fails to play."
+  },
+  "cameraTipsDurationSeconds": "{seconds}s",
+  "@cameraTipsDurationSeconds": {
+    "description": "Compact duration badge for a tutorial video in seconds, e.g. '6s'.",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraTipsQuickTipCapture": "Tap or hold the shutter to shoot clips up to 6 seconds, then refine in the editor.",
+  "@cameraTipsQuickTipCapture": {
+    "description": "Offline-ready quick tip shown at the top of the tips sheet in Capture mode."
+  },
+  "cameraTipsQuickTipStopMotion": "Tap the shutter to snap one frame at a time and build a looping animation.",
+  "@cameraTipsQuickTipStopMotion": {
+    "description": "Offline-ready quick tip shown at the top of the tips sheet in Stop Motion mode."
+  },
+  "cameraTipsQuickTipTogether": "Invite friends to film a split-screen 6-second loop together.",
+  "@cameraTipsQuickTipTogether": {
+    "description": "Offline-ready quick tip shown at the top of the tips sheet in Together mode."
+  },
+  "cameraTipsQuickTipClassic": "Tap and hold anywhere on the square preview to capture instant 6-second loops.",
+  "@cameraTipsQuickTipClassic": {
+    "description": "Offline-ready quick tip shown at the top of the tips sheet in Classic mode."
+  },
+  "cameraTipsQuickTipUpload": "Every Divine video is captured in-app to keep the feed human-made.",
+  "@cameraTipsQuickTipUpload": {
+    "description": "Offline-ready quick tip shown at the top of the tips sheet in Upload mode."
+  },
+  "cameraTipsQuickTipEditorMain": "Trim clips, add sounds, draw, or layer stickers — your draft stays safe while you explore.",
+  "@cameraTipsQuickTipEditorMain": {
+    "description": "Offline-ready quick tip shown at the top of the tips sheet in the main video editor."
+  },
+  "cameraTipsQuickTipEditorText": "Style text overlays and drag them anywhere on your frame.",
+  "@cameraTipsQuickTipEditorText": {
+    "description": "Offline-ready quick tip shown when opening tips from the text editor."
+  },
+  "cameraTipsQuickTipEditorDraw": "Sketch directly over your video, highlight moments, or cover areas you want hidden.",
+  "@cameraTipsQuickTipEditorDraw": {
+    "description": "Offline-ready quick tip shown when opening tips from the drawing editor."
+  },
+  "cameraTipsQuickTipEditorStickers": "Add mentions, prompts, or reply stickers so others can jump into your loop.",
+  "@cameraTipsQuickTipEditorStickers": {
+    "description": "Offline-ready quick tip shown when opening tips from the stickers editor."
+  },
+  "cameraTipsQuickTipEditorAudio": "Layer music, custom sounds, or voice-over and time them to your clips.",
+  "@cameraTipsQuickTipEditorAudio": {
+    "description": "Offline-ready quick tip shown when opening tips from the audio or voice-over editor."
+  },
+  "cameraTipsQuickTipEditorLayout": "Arrange clips into split-screen layouts or detach clips as floating overlays.",
+  "@cameraTipsQuickTipEditorLayout": {
+    "description": "Offline-ready quick tip shown when opening tips from the layout editor."
+  },
+  "cameraTipsQuickTipEditorEffects": "Stack visual effects, filters, or color tweaks to give your loop its own look.",
+  "@cameraTipsQuickTipEditorEffects": {
+    "description": "Offline-ready quick tip shown when opening tips from effects, filters, or tune tools."
+  },
+  "videoRecorderModeHintCapture": "Multi-clip filming with sounds & effects",
+  "@videoRecorderModeHintCapture": {
+    "description": "Brief 1-line description shown above the camera mode wheel when switching to Capture mode."
+  },
+  "videoRecorderModeHintStopMotion": "Snap frame-by-frame animation",
+  "@videoRecorderModeHintStopMotion": {
+    "description": "Brief 1-line description shown above the camera mode wheel when switching to Stop Motion mode."
+  },
+  "videoRecorderModeHintTogether": "Film a split-screen loop with friends",
+  "@videoRecorderModeHintTogether": {
+    "description": "Brief 1-line description shown above the camera mode wheel when switching to Together mode."
+  },
+  "videoRecorderModeHintClassic": "Hold anywhere to shoot square 6s loops",
+  "@videoRecorderModeHintClassic": {
+    "description": "Brief 1-line description shown above the camera mode wheel when switching to Classic mode."
+  },
+  "videoRecorderModeHintUpload": "Why Divine videos are filmed in-app",
+  "@videoRecorderModeHintUpload": {
+    "description": "Brief 1-line description shown above the camera mode wheel when switching to Upload mode."
+  },
+  "videoRecorderShutterHintCapture": "Tap or hold to film",
+  "@videoRecorderShutterHintCapture": {
+    "description": "First-time non-blocking hint pill shown above the Capture record button."
+  },
+  "videoRecorderShutterHintStopMotion": "Tap to capture a frame",
+  "@videoRecorderShutterHintStopMotion": {
+    "description": "First-time non-blocking hint pill shown above the Stop Motion shutter button."
+  },
+  "videoRecorderShutterHintClassic": "Tap & hold anywhere to film",
+  "@videoRecorderShutterHintClassic": {
+    "description": "First-time non-blocking hint pill shown on the Classic square viewfinder."
+  },
+  "walletTitle": "Wallet",
+  "@walletTitle": {
+    "description": "Title of the Cashu wallet screen and Settings tile."
+  },
+  "walletSettingsSubtitle": "Cashu ecash and Zaps",
+  "@walletSettingsSubtitle": {
+    "description": "Subtitle on the Wallet tile in Settings when balance is unavailable or zero."
+  },
+  "walletBalanceSats": "{count, plural, one{{count} sat} other{{count} sats}}",
+  "@walletBalanceSats": {
+    "description": "Formatted satoshi balance.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "walletDisabledMessage": "Wallet is unavailable for this account.",
+  "@walletDisabledMessage": {
+    "description": "Shown if the wallet screen is opened while wallet access is disabled."
+  },
+  "walletApprovalNeededTitle": "Approve wallet setup",
+  "@walletApprovalNeededTitle": {
+    "description": "Heading when an external signer declined automatic wallet initialization."
+  },
+  "walletApprovalNeededBody": "Your signer needs permission to set up your Cashu wallet.",
+  "@walletApprovalNeededBody": {
+    "description": "Explanation shown when signer approval is required to initialize the wallet."
+  },
+  "walletApprovalNeededAction": "Try again",
+  "@walletApprovalNeededAction": {
+    "description": "Button to retry wallet initialization."
+  },
+  "walletPendingRecoveryNotice": "Checking a previous payment in the background. Refresh if your balance looks incomplete.",
+  "@walletPendingRecoveryNotice": {
+    "description": "Banner shown when NUT-09 WAL recovery entries are still pending."
+  },
+  "walletRefreshTooltip": "Refresh wallet",
+  "@walletRefreshTooltip": {
+    "description": "Tooltip and semantic label for the wallet refresh action."
+  },
+  "walletDepositAction": "Deposit",
+  "@walletDepositAction": {
+    "description": "Button label to deposit sats via Lightning."
+  },
+  "walletWithdrawAction": "Withdraw",
+  "@walletWithdrawAction": {
+    "description": "Button label to withdraw sats by paying a BOLT11 invoice."
+  },
+  "walletReceiveTokenAction": "Receive token",
+  "@walletReceiveTokenAction": {
+    "description": "Button label to redeem a pasted Cashu token."
+  },
+  "walletSendTokenAction": "Send token",
+  "@walletSendTokenAction": {
+    "description": "Button label to export a Cashu bearer token."
+  },
+  "walletDepositTitle": "Deposit via Lightning",
+  "@walletDepositTitle": {
+    "description": "Bottom sheet title for creating a Lightning deposit invoice."
+  },
+  "walletAmountSatsLabel": "Amount (sats)",
+  "@walletAmountSatsLabel": {
+    "description": "Input field label for an amount in satoshis."
+  },
+  "walletCreateInvoiceAction": "Create invoice",
+  "@walletCreateInvoiceAction": {
+    "description": "Button label to generate a Lightning deposit invoice."
+  },
+  "walletInvoiceReadyTitle": "Lightning invoice",
+  "@walletInvoiceReadyTitle": {
+    "description": "Card heading for an active Lightning deposit invoice."
+  },
+  "walletCopyInvoiceAction": "Copy invoice",
+  "@walletCopyInvoiceAction": {
+    "description": "Button label to copy the BOLT11 invoice."
+  },
+  "walletInvoiceCopied": "Invoice copied to clipboard",
+  "@walletInvoiceCopied": {
+    "description": "Snackbar confirmation when a BOLT11 invoice is copied."
+  },
+  "walletCheckPaymentAction": "Check payment",
+  "@walletCheckPaymentAction": {
+    "description": "Button label to check and claim a Lightning deposit invoice."
+  },
+  "walletDismissAction": "Dismiss",
+  "@walletDismissAction": {
+    "description": "Button label to dismiss a card or notice."
+  },
+  "walletWithdrawTitle": "Pay Lightning invoice",
+  "@walletWithdrawTitle": {
+    "description": "Bottom sheet title for melting ecash to a BOLT11 invoice."
+  },
+  "walletInvoiceInputLabel": "BOLT11 invoice",
+  "@walletInvoiceInputLabel": {
+    "description": "Input field label for a BOLT11 Lightning invoice."
+  },
+  "walletPayInvoiceAction": "Pay invoice",
+  "@walletPayInvoiceAction": {
+    "description": "Button label to pay the pasted BOLT11 invoice."
+  },
+  "walletReceiveTokenTitle": "Redeem Cashu token",
+  "@walletReceiveTokenTitle": {
+    "description": "Bottom sheet title for redeeming a Cashu bearer token."
+  },
+  "walletTokenInputLabel": "Cashu token (cashuB...)",
+  "@walletTokenInputLabel": {
+    "description": "Input field label for a Cashu bearer token."
+  },
+  "walletRedeemAction": "Redeem",
+  "@walletRedeemAction": {
+    "description": "Button label to redeem a Cashu token."
+  },
+  "walletSendTokenTitle": "Create Cashu token",
+  "@walletSendTokenTitle": {
+    "description": "Bottom sheet title for exporting a Cashu bearer token."
+  },
+  "walletExportTokenAction": "Create token",
+  "@walletExportTokenAction": {
+    "description": "Button label to create a Cashu bearer token."
+  },
+  "walletExportedTokenTitle": "Cashu token ready",
+  "@walletExportedTokenTitle": {
+    "description": "Card heading for an exported Cashu bearer token."
+  },
+  "walletCopyTokenAction": "Copy token",
+  "@walletCopyTokenAction": {
+    "description": "Button label to copy the exported Cashu token."
+  },
+  "walletTokenCopied": "Token copied to clipboard",
+  "@walletTokenCopied": {
+    "description": "Snackbar confirmation when an exported Cashu token is copied."
+  },
+  "walletLightningAddressCopied": "Lightning address copied",
+  "@walletLightningAddressCopied": {
+    "description": "Snackbar confirmation when the user's Lightning address is copied."
+  },
+  "walletMintsSectionTitle": "Mints",
+  "@walletMintsSectionTitle": {
+    "description": "Section heading listing configured Cashu mints."
+  },
+  "walletNoMintsConfigured": "No mints configured yet.",
+  "@walletNoMintsConfigured": {
+    "description": "Empty state text when no Cashu mints are configured."
+  },
+  "walletAddMintAction": "Add mint",
+  "@walletAddMintAction": {
+    "description": "Button label to add a Cashu mint URL."
+  },
+  "walletAddMintTitle": "Add Cashu mint",
+  "@walletAddMintTitle": {
+    "description": "Bottom sheet title for adding a Cashu mint URL."
+  },
+  "walletMintUrlLabel": "Mint URL",
+  "@walletMintUrlLabel": {
+    "description": "Input field label for a Cashu mint HTTPS URL."
+  },
+  "walletHistorySectionTitle": "Recent activity",
+  "@walletHistorySectionTitle": {
+    "description": "Section heading for NIP-60 wallet history."
+  },
+  "walletHistoryEmpty": "No wallet activity yet.",
+  "@walletHistoryEmpty": {
+    "description": "Empty state text when the wallet has no history entries."
+  },
+  "walletHistoryReceived": "Received",
+  "@walletHistoryReceived": {
+    "description": "Label for an incoming wallet transaction."
+  },
+  "walletHistorySent": "Sent",
+  "@walletHistorySent": {
+    "description": "Label for an outgoing wallet transaction."
+  },
+  "walletFeedbackDepositClaimed": "{count, plural, one{Added {count} sat to your wallet} other{Added {count} sats to your wallet}}",
+  "@walletFeedbackDepositClaimed": {
+    "description": "Snackbar message after claiming a Lightning deposit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "walletFeedbackDepositPending": "Invoice not paid yet. Pay the invoice and check again.",
+  "@walletFeedbackDepositPending": {
+    "description": "Snackbar message when a deposit quote is still unpaid."
+  },
+  "walletFeedbackTokenRedeemed": "{count, plural, one{Redeemed {count} sat} other{Redeemed {count} sats}}",
+  "@walletFeedbackTokenRedeemed": {
+    "description": "Snackbar message after redeeming a Cashu token.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "walletFeedbackTokenExported": "{count, plural, one{Created a {count} sat token} other{Created a {count} sats token}}",
+  "@walletFeedbackTokenExported": {
+    "description": "Snackbar message after exporting a Cashu token.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "walletFeedbackWithdrawPaid": "{count, plural, one{Paid {count} sat} other{Paid {count} sats}}",
+  "@walletFeedbackWithdrawPaid": {
+    "description": "Snackbar message after paying a BOLT11 invoice.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "walletFeedbackWithdrawPending": "Payment is pending confirmation.",
+  "@walletFeedbackWithdrawPending": {
+    "description": "Snackbar message when a Lightning melt is pending."
+  },
+  "walletFeedbackWithdrawUncertain": "Payment status is uncertain — funds may still be in flight. Refresh your wallet before retrying.",
+  "@walletFeedbackWithdrawUncertain": {
+    "description": "Warning message when a Lightning melt outcome is unknown."
+  },
+  "walletFeedbackMintAdded": "Mint added",
+  "@walletFeedbackMintAdded": {
+    "description": "Snackbar confirmation after adding a Cashu mint."
+  },
+  "walletPaymentInsufficientBalance": "Not enough sats to cover the amount and fees.",
+  "@walletPaymentInsufficientBalance": {
+    "description": "A wallet payment failed because the mint balance cannot cover the amount and fees."
+  },
+  "zapRecipientWalletUnavailable": "This recipient can’t receive Zaps.",
+  "@zapRecipientWalletUnavailable": {
+    "description": "A Zap failed because the recipient has no compatible wallet or Lightning address."
+  },
+  "walletGenericError": "Wallet operation failed",
+  "@walletGenericError": {
+    "description": "Fallback error message when a wallet operation fails."
+  },
+  "walletNotReadyError": "Wallet is not ready yet. Open Wallet in Settings to finish setup.",
+  "@walletNotReadyError": {
+    "description": "Error message when attempting to zap before wallet initialization completes."
+  },
+  "zapActionLabel": "Zap",
+  "@zapActionLabel": {
+    "description": "Action label and semantic label for the Zap button on videos and profiles."
+  },
+  "zapSheetTitle": "Zap {recipient}",
+  "@zapSheetTitle": {
+    "description": "Heading of the Zap bottom sheet naming the recipient.",
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
+  "zapSheetTitleFallback": "Send a Zap",
+  "@zapSheetTitleFallback": {
+    "description": "Fallback heading of the Zap bottom sheet when recipient name is unavailable."
+  },
+  "zapCustomAmountLabel": "Custom amount (sats)",
+  "@zapCustomAmountLabel": {
+    "description": "Input field label for entering a custom zap amount in sats."
+  },
+  "zapCommentLabel": "Note (may be public)",
+  "@zapCommentLabel": {
+    "description": "Input field label for an optional zap comment."
+  },
+  "zapSendButton": "{count, plural, one{Zap {count} sat} other{Zap {count} sats}}",
+  "@zapSendButton": {
+    "description": "Primary submit button label in the Zap bottom sheet.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "zapInsufficientBalance": "Not enough balance. Deposit sats via Lightning to continue.",
+  "@zapInsufficientBalance": {
+    "description": "Notice shown when wallet balance is lower than the selected zap amount."
+  },
+  "zapAddSatsAction": "Add sats via Lightning",
+  "@zapAddSatsAction": {
+    "description": "Button label to create an inline Lightning deposit invoice inside the Zap sheet."
+  },
+  "zapSendingLabel": "Sending Zap...",
+  "@zapSendingLabel": {
+    "description": "Progress label while a zap payment is in flight."
+  },
+  "zapSuccessTitle": "{count, plural, one{Zapped {count} sat} other{Zapped {count} sats}}",
+  "@zapSuccessTitle": {
+    "description": "Confirmation heading after a zap succeeds.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "zapPendingTitle": "Zap pending confirmation",
+  "@zapPendingTitle": {
+    "description": "Heading when a zap payment is pending settlement."
+  },
+  "zapUncertainTitle": "Zap status uncertain",
+  "@zapUncertainTitle": {
+    "description": "Warning heading when a zap melt outcome is unknown."
+  },
+  "zapUncertainBody": "This payment may still be in flight. Do not retry blindly — refresh your wallet to verify before sending again.",
+  "@zapUncertainBody": {
+    "description": "Warning explanation when a zap outcome is uncertain."
+  },
+  "zapFailedTitle": "Zap failed",
+  "@zapFailedTitle": {
+    "description": "Error heading when a zap payment fails."
+  },
+  "zapDoneAction": "Done",
+  "@zapDoneAction": {
+    "description": "Button label to close the Zap sheet after completion."
+  },
+  "zapRetryAction": "Try again",
+  "@zapRetryAction": {
+    "description": "Button label to retry a failed zap."
+  },
+  "zapCancelAction": "Cancel",
+  "@zapCancelAction": {
+    "description": "Button label to cancel an inline deposit or sheet action."
+  },
+  "walletPaymentSendingDisabled": "Sending Zaps is disabled for this account.",
+  "@walletPaymentSendingDisabled": {
+    "description": "Error shown when an enforced or restricted account attempts to send a Zap"
+  },
+  "walletPaymentInvalidInput": "Please check the invoice or token and try again.",
+  "@walletPaymentInvalidInput": {
+    "description": "Error shown when a pasted BOLT11 invoice or Cashu token is malformed or unsupported"
+  },
+  "walletDeleteAccountBlockedTitle": "Move your wallet funds first",
+  "@walletDeleteAccountBlockedTitle": {
+    "description": "Title of bottom sheet blocking account deletion when wallet still holds funds or pending state"
+  },
+  "walletDeleteAccountBlockedBalance": "Your wallet still holds ecash sats. Withdraw or export your balance before deleting this account — deleted signing keys cannot be recovered.",
+  "@walletDeleteAccountBlockedBalance": {
+    "description": "Explanation shown when account deletion is blocked because the wallet still holds ecash sats"
+  },
+  "walletDeleteAccountBlockedPending": "A wallet payment is still settling in the background. Open your wallet and refresh until it finishes before deleting this account.",
+  "@walletDeleteAccountBlockedPending": {
+    "description": "Explanation shown when account deletion is blocked because a wallet payment is still settling"
+  },
+  "walletDeleteAccountBlockedExport": "You have an exported Cashu token that has not been claimed yet. Check its status or take it back before deleting this account.",
+  "@walletDeleteAccountBlockedExport": {
+    "description": "Explanation shown when account deletion is blocked because an exported Cashu token has not been claimed"
+  },
+  "walletDeleteAccountBlockedUnreadable": "A local wallet file exists on this device, but its encryption key could not be read. Check your wallet before deleting this account.",
+  "@walletDeleteAccountBlockedUnreadable": {
+    "description": "Explanation shown when account deletion is blocked because a local encrypted wallet file could not be read"
+  },
+  "walletOpenWalletAction": "Open Wallet",
+  "@walletOpenWalletAction": {
+    "description": "Button label that navigates to the Wallet screen"
+  },
+  "walletCustodyDisclosure": "Ecash balances are held by your Cashu mint, not by Divine. Divine cannot recover funds if a mint shuts down or stops honoring tokens.",
+  "@walletCustodyDisclosure": {
+    "description": "Short disclosure explaining that Cashu ecash balances are held by the mint, not by Divine"
+  },
+  "walletWithdrawOnlyNotice": "Sending Zaps and new deposits are disabled for this account. You can still withdraw or export your remaining balance.",
+  "@walletWithdrawOnlyNotice": {
+    "description": "Banner explaining that the wallet is in withdraw-only mode"
+  },
+  "walletTakeBackTokenAction": "Take back",
+  "@walletTakeBackTokenAction": {
+    "description": "Button label to reclaim an unspent exported Cashu bearer token back into the user's wallet"
+  },
+  "walletReviewPaymentAction": "Review payment",
+  "@walletReviewPaymentAction": {
+    "description": "Primary button label to preview a Lightning invoice amount and fee reserve before paying"
+  },
+  "walletReviewTokenAction": "Review token",
+  "@walletReviewTokenAction": {
+    "description": "Primary button label to inspect a pasted Cashu token offline before redeeming"
+  },
+  "walletPreviewAmountLabel": "Amount",
+  "@walletPreviewAmountLabel": {
+    "description": "Row label for the amount shown in a withdrawal or token preview"
+  },
+  "walletWithdrawFeeReserveLabel": "Max fee reserve",
+  "@walletWithdrawFeeReserveLabel": {
+    "description": "Row label for the maximum Lightning routing fee reserve shown before melting ecash"
+  },
+  "walletPreviewMintLabel": "Mint",
+  "@walletPreviewMintLabel": {
+    "description": "Row label for the Cashu mint shown in a withdrawal or token preview"
+  },
+  "walletEditInputAction": "Edit",
+  "@walletEditInputAction": {
+    "description": "Secondary button label to return from a preview step to edit the pasted invoice or token"
+  },
+  "walletUnfamiliarMintWarning": "This token is from an unfamiliar mint ({mintHost}). Only redeem tokens from mints you trust.",
+  "@walletUnfamiliarMintWarning": {
+    "description": "Warning shown when redeeming a Cashu token issued by a mint not in the user's configured mint list",
+    "placeholders": {
+      "mintHost": {
+        "type": "String"
+      }
+    }
   }
 }

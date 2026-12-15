@@ -18,6 +18,8 @@ abstract final class RoutePaths {
       '/challenges/${Uri.encodeComponent(naddr)}';
   static const shortLink = '/l/:code';
   static String shortLinkForCode(String code) => '/l/$code';
+  static const profileUsername = '/u/:username';
+  static String profileUsernameFor(String username) => '/u/$username';
   static const accountDeletionRecovery = '/account-deletion-recovery';
   static const announcementDetailBase = '/announcements';
   static const appLanguage = '/app-language';
@@ -142,6 +144,7 @@ abstract final class RoutePaths {
   static const videoRecorder = '/video-recorder';
   static const videoRepliesBase = '/video-replies';
   static const videoReplies = '$videoRepliesBase/:videoId';
+  static const wallet = '/wallet';
   static const welcome = '/welcome';
   static const welcomeLoginOptions = '/welcome/login-options';
   static const welcomeResetPassword = '$welcomeLoginOptions/reset-password';

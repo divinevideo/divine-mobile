@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/features/feature_flags/screens/feature_flag_screen.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -16,6 +17,7 @@ import 'package:openvine/router/providers/support_route_trail_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/dm_inbox_prototype_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
+import 'package:openvine/router/routes/wallet_routes.dart';
 import 'package:openvine/screens/badges/badge_award_screen.dart';
 import 'package:openvine/screens/badges/badge_detail_screen.dart';
 import 'package:openvine/screens/badges/badge_editor_screen.dart';
@@ -72,6 +74,7 @@ List<RouteBase> settingsRoutes() => [
   // A const gate here, not only the default parameter, is what lets a
   // release build drop the prototype's code and fixtures entirely.
   if (kDebugMode) ...dmInboxPrototypeRoutes(),
+  if (kZapWalletCompiled) ...walletRoutes(),
 ];
 
 /// The Settings hub, with the feature-flag screen nested under it so back

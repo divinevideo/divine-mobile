@@ -22,6 +22,7 @@ import co.openvine.app.videoeffects.AnamorphicVideoEffect
 import co.openvine.app.videoeffects.AsciiVideoEffect
 import co.openvine.app.videoeffects.AuroraVideoEffect
 import co.openvine.app.videoeffects.BassHitVideoEffect
+import co.openvine.app.videoeffects.BlackLightVideoEffect
 import co.openvine.app.videoeffects.BlastVideoEffect
 import co.openvine.app.videoeffects.BricksVideoEffect
 import co.openvine.app.videoeffects.CamcorderVideoEffect
@@ -29,15 +30,19 @@ import co.openvine.app.videoeffects.CctvVideoEffect
 import co.openvine.app.videoeffects.ColorSplashVideoEffect
 import co.openvine.app.videoeffects.ComicVideoEffect
 import co.openvine.app.videoeffects.CrossStitchVideoEffect
+import co.openvine.app.videoeffects.DeepFriedVideoEffect
 import co.openvine.app.videoeffects.DiscoVideoEffect
 import co.openvine.app.videoeffects.DropsVideoEffect
 import co.openvine.app.videoeffects.EchoVideoEffect
 import co.openvine.app.videoeffects.EffectShapeMasks
 import co.openvine.app.videoeffects.EightBitVideoEffect
+import co.openvine.app.videoeffects.EmbossVideoEffect
 import co.openvine.app.videoeffects.EmojiRainVideoEffect
 import co.openvine.app.videoeffects.FilmBurnVideoEffect
+import co.openvine.app.videoeffects.FirelightVideoEffect
 import co.openvine.app.videoeffects.FisheyeVideoEffect
 import co.openvine.app.videoeffects.FlutedGlassVideoEffect
+import co.openvine.app.videoeffects.FrostedGlassVideoEffect
 import co.openvine.app.videoeffects.HandheldSwayVideoEffect
 import co.openvine.app.videoeffects.HandheldVideoEffect
 import co.openvine.app.videoeffects.HeartbeatVideoEffect
@@ -58,6 +63,7 @@ import co.openvine.app.videoeffects.PaperCutVideoEffect
 import co.openvine.app.videoeffects.ParticlesVideoEffect
 import co.openvine.app.videoeffects.PencilSketchVideoEffect
 import co.openvine.app.videoeffects.PixelSortVideoEffect
+import co.openvine.app.videoeffects.PixelStretchVideoEffect
 import co.openvine.app.videoeffects.PoliceLightsVideoEffect
 import co.openvine.app.videoeffects.PopArtVideoEffect
 import co.openvine.app.videoeffects.PrismVideoEffect
@@ -198,6 +204,8 @@ class MainActivity : FlutterFragmentActivity() {
         EchoVideoEffect.register()
         TimeVideoEffects.register()
         PixelSortVideoEffect.register()
+        DeepFriedVideoEffect.register()
+        PixelStretchVideoEffect.register()
         FisheyeVideoEffect.register()
         DropsVideoEffect.register()
         LightLeakVideoEffect.register()
@@ -212,12 +220,15 @@ class MainActivity : FlutterFragmentActivity() {
         LensFlareVideoEffect.register()
         PoliceLightsVideoEffect.register()
         AuroraVideoEffect.register()
+        FirelightVideoEffect.register()
+        BlackLightVideoEffect.register()
         ParticlesVideoEffect.register()
         EmojiRainVideoEffect.register()
         TiltShiftVideoEffect.register()
         SwirlVideoEffect.register()
         RippleVideoEffect.register()
         FlutedGlassVideoEffect.register()
+        FrostedGlassVideoEffect.register()
         TunnelVideoEffect.register()
         HeatHazeVideoEffect.register()
         ShatteredGlassVideoEffect.register()
@@ -246,6 +257,7 @@ class MainActivity : FlutterFragmentActivity() {
         NightVisionVideoEffect.register()
         XRayVideoEffect.register()
         HologramVideoEffect.register()
+        EmbossVideoEffect.register()
         PopArtVideoEffect.register()
         PaperCutVideoEffect.register()
         CrossStitchVideoEffect.register()

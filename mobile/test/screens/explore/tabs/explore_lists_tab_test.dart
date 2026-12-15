@@ -107,6 +107,7 @@ void _answerDiscovery(
       limit: any(named: 'limit'),
       excludeAuthor: any(named: 'excludeAuthor'),
       maxThumbnails: any(named: 'maxThumbnails'),
+      excludeSeries: any(named: 'excludeSeries'),
     ),
   ).thenAnswer((_) => next());
 }
@@ -413,6 +414,58 @@ void main() {
       ).called(1);
     });
 
+    testWidgets('keeps series in discovery while the series player is off', (
+      tester,
+    ) async {
+      final service = _MockCuratedListService();
+      final videos = _MockCuratedListRepository();
+      final people = _MockPeopleListsRepository();
+      when(
+        () => videos.discoverLists(
+          limit: any(named: 'limit'),
+          excludeAuthor: any(named: 'excludeAuthor'),
+          maxThumbnails: any(named: 'maxThumbnails'),
+          excludeSeries: any(named: 'excludeSeries'),
+        ),
+      ).thenAnswer((_) => Stream.value([_result('skate')]));
+      when(
+        () => people.discoverPublicLists(
+          limit: any(named: 'limit'),
+          excludeAuthor: any(named: 'excludeAuthor'),
+        ),
+      ).thenAnswer((_) async => const <PeopleListSearchResult>[]);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ..._galleryTestOverrides(),
+            curatedListsStateProvider.overrideWith(
+              () => _TestCuratedListsState(service),
+            ),
+            curatedListRepositoryProvider.overrideWithValue(videos),
+            peopleListsRepositoryProvider.overrideWithValue(people),
+            listsDiscoveryBlockFilterProvider.overrideWithValue((_) => false),
+            isFeatureEnabledProvider(
+              FeatureFlag.seriesPlayer,
+            ).overrideWithValue(false),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: ExploreListsTab()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      verify(
+        () => videos.discoverLists(
+          limit: any(named: 'limit'),
+          excludeAuthor: any(named: 'excludeAuthor'),
+          maxThumbnails: any(named: 'maxThumbnails'),
+        ),
+      ).called(1);
+    });
+
     for (final policy in ['content', 'adult verification', 'provenance']) {
       for (final initiallyPending in [false, true]) {
         testWidgets(
@@ -420,7 +473,10 @@ void main() {
           (tester) async {
             SharedPreferences.setMockInitialValues({});
             final preferences = await SharedPreferences.getInstance();
-            final age = AgeVerificationService(preferences: preferences);
+            final age = AgeVerificationService(
+              hasProtectedMinorClearance: () => true,
+              preferences: preferences,
+            );
             await age.initialize();
             final service = _MockCuratedListService();
             final videos = _MockCuratedListRepository();
@@ -673,6 +729,7 @@ void main() {
             limit: any(named: 'limit'),
             excludeAuthor: any(named: 'excludeAuthor'),
             maxThumbnails: any(named: 'maxThumbnails'),
+            excludeSeries: any(named: 'excludeSeries'),
           ),
         ).called(2);
       },
@@ -785,6 +842,7 @@ void main() {
           limit: any(named: 'limit'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
+          excludeSeries: any(named: 'excludeSeries'),
         ),
       ).called(1);
       verify(
@@ -800,6 +858,7 @@ void main() {
           limit: any(named: 'limit'),
           excludeAuthor: any(named: 'excludeAuthor'),
           maxThumbnails: any(named: 'maxThumbnails'),
+          excludeSeries: any(named: 'excludeSeries'),
         ),
       ).called(1);
       verify(

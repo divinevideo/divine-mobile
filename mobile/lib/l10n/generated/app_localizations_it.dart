@@ -534,6 +534,11 @@ class AppLocalizationsIt extends AppLocalizations {
       'Verifica la tua età in Sicurezza e privacy per sbloccare i filtri sui contenuti per adulti';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'Per sbloccare questi filtri, conferma in «$settingsPage» che hai almeno 18 anni. Le impostazioni dei contenuti NSFW sono gestite su divine.video.';
+  }
+
+  @override
   String get contentFiltersShow => 'Mostra';
 
   @override
@@ -3516,7 +3521,25 @@ class AppLocalizationsIt extends AppLocalizations {
       'Richiesto per vedere contenuti per adulti';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Sblocca i filtri per alcol, tabacco, droghe, linguaggio volgare e gioco d’azzardo. Le impostazioni dei contenuti NSFW sono gestite su divine.video.';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'Bloccato per il tuo account';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Il tuo account non è ancora confermato, quindi questa impostazione è in sospeso.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Riprova';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Controllo...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Impossibile controllare il tuo account adesso. Riprova tra poco.';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -5380,6 +5403,13 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'Niente di nuovo dalle persone che segui.\nTrova altri creator che ti piacciono e seguili.';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'Sei in pari.\nHai visto tutti i video delle persone che segui.';
+
+  @override
+  String get feedFollowingShowSeen => 'Rivedili';
 
   @override
   String get feedLatestEmpty =>
@@ -9985,6 +10015,12 @@ class AppLocalizationsIt extends AppLocalizations {
       'Non disponibile mentre è aggiunto un audio';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manuale';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Esposizione manuale';
 
@@ -10333,6 +10369,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Ordinamento pixel';
 
   @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'Stiramento pixel';
+
+  @override
   String get videoEditorEffectFisheye => 'Occhio di pesce';
 
   @override
@@ -10376,6 +10418,12 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorEffectAurora => 'Aurora boreale';
+
+  @override
+  String get videoEditorEffectFirelight => 'Luce del fuoco';
+
+  @override
+  String get videoEditorEffectBlackLight => 'Luce nera';
 
   @override
   String get videoEditorEffectSnow => 'Neve';
@@ -10441,6 +10489,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'Stelle cadenti';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'Aeroplanini di carta';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override
@@ -10484,6 +10535,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorEffectFlutedGlass => 'Vetro cannettato';
+
+  @override
+  String get videoEditorEffectFrostedGlass => 'Vetro smerigliato';
 
   @override
   String get videoEditorEffectTunnel => 'Tunnel';
@@ -10562,6 +10616,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorEffectHologram => 'Ologramma';
+
+  @override
+  String get videoEditorEffectEmboss => 'Rilievo';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
@@ -11000,6 +11057,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorEffectSettingOutline => 'Contorno';
 
   @override
+  String get videoEditorEffectSettingDepth => 'Profondità';
+
+  @override
   String get videoEditorEffectSettingLevels => 'Livelli';
 
   @override
@@ -11079,6 +11139,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'Sfarfallio';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'Bagliore';
 
   @override
   String get videoEditorEffectSettingVignette => 'Vignettatura';
@@ -19135,4 +19198,493 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine non tollera contenuti inappropriati né utenti abusivi.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Consigli in 6 secondi';
+
+  @override
+  String get cameraTipsSheetTitle => 'Consigli in 6 secondi';
+
+  @override
+  String get cameraTipsAttribution => 'Tutorial di @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Per questo strumento';
+
+  @override
+  String get cameraTipsMoreSection => 'Altri consigli in 6 secondi';
+
+  @override
+  String get cameraTipsAllSection => 'Guarda i tutorial di 6 secondi';
+
+  @override
+  String get cameraTipsLoadErrorTitle =>
+      'Impossibile caricare i video tutorial';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Riprova';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Torna presto per nuovi tutorial di 6 secondi da @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'In riproduzione';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Riproduci tutorial';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Metti in pausa il tutorial';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Disattiva audio del tutorial';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Attiva audio del tutorial';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Chiudi il player del tutorial';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Anteprima non disponibile ora';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Tocca o tieni premuto l\'otturatore per registrare clip fino a 6 secondi, poi rifinisci nell\'editor.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Tocca l\'otturatore per scattare un fotogramma alla volta e creare un\'animazione in loop.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Invita gli amici a girare insieme un loop di 6 secondi a schermo diviso.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Tocca e tieni premuto ovunque sull\'anteprima quadrata per girare loop istantanei di 6 secondi.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Ogni video su Divine viene girato nell\'app per mantenere il feed fatto da persone.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Taglia clip, aggiungi suoni, disegna o inserisci adesivi — la tua bozza resta al sicuro.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Personalizza i testi e trascinali dove vuoi nell\'inquadratura.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Disegna direttamente sul video, evidenzia momenti o copri le aree che vuoi nascondere.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Aggiungi menzioni, spunti o adesivi di risposta così gli altri possono unirsi al tuo loop.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Combina musica, suoni personalizzati o voce fuori campo e sincronizzali con le clip.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Disponi le clip a schermo diviso o staccale come livelli fluttuanti.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Combina effetti visivi, filtri o regolazioni colore per dare al tuo loop uno stile unico.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Riprese multi-clip con suoni ed effetti';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Scatta un\'animazione fotogramma per fotogramma';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Gira un loop a schermo diviso con amici';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Tieni premuto ovunque per loop quadrati da 6s';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Perché i video Divine si girano nell\'app';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Tocca o tieni premuto per filmare';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Tocca per catturare un fotogramma';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Tocca e tieni premuto ovunque per filmare';
+
+  @override
+  String get walletTitle => 'Portafoglio';
+
+  @override
+  String get walletSettingsSubtitle => 'Ecash Cashu e Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      many: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'Il portafoglio non è disponibile per questo account.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Approva configurazione portafoglio';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Il tuo firmatario richiede l’autorizzazione per configurare il portafoglio Cashu.';
+
+  @override
+  String get walletApprovalNeededAction => 'Riprova';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Verifica di un pagamento precedente in corso. Aggiorna se il saldo sembra incompleto.';
+
+  @override
+  String get walletRefreshTooltip => 'Aggiorna portafoglio';
+
+  @override
+  String get walletDepositAction => 'Deposita';
+
+  @override
+  String get walletWithdrawAction => 'Preleva';
+
+  @override
+  String get walletReceiveTokenAction => 'Ricevi token';
+
+  @override
+  String get walletSendTokenAction => 'Invia token';
+
+  @override
+  String get walletDepositTitle => 'Deposita via Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Importo (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Crea fattura';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Fattura Lightning';
+
+  @override
+  String get walletCopyInvoiceAction => 'Copia fattura';
+
+  @override
+  String get walletInvoiceCopied => 'Fattura copiata negli appunti';
+
+  @override
+  String get walletCheckPaymentAction => 'Verifica pagamento';
+
+  @override
+  String get walletDismissAction => 'Chiudi';
+
+  @override
+  String get walletWithdrawTitle => 'Paga fattura Lightning';
+
+  @override
+  String get walletInvoiceInputLabel => 'Fattura BOLT11';
+
+  @override
+  String get walletPayInvoiceAction => 'Paga fattura';
+
+  @override
+  String get walletReceiveTokenTitle => 'Riscatta token Cashu';
+
+  @override
+  String get walletTokenInputLabel => 'Token Cashu (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Riscatta';
+
+  @override
+  String get walletSendTokenTitle => 'Crea token Cashu';
+
+  @override
+  String get walletExportTokenAction => 'Crea token';
+
+  @override
+  String get walletExportedTokenTitle => 'Token Cashu pronto';
+
+  @override
+  String get walletCopyTokenAction => 'Copia token';
+
+  @override
+  String get walletTokenCopied => 'Token copiato negli appunti';
+
+  @override
+  String get walletLightningAddressCopied => 'Indirizzo Lightning copiato';
+
+  @override
+  String get walletMintsSectionTitle => 'Mint';
+
+  @override
+  String get walletNoMintsConfigured => 'Nessun mint configurato.';
+
+  @override
+  String get walletAddMintAction => 'Aggiungi mint';
+
+  @override
+  String get walletAddMintTitle => 'Aggiungi mint Cashu';
+
+  @override
+  String get walletMintUrlLabel => 'URL del mint';
+
+  @override
+  String get walletHistorySectionTitle => 'Attività recente';
+
+  @override
+  String get walletHistoryEmpty => 'Nessuna attività del portafoglio.';
+
+  @override
+  String get walletHistoryReceived => 'Ricevuto';
+
+  @override
+  String get walletHistorySent => 'Inviato';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Aggiunti $count sats al portafoglio',
+      many: 'Aggiunti $count sats al portafoglio',
+      one: 'Aggiunto $count sat al portafoglio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Fattura non ancora pagata. Pagala e controlla di nuovo.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Riscattati $count sats',
+      many: 'Riscattati $count sats',
+      one: 'Riscattato $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Creato token da $count sats',
+      many: 'Creato token da $count sats',
+      one: 'Creato token da $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pagati $count sats',
+      many: 'Pagati $count sats',
+      one: 'Pagato $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending =>
+      'Pagamento in attesa di conferma.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Stato del pagamento incerto — i fondi potrebbero essere ancora in transito. Aggiorna il portafoglio prima di riprovare.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint aggiunto';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Non ci sono sats sufficienti per coprire l’importo e le commissioni.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Questa persona non può ricevere Zap.';
+
+  @override
+  String get walletGenericError => 'Operazione portafoglio non riuscita';
+
+  @override
+  String get walletNotReadyError =>
+      'Il portafoglio non è ancora pronto. Apri Portafoglio nelle Impostazioni per completare.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Invia Zap a $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Invia uno Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Importo personalizzato (sats)';
+
+  @override
+  String get zapCommentLabel => 'Nota (potrebbe essere pubblica)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Invia $count sats',
+      many: 'Invia $count sats',
+      one: 'Invia $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Saldo insufficiente. Deposita sats via Lightning per continuare.';
+
+  @override
+  String get zapAddSatsAction => 'Aggiungi sats via Lightning';
+
+  @override
+  String get zapSendingLabel => 'Invio Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Inviati $count sats',
+      many: 'Inviati $count sats',
+      one: 'Inviato $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap in attesa di conferma';
+
+  @override
+  String get zapUncertainTitle => 'Stato Zap incerto';
+
+  @override
+  String get zapUncertainBody =>
+      'Questo pagamento potrebbe essere ancora in transito. Non riprovare alla cieca — aggiorna il portafoglio prima di inviare di nuovo.';
+
+  @override
+  String get zapFailedTitle => 'Zap non riuscito';
+
+  @override
+  String get zapDoneAction => 'Fatto';
+
+  @override
+  String get zapRetryAction => 'Riprova';
+
+  @override
+  String get zapCancelAction => 'Annulla';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'L’invio di Zap è disabilitato per questo account.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Controlla la fattura o il token e riprova.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Sposta prima i fondi del portafoglio';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Il tuo portafoglio contiene ancora sat ecash. Preleva o esporta il saldo prima di eliminare questo account — le chiavi di firma eliminate non possono essere recuperate.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Un pagamento del portafoglio è ancora in corso in background. Apri il portafoglio e aggiorna finché non termina prima di eliminare questo account.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Hai un token Cashu esportato non ancora riscattato. Controllane lo stato o riprendilo prima di eliminare questo account.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Su questo dispositivo è presente un file locale del portafoglio, ma non è stato possibile leggerne la chiave di crittografia. Controlla il portafoglio prima di eliminare questo account.';
+
+  @override
+  String get walletOpenWalletAction => 'Apri portafoglio';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'I saldi ecash sono custoditi dal tuo mint Cashu, non da Divine. Divine non può recuperare fondi se un mint chiude o smette di onorare i token.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'L’invio di Zap e i nuovi depositi sono disabilitati per questo account. Puoi comunque prelevare o esportare il saldo rimanente.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Riprendi';
+
+  @override
+  String get walletReviewPaymentAction => 'Rivedi pagamento';
+
+  @override
+  String get walletReviewTokenAction => 'Rivedi token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Importo';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Riserva commissione max';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Modifica';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Questo token proviene da un mint sconosciuto ($mintHost). Riscatta solo token da mint di cui ti fidi.';
+  }
 }

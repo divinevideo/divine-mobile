@@ -8,6 +8,6 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY seed.py .
+COPY seed.py relay_reply.py ./
 
 CMD ["python", "seed.py"]

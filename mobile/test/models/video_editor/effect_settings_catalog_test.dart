@@ -29,6 +29,19 @@ void main() {
       }
     });
 
+    test('gives the black light one glow slider, from none to twice the '
+        'default, stored under the key the native renderers read', () {
+      final settings = effectSettingsOf(EditorEffectType.blackLight);
+      expect(settings, hasLength(1));
+      final glow = settings.single as EffectSliderSetting;
+      expect(glow.key, 'glow');
+      expect(glow.label, EffectSettingLabel.glow);
+      expect(glow.defaultValue, 1);
+      expect(glow.min, 0);
+      expect(glow.max, 2);
+      expect(glow.read(3), 2);
+    });
+
     test('starts the effects that hit at their own timing, within the '
         'range the hits are planned with', () {
       for (final type in EditorEffectType.values) {
@@ -113,6 +126,20 @@ void main() {
         EffectSettingKeys.centerY: 0.5,
         EffectSettingKeys.size: 1,
       });
+    });
+
+    test('frosts the frosted glass from 0.3 to 3 times the default, the range '
+        'the native renderers clamp it to, under the Reach label rather than '
+        'one that translates to the effect name', () {
+      final frost =
+          effectSettingsOf(EditorEffectType.frostedGlass).single
+              as EffectSliderSetting;
+
+      expect(frost.key, 'frost');
+      expect(frost.label, EffectSettingLabel.reach);
+      expect(frost.defaultValue, 1);
+      expect(frost.min, 0.3);
+      expect(frost.max, 3);
     });
 
     test('starts the handheld sway at its default roll and speed, and the '
@@ -335,14 +362,16 @@ void main() {
   });
 
   group('particles', () {
-    test('give the fireworks, the fog, the butterflies, the flames and the '
-        "shooting stars the particles' size, speed and wind", () {
+    test('give the fireworks, the fog, the butterflies, the flames, the '
+        "shooting stars and the paper planes the particles' size, speed and "
+        'wind', () {
       for (final type in [
         EditorEffectType.fireworks,
         EditorEffectType.fog,
         EditorEffectType.butterflies,
         EditorEffectType.flames,
         EditorEffectType.shootingStars,
+        EditorEffectType.paperPlanes,
       ]) {
         expect(
           effectSettingsOf(type),

@@ -515,6 +515,11 @@ class AppLocalizationsSv extends AppLocalizations {
       'Verifiera din ålder under Säkerhet och integritet för att låsa upp filter för vuxeninnehåll';
 
   @override
+  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
+    return 'Bekräfta under ”$settingsPage” att du är minst 18 år för att låsa upp filtren. Inställningar för NSFW-innehåll hanteras på divine.video.';
+  }
+
+  @override
   String get contentFiltersShow => 'Visa';
 
   @override
@@ -3464,7 +3469,25 @@ class AppLocalizationsSv extends AppLocalizations {
   String get safetySettingsAgeRequired => 'Krävs för att se vuxeninnehåll';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Låser upp filtren för alkohol, tobak, droger, svordomar och spel om pengar. Inställningar för NSFW-innehåll hanteras på divine.video.';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'Låst för ditt konto';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Ditt konto är inte bekräftat än, så den här inställningen är pausad.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Försök igen';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Kontrollerar...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Det går inte att kolla ditt konto just nu. Försök igen om en stund.';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -5309,6 +5332,13 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get feedFollowingNothingNew =>
       'Inget nytt från personer du följer.\nHitta fler kreatörer du gillar och följ dem.';
+
+  @override
+  String get feedFollowingAllSeen =>
+      'Du är ikapp.\nDu har sett alla videor från personer du följer.';
+
+  @override
+  String get feedFollowingShowSeen => 'Se dem igen';
 
   @override
   String get feedLatestEmpty => 'Inga nya videor än.\nTitta in igen snart.';
@@ -9864,6 +9894,12 @@ class AppLocalizationsSv extends AppLocalizations {
       'Inte tillgängligt medan ljud är tillagt';
 
   @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manuellt';
+
+  @override
   String get videoRecorderCameraSettingsManualExposureLabel =>
       'Manuell exponering';
 
@@ -10209,6 +10245,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectPixelSort => 'Pixelsortering';
 
   @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'Pixelsträckning';
+
+  @override
   String get videoEditorEffectFisheye => 'Fisköga';
 
   @override
@@ -10252,6 +10294,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectAurora => 'Norrsken';
+
+  @override
+  String get videoEditorEffectFirelight => 'Eldsken';
+
+  @override
+  String get videoEditorEffectBlackLight => 'Svartljus';
 
   @override
   String get videoEditorEffectSnow => 'Snö';
@@ -10317,6 +10365,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShootingStars => 'Stjärnfall';
 
   @override
+  String get videoEditorEffectPaperPlanes => 'Pappersflygplan';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override
@@ -10360,6 +10411,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectFlutedGlass => 'Räfflat glas';
+
+  @override
+  String get videoEditorEffectFrostedGlass => 'Frostat glas';
 
   @override
   String get videoEditorEffectTunnel => 'Tunnel';
@@ -10438,6 +10492,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectHologram => 'Hologram';
+
+  @override
+  String get videoEditorEffectEmboss => 'Relief';
 
   @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
@@ -10875,6 +10932,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectSettingOutline => 'Kontur';
 
   @override
+  String get videoEditorEffectSettingDepth => 'Djup';
+
+  @override
   String get videoEditorEffectSettingLevels => 'Nivåer';
 
   @override
@@ -10954,6 +11014,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingFlicker => 'Flimmer';
+
+  @override
+  String get videoEditorEffectSettingGlow => 'Glöd';
 
   @override
   String get videoEditorEffectSettingVignette => 'Vinjett';
@@ -18919,4 +18982,485 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get authTermsZeroToleranceNotice =>
       ' Divine har nolltolerans mot stötande innehåll och kränkande användare.';
+
+  @override
+  String get cameraTipsOpenLabel => '6-sekunderstips';
+
+  @override
+  String get cameraTipsSheetTitle => '6-sekunderstips';
+
+  @override
+  String get cameraTipsAttribution => 'Guider av @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'För det här verktyget';
+
+  @override
+  String get cameraTipsMoreSection => 'Fler 6-sekunderstips';
+
+  @override
+  String get cameraTipsAllSection => 'Se 6-sekundersguider';
+
+  @override
+  String get cameraTipsLoadErrorTitle => 'Kunde inte läsa in videoguider';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Försök igen';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Titta in snart igen för nya 6-sekundersguider från @howtodivine.';
+
+  @override
+  String get cameraTipsPlayingBadge => 'Spelar';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Spela upp guide';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Pausa guide';
+
+  @override
+  String get cameraTipsMuteVideoLabel => 'Stäng av ljudet på guiden';
+
+  @override
+  String get cameraTipsUnmuteVideoLabel => 'Slå på ljudet på guiden';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Stäng guidespelaren';
+
+  @override
+  String get cameraTipsVideoUnavailable =>
+      'Förhandsvisning är inte tillgänglig just nu';
+
+  @override
+  String cameraTipsDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Tryck eller håll in avtryckaren för klipp upp till 6 sekunder och finjustera i redigeraren.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Tryck på avtryckaren för att ta en bildruta i taget och bygga en loopande animation.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Bjud in vänner för att filma en 6-sekundersloop i delad skärm tillsammans.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Tryck och håll var som helst på den kvadratiska förhandsvisningen för direkta 6-sekundersloopar.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Varje Divine-video filmas i appen för att hålla flödet mänskligt skapat.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Trimma klipp, lägg till ljud, rita eller lägg på klistermärken — ditt utkast är tryggt medan du utforskar.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Styla textlager och dra dem var som helst på bilden.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Rita direkt på videon, markera ögonblick eller täck över områden du vill dölja.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Lägg till omnämnanden, uppmaningar eller svarsklistermärken så andra kan haka på din loop.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Lägg på musik, egna ljud eller berättarröst och tajma dem med dina klipp.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Ordna klipp i delad skärm eller frigör klipp som flytande överlägg.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Kombinera visuella effekter, filter eller färgjusteringar för en egen stil på din loop.';
+
+  @override
+  String get videoRecorderModeHintCapture =>
+      'Flera klipp med ljud och effekter';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Fånga animation bildruta för bildruta';
+
+  @override
+  String get videoRecorderModeHintTogether => 'Filma en delad loop med vänner';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Håll var som helst för kvadratiska 6s-loopar';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Varför Divine-videor filmas i appen';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Tryck eller håll för att filma';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Tryck för att ta en bildruta';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Tryck och håll var som helst för att filma';
+
+  @override
+  String get walletTitle => 'Plånbok';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu-ecash och Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'Plånboken är inte tillgänglig för det här kontot.';
+
+  @override
+  String get walletApprovalNeededTitle => 'Godkänn plånboksinställning';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Din signerare behöver behörighet för att konfigurera din Cashu-plånbok.';
+
+  @override
+  String get walletApprovalNeededAction => 'Försök igen';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Kontrollerar en tidigare betalning i bakgrunden. Uppdatera om ditt saldo verkar ofullständigt.';
+
+  @override
+  String get walletRefreshTooltip => 'Uppdatera plånbok';
+
+  @override
+  String get walletDepositAction => 'Sätt in';
+
+  @override
+  String get walletWithdrawAction => 'Ta ut';
+
+  @override
+  String get walletReceiveTokenAction => 'Ta emot token';
+
+  @override
+  String get walletSendTokenAction => 'Skicka token';
+
+  @override
+  String get walletDepositTitle => 'Sätt in via Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Belopp (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Skapa faktura';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning-faktura';
+
+  @override
+  String get walletCopyInvoiceAction => 'Kopiera faktura';
+
+  @override
+  String get walletInvoiceCopied => 'Faktura kopierad till urklipp';
+
+  @override
+  String get walletCheckPaymentAction => 'Kontrollera betalning';
+
+  @override
+  String get walletDismissAction => 'Stäng';
+
+  @override
+  String get walletWithdrawTitle => 'Betala Lightning-faktura';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11-faktura';
+
+  @override
+  String get walletPayInvoiceAction => 'Betala faktura';
+
+  @override
+  String get walletReceiveTokenTitle => 'Lös in Cashu-token';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu-token (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Lös in';
+
+  @override
+  String get walletSendTokenTitle => 'Skapa Cashu-token';
+
+  @override
+  String get walletExportTokenAction => 'Skapa token';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu-token redo';
+
+  @override
+  String get walletCopyTokenAction => 'Kopiera token';
+
+  @override
+  String get walletTokenCopied => 'Token kopierad till urklipp';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning-adress kopierad';
+
+  @override
+  String get walletMintsSectionTitle => 'Mints';
+
+  @override
+  String get walletNoMintsConfigured => 'Inga mints konfigurerade än.';
+
+  @override
+  String get walletAddMintAction => 'Lägg till mint';
+
+  @override
+  String get walletAddMintTitle => 'Lägg till Cashu-mint';
+
+  @override
+  String get walletMintUrlLabel => 'Mint-URL';
+
+  @override
+  String get walletHistorySectionTitle => 'Senaste aktivitet';
+
+  @override
+  String get walletHistoryEmpty => 'Ingen plånboksaktivitet än.';
+
+  @override
+  String get walletHistoryReceived => 'Mottaget';
+
+  @override
+  String get walletHistorySent => 'Skickat';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Lade till $count sats i din plånbok',
+      one: 'Lade till $count sat i din plånbok',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Fakturan är inte betald än. Betala fakturan och kontrollera igen.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Löste in $count sats',
+      one: 'Löste in $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skapade en token på $count sats',
+      one: 'Skapade en token på $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Betalade $count sats',
+      one: 'Betalade $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending =>
+      'Betalningen väntar på bekräftelse.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Betalningsstatus är osäker — medlen kan fortfarande vara på väg. Uppdatera plånboken innan du försöker igen.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint tillagd';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Du har inte tillräckligt med sats för beloppet och avgifterna.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Den här personen kan inte ta emot Zaps.';
+
+  @override
+  String get walletGenericError => 'Plånboksåtgärden misslyckades';
+
+  @override
+  String get walletNotReadyError =>
+      'Plånboken är inte redo än. Öppna Plånbok i Inställningar för att slutföra konfigurationen.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Zappa $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Skicka en Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Eget belopp (sats)';
+
+  @override
+  String get zapCommentLabel => 'Meddelande (kan bli offentligt)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zappa $count sats',
+      one: 'Zappa $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Otillräckligt saldo. Sätt in sats via Lightning för att fortsätta.';
+
+  @override
+  String get zapAddSatsAction => 'Lägg till sats via Lightning';
+
+  @override
+  String get zapSendingLabel => 'Skickar Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zappade $count sats',
+      one: 'Zappade $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap väntar på bekräftelse';
+
+  @override
+  String get zapUncertainTitle => 'Zap-status osäker';
+
+  @override
+  String get zapUncertainBody =>
+      'Betalningen kan fortfarande vara på väg. Försök inte igen blint — uppdatera plånboken först.';
+
+  @override
+  String get zapFailedTitle => 'Zap misslyckades';
+
+  @override
+  String get zapDoneAction => 'Klar';
+
+  @override
+  String get zapRetryAction => 'Försök igen';
+
+  @override
+  String get zapCancelAction => 'Avbryt';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'Att skicka Zaps är inaktiverat för det här kontot.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Kontrollera fakturan eller tokenet och försök igen.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Flytta dina plånboksmedel först';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Din plånbok innehåller fortfarande ecash-sats. Ta ut eller exportera ditt saldo innan du raderar det här kontot — raderade signeringsnycklar kan inte återställas.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'En plånboksbetalning håller fortfarande på att slutföras i bakgrunden. Öppna plånboken och uppdatera tills den är klar innan du raderar det här kontot.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Du har ett exporterat Cashu-token som ännu inte har lösts in. Kontrollera dess status eller ta tillbaka det innan du raderar det här kontot.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Det finns en lokal plånboksfil på den här enheten, men dess krypteringsnyckel kunde inte läsas. Kontrollera din plånbok innan du raderar det här kontot.';
+
+  @override
+  String get walletOpenWalletAction => 'Öppna plånbok';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Ecash-saldon hålls av din Cashu-mint, inte av Divine. Divine kan inte återställa medel om en mint stänger ner eller slutar lösa in tokens.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'Att skicka Zaps och nya insättningar är inaktiverade för det här kontot. Du kan fortfarande ta ut eller exportera ditt återstående saldo.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Ta tillbaka';
+
+  @override
+  String get walletReviewPaymentAction => 'Granska betalning';
+
+  @override
+  String get walletReviewTokenAction => 'Granska token';
+
+  @override
+  String get walletPreviewAmountLabel => 'Belopp';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Max avgiftsreserv';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Redigera';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Det här tokenet kommer från en okänd mint ($mintHost). Lös bara in tokens från mints du litar på.';
+  }
 }

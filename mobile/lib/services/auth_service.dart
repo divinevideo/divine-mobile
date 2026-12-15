@@ -22,6 +22,7 @@ import 'package:nostr_key_manager/nostr_key_manager.dart'
         SecureKeyStorage,
         SecureKeyStorageException;
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/terms_acceptance_keys.dart';
 import 'package:openvine/models/account_restore_failed_exception.dart';
@@ -2245,8 +2246,11 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
         );
       }
 
-      // Create the signer and get public key
-      final signer = AndroidNostrSigner();
+      // Create the signer and get public key (D3a: include wallet kinds only
+      // on builds compiled with ENABLE_ZAP_WALLET=true).
+      final signer = AndroidNostrSigner(
+        extraSignEventKinds: configuredWalletSignInPermissionKinds(),
+      );
       _amberSigner = signer;
       final pubkey = await signer.getPublicKey();
       ensureAttempt();

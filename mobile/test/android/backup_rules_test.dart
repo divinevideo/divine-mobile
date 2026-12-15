@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:db_client/src/database/connection/connection_native.dart'
     show buildSharedDatabasePath;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:xml/xml.dart';
 
@@ -38,7 +39,8 @@ typedef _RuleTarget = ({String domain, String path});
 /// mode, its wrapped AES key in `FlutterSecureKeyStorage.xml`. The database
 /// directory is resolved from db_client, so moving the database fails here
 /// until the rules follow it. `getApplicationSupportDirectory()` is the
-/// `file` domain on Android.
+/// `file` domain on Android. The Cashu wallet keeps its encrypted recovery
+/// file there too, with its key in flutter_secure_storage.
 Set<_RuleTarget> _keystoreBoundTargets() {
   const base = '/files';
   final databaseDirectory = p
@@ -50,6 +52,7 @@ Set<_RuleTarget> _keystoreBoundTargets() {
     (domain: 'sharedpref', path: 'FlutterSecureStorage.xml'),
     (domain: 'sharedpref', path: 'FlutterSecureKeyStorage.xml'),
     (domain: 'file', path: databaseDirectory),
+    (domain: 'file', path: SecureWalletLocalStore.directoryName),
   };
 }
 

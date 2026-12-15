@@ -46,8 +46,10 @@ abstract class SemanticIds {
   /// not `notVisible`.
   static const String cameraCloseButton = 'camera_close_button';
   static const String cameraNextButton = 'camera_next_button';
+  static const String cameraTipsButton = 'camera_tips_button';
   static const String cameraDeleteClipButton = 'camera_delete_clip_button';
   static const String cameraLibraryButton = 'camera_library_button';
+  static const String editorTipsButton = 'editor_tips_button';
 
   /// Capture-mode control rail, top to bottom. Flash, aspect ratio and the
   /// lens switch are unconditional, so every mode that renders the rail drives
@@ -90,9 +92,9 @@ abstract class SemanticIds {
   static const String cameraSettingsFocusSlider =
       'camera_settings_focus_slider';
 
-  /// The white balance slider on the camera settings page.
-  static const String cameraSettingsWhiteBalanceSlider =
-      'camera_settings_white_balance_slider';
+  /// The white balance presets on the camera settings page.
+  static const String cameraSettingsWhiteBalancePresets =
+      'camera_settings_white_balance_presets';
 
   /// The manual color temperature slider on the camera settings page.
   static const String cameraSettingsTemperatureSlider =

@@ -49,6 +49,15 @@ const datamoshVideoEffectId = 'divine.datamosh';
 /// the native `PixelSortVideoEffect` on Android, iOS and macOS.
 const pixelSortVideoEffectId = 'divine.pixelSort';
 
+/// The id Divine's deep fried look is registered under with pro_video_editor,
+/// by the native `DeepFriedVideoEffect` on Android, iOS and macOS.
+const deepFriedVideoEffectId = 'divine.deepFried';
+
+/// The id Divine's pixel stretch is registered under with pro_video_editor,
+/// by the native `PixelStretchVideoEffect` on Android, iOS and macOS. Its cut
+/// line drifts over its window and back; see [loopingEffectWindowUs].
+const pixelStretchVideoEffectId = 'divine.pixelStretch';
+
 /// The id Divine's fisheye is registered under with pro_video_editor, by the
 /// native `FisheyeVideoEffect` on Android, iOS and macOS.
 const fisheyeVideoEffectId = 'divine.fisheye';
@@ -111,6 +120,14 @@ const policeLightsVideoEffectId = 'divine.policeLights';
 /// native `AuroraVideoEffect` on Android, iOS and macOS.
 const auroraVideoEffectId = 'divine.aurora';
 
+/// The id Divine's firelight is registered under with pro_video_editor, by
+/// the native `FirelightVideoEffect` on Android, iOS and macOS.
+const firelightVideoEffectId = 'divine.firelight';
+
+/// The id Divine's black light is registered under with pro_video_editor, by
+/// the native `BlackLightVideoEffect` on Android, iOS and macOS.
+const blackLightVideoEffectId = 'divine.blackLight';
+
 /// The ids Divine's falling and floating particles are registered under with
 /// pro_video_editor, one per style, all drawn by the native
 /// `ParticlesVideoEffect` on Android, iOS and macOS.
@@ -134,6 +151,7 @@ const fogVideoEffectId = 'divine.fog';
 const butterfliesVideoEffectId = 'divine.butterflies';
 const flamesVideoEffectId = 'divine.flames';
 const shootingStarsVideoEffectId = 'divine.shootingStars';
+const paperPlanesVideoEffectId = 'divine.paperPlanes';
 
 /// The id Divine's emoji rain is registered under with pro_video_editor, by
 /// the native `EmojiRainVideoEffect` on Android, iOS and macOS. Unlike the
@@ -156,6 +174,10 @@ const rippleVideoEffectId = 'divine.ripple';
 /// The id Divine's fluted glass is registered under with pro_video_editor, by
 /// the native `FlutedGlassVideoEffect` on Android, iOS and macOS.
 const flutedGlassVideoEffectId = 'divine.flutedGlass';
+
+/// The id Divine's frosted glass is registered under with pro_video_editor,
+/// by the native `FrostedGlassVideoEffect` on Android, iOS and macOS.
+const frostedGlassVideoEffectId = 'divine.frostedGlass';
 
 /// The ids Divine's tunnels are registered under with pro_video_editor, the
 /// plain one and the spiral one, both drawn by the native `TunnelVideoEffect`
@@ -313,6 +335,10 @@ const xRayVideoEffectId = 'divine.xray';
 /// native `HologramVideoEffect` on Android, iOS and macOS.
 const hologramVideoEffectId = 'divine.hologram';
 
+/// The id Divine's emboss is registered under with pro_video_editor, by the
+/// native `EmbossVideoEffect` on Android, iOS and macOS.
+const embossVideoEffectId = 'divine.emboss';
+
 /// The id Divine's pop art grid is registered under with pro_video_editor, by
 /// the native `PopArtVideoEffect` on Android, iOS and macOS.
 const popArtVideoEffectId = 'divine.popArt';
@@ -415,7 +441,8 @@ enum EditorEffectCategory {
 
   /// The picture is redrawn in another medium (paint, pencil, print, paper,
   /// thread, bricks, glass, neon or characters), seen through another
-  /// camera (thermal, night vision, X-ray) or projected as a hologram.
+  /// camera (thermal, night vision, X-ray), projected as a hologram or
+  /// pressed into a metal plate.
   art,
 
   /// The picture breaks up digitally.
@@ -640,6 +667,19 @@ class EditorEffectType {
   /// along its columns or rows, into long streaks from dark to bright.
   static const pixelSort = EditorEffectType.custom(pixelSortVideoEffectId);
 
+  /// Deep fried: the picture as a meme saved as a low-quality JPEG over and
+  /// over, with blown-out colours, a warm red-orange cast, bright halos on its
+  /// edges, posterized tones, blocky 8 × 8 compression and grain. It holds
+  /// still: nothing in it flickers.
+  static const deepFried = EditorEffectType.custom(deepFriedVideoEffectId);
+
+  /// Pixel stretch: past a cut line across the picture, one line of its
+  /// pixels smears in long streaks to the edge of the frame. The cut line
+  /// drifts slowly back and forth, smoothly, so nothing in it flickers.
+  static const pixelStretch = EditorEffectType.custom(
+    pixelStretchVideoEffectId,
+  );
+
   /// The fisheye: the middle of the picture bulges out, as through a
   /// wide-angle lens.
   static const fisheye = EditorEffectType.custom(fisheyeVideoEffectId);
@@ -706,6 +746,18 @@ class EditorEffectType {
   /// and drift slowly across the upper part of the picture, as if the night
   /// sky above the scene were glowing.
   static const aurora = EditorEffectType.custom(auroraVideoEffectId);
+
+  /// Firelight: the picture is lit warm by a campfire just below its bottom
+  /// edge, brightest near it and darker and cooler towards the corners, and
+  /// the glow flickers. The flicker is softly limited against both general
+  /// and saturated-red flashes.
+  static const firelight = EditorEffectType.custom(firelightVideoEffectId);
+
+  /// Black light: the picture as under a UV lamp at a party. It darkens to a
+  /// deep violet, while whites and light, vivid colours fluoresce, violet and
+  /// blue, neon green or pink where the colour leans that way, with a soft
+  /// glow around the brightest parts. It holds still.
+  static const blackLight = EditorEffectType.custom(blackLightVideoEffectId);
 
   /// Snow: soft flakes fall over the picture.
   static const snow = EditorEffectType.custom(snowVideoEffectId);
@@ -778,6 +830,12 @@ class EditorEffectType {
     shootingStarsVideoEffectId,
   );
 
+  /// Paper planes: a few white folded paper planes glide across the picture
+  /// on gently winding ways, banking into their turns, each with a soft
+  /// shadow beneath it. Each covers little of the picture and none changes
+  /// it suddenly, so they do not flash.
+  static const paperPlanes = EditorEffectType.custom(paperPlanesVideoEffectId);
+
   /// Emoji rain: an emoji the creator picks falls, or floats up, over the
   /// picture.
   static const emojiRain = EditorEffectType.custom(emojiRainVideoEffectId);
@@ -797,6 +855,13 @@ class EditorEffectType {
   /// Fluted glass: the picture is seen through ribbed glass, each rib showing
   /// a squeezed slice of it.
   static const flutedGlass = EditorEffectType.custom(flutedGlassVideoEffectId);
+
+  /// Frosted glass: the picture is seen through sandblasted glass, its
+  /// detail scattered into a soft, grainy, milky haze. The pane holds still
+  /// while the picture moves behind it.
+  static const frostedGlass = EditorEffectType.custom(
+    frostedGlassVideoEffectId,
+  );
 
   /// Tunnel: the picture holds a smaller copy of itself in its middle, which
   /// holds another, and so on, and the picture zooms into them without end.
@@ -907,6 +972,11 @@ class EditorEffectType {
   /// it and an occasional flicker, too faint to flash. Over its window it
   /// ends where it began; see [loopingEffectWindowUs].
   static const hologram = EditorEffectType.custom(hologramVideoEffectId);
+
+  /// Emboss: the picture pressed into a grey metal plate, its shapes raised
+  /// where it is bright and sunk where it is dark, lit from the top left.
+  /// It holds still.
+  static const emboss = EditorEffectType.custom(embossVideoEffectId);
 
   /// Pop art: four copies in a grid, each screen-printed in three flat tones
   /// of its own bold colours.
@@ -1084,6 +1154,8 @@ class EditorEffectType {
     tapeRewind,
     datamosh,
     pixelSort,
+    deepFried,
+    pixelStretch,
     fisheye,
     pinch,
     drops,
@@ -1099,12 +1171,15 @@ class EditorEffectType {
     lensFlare,
     policeLights,
     aurora,
+    firelight,
+    blackLight,
     snow,
     rain,
     fog,
     leaves,
     blossoms,
     butterflies,
+    paperPlanes,
     confetti,
     emojiRain,
     money,
@@ -1124,6 +1199,7 @@ class EditorEffectType {
     swirl,
     ripple,
     flutedGlass,
+    frostedGlass,
     tunnel,
     spiralTunnel,
     heatHaze,
@@ -1161,6 +1237,7 @@ class EditorEffectType {
     nightVision,
     xRay,
     hologram,
+    emboss,
     tealOrange,
     warmFilm,
     slideFilm,
@@ -1280,7 +1357,8 @@ class EditorEffectType {
       thermalVideoEffectId ||
       nightVisionVideoEffectId ||
       xRayVideoEffectId ||
-      hologramVideoEffectId => EditorEffectCategory.art,
+      hologramVideoEffectId ||
+      embossVideoEffectId => EditorEffectCategory.art,
       fisheyeVideoEffectId ||
       pinchVideoEffectId ||
       dropsVideoEffectId ||
@@ -1288,6 +1366,7 @@ class EditorEffectType {
       swirlVideoEffectId ||
       rippleVideoEffectId ||
       flutedGlassVideoEffectId ||
+      frostedGlassVideoEffectId ||
       tunnelVideoEffectId ||
       spiralTunnelVideoEffectId ||
       heatHazeVideoEffectId ||
@@ -1303,7 +1382,9 @@ class EditorEffectType {
       lightningVideoEffectId ||
       lensFlareVideoEffectId ||
       policeLightsVideoEffectId ||
-      auroraVideoEffectId => EditorEffectCategory.light,
+      auroraVideoEffectId ||
+      firelightVideoEffectId ||
+      blackLightVideoEffectId => EditorEffectCategory.light,
       handheldSwayVideoEffectId ||
       zoomBlurVideoEffectId ||
       spinBlurVideoEffectId ||
@@ -1323,7 +1404,9 @@ class EditorEffectType {
       cloneTrailVideoEffectId ||
       tapeRewindVideoEffectId => EditorEffectCategory.time,
       datamoshVideoEffectId ||
-      pixelSortVideoEffectId => EditorEffectCategory.glitch,
+      pixelSortVideoEffectId ||
+      deepFriedVideoEffectId ||
+      pixelStretchVideoEffectId => EditorEffectCategory.glitch,
       snowVideoEffectId ||
       rainVideoEffectId ||
       leavesVideoEffectId ||
@@ -1344,6 +1427,7 @@ class EditorEffectType {
       butterfliesVideoEffectId ||
       flamesVideoEffectId ||
       shootingStarsVideoEffectId ||
+      paperPlanesVideoEffectId ||
       emojiRainVideoEffectId => EditorEffectCategory.particles,
       colorSplashVideoEffectId => EditorEffectCategory.looks,
       final id? when lookTableAssets.containsKey(id) =>
@@ -2365,13 +2449,17 @@ List<Duration> _spacedForFireworks(List<Duration> beats) {
 /// The custom effects timed to their window when they play all through it:
 /// the handheld sway, the speed lines and the hologram, which repeat over it,
 /// so one over the whole video ends where it began and loops without a jump,
-/// and the film burn, which burns through once over it; see
-/// [loopingEffectWindowUs].
+/// the film burn, which burns through once over it, the firelight, whose
+/// flicker blends back into its start over the window's last second, and the
+/// pixel stretch, whose cut line drifts back to where it began over the
+/// window; see [loopingEffectWindowUs].
 const Set<String> _loopingVideoEffectIds = {
   handheldSwayVideoEffectId,
   speedLinesVideoEffectId,
   hologramVideoEffectId,
   filmBurnVideoEffectId,
+  firelightVideoEffectId,
+  pixelStretchVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the
@@ -2623,7 +2711,9 @@ int introOutroDurationUs(
 /// `HandheldSway`), the speed lines fit a whole number of rushes into it, and
 /// the hologram a whole number of passes of its band (see the native
 /// `Hologram`). The film burn spreads from its first spots at the window's
-/// start to its widest at its end.
+/// start to its widest at its end. The pixel stretch's cut line blends back
+/// over it to where it began, and drifts less far in a window shorter than
+/// 3 s (see the native `PixelStretchVideoEffect`).
 /// The window ends where the export stops at the latest, also in a preview
 /// that plays past it, so a sway or speed lines over the whole video end
 /// where they began and loop without a jump, and each of the three moves in
