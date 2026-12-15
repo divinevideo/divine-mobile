@@ -46,6 +46,14 @@ class _DiagnosticRelay extends Relay {
   }
 }
 
+/// A relay whose socket checks a guarded frame, as a production relay's does.
+class _GuardedDiagnosticRelay extends _DiagnosticRelay {
+  _GuardedDiagnosticRelay(super.url);
+
+  @override
+  bool get supportsGuardedPublish => true;
+}
+
 void main() {
   group('Relay diagnostics', () {
     late List<RelayDiagnostic> diagnostics;
@@ -435,6 +443,36 @@ void main() {
       expect(settled.where((line) => line.contains(wrap.id)), isEmpty);
       expect(settled, contains(contains('<ephemeral gift wrap>')));
       expect(settled, contains(contains(note.id)));
+    });
+
+    test('names no ephemeral gift wrap it sent through a guarded frame in '
+        'the OK settlement line', () async {
+      final relay = _GuardedDiagnosticRelay('wss://relay.example');
+      expect(await nostr.relayPool.add(relay), isTrue);
+      const key =
+          '5ee1c8000ab28edd64d74a7d951ac2dd559814887b1b9e1ac7c5f89e96125c12';
+      final wrap = Event(getPublicKey(key), EventKind.ephemeralGiftWrap, [
+        ['p', getPublicKey(key)],
+      ], 'sealed')..sign(key);
+      // As a typing signal goes out: guarded, so the socket asks again.
+      expect(
+        await nostr.relayPool.send([
+          'EVENT',
+          wrap.toJson(),
+        ], canPublish: () => true),
+        isTrue,
+      );
+      expect(relay.sent.last, isA<GuardedPublishFrame>());
+
+      await relay.deliver(['OK', wrap.id, true, '']);
+
+      final settled = [
+        for (final entry in diagnostics)
+          if (entry.site == RelayDiagnosticSite.requestSettlement)
+            entry.message,
+      ];
+      expect(settled, contains(contains('<ephemeral gift wrap>')));
+      expect(settled.where((line) => line.contains(wrap.id)), isEmpty);
     });
 
     test('keeps an unrecognized EOSE subscription id out of the log', () async {

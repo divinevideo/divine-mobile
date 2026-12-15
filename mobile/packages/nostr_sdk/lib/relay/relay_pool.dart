@@ -2706,10 +2706,13 @@ class RelayPool {
       final msgSubId = json[1];
       if (messageType == 'CLOSED' || messageType == 'NOTICE') {
         log('📡 Raw message from ${relay.url}: $json');
-      } else if (messageType != 'EVENT') {
+      } else if (messageType != 'EVENT' && messageType != 'OK') {
         // EVENT is excluded: it is the highest-volume frame, and a reconnect
-        // replays a whole subscription window at once. OK and COUNT log
-        // themselves below, so this mainly covers EOSE and unknown types.
+        // replays a whole subscription window at once. OK is excluded too:
+        // its second field is an event id, which may be an ephemeral gift
+        // wrap's this pool wrote, and OK logs itself below without naming
+        // one. COUNT logs itself below as well, so this mainly covers EOSE
+        // and unknown types.
         // Debug-only — the assert closure never runs in profile/release, and
         // logging here unconditionally cost ~6% of main-isolate CPU in
         // on-device profiling (#5957).
