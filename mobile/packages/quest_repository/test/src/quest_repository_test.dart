@@ -710,6 +710,117 @@ void main() {
           ),
         ).called(2);
       });
+
+      test(
+        'keeps a concurrent watchProgress read from overwriting a newer report',
+        () async {
+          final slowRead = Completer<QuestProgressDocument>();
+          var fetchCalls = 0;
+          when(
+            () => client.fetchProgress(
+              pubkey: _alice,
+              timeZone: any(named: 'timeZone'),
+            ),
+          ).thenAnswer((_) {
+            fetchCalls++;
+            return fetchCalls == 1
+                ? Future.value(progressDocument(today: 11))
+                : slowRead.future;
+          });
+          stubReport(
+            progressDocument(today: 11, days: {11: withState('done')}),
+          );
+          final repository = build();
+          await repository.refreshProgress();
+
+          final watchDone = repository.watchProgress().toList();
+          await pumpEventQueue();
+          await repository.reportAppAction(QuestAppAction.messageSent);
+
+          slowRead.complete(progressDocument(today: 11));
+          await watchDone;
+
+          expect(
+            repository.currentProgress?.days[10].state,
+            equals(QuestDayState.done),
+          );
+          final cached = await cacheDao.readEntry(
+            '$_alice:thirty_days_quest_progress',
+          );
+          expect(
+            QuestProgressDocument.parse(
+              cached!.payload,
+            ).progress.days[10].state,
+            equals(QuestDayState.done),
+          );
+        },
+      );
+
+      test(
+        'keeps a concurrent refreshProgress read from restoring invalidated '
+        'featuring cache',
+        () async {
+          final slowRead = Completer<QuestProgressDocument>();
+          when(
+            () => client.fetchProgress(
+              pubkey: _alice,
+              timeZone: any(named: 'timeZone'),
+            ),
+          ).thenAnswer((_) => slowRead.future);
+          when(
+            () => client.setFeaturing(
+              pubkey: _alice,
+              choice: any(named: 'choice'),
+            ),
+          ).thenAnswer((_) async {});
+          final repository = build();
+          final refresh = repository.refreshProgress();
+          await pumpEventQueue();
+
+          await repository.setFeaturingOptIn(optIn: true);
+          slowRead.complete(progressDocument(today: 29));
+          await refresh;
+
+          expect(
+            await cacheDao.readEntry('$_alice:thirty_days_quest_progress'),
+            isNull,
+          );
+          expect(repository.currentProgress, isNull);
+        },
+      );
+
+      test(
+        'refreshes after local midnight even within the five-minute TTL',
+        () async {
+          now = DateTime(2026, 11, 25, 23, 59);
+          var fetchCalls = 0;
+          when(
+            () => client.fetchProgress(
+              pubkey: _alice,
+              timeZone: any(named: 'timeZone'),
+            ),
+          ).thenAnswer((_) async {
+            fetchCalls++;
+            return fetchCalls == 1
+                ? progressDocument(today: 10)
+                : progressDocument(today: 11);
+          });
+          stubReport(
+            progressDocument(today: 11, days: {11: withState('done')}),
+          );
+          final repository = build();
+          await repository.refreshProgress();
+
+          // Two minutes later it is past local midnight and day 11 unlocked.
+          now = DateTime(2026, 11, 26, 0, 1);
+          final reported = await repository.reportAppAction(
+            QuestAppAction.messageSent,
+          );
+
+          expect(reported?.day, equals(11));
+          expect(fetchCalls, equals(2));
+        },
+      );
     });
 
     group('dispose', () {

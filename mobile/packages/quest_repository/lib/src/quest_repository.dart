@@ -40,6 +40,7 @@ class QuestRepository {
 
   QuestProgress? _latest;
   DateTime? _liveAt;
+  var _writeEpoch = 0;
   Future<void> _reports = Future<void>.value();
   Future<void> _featuring = Future<void>.value();
 
@@ -58,24 +59,38 @@ class QuestRepository {
   /// a [QuestAuthorizationException], [QuestNetworkException],
   /// [QuestApiError] or [QuestInvalidResponseException].
   Stream<QuestProgress> watchProgress() {
+    final initialEpoch = _writeEpoch;
+    var fetchEpoch = initialEpoch;
     return CacheSync.watchOne<QuestProgressDocument>(
-      key: progressCacheKey,
-      ttl: _progressTtl,
-      fetch: _fetch,
-      fromJson: QuestProgressDocument.parse,
-      // An empty payload tells CacheSync not to cache. See [_store].
-      toJson: (document) => _changes.isClosed ? '' : document.json,
-    ).map((result) {
-      _publish(result.data.progress, live: result.isLive);
-      return result.data.progress;
-    });
+          key: progressCacheKey,
+          ttl: _progressTtl,
+          fetch: () {
+            fetchEpoch = _writeEpoch;
+            return _fetch();
+          },
+          fromJson: QuestProgressDocument.parse,
+          // An empty payload tells CacheSync not to cache. See [_store].
+          toJson: (document) => _changes.isClosed || _writeEpoch != fetchEpoch
+              ? ''
+              : document.json,
+        )
+        .where(
+          (result) =>
+              _writeEpoch == (result.isLive ? fetchEpoch : initialEpoch),
+        )
+        .map((result) {
+          _publish(result.data.progress, live: result.isLive);
+          return result.data.progress;
+        });
   }
 
   /// Reads live progress and caches it.
   ///
   /// Throws the exceptions [watchProgress] forwards.
   Future<QuestProgress> refreshProgress() async {
+    final epoch = _writeEpoch;
     final document = await _fetch();
+    if (_writeEpoch != epoch) return _latest ?? document.progress;
     await _store(document);
     return document.progress;
   }
@@ -126,6 +141,7 @@ class QuestRepository {
       pubkey: pubkey,
       choice: QuestFeaturingChoice(optIn: optIn),
     );
+    _writeEpoch++;
     _liveAt = null;
     try {
       await CacheSync.invalidate(progressCacheKey);
@@ -155,13 +171,20 @@ class QuestRepository {
       pubkey: pubkey,
       report: QuestReport(questId: day.questId, day: day.day),
     );
+    _writeEpoch++;
     await _store(document);
     return day;
   }
 
   bool get _isFresh {
     final liveAt = _liveAt;
-    return liveAt != null && _now().difference(liveAt) < _progressTtl;
+    if (liveAt == null) return false;
+    final now = _now();
+    return liveAt.year == now.year &&
+        liveAt.month == now.month &&
+        liveAt.day == now.day &&
+        !now.isBefore(liveAt) &&
+        now.difference(liveAt) < _progressTtl;
   }
 
   Future<void> _store(QuestProgressDocument document) async {
