@@ -9501,6 +9501,142 @@ void main() {
       });
     });
 
+    group('typing signals from the composer', () {
+      final thirdPubkey = testPubkeyFromSeed(51);
+      final composerField = find.descendant(
+        of: find.byType(MessageInputBar),
+        matching: find.byType(TextField),
+      );
+
+      // A group draws the member avatars, which ask the blocklist.
+      setUp(stubNobodyHiddenFromDms);
+
+      Matcher composerTyped({List<String> recipients = const [otherPubkey]}) =>
+          isA<ConversationComposerTyped>().having(
+            (event) => event.recipientPubkeys,
+            'recipientPubkeys',
+            recipients,
+          );
+
+      void verifyComposerTyped(int times, {Matcher? matching}) => verify(
+        () => mockBloc.add(
+          any(that: matching ?? isA<ConversationComposerTyped>()),
+        ),
+      ).called(times);
+
+      testWidgets('typing a character adds $ConversationComposerTyped once', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: const ConversationState(status: ConversationStatus.loaded),
+          ),
+        );
+        await tester.pump();
+
+        await tester.enterText(composerField, 'h');
+        await tester.pump();
+
+        verifyComposerTyped(1, matching: composerTyped());
+      });
+
+      testWidgets('names every other participant of a group', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: [otherPubkey, thirdPubkey],
+            state: const ConversationState(status: ConversationStatus.loaded),
+          ),
+        );
+        await tester.pump();
+
+        await tester.enterText(composerField, 'h');
+        await tester.pump();
+
+        verifyComposerTyped(
+          1,
+          matching: composerTyped(recipients: [otherPubkey, thirdPubkey]),
+        );
+      });
+
+      testWidgets('deleting text and a leading slash add nothing', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: const ConversationState(status: ConversationStatus.loaded),
+          ),
+        );
+        await tester.pump();
+
+        await tester.enterText(composerField, 'hello');
+        await tester.pump();
+        await tester.enterText(composerField, 'hell');
+        await tester.pump();
+        await tester.enterText(composerField, '');
+        await tester.pump();
+        await tester.enterText(composerField, '/hel');
+        await tester.pump();
+
+        verifyComposerTyped(1);
+      });
+
+      testWidgets('sending clears the composer without adding anything', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: const ConversationState(status: ConversationStatus.loaded),
+          ),
+        );
+        await tester.pump();
+
+        await tester.enterText(composerField, 'hello');
+        await tester.pump();
+        await tester.tap(find.bySemanticsIdentifier('dm_message_send_button'));
+        await tester.pump();
+
+        expect(tester.widget<TextField>(composerField).controller?.text, '');
+        verifyComposerTyped(1);
+        verify(
+          () => mockBloc.add(any(that: isA<ConversationMessageSent>())),
+        ).called(1);
+      });
+
+      testWidgets('putting a too-long message back adds nothing, but the next '
+          'keystroke does', (
+        tester,
+      ) async {
+        const draft = 'a message that is too long';
+        final states = StreamController<ConversationState>();
+        addTearDown(states.close);
+        await tester.pumpWidget(
+          buildSubject(
+            state: const ConversationState(status: ConversationStatus.loaded),
+            stateStream: states.stream,
+          ),
+        );
+        await tester.pump();
+
+        await tester.enterText(composerField, draft);
+        await tester.pump();
+        await tester.tap(find.bySemanticsIdentifier('dm_message_send_button'));
+        await tester.pump();
+        expect(tester.widget<TextField>(composerField).controller?.text, '');
+
+        states.add(const ConversationState(sendStatus: SendStatus.tooLong));
+        await tester.pump();
+
+        expect(tester.widget<TextField>(composerField).controller?.text, draft);
+        verifyComposerTyped(1);
+
+        await tester.enterText(composerField, '$draft!');
+        await tester.pump();
+
+        // `verify` ignores calls an earlier `verify` already counted.
+        verifyComposerTyped(1);
+      });
+    });
+
     // The typing slot above the composer (#11817): built only for a 1:1 that
     // is not a note to yourself, while typing is shared and the account is
     // not DM-restricted.

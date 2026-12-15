@@ -2666,6 +2666,136 @@ void main() {
       );
     });
 
+    group(ConversationComposerTyped, () {
+      setUp(() {
+        when(
+          () => mockDmRepository.sendTypingSignal(
+            peerPubkey: any(named: 'peerPubkey'),
+          ),
+        ).thenAnswer((_) async => DmTypingSendOutcome.sent);
+      });
+
+      blocTest<ConversationBloc, ConversationState>(
+        'asks the repository to signal for a 1:1 chat and emits nothing',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ConversationComposerTyped(recipientPubkeys: [recipientPubkey]),
+        ),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verify(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: recipientPubkey,
+            ),
+          ).called(1);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'does nothing for a group',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey, recipientPubkey2],
+          ),
+        ),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verifyNever(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: any(named: 'peerPubkey'),
+            ),
+          );
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'does nothing when there is no other participant',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ConversationComposerTyped(recipientPubkeys: []),
+        ),
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verifyNever(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: any(named: 'peerPubkey'),
+            ),
+          );
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'drops input that arrives while a signal is in flight',
+        setUp: () {
+          final inFlight = Completer<DmTypingSendOutcome>();
+          when(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: any(named: 'peerPubkey'),
+            ),
+          ).thenAnswer((_) => inFlight.future);
+          addTearDown(() => inFlight.complete(DmTypingSendOutcome.sent));
+        },
+        build: buildBloc,
+        act: (bloc) async {
+          const event = ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey],
+          );
+          bloc.add(event);
+          await pumpEventQueue();
+          bloc
+            ..add(event)
+            ..add(event);
+        },
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verify(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: recipientPubkey,
+            ),
+          ).called(1);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'signals again once the previous signal has finished',
+        build: buildBloc,
+        act: (bloc) async {
+          const event = ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey],
+          );
+          bloc.add(event);
+          await pumpEventQueue();
+          bloc.add(event);
+        },
+        expect: () => const <ConversationState>[],
+        verify: (_) {
+          verify(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: recipientPubkey,
+            ),
+          ).called(2);
+        },
+      );
+
+      blocTest<ConversationBloc, ConversationState>(
+        'a repository error is reported through addError and changes no state',
+        setUp: () {
+          when(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: any(named: 'peerPubkey'),
+            ),
+          ).thenThrow(StateError('eligibility read failed'));
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ConversationComposerTyped(recipientPubkeys: [recipientPubkey]),
+        ),
+        expect: () => const <ConversationState>[],
+        errors: () => [isA<StateError>()],
+      );
+    });
+
     group('video sends', () {
       setUpAll(() => registerFallbackValue(File('/documents/fallback.mp4')));
 
@@ -3380,6 +3510,30 @@ void main() {
               ),
             ),
           ),
+        );
+      });
+    });
+
+    group(ConversationComposerTyped, () {
+      test('supports value equality', () {
+        expect(
+          const ConversationComposerTyped(recipientPubkeys: [recipientPubkey]),
+          equals(
+            const ConversationComposerTyped(
+              recipientPubkeys: [recipientPubkey],
+            ),
+          ),
+        );
+      });
+
+      test('props are correct', () {
+        expect(
+          const ConversationComposerTyped(
+            recipientPubkeys: [recipientPubkey],
+          ).props,
+          equals(<Object?>[
+            [recipientPubkey],
+          ]),
         );
       });
     });

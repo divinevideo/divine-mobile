@@ -200,6 +200,9 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
       _onClipSentAnyway,
       transformer: sequential(),
     );
+    // Input arriving while a signal is in flight is dropped: the sender
+    // already throttles to one signal per person every 30 s.
+    on<ConversationComposerTyped>(_onComposerTyped, transformer: droppable());
   }
 
   final DmRepository _dmRepository;
@@ -511,6 +514,20 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
         awaitingRetraction: {...state.awaitingRetraction}..remove(rumorId),
       ),
     );
+  }
+
+  Future<void> _onComposerTyped(
+    ConversationComposerTyped event,
+    Emitter<ConversationState> emit,
+  ) async {
+    if (event.recipientPubkeys.length != 1) return;
+    try {
+      await _dmRepository.sendTypingSignal(
+        peerPubkey: event.recipientPubkeys.single,
+      );
+    } catch (error, stackTrace) {
+      addError(error, stackTrace);
+    }
   }
 
   Future<void> _onMessageSent(
