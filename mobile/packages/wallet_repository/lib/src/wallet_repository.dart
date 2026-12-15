@@ -91,13 +91,16 @@ abstract class WalletRepository {
   /// signers (NIP-46 / Amber) are never prompted unsolicited; explicit
   /// user-initiated retries pass `true` (and optionally
   /// [canUseInteractiveSigner] to bind interactive prompting to the initiating
-  /// foreground session) to complete pending retraction. Callers may also
-  /// supply [isLightningAddressRetracted] and [onLightningAddressRetracted] so
-  /// retries after a partial retraction skip an already-completed Lightning
-  /// address deletion.
+  /// foreground session) to complete pending retraction. Callers may pass
+  /// [isRetractionActive] so a superseded or invalidated retraction aborts
+  /// without sending a late Lightning deletion or kind `5` event, and
+  /// [isLightningAddressRetracted] / [onLightningAddressRetracted] so retries
+  /// after a partial retraction skip an already-completed Lightning address
+  /// deletion.
   Future<void> retractReceiveEndpoints({
     bool allowInteractiveSigner = false,
     bool Function()? canUseInteractiveSigner,
+    bool Function()? isRetractionActive,
     bool Function()? isLightningAddressRetracted,
     void Function()? onLightningAddressRetracted,
   });
@@ -222,6 +225,7 @@ class DisabledWalletRepository implements WalletRepository {
   Future<void> retractReceiveEndpoints({
     bool allowInteractiveSigner = false,
     bool Function()? canUseInteractiveSigner,
+    bool Function()? isRetractionActive,
     bool Function()? isLightningAddressRetracted,
     void Function()? onLightningAddressRetracted,
   }) async {}

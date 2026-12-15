@@ -241,10 +241,11 @@ class CashuWalletRepository implements WalletRepository {
   Future<PublishOutcome> _publishWalletEvent(
     Event event, {
     List<String>? targetRelays,
+    bool Function()? canPublish,
   }) => _nostrClient.publishEventAwaitOk(
     event,
     targetRelays: targetRelays,
-    canPublish: () => isEnabled,
+    canPublish: canPublish ?? () => isEnabled,
   );
 
   Future<WalletLocalState> _loadState() async {
@@ -2636,11 +2637,19 @@ class CashuWalletRepository implements WalletRepository {
   Future<void> retractReceiveEndpoints({
     bool allowInteractiveSigner = false,
     bool Function()? canUseInteractiveSigner,
+    bool Function()? isRetractionActive,
     bool Function()? isLightningAddressRetracted,
     void Function()? onLightningAddressRetracted,
   }) => _enqueue(() async {
+    bool canRetract() => isEnabled && (isRetractionActive?.call() ?? true);
+    if (!canRetract()) {
+      throw const CashuException(
+        'Wallet receive endpoint retraction incomplete',
+      );
+    }
+
     Future<Event?> signForRetraction(Event event) async {
-      if (!isEnabled) return null;
+      if (!canRetract()) return null;
       final interactiveAllowed =
           allowInteractiveSigner && (canUseInteractiveSigner?.call() ?? true);
       final Event? signed;
@@ -2652,7 +2661,7 @@ class CashuWalletRepository implements WalletRepository {
             ? nonInteractive(event)
             : _signer.signEvent(event));
       }
-      if (!isEnabled) return null;
+      if (!canRetract()) return null;
       return signed;
     }
 
@@ -2662,6 +2671,11 @@ class CashuWalletRepository implements WalletRepository {
     } on Object {
       // An unreadable wallet cannot supply cached event IDs, but the public
       // endpoints still need to be retracted.
+    }
+    if (!canRetract()) {
+      throw const CashuException(
+        'Wallet receive endpoint retraction incomplete',
+      );
     }
     final api = _lightningAddressClient;
     var lightningRetracted =
@@ -2675,6 +2689,11 @@ class CashuWalletRepository implements WalletRepository {
       if (lightningRetracted) {
         onLightningAddressRetracted?.call();
       }
+    }
+    if (!canRetract()) {
+      throw const CashuException(
+        'Wallet receive endpoint retraction incomplete',
+      );
     }
 
     // Retract any published NIP-61 kind 10019 receive info via NIP-09 deletion.
@@ -2724,7 +2743,7 @@ class CashuWalletRepository implements WalletRepository {
         // Implicit publishing omits relays that were already disconnected,
         // which can make a partial retraction appear complete.
         final targets = _nostrClient.writableRelays;
-        if (signedDelete != null && targets.isNotEmpty) {
+        if (signedDelete != null && targets.isNotEmpty && canRetract()) {
           _recordPendingNutzapRetractionAt(signedDelete.createdAt);
           if (state != null &&
               (state.walletPrivkeyHex != null || localEvent != null)) {
@@ -2747,6 +2766,7 @@ class CashuWalletRepository implements WalletRepository {
           final outcome = await _publishWalletEvent(
             signedDelete,
             targetRelays: targets,
+            canPublish: canRetract,
           );
           nutzapRetracted = outcome.acceptedByAll;
         }
@@ -2755,7 +2775,8 @@ class CashuWalletRepository implements WalletRepository {
       }
     }
 
-    if (state != null &&
+    if (canRetract() &&
+        state != null &&
         (!cutoffPersisted ||
             (nutzapRetracted && state.localNutzapInfoEventJson != null) ||
             (lightningRetracted && state.lightningAddress != null))) {

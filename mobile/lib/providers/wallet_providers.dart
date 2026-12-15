@@ -292,10 +292,7 @@ final walletLocalStoreProvider = Provider<SecureWalletLocalStore>((ref) {
 /// Used so an account marked as a protected minor after wallet creation keeps
 /// withdraw-only access to move existing funds rather than stranding them.
 final FutureProviderFamily<bool, String> walletHasLocalStateProvider =
-    FutureProvider.autoDispose.family<bool, String>((
-      ref,
-      pubkey,
-    ) async {
+    FutureProvider.autoDispose.family<bool, String>((ref, pubkey) async {
       if (!kZapWalletCompiled) return false;
       return ref.watch(walletLocalStoreProvider).hasLocalWallet(pubkey);
     });
@@ -338,20 +335,70 @@ final walletAccessModeProvider = Provider<WalletAccessMode>((ref) {
   );
 });
 
+class _RetractionAttempt {
+  _RetractionAttempt({
+    required this.client,
+    required this.interactive,
+    required this.canPrompt,
+  });
+
+  final NostrClient client;
+  final bool interactive;
+  final bool Function() canPrompt;
+  Future<void>? task;
+  bool completed = false;
+  bool cancelled = false;
+
+  void cancel() => cancelled = true;
+}
+
+class _ForegroundRetractionEpoch {
+  _ForegroundRetractionEpoch({required this.isInForeground});
+
+  int epoch = 0;
+  bool active = true;
+  bool isInForeground;
+
+  void updateForeground(bool value) {
+    isInForeground = value;
+    if (!value) {
+      epoch++;
+    }
+  }
+
+  void dispose() {
+    active = false;
+    isInForeground = false;
+    epoch++;
+  }
+}
+
+final _foregroundRetractionEpochProvider = Provider<_ForegroundRetractionEpoch>(
+  (ref) {
+    final tracker = _ForegroundRetractionEpoch(
+      isInForeground: ref.read(isAppInForegroundProvider),
+    );
+    ref.listen<bool>(isAppInForegroundProvider, (_, isInForeground) {
+      tracker.updateForeground(isInForeground);
+    });
+    ref.onDispose(tracker.dispose);
+    return tracker;
+  },
+);
+
 /// A pending or completed retraction for the signer-backed session.
-final _receiveRetractionsProvider =
-    Provider<
-      Map<
-        String,
-        ({
-          NostrClient client,
-          Future<void> task,
-          bool completed,
-          bool interactive,
-          bool Function() canPrompt,
-        })
-      >
-    >((ref) => {});
+final _receiveRetractionsProvider = Provider<Map<String, _RetractionAttempt>>((
+  ref,
+) {
+  final attempts = <String, _RetractionAttempt>{};
+  ref.onDispose(() {
+    for (final attempt in attempts.values) {
+      attempt.cancel();
+    }
+    attempts.clear();
+  });
+  return attempts;
+});
 
 class _InteractiveReceiveRetractionGrant {
   String? pubkey;
@@ -386,6 +433,49 @@ final _interactiveReceiveRetractionNonceProvider =
     NotifierProvider<_InteractiveReceiveRetractionNonce, int>(
       _InteractiveReceiveRetractionNonce.new,
     );
+
+class _ReceiveRetractionStatusRevision extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state = state + 1;
+}
+
+final _receiveRetractionStatusRevisionProvider =
+    NotifierProvider<_ReceiveRetractionStatusRevision, int>(
+      _ReceiveRetractionStatusRevision.new,
+    );
+
+final _incompleteReceiveRetractionsProvider =
+    Provider<Map<String, NostrClient>>((ref) => {});
+
+/// Whether a Cashu wallet receive-endpoint retraction is currently incomplete
+/// for the signed-in session and can be retried interactively by the user.
+final walletReceiveEndpointRetractionPendingProvider = Provider<bool>((ref) {
+  if (!kZapWalletCompiled) return false;
+  ref.watch(_receiveRetractionStatusRevisionProvider);
+  final incomplete = ref.read(_incompleteReceiveRetractionsProvider);
+  if (incomplete.isEmpty) return false;
+  final pubkey = ref.watch(activeEnforcementPubkeyProvider);
+  if (pubkey == null || !incomplete.containsKey(pubkey)) return false;
+  final auth = ref.watch(currentAuthStateProvider);
+  final session = ref.watch(nostrSessionProvider);
+  final client = session.client;
+  if (auth != AuthState.authenticated ||
+      session.pubkey != pubkey ||
+      client == null ||
+      !session.isReadyForActiveClient) {
+    return false;
+  }
+  final shouldRetract = shouldRetractWalletReceiveEndpoints(
+    isAuthenticated: true,
+    isNostrSessionReady: true,
+    isProtectedMinor: ref.watch(isProtectedMinorProvider),
+    isAccountEnforced: ref.watch(isAccountEnforcedProvider),
+  );
+  if (!shouldRetract) return false;
+  return identical(incomplete[pubkey], client);
+});
 
 /// Explicitly retries pending wallet receive-endpoint retraction with
 /// user-approved interactive signer prompts (for NIP-46 / Amber accounts).
@@ -433,24 +523,36 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
     grant.lastHandledRetryNonce = statusRetry.nonce;
   }
   if (auth != AuthState.authenticated || pubkey == null || client == null) {
-    ref.read(_receiveRetractionsProvider).clear();
+    final retractions = ref.read(_receiveRetractionsProvider);
+    for (final attempt in retractions.values) {
+      attempt.cancel();
+    }
+    retractions.clear();
     ref.read(_retractedLightningAddressesProvider).clear();
+    ref.read(_incompleteReceiveRetractionsProvider).clear();
     grant.clearIfDifferent(null);
     return;
   }
   grant.clearIfDifferent(pubkey);
   final retractions = ref.read(_receiveRetractionsProvider);
   final retractedLightning = ref.read(_retractedLightningAddressesProvider);
+  final incomplete = ref.read(_incompleteReceiveRetractionsProvider);
   final normalizedPubkey = pubkey.toLowerCase();
-  retractions.removeWhere(
-    (key, entry) => key != pubkey || !identical(entry.client, client),
-  );
+  retractions.removeWhere((key, entry) {
+    final stale = key != pubkey || !identical(entry.client, client);
+    if (stale) entry.cancel();
+    return stale;
+  });
   retractedLightning.removeWhere(
     (key, entryClient) =>
         key != normalizedPubkey || !identical(entryClient, client),
   );
+  incomplete.removeWhere(
+    (key, entryClient) => key != pubkey || !identical(entryClient, client),
+  );
   final enforcementPubkey = ref.watch(activeEnforcementPubkeyProvider);
   if (!session.isReadyForActiveClient || pubkey != enforcementPubkey) {
+    retractions.remove(pubkey)?.cancel();
     grant.clearIfDifferent(null);
     return;
   }
@@ -466,8 +568,9 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
   );
   final isInForeground = ref.watch(isAppInForegroundProvider);
   if (!shouldRetract) {
-    retractions.remove(pubkey);
+    retractions.remove(pubkey)?.cancel();
     retractedLightning.remove(normalizedPubkey);
+    incomplete.remove(pubkey);
     final statusLoading = ref.watch(
       accountEnforcementStatusProvider.select((status) => status.isLoading),
     );
@@ -476,74 +579,76 @@ final walletReceiveEndpointRetractionProvider = Provider<void>((ref) {
     }
     return;
   }
+  final foregroundEpoch = ref.read(_foregroundRetractionEpochProvider)
+    ..updateForeground(isInForeground);
   if (!isInForeground) {
     grant.clearIfDifferent(null);
     return;
   }
 
   final initialAllowInteractive = grant.consume(pubkey);
-  var foregroundSessionActive = true;
+  final attemptEpoch = foregroundEpoch.epoch;
   Timer? retry;
   ref.onDispose(() {
-    foregroundSessionActive = false;
     retry?.cancel();
   });
   bool canPromptInSession() =>
-      foregroundSessionActive &&
-      ref.mounted &&
-      ref.read(isAppInForegroundProvider);
+      foregroundEpoch.active &&
+      foregroundEpoch.isInForeground &&
+      foregroundEpoch.epoch == attemptEpoch;
   Future<void> retract({required bool allowInteractiveSigner}) async {
     if (!ref.mounted) return;
-    Future<void>? task;
+    _RetractionAttempt? attempt;
     try {
       final existing = retractions[pubkey];
       if (identical(existing?.client, client) &&
           (existing!.completed ||
               !allowInteractiveSigner ||
               (existing.interactive && existing.canPrompt()))) {
-        task = existing.task;
+        attempt = existing;
       } else {
+        existing?.cancel();
         final canPrompt = allowInteractiveSigner
             ? canPromptInSession
             : () => false;
-        task = _retractWalletReceiveEndpoints(
+        final created = _RetractionAttempt(
+          client: client,
+          interactive: allowInteractiveSigner,
+          canPrompt: canPrompt,
+        );
+        attempt = created;
+        retractions[pubkey] = created;
+        created.task = _retractWalletReceiveEndpoints(
           ref,
           pubkey,
           client,
           allowInteractiveSigner: allowInteractiveSigner,
           canUseInteractiveSigner: canPrompt,
+          isRetractionActive: () => !created.cancelled,
           isLightningAddressRetracted: () =>
               identical(retractedLightning[normalizedPubkey], client),
           onLightningAddressRetracted: () {
-            if (identical(retractions[pubkey]?.client, client)) {
+            if (!created.cancelled && identical(retractions[pubkey], created)) {
               retractedLightning[normalizedPubkey] = client;
             }
           },
         );
-        retractions[pubkey] = (
-          client: client,
-          task: task,
-          completed: false,
-          interactive: allowInteractiveSigner,
-          canPrompt: canPrompt,
-        );
       }
-      await task;
-      final current = retractions[pubkey];
-      if (identical(current?.task, task)) {
-        retractions[pubkey] = (
-          client: current!.client,
-          task: current.task,
-          completed: true,
-          interactive: current.interactive,
-          canPrompt: current.canPrompt,
-        );
+      await attempt.task;
+      if (!attempt.cancelled && identical(retractions[pubkey], attempt)) {
+        attempt.completed = true;
+        incomplete.remove(pubkey);
+      }
+      if (ref.mounted && !attempt.cancelled) {
+        ref.read(_receiveRetractionStatusRevisionProvider.notifier).bump();
       }
     } on Object catch (error) {
-      if (identical(retractions[pubkey]?.task, task)) {
+      if (attempt != null && identical(retractions[pubkey], attempt)) {
         retractions.remove(pubkey);
+        incomplete[pubkey] = client;
       }
-      if (!ref.mounted) return;
+      if (!ref.mounted || (attempt?.cancelled ?? false)) return;
+      ref.read(_receiveRetractionStatusRevisionProvider.notifier).bump();
       Log.warning(
         'Wallet endpoint retraction incomplete (${error.runtimeType})',
         name: 'WalletProviders',
@@ -584,6 +689,7 @@ Future<void> _retractWalletReceiveEndpoints(
   NostrClient client, {
   bool allowInteractiveSigner = false,
   bool Function()? canUseInteractiveSigner,
+  bool Function()? isRetractionActive,
   bool Function()? isLightningAddressRetracted,
   void Function()? onLightningAddressRetracted,
 }) {
@@ -592,6 +698,7 @@ Future<void> _retractWalletReceiveEndpoints(
     return active.retractReceiveEndpoints(
       allowInteractiveSigner: allowInteractiveSigner,
       canUseInteractiveSigner: canUseInteractiveSigner,
+      isRetractionActive: isRetractionActive,
       isLightningAddressRetracted: isLightningAddressRetracted,
       onLightningAddressRetracted: onLightningAddressRetracted,
     );
@@ -610,7 +717,9 @@ Future<void> _retractWalletReceiveEndpoints(
         .read(walletLightningAddressClientFactoryProvider)
         ?.call(pubkey, client),
     previousSessionClosed: closingWallets[pubkey],
-    isSessionActive: () => authService.currentPublicKeyHex == pubkey,
+    isSessionActive: () =>
+        authService.currentPublicKeyHex == pubkey &&
+        (isRetractionActive?.call() ?? true),
     canSendZaps: () => false,
     signRetractionEvent: (event) =>
         _signRetractionWithoutInteraction(authService, event),
@@ -691,18 +800,18 @@ final walletLightningAddressClientFactoryProvider =
 /// now would strand ecash funds, an unreconciled deposit, or an unsettled
 /// payment.
 final walletAccountDeletionGuardProvider =
-    Provider<Future<WalletAccountDeletionBlock?> Function(String pubkey)>(
-      (ref) {
-        if (!kZapWalletCompiled) {
-          return (_) async => null;
-        }
-        return (pubkey) => evaluateWalletDeletionBlock(
-          pubkey: pubkey,
-          localStore: ref.read(walletLocalStoreProvider),
-          repository: ref.read(_activeWalletsProvider)[pubkey],
-        );
-      },
-    );
+    Provider<Future<WalletAccountDeletionBlock?> Function(String pubkey)>((
+      ref,
+    ) {
+      if (!kZapWalletCompiled) {
+        return (_) async => null;
+      }
+      return (pubkey) => evaluateWalletDeletionBlock(
+        pubkey: pubkey,
+        localStore: ref.read(walletLocalStoreProvider),
+        repository: ref.read(_activeWalletsProvider)[pubkey],
+      );
+    });
 
 /// Permanent-deletion cleanup port that drains any active wallet writer and
 /// removes the local encrypted wallet blob and Keystore encryption key.
@@ -715,6 +824,13 @@ final walletAccountCleanupProvider =
         return (_) async {};
       }
       return (pubkey) async {
+        ref.read(_receiveRetractionsProvider).remove(pubkey)?.cancel();
+        final removedIncomplete =
+            ref.read(_incompleteReceiveRetractionsProvider).remove(pubkey) !=
+            null;
+        if (removedIncomplete && ref.mounted) {
+          ref.read(_receiveRetractionStatusRevisionProvider.notifier).bump();
+        }
         await performWalletAccountCleanup(
           pubkey: pubkey,
           localStore: ref.read(walletLocalStoreProvider),
