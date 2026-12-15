@@ -58,8 +58,10 @@ class TextEffects extends Equatable {
 
   /// Decodes effects from their [toJson] map. A missing or malformed map
   /// reads as no effects, so a style saved before #9558 still loads, and a
-  /// missing or unknown look reads as none, so one saved before #11945 or by
-  /// a newer app version does.
+  /// missing look, or one of a type this version does not know, reads as
+  /// none, so one saved before #11945 or by a newer app version does. A look
+  /// Divine draws that this version does not offer is kept by its id and
+  /// draws nothing, see [lookType].
   factory TextEffects.fromJson(Object? json) {
     if (json is! Map) return none;
     final outlineThickness = json['outlineThickness'];

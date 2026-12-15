@@ -414,7 +414,7 @@ class _LookTile extends StatelessWidget {
 }
 
 /// "Aa" in white with [look] on it, still: an animated look shows its still
-/// frame, and the wave stays straight.
+/// frame.
 class _LookSample extends StatelessWidget {
   const _LookSample({required this.look});
 
