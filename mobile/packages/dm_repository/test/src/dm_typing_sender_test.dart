@@ -159,6 +159,7 @@ void main() {
       late _MockMessageService messageService;
       late _CountingSigner signer;
       late BehaviorSubject<DmWrapAudience?> audience;
+      late BehaviorSubject<bool> appActive;
       late int audienceListens;
       late DateTime now;
       late bool sendEnabled;
@@ -188,6 +189,7 @@ void main() {
         messageService = _MockMessageService();
         signer = _CountingSigner(_ownerSecret);
         audience = BehaviorSubject.seeded(_audience(followed: {_peer}));
+        appActive = BehaviorSubject.seeded(true, sync: true);
         audienceListens = 0;
         now = _start;
         sendEnabled = true;
@@ -211,6 +213,7 @@ void main() {
       });
 
       tearDown(() async {
+        await appActive.close();
         await audience.close();
         await db.close();
       });
@@ -360,6 +363,7 @@ void main() {
             audienceListens++;
             return audience.stream;
           }, reusable: true),
+          watchTypingActive: () => appActive.stream,
           isDmRecipientHidden: (_, recipient) =>
               recipient.toLowerCase() == _peer && hiddenFromDms,
           reactionsRepository: DmReactionsRepository(
@@ -1342,6 +1346,63 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           expect(await signal(repo), DmTypingSendOutcome.dropped);
 
           expect(signer.encrypts, 1, reason: 'the seal was under way');
+          expect(published, isEmpty);
+        });
+
+        test(
+          'drops a signal when the app backgrounds during the inbox read',
+          () async {
+            await peerWrites();
+            final held = firstLookupHeld = Completer<void>();
+            final repo = repository();
+            final raised = signal(repo);
+            await firstLookupReached.future;
+
+            appActive.add(false);
+            held.complete();
+
+            expect(await raised, DmTypingSendOutcome.dropped);
+            expect(published, isEmpty);
+            expect(signer.encrypts, 0);
+          },
+        );
+
+        test(
+          'refuses the socket write if the peer was hidden after sealing',
+          () async {
+            await peerWrites();
+            final repo = repository();
+            bool? writable;
+            relayAnswer = (publish) {
+              hiddenFromDms = true;
+              writable = publish.canPublish!();
+              return const PublishFailed();
+            };
+
+            expect(await signal(repo), DmTypingSendOutcome.refused);
+            expect(writable, isFalse);
+          },
+        );
+
+        test('drops a signal when the peer sends a newer unmarked message '
+            'during inbox discovery', () async {
+          await peerWrites();
+          final held = firstLookupHeld = Completer<void>();
+          final repo = repository();
+          final raised = signal(repo);
+          await firstLookupReached.future;
+          await db.directMessagesDao.insertMessage(
+            id: 'newer-peer-message',
+            conversationId: DmRepository.computeConversationId([_owner, _peer]),
+            senderPubkey: _peer,
+            content: 'hi again',
+            createdAt: _seconds(now),
+            giftWrapId: 'newer-peer-wrap',
+            ownerPubkey: _owner,
+          );
+          held.complete();
+
+          expect(await raised, DmTypingSendOutcome.peerDoesNotShare);
           expect(published, isEmpty);
         });
 

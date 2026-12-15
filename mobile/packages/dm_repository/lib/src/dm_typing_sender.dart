@@ -86,12 +86,11 @@ typedef DmTypingSendSession = ({
 /// 6. that the signal's date is at most [dmTypingMaxFutureSkew] ahead of
 ///    this device;
 /// 7. holding the slot, the person's DM hide state, then the send policy;
-/// 8. sealing, then the hide state again.
+/// 8. sealing, then the person's marker and hide state again.
 ///
-/// Once the inbox is known, and up to the socket write, a request also stops
-/// when the switch, the sharing or the restriction turns against it, the
-/// session changes, a message to the person goes out, or
-/// [dmTypingMaxPublishDelay] runs out.
+/// An in-flight request stops when the chat loses eligibility, the switch or
+/// sharing turns off, the account becomes restricted, the session changes,
+/// a message to the person goes out, or [dmTypingMaxPublishDelay] runs out.
 ///
 /// A signal goes only to the person's kind-10050 relays that are on the
 /// allowlist, never to the relay pool. A signal is one kind-21059 wrap: no
@@ -189,10 +188,49 @@ class DmTypingSender {
       return DmTypingSendOutcome.throttled;
     }
     state.sending = true;
+    final messagesBefore = state.messagesSent;
+    final initialEligibility = Completer<bool>();
+    var eligible = false;
+    StreamSubscription<bool>? eligibility;
     try {
-      return await _send(session, peer, state);
+      eligibility = _watchEligible(peer).listen(
+        (value) {
+          if (!initialEligibility.isCompleted) {
+            eligible = value;
+            initialEligibility.complete(value);
+          } else if (!value) {
+            // A signal raised before the chat closed must not go out if it
+            // becomes eligible again while this request is still in flight.
+            eligible = false;
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          eligible = false;
+          if (!initialEligibility.isCompleted) {
+            initialEligibility.completeError(error, stackTrace);
+          }
+        },
+        onDone: () {
+          eligible = false;
+          if (!initialEligibility.isCompleted) {
+            initialEligibility.complete(false);
+          }
+        },
+      );
+      if (!await initialEligibility.future) {
+        return DmTypingSendOutcome.notEligible;
+      }
+      bool isCurrent() =>
+          eligible &&
+          _isCurrent(session) &&
+          state.messagesSent == messagesBefore &&
+          _isEnabled() &&
+          _mayShare(owner);
+      return await _send(session, peer, state, isCurrent);
     } finally {
+      eligible = false;
       state.sending = false;
+      await eligibility?.cancel();
     }
   }
 
@@ -222,29 +260,19 @@ class DmTypingSender {
     DmTypingSendSession session,
     String peer,
     _PersonState state,
+    bool Function() isCurrent,
   ) async {
-    final messagesBefore = state.messagesSent;
-    if (!await _watchEligible(peer).first) {
-      return DmTypingSendOutcome.notEligible;
-    }
+    if (!isCurrent()) return DmTypingSendOutcome.dropped;
     if (!await _peerSharesTyping(peer)) {
       return DmTypingSendOutcome.peerDoesNotShare;
     }
+    if (!isCurrent()) return DmTypingSendOutcome.dropped;
     final relays = await _qualifyingRelays(peer, state);
     if (relays.isEmpty) return DmTypingSendOutcome.noQualifyingRelay;
 
     final startedAt = _now();
     final deadline = startedAt.add(dmTypingMaxPublishDelay);
-    final owner = session.owner.toLowerCase();
-    // The chat's eligibility above was read once, so the switch, sharing and
-    // restriction are read again on every check. The session goes first:
-    // once it has ended, the app is not asked.
-    bool live() =>
-        _isCurrent(session) &&
-        state.messagesSent == messagesBefore &&
-        !_now().isAfter(deadline) &&
-        _isEnabled() &&
-        _mayShare(owner);
+    bool live() => !_now().isAfter(deadline) && isCurrent();
     if (!live()) return DmTypingSendOutcome.dropped;
 
     final nowSeconds = startedAt.millisecondsSinceEpoch ~/ 1000;
@@ -284,6 +312,12 @@ class DmTypingSender {
           ? DmTypingSendOutcome.signerFailed
           : DmTypingSendOutcome.dropped;
     }
+    if (!live()) return DmTypingSendOutcome.dropped;
+    // An inbox lookup or signing can take long enough for a newer message
+    // to arrive. That message decides whether the peer still shares typing.
+    if (!await _peerSharesTyping(peer)) {
+      return DmTypingSendOutcome.peerDoesNotShare;
+    }
     if (_isHidden(peer, session.owner)) return DmTypingSendOutcome.refused;
     if (!live()) return DmTypingSendOutcome.dropped;
 
@@ -292,10 +326,9 @@ class DmTypingSender {
       result = await _nostrClient.publishEvent(
         wrap,
         targetRelays: relays,
-        // Asked again at every socket write, a replay after AUTH included, so
-        // a wrap held for a reconnect never goes out late, after a message,
-        // once sending stopped, or for an account that has left.
-        canPublish: live,
+        // A socket may become writable after sealing or after waiting for
+        // the connection. Recheck the synchronous hide state at the write.
+        canPublish: () => live() && !_isHidden(peer, session.owner),
       );
     } on Object catch (error) {
       // The type only: an error from the relay layer can quote the frame.
