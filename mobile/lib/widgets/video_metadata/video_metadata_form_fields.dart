@@ -210,14 +210,6 @@ class _VideoMetadataFormFieldsState
         widget.enableIdeas &&
         !_editsLaterPart &&
         ref.watch(isFeatureEnabledProvider(FeatureFlag.publishingIdeas));
-    // A later part without its own text posts with the first part's.
-    final firstPartText = _editsLaterPart
-        ? ref.watch(
-            videoEditorProvider.select(
-              (state) => (title: state.title, description: state.description),
-            ),
-          )
-        : null;
     // Gated for the same reason: most posts credit nobody else.
     final showClipCredits = VideoMetadataClipCredits.creditedCreators(
       ref,
@@ -248,10 +240,6 @@ class _VideoMetadataFormFieldsState
             child: DivineTextField(
               controller: _titleController,
               labelText: context.l10n.videoMetadataTitleLabel,
-              hintText: firstPartText?.title,
-              floatingLabelBehavior: (firstPartText?.title.isNotEmpty ?? false)
-                  ? .always
-                  : null,
               focusNode: _titleFocusNode,
               textInputAction: .next,
               primaryWhenFilled: true,
