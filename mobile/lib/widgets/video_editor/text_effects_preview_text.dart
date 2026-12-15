@@ -1,6 +1,6 @@
-// ABOUTME: Preview text that draws an outline, a shadow and a gradient fill
-// ABOUTME: the way a text layer does, for the title and caption style tiles
-// ABOUTME: (#9558, #10398).
+// ABOUTME: Preview text that draws an outline, a shadow, a gradient fill and
+// ABOUTME: a look the way a text layer does, for the title and caption style
+// ABOUTME: tiles (#9558, #10398, #11945).
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -10,7 +10,7 @@ import 'package:pro_image_editor/pro_image_editor.dart' show TextGradient;
 
 /// [text] in [style] with [effects]: the outline under the glyphs and the
 /// shadow beneath both, scaled to the rendered font size as a text layer
-/// scales them.
+/// scales them, and the look of [effects] at its still frame.
 ///
 /// The shadow follows the bare glyphs rather than the outlined ones, which
 /// is close enough at tile size and avoids an offscreen layer per tile.
@@ -35,7 +35,7 @@ class TextEffectsPreviewText extends StatelessWidget {
   /// The text style; its font size decides how large the effects draw.
   final TextStyle style;
 
-  /// The outline and shadow to draw.
+  /// The outline, shadow and look to draw.
   final TextEffects effects;
 
   /// See [Text.textAlign].
@@ -65,7 +65,15 @@ class TextEffectsPreviewText extends StatelessWidget {
     final scale =
         (style.fontSize ?? VideoEditorConstants.baseFontSize) /
         VideoEditorConstants.baseFontSize;
-    final shadows = [for (final shadow in effects.shadows) shadow.scale(scale)];
+    final look = effects.look;
+    final shadows = [
+      for (final shadow in effects.shadows) shadow.scale(scale),
+      // A text layer draws the shadows of its look after its own.
+      ...?look?.shadowsAt(
+        style.fontSize ?? VideoEditorConstants.baseFontSize,
+        frame: look.stillFrame,
+      ),
+    ];
 
     Text line(TextStyle style) {
       final range = highlightRange;
@@ -103,7 +111,13 @@ class TextEffectsPreviewText extends StatelessWidget {
       );
     }
 
-    final gradient = this.gradient;
+    final gradient =
+        look?.gradientAt(
+          look.stillFrame,
+          textColor: style.color ?? VineTheme.whiteText,
+          gradient: this.gradient,
+        ) ??
+        this.gradient;
     final hasGradient = gradient != null && gradient.isValid;
 
     Widget fill(TextStyle style) {

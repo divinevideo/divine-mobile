@@ -11877,6 +11877,21 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorTextShadowColor => 'నీడ రంగు';
 
   @override
+  String get videoEditorTextLook => 'ఎఫెక్ట్';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'షైన్';
+
+  @override
+  String get videoEditorTextLookStrength => 'ఎఫెక్ట్ తీవ్రత';
+
+  @override
+  String get videoEditorTextLookColor => 'ఎఫెక్ట్ రంగు';
+
+  @override
   String get videoEditorTextLineHeight => 'లైన్ ఎత్తు';
 
   @override

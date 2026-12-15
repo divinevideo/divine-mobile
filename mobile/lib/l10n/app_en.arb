@@ -9509,6 +9509,26 @@
   "videoEditorTextShadow": "Shadow",
   "videoEditorTextShadowStrength": "Shadow strength",
   "videoEditorTextShadowColor": "Shadow color",
+  "videoEditorTextLook": "Effect",
+  "@videoEditorTextLook": {
+    "description": "Section title in the video editor's text style panel, above a row of effects that change how the letters of a title look (neon, glow, 3D, RGB split, glitch, shine)."
+  },
+  "videoEditorTextLookBlock": "3D",
+  "@videoEditorTextLookBlock": {
+    "description": "Name of a text effect in the video editor: a solid block extruded behind the letters so the title stands out in 3D."
+  },
+  "videoEditorTextLookShine": "Shine",
+  "@videoEditorTextLookShine": {
+    "description": "Name of an animated text effect in the video editor: a band of light sweeps across the letters of a title, then rests before the next sweep."
+  },
+  "videoEditorTextLookStrength": "Effect strength",
+  "@videoEditorTextLookStrength": {
+    "description": "Label and slider name in the video editor's text style panel: how strong the selected text effect is."
+  },
+  "videoEditorTextLookColor": "Effect color",
+  "@videoEditorTextLookColor": {
+    "description": "Label of the color row in the video editor's text style panel: the color the selected text effect is drawn in."
+  },
   "videoEditorTextLineHeight": "Line height",
   "@videoEditorTextLineHeight": {
     "description": "Label and slider name in the video editor's text style panel: the height of each line of a text, as a multiple of its font size."

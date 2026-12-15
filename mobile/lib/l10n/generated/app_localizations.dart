@@ -19752,6 +19752,36 @@ abstract class AppLocalizations {
   /// **'Shadow color'**
   String get videoEditorTextShadowColor;
 
+  /// Section title in the video editor's text style panel, above a row of effects that change how the letters of a title look (neon, glow, 3D, RGB split, glitch, shine).
+  ///
+  /// In en, this message translates to:
+  /// **'Effect'**
+  String get videoEditorTextLook;
+
+  /// Name of a text effect in the video editor: a solid block extruded behind the letters so the title stands out in 3D.
+  ///
+  /// In en, this message translates to:
+  /// **'3D'**
+  String get videoEditorTextLookBlock;
+
+  /// Name of an animated text effect in the video editor: a band of light sweeps across the letters of a title, then rests before the next sweep.
+  ///
+  /// In en, this message translates to:
+  /// **'Shine'**
+  String get videoEditorTextLookShine;
+
+  /// Label and slider name in the video editor's text style panel: how strong the selected text effect is.
+  ///
+  /// In en, this message translates to:
+  /// **'Effect strength'**
+  String get videoEditorTextLookStrength;
+
+  /// Label of the color row in the video editor's text style panel: the color the selected text effect is drawn in.
+  ///
+  /// In en, this message translates to:
+  /// **'Effect color'**
+  String get videoEditorTextLookColor;
+
   /// Label and slider name in the video editor's text style panel: the height of each line of a text, as a multiple of its font size.
   ///
   /// In en, this message translates to:

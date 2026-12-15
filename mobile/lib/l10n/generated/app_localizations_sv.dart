@@ -11610,6 +11610,21 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Skuggfärg';
 
   @override
+  String get videoEditorTextLook => 'Effekt';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Glans';
+
+  @override
+  String get videoEditorTextLookStrength => 'Effektstyrka';
+
+  @override
+  String get videoEditorTextLookColor => 'Effektfärg';
+
+  @override
   String get videoEditorTextLineHeight => 'Radhöjd';
 
   @override

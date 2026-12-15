@@ -11608,6 +11608,21 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Warna bayang';
 
   @override
+  String get videoEditorTextLook => 'Kesan';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Kilauan';
+
+  @override
+  String get videoEditorTextLookStrength => 'Kekuatan kesan';
+
+  @override
+  String get videoEditorTextLookColor => 'Warna kesan';
+
+  @override
   String get videoEditorTextLineHeight => 'Ketinggian baris';
 
   @override

@@ -1,12 +1,15 @@
 // ABOUTME: Tests for TextEffects: the slider-to-pixel mapping, reading the
-// ABOUTME: effects back off a text layer, color picks and the JSON round-trip.
+// ABOUTME: effects back off a text layer, color picks, the look and the JSON
+// ABOUTME: round-trip.
 
 import 'dart:convert';
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
-import 'package:pro_image_editor/pro_image_editor.dart' show TextLayer;
+import 'package:pro_image_editor/pro_image_editor.dart'
+    show TextLayer, TextLayerEffect, TextLayerEffectType;
 
 void main() {
   const effects = TextEffects(
@@ -116,6 +119,73 @@ void main() {
       });
     });
 
+    group('look', () {
+      const neon = TextLayerEffect(
+        type: TextLayerEffectType.neon,
+        color: Color(0xFF8568FF),
+        intensity: 0.75,
+      );
+      final withNeon = effects.withLookType(TextLayerEffectType.neon);
+
+      test('applyTo puts the look on the layer and of reads it back', () {
+        final layer = withNeon.applyTo(TextLayer(text: 'Hi'));
+
+        expect(layer.effect?.type, TextLayerEffectType.neon);
+        expect(TextEffects.of(layer), withNeon);
+      });
+
+      test('applyTo takes the look of the layer away when there is none', () {
+        final layer = effects.applyTo(TextLayer(text: 'Hi', effect: neon));
+
+        expect(layer.effect, isNull);
+      });
+
+      test('withLookType starts a look in its color at the last strength', () {
+        final glitch = withNeon
+            .withLookIntensity(0.25)
+            .withLookType(TextLayerEffectType.block);
+
+        expect(glitch.look?.type, TextLayerEffectType.block);
+        expect(glitch.look?.color, VineTheme.vineGreen);
+        expect(glitch.look?.intensity, 0.25);
+        // The outline and shadow stay as they were.
+        expect(glitch.copyWith(), glitch);
+        expect(glitch.outlineThickness, effects.outlineThickness);
+        expect(glitch.shadowStrength, effects.shadowStrength);
+      });
+
+      test('withLookType keeps the color of the look already in use', () {
+        final picked = withNeon.withLookColor(const Color(0xFFFFF140));
+
+        expect(
+          picked.withLookType(TextLayerEffectType.neon).look?.color,
+          const Color(0xFFFFF140),
+        );
+      });
+
+      test('withLookType null takes the look away', () {
+        expect(withNeon.withLookType(null).look, isNull);
+        expect(withNeon.withLookType(null), effects);
+      });
+
+      test('copyWith keeps the look', () {
+        expect(withNeon.copyWith(outlineThickness: 1).look, withNeon.look);
+      });
+
+      test('offers a color only for looks that draw in one', () {
+        expect(effects.lookTakesColor, isFalse);
+        expect(withNeon.lookTakesColor, isTrue);
+        expect(
+          effects.withLookType(TextLayerEffectType.glitch).lookTakesColor,
+          isFalse,
+        );
+        expect(
+          effects.withLookType(TextLayerEffectType.rgbSplit).lookTakesColor,
+          isFalse,
+        );
+      });
+    });
+
     group('toJson / fromJson', () {
       test('round-trips through JSON text', () {
         final decoded = TextEffects.fromJson(
@@ -123,6 +193,31 @@ void main() {
         );
 
         expect(decoded, equals(effects));
+      });
+
+      test('round-trips a look', () {
+        final withLook = effects
+            .withLookType(TextLayerEffectType.shine)
+            .withLookIntensity(0.8);
+
+        final decoded = TextEffects.fromJson(
+          jsonDecode(jsonEncode(withLook.toJson())),
+        );
+
+        expect(decoded, withLook);
+      });
+
+      test('writes no look when there is none', () {
+        expect(effects.toJson(), isNot(contains('look')));
+      });
+
+      test('reads a look a newer app wrote as none', () {
+        final decoded = TextEffects.fromJson({
+          ...effects.toJson(),
+          'look': const {'type': 'sparkleStorm', 'intensity': 1},
+        });
+
+        expect(decoded, effects);
       });
 
       test('reads a missing or malformed map as none', () {

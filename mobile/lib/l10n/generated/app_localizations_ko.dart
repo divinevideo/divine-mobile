@@ -11122,6 +11122,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTextShadowColor => '그림자 색상';
 
   @override
+  String get videoEditorTextLook => '효과';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => '샤인';
+
+  @override
+  String get videoEditorTextLookStrength => '효과 강도';
+
+  @override
+  String get videoEditorTextLookColor => '효과 색상';
+
+  @override
   String get videoEditorTextLineHeight => '줄 높이';
 
   @override

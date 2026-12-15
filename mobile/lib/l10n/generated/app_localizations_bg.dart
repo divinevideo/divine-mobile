@@ -11699,6 +11699,21 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Цвят на сянката';
 
   @override
+  String get videoEditorTextLook => 'Ефект';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Блясък';
+
+  @override
+  String get videoEditorTextLookStrength => 'Интензивност на ефекта';
+
+  @override
+  String get videoEditorTextLookColor => 'Цвят на ефекта';
+
+  @override
   String get videoEditorTextLineHeight => 'Височина на реда';
 
   @override

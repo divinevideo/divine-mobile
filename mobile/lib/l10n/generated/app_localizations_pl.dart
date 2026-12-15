@@ -11834,6 +11834,21 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Kolor cienia';
 
   @override
+  String get videoEditorTextLook => 'Efekt';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Połysk';
+
+  @override
+  String get videoEditorTextLookStrength => 'Intensywność efektu';
+
+  @override
+  String get videoEditorTextLookColor => 'Kolor efektu';
+
+  @override
   String get videoEditorTextLineHeight => 'Wysokość wiersza';
 
   @override

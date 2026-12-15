@@ -11511,6 +11511,21 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Warna bayangan';
 
   @override
+  String get videoEditorTextLook => 'Efek';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Kilau';
+
+  @override
+  String get videoEditorTextLookStrength => 'Kekuatan efek';
+
+  @override
+  String get videoEditorTextLookColor => 'Warna efek';
+
+  @override
   String get videoEditorTextLineHeight => 'Tinggi baris';
 
   @override

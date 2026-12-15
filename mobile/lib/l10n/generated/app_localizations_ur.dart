@@ -11604,6 +11604,21 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTextShadowColor => 'سائے کا رنگ';
 
   @override
+  String get videoEditorTextLook => 'ایفیکٹ';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'چمک';
+
+  @override
+  String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
+
+  @override
+  String get videoEditorTextLookColor => 'ایفیکٹ کا رنگ';
+
+  @override
   String get videoEditorTextLineHeight => 'لائن کی اونچائی';
 
   @override
