@@ -11,7 +11,7 @@ import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:openvine/widgets/video_editor/text_effects_controls.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show TextLayerEffectType;
+    show TextLayerEffect, TextLayerEffectType;
 
 import '../../helpers/scroll.dart';
 
@@ -291,6 +291,20 @@ void main() {
 
         expect(slider(l10n.videoEditorTextLookStrength), findsOneWidget);
         expect(find.byType(VideoEditorColorRow), findsNothing);
+      });
+
+      testWidgets('show no strength for a look they do not offer', (
+        tester,
+      ) async {
+        // As a draft from a newer version with a look this one lacks loads.
+        await pumpLook(
+          tester,
+          effects: const TextEffects(
+            look: TextLayerEffect.custom('divine.not-offered'),
+          ),
+        );
+
+        expect(slider(l10n.videoEditorTextLookStrength), findsNothing);
       });
 
       testWidgets('dragging the strength slider sets the strength', (

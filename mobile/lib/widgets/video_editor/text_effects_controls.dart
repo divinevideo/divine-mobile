@@ -214,7 +214,10 @@ class TextLookControls extends StatelessWidget {
             ),
           ),
         ),
-        if (look != null)
+        // A look this version does not offer, such as one of a newer
+        // version's in a restored draft, draws nothing here, so the panel
+        // treats it as none.
+        if (look != null && effects.lookType != null)
           _AmountAndColor(
             horizontalPadding: horizontalPadding,
             label: l10n.videoEditorTextStrength,
