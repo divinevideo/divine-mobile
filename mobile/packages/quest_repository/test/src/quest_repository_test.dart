@@ -823,9 +823,10 @@ void main() {
       );
     });
 
-    group('local midnight', () {
+    group('freshness', () {
       // A day unlocks at local midnight, so a snapshot only describes the
-      // day its request started in, however late the response lands.
+      // day its request started in, however late the response lands, and
+      // only while the clock keeps moving forward.
       void stubFetches(List<Future<QuestProgressDocument> Function()> replies) {
         var calls = 0;
         when(
@@ -886,6 +887,26 @@ void main() {
           expect(reported?.day, equals(11));
         },
       );
+
+      test('treats progress as stale once the clock moves back', () async {
+        // A clock set back can land before the last read on the same day;
+        // that read's age is then unknown, so it is not trusted.
+        stubFetches([
+          () async => progressDocument(today: 10),
+          () async => progressDocument(today: 11),
+        ]);
+        stubReport(progressDocument(today: 11, days: {11: withState('done')}));
+        final repository = build();
+        now = DateTime(2026, 11, 25, 12, 5);
+        await repository.refreshProgress();
+
+        now = DateTime(2026, 11, 25, 11);
+        final reported = await repository.reportAppAction(
+          QuestAppAction.messageSent,
+        );
+
+        expect(reported?.day, equals(11));
+      });
 
       test('treats a report sent before midnight as stale after it', () async {
         stubFetches([
