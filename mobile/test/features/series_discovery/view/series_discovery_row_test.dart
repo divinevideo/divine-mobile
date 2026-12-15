@@ -8,6 +8,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +30,17 @@ import '../../../helpers/test_pubkeys.dart';
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
+
+class _HideAllCovers extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void hideAll() => state = true;
+}
+
+final _hideAllCoversProvider = NotifierProvider<_HideAllCovers, bool>(
+  _HideAllCovers.new,
+);
 
 final String _author = testPubkeyFromSeed(3);
 final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
@@ -150,14 +162,18 @@ void main() {
         DiscoveredSeries series, {
         Future<void>? policyLoaded,
         ValueListenable<bool>? shown,
+        ValueListenable<DiscoveredSeries>? refreshed,
         VideosRepository? repository,
       }) {
-        final row = SeriesDiscoveryRow(
-          series: series,
-          watchedVideoIds: const {},
-          nextEpisodeNumber: null,
-          onOpenSeries: () {},
-          onOpenEpisode: (_) {},
+        final row = ValueListenableBuilder<DiscoveredSeries>(
+          valueListenable: refreshed ?? ValueNotifier(series),
+          builder: (context, series, _) => SeriesDiscoveryRow(
+            series: series,
+            watchedVideoIds: const {},
+            nextEpisodeNumber: null,
+            onOpenSeries: () {},
+            onOpenEpisode: (_) {},
+          ),
         );
         return testMaterialApp(
           theme: VineTheme.theme,
@@ -166,10 +182,10 @@ void main() {
               (ref, pubkey) => Stream.value(null),
             ),
             videosRepositoryProvider.overrideWithValue(repository ?? videos),
-            curatedListThumbnailFilterProvider.overrideWith(
-              (ref) =>
-                  (video) => false,
-            ),
+            curatedListThumbnailFilterProvider.overrideWith((ref) {
+              final hideAll = ref.watch(_hideAllCoversProvider);
+              return (video) => hideAll;
+            }),
             curatedListThumbnailPolicyInitializedProvider.overrideWith(
               (ref) => policyLoaded ?? Future<void>.value(),
             ),
@@ -416,6 +432,81 @@ void main() {
         await tester.pump();
 
         verifyNever(() => readMetadata(['e1']));
+      });
+
+      testWidgets('show at once, without another read, when the row comes '
+          'back', (tester) async {
+        final shown = ValueNotifier(true);
+        addTearDown(shown.dispose);
+        when(
+          () => readMetadata(['e1']),
+        ).thenAnswer((_) async => [metadataFor('e1')]);
+
+        await tester.pumpWidget(
+          buildCoveredRow(seriesWith(const [firstEpisode]), shown: shown),
+        );
+        await tester.pump();
+        expect(inCover('e1', coverImage(coverUrlOf('e1'))), findsOneWidget);
+
+        shown.value = false;
+        await tester.pump();
+        expect(find.byType(SeriesDiscoveryRow), findsNothing);
+        shown.value = true;
+        await tester.pump();
+
+        expect(inCover('e1', coverImage(coverUrlOf('e1'))), findsOneWidget);
+        verify(() => readMetadata(['e1'])).called(1);
+      });
+
+      testWidgets('stay when a refresh brings the same series again', (
+        tester,
+      ) async {
+        when(
+          () => readMetadata(['e1']),
+        ).thenAnswer((_) async => [metadataFor('e1')]);
+
+        final series = ValueNotifier(seriesWith([firstEpisode]));
+        addTearDown(series.dispose);
+        await tester.pumpWidget(
+          buildCoveredRow(series.value, refreshed: series),
+        );
+        await tester.pump();
+        expect(inCover('e1', coverImage(coverUrlOf('e1'))), findsOneWidget);
+
+        // Each answer of the index brings its own list of episodes.
+        series.value = DiscoveredSeries(
+          list: series.value.list.copyWith(description: 'Seven nights.'),
+          episodeCount: 1,
+          episodes: const [firstEpisode],
+        );
+        await tester.pump();
+
+        expect(find.text('Seven nights.'), findsOneWidget);
+        expect(inCover('e1', coverImage(coverUrlOf('e1'))), findsOneWidget);
+        verify(() => readMetadata(['e1'])).called(1);
+      });
+
+      testWidgets('are read again, and hidden, once the thumbnail policy '
+          'hides them', (tester) async {
+        when(
+          () => readMetadata(['e1']),
+        ).thenAnswer((_) async => [metadataFor('e1')]);
+
+        await tester.pumpWidget(
+          buildCoveredRow(seriesWith(const [firstEpisode])),
+        );
+        await tester.pump();
+        expect(inCover('e1', coverImage(coverUrlOf('e1'))), findsOneWidget);
+
+        ProviderScope.containerOf(
+          tester.element(find.byType(SeriesDiscoveryRow)),
+        ).read(_hideAllCoversProvider.notifier).hideAll();
+        await tester.pump();
+        await tester.pump();
+
+        expect(inCover('e1', coverImage()), findsNothing);
+        expect(find.text('Market one'), findsNothing);
+        verify(() => readMetadata(['e1'])).called(2);
       });
 
       testWidgets('read metadata only for episodes the index has a cover '
