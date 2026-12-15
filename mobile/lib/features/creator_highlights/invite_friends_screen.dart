@@ -88,10 +88,12 @@ class _InviteFriendsViewState extends State<_InviteFriendsView> {
   void _onStatus(BuildContext context, InviteFriendsState state) {
     switch (state.status) {
       case InviteShareStatus.shared:
-        ProviderScope.containerOf(
-          context,
-          listen: false,
-        ).read(reportQuestActionProvider)(QuestAppAction.inviteLinkShared);
+        if (state.lastOutcome == InviteShareOutcome.shared) {
+          ProviderScope.containerOf(
+            context,
+            listen: false,
+          ).read(reportQuestActionProvider)(QuestAppAction.inviteLinkShared);
+        }
         // Never pop a route that arrived while the sheet was up.
         if (ModalRoute.of(context)?.isCurrent ?? false) _leave();
       case InviteShareStatus.failed:

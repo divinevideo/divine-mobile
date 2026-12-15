@@ -41,6 +41,7 @@ void main() {
         });
         expect(sent, ['Join me!\nhttps://example.com']);
         expect(cubit.state.status, InviteShareStatus.shared);
+        expect(cubit.state.lastOutcome, InviteShareOutcome.shared);
         await cubit.close();
       });
 
@@ -52,6 +53,7 @@ void main() {
           (_) async => InviteShareOutcome.unknown,
         );
         expect(cubit.state.status, InviteShareStatus.shared);
+        expect(cubit.state.lastOutcome, InviteShareOutcome.unknown);
         await cubit.close();
       });
 

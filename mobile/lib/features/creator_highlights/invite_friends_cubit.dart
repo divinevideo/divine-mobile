@@ -22,12 +22,18 @@ typedef InviteShareSend = Future<InviteShareOutcome> Function(String text);
 enum InviteShareStatus { idle, sharing, shared, failed }
 
 class InviteFriendsState extends Equatable {
-  const InviteFriendsState({this.status = InviteShareStatus.idle});
+  const InviteFriendsState({
+    this.status = InviteShareStatus.idle,
+    this.lastOutcome,
+  });
 
   final InviteShareStatus status;
 
+  /// Outcome of the most recent share attempt, when the platform reported one.
+  final InviteShareOutcome? lastOutcome;
+
   @override
-  List<Object?> get props => [status];
+  List<Object?> get props => [status, lastOutcome];
 }
 
 class InviteFriendsCubit extends Cubit<InviteFriendsState>
@@ -57,6 +63,7 @@ class InviteFriendsCubit extends Cubit<InviteFriendsState>
         status: outcome == InviteShareOutcome.dismissed
             ? InviteShareStatus.idle
             : InviteShareStatus.shared,
+        lastOutcome: outcome,
       ),
     );
   }

@@ -181,6 +181,19 @@ void main() {
         expect(questActions, isEmpty);
       });
 
+      testWidgets(
+        'reports nothing when the platform cannot confirm the share outcome',
+        (tester) async {
+          shareResult = 'dev.fluttercommunity.plus/share/unavailable';
+          await pumpPushed(tester);
+          await share(tester);
+
+          expect(shareCalls, hasLength(1));
+          expect(find.byType(InviteFriendsScreen), findsNothing);
+          expect(questActions, isEmpty);
+        },
+      );
+
       testWidgets('a second tap while the sheet is open does not share again', (
         tester,
       ) async {
