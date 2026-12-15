@@ -17989,11 +17989,15 @@ class DmRepository {
   /// cached event or alert. A message to them that a relay accepts lets the
   /// next call signal at once, dated after that message.
   ///
+  /// [canContinue] lets the composer stop the signal when its chat closes.
+  ///
   /// A refusing send policy or a failing signer is an outcome; an error
   /// reading the chat's eligibility or the person's stored messages
   /// propagates.
-  Future<DmTypingSendOutcome> sendTypingSignal({required String peerPubkey}) =>
-      _typingSender.send(peerPubkey);
+  Future<DmTypingSendOutcome> sendTypingSignal({
+    required String peerPubkey,
+    bool Function()? canContinue,
+  }) => _typingSender.send(peerPubkey, canContinue: canContinue);
 
   late final DmTypingSender _typingSender = DmTypingSender(
     nostrClient: _nostrClient,

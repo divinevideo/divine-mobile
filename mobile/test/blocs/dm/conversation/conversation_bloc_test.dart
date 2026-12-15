@@ -2672,9 +2672,42 @@ void main() {
         when(
           () => mockDmRepository.sendTypingSignal(
             peerPubkey: any(named: 'peerPubkey'),
+            canContinue: any(named: 'canContinue'),
           ),
         ).thenAnswer((_) async => DmTypingSendOutcome.sent);
       });
+
+      test(
+        'closing the conversation revokes a pending typing signal',
+        () async {
+          final mayContinue = Completer<bool Function()>();
+          final signal = Completer<DmTypingSendOutcome>();
+          when(
+            () => mockDmRepository.sendTypingSignal(
+              peerPubkey: recipientPubkey,
+              canContinue: any(named: 'canContinue'),
+            ),
+          ).thenAnswer((call) {
+            mayContinue.complete(
+              call.namedArguments[#canContinue] as bool Function(),
+            );
+            return signal.future;
+          });
+          final bloc = buildBloc();
+          bloc.add(
+            const ConversationComposerTyped(
+              recipientPubkeys: [recipientPubkey],
+            ),
+          );
+
+          final canContinue = await mayContinue.future;
+          expect(canContinue(), isTrue);
+          final closing = bloc.close();
+          expect(canContinue(), isFalse);
+          signal.complete(DmTypingSendOutcome.dropped);
+          await closing;
+        },
+      );
 
       blocTest<ConversationBloc, ConversationState>(
         'asks the repository to signal for a 1:1 chat and emits nothing',
@@ -2687,6 +2720,7 @@ void main() {
           verify(
             () => mockDmRepository.sendTypingSignal(
               peerPubkey: recipientPubkey,
+              canContinue: any(named: 'canContinue'),
             ),
           ).called(1);
         },
@@ -2705,6 +2739,7 @@ void main() {
           verifyNever(
             () => mockDmRepository.sendTypingSignal(
               peerPubkey: any(named: 'peerPubkey'),
+              canContinue: any(named: 'canContinue'),
             ),
           );
         },
@@ -2721,6 +2756,7 @@ void main() {
           verifyNever(
             () => mockDmRepository.sendTypingSignal(
               peerPubkey: any(named: 'peerPubkey'),
+              canContinue: any(named: 'canContinue'),
             ),
           );
         },
@@ -2733,6 +2769,7 @@ void main() {
           when(
             () => mockDmRepository.sendTypingSignal(
               peerPubkey: any(named: 'peerPubkey'),
+              canContinue: any(named: 'canContinue'),
             ),
           ).thenAnswer((_) => inFlight.future);
           addTearDown(() => inFlight.complete(DmTypingSendOutcome.sent));
@@ -2753,6 +2790,7 @@ void main() {
           verify(
             () => mockDmRepository.sendTypingSignal(
               peerPubkey: recipientPubkey,
+              canContinue: any(named: 'canContinue'),
             ),
           ).called(1);
         },
@@ -2774,6 +2812,7 @@ void main() {
           verify(
             () => mockDmRepository.sendTypingSignal(
               peerPubkey: recipientPubkey,
+              canContinue: any(named: 'canContinue'),
             ),
           ).called(2);
         },
@@ -2787,6 +2826,7 @@ void main() {
           when(
             () => mockDmRepository.sendTypingSignal(
               peerPubkey: any(named: 'peerPubkey'),
+              canContinue: any(named: 'canContinue'),
             ),
           ).thenThrow(
             StateError('eligibility read failed for $recipientPubkey'),

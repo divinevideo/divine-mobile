@@ -1422,6 +1422,26 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           expect(writable, isFalse);
         });
 
+        test('the relay write is dropped when the composer closes', () async {
+          await peerWrites();
+          final repo = repository();
+          var composerOpen = true;
+          bool? writable;
+          relayAnswer = (publish) {
+            composerOpen = false;
+            writable = publish.canPublish!();
+            return const PublishFailed();
+          };
+
+          final result = await repo.sendTypingSignal(
+            peerPubkey: _peer,
+            canContinue: () => composerOpen,
+          );
+
+          expect(result, DmTypingSendOutcome.dropped);
+          expect(writable, isFalse);
+        });
+
         test("looks the person's inbox up once for signals 30 seconds "
             'apart', () async {
           await peerWrites();

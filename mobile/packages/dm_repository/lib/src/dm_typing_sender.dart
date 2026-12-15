@@ -90,7 +90,8 @@ typedef DmTypingSendSession = ({
 ///
 /// An in-flight request stops when the chat loses eligibility, the switch or
 /// sharing turns off, the account becomes restricted, the session changes,
-/// a message to the person goes out, or [dmTypingMaxPublishDelay] runs out.
+/// the composer closes, a message to the person goes out, or
+/// [dmTypingMaxPublishDelay] runs out.
 ///
 /// A signal goes only to the person's kind-10050 relays that are on the
 /// allowlist, never to the relay pool. A signal is one kind-21059 wrap: no
@@ -172,8 +173,12 @@ class DmTypingSender {
   /// the slot's [dmTypingMaxPublishDelay]. A refusing send policy, a failing
   /// signer or a failing publish is an outcome; an error reading the chat's
   /// eligibility or the person's stored messages propagates.
-  Future<DmTypingSendOutcome> send(String peerPubkey) async {
+  Future<DmTypingSendOutcome> send(
+    String peerPubkey, {
+    bool Function()? canContinue,
+  }) async {
     if (!_isEnabled()) return DmTypingSendOutcome.sendDisabled;
+    if (canContinue?.call() == false) return DmTypingSendOutcome.dropped;
     final session = _session();
     final peer = peerPubkey.toLowerCase();
     if (session == null) return DmTypingSendOutcome.notEligible;
@@ -222,6 +227,7 @@ class DmTypingSender {
       }
       bool isCurrent() =>
           eligible &&
+          canContinue?.call() != false &&
           _isCurrent(session) &&
           state.messagesSent == messagesBefore &&
           _isEnabled() &&

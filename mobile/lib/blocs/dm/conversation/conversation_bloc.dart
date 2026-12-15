@@ -525,6 +525,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     try {
       await _dmRepository.sendTypingSignal(
         peerPubkey: event.recipientPubkeys.single,
+        canContinue: () => !isClosed,
       );
     } on Object catch (error) {
       // Eligibility and storage errors can include chat identifiers.
