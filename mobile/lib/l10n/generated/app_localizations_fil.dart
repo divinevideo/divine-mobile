@@ -10526,6 +10526,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Emboss';
 
   @override
+  String get videoEditorEffectBlueprint => 'Blueprint';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override
@@ -11690,6 +11693,21 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorTextShadowColor => 'Kulay ng anino';
+
+  @override
+  String get videoEditorTextLook => 'Effect';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Kinang';
+
+  @override
+  String get videoEditorTextLookStrength => 'Tindi ng effect';
+
+  @override
+  String get videoEditorTextLookColor => 'Kulay ng effect';
 
   @override
   String get videoEditorTextLineHeight => 'Taas ng linya';

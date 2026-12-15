@@ -81,6 +81,7 @@ extension FlutterError: @retroactive Error {}
     XRayVideoEffect.register()
     HologramVideoEffect.register()
     EmbossVideoEffect.register()
+    BlueprintVideoEffect.register()
     PopArtVideoEffect.register()
     PaperCutVideoEffect.register()
     CrossStitchVideoEffect.register()

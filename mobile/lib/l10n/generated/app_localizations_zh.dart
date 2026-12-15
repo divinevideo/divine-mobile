@@ -9870,6 +9870,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectEmboss => '浮雕';
 
   @override
+  String get videoEditorEffectBlueprint => '蓝图';
+
+  @override
   String get videoEditorEffectTealOrange => '青橙';
 
   @override
@@ -10997,6 +11000,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorTextShadowColor => '阴影颜色';
+
+  @override
+  String get videoEditorTextLook => '效果';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => '流光';
+
+  @override
+  String get videoEditorTextLookStrength => '效果强度';
+
+  @override
+  String get videoEditorTextLookColor => '效果颜色';
 
   @override
   String get videoEditorTextLineHeight => '行高';

@@ -10544,6 +10544,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectEmboss => 'Emboss';
 
   @override
+  String get videoEditorEffectBlueprint => 'Blueprint';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override
@@ -11693,6 +11696,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorTextShadowColor => 'Shadow color';
+
+  @override
+  String get videoEditorTextLook => 'Effect';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Shine';
+
+  @override
+  String get videoEditorTextLookStrength => 'Effect strength';
+
+  @override
+  String get videoEditorTextLookColor => 'Effect color';
 
   @override
   String get videoEditorTextLineHeight => 'Line height';

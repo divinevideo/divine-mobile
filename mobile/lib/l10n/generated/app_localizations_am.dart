@@ -10224,6 +10224,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectEmboss => 'ጎልቶ የወጣ ቅርጽ';
 
   @override
+  String get videoEditorEffectBlueprint => 'የሕንፃ ንድፍ';
+
+  @override
   String get videoEditorEffectTealOrange => 'ቲል እና ብርቱካናማ';
 
   @override
@@ -11366,6 +11369,21 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorTextShadowColor => 'የጥላ ቀለም';
+
+  @override
+  String get videoEditorTextLook => 'ውጤት';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'አንጸባራቂ';
+
+  @override
+  String get videoEditorTextLookStrength => 'የውጤት ጥንካሬ';
+
+  @override
+  String get videoEditorTextLookColor => 'የውጤት ቀለም';
 
   @override
   String get videoEditorTextLineHeight => 'የመስመር ቁመት';
