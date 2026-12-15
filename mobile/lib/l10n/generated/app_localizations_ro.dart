@@ -10710,6 +10710,15 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectColorSplash => 'Accent de culoare';
 
   @override
+  String get videoEditorEffectCyberpunk => 'Cyberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Ciclu curcubeu';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Retro';
 
   @override

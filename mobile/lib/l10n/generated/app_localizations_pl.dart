@@ -10716,6 +10716,15 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectColorSplash => 'Akcent koloru';
 
   @override
+  String get videoEditorEffectCyberpunk => 'Cyberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Tęczowy cykl';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Retro';
 
   @override

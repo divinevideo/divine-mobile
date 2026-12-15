@@ -250,6 +250,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       anaglyphVideoEffectId => _anaglyphSettings,
       risoVideoEffectId => _risoSettings,
       colorSplashVideoEffectId => _colorSplashSettings,
+      rainbowCycleVideoEffectId => _rainbowCycleSettings,
       introCircleVideoEffectId || outroCircleVideoEffectId => _irisSettings,
       watercolorVideoEffectId || oilPaintVideoEffectId => _paintSettings,
       pencilSketchVideoEffectId => _pencilSketchSettings,
@@ -1485,6 +1486,26 @@ const _colorSplashSettings = <EffectSetting>[
     max: 45,
     divisions: 9,
     unit: EffectSliderUnit.degrees,
+  ),
+];
+
+/// How fast the rainbow cycle turns the hues: from a quarter of its pace up
+/// to three times it. At its pace one turn takes five seconds, and even at
+/// three times it a red rises and falls once every 1.7 seconds, far below
+/// the more than three flashes a second that count as hazardous; see the
+/// native `RainbowCycleVideoEffect` and
+/// `test/shaders/rainbow_cycle_test.dart`. The hues only turn in whole turns
+/// over the effect's window, at least one, so a slow pace over a short window
+/// turns faster than it asks; only a window too short for one turn at the top
+/// pace, shorter than a second and two thirds, holds the hues still.
+const _rainbowCycleSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.speed,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    min: 0.25,
+    max: 3,
   ),
 ];
 

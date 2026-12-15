@@ -656,6 +656,7 @@ flutter:
     - shaders/police_lights.frag
     - shaders/pop_art.frag
     - shaders/prism.frag
+    - shaders/rainbow_cycle.frag
     - shaders/ripple.frag
     - shaders/riso.frag
     - shaders/shattered_glass.frag
@@ -663,6 +664,7 @@ flutter:
     - shaders/spin_blur.frag
     - shaders/spotlight.frag
     - shaders/stained_glass.frag
+    - shaders/stylized_look.frag
     - shaders/swirl.frag
     - shaders/tape_rewind.frag
     - shaders/thermal.frag

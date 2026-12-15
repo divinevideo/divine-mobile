@@ -10752,6 +10752,15 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectColorSplash => 'కలర్ స్ప్లాష్';
 
   @override
+  String get videoEditorEffectCyberpunk => 'సైబర్‌పంక్';
+
+  @override
+  String get videoEditorEffectVaporwave => 'వేపర్‌వేవ్';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'ఇంద్రధనస్సు చక్రం';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'రెట్రో';
 
   @override
