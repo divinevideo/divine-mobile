@@ -87,6 +87,8 @@ class CashuWalletRepository implements WalletRepository {
     bool Function()? isSessionActive,
     bool Function()? canSendZaps,
     Future<Event?> Function(Event)? signRetractionEvent,
+    int? Function()? readPendingNutzapRetractionAt,
+    void Function(int? createdAt)? writePendingNutzapRetractionAt,
     bool Function(String senderPubkey)? isSenderBlocked,
     Future<void>? previousSessionClosed,
   }) : _accountPubkey = accountPubkey.toLowerCase(),
@@ -128,6 +130,8 @@ class CashuWalletRepository implements WalletRepository {
        _isSessionActive = isSessionActive,
        _canSendZaps = canSendZaps,
        _signRetractionEvent = signRetractionEvent,
+       _readPendingNutzapRetractionAt = readPendingNutzapRetractionAt,
+       _writePendingNutzapRetractionAt = writePendingNutzapRetractionAt,
        _isSenderBlocked = isSenderBlocked,
        _queue = previousSessionClosed ?? Future<void>.value();
 
@@ -146,7 +150,30 @@ class CashuWalletRepository implements WalletRepository {
   int? _lastNutzapRetractionAt;
   final bool Function()? _canSendZaps;
   final Future<Event?> Function(Event)? _signRetractionEvent;
+  final int? Function()? _readPendingNutzapRetractionAt;
+  final void Function(int? createdAt)? _writePendingNutzapRetractionAt;
   final bool Function(String senderPubkey)? _isSenderBlocked;
+
+  int? get _pendingNutzapRetractionAt {
+    final external = _readPendingNutzapRetractionAt?.call();
+    if (external == null) return _lastNutzapRetractionAt;
+    if (_lastNutzapRetractionAt == null) return external;
+    return math.max(_lastNutzapRetractionAt!, external);
+  }
+
+  void _recordPendingNutzapRetractionAt(int createdAt) {
+    final next = math.max(_pendingNutzapRetractionAt ?? 0, createdAt);
+    _lastNutzapRetractionAt = next;
+    _writePendingNutzapRetractionAt?.call(next);
+  }
+
+  void _clearPendingNutzapRetractionAt(int publishedCreatedAt) {
+    _lastNutzapRetractionAt = null;
+    final external = _readPendingNutzapRetractionAt?.call();
+    if (external != null && external < publishedCreatedAt) {
+      _writePendingNutzapRetractionAt?.call(null);
+    }
+  }
 
   static const int _maxTrackedUnredeemableNutzapIds = 2000;
 
@@ -568,10 +595,11 @@ class CashuWalletRepository implements WalletRepository {
     }.toList();
 
     final retractionAt = state.nutzapRetractionAt;
+    final pendingRetractionAt = _pendingNutzapRetractionAt;
+    final hasRetraction = retractionAt != null || pendingRetractionAt != null;
     final needsPublish =
         read is CurrentVersionAbsent ||
-        retractionAt != null ||
-        _lastNutzapRetractionAt != null ||
+        hasRetraction ||
         local10019 == null ||
         existingInfo == null ||
         existingInfo.pubkeyXOnly != expectedXOnly ||
@@ -592,7 +620,7 @@ class CashuWalletRepository implements WalletRepository {
     );
     final now = _clock().millisecondsSinceEpoch ~/ 1000;
     final lastEventAt = math.max(
-      math.max(retractionAt ?? 0, _lastNutzapRetractionAt ?? 0),
+      math.max(retractionAt ?? 0, pendingRetractionAt ?? 0),
       winning10019?.createdAt ?? 0,
     );
     // When relays affirmatively report absence (e.g. a fresh-install
@@ -620,10 +648,10 @@ class CashuWalletRepository implements WalletRepository {
     await _saveState(updated);
     final outcome = await _publishWalletEvent(
       signed,
-      targetRelays: retractionAt == null ? null : _nostrClient.writableRelays,
+      targetRelays: hasRetraction ? _nostrClient.writableRelays : null,
     );
     if (outcome.acceptedByAll) {
-      _lastNutzapRetractionAt = null;
+      _clearPendingNutzapRetractionAt(signed.createdAt);
       if (retractionAt != null) {
         await _saveState(updated.copyWith(clearNutzapRetraction: true));
       }
@@ -790,7 +818,7 @@ class CashuWalletRepository implements WalletRepository {
       // in withdraw-only posture.
       if (_config.nutzapsEnabled && (_canSendZaps?.call() ?? true)) {
         if (state.nutzapRetractionAt != null ||
-            _lastNutzapRetractionAt != null) {
+            _pendingNutzapRetractionAt != null) {
           await _ensureNutzapInfoSynced(state);
           state = await _loadState();
         }
@@ -2676,10 +2704,7 @@ class CashuWalletRepository implements WalletRepository {
         // which can make a partial retraction appear complete.
         final targets = _nostrClient.writableRelays;
         if (signedDelete != null && targets.isNotEmpty) {
-          _lastNutzapRetractionAt = math.max(
-            _lastNutzapRetractionAt ?? 0,
-            signedDelete.createdAt,
-          );
+          _recordPendingNutzapRetractionAt(signedDelete.createdAt);
           if (state != null &&
               (state.walletPrivkeyHex != null || localEvent != null)) {
             // A relay can apply the deletion even if its acknowledgement

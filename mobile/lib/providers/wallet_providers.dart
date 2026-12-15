@@ -559,6 +559,8 @@ Future<void> _retractWalletReceiveEndpoints(
   }
 
   final closingWallets = ref.read(_closingWalletsProvider);
+  final pendingRetractions = ref.read(_pendingNutzapRetractionsProvider);
+  final normalizedPubkey = pubkey.toLowerCase();
   final authService = ref.read(authServiceProvider);
   final repository = CashuWalletRepository(
     accountPubkey: pubkey,
@@ -570,6 +572,14 @@ Future<void> _retractWalletReceiveEndpoints(
     canSendZaps: () => false,
     signRetractionEvent: (event) =>
         _signRetractionWithoutInteraction(authService, event),
+    readPendingNutzapRetractionAt: () => pendingRetractions[normalizedPubkey],
+    writePendingNutzapRetractionAt: (createdAt) {
+      if (createdAt == null) {
+        pendingRetractions.remove(normalizedPubkey);
+      } else {
+        pendingRetractions[normalizedPubkey] = createdAt;
+      }
+    },
     config: CashuWalletConfig(
       defaultMintUrl: configuredZapDefaultMintUrl(),
       lightningAddressApiBaseUrl: configuredZapLightningAddressApiBaseUrl(),
@@ -612,6 +622,10 @@ final _closingWalletsProvider = Provider<Map<String, Future<void>>>(
   (ref) => {},
 );
 
+final _pendingNutzapRetractionsProvider = Provider<Map<String, int>>(
+  (ref) => {},
+);
+
 /// Guard invoked by the account deletion flow before destructive confirmation.
 ///
 /// Returns a non-null [WalletAccountDeletionBlock] when deleting signing keys
@@ -648,6 +662,9 @@ final walletAccountCleanupProvider =
           activeWallets: ref.read(_activeWalletsProvider),
           closingWallets: ref.read(_closingWalletsProvider),
         );
+        ref
+            .read(_pendingNutzapRetractionsProvider)
+            .remove(pubkey.toLowerCase());
         ref.invalidate(walletHasLocalStateProvider(pubkey));
       };
     });
@@ -676,6 +693,8 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
   final localStore = ref.watch(walletLocalStoreProvider);
   final activeWallets = ref.read(_activeWalletsProvider);
   final closingWallets = ref.read(_closingWalletsProvider);
+  final pendingRetractions = ref.read(_pendingNutzapRetractionsProvider);
+  final normalizedPubkey = pubkey.toLowerCase();
 
   final repository = CashuWalletRepository(
     accountPubkey: pubkey,
@@ -683,6 +702,14 @@ final walletRepositoryProvider = Provider<WalletRepository>((ref) {
     nostrClient: nostrClient,
     localStore: localStore,
     previousSessionClosed: closingWallets[pubkey],
+    readPendingNutzapRetractionAt: () => pendingRetractions[normalizedPubkey],
+    writePendingNutzapRetractionAt: (createdAt) {
+      if (createdAt == null) {
+        pendingRetractions.remove(normalizedPubkey);
+      } else {
+        pendingRetractions[normalizedPubkey] = createdAt;
+      }
+    },
     isSessionActive: () =>
         ref.mounted &&
         ref.read(walletEnabledProvider) &&

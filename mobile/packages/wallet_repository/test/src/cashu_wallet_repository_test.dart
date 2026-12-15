@@ -3373,6 +3373,7 @@ void main() {
 
     group('advertising again after a retraction', () {
       late List<Event> sent;
+      late List<List<String>?> sentTargetRelays;
       late Event? relayAdvertisement;
       late bool relaysHonorDeletion;
       final deletionTime = DateTime.fromMillisecondsSinceEpoch(
@@ -3384,6 +3385,8 @@ void main() {
         WalletLocalStore localStore, {
         bool Function()? canSendZaps,
         DateTime? at,
+        int? Function()? readPendingNutzapRetractionAt,
+        void Function(int? createdAt)? writePendingNutzapRetractionAt,
       }) {
         final wallet = CashuWalletRepository(
           accountPubkey: accountPub,
@@ -3391,6 +3394,8 @@ void main() {
           nostrClient: nostr,
           localStore: localStore,
           canSendZaps: canSendZaps,
+          readPendingNutzapRetractionAt: readPendingNutzapRetractionAt,
+          writePendingNutzapRetractionAt: writePendingNutzapRetractionAt,
           config: const CashuWalletConfig(
             defaultMintUrl: mintUrl,
             nutzapsEnabled: true,
@@ -3408,6 +3413,7 @@ void main() {
 
       setUp(() {
         sent = [];
+        sentTargetRelays = [];
         relayAdvertisement = null;
         relaysHonorDeletion = true;
         when(
@@ -3430,6 +3436,9 @@ void main() {
         ).thenAnswer((call) async {
           final event = call.positionalArguments.first as Event;
           sent.add(event);
+          sentTargetRelays.add(
+            call.namedArguments[#targetRelays] as List<String>?,
+          );
           if (event.kind == WalletKind.deletion && relaysHonorDeletion) {
             relayAdvertisement = null;
           }
@@ -3514,6 +3523,135 @@ void main() {
           },
         );
       }
+
+      test(
+        'republishes to all writable relays after disposing the retracting '
+        'repository when local storage failed and another relay kept the '
+        'old 10019',
+        () async {
+          relaysHonorDeletion = false;
+          registerFallbackValue(WalletLocalState.empty(accountPub));
+          final backing = InMemoryWalletLocalStore();
+          var readable = true;
+          final flakyStore = _MockWalletLocalStore();
+          when(() => flakyStore.read(accountPub)).thenAnswer((_) async {
+            if (!readable) throw StateError('keystore unavailable');
+            return backing.read(accountPub);
+          });
+          when(() => flakyStore.write(any())).thenAnswer(
+            (call) => backing.write(
+              call.positionalArguments.single as WalletLocalState,
+            ),
+          );
+          await walletOn(
+            backing,
+            at: deletionTime.subtract(const Duration(minutes: 1)),
+          ).ensureInitialized();
+          relayAdvertisement = advertisements().single;
+          sent.clear();
+          sentTargetRelays.clear();
+
+          int? sharedPendingRetractionAt;
+          final retractingWallet = walletOn(
+            flakyStore,
+            canSendZaps: () => false,
+            readPendingNutzapRetractionAt: () => sharedPendingRetractionAt,
+            writePendingNutzapRetractionAt: (value) =>
+                sharedPendingRetractionAt = value,
+          );
+          readable = false;
+          await retractingWallet.retractReceiveEndpoints();
+          await retractingWallet.dispose();
+          final deletion = sent.single;
+          expect(deletion.kind, WalletKind.deletion);
+          expect(sharedPendingRetractionAt, deletion.createdAt);
+          sent.clear();
+          sentTargetRelays.clear();
+
+          // Storage recovers without persisted nutzapRetractionAt, relay B
+          // still returns the matching old 10019, and a replacement
+          // repository starts for the same account.
+          readable = true;
+          expect(
+            (await backing.read(accountPub))?.nutzapRetractionAt,
+            isNull,
+          );
+          final replacementWallet = walletOn(
+            flakyStore,
+            canSendZaps: () => true,
+            readPendingNutzapRetractionAt: () => sharedPendingRetractionAt,
+            writePendingNutzapRetractionAt: (value) =>
+                sharedPendingRetractionAt = value,
+          );
+          await replacementWallet.ensureInitialized();
+
+          expect(
+            advertisements().single.createdAt,
+            greaterThan(deletion.createdAt),
+          );
+          final adIndex = sent.indexWhere(
+            (event) => event.kind == WalletKind.nutzapInfo,
+          );
+          expect(sentTargetRelays[adIndex], nostr.writableRelays);
+          expect(sharedPendingRetractionAt, isNull);
+        },
+      );
+
+      test(
+        'republishes past the deletion second on a fresh install after '
+        'disposing the retracting repository when one relay still returns '
+        'the old 10019',
+        () async {
+          relaysHonorDeletion = false;
+          final priorStore = InMemoryWalletLocalStore();
+          await walletOn(
+            priorStore,
+            at: deletionTime.subtract(const Duration(minutes: 1)),
+          ).ensureInitialized();
+          relayAdvertisement = advertisements().single;
+          sent.clear();
+          sentTargetRelays.clear();
+
+          final freshStore = InMemoryWalletLocalStore();
+          int? sharedPendingRetractionAt;
+          final retractingWallet = walletOn(
+            freshStore,
+            canSendZaps: () => false,
+            readPendingNutzapRetractionAt: () => sharedPendingRetractionAt,
+            writePendingNutzapRetractionAt: (value) =>
+                sharedPendingRetractionAt = value,
+          );
+          await retractingWallet.retractReceiveEndpoints();
+          await retractingWallet.dispose();
+          final deletion = sent.single;
+          expect(deletion.kind, WalletKind.deletion);
+          expect(await freshStore.read(accountPub), isNull);
+          expect(sharedPendingRetractionAt, deletion.createdAt);
+          sent.clear();
+          sentTargetRelays.clear();
+
+          // Same clock second, fresh install (no local cache), and relay B
+          // still returns the pre-retraction 10019 (CurrentVersionFound).
+          final replacementWallet = walletOn(
+            freshStore,
+            canSendZaps: () => true,
+            readPendingNutzapRetractionAt: () => sharedPendingRetractionAt,
+            writePendingNutzapRetractionAt: (value) =>
+                sharedPendingRetractionAt = value,
+          );
+          await replacementWallet.ensureInitialized();
+
+          expect(
+            advertisements().single.createdAt,
+            greaterThan(deletion.createdAt),
+          );
+          final adIndex = sent.indexWhere(
+            (event) => event.kind == WalletKind.nutzapInfo,
+          );
+          expect(sentTargetRelays[adIndex], nostr.writableRelays);
+          expect(sharedPendingRetractionAt, isNull);
+        },
+      );
     });
 
     test('withdraw-only refresh skips both Lightning address sync and '
