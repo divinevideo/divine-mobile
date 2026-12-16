@@ -213,13 +213,11 @@ class AppCompositionRoot extends ConsumerWidget {
               }
             },
             child: EmailConfirmationSync(
-              child: UpdateDialogListener(
-                child: UploadFailureListener(
-                  child: VideoDmSendOutcomeListener(
-                    child: GeoBlockingGate(
-                      child: AppLifecycleHandler(
-                        child: SoundRequestsScope(child: child),
-                      ),
+              child: UploadFailureListener(
+                child: VideoDmSendOutcomeListener(
+                  child: GeoBlockingGate(
+                    child: AppLifecycleHandler(
+                      child: SoundRequestsScope(child: child),
                     ),
                   ),
                 ),
@@ -233,7 +231,8 @@ class AppCompositionRoot extends ConsumerWidget {
     // Above SavedSoundsScope, which re-keys on the account and so remounts
     // everything below it once the saved session is restored. Below it, the
     // bloc would restart, find the version check already done today and hide
-    // the update it had just announced.
+    // the update it had just announced. Keep the dialog listener here too so
+    // a prompt waiting for the navigator survives the same remount.
     return BlocProvider(
       create: (_) => AppUpdateBloc(
         repository: AppUpdateRepository(
@@ -246,7 +245,7 @@ class AppCompositionRoot extends ConsumerWidget {
           installSource: ref.read(installSourceProvider),
         ),
       )..add(const AppUpdateCheckRequested()),
-      child: scopedApp,
+      child: UpdateDialogListener(child: scopedApp),
     );
   }
 }

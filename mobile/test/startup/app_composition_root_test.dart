@@ -463,6 +463,9 @@ void main() {
         final updateBloc = tester
             .element(find.byType(GeoBlockingGate))
             .read<AppUpdateBloc>();
+        final updateDialogListener = tester.state(
+          find.byType(UpdateDialogListener),
+        );
 
         geoChecks.single.complete(allowed);
         await tester.pump();
@@ -497,6 +500,12 @@ void main() {
         expect(
           tester.element(find.byType(GeoBlockingGate)).read<AppUpdateBloc>(),
           same(updateBloc),
+        );
+        // A pending dialog must survive along with the bloc while geo-blocking
+        // temporarily removes the navigator during the remount.
+        expect(
+          tester.state(find.byType(UpdateDialogListener)),
+          same(updateDialogListener),
         );
 
         // The resume lands while no AppLifecycleHandler is mounted.
