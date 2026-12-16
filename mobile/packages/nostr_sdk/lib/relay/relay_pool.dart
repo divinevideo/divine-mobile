@@ -5722,7 +5722,8 @@ class RelayPool {
     }
   }
 
-  /// Configure multiple relays with authentication requirements
+  /// Marks each listed relay's current socket as requiring authentication,
+  /// until that socket is replaced; see [setRelayAlwaysAuth].
   void configureRelayAuth(Map<String, bool> relayAuthConfig) {
     relayAuthConfig.forEach((url, alwaysAuth) {
       setRelayAlwaysAuth(url, alwaysAuth);

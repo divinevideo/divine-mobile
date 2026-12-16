@@ -1055,7 +1055,8 @@ class Nostr {
     _pool.setRelayAlwaysAuth(relayUrl, alwaysAuth);
   }
 
-  /// Configure multiple relays with authentication requirements
+  /// Marks each listed relay's current socket as requiring authentication,
+  /// until that socket is replaced; see [setRelayAlwaysAuth].
   void configureRelayAuth(Map<String, bool> relayAuthConfig) {
     _pool.configureRelayAuth(relayAuthConfig);
   }
