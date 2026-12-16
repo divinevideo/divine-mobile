@@ -1,5 +1,5 @@
 // ABOUTME: Full-width toggle between sibling views: a green pill slides under
-// ABOUTME: the chosen label. Shared by the inbox and Explore's Lists tab.
+// ABOUTME: the chosen label. The inbox uses it.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,6 +54,30 @@ class SegmentedToggle<T> extends StatelessWidget {
 
   /// The toggle's height, without the outline around it.
   static const double height = 48;
+
+  /// How far below the middle of its line Figma sets a label's baseline, in
+  /// font sizes: half of Bricolage Grotesque's ascent (0.93) less its descent
+  /// (0.27).
+  ///
+  /// A label is placed by its baseline because Flutter splits a line's extra
+  /// height differently, which leaves centered text 2px low, and the engine's
+  /// layout cache ignores [TextLeadingDistribution.even].
+  static const double _baselineDrop = (0.93 - 0.27) / 2;
+
+  /// Where the baseline of a label of [fontSize] goes, from the top.
+  static double labelBaseline(double fontSize) =>
+      height / 2 + fontSize * _baselineDrop;
+
+  /// The size of a label, which grows with the text size of the system only as
+  /// far as the toggle's height allows.
+  static double labelFontSize(BuildContext context) =>
+      MediaQuery.textScalerOf(context)
+          .scale(
+            VineTheme.titleMediumFont(
+              color: context.vineColors.primaryText,
+            ).fontSize!,
+          )
+          .clamp(0.0, 20.0);
 
   @override
   Widget build(BuildContext context) {
@@ -205,15 +229,6 @@ class _ToggleButton extends StatelessWidget {
   final VoidCallback onTap;
   final int badgeCount;
 
-  /// How far below the middle of its line Figma sets a label's baseline, in
-  /// font sizes: half of Bricolage Grotesque's ascent (0.93) less its descent
-  /// (0.27).
-  ///
-  /// The label is placed by its baseline because Flutter splits a line's extra
-  /// height differently, which leaves centered text 2px low, and the engine's
-  /// layout cache ignores [TextLeadingDistribution.even].
-  static const double _baselineDrop = (0.93 - 0.27) / 2;
-
   /// Figma's `fg/on-surface-muted` is white at 55%; the dark palette's
   /// [VineThemeColors.onSurfaceMuted] is at 50%.
   static Color _unselectedColor(VineThemeColors colors) => colors.isLight
@@ -222,16 +237,7 @@ class _ToggleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fontSize =
-        MediaQuery.textScalerOf(
-              context,
-            )
-            .scale(
-              VineTheme.titleMediumFont(
-                color: context.vineColors.primaryText,
-              ).fontSize!,
-            )
-            .clamp(0.0, 20.0);
+    final fontSize = SegmentedToggle.labelFontSize(context);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : SegmentedToggle.transitionDuration;
@@ -250,8 +256,7 @@ class _ToggleButton extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 Baseline(
-                  baseline:
-                      SegmentedToggle.height / 2 + fontSize * _baselineDrop,
+                  baseline: SegmentedToggle.labelBaseline(fontSize),
                   baselineType: TextBaseline.alphabetic,
                   child: TweenAnimationBuilder<double>(
                     duration: duration,

@@ -1,6 +1,6 @@
 // ABOUTME: Explore "Lists" tab — the discovery gallery: a People / Videos
-// ABOUTME: switch over a grid of the chosen kind of list. My Lists, and
-// ABOUTME: creating a list, live on the profile's Lists tab, not here.
+// ABOUTME: switch and a create button over a grid of the chosen kind of list.
+// ABOUTME: My Lists live on the profile's Lists tab, not here.
 
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
@@ -20,8 +20,9 @@ import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/collapsing_toggle.dart';
+import 'package:openvine/widgets/create_list_action.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart';
-import 'package:openvine/widgets/segmented_toggle.dart';
 import 'package:people_lists_repository/people_lists_repository.dart'
     show PeopleListSearchResult;
 import 'package:unified_logger/unified_logger.dart';
@@ -148,7 +149,7 @@ class ExploreListsView extends StatelessWidget {
         color: VineTheme.onPrimary,
         backgroundColor: VineTheme.vineGreen,
         // Comes out from under the switch, not over it.
-        edgeOffset: _galleryMargin + SegmentedToggle.height,
+        edgeOffset: _galleryMargin + CollapsingToggle.height,
         onRefresh: () => context.read<ListsDiscoveryCubit>().load(),
         child: _KindStack(
           people: const _PeopleListsGallery(),
@@ -167,6 +168,10 @@ const double _galleryMargin = 16;
 /// Half the space between the switch and the first cards: this much belongs to
 /// the switch, so cards passing under it never touch it.
 const double _switchGap = 8;
+
+/// How far the create button's 48px tap area reaches past the 44px it shows,
+/// on each side.
+const double _createButtonOverhang = 2;
 
 /// Space under the last row of cards.
 const double _galleryBottomMargin = 24;
@@ -379,13 +384,13 @@ class _GalleryScrollView extends StatelessWidget {
                 : null,
             child: const _GalleryGround(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(
+                padding: EdgeInsetsDirectional.fromSTEB(
                   _galleryMargin,
                   _galleryMargin,
-                  _galleryMargin,
+                  _galleryMargin - _createButtonOverhang,
                   _switchGap,
                 ),
-                child: _KindSwitch(),
+                child: _GalleryHeader(),
               ),
             ),
           ),
@@ -404,6 +409,34 @@ class _GalleryScrollView extends StatelessWidget {
   }
 }
 
+/// The kind switch, and the button that creates a list across from it.
+class _GalleryHeader extends StatelessWidget {
+  const _GalleryHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _KindSwitch(),
+          ),
+        ),
+        CreateListAction(
+          builder: (context, onCreate) => DivineIconButton(
+            icon: DivineIconName.plus,
+            type: DivineIconButtonType.secondary,
+            size: DivineIconButtonSize.small,
+            semanticLabel: context.l10n.listCreateNewList,
+            onPressed: onCreate,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Chooses which kind of list the gallery shows.
 class _KindSwitch extends StatelessWidget {
   const _KindSwitch();
@@ -411,14 +444,18 @@ class _KindSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return SegmentedToggle<ListsGalleryKind>(
+    return CollapsingToggle<ListsGalleryKind>(
       segments: [
         for (final kind in ListsGalleryKind.values)
-          ToggleSegment(
+          CollapsingSegment(
             value: kind,
             label: switch (kind) {
               ListsGalleryKind.people => l10n.peopleListsPeopleLabel,
               ListsGalleryKind.videos => l10n.searchVideosSectionHeader,
+            },
+            icon: switch (kind) {
+              ListsGalleryKind.people => DivineIconName.users,
+              ListsGalleryKind.videos => DivineIconName.play,
             },
           ),
       ],

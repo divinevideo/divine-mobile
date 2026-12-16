@@ -24,20 +24,24 @@ import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/screens/explore/tabs/explore_lists_tab.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/widgets/collapsing_toggle.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart';
-import 'package:openvine/widgets/segmented_toggle.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/go_router.dart';
 import '../../../helpers/large_screen_layout.dart';
+import '../../../helpers/people_lists_scope.dart';
 import '../../../helpers/test_provider_overrides.dart';
 
 class _MockListsDiscoveryCubit extends MockCubit<ListsDiscoveryState>
     implements ListsDiscoveryCubit {}
 
-class _MockCuratedListService extends Mock implements CuratedListService {}
+class _MockCuratedListService extends Mock implements CuratedListService {
+  @override
+  bool get recoveryNeedsRepair => false;
+}
 
 class _MockCuratedListRepository extends Mock
     implements CuratedListRepository {}
@@ -133,8 +137,10 @@ void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
 
   Finder kindSegment(String label) => find.descendant(
-    of: find.byType(SegmentedToggle<ListsGalleryKind>),
-    matching: find.text(label),
+    of: find.byType(CollapsingToggle<ListsGalleryKind>),
+    matching: find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.label == label,
+    ),
   );
 
   /// Waits for the cards to slide across. The loading silhouettes shimmer for
@@ -176,7 +182,7 @@ void main() {
       child: const MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: ExploreListsTab()),
+        home: Scaffold(body: PeopleListsScope(child: ExploreListsTab())),
       ),
     );
 
@@ -198,12 +204,16 @@ void main() {
       expect(fanSlots, findsWidgets);
     });
 
-    testWidgets('offers no list creation', (tester) async {
+    testWidgets('offers list creation already', (tester) async {
       await tester.pumpWidget(buildPage());
       await tester.pump();
 
-      expect(kindSegment(l10n.peopleListsPeopleLabel), findsOneWidget);
-      expect(find.byType(DivineButton), findsNothing);
+      final create = tester.widget<DivineIconButton>(
+        find.byType(DivineIconButton),
+      );
+      expect(create.icon, DivineIconName.plus);
+      expect(create.semanticLabel, l10n.listCreateNewList);
+      expect(create.onPressed, isNotNull);
     });
 
     testWidgets('drops the status-bar inset above the switch', (tester) async {
@@ -212,12 +222,8 @@ void main() {
       await tester.pumpWidget(buildPage());
       await tester.pump();
 
-      final kindSwitch = find.byType(SegmentedToggle<ListsGalleryKind>);
+      final kindSwitch = find.byType(CollapsingToggle<ListsGalleryKind>);
       expect(tester.getTopLeft(kindSwitch), const Offset(16, 16));
-      expect(
-        tester.getTopRight(kindSwitch).dx,
-        tester.getSize(find.byType(Scaffold)).width - 16,
-      );
     });
   });
 
@@ -247,7 +253,7 @@ void main() {
           child: const MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: ExploreListsTab()),
+            home: Scaffold(body: PeopleListsScope(child: ExploreListsTab())),
           ),
         ),
       );
@@ -303,7 +309,7 @@ void main() {
           child: const MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: ExploreListsTab()),
+            home: Scaffold(body: PeopleListsScope(child: ExploreListsTab())),
           ),
         ),
       );
@@ -356,7 +362,7 @@ void main() {
           child: const MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: ExploreListsTab()),
+            home: Scaffold(body: PeopleListsScope(child: ExploreListsTab())),
           ),
         ),
       );
@@ -447,7 +453,9 @@ void main() {
                 child: const MaterialApp(
                   localizationsDelegates: appLocalizationsDelegates,
                   supportedLocales: AppLocalizations.supportedLocales,
-                  home: Scaffold(body: ExploreListsTab()),
+                  home: Scaffold(
+                    body: PeopleListsScope(child: ExploreListsTab()),
+                  ),
                 ),
               ),
             );
@@ -549,7 +557,7 @@ void main() {
           child: const MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: ExploreListsTab()),
+            home: Scaffold(body: PeopleListsScope(child: ExploreListsTab())),
           ),
         ),
       );
@@ -605,7 +613,7 @@ void main() {
             child: const MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(body: ExploreListsTab()),
+              home: Scaffold(body: PeopleListsScope(child: ExploreListsTab())),
             ),
           ),
         );
@@ -686,7 +694,7 @@ void main() {
             child: const MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(body: ExploreListsTab()),
+              home: Scaffold(body: PeopleListsScope(child: ExploreListsTab())),
             ),
           ),
         );
@@ -737,7 +745,11 @@ void main() {
                   controller = DefaultTabController.of(context);
                   return const Scaffold(
                     body: TabBarView(
-                      children: [ExploreListsTab(), SizedBox(), SizedBox()],
+                      children: [
+                        PeopleListsScope(child: ExploreListsTab()),
+                        SizedBox(),
+                        SizedBox(),
+                      ],
                     ),
                   );
                 },
@@ -807,7 +819,7 @@ void main() {
               create: (_) => ListsGalleryKindCubit(initialKind: kind),
             ),
           ],
-          child: child,
+          child: PeopleListsScope(child: child),
         );
 
     Widget buildSubject({
@@ -891,7 +903,7 @@ void main() {
       final b = cardRect(tester, 'People b');
       final c = cardRect(tester, 'People c');
       final kindSwitch = tester.getRect(
-        find.byType(SegmentedToggle<ListsGalleryKind>),
+        find.byType(CollapsingToggle<ListsGalleryKind>),
       );
       expect(a.left, 16);
       expect(a.top, kindSwitch.bottom + 16);
@@ -903,8 +915,61 @@ void main() {
       expect(c.top, moreOrLessEquals(a.bottom + 20));
     });
 
+    testWidgets('lines the switch and the create button up with the cards', (
+      tester,
+    ) async {
+      setTestWindowSize(tester, 393);
+      whenListen(
+        cubit,
+        const Stream<ListsDiscoveryState>.empty(),
+        initialState: ListsDiscoveryState(
+          videoStatus: ListsDiscoveryColumnStatus.success,
+          peopleStatus: ListsDiscoveryColumnStatus.success,
+          peopleLists: [_peopleList('a'), _peopleList('b')],
+        ),
+      );
+      await tester.pumpWidget(buildSubject());
+      await tester.pump();
+
+      final kindSwitch = tester.getRect(
+        find.byType(CollapsingToggle<ListsGalleryKind>),
+      );
+      final create = tester.getRect(
+        find.descendant(
+          of: find.byType(DivineIconButton),
+          matching: find.byType(Ink),
+        ),
+      );
+      expect(kindSwitch.left, cardRect(tester, 'People a').left);
+      expect(
+        create.right,
+        moreOrLessEquals(cardRect(tester, 'People b').right),
+      );
+      expect(create.center.dy, kindSwitch.center.dy);
+    });
+
+    testWidgets('asks which type of list to create', (tester) async {
+      whenListen(
+        cubit,
+        const Stream<ListsDiscoveryState>.empty(),
+        initialState: const ListsDiscoveryState(
+          videoStatus: ListsDiscoveryColumnStatus.success,
+          peopleStatus: ListsDiscoveryColumnStatus.success,
+        ),
+      );
+      await tester.pumpWidget(buildSubject());
+      await tester.pump();
+
+      await tester.tap(find.byType(DivineIconButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.listTypeSheetTitle), findsOneWidget);
+      expect(find.text(l10n.listTypeVideoList), findsOneWidget);
+      expect(find.text(l10n.listTypePeopleList), findsOneWidget);
+    });
+
     group('changing kind', () {
-      final kindSwitch = find.byType(SegmentedToggle<ListsGalleryKind>);
+      final kindSwitch = find.byType(CollapsingToggle<ListsGalleryKind>);
       final pill = find.descendant(
         of: kindSwitch,
         matching: find.byWidgetPredicate(
@@ -976,7 +1041,7 @@ void main() {
       ) async {
         await pumpBothKinds(tester);
         final resting = cardRect(tester, 'People crew');
-        final switchRect = tester.getRect(kindSwitch);
+        final switchCorner = tester.getTopLeft(kindSwitch);
 
         await tapKind(tester, l10n.searchVideosSectionHeader, partway);
 
@@ -988,8 +1053,8 @@ void main() {
         );
         // Side by side, like two pages.
         expect(coming.left, moreOrLessEquals(leaving.left + 393));
-        expect(tester.getRect(kindSwitch.first), switchRect);
-        expect(tester.getRect(kindSwitch.last), switchRect);
+        expect(tester.getTopLeft(kindSwitch.first), switchCorner);
+        expect(tester.getTopLeft(kindSwitch.last), switchCorner);
 
         await tester.pumpAndSettle();
         expect(cardRect(tester, 'Video skate').left, resting.left);
@@ -1003,7 +1068,7 @@ void main() {
         await tapKind(tester, l10n.searchVideosSectionHeader, partway);
         await tester.pumpAndSettle();
         final onVideos = tester.getRect(pill);
-        expect(onVideos.left, greaterThan(onPeople.right));
+        expect(onVideos.left, greaterThan(onPeople.left));
 
         await tapKind(tester, l10n.peopleListsPeopleLabel, partway);
         expect(
@@ -1058,7 +1123,7 @@ void main() {
     });
 
     group('scrolling', () {
-      final kindSwitch = find.byType(SegmentedToggle<ListsGalleryKind>);
+      final kindSwitch = find.byType(CollapsingToggle<ListsGalleryKind>);
 
       Future<void> pumpLongLists(WidgetTester tester) async {
         setTestWindowSize(tester, 393);
