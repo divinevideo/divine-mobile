@@ -2,6 +2,7 @@
 // ABOUTME: Covers the chooser, where each type leads, and what is offered.
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +51,7 @@ void main() {
     Widget buildSubject({
       bool videoAvailable = true,
       bool peopleAvailable = true,
+      ValueListenable<bool>? shown,
     }) {
       final service = _MockCuratedListService();
       when(() => service.recoveryNeedsRepair).thenReturn(!videoAvailable);
@@ -74,18 +76,25 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: MockGoRouterProvider(
+          // Above the navigator, where the app's router is.
+          builder: (context, child) => MockGoRouterProvider(
             goRouter: goRouter,
             child: BlocProvider<PeopleListsBloc>.value(
               value: bloc,
-              child: Scaffold(
-                body: CreateListAction(
-                  builder: (context, onCreate) => TextButton(
-                    onPressed: onCreate,
-                    child: const Text('create'),
-                  ),
-                ),
-              ),
+              child: child,
+            ),
+          ),
+          home: Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: shown ?? ValueNotifier(true),
+              builder: (context, isShown, _) => isShown
+                  ? CreateListAction(
+                      builder: (context, onCreate) => TextButton(
+                        onPressed: onCreate,
+                        child: const Text('create'),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
           ),
         ),
@@ -132,6 +141,28 @@ void main() {
           ),
         ).captured;
         expect(pushed, [RoutePaths.createPeopleList]);
+      });
+
+      testWidgets('still opens the choice when the button is gone by then', (
+        tester,
+      ) async {
+        final shown = ValueNotifier(true);
+        addTearDown(shown.dispose);
+        await tester.pumpWidget(buildSubject(shown: shown));
+        await tapCreate(tester);
+        shown.value = false;
+        await tester.pump();
+        expect(find.byType(CreateListAction), findsNothing);
+
+        await tester.tap(find.text(l10n.listTypePeopleList));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => goRouter.push<void>(
+            RoutePaths.createPeopleList,
+            extra: any(named: 'extra'),
+          ),
+        ).called(1);
       });
 
       testWidgets('skips the question when only one type is available', (

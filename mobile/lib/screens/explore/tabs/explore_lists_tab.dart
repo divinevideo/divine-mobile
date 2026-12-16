@@ -216,6 +216,14 @@ class _KindStackState extends State<_KindStack>
   /// The page on screen: a kind's index at rest, in between on the way.
   late final AnimationController _page;
 
+  /// Moves the one header to the chosen gallery, so that a screen reader stays
+  /// on the switch it has just used.
+  final GlobalKey _headerKey = GlobalKey();
+
+  /// Takes the place of the tab's own controller for the gallery not chosen,
+  /// so that a tap on the iOS status bar scrolls only the one on screen.
+  final _hiddenScroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -230,6 +238,7 @@ class _KindStackState extends State<_KindStack>
   @override
   void dispose() {
     _page.dispose();
+    _hiddenScroll.dispose();
     super.dispose();
   }
 
@@ -249,33 +258,53 @@ class _KindStackState extends State<_KindStack>
   @override
   Widget build(BuildContext context) {
     final selected = context.watch<ListsGalleryKindCubit>().state;
+    final tabScroll = PrimaryScrollController.maybeOf(context);
     return BlocListener<ListsGalleryKindCubit, ListsGalleryKind>(
       listener: _onKindChanged,
       // Keeps the cards that slide away off whatever is beside the tab.
       child: ClipRect(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // The chosen one goes on top: its switch covers the other's, and
-            // cards scrolled up under that one stay covered.
-            for (final kind in [
-              ...ListsGalleryKind.values.where((kind) => kind != selected),
-              selected,
-            ])
-              _KindLayer(
-                key: ValueKey(kind),
-                isSelected: kind == selected,
-                isMoving: _page.isAnimating,
-                child: _PagePosition(
-                  page: _page,
-                  index: kind.index,
-                  child: switch (kind) {
-                    ListsGalleryKind.people => widget.people,
-                    ListsGalleryKind.videos => widget.videos,
-                  },
-                ),
-              ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Two on a phone, more on a wider window with the large-screen
+            // layouts.
+            final columns = context.adaptiveLayout.gridColumns(
+              compact: 2,
+              width: constraints.maxWidth - 2 * _galleryMargin,
+            );
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                // The chosen one goes on top, so the cards scrolled up in the
+                // other pass under the header.
+                for (final kind in [
+                  ...ListsGalleryKind.values.where((kind) => kind != selected),
+                  selected,
+                ])
+                  _KindLayer(
+                    key: ValueKey(kind),
+                    isSelected: kind == selected,
+                    isMoving: _page.isAnimating,
+                    child: _PagePosition(
+                      page: _page,
+                      index: kind.index,
+                      columns: columns,
+                      header: kind == selected
+                          ? _GalleryHeader(key: _headerKey)
+                          : const SizedBox(height: CollapsingToggle.height),
+                      child: PrimaryScrollController(
+                        controller: kind == selected
+                            ? tabScroll ?? _hiddenScroll
+                            : _hiddenScroll,
+                        child: switch (kind) {
+                          ListsGalleryKind.people => widget.people,
+                          ListsGalleryKind.videos => widget.videos,
+                        },
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -315,11 +344,14 @@ class _KindLayer extends StatelessWidget {
   }
 }
 
-/// Tells the [_SlidingCards] of one gallery where it is.
+/// Tells one gallery where it is, how many columns fit, and what goes above its
+/// cards.
 class _PagePosition extends InheritedWidget {
   const _PagePosition({
     required this.page,
     required this.index,
+    required this.columns,
+    required this.header,
     required super.child,
   });
 
@@ -329,12 +361,22 @@ class _PagePosition extends InheritedWidget {
   /// The page this gallery is.
   final int index;
 
+  /// The cards in a row. Measured here once: measured inside the scroll view it
+  /// would rebuild every card on every frame of a scroll.
+  final int columns;
+
+  /// The [_GalleryHeader], or the space for it while the other gallery has it.
+  final Widget header;
+
   static _PagePosition of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_PagePosition>()!;
 
   @override
   bool updateShouldNotify(_PagePosition oldWidget) =>
-      page != oldWidget.page || index != oldWidget.index;
+      page != oldWidget.page ||
+      index != oldWidget.index ||
+      columns != oldWidget.columns ||
+      header != oldWidget.header;
 }
 
 /// The part of a gallery under the switch, as wide as the tab, that slides a
@@ -374,44 +416,35 @@ class _GalleryScrollView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverFloatingHeader(
-            animationStyle: MediaQuery.disableAnimationsOf(context)
-                ? AnimationStyle.noAnimation
-                : null,
-            child: const _GalleryGround(
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  _galleryMargin,
-                  _galleryMargin,
-                  _galleryMargin - _createButtonOverhang,
-                  _switchGap,
-                ),
-                child: _GalleryHeader(),
+    final position = _PagePosition.of(context);
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverFloatingHeader(
+          animationStyle: MediaQuery.disableAnimationsOf(context)
+              ? AnimationStyle.noAnimation
+              : null,
+          child: _GalleryGround(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                _galleryMargin,
+                _galleryMargin,
+                _galleryMargin - _createButtonOverhang,
+                _switchGap,
               ),
+              child: position.header,
             ),
           ),
-          sliverBuilder(
-            context,
-            // Two on a phone, more on a wider window with the large-screen
-            // layouts.
-            context.adaptiveLayout.gridColumns(
-              compact: 2,
-              width: constraints.maxWidth - 2 * _galleryMargin,
-            ),
-          ),
-        ],
-      ),
+        ),
+        sliverBuilder(context, position.columns),
+      ],
     );
   }
 }
 
 /// The kind switch, and the button that creates a list across from it.
 class _GalleryHeader extends StatelessWidget {
-  const _GalleryHeader();
+  const _GalleryHeader({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -500,7 +533,7 @@ class _VideoListsGallery extends StatelessWidget {
       itemCount: lists.length,
       itemBuilder: (context, index) => _VideoListCard(
         // A list can drop out as it completes, so cards can change slots;
-        // the key keeps each card's image state with its list.
+        // the key keeps one list's images from showing on another's card.
         key: ValueKey(lists[index].list.authorScopedId),
         result: lists[index],
         index: index,

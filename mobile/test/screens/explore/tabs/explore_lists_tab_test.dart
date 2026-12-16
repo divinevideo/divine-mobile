@@ -3,6 +3,7 @@
 // ABOUTME: states, and card navigation.
 
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
@@ -1080,6 +1081,24 @@ void main() {
         expect(tester.getRect(pill), onPeople);
       });
 
+      testWidgets('keeps a screen reader on the switch it used', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await pumpBothKinds(tester);
+        final videos = find.bySemanticsLabel(l10n.searchVideosSectionHeader);
+        final before = tester.getSemantics(videos);
+        expect(before.flagsCollection.isSelected, isNot(Tristate.isTrue));
+
+        await tapKind(tester, l10n.searchVideosSectionHeader, partway);
+        await tester.pumpAndSettle();
+
+        final after = tester.getSemantics(videos);
+        expect(after.id, before.id);
+        expect(after.flagsCollection.isSelected, Tristate.isTrue);
+        handle.dispose();
+      });
+
       testWidgets('turns round from where the cards are', (tester) async {
         await pumpBothKinds(tester);
         final resting = cardRect(tester, 'People crew').left;
@@ -1190,6 +1209,65 @@ void main() {
         await showPeople(tester);
         expect(tester.getTopLeft(card), left);
         expect(kindSwitch.hitTestable(), findsOneWidget);
+      });
+
+      testWidgets(
+        'a status bar tap leaves the kind not shown where it was',
+        (tester) async {
+          await pumpLongLists(tester);
+          await scrollBy(tester, 900);
+          await scrollBy(tester, -24);
+          final card = find.text('People 8');
+          final left = tester.getTopLeft(card);
+          await showVideos(tester);
+          await scrollBy(tester, 900);
+          expect(find.text('Video 0').hitTestable(), findsNothing);
+
+          // What Scaffold does on a tap on the iOS status bar.
+          final scaffold = tester.element(find.byType(ExploreListsView));
+          PrimaryScrollController.of(scaffold).animateTo(
+            0,
+            duration: const Duration(milliseconds: 100),
+            curve: Curves.linear,
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Video 0').hitTestable(), findsOneWidget);
+
+          await showPeople(tester);
+          // A scroll held back while hidden would play now.
+          await tester.pumpAndSettle();
+          expect(tester.getTopLeft(card), left);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets('does not rebuild the cards on screen', (tester) async {
+        await pumpLongLists(tester);
+        final card = find.ancestor(
+          of: find.text('People 4'),
+          matching: find.byType(DivineListThumbnail),
+        );
+        final before = tester.widget(card);
+        final top = tester.getTopLeft(card).dy;
+
+        await scrollBy(tester, 20);
+
+        expect(tester.getTopLeft(card).dy, lessThan(top));
+        expect(tester.widget(card), same(before));
+      });
+
+      testWidgets('pulling down at the top reloads the lists', (tester) async {
+        when(() => cubit.load()).thenAnswer((_) async {});
+        await pumpLongLists(tester);
+
+        await tester.fling(
+          find.byType(CustomScrollView),
+          const Offset(0, 400),
+          1000,
+        );
+        await tester.pumpAndSettle();
+
+        verify(() => cubit.load()).called(1);
       });
     });
 

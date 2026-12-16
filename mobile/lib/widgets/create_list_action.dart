@@ -55,13 +55,17 @@ class CreateListAction extends ConsumerWidget {
     BuildContext context,
     List<_NewListType> types,
   ) async {
+    // The button can be gone by the time a type is picked: Explore rebuilds its
+    // gallery whenever a block or an account changes.
+    final outlasting = Navigator.of(context, rootNavigator: true).context;
     final type = types.length == 1 ? types.single : await _pickType(context);
-    if (type == null || !context.mounted) return;
+    if (type == null || !outlasting.mounted) return;
+    final opener = context.mounted ? context : outlasting;
     switch (type) {
       case _NewListType.video:
-        await showListInfoSheet(context);
+        await showListInfoSheet(opener);
       case _NewListType.people:
-        await const CreatePeopleListRouteData().push<void>(context);
+        await const CreatePeopleListRouteData().push<void>(opener);
     }
   }
 
