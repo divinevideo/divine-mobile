@@ -54,6 +54,22 @@ class _GuardedDiagnosticRelay extends _DiagnosticRelay {
   bool get supportsGuardedPublish => true;
 }
 
+const _signingKey =
+    '5ee1c8000ab28edd64d74a7d951ac2dd559814887b1b9e1ac7c5f89e96125c12';
+
+Event _signed(int kind, String content) =>
+    Event(getPublicKey(_signingKey), kind, [], content)..sign(_signingKey);
+
+/// The id [_frame] gives the [n]th event.
+String _frameId(int n) => n.toRadixString(16).padLeft(64, '0');
+
+/// An EVENT frame with only what the pool reads, so a test can send hundreds
+/// without signing each.
+List<dynamic> _frame(int kind, int n) => [
+  'EVENT',
+  {'id': _frameId(n), 'kind': kind, 'content': ''},
+];
+
 void main() {
   group('Relay diagnostics', () {
     late List<RelayDiagnostic> diagnostics;
@@ -359,7 +375,9 @@ void main() {
     test('categorizes a refused publish by its NIP-01 prefix', () async {
       final relay = _DiagnosticRelay('wss://relay.example');
       expect(await nostr.relayPool.add(relay), isTrue);
-      final eventId = 'b' * 64;
+      final note = _signed(EventKind.textNote, 'hi');
+      final eventId = note.id;
+      expect(await nostr.relayPool.send(['EVENT', note.toJson()]), isTrue);
 
       await relay.deliver([
         'OK',
@@ -382,7 +400,9 @@ void main() {
     test('does not log an accepted OK as a refusal', () async {
       final relay = _DiagnosticRelay('wss://relay.example');
       expect(await nostr.relayPool.add(relay), isTrue);
-      final eventId = 'c' * 64;
+      final note = _signed(EventKind.textNote, 'hi');
+      final eventId = note.id;
+      expect(await nostr.relayPool.send(['EVENT', note.toJson()]), isTrue);
 
       await relay.deliver([
         'OK',
@@ -441,7 +461,7 @@ void main() {
             entry.message,
       ];
       expect(settled.where((line) => line.contains(wrap.id)), isEmpty);
-      expect(settled, contains(contains('<ephemeral gift wrap>')));
+      expect(settled, contains(contains('<unknown event id>')));
       expect(settled, contains(contains(note.id)));
     });
 
@@ -471,7 +491,7 @@ void main() {
           if (entry.site == RelayDiagnosticSite.requestSettlement)
             entry.message,
       ];
-      expect(settled, contains(contains('<ephemeral gift wrap>')));
+      expect(settled, contains(contains('<unknown event id>')));
       expect(settled.where((line) => line.contains(wrap.id)), isEmpty);
     });
 
@@ -503,6 +523,207 @@ void main() {
         );
       },
     );
+
+    group('naming an event in an OK line', () {
+      const unknownEventId = '<unknown event id>';
+      const malformedEventId = '<malformed event id>';
+      late _DiagnosticRelay relay;
+
+      setUp(() async {
+        relay = _DiagnosticRelay('wss://relay.example');
+        expect(await nostr.relayPool.add(relay), isTrue);
+      });
+
+      List<String> settled() => [
+        for (final entry in diagnostics)
+          if (entry.site == RelayDiagnosticSite.requestSettlement)
+            entry.message,
+      ];
+
+      String okLine(Relay from, List<dynamic> frame) =>
+          nostr.relayPool.okResponseLine(from, frame);
+
+      test('names an ordinary publish and the relay reply in full', () async {
+        final note = _signed(EventKind.textNote, 'hi');
+        expect(await nostr.relayPool.send(['EVENT', note.toJson()]), isTrue);
+        final frame = ['OK', note.id, false, 'blocked: not on the list'];
+
+        await relay.deliver(frame);
+
+        expect(settled(), contains(contains(note.id)));
+        expect(
+          okLine(relay, frame),
+          '📡 OK response from ${relay.url}: '
+          '[OK, ${note.id}, false, blocked: not on the list]',
+        );
+      });
+
+      test(
+        'names a guarded ordinary publish and the relay reply in full',
+        () async {
+          final guarded = _GuardedDiagnosticRelay('wss://guarded.example');
+          expect(await nostr.relayPool.add(guarded), isTrue);
+          final note = _signed(EventKind.textNote, 'hi');
+          expect(
+            await nostr.relayPool.send([
+              'EVENT',
+              note.toJson(),
+            ], canPublish: () => true),
+            isTrue,
+          );
+          expect(guarded.sent.last, isA<GuardedPublishFrame>());
+          final frame = ['OK', note.id, false, 'blocked: not on the list'];
+
+          await guarded.deliver(frame);
+
+          expect(settled(), contains(contains(note.id)));
+          expect(okLine(guarded, frame), contains('blocked: not on the list'));
+        },
+      );
+
+      test('names no ephemeral gift wrap, however many wraps followed it, '
+          'and drops the relay reply', () async {
+        final wrap = _signed(EventKind.ephemeralGiftWrap, 'sealed');
+        expect(await nostr.relayPool.send(['EVENT', wrap.toJson()]), isTrue);
+        for (var n = 0; n < RelayPool.ordinaryEventIdLimit * 2; n++) {
+          await nostr.relayPool.send(_frame(EventKind.ephemeralGiftWrap, n));
+        }
+        final frame = ['OK', wrap.id, false, 'blocked: ${wrap.id}'];
+
+        await relay.deliver(frame);
+
+        expect(settled().where((line) => line.contains(wrap.id)), isEmpty);
+        expect(settled(), contains(contains(unknownEventId)));
+        expect(
+          okLine(relay, frame),
+          '📡 OK response from ${relay.url}: [OK, $unknownEventId, false]',
+        );
+      });
+
+      test('names no event this pool never sent, and drops the relay '
+          'reply', () async {
+        final stranger = 'd' * 64;
+        final frame = ['OK', stranger, true, 'duplicate: $stranger'];
+
+        await relay.deliver(frame);
+
+        expect(settled().where((line) => line.contains(stranger)), isEmpty);
+        expect(settled(), contains(contains(unknownEventId)));
+        expect(
+          okLine(relay, frame),
+          '📡 OK response from ${relay.url}: [OK, $unknownEventId, true]',
+        );
+      });
+
+      test('marks an id that cannot be an event id as malformed, and drops '
+          'the relay reply', () async {
+        const reply = 'blocked: from 203.0.113.9';
+
+        await relay.deliver(['OK', 'not-a-hex-id', false, reply]);
+
+        expect(settled(), hasLength(1));
+        expect(settled().single, contains(malformedEventId));
+        expect(settled().single, isNot(contains('not-a-hex-id')));
+        expect(
+          okLine(relay, ['OK', 'not-a-hex-id', false, reply]),
+          '📡 OK response from ${relay.url}: [OK, $malformedEventId, false]',
+        );
+        expect(
+          okLine(relay, ['OK', 42, true, reply]),
+          '📡 OK response from ${relay.url}: [OK, $malformedEventId, true]',
+        );
+      });
+
+      test('names no event whose kind the pool could not read', () async {
+        final noKind = _frameId(1);
+        final textKind = _frameId(2);
+        await nostr.relayPool.send([
+          'EVENT',
+          {'id': noKind, 'content': ''},
+        ]);
+        await nostr.relayPool.send([
+          'EVENT',
+          {'id': textKind, 'kind': '21059', 'content': ''},
+        ]);
+
+        await relay.deliver(['OK', noKind, true, '']);
+        await relay.deliver(['OK', textKind, true, '']);
+
+        expect(
+          settled().where(
+            (line) => line.contains(noKind) || line.contains(textKind),
+          ),
+          isEmpty,
+        );
+        expect(settled(), hasLength(2));
+        expect(settled(), everyElement(contains(unknownEventId)));
+      });
+
+      test(
+        'marks an id this pool sent but that is not 64 hex as malformed',
+        () async {
+          await nostr.relayPool.send([
+            'EVENT',
+            {'id': 'not-a-hex-id', 'kind': EventKind.textNote, 'content': ''},
+          ]);
+
+          await relay.deliver(['OK', 'not-a-hex-id', true, 'duplicate: no']);
+
+          expect(settled().single, contains(malformedEventId));
+          expect(settled().single, isNot(contains('not-a-hex-id')));
+          expect(
+            okLine(relay, ['OK', 'not-a-hex-id', true, 'duplicate: no']),
+            '📡 OK response from ${relay.url}: [OK, $malformedEventId, true]',
+          );
+        },
+      );
+
+      test(
+        'drops the relay reply when the id slot spells a placeholder',
+        () async {
+          for (final slot in [malformedEventId, unknownEventId]) {
+            expect(
+              okLine(relay, ['OK', slot, false, 'blocked: names the relay']),
+              '📡 OK response from ${relay.url}: [OK, $malformedEventId, false]',
+            );
+          }
+        },
+      );
+
+      test('forgets an ordinary publish once newer ones push it out, and '
+          'still names the newer ones', () async {
+        final first = _signed(EventKind.textNote, 'first');
+        expect(await nostr.relayPool.send(['EVENT', first.toJson()]), isTrue);
+        for (var n = 0; n < RelayPool.ordinaryEventIdLimit; n++) {
+          await nostr.relayPool.send(_frame(EventKind.textNote, n));
+        }
+        final newest = _frameId(RelayPool.ordinaryEventIdLimit - 1);
+
+        await relay.deliver(['OK', first.id, true, '']);
+        await relay.deliver(['OK', newest, true, '']);
+
+        expect(settled().where((line) => line.contains(first.id)), isEmpty);
+        expect(settled(), contains(contains(newest)));
+        expect(
+          okLine(relay, ['OK', first.id, false, 'blocked: no']),
+          '📡 OK response from ${relay.url}: [OK, $unknownEventId, false]',
+        );
+      });
+
+      test('names the AUTH answer a relay settles, with its reply', () async {
+        await relay.deliver(['AUTH', 'test-challenge']);
+        final authFrame = relay.sent.firstWhere(
+          (message) => message.first == 'AUTH',
+        );
+        final authEventId = (authFrame[1] as Map)['id'] as String;
+        final frame = ['OK', authEventId, false, 'restricted: not on the list'];
+
+        expect(okLine(relay, frame), contains('restricted: not on the list'));
+        await relay.deliver(frame);
+
+        expect(settled(), contains(contains(authEventId)));
+      });
+    });
 
     test('keeps an unrecognized EOSE subscription id out of the log', () async {
       final relay = _DiagnosticRelay('wss://relay.example');

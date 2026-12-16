@@ -179,13 +179,20 @@ class RelayPool {
   final LinkedHashSet<String> _recentlyReleasedSubIds = LinkedHashSet<String>();
   static const int _recentlyReleasedSubIdLimit = 64;
 
-  /// Ids of the ephemeral gift wraps (kind 21059) this pool wrote, newest
-  /// last. The `OK` and replay lines name none of them whole or in part: such
-  /// a wrap carries a typing signal (#11819), and its id is what would tie a
-  /// support log to the moment someone typed. Decided by kind, as
-  /// `NostrClient` keeps these wraps out of its event cache.
-  final LinkedHashSet<String> _ephemeralWrapIds = LinkedHashSet<String>();
-  static const int _ephemeralWrapIdLimit = 256;
+  /// Ids of the ordinary events (any kind but the ephemeral gift wrap) this
+  /// pool wrote, newest last. The `OK` and replay lines name an event only
+  /// when its id is here: a kind 21059 wrap carries a typing signal (#11819),
+  /// and its id is what would tie a support log to the moment someone typed.
+  /// Listing what is safe to name, rather than what is not, means an id that
+  /// was evicted or never sent loses detail instead of gaining it.
+  final LinkedHashSet<String> _ordinaryEventIds = LinkedHashSet<String>();
+
+  /// How many ids [_ordinaryEventIds] keeps before dropping the oldest.
+  @visibleForTesting
+  static const int ordinaryEventIdLimit = 1024;
+
+  static const String _unknownEventId = '<unknown event id>';
+  static const String _malformedEventId = '<malformed event id>';
 
   /// The id of [message] when it is an ephemeral gift wrap EVENT.
   String? _ephemeralWrapId(List<dynamic> message) {
@@ -198,32 +205,60 @@ class RelayPool {
     return id is String ? id : null;
   }
 
-  void _rememberEphemeralWrap(List<dynamic> message) {
-    final id = _ephemeralWrapId(message);
-    if (id == null) return;
-    _ephemeralWrapIds
+  /// Remembers the id of [message] when it is an EVENT of a known kind other
+  /// than the ephemeral gift wrap. A frame that cannot be classified is not
+  /// remembered.
+  void _rememberOrdinaryEvent(List<dynamic> message) {
+    if (message.length < 2 || message[0] != 'EVENT') return;
+    final event = message[1];
+    if (event is! Map) return;
+    final kind = event['kind'];
+    final id = event['id'];
+    if (kind is! int || kind == EventKind.ephemeralGiftWrap || id is! String) {
+      return;
+    }
+    _ordinaryEventIds
       ..remove(id)
       ..add(id);
-    if (_ephemeralWrapIds.length > _ephemeralWrapIdLimit) {
-      _ephemeralWrapIds.remove(_ephemeralWrapIds.first);
+    if (_ordinaryEventIds.length > ordinaryEventIdLimit) {
+      _ordinaryEventIds.remove(_ordinaryEventIds.first);
     }
   }
 
-  /// [eventId] for a log line, or a placeholder in its place when it is an
-  /// ephemeral gift wrap this pool wrote.
-  String _sentEventIdForLog(String eventId) =>
-      _ephemeralWrapIds.contains(eventId) ? '<ephemeral gift wrap>' : eventId;
+  /// Whether [id] may be named in a log: the 64-hex id of an ordinary event
+  /// this pool wrote, or of the AUTH answer it is still waiting on an `OK` for.
+  bool _isNameableEventId(Object? id) =>
+      id is String &&
+      _hexEventId.hasMatch(id) &&
+      (_ordinaryEventIds.contains(id) || _pendingAuthEvents.containsKey(id));
 
-  /// The developer log omits the relay's free-text reply for a typing wrap.
-  /// The reply can quote the wrap or its identifiers.
+  /// [eventId] for a log line when it is [_isNameableEventId], else a
+  /// placeholder: unknown for a well-formed id, malformed for anything that
+  /// cannot be an event id (the `OK` id slot is relay text until checked, and a
+  /// non-hex id cannot be a wrap id).
+  String _sentEventIdForLog(Object? eventId) {
+    if (_isNameableEventId(eventId)) return eventId as String;
+    return eventId is String && _hexEventId.hasMatch(eventId)
+        ? _unknownEventId
+        : _malformedEventId;
+  }
+
+  /// The developer log omits an id that is not [_isNameableEventId], and the
+  /// relay's free-text reply with it: the reply can quote the event or its
+  /// identifiers.
   List<dynamic> _okFrameForLog(List<dynamic> frame) {
-    if (frame.length < 2 || !_ephemeralWrapIds.contains(frame[1])) return frame;
+    if (frame.length < 2 || _isNameableEventId(frame[1])) return frame;
     return [
       'OK',
-      '<ephemeral gift wrap>',
+      _sentEventIdForLog(frame[1]),
       if (frame.length > 2 && frame[2] is bool) frame[2],
     ];
   }
+
+  /// The developer log line for an `OK` [frame] from [relay].
+  @visibleForTesting
+  String okResponseLine(Relay relay, List<dynamic> frame) =>
+      '📡 OK response from ${relay.url}: ${_okFrameForLog(frame)}';
 
   List<EventFilter> eventFilters;
 
@@ -505,11 +540,6 @@ class RelayPool {
   /// [_isExplicitAuthRequiredReason] and [_isRestrictedReason] read it too.
   String _closedReasonCategory(String reason) =>
       relayRefusalCategoryForDiagnostics(reason);
-
-  /// [eventId] when it is 64 lowercase hex characters, or a placeholder:
-  /// the `OK` id slot is relay text until checked.
-  static String _eventIdForDiagnostics(String eventId) =>
-      _hexEventId.hasMatch(eventId) ? eventId : '<malformed event id>';
 
   static final RegExp _hexEventId = RegExp(r'^[0-9a-f]{64}$');
 
@@ -1799,6 +1829,8 @@ class RelayPool {
   }
 
   void _broadcaseToCache(Map<String, dynamic> event) {
+    // Not remembered in [_ordinaryEventIds]: this runs for every received
+    // event, and that volume would evict the ids of in-flight publishes.
     for (final relay in _cacheRelaysSnapshot()) {
       relay.send(["EVENT", event]);
     }
@@ -3644,7 +3676,7 @@ class RelayPool {
         }
       }
     } else if (messageType == "OK") {
-      log('📡 OK response from ${relay.url}: ${_okFrameForLog(json)}');
+      log(okResponseLine(relay, json));
 
       // Check if this OK is for an AUTH event
       final eventId = _stringAt(relay, json, 1, 'OK event id');
@@ -3668,7 +3700,7 @@ class RelayPool {
         success ? RelayDiagnosticLevel.info : RelayDiagnosticLevel.warning,
         relay.url,
         'Relay settled event '
-        '${_sentEventIdForLog(_eventIdForDiagnostics(eventId))} with OK '
+        '${_sentEventIdForLog(eventId)} with OK '
         'accepted=$success$settlementReason',
       );
 
@@ -4720,7 +4752,7 @@ class RelayPool {
     List<String>? targetRelays,
     DateTime? deadline,
   }) async {
-    _rememberEphemeralWrap(message);
+    _rememberOrdinaryEvent(message);
     final sentTo = <String>[];
     final attemptedRelayUrls = <String>{};
 

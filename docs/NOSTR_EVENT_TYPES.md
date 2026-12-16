@@ -432,7 +432,10 @@ their own part of one split-screen video
   ledger, the pending wrap queue or the Nostr event cache, and they never raise
   a notification. A sent signal is never copied to the account itself, queued,
   retried or cached, and no log line names the person, the one-time key or the
-  wrap id (the relay pool logs a kind 21059 id as `<ephemeral gift wrap>`).
+  wrap id (the relay pool names an event id and the relay's reply in an `OK`
+  line only for an ordinary event it sent or an AUTH answer it awaits, and
+  logs any other well-formed id, a wrap's included, as `<unknown event id>`
+  and an id that is not 64 hex characters as `<malformed event id>`).
   The typing read's own rejections do not log the wrap ID or sender; the relay
   pool's shared checks, which run for every kind, still log
   the public ID of an event whose id or signature is invalid, that falls
