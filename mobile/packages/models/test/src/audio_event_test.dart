@@ -1635,6 +1635,46 @@ void main() {
           isNull,
         );
       });
+
+      test('names no source for a bundled sound at another web address', () {
+        expect(
+          storedWithAsset(url: 'https://example.com/yay.m4a').resolvedSource,
+          isNull,
+        );
+        expect(
+          storedWithAsset(
+            id: '${AudioEvent.bundledMarker}_wednesday',
+            url: 'https://example.com/wednesday.m4a',
+          ).resolvedSource,
+          isNull,
+        );
+      });
+
+      test('a stored web address other than its copy is read as the copy', () {
+        final restored = AudioEvent.fromJson(
+          storedWithAsset(url: 'https://example.com/yay.m4a').toJson(),
+        );
+
+        expect(restored.url, moved.url);
+        expect(
+          restored.resolvedSource,
+          (kind: AudioSourceKind.network, path: moved.url),
+        );
+      });
+
+      test('a voice effect from another web address is remade from the '
+          'copy', () {
+        const processed = '/documents/voice_effect_audio/yay.m4a';
+        final restored = AudioEvent.fromJson(
+          storedWithAsset(
+            url: processed,
+            originalUrl: 'https://example.com/yay.m4a',
+          ).toJson(),
+        );
+
+        expect(restored.url, processed);
+        expect(restored.originalUrl, moved.url);
+      });
     });
 
     group('toTags', () {
