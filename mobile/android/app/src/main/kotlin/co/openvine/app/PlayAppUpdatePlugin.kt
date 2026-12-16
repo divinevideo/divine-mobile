@@ -4,7 +4,9 @@
 package co.openvine.app
 
 import android.app.Activity
+import android.content.Context
 import android.util.Log
+import com.google.android.gms.tasks.Task
 import com.google.android.play.core.appupdate.AppUpdateInfo
 import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
@@ -24,8 +26,10 @@ import io.flutter.plugin.common.MethodChannel
  * installs alone. On a device without the Play Store every call fails, and
  * Dart falls back to the store link.
  */
-class PlayAppUpdatePlugin :
-    FlutterPlugin,
+class PlayAppUpdatePlugin(
+    private val createAppUpdateManager: (Context) -> AppUpdateManager =
+        AppUpdateManagerFactory::create,
+) : FlutterPlugin,
     ActivityAware,
     MethodChannel.MethodCallHandler {
 
@@ -40,12 +44,12 @@ class PlayAppUpdatePlugin :
     private var appUpdateManager: AppUpdateManager? = null
     private var activity: Activity? = null
 
-    // Set while an update this process started may still be running, so a
-    // return to the app resumes it without asking Play on every resume.
-    private var immediateUpdateStarted = false
+    // True while Play's update screen is open, so a resume that arrives
+    // before it closes does not open a second one.
+    private var updateFlowShowing = false
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-        appUpdateManager = AppUpdateManagerFactory.create(binding.applicationContext)
+        appUpdateManager = createAppUpdateManager(binding.applicationContext)
         channel = MethodChannel(binding.binaryMessenger, CHANNEL).also {
             it.setMethodCallHandler(this)
         }
@@ -109,8 +113,7 @@ class PlayAppUpdatePlugin :
                     result.success("unavailable")
                     return@addOnSuccessListener
                 }
-                immediateUpdateStarted = true
-                manager.startUpdateFlow(info, activity, immediateOptions)
+                launchUpdateFlow(manager, info, activity)
                     .addOnSuccessListener { code ->
                         val outcome = when (code) {
                             Activity.RESULT_OK -> "accepted"
@@ -118,12 +121,10 @@ class PlayAppUpdatePlugin :
                             // ActivityResult.RESULT_IN_APP_UPDATE_FAILED.
                             else -> "failed"
                         }
-                        if (outcome != "accepted") immediateUpdateStarted = false
                         result.success(outcome)
                     }
                     .addOnFailureListener { e ->
                         Log.w(TAG, "Play update flow failed to start", e)
-                        immediateUpdateStarted = false
                         result.success("failed")
                     }
             }
@@ -141,18 +142,36 @@ class PlayAppUpdatePlugin :
             info.isUpdateTypeAllowed(immediateOptions)
     }
 
+    private fun launchUpdateFlow(
+        manager: AppUpdateManager,
+        info: AppUpdateInfo,
+        activity: Activity,
+    ): Task<Int> {
+        updateFlowShowing = true
+        return manager.startUpdateFlow(info, activity, immediateOptions)
+            .addOnCompleteListener { updateFlowShowing = false }
+    }
+
     /**
      * Brings back Play's update screen when the user left the app while an
      * update it started was still downloading, as Play asks apps to do.
+     *
+     * Play keeps that state across process death, so this asks Play on every
+     * resume rather than remembering the update in memory: a reclaimed process
+     * starts a fresh plugin that knows nothing about it.
      */
     fun resumeInterruptedUpdate() {
-        if (!immediateUpdateStarted) return
+        if (updateFlowShowing) return
         val manager = appUpdateManager ?: return
         manager.appUpdateInfo.addOnSuccessListener { info ->
             val activity = activity ?: return@addOnSuccessListener
-            if (info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
-                manager.startUpdateFlow(info, activity, immediateOptions)
+            if (updateFlowShowing ||
+                info.updateAvailability() != UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
+            ) {
+                return@addOnSuccessListener
             }
+            launchUpdateFlow(manager, info, activity)
+                .addOnFailureListener { e -> Log.w(TAG, "Play update flow failed to resume", e) }
         }
     }
 }
