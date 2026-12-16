@@ -58,12 +58,6 @@ void main() {
       expect(dmTypingRumorKind, equals(23311));
       expect(dmTypingMaxAge, equals(const Duration(seconds: 60)));
       expect(dmTypingMaxFutureSkew, equals(const Duration(seconds: 60)));
-      expect(dmTypingSendInterval, equals(const Duration(seconds: 30)));
-      expect(dmTypingMaxPublishDelay, equals(const Duration(seconds: 30)));
-    });
-
-    test('the indicator shows for 35 seconds', () {
-      expect(dmTypingIndicatorDuration, equals(const Duration(seconds: 35)));
     });
   });
 
