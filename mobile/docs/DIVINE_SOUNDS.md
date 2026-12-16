@@ -58,6 +58,8 @@ The manifest lists such a sound without an `assetPath`, and `movedBundledSounds`
 
 To move another sound: publish it, add its manifest id, URL, event id and duration to `movedBundledSounds`, drop its `assetPath` from the manifest and delete the file. In the same change, set `durationMs` to the published copy's and `edited` where the event says so. `test/services/sound_library_service_test.dart` checks that every manifest sound ships its file or has a moved copy, and that both list a moved sound at the same length.
 
+To publish one of these again, for instance to replace its file, update its URL, event id and duration in `movedBundledSounds` in the same release. The newest-event rule in [Publishing](#publishing) does not reach them: until the table changes, the app keeps playing the old copy and referencing the old event, For you hides the new event by its `divine_sound` id, and New and search offer it as a separate library sound, so Popular splits the sound's count between the two events.
+
 ## Publishing
 
 No Divine sound account publishes the shipped sounds. The 22 whose licence allows it went out with the imported library on 2026-11-24: the importer's `app` source (`tools/sound_import/app_sounds.dart`) read them from the manifest and the library account signed them, each with its manifest id as the `divine_sound` tag (see [The imported library](#the-imported-library)). The other 69 have no licence or an unknown one and are not published at all.
