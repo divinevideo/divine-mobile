@@ -1,6 +1,7 @@
 // ABOUTME: Finds the series a video is an episode of, and its place in it.
 // ABOUTME: Backs SeriesChip; an ordinary video never creates one of these.
 
+import 'package:collection/collection.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -37,26 +38,28 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
   /// The video's own `kind:pubkey:d-tag` address.
   final String _episodeCoordinate;
 
-  int _revision = 0;
+  CuratedList? _relaySeries;
+  CuratedList? _ownedSeries;
+  int _loadGeneration = 0;
 
   /// Reads the series and emits where the video sits in it.
   Future<void> load({CuratedList? Function()? currentOwnedSeries}) async {
-    final revision = ++_revision;
+    final generation = ++_loadGeneration;
     try {
+      final owned = currentOwnedSeries?.call();
+      if (owned != null && _hasPendingEpisodeEdit(owned)) {
+        applyLocalRevision(owned);
+      }
       final series = await _repository.fetchSeriesContaining(
         seriesCoordinate: _seriesCoordinate,
         episodeCoordinate: _episodeCoordinate,
       );
-      if (revision != _revision) return;
-      // A send can finish locally before a relay serves the new revision.
-      final owned = currentOwnedSeries?.call();
-      if (series != null && owned != null && _isNewer(owned, series)) {
-        applyLocalRevision(owned);
-        return;
-      }
-      emitIfOpen(_episodeIn(series) ?? const VideoSeriesNone());
+      if (generation != _loadGeneration || isClosed) return;
+      _relaySeries = series;
+      _ownedSeries = currentOwnedSeries?.call() ?? _ownedSeries;
+      _emitCurrentEpisode();
     } on Object catch (error, stackTrace) {
-      if (revision != _revision) return;
+      if (generation != _loadGeneration || isClosed) return;
       Log.error(
         'Reading the series of a video failed',
         name: 'VideoSeriesCubit',
@@ -67,16 +70,39 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
       // The repository answers null for every failure it expects, so a
       // throw is a defect.
       addError(Reportable(error, context: 'load'), stackTrace);
-      emitIfOpen(const VideoSeriesNone());
+      _relaySeries = null;
+      _emitCurrentEpisode();
     }
   }
 
-  /// Applies an owned row loaded after the chip already received a relay row.
-  void applyNewerLocalRevision(CuratedList list) {
-    final current = state;
-    if (current is VideoSeriesEpisode && _isNewer(list, current.series)) {
-      applyLocalRevision(list);
-    }
+  /// Uses the current device's list after the owner changes it.
+  void applyLocalRevision(CuratedList? list) {
+    _ownedSeries = list;
+    _emitCurrentEpisode();
+  }
+
+  void _emitCurrentEpisode() {
+    final owned = _ownedSeries;
+    final relay = _relaySeries;
+    // A send can finish locally before a relay serves the new revision.
+    final useOwned =
+        owned != null &&
+        (_hasPendingEpisodeEdit(owned) ||
+            (relay != null && _isNewer(owned, relay)));
+    final series = useOwned ? owned : relay;
+    final episode = series != null && series.isSeries && series.isPublic
+        ? _episodeIn(series)
+        : null;
+    emitIfOpen(episode ?? const VideoSeriesNone());
+  }
+
+  bool _hasPendingEpisodeEdit(CuratedList list) {
+    final baseline = list.localEditDraft?.baseline;
+    return baseline != null &&
+        !const ListEquality<String>().equals(
+          baseline.videoEventIds,
+          list.videoEventIds,
+        );
   }
 
   bool _isNewer(CuratedList owned, CuratedList remote) {
@@ -89,13 +115,6 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
     return ownedId != null &&
         remoteId != null &&
         ownedId.compareTo(remoteId) < 0;
-  }
-
-  /// Uses the current device's list after the owner changes it.
-  void applyLocalRevision(CuratedList list) {
-    _revision++;
-    final episode = list.isSeries && list.isPublic ? _episodeIn(list) : null;
-    emitIfOpen(episode ?? const VideoSeriesNone());
   }
 
   VideoSeriesEpisode? _episodeIn(CuratedList? series) {

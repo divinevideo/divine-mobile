@@ -171,6 +171,7 @@ void main() {
 
           localLists.updateList(
             _series.copyWith(
+              updatedAt: DateTime(2026, 1, 2),
               videoEventIds: [_episode('day-2'), _episode('day-3')],
             ),
           );
@@ -181,12 +182,66 @@ void main() {
           );
 
           localLists.updateList(
-            _series.copyWith(videoEventIds: [_episode('day-3')]),
+            _series.copyWith(
+              updatedAt: DateTime(2026, 1, 3),
+              videoEventIds: [_episode('day-3')],
+            ),
           );
           await tester.pumpAndSettle();
           expect(find.text('Road trip'), findsNothing);
         },
       );
+
+      testWidgets('keeps the newest relay revision through a local rollback', (
+        tester,
+      ) async {
+        final service = _MockCuratedListService();
+        when(() => service.isCurrentSession).thenReturn(true);
+        when(() => service.isOwnedList(_series.authorScopedId))
+            .thenReturn(true);
+        final localLists = _TestCuratedListsState(service, _series);
+        final earlier = _series.copyWith(
+          updatedAt: DateTime(2026, 1, 2),
+          videoEventIds: [_episode('day-1'), _episode('day-3')],
+        );
+        final newest = _series.copyWith(updatedAt: DateTime(2026, 1, 3));
+        answerSeries(newest);
+        await pumpChip(
+          tester,
+          SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+          localLists: localLists,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(l10n.videoSeriesChipEpisode('2', '3')),
+          findsOneWidget,
+        );
+
+        localLists.updateList(earlier);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(l10n.videoSeriesChipEpisode('2', '3')),
+          findsOneWidget,
+        );
+
+        localLists.updateList(
+          earlier.copyWith(
+            localEditDraft: CuratedListEditDraft(
+              baseline: newest,
+              desired: earlier,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Road trip'), findsNothing);
+
+        localLists.updateList(earlier);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(l10n.videoSeriesChipEpisode('2', '3')),
+          findsOneWidget,
+        );
+      });
 
       testWidgets(
         'uses the queued removal when the relay still has the episode',

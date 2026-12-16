@@ -2,7 +2,6 @@
 // ABOUTME: Tapping it opens the series in the list player at this episode.
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
@@ -96,19 +95,14 @@ class SeriesChip extends ConsumerWidget {
           seriesCoordinate: seriesCoordinate,
           episodeCoordinate: episodeCoordinate,
         );
-        final pending = isOwnVideo ? currentOwnedSeries() : null;
-        if (pending != null && _hasPendingEpisodeEdit(pending)) {
-          cubit.applyLocalRevision(pending);
-        } else {
-          runDetached(
-            cubit.load(
-              currentOwnedSeries: isOwnVideo ? currentOwnedSeries : null,
-            ),
-            'load video series',
-            logName: 'SeriesChip',
-            category: LogCategory.ui,
-          );
-        }
+        runDetached(
+          cubit.load(
+            currentOwnedSeries: isOwnVideo ? currentOwnedSeries : null,
+          ),
+          'load video series',
+          logName: 'SeriesChip',
+          category: LogCategory.ui,
+        );
         return cubit;
       },
       child: isOwnVideo
@@ -126,12 +120,6 @@ CuratedList? _seriesFrom(
     if ('$_curatedListKind:${list.authorScopedId}' == coordinate) return list;
   }
   return null;
-}
-
-bool _hasPendingEpisodeEdit(CuratedList list) {
-  final baseline = list.localEditDraft?.baseline;
-  return baseline != null &&
-      !listEquals(baseline.videoEventIds, list.videoEventIds);
 }
 
 bool _isLocallyOwned(WidgetRef ref, CuratedList list) {
@@ -153,20 +141,10 @@ class _OwnedSeriesChipView extends ConsumerWidget {
       curatedListsStateProvider.select(
         (snapshot) => _seriesFrom(snapshot, seriesCoordinate),
       ),
-      (previous, list) {
-        if (list == null || !_isLocallyOwned(ref, list)) return;
-        final cubit = context.read<VideoSeriesCubit>();
-        if (previous == null) {
-          if (_hasPendingEpisodeEdit(list)) {
-            cubit.applyLocalRevision(list);
-          } else {
-            cubit.applyNewerLocalRevision(list);
-          }
-        } else if (previous.isSeries != list.isSeries ||
-            previous.isPublic != list.isPublic ||
-            !listEquals(previous.videoEventIds, list.videoEventIds)) {
-          cubit.applyLocalRevision(list);
-        }
+      (_, list) {
+        context.read<VideoSeriesCubit>().applyLocalRevision(
+          list != null && _isLocallyOwned(ref, list) ? list : null,
+        );
       },
     );
     return const SeriesChipView();
