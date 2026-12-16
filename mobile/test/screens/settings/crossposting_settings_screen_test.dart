@@ -63,6 +63,10 @@ void main() {
   group(CrosspostingSettingsScreen, () {
     late _MockAuthService authService;
     late _MockCrosspostingRepository repository;
+    final benefitButton = find.descendant(
+      of: find.byType(CrosspostingBenefitCard),
+      matching: find.byType(DivineButton),
+    );
     late AppLocalizations l10n;
 
     setUpAll(() {
@@ -561,13 +565,39 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      final card = tester.widget<CrosspostingBenefitCard>(
-        find.byType(CrosspostingBenefitCard),
-      );
-      expect(card.busy, isTrue);
-      expect(card.connecting, isFalse);
+      final button = tester.widget<DivineButton>(benefitButton);
+      expect(button.onPressed, isNull);
+      expect(button.isLoading, isFalse);
 
       reload.complete([_disconnected()]);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the invitation shows progress on its own Connect button', (
+      tester,
+    ) async {
+      final start = Completer<CrosspostingStart>();
+      when(repository.loadSettings).thenAnswer((_) async => [_disconnected()]);
+      when(
+        () => repository.startConnection(
+          any(),
+          returnUrl: any(named: 'returnUrl'),
+        ),
+      ).thenAnswer((_) => start.future);
+
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+      expect(tester.widget<DivineButton>(benefitButton).isLoading, isFalse);
+
+      await tester.tap(benefitButton);
+      await tester.pump();
+      await tester.pump();
+
+      final button = tester.widget<DivineButton>(benefitButton);
+      expect(button.isLoading, isTrue);
+      expect(button.onPressed, isNull);
+
+      start.completeError(const CrosspostingApiException('down'));
       await tester.pumpAndSettle();
     });
 
