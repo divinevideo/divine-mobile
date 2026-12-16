@@ -289,6 +289,19 @@ dev_dependencies: {flutter_test: any}
       );
     });
 
+    test('fails closed when a referenced hosted package is missing', () {
+      writePubspec('repo', ['prefs_plugin']);
+      writeGraph({
+        'repo': ['prefs_plugin'],
+        'flutter': [],
+      });
+
+      expect(
+        () => detectFlutterReach(mobile),
+        failsClosedNaming('prefs_plugin'),
+      );
+    });
+
     test(
       'fails closed when a pubspec declares a dependency the graph lacks',
       () {

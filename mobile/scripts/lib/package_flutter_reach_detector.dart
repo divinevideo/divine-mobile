@@ -223,11 +223,27 @@ String _basename(Directory directory) =>
   if (decoded case {'packages': final List<Object?> packages}) {
     final dependencies = <String, List<String>>{};
     for (final package in packages) {
-      if (package case {
-        'name': final String name,
-        'dependencies': final List<Object?> runtime,
-      }) {
-        dependencies[name] = runtime.whereType<String>().toList();
+      if (package
+          case {
+            'name': final String name,
+            'dependencies': final List<Object?> runtime,
+          }
+          when runtime.every((dependency) => dependency is String)) {
+        dependencies[name] = runtime.cast<String>();
+      } else {
+        throw FlutterGraphException(
+          '${graphFile.path} has an invalid package entry. $_refreshGraph',
+        );
+      }
+    }
+    for (final MapEntry(key: name, value: runtime) in dependencies.entries) {
+      for (final dependency in runtime) {
+        if (!dependencies.containsKey(dependency)) {
+          throw FlutterGraphException(
+            '${graphFile.path} references $dependency from $name but is '
+            'missing its package entry. $_refreshGraph',
+          );
+        }
       }
     }
     final roots = switch (decoded['roots']) {
