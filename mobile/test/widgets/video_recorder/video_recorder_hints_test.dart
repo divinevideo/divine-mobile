@@ -81,11 +81,6 @@ void main() {
       await tester.pumpWidget(buildHint(mode: VideoRecorderMode.capture));
       await tester.pump();
 
-      final slotHeight = tester
-          .getSize(find.byType(VideoRecorderModeHint))
-          .height;
-      expect(slotHeight, greaterThan(0));
-
       await tester.pumpWidget(
         buildHint(mode: VideoRecorderMode.stopMotion, selectionRevision: 1),
       );
@@ -93,19 +88,11 @@ void main() {
 
       expect(find.text(l10n.videoRecorderModeHintStopMotion), findsOneWidget);
       expect(hintOpacity(tester), 1);
-      expect(
-        tester.getSize(find.byType(VideoRecorderModeHint)).height,
-        slotHeight,
-      );
 
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
       expect(hintOpacity(tester), 0);
-      expect(
-        tester.getSize(find.byType(VideoRecorderModeHint)).height,
-        slotHeight,
-      );
     });
 
     testWidgets('hides immediately when isHidden becomes true', (tester) async {

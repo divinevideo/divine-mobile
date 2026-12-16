@@ -151,6 +151,22 @@ void main() {
         expect(barOpacity(), findsOneWidget);
       });
 
+      testWidgets('floats the mode hint above the wheel without taking room', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTestWidget());
+
+        final barRect = tester.getRect(find.byType(VideoRecorderBottomBar));
+        final wheelRect = tester.getRect(
+          find.byType(VideoRecorderModeSelectorWheel),
+        );
+        final hintRect = tester.getRect(find.byType(VideoRecorderModeHint));
+
+        expect(hintRect.height, greaterThan(0));
+        expect(wheelRect.top, barRect.top);
+        expect(hintRect.bottom, barRect.top);
+      });
+
       testWidgets('only shows a hint for a confirmed wheel selection', (
         tester,
       ) async {

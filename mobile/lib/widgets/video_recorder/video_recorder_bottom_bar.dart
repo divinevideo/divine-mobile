@@ -74,14 +74,9 @@ class _VideoRecorderBottomBarState
             opacity: state.isShutterActive ? 0 : 1,
             child: Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Column(
-                mainAxisSize: .min,
+              child: Stack(
+                clipBehavior: .none,
                 children: [
-                  VideoRecorderModeHint(
-                    selectedMode: state.recorderMode,
-                    selectionRevision: _selectionRevision,
-                    isHidden: state.isShutterActive,
-                  ),
                   Stack(
                     alignment: .center,
                     children: [
@@ -101,9 +96,25 @@ class _VideoRecorderBottomBarState
                       ),
                       const Align(
                         alignment: .centerLeft,
+                        heightFactor: 1,
                         child: VideoRecorderLibraryButton(),
                       ),
                     ],
+                  ),
+                  // Floats above the wheel as a tooltip instead of taking a
+                  // row: the bar's height is what the viewfinder gives up.
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: FractionalTranslation(
+                      translation: const Offset(0, -1),
+                      child: VideoRecorderModeHint(
+                        selectedMode: state.recorderMode,
+                        selectionRevision: _selectionRevision,
+                        isHidden: state.isShutterActive,
+                      ),
+                    ),
                   ),
                 ],
               ),
