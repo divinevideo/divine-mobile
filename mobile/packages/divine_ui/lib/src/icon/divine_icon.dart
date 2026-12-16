@@ -205,6 +205,9 @@ enum DivineIconName {
   linkSimple('linkSimple'),
   list('list'),
   listBullets('list_bullets'),
+
+  /// Check marks beside lines of a list: picking items in a list to act on.
+  listChecks('list_checks'),
   listDashes('list_dashes'),
   listNumbers('list_numbers'),
   listPlus('list_plus'),

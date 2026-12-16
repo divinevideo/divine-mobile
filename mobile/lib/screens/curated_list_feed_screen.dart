@@ -308,7 +308,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           label: context.l10n.listManageButton,
           semanticLabel: context.l10n.listManageVideosAction,
           type: DivineButtonType.secondary,
-          leadingIcon: DivineIconName.play,
+          leadingIcon: DivineIconName.listChecks,
           expanded: true,
           onPressed: canManagePosts ? _enterManageMode : null,
         ),
@@ -564,12 +564,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       description: 'announce list removal',
       logName: 'CuratedListFeedScreen',
     );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: failed ? VineTheme.error : VineTheme.vineGreen,
-      ),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(DivineSnackbarContainer.snackBar(message, error: failed));
     _exitManageMode();
   }
 
@@ -980,6 +977,11 @@ class _ListBody extends ConsumerWidget {
     }
 
     final episodeNumberOf = series == null ? null : _episodeNumberOf;
+    // The system navigation bar covers the grid's end. While managing, the
+    // button bar stands above it and this inset is zero.
+    final gridPadding = EdgeInsets.only(
+      bottom: 4 + MediaQuery.paddingOf(context).bottom,
+    );
     final cubit = manageCubit;
     if (cubit != null && videos != null) {
       return BlocSelector<
@@ -997,7 +999,7 @@ class _ListBody extends ConsumerWidget {
             // from the grid's spacing, not outer side padding. No top
             // padding, so the first row sits flush on the panel's rounded
             // top edge.
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: gridPadding,
             topOuterRadius: VineTheme.shellInnerCornerRadius,
             backgroundColor: context.vineColors.surfaceContainerHigh,
             selectedVideoIds: selectedVideoIds,
@@ -1019,7 +1021,7 @@ class _ListBody extends ConsumerWidget {
         // Edge-to-edge like the Explore grids: the 4px column gap comes from
         // the grid's spacing, not outer side padding. No top padding, so the
         // first row sits flush on the panel's rounded top edge.
-        padding: const EdgeInsets.only(bottom: 4),
+        padding: gridPadding,
         topOuterRadius: VineTheme.shellInnerCornerRadius,
         backgroundColor: context.vineColors.surfaceContainerHigh,
         headerSlivers: [SliverToBoxAdapter(child: header)],

@@ -1083,9 +1083,9 @@ void main() {
         expect(find.byType(FollowListButton), findsNothing);
         final manageButton = tester.widget<DivineButton>(manageVideosButton());
         expect(manageButton.type, DivineButtonType.secondary);
-        // A short label beside a video icon; screen readers hear the full
-        // action.
-        expect(manageButton.leadingIcon, DivineIconName.play);
+        // A play icon here read as playing the list. Screen readers hear the
+        // full action.
+        expect(manageButton.leadingIcon, DivineIconName.listChecks);
         expect(manageButton.semanticLabel, l10n.listManageVideosAction);
       });
 
@@ -2688,7 +2688,89 @@ void main() {
           () => mockService.removeVideoFromList('owned-list', video.id),
         );
         expect(find.text(l10n.listRemoveVideosSuccess(1)), findsOneWidget);
+        final snackbar = tester.widget<DivineSnackbarContainer>(
+          find.byType(DivineSnackbarContainer),
+        );
+        expect(snackbar.error, isFalse);
       });
+
+      testWidgets('reports a post that could not be removed as an error', (
+        tester,
+      ) async {
+        _usePhoneWindow(tester);
+        final video = _videoEvent(id: 'a' * 64);
+        stubOwnedList(videoEventIds: [video.id]);
+        when(
+          () => mockService.removeVideoFromList('owned-list', video.id),
+        ).thenAnswer((_) async => false);
+
+        await tester.pumpWidget(
+          buildSubject(
+            listId: 'owned-list',
+            listName: 'Owned List',
+            videoEvents: [video],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        await enterManageMode(tester);
+        await tester.tap(find.text('A cat video'));
+        await tester.pump();
+        await tester.tap(find.text(l10n.listRemoveVideosButton(1)));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.listRemoveVideosFailure(1)), findsOneWidget);
+        final snackbar = tester.widget<DivineSnackbarContainer>(
+          find.byType(DivineSnackbarContainer),
+        );
+        expect(snackbar.error, isTrue);
+      });
+
+      for (final managing in [false, true]) {
+        testWidgets('the last row clears the system navigation bar '
+            '${managing ? 'while managing' : 'while browsing'}', (
+          tester,
+        ) async {
+          const barHeight = 48.0;
+          _usePhoneWindow(tester);
+          tester.view.padding = FakeViewPadding(
+            bottom: barHeight * tester.view.devicePixelRatio,
+          );
+          addTearDown(tester.view.resetPadding);
+          final videos = [
+            for (var i = 0; i < 9; i++) _videoEvent(id: '$i' * 64),
+          ];
+          stubOwnedList(videoEventIds: [for (final v in videos) v.id]);
+
+          await tester.pumpWidget(
+            buildSubject(
+              listId: 'owned-list',
+              listName: 'Owned List',
+              videoEvents: videos,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          if (managing) await enterManageMode(tester);
+          await tester.drag(
+            find.byType(CustomScrollView),
+            const Offset(0, -5000),
+          );
+          await tester.pumpAndSettle();
+
+          // Managing, the button bar already stands above the system's.
+          final visibleBottom = managing
+              ? tester.getRect(find.byType(CustomScrollView)).bottom
+              : 874 - barHeight;
+          expect(
+            visibleBottom -
+                tester
+                    .getRect(find.bySemanticsIdentifier('video_thumbnail_8'))
+                    .bottom,
+            closeTo(4, 0.5),
+          );
+        });
+      }
 
       testWidgets('entering shows the inline title and disabled remove bar', (
         tester,
