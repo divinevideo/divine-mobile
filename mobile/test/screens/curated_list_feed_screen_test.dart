@@ -1216,6 +1216,8 @@ void main() {
           List<VideoEvent> videoEvents = const [],
           bool canPost = true,
           MockGoRouter? goRouter,
+          List<Override> extraOverrides = const [],
+          bool overrideVideoEvents = true,
         }) async {
           _usePhoneWindow(tester);
           await tester.pumpWidget(
@@ -1224,8 +1226,10 @@ void main() {
               listName: 'Owned List',
               videoEvents: videoEvents,
               goRouter: goRouter,
+              overrideVideoEvents: overrideVideoEvents,
               extraOverrides: [
                 canPostIntoSeriesProvider.overrideWithValue(canPost),
+                ...extraOverrides,
               ],
             ),
           );
@@ -1282,6 +1286,44 @@ void main() {
           await pumpManaging(tester, videoEvents: [_videoEvent()]);
 
           expect(addEpisodes(), findsNothing);
+        });
+
+        testWidgets('refreshes episodes after an unfinished move', (
+          tester,
+        ) async {
+          stubOwnedSeries(const [episode]);
+          final goRouter = MockGoRouter();
+          var returned = false;
+          when(
+            () => goRouter.push<int>(any(), extra: any(named: 'extra')),
+          ).thenAnswer((_) async {
+            stubOwnedSeries(const [episode, '34236:owned-pubkey:two']);
+            returned = true;
+            return null;
+          });
+          await pumpManaging(
+            tester,
+            goRouter: goRouter,
+            overrideVideoEvents: false,
+            extraOverrides: [
+              curatedListVideoEventsProvider('owned-list').overrideWith(
+                (ref) => Stream.value([
+                  _videoEvent(),
+                  if (returned)
+                    _videoEvent().copyWith(
+                      id: 'moved-video',
+                      title: 'Moved video',
+                    ),
+                ]),
+              ),
+            ],
+          );
+
+          await tester.tap(addEpisodes());
+          await tester.pumpAndSettle();
+
+          expect(find.text('Moved video'), findsOneWidget);
+          expect(find.text(l10n.seriesAddEpisodesSuccess(1)), findsNothing);
         });
 
         testWidgets('opens the picker and reports what it added', (

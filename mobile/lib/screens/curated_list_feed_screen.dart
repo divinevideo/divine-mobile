@@ -3,6 +3,7 @@
 
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -512,8 +513,12 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       pubkey: author,
       listId: list.id,
     ).push<int>(context);
-    if (!mounted || added == null) return;
-    _refreshListVideos();
+    if (!mounted) return;
+    if (added != null ||
+        !listEquals(list.videoEventIds, _localList()?.videoEventIds)) {
+      _refreshListVideos();
+    }
+    if (added == null) return;
     _exitManageMode();
     final message = context.l10n.seriesAddEpisodesSuccess(added);
     announceDetached(
