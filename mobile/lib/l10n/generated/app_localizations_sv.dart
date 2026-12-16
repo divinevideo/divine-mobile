@@ -4336,9 +4336,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Spara med vattenmärke';
 
   @override
-  String get dmAttachVideo => 'Bifoga video';
-
-  @override
   String get dmVideoUnavailable => 'Det gick inte att öppna videon';
 
   @override
@@ -4346,6 +4343,22 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Det gick inte att skicka videon';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Anslutningen bröts medan det skickades. Försök igen.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Anslutningen bröts medan utkastet skickades. Försök igen.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Vår server krånglade. Försök igen om en stund.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Vår server krånglade när utkastet skickades. Försök igen om en stund.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4357,6 +4370,41 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video från ditt galleri';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Utkast från ditt bibliotek';
+
+  @override
+  String get dmDraftPickerTitle => 'Lägg till ett utkast';
+
+  @override
+  String get dmComposerShowEmoji => 'Visa emojier';
+
+  @override
+  String get dmComposerShowKeyboard => 'Visa tangentbordet';
+
+  @override
+  String get dmAttachRecordVideo => 'Spela in en video';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Utkast';
+
+  @override
+  String get dmAttachSticker => 'Lägg till klistermärke';
+
+  @override
+  String get dmSticker => 'Klistermärke';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Klistermärke: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Mottagaren kan använda det du skickar';
 
   @override
   String get dmClipBadge => 'Klipp';
@@ -4413,8 +4461,19 @@ class AppLocalizationsSv extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Videon kunde inte skickas';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Vi kunde inte bekräfta att klippet är filmat med Divine-kameran, så det kan inte skickas som klipp.';
+  String get dmClipNotVerifiedWarning =>
+      'Vi kunde inte bekräfta att klippet är filmat med Divine-kameran, så mottagaren kan inte lägga till det i sina klipp.';
+
+  @override
+  String get dmClipSendAnyway => 'Skicka ändå';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Ett klipp kunde inte bekräftas. Öppna chatten för att skicka det ändå.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics =>
+      'Klippet har inte skickats än';
 
   @override
   String get dmAttachReuseNotice =>

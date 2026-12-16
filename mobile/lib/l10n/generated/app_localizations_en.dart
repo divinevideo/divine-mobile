@@ -4403,9 +4403,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Save with Watermark';
 
   @override
-  String get dmAttachVideo => 'Attach video';
-
-  @override
   String get dmVideoUnavailable => 'Couldn\'t open this video';
 
   @override
@@ -4413,6 +4410,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Couldn\'t send video';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Your connection dropped while sending. Try again.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Your connection dropped while sending the draft. Try again.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Our server hit a snag. Try again in a bit.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Our server hit a snag sending the draft. Try again in a bit.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4424,6 +4437,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video from your gallery';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Draft from your library';
+
+  @override
+  String get dmDraftPickerTitle => 'Add a draft';
+
+  @override
+  String get dmComposerShowEmoji => 'Show emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Show keyboard';
+
+  @override
+  String get dmAttachRecordVideo => 'Record a video';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Video';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Draft';
+
+  @override
+  String get dmAttachSticker => 'Add a sticker';
+
+  @override
+  String get dmSticker => 'Sticker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Sticker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'They can use what you send';
 
   @override
   String get dmClipBadge => 'Clip';
@@ -4480,8 +4528,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Video failed to send';
 
   @override
-  String get dmClipSendNotVerified =>
-      'We couldn\'t confirm this clip was shot with the Divine camera, so it can\'t be sent as a clip.';
+  String get dmClipNotVerifiedWarning =>
+      'We couldn\'t confirm this clip was shot with the Divine camera, so they won\'t be able to add it to their clips.';
+
+  @override
+  String get dmClipSendAnyway => 'Send anyway';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'A clip couldn\'t be verified. Open the chat to send it anyway.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Clip not sent yet';
 
   @override
   String get dmAttachReuseNotice =>

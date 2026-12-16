@@ -4380,9 +4380,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Salvar com marca d\'água';
 
   @override
-  String get dmAttachVideo => 'Anexar vídeo';
-
-  @override
   String get dmVideoUnavailable => 'Não foi possível abrir este vídeo';
 
   @override
@@ -4390,6 +4387,22 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Não foi possível enviar o vídeo';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Sua conexão caiu durante o envio. Tente novamente.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Sua conexão caiu durante o envio do rascunho. Tente novamente.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Nosso servidor teve um problema. Tente de novo daqui a pouco.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Nosso servidor teve um problema ao enviar o rascunho. Tente de novo daqui a pouco.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4401,6 +4414,41 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Vídeo da sua galeria';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Rascunho da sua biblioteca';
+
+  @override
+  String get dmDraftPickerTitle => 'Adicionar rascunho';
+
+  @override
+  String get dmComposerShowEmoji => 'Mostrar emojis';
+
+  @override
+  String get dmComposerShowKeyboard => 'Mostrar teclado';
+
+  @override
+  String get dmAttachRecordVideo => 'Gravar um vídeo';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Vídeo';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Rascunho';
+
+  @override
+  String get dmAttachSticker => 'Adicionar sticker';
+
+  @override
+  String get dmSticker => 'Sticker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Sticker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'A pessoa pode usar o que você envia';
 
   @override
   String get dmClipBadge => 'Clipe';
@@ -4458,8 +4506,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'Não foi possível enviar o vídeo';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Não conseguimos confirmar que este clipe foi gravado com a câmera do Divine, então ele não pode ser enviado como clipe.';
+  String get dmClipNotVerifiedWarning =>
+      'Não conseguimos confirmar que este clipe foi gravado com a câmera do Divine, então a pessoa não vai poder adicioná-lo aos clipes dela.';
+
+  @override
+  String get dmClipSendAnyway => 'Enviar mesmo assim';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Não foi possível verificar um clipe. Abra a conversa para enviá-lo mesmo assim.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Clipe ainda não enviado';
 
   @override
   String get dmAttachReuseNotice =>

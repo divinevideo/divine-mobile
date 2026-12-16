@@ -4345,9 +4345,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'واٹر مارک کے ساتھ محفوظ کریں';
 
   @override
-  String get dmAttachVideo => 'ویڈیو منسلک کریں';
-
-  @override
   String get dmVideoUnavailable => 'یہ ویڈیو نہیں کھل سکی';
 
   @override
@@ -4355,6 +4352,22 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'ویڈیو نہیں بھیجی جا سکی';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'بھیجتے وقت آپ کا کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'مسودہ بھیجتے وقت آپ کا کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get dmVideoSendServerError =>
+      'ہمارے سرور میں مسئلہ آ گیا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔';
+
+  @override
+  String get dmDraftSendServerError =>
+      'مسودہ بھیجتے وقت ہمارے سرور میں مسئلہ آ گیا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4366,6 +4379,42 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'آپ کی گیلری سے ویڈیو';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'آپ کی لائبریری سے مسودہ';
+
+  @override
+  String get dmDraftPickerTitle => 'مسودہ شامل کریں';
+
+  @override
+  String get dmComposerShowEmoji => 'ایموجی دکھائیں';
+
+  @override
+  String get dmComposerShowKeyboard => 'کی بورڈ دکھائیں';
+
+  @override
+  String get dmAttachRecordVideo => 'ویڈیو ریکارڈ کریں';
+
+  @override
+  String get dmComposerAttachmentVideo => 'ویڈیو';
+
+  @override
+  String get dmComposerAttachmentDraft => 'مسودہ';
+
+  @override
+  String get dmAttachSticker => 'اسٹیکر شامل کریں';
+
+  @override
+  String get dmSticker => 'اسٹیکر';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'اسٹیکر: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle =>
+      'وہ آپ کی بھیجی ہوئی چیز استعمال کر سکتے ہیں';
 
   @override
   String get dmClipBadge => 'کلپ';
@@ -4422,8 +4471,18 @@ class AppLocalizationsUr extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'ویڈیو نہیں بھیجی جا سکی';
 
   @override
-  String get dmClipSendNotVerified =>
-      'ہم تصدیق نہیں کر سکے کہ یہ کلپ Divine کیمرے سے بنی ہے، اس لیے اسے کلپ کے طور پر نہیں بھیجا جا سکتا۔';
+  String get dmClipNotVerifiedWarning =>
+      'ہم تصدیق نہیں کر سکے کہ یہ کلپ Divine کیمرے سے بنی ہے، اس لیے وہ اسے اپنی کلپس میں شامل نہیں کر سکیں گے۔';
+
+  @override
+  String get dmClipSendAnyway => 'پھر بھی بھیجیں';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'ایک کلپ کی تصدیق نہیں ہو سکی۔ اسے پھر بھی بھیجنے کے لیے چیٹ کھولیں۔';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'کلپ ابھی نہیں بھیجی گئی';
 
   @override
   String get dmAttachReuseNotice =>

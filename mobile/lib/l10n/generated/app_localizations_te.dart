@@ -4482,9 +4482,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'వాటర్‌మార్క్‌తో సేవ్ చేయండి';
 
   @override
-  String get dmAttachVideo => 'వీడియోను అటాచ్ చేయండి';
-
-  @override
   String get dmVideoUnavailable => 'ఈ వీడియోను తెరవడం సాధ్యపడలేదు';
 
   @override
@@ -4492,6 +4489,22 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'వీడియోను పంపడం సాధ్యపడలేదు';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'పంపుతున్నప్పుడు మీ కనెక్షన్ తెగిపోయింది. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'డ్రాఫ్ట్‌ను పంపుతున్నప్పుడు మీ కనెక్షన్ తెగిపోయింది. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'మా సర్వర్‌లో సమస్య వచ్చింది. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'డ్రాఫ్ట్‌ను పంపుతున్నప్పుడు మా సర్వర్‌లో సమస్య వచ్చింది. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4503,6 +4516,41 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'మీ గ్యాలరీ నుండి వీడియో';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'మీ లైబ్రరీ నుండి డ్రాఫ్ట్';
+
+  @override
+  String get dmDraftPickerTitle => 'డ్రాఫ్ట్ జోడించండి';
+
+  @override
+  String get dmComposerShowEmoji => 'ఎమోజీలను చూపించు';
+
+  @override
+  String get dmComposerShowKeyboard => 'కీబోర్డ్ చూపించు';
+
+  @override
+  String get dmAttachRecordVideo => 'వీడియో రికార్డ్ చేయండి';
+
+  @override
+  String get dmComposerAttachmentVideo => 'వీడియో';
+
+  @override
+  String get dmComposerAttachmentDraft => 'డ్రాఫ్ట్';
+
+  @override
+  String get dmAttachSticker => 'స్టిక్కర్ జోడించండి';
+
+  @override
+  String get dmSticker => 'స్టిక్కర్';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'స్టిక్కర్: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'మీరు పంపినదాన్ని వారు ఉపయోగించవచ్చు';
 
   @override
   String get dmClipBadge => 'క్లిప్';
@@ -4560,8 +4608,18 @@ class AppLocalizationsTe extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => 'వీడియో పంపడం విఫలమైంది';
 
   @override
-  String get dmClipSendNotVerified =>
-      'ఈ క్లిప్ Divine కెమెరాతో చిత్రీకరించబడిందని నిర్ధారించలేకపోయాం, కాబట్టి దీన్ని క్లిప్‌గా పంపలేరు.';
+  String get dmClipNotVerifiedWarning =>
+      'ఈ క్లిప్ Divine కెమెరాతో చిత్రీకరించబడిందని నిర్ధారించలేకపోయాం, కాబట్టి వారు దీన్ని తమ క్లిప్‌లకు జోడించలేరు.';
+
+  @override
+  String get dmClipSendAnyway => 'అయినా పంపండి';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'ఒక క్లిప్‌ను నిర్ధారించలేకపోయాం. అయినా పంపడానికి చాట్‌ను తెరవండి.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'క్లిప్ ఇంకా పంపబడలేదు';
 
   @override
   String get dmAttachReuseNotice =>

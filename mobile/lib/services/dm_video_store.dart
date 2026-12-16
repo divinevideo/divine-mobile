@@ -279,6 +279,9 @@ class DmVideoStore {
   /// Paths of the frames this store read or found, by message id.
   final Map<String, String> _knownPreviews = {};
 
+  /// Frames of videos this device sent, by message id, while written.
+  final Map<String, Future<String>> _sentPreviews = {};
+
   /// The conversation record beside each kept video.
   late final DmVideoConversationRecords _records = DmVideoConversationRecords(
     writeAtomically: _writeAtomically,
@@ -490,6 +493,25 @@ class DmVideoStore {
     if (frame.existsSync() && !_isPastMaxAge(frame)) return path;
     _knownPreviews.remove(message.id);
     return null;
+  }
+
+  /// Keeps [frame], read here from the video sent as message [messageId], as
+  /// its frame and returns its path, so its card shows it at once rather than
+  /// fetch the video just sent. A frame already kept stays; a card asking
+  /// meanwhile waits for it. Throws a [DmVideoStorageException] when the frame
+  /// cannot be stored.
+  Future<String> keepSentPreview(String messageId, Uint8List frame) =>
+      _sentPreviews[messageId] ??= _keepSentPreview(
+        messageId,
+        frame,
+      ).whenComplete(() => _sentPreviews.removeWhere((k, _) => k == messageId));
+
+  Future<String> _keepSentPreview(String messageId, Uint8List frame) async {
+    final dir = await _ownerDirectory();
+    final name = '${dmVideoSafeName(messageId)}$_previewSuffix';
+    final preview = File('${dir.path}/$name');
+    if (!preview.existsSync()) await _writeAtomically(preview, frame);
+    return _knownPreviews[messageId] = preview.path;
   }
 
   /// Whether the app is in the foreground, as its provider reports. While it
@@ -1044,6 +1066,7 @@ class DmVideoStore {
     DmMessage message, {
     required bool Function() wanted,
   }) async {
+    await _sentPreviews[message.id]?.then<void>((_) {}, onError: (_) {});
     final dir = await _ownerDirectory();
     _frameReadMarks.lookForUnfinishedReads(dir);
     final preview = File('${dir.path}/${_previewFileNameFor(message)}');

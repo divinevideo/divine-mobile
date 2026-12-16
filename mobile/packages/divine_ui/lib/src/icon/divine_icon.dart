@@ -42,6 +42,10 @@ enum DivineIconName {
   arrowUpRight('arrow_up_right'),
   arrowsClockwise('arrows_clockwise'),
   arrowsCounterClockwise('arrows_counter_clockwise'),
+
+  /// A key pointing left with a cross in it: deleting the character before
+  /// the cursor, on a panel that stands in for the keyboard.
+  backspace('backspace'),
   bellSimple('bell_simple'),
   bookmarkPlus('bookmark_plus'),
   bookmarkSimple('bookmark_simple'),
@@ -182,6 +186,10 @@ enum DivineIconName {
   /// video beneath it.
   intersect('intersect'),
   key('key'),
+
+  /// A keyboard with a row of keys over a space bar: back to typing, where
+  /// an emoji panel stood in for the keyboard.
+  keyboard('keyboard'),
   lightning('lightning'),
   lightningA('lightning_a'),
   lightningSlash('lightning_slash'),
@@ -263,6 +271,9 @@ enum DivineIconName {
   sliders('sliders'),
   slidersHorizontal('sliders_horizontal'),
 
+  /// A smiling face: picking an emoji.
+  smiley('smiley'),
+
   /// A four-pointed star with two small crosses: AI, recommendations and
   /// highlights. Not a fallback for a control no icon fits; add a new one.
   sparkle('sparkle'),
@@ -325,6 +336,9 @@ enum DivineIconName {
   userPlus('userPlus'),
   users('users'),
   videoCamera('video_camera'),
+
+  /// A video with a half-drawn progress bar: an unfinished draft.
+  videoDraft('video_draft'),
   warning('warning'),
   warningCircle('warning_circle'),
   waveform('waveform'),

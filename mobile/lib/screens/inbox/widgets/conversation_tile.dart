@@ -12,6 +12,7 @@ import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
@@ -401,6 +402,12 @@ _PreviewPayload _previewPayload(
   if (CollaboratorInviteService.hasInvitePlaintextSuffix(rawContent)) {
     return _PreviewPayload(
       text: context.l10n.inboxConversationCollabInvitePreview,
+      isDivineVideoShare: false,
+    );
+  }
+  if (DmSticker.isShortcode(rawContent)) {
+    return _PreviewPayload(
+      text: context.l10n.dmSticker,
       isDivineVideoShare: false,
     );
   }
