@@ -17201,42 +17201,69 @@
   "@cameraTipsEmptyMessage": {
     "description": "Empty-state message shown if no tutorial videos are returned."
   },
-  "cameraTipsPlayingBadge": "Playing",
-  "@cameraTipsPlayingBadge": {
-    "description": "Short pill label shown on the tutorial card currently playing inline."
-  },
   "cameraTipsPlayVideoLabel": "Play tutorial",
   "@cameraTipsPlayVideoLabel": {
-    "description": "Semantic label for the play button on the inline tutorial video player."
+    "description": "Semantic label for tapping a paused full-screen tutorial to play it."
   },
   "cameraTipsPauseVideoLabel": "Pause tutorial",
   "@cameraTipsPauseVideoLabel": {
-    "description": "Semantic label for the pause button on the inline tutorial video player."
-  },
-  "cameraTipsMuteVideoLabel": "Mute tutorial",
-  "@cameraTipsMuteVideoLabel": {
-    "description": "Semantic label for the mute button on the inline tutorial video player."
-  },
-  "cameraTipsUnmuteVideoLabel": "Unmute tutorial",
-  "@cameraTipsUnmuteVideoLabel": {
-    "description": "Semantic label for the unmute button on the inline tutorial video player."
+    "description": "Semantic label for tapping a playing full-screen tutorial to pause it."
   },
   "cameraTipsClosePlayerLabel": "Close tutorial player",
   "@cameraTipsClosePlayerLabel": {
-    "description": "Semantic label for the close button on the inline tutorial video player."
+    "description": "Semantic label for the close button in the corner of an open tutorial card."
+  },
+  "cameraTipsFullscreenLabel": "Watch tutorial full screen",
+  "@cameraTipsFullscreenLabel": {
+    "description": "Semantic label for the button on a playing tutorial that opens it full screen."
+  },
+  "cameraTipsExitFullscreenLabel": "Exit full screen",
+  "@cameraTipsExitFullscreenLabel": {
+    "description": "Semantic label for the button that closes a full-screen tutorial."
+  },
+  "cameraTipsLoadingLabel": "Loading tutorials",
+  "@cameraTipsLoadingLabel": {
+    "description": "Screen reader label of the placeholder cards shown while the tips sheet loads its tutorials."
+  },
+  "cameraTipsCreditMusicLabel": "Music: {work} by {author}",
+  "@cameraTipsCreditMusicLabel": {
+    "description": "Screen reader label of a tutorial's music credit row, which opens the credit's details. Work is the song's title, author its creator.",
+    "placeholders": {
+      "work": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraTipsCreditCreatorLabel": "Creator",
+  "@cameraTipsCreditCreatorLabel": {
+    "description": "Label above the creator of a tutorial's music, in the opened music credit."
+  },
+  "cameraTipsCreditCreatorOnSource": "{author} on {source}",
+  "@cameraTipsCreditCreatorOnSource": {
+    "description": "The creator of a tutorial's music and the site that hosts it, e.g. 'YellowTree on Freesound'. Tapping it opens the work's page there.",
+    "placeholders": {
+      "author": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraTipsCreditLicenseLabel": "License",
+  "@cameraTipsCreditLicenseLabel": {
+    "description": "Label above the license of a tutorial's music, such as CC BY 4.0, in the opened music credit."
+  },
+  "cameraTipsCreditEdited": "Edited for this tutorial",
+  "@cameraTipsCreditEdited": {
+    "description": "Note in a tutorial's music credit that the music was changed for the tutorial, as its license asks."
   },
   "cameraTipsVideoUnavailable": "Preview unavailable right now",
   "@cameraTipsVideoUnavailable": {
     "description": "Fallback message shown if an inline tutorial video fails to play."
-  },
-  "cameraTipsDurationSeconds": "{seconds}s",
-  "@cameraTipsDurationSeconds": {
-    "description": "Compact duration badge for a tutorial video in seconds, e.g. '6s'.",
-    "placeholders": {
-      "seconds": {
-        "type": "String"
-      }
-    }
   },
   "cameraTipsQuickTipCapture": "Tap or hold the shutter to shoot clips up to 6 seconds, then refine in the editor.",
   "@cameraTipsQuickTipCapture": {

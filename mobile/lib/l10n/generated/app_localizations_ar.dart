@@ -19201,30 +19201,44 @@ class AppLocalizationsAr extends AppLocalizations {
       'عد قريباً لمشاهدة شروحات جديدة من 6 ثوانٍ من @howtodivine.';
 
   @override
-  String get cameraTipsPlayingBadge => 'قيد التشغيل';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'تشغيل الشرح';
 
   @override
   String get cameraTipsPauseVideoLabel => 'إيقاف الشرح مؤقتاً';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'كتم صوت الشرح';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'إلغاء كتم صوت الشرح';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'إغلاق مشغّل الشرح';
 
   @override
-  String get cameraTipsVideoUnavailable => 'المعاينة غير متاحة حالياً';
+  String get cameraTipsFullscreenLabel => 'مشاهدة الشرح بملء الشاشة';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$secondsث';
+  String get cameraTipsExitFullscreenLabel => 'الخروج من ملء الشاشة';
+
+  @override
+  String get cameraTipsLoadingLabel => 'جارٍ تحميل الشروحات';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'الموسيقى: $work من $author';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'المبدع';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author على $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'الترخيص';
+
+  @override
+  String get cameraTipsCreditEdited => 'عُدّلت لهذا الشرح';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'المعاينة غير متاحة حالياً';
 
   @override
   String get cameraTipsQuickTipCapture =>

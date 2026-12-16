@@ -19124,30 +19124,44 @@ class AppLocalizationsUr extends AppLocalizations {
       '@howtodivine کے نئے 6 سیکنڈ ٹیوٹوریلز کے لیے جلد دوبارہ دیکھیں۔';
 
   @override
-  String get cameraTipsPlayingBadge => 'چل رہا ہے';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'ٹیوٹوریل چلائیں';
 
   @override
   String get cameraTipsPauseVideoLabel => 'ٹیوٹوریل روکیں';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'ٹیوٹوریل کی آواز بند کریں';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'ٹیوٹوریل کی آواز کھولیں';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'ٹیوٹوریل پلیئر بند کریں';
 
   @override
-  String get cameraTipsVideoUnavailable => 'پیش نظارہ فی الحال دستیاب نہیں';
+  String get cameraTipsFullscreenLabel => 'ٹیوٹوریل فل اسکرین میں دیکھیں';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$secondsس';
+  String get cameraTipsExitFullscreenLabel => 'فل اسکرین سے باہر نکلیں';
+
+  @override
+  String get cameraTipsLoadingLabel => 'ٹیوٹوریلز لوڈ ہو رہے ہیں';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'موسیقی: $work از $author';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'تخلیق کار';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$source پر $author';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'لائسنس';
+
+  @override
+  String get cameraTipsCreditEdited => 'اس ٹیوٹوریل کے لیے ترمیم کی گئی';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'پیش نظارہ فی الحال دستیاب نہیں';
 
   @override
   String get cameraTipsQuickTipCapture =>

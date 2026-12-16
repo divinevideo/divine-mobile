@@ -18678,30 +18678,44 @@ class AppLocalizationsAm extends AppLocalizations {
       'ከ @howtodivine አዳዲስ የ6 ሰከንድ ትምህርቶችን ለማግኘት በቅርቡ ተመልሰው ይመልከቱ።';
 
   @override
-  String get cameraTipsPlayingBadge => 'በመጫወት ላይ';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'ትምህርቱን አጫውት';
 
   @override
   String get cameraTipsPauseVideoLabel => 'ትምህርቱን ለጊዜው አቁም';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'የትምህርቱን ድምጽ ዝጋ';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'የትምህርቱን ድምጽ ክፈት';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'የትምህርት ማጫወቻውን ዝጋ';
 
   @override
-  String get cameraTipsVideoUnavailable => 'ቅድመ እይታ አሁን አይገኝም';
+  String get cameraTipsFullscreenLabel => 'ትምህርቱን በሙሉ ማያ ገጽ ይመልከቱ';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$secondsሰ';
+  String get cameraTipsExitFullscreenLabel => 'ከሙሉ ማያ ገጽ ውጣ';
+
+  @override
+  String get cameraTipsLoadingLabel => 'ትምህርቶችን በመጫን ላይ';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'ሙዚቃ፦ $work በ$author';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'ፈጣሪ';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author በ$source ላይ';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'ፈቃድ';
+
+  @override
+  String get cameraTipsCreditEdited => 'ለዚህ ትምህርት ተስተካክሏል';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'ቅድመ እይታ አሁን አይገኝም';
 
   @override
   String get cameraTipsQuickTipCapture =>

@@ -19224,30 +19224,44 @@ class AppLocalizationsNl extends AppLocalizations {
       'Kom binnenkort terug voor nieuwe tutorials van 6 seconden van @howtodivine.';
 
   @override
-  String get cameraTipsPlayingBadge => 'Speelt af';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'Tutorial afspelen';
 
   @override
   String get cameraTipsPauseVideoLabel => 'Tutorial pauzeren';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'Tutorial dempen';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'Geluid van tutorial aanzetten';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'Tutorialspeler sluiten';
 
   @override
-  String get cameraTipsVideoUnavailable => 'Voorbeeld nu niet beschikbaar';
+  String get cameraTipsFullscreenLabel => 'Tutorial schermvullend bekijken';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$seconds s';
+  String get cameraTipsExitFullscreenLabel => 'Volledig scherm sluiten';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Tutorials laden';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Muziek: $work van $author';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Maker';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author op $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Licentie';
+
+  @override
+  String get cameraTipsCreditEdited => 'Bewerkt voor deze tutorial';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Voorbeeld nu niet beschikbaar';
 
   @override
   String get cameraTipsQuickTipCapture =>

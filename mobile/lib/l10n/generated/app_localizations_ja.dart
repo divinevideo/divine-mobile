@@ -18252,30 +18252,44 @@ class AppLocalizationsJa extends AppLocalizations {
   String get cameraTipsEmptyMessage => '@howtodivine の新しい6秒チュートリアルを近日公開予定です。';
 
   @override
-  String get cameraTipsPlayingBadge => '再生中';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'チュートリアルを再生';
 
   @override
   String get cameraTipsPauseVideoLabel => 'チュートリアルを一時停止';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'チュートリアルをミュート';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'チュートリアルのミュートを解除';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'チュートリアル再生を閉じる';
 
   @override
-  String get cameraTipsVideoUnavailable => '現在プレビューを再生できません';
+  String get cameraTipsFullscreenLabel => 'チュートリアルを全画面で見る';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$seconds秒';
+  String get cameraTipsExitFullscreenLabel => '全画面表示を終了';
+
+  @override
+  String get cameraTipsLoadingLabel => 'チュートリアルを読み込み中';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return '音楽：$authorの$work';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'クリエイター';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$sourceの$author';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'ライセンス';
+
+  @override
+  String get cameraTipsCreditEdited => 'このチュートリアル用に編集しています';
+
+  @override
+  String get cameraTipsVideoUnavailable => '現在プレビューを再生できません';
 
   @override
   String get cameraTipsQuickTipCapture =>

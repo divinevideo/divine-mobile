@@ -19,6 +19,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/widgets/camera_tips/camera_tips_sheet.dart';
+import 'package:openvine/widgets/camera_tips/camera_tips_tutorial_card.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -87,27 +88,8 @@ void main() {
             value: cubit,
             child: CameraTipsSheetBody(
               scrollController: ScrollController(),
-              playerBuilder:
-                  (
-                    context, {
-                    required video,
-                    required isMuted,
-                    required onToggleMute,
-                    required onClose,
-                  }) => Column(
-                    key: ValueKey('fake-player-${video.id}'),
-                    children: [
-                      Text(isMuted ? 'MUTED' : 'UNMUTED'),
-                      TextButton(
-                        onPressed: onToggleMute,
-                        child: const Text('Toggle Mute'),
-                      ),
-                      TextButton(
-                        onPressed: onClose,
-                        child: const Text('Close Player'),
-                      ),
-                    ],
-                  ),
+              playerBuilder: (context, {required video}) =>
+                  SizedBox.expand(key: ValueKey('fake-player-${video.id}')),
             ),
           ),
         ),
@@ -153,7 +135,6 @@ void main() {
       expect(find.text(l10n.cameraTipsQuickTipEditorDraw), findsOneWidget);
       expect(find.text(l10n.cameraTipsRecommendedSection), findsOneWidget);
       expect(find.text(l10n.cameraTipsMoreSection), findsOneWidget);
-      expect(find.text('6s'), findsWidgets);
       expect(
         find.text('Need help combining your drawings?'),
         findsOneWidget,
@@ -166,21 +147,63 @@ void main() {
       expect(drawTop, inExclusiveRange(recommendedTop, moreTop));
       expect(audioTop, greaterThan(moreTop));
 
-      // Tap a tutorial to open the inline player stage.
+      // Tap a tutorial to open its card in place.
       await tester.tap(find.text('Need help combining your drawings?'));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('fake-player-draw1')), findsOneWidget);
-      expect(find.text(l10n.cameraTipsPlayingBadge), findsOneWidget);
-      expect(find.text('UNMUTED'), findsOneWidget);
+      expect(
+        find.text('Tap merge layers to combine strokes'),
+        findsOneWidget,
+      );
+      expect(
+        top(find.byKey(const ValueKey('fake-player-draw1'))),
+        lessThan(moreTop),
+      );
 
-      await tester.tap(find.text('Toggle Mute'));
-      await tester.pumpAndSettle();
-      expect(find.text('MUTED'), findsOneWidget);
-
-      await tester.tap(find.text('Close Player'));
+      await tester.tap(find.bySemanticsLabel(l10n.cameraTipsClosePlayerLabel));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('fake-player-draw1')), findsNothing);
+      expect(cubit.state.selectedVideo, isNull);
+    });
+
+    testWidgets('shows placeholder cards until the tutorials arrive', (
+      tester,
+    ) async {
+      final feed = Completer<AuthorFeedResult>();
+      when(
+        () => mockVideosRepository.getAuthorFeed(
+          authorPubkey: AppConstants.howToDivinePubkey,
+        ),
+      ).thenAnswer((_) => feed.future);
+      final cubit = CameraTipsCubit(
+        videosRepository: mockVideosRepository,
+        tipsContext: CameraTipsContext.editorDraw,
+      );
+      addTearDown(cubit.close);
+      final load = cubit.load();
+
+      await tester.pumpWidget(buildSheetBody(cubit));
+      await tester.pump();
+
+      expect(
+        find.bySemanticsLabel(l10n.cameraTipsLoadingLabel),
+        findsOneWidget,
+      );
+      expect(find.byType(CameraTipsTutorialCardSkeleton), findsNWidgets(4));
+      expect(find.byType(CameraTipsTutorialCard), findsNothing);
+
+      feed.complete(
+        AuthorFeedResult(
+          authorPubkey: AppConstants.howToDivinePubkey,
+          videos: [_tutorial(id: 'draw1', title: 'Combine your drawings')],
+        ),
+      );
+      await load;
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CameraTipsTutorialCardSkeleton), findsNothing);
+      expect(find.byType(CameraTipsTutorialCard), findsOneWidget);
     });
 
     testWidgets('shows offline quick tip and retry button on load failure', (

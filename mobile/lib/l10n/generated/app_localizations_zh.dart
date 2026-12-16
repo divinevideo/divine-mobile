@@ -18015,30 +18015,44 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cameraTipsEmptyMessage => '请稍后再来看看 @howtodivine 的新6秒教程。';
 
   @override
-  String get cameraTipsPlayingBadge => '播放中';
-
-  @override
   String get cameraTipsPlayVideoLabel => '播放教程';
 
   @override
   String get cameraTipsPauseVideoLabel => '暂停教程';
 
   @override
-  String get cameraTipsMuteVideoLabel => '静音教程';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => '取消静音教程';
-
-  @override
   String get cameraTipsClosePlayerLabel => '关闭教程播放器';
 
   @override
-  String get cameraTipsVideoUnavailable => '当前无法预览';
+  String get cameraTipsFullscreenLabel => '全屏观看教程';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$seconds秒';
+  String get cameraTipsExitFullscreenLabel => '退出全屏';
+
+  @override
+  String get cameraTipsLoadingLabel => '正在加载教程';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return '音乐：$author 的 $work';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => '创作者';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$source 上的 $author';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => '许可';
+
+  @override
+  String get cameraTipsCreditEdited => '已为本教程编辑';
+
+  @override
+  String get cameraTipsVideoUnavailable => '当前无法预览';
 
   @override
   String get cameraTipsQuickTipCapture => '轻点或长按快门拍摄最长6秒的片段，然后在编辑器中细调。';

@@ -19276,30 +19276,44 @@ class AppLocalizationsBg extends AppLocalizations {
       'Провери отново скоро за нови 6-секундни уроци от @howtodivine.';
 
   @override
-  String get cameraTipsPlayingBadge => 'Възпроизвежда се';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'Пусни урока';
 
   @override
   String get cameraTipsPauseVideoLabel => 'Паузирай урока';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'Заглуши урока';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'Включи звука на урока';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'Затвори плейъра на урока';
 
   @override
-  String get cameraTipsVideoUnavailable => 'Прегледът не е наличен в момента';
+  String get cameraTipsFullscreenLabel => 'Гледай урока на цял екран';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$secondsс';
+  String get cameraTipsExitFullscreenLabel => 'Изход от цял екран';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Зареждане на уроците';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Музика: $work от $author';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Автор';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author в $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Лиценз';
+
+  @override
+  String get cameraTipsCreditEdited => 'Редактирана за този урок';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Прегледът не е наличен в момента';
 
   @override
   String get cameraTipsQuickTipCapture =>

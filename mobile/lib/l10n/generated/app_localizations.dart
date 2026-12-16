@@ -32021,53 +32021,77 @@ abstract class AppLocalizations {
   /// **'Check back soon for new 6-second tutorials from @howtodivine.'**
   String get cameraTipsEmptyMessage;
 
-  /// Short pill label shown on the tutorial card currently playing inline.
-  ///
-  /// In en, this message translates to:
-  /// **'Playing'**
-  String get cameraTipsPlayingBadge;
-
-  /// Semantic label for the play button on the inline tutorial video player.
+  /// Semantic label for tapping a paused full-screen tutorial to play it.
   ///
   /// In en, this message translates to:
   /// **'Play tutorial'**
   String get cameraTipsPlayVideoLabel;
 
-  /// Semantic label for the pause button on the inline tutorial video player.
+  /// Semantic label for tapping a playing full-screen tutorial to pause it.
   ///
   /// In en, this message translates to:
   /// **'Pause tutorial'**
   String get cameraTipsPauseVideoLabel;
 
-  /// Semantic label for the mute button on the inline tutorial video player.
-  ///
-  /// In en, this message translates to:
-  /// **'Mute tutorial'**
-  String get cameraTipsMuteVideoLabel;
-
-  /// Semantic label for the unmute button on the inline tutorial video player.
-  ///
-  /// In en, this message translates to:
-  /// **'Unmute tutorial'**
-  String get cameraTipsUnmuteVideoLabel;
-
-  /// Semantic label for the close button on the inline tutorial video player.
+  /// Semantic label for the close button in the corner of an open tutorial card.
   ///
   /// In en, this message translates to:
   /// **'Close tutorial player'**
   String get cameraTipsClosePlayerLabel;
+
+  /// Semantic label for the button on a playing tutorial that opens it full screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch tutorial full screen'**
+  String get cameraTipsFullscreenLabel;
+
+  /// Semantic label for the button that closes a full-screen tutorial.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit full screen'**
+  String get cameraTipsExitFullscreenLabel;
+
+  /// Screen reader label of the placeholder cards shown while the tips sheet loads its tutorials.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading tutorials'**
+  String get cameraTipsLoadingLabel;
+
+  /// Screen reader label of a tutorial's music credit row, which opens the credit's details. Work is the song's title, author its creator.
+  ///
+  /// In en, this message translates to:
+  /// **'Music: {work} by {author}'**
+  String cameraTipsCreditMusicLabel(String work, String author);
+
+  /// Label above the creator of a tutorial's music, in the opened music credit.
+  ///
+  /// In en, this message translates to:
+  /// **'Creator'**
+  String get cameraTipsCreditCreatorLabel;
+
+  /// The creator of a tutorial's music and the site that hosts it, e.g. 'YellowTree on Freesound'. Tapping it opens the work's page there.
+  ///
+  /// In en, this message translates to:
+  /// **'{author} on {source}'**
+  String cameraTipsCreditCreatorOnSource(String author, String source);
+
+  /// Label above the license of a tutorial's music, such as CC BY 4.0, in the opened music credit.
+  ///
+  /// In en, this message translates to:
+  /// **'License'**
+  String get cameraTipsCreditLicenseLabel;
+
+  /// Note in a tutorial's music credit that the music was changed for the tutorial, as its license asks.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited for this tutorial'**
+  String get cameraTipsCreditEdited;
 
   /// Fallback message shown if an inline tutorial video fails to play.
   ///
   /// In en, this message translates to:
   /// **'Preview unavailable right now'**
   String get cameraTipsVideoUnavailable;
-
-  /// Compact duration badge for a tutorial video in seconds, e.g. '6s'.
-  ///
-  /// In en, this message translates to:
-  /// **'{seconds}s'**
-  String cameraTipsDurationSeconds(String seconds);
 
   /// Offline-ready quick tip shown at the top of the tips sheet in Capture mode.
   ///

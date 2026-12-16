@@ -14,7 +14,6 @@ class CameraTipsState extends Equatable {
     this.recommended = const [],
     this.more = const [],
     this.selectedVideo,
-    this.isMuted = false,
   });
 
   /// Active camera mode or editor sub-tool used for ranking and quick tips.
@@ -29,11 +28,8 @@ class CameraTipsState extends Equatable {
   /// Additional `@howtodivine` tutorials beyond [recommended].
   final List<VideoEvent> more;
 
-  /// The tutorial currently open in the inline preview player, if any.
+  /// The tutorial whose card is open and playing, if any.
   final VideoEvent? selectedVideo;
-
-  /// Whether inline preview playback is muted.
-  final bool isMuted;
 
   /// All loaded tutorials in ranked display order.
   List<VideoEvent> get allVideos => [...recommended, ...more];
@@ -49,7 +45,6 @@ class CameraTipsState extends Equatable {
     List<VideoEvent>? more,
     VideoEvent? selectedVideo,
     bool clearSelectedVideo = false,
-    bool? isMuted,
   }) {
     return CameraTipsState(
       tipsContext: tipsContext ?? this.tipsContext,
@@ -59,7 +54,6 @@ class CameraTipsState extends Equatable {
       selectedVideo: clearSelectedVideo
           ? null
           : (selectedVideo ?? this.selectedVideo),
-      isMuted: isMuted ?? this.isMuted,
     );
   }
 
@@ -70,6 +64,5 @@ class CameraTipsState extends Equatable {
     recommended,
     more,
     selectedVideo,
-    isMuted,
   ];
 }

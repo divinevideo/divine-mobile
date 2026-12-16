@@ -1,4 +1,4 @@
-// ABOUTME: Transient 1-line mode description shown above the recorder mode
+// ABOUTME: Transient 1-line mode tooltip floating above the recorder mode
 // ABOUTME: wheel when switching camera modes, auto-fading after a few seconds.
 
 import 'dart:async';
@@ -85,27 +85,34 @@ class _VideoRecorderModeHintState extends State<VideoRecorderModeHint> {
     final show = _visible && !widget.isHidden;
     final colors = context.vineColors;
     final hintText = _modeHintText(context.l10n, widget.selectedMode);
-    final style = VineTheme.labelSmallFont(color: colors.secondaryText);
 
     return IgnorePointer(
       child: ExcludeSemantics(
         excluding: !show,
-        // Reserve one line even when hidden: the viewfinder's height must
-        // not change when this hint appears or expires.
         child: AnimatedOpacity(
           opacity: show ? 1 : 0,
           duration: _fadeDuration.autoReduceMotion(context),
           child: Padding(
-            padding: const .fromLTRB(24, 0, 24, 6),
-            child: Text(
-              hintText,
-              textAlign: .center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style,
-              strutStyle: StrutStyle.fromTextStyle(
-                style,
-                forceStrutHeight: true,
+            padding: const .symmetric(horizontal: 24),
+            child: Center(
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.inverseSurface,
+                  borderRadius: .circular(999),
+                ),
+                child: Padding(
+                  padding: const .symmetric(horizontal: 12, vertical: 4),
+                  child: Text(
+                    hintText,
+                    textAlign: .center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VineTheme.labelSmallFont(
+                      color: colors.inverseOnSurface,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

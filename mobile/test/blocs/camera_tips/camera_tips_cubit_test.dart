@@ -1,5 +1,5 @@
 // ABOUTME: Unit tests for CameraTipsContext ranking, caption helpers, and
-// ABOUTME: CameraTipsCubit loading/selection/mute behavior.
+// ABOUTME: CameraTipsCubit loading and selection behavior.
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -167,6 +167,122 @@ void main() {
 
       expect(tutorialDisplayTitle(video), 'Tap the layout icon');
       expect(tutorialSummaryCaption(video), 'Choose your grid');
+    });
+  });
+
+  group('tutorialDescriptionBlocks', () {
+    test('splits paragraphs, numbered steps and the credit line', () {
+      final video = _video(
+        id: 'censor',
+        title: 'Need to censor part of your video?',
+        content:
+            'To blur or pixelate part of your video:\n\n'
+            '1. Tap “Edit Video”\n'
+            '2. Tap “Censor”\n\n'
+            'Comment any other feature you want to see!\n\n'
+            '♪ Elevator Music – YellowTree, CC BY 4.0',
+      );
+
+      expect(tutorialDescriptionBlocks(video), const [
+        TutorialParagraph('To blur or pixelate part of your video:'),
+        TutorialList([
+          (marker: '1.', text: 'Tap “Edit Video”'),
+          (marker: '2.', text: 'Tap “Censor”'),
+        ]),
+        TutorialParagraph('Comment any other feature you want to see!'),
+        TutorialCredit(
+          'Elevator Music – YellowTree, CC BY 4.0',
+          work: 'Elevator Music',
+          author: 'YellowTree',
+          license: (name: 'CC BY 4.0', url: null),
+        ),
+      ]);
+    });
+
+    test('ends a paragraph where its steps start without a blank line', () {
+      final video = _video(
+        id: 'draw',
+        title: 'Need help combining your drawings?',
+        content:
+            'To combine your layers:\n1. Select a layer\n2) Press “Combine”',
+      );
+
+      expect(tutorialDescriptionBlocks(video), const [
+        TutorialParagraph('To combine your layers:'),
+        TutorialList([
+          (marker: '1.', text: 'Select a layer'),
+          (marker: '2.', text: 'Press “Combine”'),
+        ]),
+      ]);
+    });
+
+    test('keeps line breaks inside a paragraph and reads bullets', () {
+      final video = _video(
+        id: 'audio',
+        title: 'Custom audio',
+        content:
+            'Custom audio\nDon’t have one ready?\nRecord a voice memo.\n'
+            '- Voice Memos\n• CapCut',
+      );
+
+      expect(tutorialDescriptionBlocks(video), const [
+        TutorialParagraph('Don’t have one ready?\nRecord a voice memo.'),
+        TutorialList([
+          (marker: '•', text: 'Voice Memos'),
+          (marker: '•', text: 'CapCut'),
+        ]),
+      ]);
+    });
+
+    test('reads the source, links and edit note of a credit', () {
+      const line =
+          'Elevator Music – YellowTree via Freesound '
+          'https://freesound.org/people/YellowTree/sounds/686020/, '
+          'CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (edited)';
+      final video = _video(id: 'credit', title: 'Credit', content: '♪ $line');
+
+      expect(tutorialDescriptionBlocks(video), [
+        TutorialCredit(
+          line,
+          work: 'Elevator Music',
+          author: 'YellowTree',
+          source: (
+            name: 'Freesound',
+            url: Uri.parse(
+              'https://freesound.org/people/YellowTree/sounds/686020/',
+            ),
+          ),
+          license: (
+            name: 'CC BY 4.0',
+            url: Uri.parse('https://creativecommons.org/licenses/by/4.0/'),
+          ),
+          isEdited: true,
+        ),
+      ]);
+    });
+
+    test('keeps a credit of another shape as written', () {
+      final video = _video(
+        id: 'credit',
+        title: 'Credit',
+        content: '♪ Music by a friend',
+      );
+
+      expect(tutorialDescriptionBlocks(video), const [
+        TutorialCredit('Music by a friend'),
+      ]);
+    });
+
+    test('drops hashtags and a line that only repeats the title', () {
+      final video = _video(
+        id: 'layout',
+        title: 'Want to change the layout?',
+        content: 'Want to change the layout?\nTap “Layout” #howto #layout',
+      );
+
+      expect(tutorialDescriptionBlocks(video), const [
+        TutorialParagraph('Tap “Layout”'),
+      ]);
     });
   });
 
@@ -419,7 +535,7 @@ void main() {
     );
 
     blocTest<CameraTipsCubit, CameraTipsState>(
-      'selectVideo selects, toggles off on repeat, and toggleMute flips mute',
+      'selectVideo opens a video and closes it when selected again',
       build: () => CameraTipsCubit(
         videosRepository: mockVideosRepository,
         tipsContext: CameraTipsContext.editorDraw,
@@ -427,7 +543,6 @@ void main() {
       act: (cubit) {
         cubit
           ..selectVideo(drawVideo)
-          ..toggleMute()
           ..selectVideo(drawVideo);
       },
       expect: () => [
@@ -435,15 +550,7 @@ void main() {
           tipsContext: CameraTipsContext.editorDraw,
           selectedVideo: drawVideo,
         ),
-        CameraTipsState(
-          tipsContext: CameraTipsContext.editorDraw,
-          selectedVideo: drawVideo,
-          isMuted: true,
-        ),
-        const CameraTipsState(
-          tipsContext: CameraTipsContext.editorDraw,
-          isMuted: true,
-        ),
+        const CameraTipsState(tipsContext: CameraTipsContext.editorDraw),
       ],
     );
   });

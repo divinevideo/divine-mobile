@@ -19043,30 +19043,44 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hãy quay lại sớm để xem các hướng dẫn 6 giây mới từ @howtodivine.';
 
   @override
-  String get cameraTipsPlayingBadge => 'Đang phát';
-
-  @override
   String get cameraTipsPlayVideoLabel => 'Phát hướng dẫn';
 
   @override
   String get cameraTipsPauseVideoLabel => 'Tạm dừng hướng dẫn';
 
   @override
-  String get cameraTipsMuteVideoLabel => 'Tắt tiếng hướng dẫn';
-
-  @override
-  String get cameraTipsUnmuteVideoLabel => 'Bật tiếng hướng dẫn';
-
-  @override
   String get cameraTipsClosePlayerLabel => 'Đóng trình phát hướng dẫn';
 
   @override
-  String get cameraTipsVideoUnavailable => 'Hiện chưa xem trước được';
+  String get cameraTipsFullscreenLabel => 'Xem hướng dẫn toàn màn hình';
 
   @override
-  String cameraTipsDurationSeconds(String seconds) {
-    return '$seconds giây';
+  String get cameraTipsExitFullscreenLabel => 'Thoát toàn màn hình';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Đang tải hướng dẫn';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Nhạc: $work của $author';
   }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Tác giả';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author trên $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Giấy phép';
+
+  @override
+  String get cameraTipsCreditEdited => 'Đã chỉnh sửa cho hướng dẫn này';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Hiện chưa xem trước được';
 
   @override
   String get cameraTipsQuickTipCapture =>
