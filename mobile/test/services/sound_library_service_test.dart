@@ -179,12 +179,14 @@ void main() {
         expect(unplayable, isEmpty);
       });
 
-      test('every moved sound is listed without a file of its own', () {
+      test('every moved sound is listed without a file, at its new length', () {
         final listed = {for (final sound in sounds) sound.id: sound};
 
         expect(listed.keys, containsAll(movedBundledSounds.keys));
-        for (final id in movedBundledSounds.keys) {
+        for (final MapEntry(key: id, value: moved)
+            in movedBundledSounds.entries) {
           expect(listed[id]!.assetPath, isNull, reason: id);
+          expect(listed[id]!.duration, moved.duration, reason: id);
         }
       });
     });

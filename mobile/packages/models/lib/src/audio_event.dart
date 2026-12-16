@@ -18,6 +18,11 @@ import 'package:text_sanitizer/text_sanitizer.dart';
 /// Kind number for audio file metadata events (NIP-94)
 const int audioEventKind = 1063;
 
+/// The least audio a sound the app no longer ships keeps after its start
+/// offset once it plays the published copy: as much as the timing editor
+/// leaves after the latest start it offers.
+const Duration _minAudioAfterMovedStart = Duration(milliseconds: 500);
+
 /// The kind of underlying media source backing an [AudioEvent].
 ///
 /// Used to pick the correct loading strategy: a bundled [asset], an
@@ -472,11 +477,13 @@ class AudioEvent {
   /// no longer ships as a file ([movedBundledSounds]) and still names the
   /// asset; otherwise this sound unchanged.
   ///
-  /// Only the addresses change: an `asset://` [url], or the [originalUrl] a
+  /// Only the sources change: an `asset://` [url], or the [originalUrl] a
   /// voice effect's processed copy was made from. A processed copy itself is
-  /// a local file and keeps playing. Its timing stays as the user set it,
-  /// though the published copy can start a little earlier where edge silence
-  /// was trimmed.
+  /// a local file and keeps playing, with its own [duration]. A moved [url]
+  /// takes the published copy's [duration], which is shorter where edge
+  /// silence was trimmed, so a [startOffset] past the copy's latest start is
+  /// pulled back to it ([_minAudioAfterMovedStart]). Otherwise the timing
+  /// stays as the user set it, though the copy can start a little earlier.
   AudioEvent _withMovedBundledSource() {
     if (!isBundled) return this;
     final pageId = soundPageId;
@@ -489,9 +496,14 @@ class AudioEvent {
     final movesUrl = namesAsset(url);
     final movesOriginal = namesAsset(originalUrl);
     if (!movesUrl && !movesOriginal) return this;
+    final latestStart = moved.duration - _minAudioAfterMovedStart;
     return copyWith(
       url: movesUrl ? moved.url : null,
       mimeType: movesUrl ? moved.mimeType : null,
+      duration: movesUrl ? moved.durationMs / 1000 : null,
+      startOffset: movesUrl && startOffset > latestStart
+          ? (latestStart.isNegative ? Duration.zero : latestStart)
+          : null,
       originalUrl: movesOriginal ? moved.url : null,
       originalMimeType: movesOriginal ? moved.mimeType : null,
       linkedEventId: linkedEventId ?? moved.eventId,

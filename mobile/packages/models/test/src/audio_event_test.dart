@@ -1508,6 +1508,8 @@ void main() {
         String? url = 'asset://assets/sounds/yay.mp3',
         String? originalUrl,
         String? linkedEventId,
+        double duration = 4.762,
+        Duration startOffset = const Duration(milliseconds: 500),
       }) => AudioEvent(
         id: id,
         pubkey: AudioEvent.bundledMarker,
@@ -1517,9 +1519,20 @@ void main() {
         originalUrl: originalUrl,
         originalMimeType: originalUrl == null ? null : 'audio/mpeg',
         linkedEventId: linkedEventId,
-        startOffset: const Duration(milliseconds: 500),
+        duration: duration,
+        startOffset: startOffset,
         volume: 0.4,
       );
+
+      /// "3, 2, 1, Fight!" as a draft saved it: the shipped file played
+      /// 5.662 s, its published copy 4.960 s.
+      AudioEvent storedFight({required Duration startOffset}) =>
+          storedWithAsset(
+            id: '${AudioEvent.bundledMarker}_freesound_321_fight',
+            url: 'asset://assets/sounds/three-two-one-fight.mp3',
+            duration: 5.662,
+            startOffset: startOffset,
+          );
 
       test('plays its published copy from the manifest', () {
         final sound = AudioEvent.fromBundledSound(listed);
@@ -1574,6 +1587,24 @@ void main() {
         expect(restored.url, processed);
         expect(restored.originalUrl, moved.url);
         expect(restored.originalMimeType, 'audio/mp4');
+        expect(restored.duration, 4.762);
+      });
+
+      test("takes the published copy's duration", () {
+        final restored = AudioEvent.fromJson(
+          storedFight(startOffset: const Duration(seconds: 1)).toJson(),
+        );
+
+        expect(restored.duration, 4.96);
+        expect(restored.startOffset, const Duration(seconds: 1));
+      });
+
+      test("pulls a start past the copy's latest start back to it", () {
+        final restored = AudioEvent.fromJson(
+          storedFight(startOffset: const Duration(milliseconds: 5100)).toJson(),
+        );
+
+        expect(restored.startOffset, const Duration(milliseconds: 4460));
       });
 
       test('keeps an event it was already tied to', () {
