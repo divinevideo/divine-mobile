@@ -970,6 +970,53 @@ void main() {
       expect(find.text(l10n.listTypePeopleList), findsOneWidget);
     });
 
+    testWidgets('keeps the keyboard out of the kind not shown', (
+      tester,
+    ) async {
+      whenListen(
+        cubit,
+        const Stream<ListsDiscoveryState>.empty(),
+        initialState: ListsDiscoveryState(
+          videoStatus: ListsDiscoveryColumnStatus.success,
+          peopleStatus: ListsDiscoveryColumnStatus.success,
+          videoInitializationFailed: true,
+          peopleLists: [_peopleList('crew')],
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [...getStandardTestOverrides()],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: provideCubits(
+                ListsGalleryKind.people,
+                ExploreListsView(onRetryVideoInitialization: () {}),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      // The videos, not shown, hold a retry button.
+      expect(
+        find.text(l10n.searchTryAgain, skipOffstage: false),
+        findsOneWidget,
+      );
+
+      // Round the whole tab, and more.
+      for (var i = 0; i < 6; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        final focused = FocusManager.instance.primaryFocus?.context;
+        expect(
+          focused?.findAncestorWidgetOfExactType<DivineButton>()?.label,
+          isNot(l10n.searchTryAgain),
+        );
+      }
+    });
+
     group('changing kind', () {
       final kindSwitch = find.byType(CollapsingToggle<ListsGalleryKind>);
       final pill = find.descendant(
