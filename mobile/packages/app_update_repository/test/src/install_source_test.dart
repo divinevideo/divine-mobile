@@ -1,8 +1,18 @@
 import 'package:app_update_repository/app_update_repository.dart';
+import 'package:app_version_client/app_version_client.dart';
 import 'package:test/test.dart';
 
 void main() {
   group('DownloadUrls', () {
+    test('appStore opens the listing the version check reads', () {
+      expect(
+        DownloadUrls.appStore,
+        equals(
+          'https://apps.apple.com/app/id${AppVersionConstants.appStoreId}',
+        ),
+      );
+    });
+
     test('uses the shipped store listing URLs', () {
       expect(
         DownloadUrls.playStore,
