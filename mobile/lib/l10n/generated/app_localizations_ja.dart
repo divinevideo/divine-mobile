@@ -2144,6 +2144,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesSheetPlaying => '再生中';
 
   @override
+  String get seriesSheetNew => '新着';
+
+  @override
   String get seriesStripShowAllEpisodes => 'すべてのエピソードを表示';
 
   @override

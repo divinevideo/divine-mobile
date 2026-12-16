@@ -2349,6 +2349,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get seriesSheetPlaying => 'Läuft';
 
   @override
+  String get seriesSheetNew => 'Neu';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Alle Folgen anzeigen';
 
   @override

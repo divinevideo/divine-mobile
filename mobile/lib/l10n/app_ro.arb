@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "Pagina seriei",
   "seriesSheetPlaying": "Se redă",
+  "seriesSheetNew": "Nou",
   "seriesStripShowAllEpisodes": "Arată toate episoadele",
   "seriesStartNudgeMessage": "Începi cu episodul {episode}?",
   "seriesStartNudgeAction": "Începe cu ep. {first}",

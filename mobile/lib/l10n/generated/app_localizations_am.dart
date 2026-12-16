@@ -2263,6 +2263,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesSheetPlaying => 'እየተጫወተ ነው';
 
   @override
+  String get seriesSheetNew => 'አዲስ';
+
+  @override
   String get seriesStripShowAllEpisodes => 'ሁሉንም ክፍሎች አሳይ';
 
   @override

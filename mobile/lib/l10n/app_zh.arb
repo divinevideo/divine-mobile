@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "系列页面",
   "seriesSheetPlaying": "正在播放",
+  "seriesSheetNew": "新",
   "seriesStripShowAllEpisodes": "显示全部剧集",
   "seriesStartNudgeMessage": "直接从第 {episode} 集看？",
   "seriesStartNudgeAction": "从第 {first} 集开始",

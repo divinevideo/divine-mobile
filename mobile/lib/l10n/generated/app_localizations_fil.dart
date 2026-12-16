@@ -2314,6 +2314,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get seriesSheetPlaying => 'Nagpe-play';
 
   @override
+  String get seriesSheetNew => 'Bago';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Ipakita ang lahat ng episode';
 
   @override

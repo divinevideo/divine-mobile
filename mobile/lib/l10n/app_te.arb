@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "సిరీస్ పేజీ",
   "seriesSheetPlaying": "ప్లే అవుతోంది",
+  "seriesSheetNew": "కొత్తది",
   "seriesStripShowAllEpisodes": "అన్ని ఎపిసోడ్‌లను చూపించు",
   "seriesStartNudgeMessage": "ఎపిసోడ్ {episode} నుంచి మొదలుపెడుతున్నారా?",
   "seriesStartNudgeAction": "ఎపిసోడ్ {first} నుంచి మొదలుపెట్టండి",

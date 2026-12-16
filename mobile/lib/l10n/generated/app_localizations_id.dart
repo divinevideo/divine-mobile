@@ -2248,6 +2248,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get seriesSheetPlaying => 'Sedang diputar';
 
   @override
+  String get seriesSheetNew => 'Baru';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Tampilkan semua episode';
 
   @override

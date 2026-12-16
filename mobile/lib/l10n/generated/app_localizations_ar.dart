@@ -2321,6 +2321,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get seriesSheetPlaying => 'قيد التشغيل';
 
   @override
+  String get seriesSheetNew => 'جديدة';
+
+  @override
   String get seriesStripShowAllEpisodes => 'عرض كل الحلقات';
 
   @override

@@ -17,6 +17,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_draft_badge.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/editable_draft_card.dart';
 import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
@@ -176,6 +177,50 @@ void main() {
         expect(
           tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
           DivineIconName.videoDraft,
+        );
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
+        // The large icon already says it is a draft.
+        expect(find.byType(DmDraftBadge), findsNothing);
+      });
+
+      testWidgets('the draft badge in the bottom start corner of the cover '
+          'of an untitled sent draft', (tester) async {
+        await pumpCard(
+          tester,
+          sharedDraft(cover: blurhash),
+          isOnSentFill: true,
+        );
+
+        final cover = tester.getRect(find.byType(BlurhashDisplay));
+        final badge = tester.getRect(find.byType(DmDraftBadge));
+        expect(badge.left, cover.left + DmDraftBadge.inset);
+        expect(badge.bottom, cover.bottom - DmDraftBadge.inset);
+      });
+
+      testWidgets('the draft badge over the cover the sending device kept, '
+          'without a blurhash', (tester) async {
+        final draft = sharedDraft();
+        final store = _MockStore();
+        when(
+          () => store.knownPreviewPathFor(draft),
+        ).thenReturn('/kept/cover.preview.jpg');
+
+        await pumpCard(tester, draft, isOnSentFill: true, store: store);
+
+        expect(find.byType(DmDraftBadge), findsOneWidget);
+      });
+
+      testWidgets('the draft badge adds nothing for screen readers to the '
+          'cover, which they hear as a shared draft', (tester) async {
+        await pumpCard(
+          tester,
+          sharedDraft(cover: blurhash),
+          isOnSentFill: true,
+        );
+
+        expect(
+          tester.getSemantics(find.byType(DmDraftBadge)).label,
+          l10n.dmSharedDraft,
         );
         expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
       });

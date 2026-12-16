@@ -19,6 +19,7 @@ import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/creation_session_guard.dart';
 import 'package:openvine/router/routes/video_routes.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_draft_badge.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart'
     show
         encryptedVideoCardHeight,
@@ -188,7 +189,9 @@ class EditableDraftCard extends ConsumerWidget {
 /// on the device that sent the draft. A sharper image for the recipient would
 /// need an encrypted thumbnail, which would reuse the project's GCM nonce.
 /// With neither, a draft icon holds the place, so the card is never empty.
-/// Screen readers hear it as a shared draft, which no text on the card says.
+/// Over a picture, the draft badge from the composer's field says it is a
+/// draft, which a cover alone does not. Screen readers hear it as a shared
+/// draft, which no text on the card says.
 class _DraftCover extends StatelessWidget {
   const _DraftCover({required this.blurhash, required this.coverPath});
 
@@ -199,6 +202,7 @@ class _DraftCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final blurhash = this.blurhash;
     final coverPath = this.coverPath;
+    final hasPicture = blurhash != null || coverPath != null;
     return Semantics(
       container: true,
       image: true,
@@ -220,7 +224,7 @@ class _DraftCover extends StatelessWidget {
                 )
               else
                 ColoredBox(color: context.vineColors.card),
-              if (blurhash == null && coverPath == null)
+              if (!hasPicture)
                 Center(
                   child: DivineIcon(
                     icon: DivineIconName.videoDraft,
@@ -234,6 +238,13 @@ class _DraftCover extends StatelessWidget {
                   fit: BoxFit.cover,
                   excludeFromSemantics: true,
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              // The large icon in place of a picture already says it.
+              if (hasPicture)
+                const PositionedDirectional(
+                  start: DmDraftBadge.inset,
+                  bottom: DmDraftBadge.inset,
+                  child: DmDraftBadge(),
                 ),
             ],
           ),

@@ -2346,6 +2346,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seriesSheetPlaying => 'Възпроизвежда се';
 
   @override
+  String get seriesSheetNew => 'Нов';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Покажи всички епизоди';
 
   @override

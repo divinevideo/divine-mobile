@@ -3869,6 +3869,12 @@ abstract class AppLocalizations {
   /// **'Playing'**
   String get seriesSheetPlaying;
 
+  /// Badge beside an episode the viewer has not watched that came out since they last watched the series, in a series' episodes sheet. Agrees with the word for episode.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get seriesSheetNew;
+
   /// Screen reader action on the strip of a series' episodes under the player: opens the sheet that lists every episode, which sighted users open by dragging the strip up.
   ///
   /// In en, this message translates to:

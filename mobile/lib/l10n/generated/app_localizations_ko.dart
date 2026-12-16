@@ -2155,6 +2155,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesSheetPlaying => '재생 중';
 
   @override
+  String get seriesSheetNew => '신규';
+
+  @override
   String get seriesStripShowAllEpisodes => '모든 에피소드 보기';
 
   @override
