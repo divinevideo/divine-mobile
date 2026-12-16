@@ -348,9 +348,13 @@ class _PlatformCard extends StatelessWidget {
     final pending = state.pendingPlatform == entry.platform;
     final identity = _accountIdentity(entry);
     final colors = context.vineColors;
-    // Large text leaves no room for the name beside the button.
-    final stacked = MediaQuery.textScalerOf(context).scale(16) > 24;
+    final label = entry.isConnected
+        ? context.l10n.crosspostingDisconnect
+        : entry.needsReauth
+        ? context.l10n.crosspostingReconnect
+        : context.l10n.crosspostingConnect;
     final action = _ConnectionAction(
+      label: label,
       entry: entry,
       busy: busy,
       pending:
@@ -366,68 +370,84 @@ class _PlatformCard extends StatelessWidget {
 
     return SettingsCard(
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 16,
-        children: [
-          Row(
-            spacing: 10,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final actionTextWidth = TextPainter.computeWidth(
+            text: TextSpan(text: label, style: VineTheme.titleMediumFont()),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+          );
+          // Reserve room for the icon, row gaps, button insets, and a
+          // readable account name before putting the button on the same line.
+          const inlineSpace = 44 + 20 + 40 + 96;
+          final stacked = constraints.maxWidth < actionTextWidth + inlineSpace;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 16,
             children: [
-              SettingsIconTile(icon: entry.platform.icon),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      entry.platform.displayName,
-                      style: VineTheme.titleMediumFont(
-                        color: colors.primaryText,
-                      ),
+              Row(
+                spacing: 10,
+                children: [
+                  SettingsIconTile(icon: entry.platform.icon),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          entry.platform.displayName,
+                          style: VineTheme.titleMediumFont(
+                            color: colors.primaryText,
+                          ),
+                        ),
+                        if (identity != null)
+                          _StatusLine(
+                            text: identity,
+                            maxLines: 2,
+                            dotColor: entry.isConnected
+                                ? colors.accentPositive
+                                : null,
+                            textColor: colors.secondaryText,
+                          ),
+                        if (identity == null || entry.needsReauth)
+                          _StatusLine(
+                            text: _statusText(context, entry),
+                            dotColor: entry.isConnected
+                                ? colors.accentPositive
+                                : entry.needsReauth
+                                ? colors.accentWarning
+                                : null,
+                            textColor: entry.needsReauth
+                                ? colors.accentWarning
+                                : colors.secondaryText,
+                          ),
+                      ],
                     ),
-                    if (identity != null)
-                      _StatusLine(
-                        text: identity,
-                        maxLines: 2,
-                        dotColor: entry.isConnected
-                            ? colors.accentPositive
-                            : null,
-                        textColor: colors.secondaryText,
-                      ),
-                    if (identity == null || entry.needsReauth)
-                      _StatusLine(
-                        text: _statusText(context, entry),
-                        dotColor: entry.isConnected
-                            ? colors.accentPositive
-                            : entry.needsReauth
-                            ? colors.accentWarning
-                            : null,
-                        textColor: entry.needsReauth
-                            ? colors.accentWarning
-                            : colors.secondaryText,
-                      ),
-                  ],
+                  ),
+                  if (!stacked) action,
+                ],
+              ),
+              if (stacked) action,
+              if (entry.isConnected) ...[
+                _ModeSelector(
+                  entry: entry,
+                  busy: busy,
+                  saving:
+                      pending &&
+                      state.pendingAction ==
+                          CrosspostingPlatformAction.savingMode,
                 ),
-              ),
-              if (!stacked) action,
+                if (modeExplanation != null)
+                  Text(
+                    modeExplanation,
+                    style: VineTheme.bodyMediumFont(
+                      color: colors.secondaryText,
+                    ),
+                  ),
+              ],
             ],
-          ),
-          if (stacked) action,
-          if (entry.isConnected) ...[
-            _ModeSelector(
-              entry: entry,
-              busy: busy,
-              saving:
-                  pending &&
-                  state.pendingAction == CrosspostingPlatformAction.savingMode,
-            ),
-            if (modeExplanation != null)
-              Text(
-                modeExplanation,
-                style: VineTheme.bodyMediumFont(color: colors.secondaryText),
-              ),
-          ],
-        ],
+          );
+        },
       ),
     );
   }
@@ -500,23 +520,19 @@ class _StatusLine extends StatelessWidget {
 class _ConnectionAction extends StatelessWidget {
   const _ConnectionAction({
     required this.entry,
+    required this.label,
     required this.busy,
     required this.pending,
   });
 
   final CrosspostingPlatformSettings entry;
+  final String label;
   final bool busy;
   final bool pending;
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<CrosspostingSettingsCubit>();
-    final label = entry.isConnected
-        ? context.l10n.crosspostingDisconnect
-        : entry.needsReauth
-        ? context.l10n.crosspostingReconnect
-        : context.l10n.crosspostingConnect;
-
     return DivineButton(
       key: ValueKey('crossposting-action-${entry.platform.wireName}'),
       label: label,
@@ -527,6 +543,7 @@ class _ConnectionAction extends StatelessWidget {
           ? DivineButtonType.primary
           : DivineButtonType.secondary,
       size: DivineButtonSize.small,
+      maxLines: 2,
       isLoading: pending && busy,
       onPressed: busy
           ? null

@@ -914,6 +914,32 @@ void main() {
       );
     });
 
+    testWidgets('stacks the Malay disconnect action on a narrow card', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 750));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        buildApp(
+          locale: const Locale('ms'),
+          textScaler: const TextScaler.linear(1.25),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final action = find.byKey(
+        const ValueKey('crossposting-action-instagram'),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getTopLeft(action).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(find.text('divine.creator')).dy,
+        ),
+      );
+    });
+
     testWidgets('loaded state exposes an in-screen refresh action', (
       tester,
     ) async {
