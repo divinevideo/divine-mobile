@@ -498,8 +498,5 @@ void main() {
   });
 }
 
-/// Finds the section header labelled [title]. The header may restyle its copy
-/// (sentence case on the settings panel), so match on the copy it was given.
-Finder _sectionHeader(String title) => find.byWidgetPredicate(
-  (widget) => widget is DivineSectionHeader && widget.title == title,
-);
+Finder _sectionHeader(String title) =>
+    find.widgetWithText(DivineSectionHeader, title);

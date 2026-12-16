@@ -352,6 +352,15 @@ void main() {
         (widget) => widget is DivineIcon && widget.icon == DivineIconName.check,
       );
       expect(check, findsOneWidget);
+      // The tick is silent, so the row itself has to say it is the choice.
+      expect(
+        tester.getSemantics(find.text('English')),
+        isSemantics(hasSelectedState: true, isSelected: true, isButton: true),
+      );
+      expect(
+        tester.getSemantics(find.text('Español')),
+        isSemantics(hasSelectedState: true, isSelected: false),
+      );
     });
 
     testWidgets('$DivineSectionHeader shows the label as written', (
