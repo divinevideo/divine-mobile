@@ -40,7 +40,7 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
   int _revision = 0;
 
   /// Reads the series and emits where the video sits in it.
-  Future<void> load() async {
+  Future<void> load({CuratedList? Function()? currentOwnedSeries}) async {
     final revision = ++_revision;
     try {
       final series = await _repository.fetchSeriesContaining(
@@ -48,6 +48,12 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
         episodeCoordinate: _episodeCoordinate,
       );
       if (revision != _revision) return;
+      // A send can finish locally before a relay serves the new revision.
+      final owned = currentOwnedSeries?.call();
+      if (series != null && owned != null && _isNewer(owned, series)) {
+        applyLocalRevision(owned);
+        return;
+      }
       emitIfOpen(_episodeIn(series) ?? const VideoSeriesNone());
     } on Object catch (error, stackTrace) {
       if (revision != _revision) return;
@@ -63,6 +69,26 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
       addError(Reportable(error, context: 'load'), stackTrace);
       emitIfOpen(const VideoSeriesNone());
     }
+  }
+
+  /// Applies an owned row loaded after the chip already received a relay row.
+  void applyNewerLocalRevision(CuratedList list) {
+    final current = state;
+    if (current is VideoSeriesEpisode && _isNewer(list, current.series)) {
+      applyLocalRevision(list);
+    }
+  }
+
+  bool _isNewer(CuratedList owned, CuratedList remote) {
+    final ownedTime = owned.updatedAt.millisecondsSinceEpoch ~/ 1000;
+    final remoteTime = remote.updatedAt.millisecondsSinceEpoch ~/ 1000;
+    if (ownedTime != remoteTime) return ownedTime > remoteTime;
+    // Nostr uses the lowest event ID when both revisions share a timestamp.
+    final ownedId = owned.nostrEventId;
+    final remoteId = remote.nostrEventId;
+    return ownedId != null &&
+        remoteId != null &&
+        ownedId.compareTo(remoteId) < 0;
   }
 
   /// Uses the current device's list after the owner changes it.

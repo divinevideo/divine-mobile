@@ -74,6 +74,15 @@ class SeriesChip extends ConsumerWidget {
       authServiceProvider.select((auth) => auth.currentPublicKeyHex),
     );
     final isOwnVideo = viewer == video.pubkey;
+    CuratedList? currentOwnedSeries() {
+      if (!context.mounted) return null;
+      final list = _seriesFrom(
+        ref.read(curatedListsStateProvider),
+        seriesCoordinate,
+      );
+      return list != null && _isLocallyOwned(ref, list) ? list : null;
+    }
+
     return BlocProvider<VideoSeriesCubit>(
       key: ValueKey((
         repository,
@@ -87,16 +96,14 @@ class SeriesChip extends ConsumerWidget {
           seriesCoordinate: seriesCoordinate,
           episodeCoordinate: episodeCoordinate,
         );
-        final pending = isOwnVideo
-            ? _seriesFrom(ref.read(curatedListsStateProvider), seriesCoordinate)
-            : null;
-        if (pending != null &&
-            _hasPendingEpisodeEdit(pending) &&
-            _isLocallyOwned(ref, pending)) {
+        final pending = isOwnVideo ? currentOwnedSeries() : null;
+        if (pending != null && _hasPendingEpisodeEdit(pending)) {
           cubit.applyLocalRevision(pending);
         } else {
           runDetached(
-            cubit.load(),
+            cubit.load(
+              currentOwnedSeries: isOwnVideo ? currentOwnedSeries : null,
+            ),
             'load video series',
             logName: 'SeriesChip',
             category: LogCategory.ui,
@@ -147,14 +154,18 @@ class _OwnedSeriesChipView extends ConsumerWidget {
         (snapshot) => _seriesFrom(snapshot, seriesCoordinate),
       ),
       (previous, list) {
-        if (list == null) return;
-        final membershipChanged = previous == null
-            ? _hasPendingEpisodeEdit(list)
-            : previous.isSeries != list.isSeries ||
-                  previous.isPublic != list.isPublic ||
-                  !listEquals(previous.videoEventIds, list.videoEventIds);
-        if (membershipChanged && _isLocallyOwned(ref, list)) {
-          context.read<VideoSeriesCubit>().applyLocalRevision(list);
+        if (list == null || !_isLocallyOwned(ref, list)) return;
+        final cubit = context.read<VideoSeriesCubit>();
+        if (previous == null) {
+          if (_hasPendingEpisodeEdit(list)) {
+            cubit.applyLocalRevision(list);
+          } else {
+            cubit.applyNewerLocalRevision(list);
+          }
+        } else if (previous.isSeries != list.isSeries ||
+            previous.isPublic != list.isPublic ||
+            !listEquals(previous.videoEventIds, list.videoEventIds)) {
+          cubit.applyLocalRevision(list);
         }
       },
     );

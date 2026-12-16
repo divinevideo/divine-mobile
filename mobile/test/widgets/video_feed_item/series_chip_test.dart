@@ -218,6 +218,38 @@ void main() {
         },
       );
 
+      for (final relayIsNewer in [false, true]) {
+        testWidgets(
+          'uses the latest dispatched revision (relay is newer: $relayIsNewer)',
+          (tester) async {
+            final service = _MockCuratedListService();
+            when(() => service.isCurrentSession).thenReturn(true);
+            when(() => service.isOwnedList(_series.authorScopedId))
+                .thenReturn(true);
+            final updated = _series.copyWith(
+              updatedAt: DateTime(2026, 1, 2),
+              videoEventIds: [_episode('day-1'), _episode('day-3')],
+            );
+            answerSeries(
+              relayIsNewer
+                  ? _series.copyWith(updatedAt: DateTime(2026, 1, 3))
+                  : _series,
+            );
+            await pumpChip(
+              tester,
+              SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+              localLists: _TestCuratedListsState(service, updated),
+            );
+            await tester.pumpAndSettle();
+
+            expect(
+              find.text('Road trip'),
+              relayIsNewer ? findsOneWidget : findsNothing,
+            );
+          },
+        );
+      }
+
       testWidgets('the series name and the episode for an episode', (
         tester,
       ) async {
