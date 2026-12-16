@@ -2780,6 +2780,27 @@ void main() {
           expect(seen?.hasUnread, isFalse);
         });
 
+        test('stays false while the deletion of the message the viewer wrote '
+            'after every visible member is pending', () async {
+          await seedRoom(readCursor: 50);
+          await message('visible', sender: visibleMember, createdAt: 100);
+          await message('own', sender: owner, createdAt: 150);
+          await message('hidden', sender: hiddenMember, createdAt: 200);
+          expect(
+            await database.directMessagesDao.markMessageDeletionPending(
+              'own',
+              deletionRumorJson: '{"kind":5}',
+              ownerPubkey: owner,
+            ),
+            isTrue,
+          );
+
+          final seen = await activity();
+
+          expect(seen?.content, equals('text of visible'));
+          expect(seen?.hasUnread, isFalse);
+        });
+
         test("is true when a visible member wrote after the viewer's own "
             'newest message', () async {
           await seedRoom(readCursor: 50);

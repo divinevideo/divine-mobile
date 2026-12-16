@@ -829,7 +829,8 @@ END
   /// message none of that conversation's excluded senders wrote, and whether
   /// anyone outside that set other than [ownerPubkey] wrote after both the
   /// read cursor and the owner's own newest message there, which a lagging
-  /// cursor does not see (#10150).
+  /// cursor does not see (#10150). That message counts while its deletion is
+  /// pending: the owner read the thread when they wrote it.
   ///
   /// Reads the messages that preview the conversation — the owner's copy of a
   /// message over an unattributed legacy one, confirmed and pending
@@ -870,12 +871,16 @@ END
       for (final pubkey in excludedSenders) pubkey.toLowerCase(),
     }.toList();
     // Numbered so every subquery binds the same values: ?1 conversation,
-    // ?2 owner, one per retraction state that still previews, the read
+    // ?2 owner, one per retraction state the sender still sees, the read
     // cursor, then one per excluded sender.
-    const retractions = DirectMessagesDao.retractionsPreviewedToSender;
-    final retractionPlaceholders = [
-      for (var i = 0; i < retractions.length; i++) '?${i + 3}',
+    const retractions = DirectMessagesDao.retractionsShownToSender;
+    String placeholdersFor(List<String> statuses) => [
+      for (final status in statuses) '?${retractions.indexOf(status) + 3}',
     ].join(', ');
+    final shownToSender = placeholdersFor(retractions);
+    final previewed = placeholdersFor(
+      DirectMessagesDao.retractionsPreviewedToSender,
+    );
     final readCursorPlaceholder = '?${retractions.length + 3}';
     final excludedPlaceholders = [
       for (var i = 0; i < excluded.length; i++)
@@ -884,10 +889,11 @@ END
     final notExcluded = excluded.isEmpty
         ? ''
         : 'AND lower(dm.sender_pubkey) NOT IN ($excludedPlaceholders)';
-    // Which of [table]'s rows may preview the conversation. A legacy unowned
-    // copy counts only while the owner has no copy of the same message, whose
-    // own state (a retraction, say) wins.
-    String shownIn(String table) =>
+    // Which of [table]'s rows count, the owner's own retractions counting in
+    // [retractionPlaceholders]. A legacy unowned copy counts only while the
+    // owner has no copy of the same message, whose own state (a retraction,
+    // say) wins.
+    String shownIn(String table, String retractionPlaceholders) =>
         '''
 $table.conversation_id = ?1
   AND ($table.owner_pubkey = ?2
@@ -900,7 +906,7 @@ $table.conversation_id = ?1
        OR ($table.sender_pubkey = ?2
            AND $table.deletion_publish_status IN ($retractionPlaceholders)))
 ''';
-    final shown = '${shownIn('dm')}  $notExcluded';
+    final shown = '${shownIn('dm', previewed)}  $notExcluded';
     final row = await customSelect(
       '''
 SELECT newest.content AS content,
@@ -913,7 +919,7 @@ SELECT newest.content AS content,
          WHERE $shown
            AND dm.created_at > MAX($readCursorPlaceholder, COALESCE((
              SELECT MAX(own.created_at) FROM direct_messages own
-             WHERE ${shownIn('own')}
+             WHERE ${shownIn('own', shownToSender)}
                AND lower(own.sender_pubkey) = lower(?2)
            ), 0))
            AND lower(dm.sender_pubkey) != lower(?2)
