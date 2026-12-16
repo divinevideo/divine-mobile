@@ -4,6 +4,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:yaml/yaml.dart';
+
 /// How a package reaches the Flutter SDK, strongest first.
 enum FlutterReach {
   /// The package declares the Flutter SDK itself.
@@ -107,29 +109,29 @@ List<FlutterReachEntry> classifyFlutterReach({
   ]..sort((a, b) => a.name.compareTo(b.name));
 }
 
-/// The keys of [pubspec]'s top-level `dependencies:` block.
-///
-/// A line reader rather than a YAML parser, so the guard needs no package
-/// resolution. [detectFlutterReach] checks the result against pub's own
-/// graph, so a form it misreads fails loudly instead of passing.
-Set<String> declaredRuntimeDependencies(String pubspec) {
-  final keyLine = RegExp(r'^(\s+)([A-Za-z_]\w*)\s*:');
-  final names = <String>{};
-  var inDependencies = false;
-  String? keyIndent;
-  for (final line in const LineSplitter().convert(pubspec)) {
-    if (line.trim().isEmpty || line.trimLeft().startsWith('#')) continue;
-    if (!line.startsWith(RegExp(r'\s'))) {
-      inDependencies = RegExp(r'^dependencies:\s*(#.*)?$').hasMatch(line);
-      keyIndent = null;
-      continue;
-    }
-    final match = inDependencies ? keyLine.firstMatch(line) : null;
-    if (match == null) continue;
-    keyIndent ??= match[1];
-    if (match[1] == keyIndent) names.add(match[2]!);
+/// The keys of [pubspec]'s top-level `dependencies:` map.
+Set<String> declaredRuntimeDependencies(YamlMap pubspec) {
+  final dependencies = pubspec['dependencies'];
+  if (dependencies == null) return const {};
+  if (dependencies is YamlMap &&
+      dependencies.keys.every((key) => key is String)) {
+    return dependencies.keys.cast<String>().toSet();
   }
-  return names;
+  throw FlutterGraphException(
+    '${pubspec.span.sourceUrl}: expected a map of package names under '
+    'dependencies.',
+  );
+}
+
+YamlMap _readPubspec(File pubspec) {
+  final Object? document;
+  try {
+    document = loadYaml(pubspec.readAsStringSync(), sourceUrl: pubspec.uri);
+  } on YamlException catch (error) {
+    throw FlutterGraphException('${pubspec.path}: ${error.message}');
+  }
+  if (document is YamlMap) return document;
+  throw FlutterGraphException('${pubspec.path}: expected a pubspec map.');
 }
 
 /// Classifies every package under `mobile/packages/` from
@@ -145,10 +147,11 @@ List<FlutterReachEntry> detectFlutterReach(Directory mobile) {
   final directoryOf = <String, String>{};
   for (final pubspec in _packagePubspecs(mobile)) {
     final directory = _basename(pubspec.parent);
-    final text = pubspec.readAsStringSync();
-    final name =
-        RegExp(r'^name:\s*(\w+)', multiLine: true).firstMatch(text)?[1] ??
-        directory;
+    final document = _readPubspec(pubspec);
+    final name = document['name'];
+    if (name is! String || name.isEmpty) {
+      throw FlutterGraphException('${pubspec.path}: missing a package name.');
+    }
     final resolved = graph.dependencies[name];
     if (resolved == null) {
       throw FlutterGraphException(
@@ -157,13 +160,12 @@ List<FlutterReachEntry> detectFlutterReach(Directory mobile) {
         '`workspace:` in mobile/pubspec.yaml.',
       );
     }
-    final declared = declaredRuntimeDependencies(text);
+    final declared = declaredRuntimeDependencies(document);
     if (declared.length != resolved.length || !declared.containsAll(resolved)) {
       throw FlutterGraphException(
         'packages/$directory/pubspec.yaml declares [${_sorted(declared)}] but '
         '${graphFile.path} resolved $name with [${_sorted(resolved)}]. '
-        '$_refreshGraph If they still differ, the pubspec uses a form '
-        'scripts/lib/package_flutter_reach_detector.dart does not read.',
+        '$_refreshGraph',
       );
     }
     directoryOf[name] = directory;

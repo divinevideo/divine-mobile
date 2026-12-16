@@ -61,9 +61,12 @@ the current groups are in docs/ARCHITECTURE.md ('Which packages may depend on
 Flutter'); keep that page in step with this baseline. dev_dependencies are not
 counted. See #3338."
 
-# Plain `dart <file>`, not `dart run`: the detector imports only dart:
-# libraries, and `dart run` would first build every package's native assets.
+# Plain `dart <file>` uses the package config without running native asset hooks.
 emit_current() {
+  if [[ ! -f "$MOBILE_DIR/.dart_tool/package_config.json" ]]; then
+    echo "FAIL [$RATCHET_LABEL]: package config is missing. Run flutter pub get in mobile/." >&2
+    return 2
+  fi
   (cd "$MOBILE_DIR" && "$DART_BIN" scripts/lib/package_flutter_reach_detector.dart .) |
     LC_ALL=C sort -u
 }

@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yaml/yaml.dart';
 
 // ignore: avoid_relative_lib_imports, scripts are outside lib/ and not importable through package:openvine.
 import '../../scripts/lib/package_flutter_reach_detector.dart';
@@ -159,7 +160,7 @@ flutter:
 ''';
 
       expect(
-        declaredRuntimeDependencies(pubspec),
+        declaredRuntimeDependencies(loadYaml(pubspec) as YamlMap),
         equals({
           'flutter',
           'models',
@@ -170,7 +171,8 @@ flutter:
     });
 
     test('returns an empty set when there is no dependencies block', () {
-      expect(declaredRuntimeDependencies('name: native_only\n'), isEmpty);
+      final pubspec = loadYaml('name: native_only\n') as YamlMap;
+      expect(declaredRuntimeDependencies(pubspec), isEmpty);
     });
   });
 
@@ -243,6 +245,27 @@ flutter:
       expect(
         detectFlutterReach(mobile).map((entry) => entry.key),
         equals(['repo:plugin']),
+      );
+    });
+
+    test('reads quoted package names and inline dependency maps', () {
+      final pubspec = File('${mobile.path}/packages/repo_dir/pubspec.yaml');
+      pubspec
+        ..createSync(recursive: true)
+        ..writeAsStringSync('''
+name: "repo"
+dependencies: {prefs_plugin: any}
+dev_dependencies: {flutter_test: any}
+''');
+      writeGraph({
+        'repo': ['prefs_plugin'],
+        'prefs_plugin': ['flutter'],
+        'flutter': [],
+      });
+
+      expect(
+        detectFlutterReach(mobile).map((entry) => entry.key),
+        equals(['repo_dir:plugin']),
       );
     });
 

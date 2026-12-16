@@ -154,6 +154,10 @@ flutter:
       }
 
       writeWorkspace(baseWorkspace);
+      // The copied detector uses the workspace's resolved YAML package.
+      File('.dart_tool/package_config.json').copySync(
+        '${repoRoot.path}/mobile/.dart_tool/package_config.json',
+      );
       writeBaseline(baseBaseline);
       git(['init', '-q']);
       commit('base');
@@ -349,6 +353,17 @@ flutter:
 
         expect(result.exitCode, isNot(0));
         expect(outputOf(result), contains('flutter pub get'));
+      });
+
+      test('a workspace whose package_config.json is missing', () {
+        File(
+          '${repoRoot.path}/mobile/.dart_tool/package_config.json',
+        ).deleteSync();
+
+        final result = runGuard();
+
+        expect(result.exitCode, 2);
+        expect(result.stderr, contains('Run flutter pub get'));
       });
     });
   });
