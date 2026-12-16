@@ -1049,7 +1049,8 @@ class Nostr {
     return _pool.writable();
   }
 
-  /// Configure a relay to always require authentication
+  /// Marks a relay's current socket as requiring authentication, until the
+  /// socket is replaced; see [RelayPool.setRelayAlwaysAuth].
   void setRelayAlwaysAuth(String relayUrl, bool alwaysAuth) {
     _pool.setRelayAlwaysAuth(relayUrl, alwaysAuth);
   }

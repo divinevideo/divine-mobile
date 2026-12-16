@@ -10,6 +10,13 @@ class RelayStatus {
 
   bool readAccess;
 
+  /// Whether the relay has asked the current socket for NIP-42 AUTH: it sent
+  /// a challenge, or refused a publish with `auth-required`.
+  ///
+  /// Cleared with [authed] whenever the socket is replaced. A relay may
+  /// challenge only as it refuses a read that needs sign-in, so a socket it
+  /// never challenges is treated like one to a relay that does not gate:
+  /// writes go out instead of waiting for an AUTH that never comes.
   bool alwaysAuth;
 
   RelayStatus(
