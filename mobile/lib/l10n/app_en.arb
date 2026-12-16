@@ -15026,7 +15026,19 @@
   "@accountStatusRetry": {
     "description": "Button that refetches the account status."
   },
-  "updateGentleBanner": "A fresh update just dropped. Check it out →",
+  "updateGentleTitle": "A fresh update",
+  "@updateGentleTitle": {
+    "description": "Title of the floating card shown when a new app version is available. Keep it short: it shares one line with a sticker and the Update button."
+  },
+  "updateGentleBody": "Version {version} just dropped",
+  "@updateGentleBody": {
+    "description": "Line under updateGentleTitle naming the version that is available.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "updateModerateTitle": "There's been an update since you last checked",
   "updateUrgentTitle": "You're missing important fixes",
   "updateNotNow": "Not now",

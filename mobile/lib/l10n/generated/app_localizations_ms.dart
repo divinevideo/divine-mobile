@@ -17252,8 +17252,12 @@ class AppLocalizationsMs extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner =>
-      'Kemas kini baharu sudah tiba. Lihat sekarang →';
+  String get updateGentleTitle => 'Kemas kini baharu';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'Versi $version sudah tiba';
+  }
 
   @override
   String get updateModerateTitle =>

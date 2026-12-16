@@ -28945,11 +28945,17 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get accountStatusRetry;
 
-  /// No description provided for @updateGentleBanner.
+  /// Title of the floating card shown when a new app version is available. Keep it short: it shares one line with a sticker and the Update button.
   ///
   /// In en, this message translates to:
-  /// **'A fresh update just dropped. Check it out →'**
-  String get updateGentleBanner;
+  /// **'A fresh update'**
+  String get updateGentleTitle;
+
+  /// Line under updateGentleTitle naming the version that is available.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} just dropped'**
+  String updateGentleBody(String version);
 
   /// No description provided for @updateModerateTitle.
   ///

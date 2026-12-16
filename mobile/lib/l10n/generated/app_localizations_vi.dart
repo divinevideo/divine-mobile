@@ -17193,7 +17193,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'Vừa có bản cập nhật mới. Xem ngay →';
+  String get updateGentleTitle => 'Bản cập nhật mới';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'Vừa có phiên bản $version';
+  }
 
   @override
   String get updateModerateTitle =>

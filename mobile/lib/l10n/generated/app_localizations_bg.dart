@@ -17420,7 +17420,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'Излезе нова актуализация. Виж я →';
+  String get updateGentleTitle => 'Нова версия';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'Излезе $version';
+  }
 
   @override
   String get updateModerateTitle =>

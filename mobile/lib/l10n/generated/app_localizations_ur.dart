@@ -17276,7 +17276,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'ایک نئی اپ ڈیٹ آ گئی ہے۔ دیکھیں ←';
+  String get updateGentleTitle => 'نئی اپ ڈیٹ';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'ورژن $version آ گیا ہے';
+  }
 
   @override
   String get updateModerateTitle =>

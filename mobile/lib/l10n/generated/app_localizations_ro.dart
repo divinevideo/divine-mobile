@@ -17606,7 +17606,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'A apărut o actualizare nouă. Descoper-o →';
+  String get updateGentleTitle => 'Actualizare nouă';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'A apărut $version';
+  }
 
   @override
   String get updateModerateTitle =>

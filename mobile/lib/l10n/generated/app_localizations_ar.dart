@@ -17330,7 +17330,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => 'تحديث جديد متاح للاطّلاع ←';
+  String get updateGentleTitle => 'تحديث جديد';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'الإصدار $version متاح الآن';
+  }
 
   @override
   String get updateModerateTitle => 'صدر تحديث منذ آخر مرة تحققت فيها';

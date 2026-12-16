@@ -16280,7 +16280,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => '新版本刚刚上线。去看看 →';
+  String get updateGentleTitle => '全新更新';
+
+  @override
+  String updateGentleBody(String version) {
+    return '$version 版本刚刚上线';
+  }
 
   @override
   String get updateModerateTitle => '自上次检查后已有新版本';

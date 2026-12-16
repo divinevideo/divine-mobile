@@ -7,17 +7,37 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../../helpers/finders.dart';
 
 class _MockAppUpdateBloc extends MockBloc<AppUpdateEvent, AppUpdateState>
     implements AppUpdateBloc {}
 
+class _FakeUrlLauncher extends Fake
+    with MockPlatformInterfaceMixin
+    implements UrlLauncherPlatform {
+  final launched = <String>[];
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launched.add(url);
+    return true;
+  }
+}
+
 Finder _divineIcon(DivineIconName name) =>
     find.byWidgetPredicate((w) => w is DivineIcon && w.icon == name);
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
+  const gentleUpdate = AppUpdateState(
+    status: AppUpdateStatus.resolved,
+    urgency: UpdateUrgency.gentle,
+    latestVersion: '1.0.41',
+    downloadUrl: DownloadUrls.github,
+  );
 
   group(UpdateBanner, () {
     late _MockAppUpdateBloc bloc;
@@ -26,10 +46,16 @@ void main() {
       bloc = _MockAppUpdateBloc();
     });
 
-    Widget buildSubject() {
+    Widget buildSubject({bool disableAnimations = false}) {
       return MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(disableAnimations: disableAnimations),
+          child: child!,
+        ),
         home: BlocProvider<AppUpdateBloc>.value(
           value: bloc,
           child: const Scaffold(body: UpdateBanner()),
@@ -45,7 +71,7 @@ void main() {
       await tester.pumpWidget(buildSubject());
 
       expect(
-        find.text(l10n.updateGentleBanner),
+        find.text(l10n.updateGentleTitle),
         findsNothing,
       );
     });
@@ -55,6 +81,7 @@ void main() {
         const AppUpdateState(
           status: AppUpdateStatus.resolved,
           urgency: UpdateUrgency.gentle,
+          latestVersion: '1.0.41',
           downloadUrl: DownloadUrls.github,
         ),
       );
@@ -62,9 +89,57 @@ void main() {
       await tester.pumpWidget(buildSubject());
 
       expect(
-        find.text(l10n.updateGentleBanner),
+        find.text(l10n.updateGentleTitle),
         findsOneWidget,
       );
+    });
+
+    testWidgets('names the available version', (tester) async {
+      when(() => bloc.state).thenReturn(gentleUpdate);
+
+      await tester.pumpWidget(buildSubject());
+
+      expect(find.text(l10n.updateGentleBody('1.0.41')), findsOneWidget);
+    });
+
+    testWidgets('opens the store from the button and from the card', (
+      tester,
+    ) async {
+      final launcher = _FakeUrlLauncher();
+      final original = UrlLauncherPlatform.instance;
+      UrlLauncherPlatform.instance = launcher;
+      addTearDown(() => UrlLauncherPlatform.instance = original);
+      when(() => bloc.state).thenReturn(gentleUpdate);
+
+      await tester.pumpWidget(buildSubject());
+      await tester.tap(find.text(l10n.updateAction));
+      await tester.tap(find.text(l10n.updateGentleTitle));
+      await tester.pump();
+
+      expect(launcher.launched, [DownloadUrls.github, DownloadUrls.github]);
+    });
+
+    testWidgets('shows the still sticker under reduced motion', (tester) async {
+      when(() => bloc.state).thenReturn(gentleUpdate);
+
+      await tester.pumpWidget(buildSubject());
+      expect(find.byType(DivineSticker), findsNothing);
+
+      await tester.pumpWidget(buildSubject(disableAnimations: true));
+      expect(find.byType(DivineSticker), findsOneWidget);
+    });
+
+    testWidgets('fits a narrow phone with large text', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      when(() => bloc.state).thenReturn(gentleUpdate);
+
+      await tester.pumpWidget(buildSubject());
+
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('dismiss button carries a localized label', (tester) async {
@@ -72,6 +147,7 @@ void main() {
         const AppUpdateState(
           status: AppUpdateStatus.resolved,
           urgency: UpdateUrgency.gentle,
+          latestVersion: '1.0.41',
           downloadUrl: DownloadUrls.github,
         ),
       );
@@ -92,6 +168,7 @@ void main() {
         const AppUpdateState(
           status: AppUpdateStatus.resolved,
           urgency: UpdateUrgency.gentle,
+          latestVersion: '1.0.41',
           downloadUrl: DownloadUrls.github,
         ),
       );
@@ -107,6 +184,7 @@ void main() {
         const AppUpdateState(
           status: AppUpdateStatus.resolved,
           urgency: UpdateUrgency.moderate,
+          latestVersion: '1.0.41',
           downloadUrl: DownloadUrls.github,
         ),
       );
@@ -114,7 +192,7 @@ void main() {
       await tester.pumpWidget(buildSubject());
 
       expect(
-        find.text(l10n.updateGentleBanner),
+        find.text(l10n.updateGentleTitle),
         findsNothing,
       );
     });
