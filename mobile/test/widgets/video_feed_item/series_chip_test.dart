@@ -305,6 +305,49 @@ void main() {
         );
       }
 
+      testWidgets(
+        'keeps a surviving episode visible when an offline removal syncs',
+        (
+          tester,
+        ) async {
+          final service = _MockCuratedListService();
+          when(() => service.isCurrentSession).thenReturn(true);
+          when(() => service.isOwnedList(_series.authorScopedId))
+              .thenReturn(true);
+          final baseline = _series.copyWith(nostrEventId: 'a' * 64);
+          final updated = baseline.copyWith(
+            videoEventIds: [_episode('day-2'), _episode('day-3')],
+          );
+          final pending = updated.copyWith(
+            pendingRepublish: true,
+            localEditDraft: CuratedListEditDraft(
+              baseline: baseline,
+              desired: updated,
+            ),
+          );
+          final localLists = _TestCuratedListsState(service, pending);
+          answerSeries(null);
+          await pumpChip(
+            tester,
+            SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+            localLists: localLists,
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.text(l10n.videoSeriesChipEpisode('1', '2')),
+            findsOneWidget,
+          );
+
+          localLists.updateList(updated.copyWith(nostrEventId: 'b' * 64));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(l10n.videoSeriesChipEpisode('1', '2')),
+            findsOneWidget,
+          );
+        },
+      );
+
       testWidgets('the series name and the episode for an episode', (
         tester,
       ) async {

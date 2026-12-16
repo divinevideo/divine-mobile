@@ -40,6 +40,9 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
 
   CuratedList? _relaySeries;
   CuratedList? _ownedSeries;
+
+  /// A queued revision this chip saw reach the relays after an offline read.
+  String? _syncedOwnedRevisionId;
   int _loadGeneration = 0;
 
   /// Reads the series and emits where the video sits in it.
@@ -56,8 +59,7 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
       );
       if (generation != _loadGeneration || isClosed) return;
       _relaySeries = series;
-      _ownedSeries = currentOwnedSeries?.call() ?? _ownedSeries;
-      _emitCurrentEpisode();
+      applyLocalRevision(currentOwnedSeries?.call() ?? _ownedSeries);
     } on Object catch (error, stackTrace) {
       if (generation != _loadGeneration || isClosed) return;
       Log.error(
@@ -77,6 +79,20 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
 
   /// Uses the current device's list after the owner changes it.
   void applyLocalRevision(CuratedList? list) {
+    final previous = _ownedSeries;
+    if (list != null &&
+        previous != null &&
+        list.localEditDraft == null &&
+        !list.pendingRepublish &&
+        list.nostrEventId != null &&
+        list.nostrEventId != previous.nostrEventId &&
+        _hasPendingEpisodeEdit(previous) &&
+        const ListEquality<String>().equals(
+          list.videoEventIds,
+          previous.videoEventIds,
+        )) {
+      _syncedOwnedRevisionId = list.nostrEventId;
+    }
     _ownedSeries = list;
     _emitCurrentEpisode();
   }
@@ -88,7 +104,10 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
     final useOwned =
         owned != null &&
         (_hasPendingEpisodeEdit(owned) ||
-            (relay != null && _isNewer(owned, relay)));
+            (relay == null
+                ? _syncedOwnedRevisionId != null &&
+                      owned.nostrEventId == _syncedOwnedRevisionId
+                : _isNewer(owned, relay)));
     final series = useOwned ? owned : relay;
     final episode = series != null && series.isSeries && series.isPublic
         ? _episodeIn(series)
