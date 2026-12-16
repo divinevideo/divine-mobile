@@ -619,7 +619,12 @@ void main() {
           final termsNotice = find.byWidgetPredicate((widget) {
             if (widget is RichText) {
               final text = widget.text.toPlainText();
-              return text.contains(l10n.authTermsAgeConfirmation) &&
+              // Pinned literally: this is the legal affirmation, so a copy
+              // change must fail here and get reviewed.
+              return text.contains(
+                    'By selecting an option below, you confirm you are at '
+                    'least 16 years old and agree to the ',
+                  ) &&
                   !text.contains('age authorization') &&
                   text.contains('Terms of Service');
             }
