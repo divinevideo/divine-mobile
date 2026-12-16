@@ -1,6 +1,7 @@
 // ABOUTME: Typed model describing a Divine supporter subscription tier.
 // ABOUTME: Maps an in-app purchase product to a human-readable support offer.
 
+import 'package:equatable/equatable.dart';
 import 'package:meta/meta.dart';
 
 /// How often a supporter subscription renews.
@@ -12,8 +13,45 @@ enum SupporterBillingPeriod {
   annual,
 }
 
-/// The stable identifiers of a Play subscription offer.
-typedef SupporterPlayOffer = ({String basePlanId, String? offerId});
+/// One step of what a Play offer charges, such as a trial, an introductory
+/// price or the renewal.
+typedef SupporterPlayPricingPhase = ({
+  int priceAmountMicros,
+  String currencyCode,
+  String billingPeriod,
+  int billingCycleCount,
+  String recurrenceMode,
+});
+
+/// The identity and full pricing of a Play subscription offer.
+///
+/// It leaves out Play's offer token, which changes between queries while the
+/// offer stays the same.
+class SupporterPlayOffer extends Equatable {
+  /// Creates a [SupporterPlayOffer].
+  const SupporterPlayOffer({
+    required this.basePlanId,
+    required this.pricingPhases,
+    this.offerId,
+  });
+
+  /// The base plan the offer belongs to.
+  final String basePlanId;
+
+  /// The discounted offer, or `null` for the base plan itself.
+  final String? offerId;
+
+  /// What the offer charges, in the order Play applies it.
+  final List<SupporterPlayPricingPhase> pricingPhases;
+
+  @override
+  List<Object?> get props => [basePlanId, offerId, pricingPhases];
+
+  @override
+  String toString() =>
+      'SupporterPlayOffer(basePlanId: $basePlanId, offerId: $offerId, '
+      'pricingPhases: $pricingPhases)';
+}
 
 /// A purchasable supporter tier, backed by a StoreKit / Play Billing product.
 ///

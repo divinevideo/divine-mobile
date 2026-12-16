@@ -142,7 +142,8 @@ class SupporterCubit extends Cubit<SupporterState> {
   Future<void> loadTiers() => _loadTiers(afterOfferChange: false);
 
   /// Fetches the plans, or with [afterOfferChange] drops the stale ones first
-  /// and reports the changed offer once fresh ones arrive.
+  /// and reports the changed offer once fresh ones arrive. With no plans to
+  /// show, it only reports that the purchase did not happen.
   Future<void> _loadTiers({required bool afterOfferChange}) async {
     _emit(
       state.copyWith(
@@ -158,7 +159,11 @@ class SupporterCubit extends Cubit<SupporterState> {
       _emit(
         state.copyWith(
           tiers: tiers,
-          failure: afterOfferChange ? SupporterFailure.offerChanged : null,
+          failure: switch (afterOfferChange) {
+            true when tiers.isEmpty => SupporterFailure.purchaseFailed,
+            true => SupporterFailure.offerChanged,
+            false => null,
+          },
           status: state.status == SupporterStatus.loading
               ? SupporterStatus.idle
               : state.status,
@@ -191,9 +196,9 @@ class SupporterCubit extends Cubit<SupporterState> {
 
   /// Begin a purchase for [productId].
   ///
-  /// Pass [quotedTier], the plan on screen, so checkout buys that Play offer.
-  /// If the store's offer changed since it was shown, the plans reload and
-  /// no purchase starts.
+  /// Pass [quotedTier], the plan on screen, so checkout buys it at that price
+  /// and offer. If either changed in the store since it was shown, the plans
+  /// reload and no purchase starts.
   Future<void> subscribe(String productId, {SupporterTier? quotedTier}) async {
     if (state.isBusy) return;
     _foregroundOperationRevision++;

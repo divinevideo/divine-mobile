@@ -60,7 +60,10 @@ void main() {
         price: r'$69.99',
         amount: 69.99,
         currencyCode: 'USD',
-        playOffer: (basePlanId: 'annual', offerId: null),
+        playOffer: SupporterPlayOffer(
+          basePlanId: 'annual',
+          pricingPhases: [],
+        ),
       );
       expect(
         tier.toString(),
@@ -92,7 +95,10 @@ void main() {
           price: r'$69.99',
           currencyCode: 'USD',
           billingPeriod: SupporterBillingPeriod.annual,
-          playOffer: (basePlanId: 'annual', offerId: null),
+          playOffer: SupporterPlayOffer(
+            basePlanId: 'annual',
+            pricingPhases: [],
+          ),
         );
         expect(annual, isNot(equals(offered)));
         expect(annual.hashCode, isNot(equals(offered.hashCode)));
@@ -109,6 +115,36 @@ void main() {
         expect(annual, isNot(equals(monthly)));
         expect(annual.hashCode, isNot(equals(monthly.hashCode)));
       });
+    });
+  });
+
+  group(SupporterPlayOffer, () {
+    SupporterPlayOffer offer({int openingMicros = 0, String? offerId}) =>
+        SupporterPlayOffer(
+          basePlanId: 'monthly',
+          offerId: offerId,
+          pricingPhases: [
+            (
+              priceAmountMicros: openingMicros,
+              currencyCode: 'USD',
+              billingPeriod: 'P7D',
+              billingCycleCount: 1,
+              recurrenceMode: 'finiteRecurring',
+            ),
+          ],
+        );
+
+    test('equals another offer with the same pricing phases', () {
+      expect(offer(), equals(offer()));
+      expect(offer().hashCode, equals(offer().hashCode));
+    });
+
+    test('differs by a pricing phase alone', () {
+      expect(offer(), isNot(equals(offer(openingMicros: 990000))));
+    });
+
+    test('differs by offer id alone', () {
+      expect(offer(), isNot(equals(offer(offerId: 'trial'))));
     });
   });
 }

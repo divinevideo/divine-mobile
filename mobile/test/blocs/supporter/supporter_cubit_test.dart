@@ -359,7 +359,28 @@ void main() {
       expect(repo.lastQuotedTier, same(annual));
     });
 
-    test('refreshes changed Play prices without retrying checkout', () async {
+    test('does not claim a changed price when no plans reload', () async {
+      const previous = SupporterTier(
+        productId: 'divine.supporter.monthly',
+        title: 'Supporter',
+        price: r'$4.99',
+      );
+      final repo = _FakeRepository(controller)
+        ..purchaseError = const StoreOfferChangedException();
+      repo.validator.products = [previous];
+      final cubit = SupporterCubit(repository: repo);
+      addTearDown(cubit.close);
+      await cubit.loadTiers();
+      repo.validator.products = [];
+
+      await cubit.subscribe(previous.productId, quotedTier: previous);
+
+      expect(cubit.state.hasTiers, isFalse);
+      expect(cubit.state.failure, SupporterFailure.purchaseFailed);
+      expect(cubit.state.isBusy, isFalse);
+    });
+
+    test('refreshes changed prices without retrying checkout', () async {
       const previous = SupporterTier(
         productId: 'divine.supporter.monthly',
         title: 'Supporter',

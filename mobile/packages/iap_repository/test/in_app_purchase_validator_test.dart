@@ -42,16 +42,28 @@ PurchaseDetails _purchase(
 }
 
 /// A minimal fake [ProductDetails] for tests.
-ProductDetails _product(String id, {String price = r'$4.99'}) {
+ProductDetails _product(
+  String id, {
+  String price = r'$4.99',
+  double rawPrice = 4.99,
+  String currencyCode = 'USD',
+}) {
   return ProductDetails(
     id: id,
     title: 'Divine Supporter',
     description: 'Keep Divine running',
     price: price,
-    rawPrice: 4.99,
-    currencyCode: 'USD',
+    rawPrice: rawPrice,
+    currencyCode: currencyCode,
   );
 }
+
+/// What both store plugins return when a product query fails.
+ProductDetailsResponse _failedQuery() => ProductDetailsResponse(
+  productDetails: const [],
+  notFoundIDs: const ['divine.supporter.monthly'],
+  error: IAPError(source: 'test', code: 'error', message: 'Query failed.'),
+);
 
 void main() {
   late _MockInAppPurchase store;
@@ -281,6 +293,18 @@ void main() {
         expect(await validator.fetchProducts(), isEmpty);
       });
 
+      test('throws StoreUnavailableException when the query fails', () async {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(
+          () => store.queryProductDetails(any()),
+        ).thenAnswer((_) async => _failedQuery());
+
+        await expectLater(
+          validator.fetchProducts(),
+          throwsA(isA<StoreUnavailableException>()),
+        );
+      });
+
       test('keeps declaration order and tags each billing period', () async {
         validator.dispose();
         validator = InAppPurchaseValidator(store: store);
@@ -443,6 +467,206 @@ void main() {
             purchaseParam: any(named: 'purchaseParam'),
           ),
         );
+      });
+
+      group('with a quoted tier', () {
+        late ProductDetailsResponse response;
+
+        ProductDetailsResponse found(ProductDetails product) =>
+            ProductDetailsResponse(
+              productDetails: [product],
+              notFoundIDs: const [],
+            );
+
+        /// Quotes [quoted], then buys it once the store answers [fresh].
+        Future<SupporterEntitlement> buyAfterChange({
+          required ProductDetails quoted,
+          required ProductDetailsResponse fresh,
+        }) async {
+          response = found(quoted);
+          final quote = (await validator.fetchProducts()).single;
+          response = fresh;
+          return validator.purchase(quote.productId, quotedTier: quote);
+        }
+
+        void verifyCheckoutNeverOpened() => verifyNever(
+          () => store.buyNonConsumable(
+            purchaseParam: any(named: 'purchaseParam'),
+          ),
+        );
+
+        ProductDetails introOffer(
+          PricingPhaseWrapper opening, {
+          String token = 'old',
+        }) => GooglePlayProductDetails.fromProductDetails(
+          ProductDetailsWrapper(
+            description: 'Keep Divine running',
+            name: 'Divine Supporter',
+            productId: 'divine.supporter.monthly',
+            productType: ProductType.subs,
+            title: 'Divine Supporter',
+            subscriptionOfferDetails: [
+              SubscriptionOfferDetailsWrapper(
+                basePlanId: 'monthly',
+                offerId: 'intro',
+                offerTags: const [],
+                offerIdToken: token,
+                pricingPhases: [
+                  opening,
+                  const PricingPhaseWrapper(
+                    billingCycleCount: 0,
+                    billingPeriod: 'P1M',
+                    formattedPrice: r'$4.99',
+                    priceAmountMicros: 4990000,
+                    priceCurrencyCode: 'USD',
+                    recurrenceMode: RecurrenceMode.infiniteRecurring,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ).single;
+
+        PricingPhaseWrapper opening({
+          int micros = 990000,
+          String period = 'P1M',
+          int cycles = 3,
+        }) => PricingPhaseWrapper(
+          billingCycleCount: cycles,
+          billingPeriod: period,
+          formattedPrice: 'USD ${micros / 1000000}',
+          priceAmountMicros: micros,
+          priceCurrencyCode: 'USD',
+          recurrenceMode: RecurrenceMode.finiteRecurring,
+        );
+
+        setUp(() {
+          when(
+            () => store.queryProductDetails(any()),
+          ).thenAnswer((_) async => response);
+          when(
+            () => store.buyNonConsumable(
+              purchaseParam: any(named: 'purchaseParam'),
+            ),
+          ).thenAnswer((_) async => false);
+        });
+
+        test('opens checkout when a StoreKit plan is unchanged', () async {
+          final product = _product('divine.supporter.monthly');
+
+          await expectLater(
+            buyAfterChange(quoted: product, fresh: found(product)),
+            throwsA(isA<PurchaseFailedException>()),
+          );
+
+          verify(
+            () => store.buyNonConsumable(
+              purchaseParam: any(named: 'purchaseParam'),
+            ),
+          ).called(1);
+        });
+
+        for (final (name, changed) in [
+          (
+            'price',
+            _product(
+              'divine.supporter.monthly',
+              price: r'$5.99',
+              rawPrice: 5.99,
+            ),
+          ),
+          (
+            'formatted price alone',
+            _product('divine.supporter.monthly', price: r'US$4.99'),
+          ),
+          (
+            'currency',
+            _product('divine.supporter.monthly', currencyCode: 'CAD'),
+          ),
+        ]) {
+          test('refuses checkout when the StoreKit $name changed', () async {
+            await expectLater(
+              buyAfterChange(
+                quoted: _product('divine.supporter.monthly'),
+                fresh: found(changed),
+              ),
+              throwsA(isA<StoreOfferChangedException>()),
+            );
+            verifyCheckoutNeverOpened();
+          });
+        }
+
+        test('refuses checkout when the store no longer lists it', () async {
+          await expectLater(
+            buyAfterChange(
+              quoted: _product('divine.supporter.monthly'),
+              fresh: ProductDetailsResponse(
+                productDetails: const [],
+                notFoundIDs: const ['divine.supporter.monthly'],
+              ),
+            ),
+            throwsA(isA<StoreOfferChangedException>()),
+          );
+          verifyCheckoutNeverOpened();
+        });
+
+        test(
+          'reports a failed query as a purchase that never started',
+          () async {
+            await expectLater(
+              buyAfterChange(
+                quoted: _product('divine.supporter.monthly'),
+                fresh: _failedQuery(),
+              ),
+              throwsA(
+                isA<PurchaseFailedException>().having(
+                  (error) => error.responseCode,
+                  'responseCode',
+                  'not_started',
+                ),
+              ),
+            );
+            verifyCheckoutNeverOpened();
+          },
+        );
+
+        test('opens checkout when only the Play offer token changed', () async {
+          await expectLater(
+            buyAfterChange(
+              quoted: introOffer(opening()),
+              fresh: found(introOffer(opening(), token: 'fresh')),
+            ),
+            throwsA(isA<PurchaseFailedException>()),
+          );
+
+          final param =
+              verify(
+                    () => store.buyNonConsumable(
+                      purchaseParam: captureAny(named: 'purchaseParam'),
+                    ),
+                  ).captured.single
+                  as PurchaseParam;
+          final bought = param.productDetails as GooglePlayProductDetails;
+          expect(bought.offerToken, 'fresh');
+        });
+
+        for (final (name, changed) in [
+          ('price', opening(micros: 1990000)),
+          ('period', opening(period: 'P1W')),
+          ('length', opening(cycles: 1)),
+        ]) {
+          test('refuses checkout when the Play opening $name changed '
+              'and the renewal did not', () async {
+            await expectLater(
+              buyAfterChange(
+                quoted: introOffer(opening()),
+                fresh: found(introOffer(changed)),
+              ),
+              throwsA(isA<StoreOfferChangedException>()),
+            );
+            verifyCheckoutNeverOpened();
+          });
+        }
       });
 
       void stubStoreRefusesPurchase(PlatformException refusal) {

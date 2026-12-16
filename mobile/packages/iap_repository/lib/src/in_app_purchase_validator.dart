@@ -218,6 +218,7 @@ class InAppPurchaseValidator implements EntitlementValidator {
     }
     if (_productIds.isEmpty) return const <SupporterTier>[];
     final response = await _store.queryProductDetails(_productIds);
+    if (response.error != null) throw const StoreUnavailableException();
     final displayOrder = _productIds.toList();
     // Play can return several offers for the same product. Expose a single
     // tier per product and retain its offer identity for checkout.
@@ -262,8 +263,31 @@ class InAppPurchaseValidator implements EntitlementValidator {
       billingPeriod: supporterProducts[product.id],
       playOffer: offer == null
           ? null
-          : (basePlanId: offer.basePlanId, offerId: offer.offerId),
+          : SupporterPlayOffer(
+              basePlanId: offer.basePlanId,
+              offerId: offer.offerId,
+              pricingPhases: [
+                for (final phase in offer.pricingPhases)
+                  (
+                    priceAmountMicros: phase.priceAmountMicros,
+                    currencyCode: phase.priceCurrencyCode,
+                    billingPeriod: phase.billingPeriod,
+                    billingCycleCount: phase.billingCycleCount,
+                    recurrenceMode: phase.recurrenceMode.name,
+                  ),
+              ],
+            ),
     );
+  }
+
+  /// Whether the store still sells [product] as [quote] showed it.
+  bool _matchesQuote(ProductDetails product, SupporterTier quote) {
+    final tier = _tierFromProduct(product);
+    return tier.productId == quote.productId &&
+        tier.playOffer == quote.playOffer &&
+        tier.currencyCode == quote.currencyCode &&
+        tier.amount == quote.amount &&
+        tier.price == quote.price;
   }
 
   /// Google Play appends the app name to a product's title ("Divine Supporter
@@ -298,25 +322,23 @@ class InAppPurchaseValidator implements EntitlementValidator {
 
     final bool initiated;
     try {
-      final productDetails = await _store.queryProductDetails({productId});
-      final products = productDetails.productDetails;
-      final quote = quotedTier;
-      final ProductDetails? product;
-      if (quote != null && quote.playOffer != null) {
-        product = products.where((candidate) {
-          final tier = _tierFromProduct(candidate);
-          return tier.productId == quote.productId &&
-              tier.playOffer == quote.playOffer &&
-              tier.currencyCode == quote.currencyCode &&
-              tier.amount == quote.amount &&
-              tier.price == quote.price;
-        }).firstOrNull;
-        if (product == null) {
-          _pendingPurchases.remove(productId);
-          throw const StoreOfferChangedException();
-        }
-      } else {
-        product = products.firstOrNull;
+      final response = await _store.queryProductDetails({productId});
+      if (response.error != null) {
+        _pendingPurchases.remove(productId);
+        throw const PurchaseFailedException(
+          'not_started',
+          'The store purchase failed.',
+        );
+      }
+      final products = response.productDetails;
+      final product = quotedTier == null
+          ? products.firstOrNull
+          : products
+                .where((product) => _matchesQuote(product, quotedTier))
+                .firstOrNull;
+      if (quotedTier != null && product == null) {
+        _pendingPurchases.remove(productId);
+        throw const StoreOfferChangedException();
       }
 
       initiated = await _store.buyNonConsumable(
@@ -348,9 +370,9 @@ class InAppPurchaseValidator implements EntitlementValidator {
     return PurchaseFailedException(error.code, 'The store purchase failed.');
   }
 
-  /// A fallback [ProductDetails] used only to satisfy [PurchaseParam] when the
-  /// product was fetched by id at purchase time but the store didn't return
-  /// its details. The store will reject the purchase if the id is invalid.
+  /// A fallback [ProductDetails] used only to satisfy [PurchaseParam] when a
+  /// purchase without a quoted tier finds no details for the product. The
+  /// store will reject the purchase if the id is invalid.
   ProductDetails _placeholderProduct(String productId) {
     return ProductDetails(
       id: productId,

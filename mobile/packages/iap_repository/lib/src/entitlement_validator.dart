@@ -84,13 +84,16 @@ abstract class EntitlementValidator {
   ///
   /// Returns an empty list when the store is available but no supporter
   /// products are configured yet.
+  ///
+  /// Throws StoreUnavailableException when the store is not available or
+  /// fails the query.
   Future<List<SupporterTier>> fetchProducts();
 
   /// Begin a purchase for [productId]. Resolves when the store returns a
   /// terminal result. A successful result is still inactive until the
   /// canonical Worker verifies the emitted proof. Pass [quotedTier], the tier
-  /// of [productId] on screen, to match a displayed Play offer to fresh store
-  /// details.
+  /// of [productId] on screen, to start checkout only while the store still
+  /// sells the plan at that price and offer.
   ///
   /// Throws StoreUnavailableException, StoreOfferChangedException,
   /// PurchaseFailedException, or PurchasePendingException. The last means
