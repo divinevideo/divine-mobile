@@ -4,6 +4,8 @@
 import 'dart:async';
 
 import 'package:dm_repository/src/dm_send_budget.dart';
+import 'package:dm_repository/src/dm_typing_receiver.dart'
+    show DmTypingEligibility;
 import 'package:dm_repository/src/dm_typing_signals.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
@@ -31,10 +33,11 @@ enum DmTypingSendOutcome {
   /// hidden from DMs (or that is not known yet), an official account or the
   /// account itself.
   ///
-  /// When the chat's own eligibility says no, that is remembered for
+  /// When the chat's own rule says no, that is remembered for
   /// [dmTypingSendInterval], even if it changes meanwhile (follows still
   /// loading, the chat accepted); a message sent to the person clears it. The
-  /// signer, sharing and restriction checks are never remembered.
+  /// signer, foreground, sharing and restriction answers are never
+  /// remembered, even when the chat's own rule says no at the same time.
   notEligible,
 
   /// The person's newest message in the chat does not list `typing`.
@@ -78,6 +81,17 @@ enum DmTypingSendOutcome {
 /// their kind-10050 names, and whether the lookup was inconclusive.
 typedef DmTypingInbox = ({List<String>? relays, bool unreadable});
 
+/// A refusal at the first check, and whether a later request is answered
+/// from it: only the chat's own refusals are.
+typedef _Refusal = ({DmTypingSendOutcome outcome, bool remembered});
+
+/// A `notEligible` that is not about the chat's own rule, or that has no
+/// reason at all: it is never remembered.
+const _Refusal _unrememberedRefusal = (
+  outcome: DmTypingSendOutcome.notEligible,
+  remembered: false,
+);
+
 /// The account a typing signal goes out for: its owner, the session it was
 /// read in, and its signer.
 typedef DmTypingSendSession = ({
@@ -96,7 +110,9 @@ typedef DmTypingSendSession = ({
 ///    anything is listened to;
 /// 4. the 30-second slot, and no current signal to the person in flight;
 /// 5. an answer remembered from step 6 within the last 30 seconds;
-/// 6. the chat's eligibility, the person's marker and their inbox;
+/// 6. the chat's eligibility (which reads the foreground, sharing and
+///    restriction again as the chat is read), the person's marker and their
+///    inbox;
 /// 7. that the signal's date is at most [dmTypingMaxFutureSkew] ahead of
 ///    this device;
 /// 8. holding the slot, the person's DM hide state, then the send policy;
@@ -106,8 +122,10 @@ typedef DmTypingSendSession = ({
 /// which take no slot. That answer is remembered for
 /// [dmTypingSendInterval], so a growing draft does not repeat the reads, and
 /// a message sent to the person clears it. The cost is that an answer stays
-/// even if it changes meanwhile. Steps 1 to 3 are never remembered, so
-/// turning sharing on takes effect at the next request.
+/// even if it changes meanwhile. Only the chat's own rule is remembered for
+/// `notEligible`: steps 1 to 3, and a foreground, sharing or restriction
+/// answer read in step 6, are never remembered, so turning sharing on or
+/// returning to the app takes effect at the next request.
 ///
 /// An in-flight request stops when the chat loses eligibility, either person
 /// stops sharing, the switch turns off, the account becomes restricted, the
@@ -140,7 +158,7 @@ class DmTypingSender {
     required DmTypingPolicy policy,
     required DmTypingSendSession? Function() session,
     required bool Function(DmTypingSendSession session) isCurrent,
-    required Stream<bool> Function(String peer) watchEligible,
+    required Stream<DmTypingEligibility> Function(String peer) watchEligibility,
     required Stream<bool> Function(String peer) watchPeerSharesTyping,
     required Future<DmTypingInbox> Function(String peer) inboxRelays,
     required Future<bool> Function(String peer) isPermitted,
@@ -152,7 +170,7 @@ class DmTypingSender {
        _policy = policy,
        _session = session,
        _isCurrent = isCurrent,
-       _watchEligible = watchEligible,
+       _watchEligibility = watchEligibility,
        _watchPeerSharesTyping = watchPeerSharesTyping,
        _inboxRelays = inboxRelays,
        _isPermitted = isPermitted,
@@ -165,7 +183,7 @@ class DmTypingSender {
   final DmTypingPolicy _policy;
   final DmTypingSendSession? Function() _session;
   final bool Function(DmTypingSendSession session) _isCurrent;
-  final Stream<bool> Function(String peer) _watchEligible;
+  final Stream<DmTypingEligibility> Function(String peer) _watchEligibility;
   final Stream<bool> Function(String peer) _watchPeerSharesTyping;
   final Future<DmTypingInbox> Function(String peer) _inboxRelays;
   final Future<bool> Function(String peer) _isPermitted;
@@ -200,13 +218,14 @@ class DmTypingSender {
   /// interval again at the time it went out, unless a relay accepted a
   /// message to the person meanwhile, which frees it. That also frees the
   /// person for a new signal while the one it dropped is still unwinding.
-  /// An attempt that ends `notEligible` from the chat's own check,
+  /// An attempt that ends `notEligible` from the chat's own rule,
   /// `peerDoesNotShare` or `noQualifyingRelay` takes no slot, but its answer
   /// is repeated for [dmTypingSendInterval] without reading the chat, the
   /// person's messages or their inbox again, until a message to the person
-  /// clears it. It is not kept if a message to the person started going out
-  /// during the checks, and a check that passes forgets an older answer unless
-  /// a message to the person superseded that check.
+  /// clears it. A `notEligible` from the foreground, sharing or restriction
+  /// is not repeated. An answer is not kept if a message to the person started
+  /// going out during the checks, and a check that passes forgets an older
+  /// answer unless a message to the person superseded that check.
   /// A refusing send policy, a failing signer or a failing publish is an
   /// outcome; an error reading the chat's eligibility or the person's stored
   /// messages propagates.
@@ -243,17 +262,25 @@ class DmTypingSender {
       return outcome;
     }
 
-    final initialEligibility = Completer<DmTypingSendOutcome?>();
+    final initialEligibility = Completer<_Refusal?>();
     var eligible = false;
-    StreamSubscription<DmTypingSendOutcome?>? eligibility;
+    StreamSubscription<_Refusal?>? eligibility;
     try {
       eligibility =
-          Rx.combineLatest2(
-            _watchEligible(peer),
+          Rx.combineLatest2<DmTypingEligibility, bool, _Refusal?>(
+            _watchEligibility(peer),
             _watchPeerSharesTyping(peer),
-            (chatOpen, peerShares) {
-              if (!chatOpen) return DmTypingSendOutcome.notEligible;
-              return peerShares ? null : DmTypingSendOutcome.peerDoesNotShare;
+            (chat, peerShares) => switch (chat) {
+              DmTypingEligibility.unavailable => _unrememberedRefusal,
+              DmTypingEligibility.chatClosed => (
+                outcome: DmTypingSendOutcome.notEligible,
+                remembered: true,
+              ),
+              DmTypingEligibility.eligible when peerShares => null,
+              DmTypingEligibility.eligible => (
+                outcome: DmTypingSendOutcome.peerDoesNotShare,
+                remembered: true,
+              ),
             },
           ).listen(
             (refusal) {
@@ -275,12 +302,14 @@ class DmTypingSender {
             onDone: () {
               eligible = false;
               if (!initialEligibility.isCompleted) {
-                initialEligibility.complete(DmTypingSendOutcome.notEligible);
+                initialEligibility.complete(_unrememberedRefusal);
               }
             },
           );
       final refusal = await initialEligibility.future;
-      if (refusal != null) return remember(refusal);
+      if (refusal != null) {
+        return refusal.remembered ? remember(refusal.outcome) : refusal.outcome;
+      }
       // An old refusal must not outlive a check that passed: a clock set back
       // would revive it. Not by a check a message superseded: it is about to
       // be dropped, and a newer attempt may have remembered its own refusal.

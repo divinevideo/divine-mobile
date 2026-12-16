@@ -194,6 +194,7 @@ void main() {
       late BehaviorSubject<DmWrapAudience?> audience;
       late BehaviorSubject<bool> appActive;
       late int audienceListens;
+      late void Function()? onAudienceListen;
       late int storedReads;
       late Completer<void>? storedReadHeld;
       late Completer<void> storedReadReached;
@@ -231,6 +232,7 @@ void main() {
         audience = BehaviorSubject.seeded(_audience(followed: {_peer}));
         appActive = BehaviorSubject.seeded(true, sync: true);
         audienceListens = 0;
+        onAudienceListen = null;
         storedReads = 0;
         storedReadHeld = null;
         storedReadReached = Completer<void>();
@@ -424,6 +426,7 @@ void main() {
           // Counts who listens: a chat's eligibility is read by listening.
           watchWrapAudience: (_) => Rx.defer(() {
             audienceListens++;
+            onAudienceListen?.call();
             return audience.stream;
           }, reusable: true),
           watchTypingActive: () => appActive.stream,
@@ -2578,6 +2581,63 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
 
           sharesTyping = true;
           expect(await signal(repo), DmTypingSendOutcome.sent);
+        });
+
+        group('an answer about the app or the account', () {
+          test(
+            'is not remembered when the app is not in the foreground',
+            () async {
+              await peerWrites();
+              appActive.add(false);
+              final repo = repository();
+
+              expect(await signal(repo), DmTypingSendOutcome.notEligible);
+              expect(audienceListens, 1);
+
+              appActive.add(true);
+              expect(await signal(repo), DmTypingSendOutcome.sent);
+              expect(audienceListens, 2, reason: 'read again, not remembered');
+            },
+          );
+
+          test('is not remembered when the chat is closed as well', () async {
+            await peerWrites();
+            audience.add(_audience());
+            appActive.add(false);
+            final repo = repository();
+
+            expect(await signal(repo), DmTypingSendOutcome.notEligible);
+
+            appActive.add(true);
+            audience.add(_audience(followed: {_peer}));
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+          });
+
+          test('is not remembered when sharing turns off as the chat is '
+              'read', () async {
+            await peerWrites();
+            final repo = repository();
+            onAudienceListen = () => sharesTyping = false;
+
+            expect(await signal(repo), DmTypingSendOutcome.notEligible);
+
+            onAudienceListen = null;
+            sharesTyping = true;
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+          });
+
+          test('is not remembered when the account becomes restricted as '
+              'the chat is read', () async {
+            await peerWrites();
+            final repo = repository();
+            onAudienceListen = () => restricted = true;
+
+            expect(await signal(repo), DmTypingSendOutcome.notEligible);
+
+            onAudienceListen = null;
+            restricted = false;
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+          });
         });
       });
     });

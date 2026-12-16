@@ -1274,5 +1274,179 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
         },
       );
     });
+
+    group('watchEligibility', () {
+      late BehaviorSubject<DmTypingSession?> session;
+      late BehaviorSubject<bool> hasSent;
+      late BehaviorSubject<DmWrapAudience?> audience;
+      late BehaviorSubject<bool> active;
+      late bool sharesTyping;
+      late bool restricted;
+      late Set<String> officials;
+
+      setUp(() {
+        session = BehaviorSubject.seeded((
+          owner: _owner,
+          signer: LocalNostrSigner(_ownerSecret),
+        ));
+        hasSent = BehaviorSubject.seeded(false);
+        audience = BehaviorSubject.seeded(_audience(followed: {_peer}));
+        active = BehaviorSubject.seeded(true);
+        sharesTyping = true;
+        restricted = false;
+        officials = {};
+      });
+
+      tearDown(() async {
+        await session.close();
+        await hasSent.close();
+        await audience.close();
+        await active.close();
+      });
+
+      DmTypingReceiver newReceiver() => DmTypingReceiver(
+        nostrClient: _MockNostrClient(),
+        policy: DmTypingPolicy(
+          sharesTyping: (_) => sharesTyping,
+          isOfficialAccount: officials.contains,
+          isRestricted: () => restricted,
+        ),
+        watchSession: () => session.stream,
+        watchHasSent: (_, _) => hasSent.stream,
+        watchAudience: (_) => audience.stream,
+        inboxRelays: () async => null,
+        verifyPart: () async => null,
+        watchActive: () => active.stream,
+      );
+
+      Future<DmTypingEligibility> answer({String? peer}) =>
+          newReceiver().watchEligibility(peerPubkey: peer ?? _peer).first;
+
+      group('eligible', () {
+        test('for a followed person', () async {
+          expect(await answer(), DmTypingEligibility.eligible);
+        });
+
+        test('for an unfollowed person the account has sent to', () async {
+          audience.add(_audience());
+          hasSent.add(true);
+
+          expect(await answer(), DmTypingEligibility.eligible);
+        });
+      });
+
+      group('chatClosed', () {
+        test('for a message request', () async {
+          audience.add(_audience());
+
+          expect(await answer(), DmTypingEligibility.chatClosed);
+        });
+
+        test('for a person hidden from DMs', () async {
+          audience.add(_audience(followed: {_peer}, hidden: {_peer}));
+
+          expect(await answer(), DmTypingEligibility.chatClosed);
+        });
+
+        test('while who is hidden is not known yet', () async {
+          audience.add(null);
+
+          expect(await answer(), DmTypingEligibility.chatClosed);
+        });
+
+        test('for an official account', () async {
+          officials = {_peer};
+
+          expect(await answer(), DmTypingEligibility.chatClosed);
+        });
+      });
+
+      group('unavailable', () {
+        test('while the app is not in the foreground', () async {
+          active.add(false);
+
+          expect(await answer(), DmTypingEligibility.unavailable);
+        });
+
+        test('while the account does not share typing', () async {
+          sharesTyping = false;
+
+          expect(await answer(), DmTypingEligibility.unavailable);
+        });
+
+        test('for a restricted account', () async {
+          restricted = true;
+
+          expect(await answer(), DmTypingEligibility.unavailable);
+        });
+
+        test('without a session', () async {
+          session.add(null);
+
+          expect(await answer(), DmTypingEligibility.unavailable);
+        });
+
+        test('for a note to self', () async {
+          expect(await answer(peer: _owner), DmTypingEligibility.unavailable);
+        });
+
+        group('even when the chat is closed as well', () {
+          final closures = <String, void Function()>{
+            'a message request': () => audience.add(_audience()),
+            'a hidden person': () =>
+                audience.add(_audience(followed: {_peer}, hidden: {_peer})),
+            'an unknown audience': () => audience.add(null),
+            'an official account': () => officials = {_peer},
+          };
+          final refusals = <String, void Function()>{
+            'the app is not in the foreground': () => active.add(false),
+            'the account does not share typing': () => sharesTyping = false,
+            'the account is restricted': () => restricted = true,
+          };
+
+          for (final closure in closures.entries) {
+            for (final refusal in refusals.entries) {
+              test('${closure.key} and ${refusal.key}', () async {
+                closure.value();
+                expect(await answer(), DmTypingEligibility.chatClosed);
+
+                refusal.value();
+                expect(await answer(), DmTypingEligibility.unavailable);
+              });
+            }
+          }
+        });
+      });
+
+      test('emits again as the answer changes, and only then', () async {
+        final seen = <DmTypingEligibility>[];
+        final subscription = newReceiver()
+            .watchEligibility(peerPubkey: _peer)
+            .listen(seen.add);
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+
+        active.add(false);
+        await pumpEventQueue();
+        audience.add(null);
+        await pumpEventQueue();
+        active.add(true);
+        await pumpEventQueue();
+        audience.add(_audience(followed: {_peer}, hidden: {_peer}));
+        await pumpEventQueue();
+        audience.add(_audience(followed: {_peer}));
+        await pumpEventQueue();
+        session.add(null);
+        await pumpEventQueue();
+
+        expect(seen, [
+          DmTypingEligibility.eligible,
+          DmTypingEligibility.unavailable,
+          DmTypingEligibility.chatClosed,
+          DmTypingEligibility.eligible,
+          DmTypingEligibility.unavailable,
+        ]);
+      });
+    });
   });
 }

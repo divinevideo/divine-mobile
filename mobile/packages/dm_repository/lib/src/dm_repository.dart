@@ -17951,8 +17951,9 @@ class DmRepository {
   /// A refusal that takes no slot (`notEligible` from the chat's own check,
   /// `peerDoesNotShare`, `noQualifyingRelay`) is repeated for
   /// [dmTypingSendInterval] without checking again, until a message to that
-  /// person goes out. A `notEligible` from a missing session, a send to oneself
-  /// or the account's own sharing or restriction is never repeated.
+  /// person goes out. A `notEligible` from a missing session, a send to
+  /// oneself, the app not being in the foreground or the account's own sharing
+  /// or restriction is never repeated.
   ///
   /// [canContinue] lets the composer stop the signal when its chat closes.
   ///
@@ -17976,7 +17977,8 @@ class DmRepository {
     },
     isCurrent: (session) =>
         !_ingestSessionEnded(session.owner, session.generation),
-    watchEligible: (peer) => _typingReceiver.watchEligible(peerPubkey: peer),
+    watchEligibility: (peer) =>
+        _typingReceiver.watchEligibility(peerPubkey: peer),
     watchPeerSharesTyping: watchPeerSharesTyping,
     inboxRelays: _typingInbox,
     isPermitted: (peer) async {

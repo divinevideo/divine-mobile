@@ -26,6 +26,36 @@ typedef DmTypingSession = ({String owner, NostrSigner signer});
 /// One open, eligible 1:1 chat; its owner and peer are lowercase hex.
 typedef _TypingWindow = ({String ownerHex, String peer, NostrSigner signer});
 
+/// Whether a 1:1 chat is open for typing, and the window when it is.
+typedef _TypingGate = ({
+  DmTypingEligibility eligibility,
+  _TypingWindow? window,
+});
+
+/// Whether typing signals go to and come from a 1:1 chat now, and if not,
+/// whether the chat itself is the reason.
+enum DmTypingEligibility {
+  /// The chat is open: the account shares typing, the app is in the
+  /// foreground, and the chat passes its own rule.
+  eligible,
+
+  /// The chat's own rule refuses: the person is hidden from DMs or that is
+  /// not known yet, the chat is a message request, or they are an official
+  /// account.
+  chatClosed,
+
+  /// Something other than the chat refuses: no account with a signer, a note
+  /// to self, the app not in the foreground, the account not sharing typing
+  /// or restricted. It wins over [chatClosed], which may also hold, so it
+  /// is never taken for the chat's own answer.
+  unavailable,
+}
+
+const _TypingGate _unavailableGate = (
+  eligibility: DmTypingEligibility.unavailable,
+  window: null,
+);
+
 /// Opens the typing read for an open 1:1 chat and validates what it hears.
 ///
 /// Each open chat opens at most [dmTypingDecryptBurst] wraps in a row, then
@@ -119,49 +149,72 @@ class DmTypingReceiver {
   }
 
   /// Whether the 1:1 chat with [peerPubkey] is one typing signals go to and
-  /// come from now: the rule [watch] opens its read on, so a sender and the
-  /// reader agree. Emits again whenever that answer changes.
-  Stream<bool> watchEligible({required String peerPubkey}) {
+  /// come from now, and if not whether the chat itself is the reason: the
+  /// rule [watch] opens its read on, so a sender and the reader agree. Emits
+  /// again whenever that answer changes.
+  Stream<DmTypingEligibility> watchEligibility({required String peerPubkey}) {
     final peer = peerPubkey.toLowerCase();
     return Rx.defer(
       () => _watchSession()
-          .switchMap((session) => _windows(session, peer))
-          .map((window) => window != null)
+          .switchMap((session) => _gates(session, peer))
+          .map((gate) => gate.eligibility)
           .distinct(),
     );
   }
 
-  Stream<_TypingWindow?> _windows(DmTypingSession? session, String peer) {
-    if (session == null) return Stream.value(null);
+  Stream<_TypingWindow?> _windows(DmTypingSession? session, String peer) =>
+      _gates(session, peer).map((gate) => gate.window);
+
+  Stream<_TypingGate> _gates(DmTypingSession? session, String peer) {
+    if (session == null) return Stream.value(_unavailableGate);
     final ownerHex = session.owner.toLowerCase();
-    if (ownerHex == peer) return Stream.value(null);
-    return Rx.combineLatest3<bool, DmWrapAudience?, bool, _TypingWindow?>(
+    if (ownerHex == peer) return Stream.value(_unavailableGate);
+    return Rx.combineLatest3<bool, DmWrapAudience?, bool, _TypingGate>(
       _watchHasSent(ownerHex, peer),
       _watchAudience(session.owner),
       _watchActive(),
-      (hasSent, audience, isActive) =>
-          isActive &&
-              _isOpen(ownerHex, peer, hasSent: hasSent, audience: audience)
-          ? (ownerHex: ownerHex, peer: peer, signer: session.signer)
-          : null,
+      (hasSent, audience, isActive) {
+        final eligibility = _eligibility(
+          ownerHex,
+          peer,
+          hasSent: hasSent,
+          audience: audience,
+          isActive: isActive,
+        );
+        return (
+          eligibility: eligibility,
+          window: eligibility == DmTypingEligibility.eligible
+              ? (ownerHex: ownerHex, peer: peer, signer: session.signer)
+              : null,
+        );
+      },
     );
   }
 
-  bool _isOpen(
+  DmTypingEligibility _eligibility(
     String ownerHex,
     String peer, {
     required bool hasSent,
     required DmWrapAudience? audience,
+    required bool isActive,
   }) {
+    // First, so a closed chat never makes one of these look like its answer.
+    if (!isActive ||
+        !_policy.sharesTyping(ownerHex) ||
+        _policy.isRestricted()) {
+      return DmTypingEligibility.unavailable;
+    }
     // An unknown audience fails closed: a blocked peer must not get through.
-    if (audience == null) return false;
+    if (audience == null) return DmTypingEligibility.chatClosed;
     bool names(Set<String> keys) =>
         keys.any((key) => key.toLowerCase() == peer);
-    if (names(audience.hidden)) return false;
-    if (!hasSent && !names(audience.followed)) return false;
-    return _policy.sharesTyping(ownerHex) &&
-        !_policy.isRestricted() &&
-        !_policy.isOfficialAccount(peer);
+    if (names(audience.hidden)) return DmTypingEligibility.chatClosed;
+    if (!hasSent && !names(audience.followed)) {
+      return DmTypingEligibility.chatClosed;
+    }
+    return _policy.isOfficialAccount(peer)
+        ? DmTypingEligibility.chatClosed
+        : DmTypingEligibility.eligible;
   }
 
   Stream<int> _signals(_TypingWindow window) {
