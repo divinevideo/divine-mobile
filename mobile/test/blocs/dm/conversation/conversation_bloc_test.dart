@@ -3589,15 +3589,12 @@ void main() {
         );
       });
 
-      test('props are correct', () {
-        expect(
-          const ConversationComposerTyped(
-            recipientPubkeys: [recipientPubkey],
-          ).props,
-          equals(<Object?>[
-            [recipientPubkey],
-          ]),
+      test('omits the recipient from diagnostic text', () {
+        const event = ConversationComposerTyped(
+          recipientPubkeys: [recipientPubkey],
         );
+
+        expect(event.toString(), 'ConversationComposerTyped');
       });
     });
 
