@@ -6,6 +6,7 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/publishing_ideas/publishing_ideas.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
@@ -45,8 +46,8 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   final bool enableExpiration;
 
   /// Whether the "Post time" tile is offered. Off when editing a published
-  /// video; replies and Together posts hide it too, and so does a series
-  /// (#8105).
+  /// video; replies, Together posts and 60s recordings hide it too, and so
+  /// does a series (#8105).
   final bool enableSchedule;
 
   /// Whether the "Series" tile is offered, behind [canPostIntoSeriesProvider].
@@ -233,15 +234,21 @@ class _VideoMetadataFormFieldsState
     final hasPostTime = ref.watch(
       videoEditorProvider.select((state) => state.scheduledAt != null),
     );
+    // A 60s recording always goes out as a series it cannot leave, so it is
+    // never offered a post time, and its Series field stays. A post time its
+    // draft already holds stays visible so it can be cleared.
+    final postsAsSeries = ref.watch(
+      clipManagerProvider.select((state) => state.postsAsSeries),
+    );
     final showSchedule =
         widget.enableSchedule &&
         isStandalonePost &&
-        (hasPostTime || !hasSeries);
+        (hasPostTime || (!hasSeries && !postsAsSeries));
     final showSeries =
         widget.enableSeries &&
         isStandalonePost &&
         seriesEnabled &&
-        (hasSeries || !hasPostTime);
+        (hasSeries || !hasPostTime || postsAsSeries);
 
     return Padding(
       padding: const .symmetric(horizontal: 16),
