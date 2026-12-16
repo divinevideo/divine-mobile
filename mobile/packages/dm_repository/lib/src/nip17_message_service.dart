@@ -978,15 +978,13 @@ class NIP17MessageService {
   /// [sessionRefusal] checks the originating account after asynchronous
   /// preflight and wrap building, before signing or publishing can proceed.
   ///
-  /// [onRecipientAccepted] runs once, as soon as a relay on the intended
-  /// route answers the recipient wrap `OK true` and [sessionRefusal] still
-  /// passes, before the sender's own copy is published or handed to
-  /// [onSelfWrapDue]. A caller that must act on the recipient's acceptance
-  /// without waiting for that copy uses it. It never runs for a rejection,
-  /// a send that reached no relay, or an unconfirmed one. It applies only
-  /// with [awaitRecipientOk]: the frame-accept path has no relay answer to
-  /// report. It must be quick; one that throws is logged by its error type
-  /// and the send carries on.
+  /// [onRecipientAccepted] runs once when the recipient publish settles
+  /// with an `OK true` from a relay on the intended route and [sessionRefusal]
+  /// still passes. The publish may briefly wait for other relays after the
+  /// first acceptance. The callback runs before the sender's own copy is
+  /// published or handed to [onSelfWrapDue]. It applies only with
+  /// [awaitRecipientOk] and must be quick. If it throws, the send carries on
+  /// and the log includes only the error type.
   ///
   /// When the recipient wrap has a request, [onRecipientNotify] receives it
   /// just before the wrap is published, with whether [notifyRelayUrl]

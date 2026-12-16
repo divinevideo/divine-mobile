@@ -374,11 +374,11 @@ their own part of one split-screen video
   needs; message sends keep the stricter rule
 - Timing: at most one signal per person every 30 seconds, sent on the leading
   edge. A message to the person stops a signal still in flight as soon as it
-  starts going out; a slot already taken stays held until the person's relay
-  accepts the message, not until the sender's own copy is published, and then
-  the next keystroke may signal at once. A signal is dated now, or one second
-  after the last signal or the newest message to that person that this device
-  had the person's relay accept this session, if later. Nothing
+  starts going out. A slot already taken stays held until the recipient
+  publish settles with a relay acceptance. The next keystroke may signal
+  while the sender's own copy is still publishing. A signal is dated now, or
+  one second after the last signal or the newest message this device had the
+  person's relay accept this session, if later. Nothing
   goes while that date would be more than 60 seconds ahead, so a newest message
   or last signal more than 59 seconds ahead stops it, and a signal not written
   within 30 seconds is dropped

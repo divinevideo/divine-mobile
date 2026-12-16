@@ -17962,9 +17962,9 @@ class DmRepository {
   /// to their kind-10050 relays on the typing allowlist: never to the relay
   /// pool, never a copy for this account, and no queue row, ledger row,
   /// cached event or alert. A message to them stops a signal still in flight
-  /// as it starts going out, and once their relay accepts it, without waiting
-  /// for this account's own copy, the next call may signal at once, dated
-  /// after that message.
+  /// as it starts going out. Once the recipient publish settles with a relay
+  /// acceptance, the next call may signal while this account's own copy is
+  /// still publishing. That signal is dated after the message.
   ///
   /// A refusal that takes no slot (`notEligible` from the chat's own check,
   /// `peerDoesNotShare`, `noQualifyingRelay`) is repeated for
