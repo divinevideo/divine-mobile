@@ -24,6 +24,7 @@ import 'package:openvine/utils/sticker_emoji_font.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_navigation.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/live_countdown.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
+import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/countdown_sticker_reminder.dart';
 import 'package:openvine/widgets/video_feed_item/crew_sticker_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/interactive_sticker_overlay.dart';
@@ -151,8 +152,9 @@ void openVideoSticker(
 }
 
 /// The rect a video of [aspectRatio] fills in [box], the way the feed fits
-/// it: covering the box, unless it is square or [shouldPortraitExpand] is
-/// off, when it is contained in it.
+/// it: covering the box, centered, unless it is square or
+/// [shouldPortraitExpand] is off, when it is contained in it at
+/// [feedLetterboxAlignment].
 Rect videoFrameRect(
   double aspectRatio,
   Size box, {
@@ -165,11 +167,15 @@ Rect videoFrameRect(
   final height = covers
       ? math.max(box.width / aspectRatio, box.height)
       : math.min(box.width / aspectRatio, box.height);
-  return Rect.fromCenter(
-    center: box.center(Offset.zero),
-    width: height * aspectRatio,
-    height: height,
-  );
+  final size = Size(height * aspectRatio, height);
+  final rect = Offset.zero & box;
+  return covers
+      ? Rect.fromCenter(
+          center: rect.center,
+          width: size.width,
+          height: size.height,
+        )
+      : feedLetterboxAlignment.inscribe(size, rect);
 }
 
 /// Each of [video]'s tappable stickers while it shows, drawn again where it

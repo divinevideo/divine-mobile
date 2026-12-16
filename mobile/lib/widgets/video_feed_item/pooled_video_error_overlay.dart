@@ -15,6 +15,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
+import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// Error overlay for videos playing through the pooled video player.
@@ -250,6 +251,9 @@ class _PooledVideoErrorOverlayState
                 VineCachedImage(
                   imageUrl: widget.video.thumbnailUrl!,
                   fit: _resolveBoxFit(),
+                  alignment: _resolveBoxFit() == BoxFit.contain
+                      ? feedLetterboxAlignment
+                      : Alignment.center,
                   fadeInDuration: Duration.zero,
                   fadeOutDuration: Duration.zero,
                   // On a failed/expired thumbnail, reveal the blurhash beneath

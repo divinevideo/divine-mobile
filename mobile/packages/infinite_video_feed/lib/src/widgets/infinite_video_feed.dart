@@ -81,6 +81,7 @@ class InfiniteVideoFeed extends StatefulWidget {
     this.releaseCurrentWhenInactive = false,
     this.prefetchCount = 8,
     this.shouldPortraitExpand = true,
+    this.letterboxAlignment = Alignment.center,
     this.maxPlaybackDuration,
     this.onActiveVideoChanged,
     this.onNearEnd,
@@ -297,6 +298,11 @@ class InfiniteVideoFeed extends StatefulWidget {
   ///
   /// Defaults to `true`.
   final bool shouldPortraitExpand;
+
+  /// Where a contained (letterboxed) video sits in the feed viewport.
+  ///
+  /// A covering video is always centered. Defaults to [Alignment.center].
+  final Alignment letterboxAlignment;
 
   /// Hard cap on how long each video plays before the native player loops.
   ///
@@ -2878,6 +2884,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     final videoItem = VideoItemWidget(
       controller: controller,
       shouldPortraitExpand: widget.shouldPortraitExpand,
+      letterboxAlignment: widget.letterboxAlignment,
       mayHaveLegacyStretch: mayHaveLegacyStretchedRendition(video),
     );
 

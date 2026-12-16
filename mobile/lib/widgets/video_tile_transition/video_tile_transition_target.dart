@@ -10,14 +10,15 @@ import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_tile_transition/laid_out_transform_path.dart';
 import 'package:openvine/widgets/video_tile_transition/rounded_by_clips.dart';
 
-/// Where a player letterboxing a video at [aspectRatio] draws it in
-/// [viewport]: fitted inside it and centered, or the whole [viewport] when
-/// [aspectRatio] is `null` because the video fills it.
+/// Where a feed player letterboxing a video at [aspectRatio] draws it in
+/// [viewport]: fitted inside it at [feedLetterboxAlignment], or the whole
+/// [viewport] when [aspectRatio] is `null` because the video fills it.
 Rect letterboxedVideoRect(Rect viewport, double? aspectRatio) {
   if (aspectRatio == null || aspectRatio <= 0) return viewport;
   return letterboxVideoRect(
     aspectRatio,
     viewport.size,
+    alignment: feedLetterboxAlignment,
   ).shift(viewport.topLeft);
 }
 
@@ -44,7 +45,8 @@ class VideoTileLanding {
 ///
 /// The page decides the frame, not the transition: a video that
 /// [coversViewport] fills the page, any other is fitted inside it at its
-/// [aspectRatio], centered, the way the player letterboxes it. A corner of
+/// [aspectRatio], at [feedLetterboxAlignment], the way the player letterboxes
+/// it. A corner of
 /// the frame that sits in the corner of a rounded clip around the page, such
 /// as the feed's rounded bottom, takes that clip's radius.
 ///

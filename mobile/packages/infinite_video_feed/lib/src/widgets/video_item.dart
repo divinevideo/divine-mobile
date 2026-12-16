@@ -20,6 +20,7 @@ class VideoItemWidget extends StatefulWidget {
     this.controller,
     this.shouldPortraitExpand = true,
     this.mayHaveLegacyStretch = false,
+    this.letterboxAlignment = Alignment.center,
     super.key,
   });
 
@@ -38,6 +39,12 @@ class VideoItemWidget extends StatefulWidget {
   /// transcoder stretched to 16:9, so a matching decoded frame is laid out
   /// square. See [mayHaveLegacyStretchedRendition].
   final bool mayHaveLegacyStretch;
+
+  /// Where a contained (letterboxed) video sits in its layout bounds.
+  ///
+  /// Only a [BoxFit.contain] fit leaves room to place the video in; a
+  /// covering video stays centered, so its crop is the same on every side.
+  final Alignment letterboxAlignment;
 
   @override
   State<VideoItemWidget> createState() => _VideoItemWidgetState();
@@ -120,9 +127,13 @@ class _VideoItemWidgetState extends State<VideoItemWidget> {
       ),
     );
 
+    final fit = _resolveBoxFit(aspectRatio);
     return ClipRect(
       child: FittedBox(
-        fit: _resolveBoxFit(aspectRatio),
+        fit: fit,
+        alignment: fit == BoxFit.contain
+            ? widget.letterboxAlignment
+            : Alignment.center,
         child: SizedBox(
           width: aspectRatio * 100,
           height: 100,

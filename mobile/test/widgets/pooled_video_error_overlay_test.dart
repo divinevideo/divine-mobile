@@ -16,6 +16,7 @@ import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
+import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/pooled_video_error_overlay.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
@@ -69,6 +70,7 @@ void main() {
       VoidCallback? onSkip,
       bool isVerifying = false,
       bool isAuthRetryExhausted = false,
+      bool isSquare = false,
       VideoPlaybackStatusCubit? playbackStatusCubit,
     }) {
       final overlay = PooledVideoErrorOverlay(
@@ -79,6 +81,7 @@ void main() {
         errorType: errorType,
         isVerifying: isVerifying,
         isAuthRetryExhausted: isAuthRetryExhausted,
+        isSquare: isSquare,
       );
       return ProviderScope(
         overrides: [
@@ -690,6 +693,21 @@ void main() {
           expect(find.byType(BlurhashDisplay), findsOneWidget);
         },
       );
+
+      testWidgets('puts a square poster where the feed letterboxes it', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(errorType: VideoErrorType.notFound, isSquare: true),
+        );
+        await tester.pump();
+
+        final image = tester.widget<VineCachedImage>(
+          find.byType(VineCachedImage),
+        );
+        expect(image.fit, equals(BoxFit.contain));
+        expect(image.alignment, equals(feedLetterboxAlignment));
+      });
 
       testWidgets('renders a blurhash when the thumbnail URL is missing', (
         tester,
