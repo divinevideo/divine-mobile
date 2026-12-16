@@ -177,6 +177,57 @@ void main() {
         expect(tiers.single.price, r'$4.99');
       });
 
+      test('uses the Play subscription renewal price after a trial', () async {
+        final product = GooglePlayProductDetails.fromProductDetails(
+          const ProductDetailsWrapper(
+            description: 'Keep Divine running',
+            name: 'Divine Supporter',
+            productId: 'divine.supporter.monthly',
+            productType: ProductType.subs,
+            title: 'Divine Supporter (Divine)',
+            subscriptionOfferDetails: [
+              SubscriptionOfferDetailsWrapper(
+                basePlanId: 'monthly',
+                offerId: 'trial',
+                offerTags: [],
+                offerIdToken: 'trial-offer',
+                pricingPhases: [
+                  PricingPhaseWrapper(
+                    billingCycleCount: 1,
+                    billingPeriod: 'P7D',
+                    formattedPrice: 'Free',
+                    priceAmountMicros: 0,
+                    priceCurrencyCode: 'CHF',
+                    recurrenceMode: RecurrenceMode.finiteRecurring,
+                  ),
+                  PricingPhaseWrapper(
+                    billingCycleCount: 0,
+                    billingPeriod: 'P1M',
+                    formattedPrice: 'CHF 5.70',
+                    priceAmountMicros: 5700000,
+                    priceCurrencyCode: 'CHF',
+                    recurrenceMode: RecurrenceMode.infiniteRecurring,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ).single;
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async => ProductDetailsResponse(
+            productDetails: [product],
+            notFoundIDs: [],
+          ),
+        );
+
+        final tier = (await validator.fetchProducts()).single;
+
+        expect(tier.price, 'CHF 5.70');
+        expect(tier.amount, 5.70);
+        expect(tier.currencyCode, 'CHF');
+      });
+
       test('returns empty when no products found', () async {
         when(store.isAvailable).thenAnswer((_) async => true);
         when(() => store.queryProductDetails(any())).thenAnswer(

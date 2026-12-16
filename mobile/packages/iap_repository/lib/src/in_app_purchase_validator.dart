@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:iap_repository/src/entitlement_validator.dart';
 import 'package:iap_repository/src/exceptions.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:models/models.dart';
 
@@ -232,15 +233,35 @@ class InAppPurchaseValidator implements EntitlementValidator {
       );
   }
 
-  SupporterTier _tierFromProduct(ProductDetails product) => SupporterTier(
-    productId: product.id,
-    title: _planName(product),
-    price: product.price,
-    amount: product.rawPrice,
-    currencyCode: product.currencyCode,
-    description: product.description,
-    billingPeriod: supporterProducts[product.id],
-  );
+  SupporterTier _tierFromProduct(ProductDetails product) {
+    final offer = switch (product) {
+      GooglePlayProductDetails(
+        :final productDetails,
+        subscriptionIndex: final index?,
+      ) =>
+        productDetails.subscriptionOfferDetails?[index],
+      _ => null,
+    };
+    // Play's rawPrice describes the opening phase, which can be a trial or
+    // introductory discount. The card and savings use the renewal price.
+    final lastPhase = offer?.pricingPhases.lastOrNull;
+    final renewal =
+        lastPhase?.recurrenceMode == RecurrenceMode.infiniteRecurring
+        ? lastPhase
+        : null;
+    return SupporterTier(
+      productId: product.id,
+      title: _planName(product),
+      price: renewal?.formattedPrice ?? product.price,
+      amount: switch (renewal) {
+        final phase? => phase.priceAmountMicros / 1000000,
+        null => offer == null ? product.rawPrice : null,
+      },
+      currencyCode: renewal?.priceCurrencyCode ?? product.currencyCode,
+      description: product.description,
+      billingPeriod: supporterProducts[product.id],
+    );
+  }
 
   /// Google Play appends the app name to a product's title ("Divine Supporter
   /// (Divine)"); its `name` is the plan alone. StoreKit titles carry no suffix.
