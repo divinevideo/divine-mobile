@@ -105,5 +105,6 @@ class SupporterTier {
   @override
   String toString() =>
       'SupporterTier(productId: $productId, title: $title, price: $price, '
-      'billingPeriod: ${billingPeriod?.name})';
+      'amount: $amount, currencyCode: $currencyCode, '
+      'billingPeriod: ${billingPeriod?.name}, playOffer: $playOffer)';
 }

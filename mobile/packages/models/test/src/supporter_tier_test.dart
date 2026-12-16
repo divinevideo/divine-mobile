@@ -53,6 +53,25 @@ void main() {
       });
     });
 
+    test('names the price and Play offer in toString', () {
+      const tier = SupporterTier(
+        productId: 'divine.supporter.annual',
+        title: 'Annual Supporter',
+        price: r'$69.99',
+        amount: 69.99,
+        currencyCode: 'USD',
+        playOffer: (basePlanId: 'annual', offerId: null),
+      );
+      expect(
+        tier.toString(),
+        allOf(
+          contains('amount: 69.99'),
+          contains('currencyCode: USD'),
+          contains('basePlanId: annual'),
+        ),
+      );
+    });
+
     group('equality', () {
       test('differs by numeric price alone', () {
         const priced = SupporterTier(
@@ -64,6 +83,19 @@ void main() {
           billingPeriod: SupporterBillingPeriod.annual,
         );
         expect(annual, isNot(equals(priced)));
+      });
+
+      test('differs by Play offer alone', () {
+        const offered = SupporterTier(
+          productId: 'divine.supporter.annual',
+          title: 'Annual Supporter',
+          price: r'$69.99',
+          currencyCode: 'USD',
+          billingPeriod: SupporterBillingPeriod.annual,
+          playOffer: (basePlanId: 'annual', offerId: null),
+        );
+        expect(annual, isNot(equals(offered)));
+        expect(annual.hashCode, isNot(equals(offered.hashCode)));
       });
 
       test('differs by billing period alone', () {
