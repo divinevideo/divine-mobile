@@ -30,13 +30,24 @@ enum DmTypingSendOutcome {
   /// account is restricted, the chat is a message request, or the person is
   /// hidden from DMs (or that is not known yet), an official account or the
   /// account itself.
+  ///
+  /// When the chat's own eligibility says no, that is remembered for
+  /// [dmTypingSendInterval], even if it changes meanwhile (follows still
+  /// loading, the chat accepted); a message sent to the person clears it. The
+  /// signer, sharing and restriction checks are never remembered.
   notEligible,
 
   /// The person's newest message in the chat does not list `typing`.
+  ///
+  /// Remembered for [dmTypingSendInterval], even if they start sharing
+  /// meanwhile; a message sent to the person clears it.
   peerDoesNotShare,
 
   /// None of the person's inbox relays is on the allowlist, or their inbox
   /// is not advertised or could not be read.
+  ///
+  /// Remembered for [dmTypingSendInterval]; a message sent to the person
+  /// clears it.
   noQualifyingRelay,
 
   /// The newest message to the person that this device sent and a relay
@@ -84,11 +95,19 @@ typedef DmTypingSendSession = ({
 /// 3. that the account shares typing and is not restricted, read before
 ///    anything is listened to;
 /// 4. the 30-second slot, and no current signal to the person in flight;
-/// 5. the chat's eligibility, the person's marker and their inbox;
-/// 6. that the signal's date is at most [dmTypingMaxFutureSkew] ahead of
+/// 5. an answer remembered from step 6 within the last 30 seconds;
+/// 6. the chat's eligibility, the person's marker and their inbox;
+/// 7. that the signal's date is at most [dmTypingMaxFutureSkew] ahead of
 ///    this device;
-/// 7. holding the slot, the person's DM hide state, then the send policy;
-/// 8. sealing, then the hide state again.
+/// 8. holding the slot, the person's DM hide state, then the send policy;
+/// 9. sealing, then the hide state again.
+///
+/// Step 6 can end `notEligible`, `peerDoesNotShare` or `noQualifyingRelay`,
+/// which take no slot. That answer is remembered for
+/// [dmTypingSendInterval], so a growing draft does not repeat the reads, and
+/// a message sent to the person clears it. The cost is that an answer stays
+/// even if it changes meanwhile. Steps 1 to 3 are never remembered, so
+/// turning sharing on takes effect at the next request.
 ///
 /// An in-flight request stops when the chat loses eligibility, either person
 /// stops sharing, the switch turns off, the account becomes restricted, the
@@ -103,8 +122,8 @@ typedef DmTypingSendSession = ({
 /// sender nor the inbox lookup it makes logs a public key or a wrap id.
 ///
 /// What it remembers (the 30-second slot, the last signal's date, the newest
-/// message the account sent, the inbox lookup) is per person and per session,
-/// and is dropped when the session changes.
+/// message the account sent, the inbox lookup, a refusal that took no slot) is
+/// per person and per session, and is dropped when the session changes.
 class DmTypingSender {
   /// Creates a sender from the repository's sources.
   ///
@@ -181,6 +200,12 @@ class DmTypingSender {
   /// interval again at the time it went out, unless a relay accepted a
   /// message to the person meanwhile, which frees it. That also frees the
   /// person for a new signal while the one it dropped is still unwinding.
+  /// An attempt that ends `notEligible` from the chat's own check,
+  /// `peerDoesNotShare` or `noQualifyingRelay` takes no slot, but its answer
+  /// is repeated for [dmTypingSendInterval] without reading the chat, the
+  /// person's messages or their inbox again, until a message to the person
+  /// clears it. It is not kept if a message to the person started going out
+  /// during the checks.
   /// A refusing send policy, a failing signer or a failing publish is an
   /// outcome; an error reading the chat's eligibility or the person's stored
   /// messages propagates.
@@ -200,11 +225,23 @@ class DmTypingSender {
       return DmTypingSendOutcome.notEligible;
     }
     final state = _stateFor(session, peer);
-    if (state.attempt != null || state.holdsSlot(_now())) {
+    final askedAt = _now();
+    if (state.attempt != null || state.holdsSlot(askedAt)) {
       return DmTypingSendOutcome.throttled;
     }
+    final remembered = state.rememberedOutcome(askedAt);
+    if (remembered != null) return remembered;
     final attempt = state.attempt = Object();
     final epochBefore = state.messageEpoch;
+    // Kept only if no message to the person started or went out meanwhile:
+    // by then the answer may be stale, and the message cleared the old one.
+    DmTypingSendOutcome remember(DmTypingSendOutcome outcome) {
+      if (state.messageEpoch == epochBefore) {
+        state.remembered = (outcome: outcome, at: _now());
+      }
+      return outcome;
+    }
+
     final initialEligibility = Completer<DmTypingSendOutcome?>();
     var eligible = false;
     StreamSubscription<DmTypingSendOutcome?>? eligibility;
@@ -242,7 +279,10 @@ class DmTypingSender {
             },
           );
       final refusal = await initialEligibility.future;
-      if (refusal != null) return refusal;
+      if (refusal != null) return remember(refusal);
+      // An old refusal must not outlive a check that passed: a clock set back
+      // would revive it.
+      state.remembered = null;
       bool isCurrent() =>
           eligible &&
           canContinue?.call() != false &&
@@ -250,7 +290,10 @@ class DmTypingSender {
           state.messageEpoch == epochBefore &&
           _isEnabled() &&
           _mayShare(owner);
-      return await _send(session, peer, state, attempt, isCurrent);
+      final outcome = await _send(session, peer, state, attempt, isCurrent);
+      return outcome == DmTypingSendOutcome.noQualifyingRelay
+          ? remember(outcome)
+          : outcome;
     } finally {
       eligible = false;
       // A message a relay accepted may have released this attempt already:
@@ -288,6 +331,7 @@ class DmTypingSender {
     if (session == null) return;
     final state = _stateFor(session, peerPubkey.toLowerCase())
       ..slotTakenAt = null
+      ..remembered = null
       ..attempt = null
       ..messageEpoch += 1;
     final newest = state.newestOwnMessageAt;
@@ -534,6 +578,9 @@ final class _PersonState {
   /// The person's inbox as last looked up, and when.
   ({List<String>? relays, bool unreadable, DateTime at})? inbox;
 
+  /// The last outcome that took no slot, and when it was given.
+  ({DmTypingSendOutcome outcome, DateTime at})? remembered;
+
   /// Whether the slot is taken at [now]. A clock set back restarts the wait
   /// rather than stalling it until the clock catches up.
   bool holdsSlot(DateTime now) {
@@ -541,5 +588,18 @@ final class _PersonState {
     if (takenAt == null) return false;
     if (now.isBefore(takenAt)) slotTakenAt = takenAt = now;
     return now.difference(takenAt) < dmTypingSendInterval;
+  }
+
+  /// The outcome given less than [dmTypingSendInterval] before [now], if any.
+  /// A clock set back restarts the wait, as in [holdsSlot].
+  DmTypingSendOutcome? rememberedOutcome(DateTime now) {
+    final last = remembered;
+    if (last == null) return null;
+    var at = last.at;
+    if (now.isBefore(at)) {
+      at = now;
+      remembered = (outcome: last.outcome, at: now);
+    }
+    return now.difference(at) < dmTypingSendInterval ? last.outcome : null;
   }
 }

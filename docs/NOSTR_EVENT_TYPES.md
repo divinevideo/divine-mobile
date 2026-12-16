@@ -381,6 +381,10 @@ their own part of one split-screen video
   goes while that date would be more than 60 seconds ahead, so a newest message
   or last signal more than 59 seconds ahead stops it, and a signal not written
   within 30 seconds is dropped
+- A refusal that takes no slot (the chat is not eligible, the person does not
+  share typing, or none of their relays qualifies) is repeated for 30 seconds
+  without checking again, until a message to the person goes out; the
+  account's own switch, sharing and restriction are read every time
 - A typing signal is Armada's format: a rumor of kind `23311` with empty
   content and only `p` tags, sealed in a kind `13` seal, wrapped in a kind
   `21059` ephemeral gift wrap. A relay is not expected to store an ephemeral

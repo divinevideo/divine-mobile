@@ -17948,6 +17948,12 @@ class DmRepository {
   /// as it starts going out, and once a relay accepts it, the next call may
   /// signal at once, dated after that message.
   ///
+  /// A refusal that takes no slot (`notEligible` from the chat's own check,
+  /// `peerDoesNotShare`, `noQualifyingRelay`) is repeated for
+  /// [dmTypingSendInterval] without checking again, until a message to that
+  /// person goes out. A `notEligible` from a missing session, a send to oneself
+  /// or the account's own sharing or restriction is never repeated.
+  ///
   /// [canContinue] lets the composer stop the signal when its chat closes.
   ///
   /// A refusing send policy or a failing signer is an outcome; an error

@@ -91,6 +91,30 @@ class _CountingSigner implements NostrSigner {
   void close() => _inner.close();
 }
 
+/// Counts how often the person's newest stored message starts being watched,
+/// and can hold the first answer.
+class _CountingMessagesDao extends DirectMessagesDao {
+  _CountingMessagesDao(super.attachedDatabase, this.onWatch);
+
+  final Future<void> Function() onWatch;
+
+  @override
+  Stream<DirectMessageRow?> watchNewestMessageFromSender({
+    required String conversationId,
+    required String senderPubkey,
+    required String ownerPubkey,
+    required Set<int> kinds,
+  }) async* {
+    await onWatch();
+    yield* super.watchNewestMessageFromSender(
+      conversationId: conversationId,
+      senderPubkey: senderPubkey,
+      ownerPubkey: ownerPubkey,
+      kinds: kinds,
+    );
+  }
+}
+
 /// Records every alert request instead of sending it.
 class _RecordingNotifyClient implements DmNotifyClient {
   final requests = <Uri>[];
@@ -170,6 +194,9 @@ void main() {
       late BehaviorSubject<DmWrapAudience?> audience;
       late BehaviorSubject<bool> appActive;
       late int audienceListens;
+      late int storedReads;
+      late Completer<void>? storedReadHeld;
+      late Completer<void> storedReadReached;
       late DateTime now;
       late Duration monotonic;
       late bool sendEnabled;
@@ -204,6 +231,9 @@ void main() {
         audience = BehaviorSubject.seeded(_audience(followed: {_peer}));
         appActive = BehaviorSubject.seeded(true, sync: true);
         audienceListens = 0;
+        storedReads = 0;
+        storedReadHeld = null;
+        storedReadReached = Completer<void>();
         now = _start;
         monotonic = Duration.zero;
         sendEnabled = true;
@@ -373,7 +403,13 @@ void main() {
       }) {
         stubClient();
         stubMessageService();
-        final messagesDao = DirectMessagesDao(db);
+        final messagesDao = _CountingMessagesDao(db, () async {
+          storedReads++;
+          final held = storedReadHeld;
+          if (held == null) return;
+          if (!storedReadReached.isCompleted) storedReadReached.complete();
+          await held.future;
+        });
         final conversationsDao = ConversationsDao(db);
         final outgoingDao = OutgoingDmsDao(db);
         final repo = DmRepository(
@@ -2206,14 +2242,18 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           final repo = repository();
 
           expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
-          now = now.add(dmTypingInboxMemory - const Duration(seconds: 1));
+          // Literal, so the test fails if the constant drifts from 10 minutes.
+          now = now.add(const Duration(minutes: 10, seconds: -1));
           expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
           expect(inboxLookups, 1, reason: 'still remembered');
 
+          // A message clears the 30 s answer just given, not the inbox.
+          await sendMessageAt(repo, _seconds(now));
+          final lookupsBefore = inboxLookups;
           peerInbox = [_divineRelay];
           now = now.add(const Duration(seconds: 1));
           expect(await signal(repo), DmTypingSendOutcome.sent);
-          expect(inboxLookups, 2);
+          expect(inboxLookups, lookupsBefore + 1);
         });
 
         test("looks the person's inbox up again 30 seconds after it could "
@@ -2266,6 +2306,244 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
 
           expect(await signal(repo), DmTypingSendOutcome.sent);
           expect(inboxLookups, 2, reason: 'the lookup was not kept either');
+        });
+      });
+
+      group('remembered answers', () {
+        final noMarker = [
+          ['p', _owner],
+        ];
+
+        /// Starts a message to the person and waits until it is going out;
+        /// it finishes when the test ends.
+        Future<void> holdMessageGoingOut(DmRepository repo) async {
+          final messageReached = Completer<void>();
+          final finishMessage = Completer<void>();
+          stubMessageAt(
+            _seconds(now),
+            whileSending: () async {
+              messageReached.complete();
+              await finishMessage.future;
+            },
+          );
+          final sending = repo.sendMessage(
+            recipientPubkey: _peer,
+            content: 'see you',
+          );
+          addTearDown(() async {
+            if (!finishMessage.isCompleted) finishMessage.complete();
+            await sending;
+          });
+          await messageReached.future;
+        }
+
+        test('remembers that the person does not share for 30 '
+            'seconds', () async {
+          await peerWrites(tags: noMarker);
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, 1);
+          expect(audienceListens, 1);
+
+          now = now.add(const Duration(seconds: 29));
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, 1, reason: 'answered without reading');
+          expect(audienceListens, 1, reason: 'answered without listening');
+
+          now = now.add(const Duration(seconds: 1));
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, 2, reason: 'checked again after 30 seconds');
+        });
+
+        test('remembers a chat that is not eligible for 30 seconds', () async {
+          await peerWrites();
+          audience.add(_audience());
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.notEligible);
+          expect(audienceListens, 1);
+          expect(storedReads, 1);
+
+          // Accepted now, yet the earlier answer stands until it expires.
+          audience.add(_audience(followed: {_peer}));
+          now = now.add(const Duration(seconds: 29));
+          expect(await signal(repo), DmTypingSendOutcome.notEligible);
+          expect(audienceListens, 1, reason: 'answered without listening');
+          expect(storedReads, 1, reason: 'answered without reading');
+
+          now = now.add(const Duration(seconds: 1));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          expect(audienceListens, 2, reason: 'checked again after 30 seconds');
+        });
+
+        test('remembers that no relay qualifies for 30 seconds', () async {
+          await peerWrites();
+          peerInbox = null;
+          peerInboxUnreadable = true;
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+          expect(inboxLookups, 1);
+          expect(storedReads, 1);
+
+          peerInbox = [_divineRelay];
+          peerInboxUnreadable = false;
+          now = now.add(const Duration(seconds: 29));
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+          expect(storedReads, 1, reason: 'answered without reading');
+
+          now = now.add(const Duration(seconds: 1));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+          expect(inboxLookups, 2, reason: 'checked again after 30 seconds');
+          expect(storedReads, 2);
+        });
+
+        test('a sent message clears a remembered answer', () async {
+          await peerWrites(tags: noMarker);
+          final repo = repository();
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+
+          await sendMessageAt(repo, _seconds(now));
+          final readsBefore = storedReads;
+
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, readsBefore + 1, reason: 'checked at once');
+        });
+
+        test('a message sent while the checks run is not overwritten by '
+            'their answer', () async {
+          await peerWrites(tags: noMarker);
+          final held = storedReadHeld = Completer<void>();
+          final repo = repository();
+          final raised = signal(repo);
+          // The keystroke's checks are still reading their messages.
+          await storedReadReached.future;
+
+          await sendMessageAt(repo, _seconds(now));
+          held.complete();
+
+          expect(await raised, DmTypingSendOutcome.peerDoesNotShare);
+          final readsBefore = storedReads;
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, readsBefore + 1, reason: 'checked at once');
+        });
+
+        test('a message going out while the checks run is not overwritten '
+            'by their answer', () async {
+          await peerWrites(tags: noMarker);
+          final held = storedReadHeld = Completer<void>();
+          final repo = repository();
+          final raised = signal(repo);
+          await storedReadReached.future;
+
+          await holdMessageGoingOut(repo);
+          held.complete();
+
+          expect(await raised, DmTypingSendOutcome.peerDoesNotShare);
+          final readsBefore = storedReads;
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, readsBefore + 1, reason: 'checked at once');
+        });
+
+        test('a message that starts going out does not clear a remembered '
+            'answer', () async {
+          await peerWrites(tags: noMarker);
+          final repo = repository();
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          final readsBefore = storedReads;
+
+          await holdMessageGoingOut(repo);
+
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, readsBefore, reason: 'answered without reading');
+        });
+
+        test('a message sent while their inbox is looked up does not leave '
+            'a remembered answer', () async {
+          await peerWrites();
+          peerInbox = null;
+          final held = firstLookupHeld = Completer<void>();
+          final repo = repository();
+          final raised = signal(repo);
+          await firstLookupReached.future;
+
+          await sendMessageAt(repo, _seconds(now));
+          held.complete();
+
+          expect(await raised, DmTypingSendOutcome.noQualifyingRelay);
+          final readsBefore = storedReads;
+          expect(await signal(repo), DmTypingSendOutcome.noQualifyingRelay);
+          expect(storedReads, readsBefore + 1, reason: 'checked at once');
+        });
+
+        test('a clock set back restarts the remembered answer', () async {
+          await peerWrites(tags: noMarker);
+          final repo = repository();
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+
+          now = now.subtract(const Duration(hours: 1));
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, 1, reason: 'still remembered');
+
+          now = now.add(const Duration(seconds: 29));
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, 1, reason: 'still remembered');
+
+          now = now.add(const Duration(seconds: 1));
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, 2, reason: '30 seconds after the set-back');
+        });
+
+        test('a passed check forgets an expired answer a clock set back '
+            'would revive', () async {
+          await peerWrites();
+          audience.add(_audience());
+          final repo = repository();
+          expect(await signal(repo), DmTypingSendOutcome.notEligible);
+
+          audience.add(_audience(followed: {_peer}));
+          now = now.add(const Duration(seconds: 31));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+
+          // Before the old answer was given, and not so far back that the
+          // next signal would be dated too far ahead.
+          now = _start.subtract(const Duration(seconds: 40));
+          expect(await signal(repo), DmTypingSendOutcome.throttled);
+          now = now.add(const Duration(seconds: 30));
+          expect(await signal(repo), DmTypingSendOutcome.sent);
+        });
+
+        test('a new session forgets remembered answers', () async {
+          await peerWrites(tags: noMarker);
+          final repo = repository();
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+
+          repo
+            ..setCredentials(
+              userPubkey: _other,
+              signer: LocalNostrSigner(_otherSecret),
+              messageService: messageService,
+            )
+            ..setCredentials(
+              userPubkey: _owner,
+              signer: signer,
+              messageService: messageService,
+            );
+
+          expect(await signal(repo), DmTypingSendOutcome.peerDoesNotShare);
+          expect(storedReads, 2, reason: 'read again in the new session');
+        });
+
+        test('turning sharing on is not delayed', () async {
+          await peerWrites();
+          sharesTyping = false;
+          final repo = repository();
+
+          expect(await signal(repo), DmTypingSendOutcome.notEligible);
+
+          sharesTyping = true;
+          expect(await signal(repo), DmTypingSendOutcome.sent);
         });
       });
     });
