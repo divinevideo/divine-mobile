@@ -48,7 +48,7 @@ void main() {
         );
 
         expect(result.didRenderFailureApp, isTrue);
-        expect(result.cipherKey, isNull);
+        expect(() => result.cipherKey, throwsA(same(error)));
         expect(removedSplash, isTrue);
         expect(renderedApp, isA<DatabaseBootstrapFailureApp>());
       },
@@ -108,7 +108,16 @@ void main() {
         );
 
         expect(result.didRenderFailureApp, isTrue);
-        expect(result.cipherKey, isNull);
+        expect(
+          () => result.cipherKey,
+          throwsA(
+            isA<StateError>().having(
+              (error) => error.message,
+              'message',
+              'database bootstrap failed 1',
+            ),
+          ),
+        );
         expect(attempts, equals(2));
         expect(repaired, isTrue);
         expect(removedSplash, isTrue);
@@ -139,7 +148,7 @@ void main() {
         );
 
         expect(result.didRenderFailureApp, isTrue);
-        expect(result.cipherKey, isNull);
+        expect(() => result.cipherKey, throwsA(same(error)));
         expect(attempts, equals(1));
         expect(repaired, isFalse);
         expect(removedSplash, isTrue);

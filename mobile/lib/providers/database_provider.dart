@@ -40,19 +40,29 @@ AppDatabase database(Ref ref) {
 /// [corruptionService] when given so a runtime `SQLITE_CORRUPT` schedules a
 /// next-launch salvage, #570); otherwise the default connection is used (web,
 /// tests, or a deferred migration).
+///
+/// When startup supplies [resolveCipherKey], all queries wait for bootstrap
+/// before choosing and opening the connection.
 AppDatabase createAppDatabase({
   required String? cipherKey,
   required DatabaseCorruptionService? corruptionService,
+  Future<String?> Function()? resolveCipherKey,
 }) {
-  final executor =
-      (cipherKey == null
-              ? openConnection()
-              : openEncryptedConnection(rawKeyHex: cipherKey))
-          .interceptWith(_StartupDatabaseTiming());
-  return AppDatabase(
-    cipherKey == null || corruptionService == null
+  QueryExecutor openExecutor(String? key) {
+    final executor =
+        (key == null
+                ? openConnection()
+                : openEncryptedConnection(rawKeyHex: key))
+            .interceptWith(_StartupDatabaseTiming());
+    return key == null || corruptionService == null
         ? executor
-        : reportCorruptionFrom(executor, corruptionService.report),
+        : reportCorruptionFrom(executor, corruptionService.report);
+  }
+
+  return AppDatabase(
+    resolveCipherKey == null
+        ? openExecutor(cipherKey)
+        : LazyDatabase(() async => openExecutor(await resolveCipherKey())),
   );
 }
 
