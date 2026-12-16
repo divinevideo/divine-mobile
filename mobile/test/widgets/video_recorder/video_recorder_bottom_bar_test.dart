@@ -42,7 +42,11 @@ void main() {
       when(() => recorderBloc.state).thenReturn(const VideoRecorderBlocState());
     });
 
-    Widget buildTestWidget({bool dmRestricted = false, bool seriesOn = true}) {
+    Widget buildTestWidget({
+      bool dmRestricted = false,
+      bool seriesOn = true,
+      bool sixtySecondSeriesOn = true,
+    }) {
       return ProviderScope(
         overrides: [
           clipLibraryServiceProvider.overrideWithValue(mockClipLibrary),
@@ -50,6 +54,9 @@ void main() {
           isFeatureEnabledProvider(
             FeatureFlag.videoSeries,
           ).overrideWithValue(seriesOn),
+          isFeatureEnabledProvider(
+            FeatureFlag.sixtySecondSeries,
+          ).overrideWithValue(sixtySecondSeriesOn),
         ],
         child: BlocProvider<VideoRecorderBloc>.value(
           value: recorderBloc,
@@ -144,7 +151,9 @@ void main() {
           )
           .modes;
 
-      testWidgets('is offered while series are on', (tester) async {
+      testWidgets('is offered while series and 60s series are on', (
+        tester,
+      ) async {
         await tester.pumpWidget(buildTestWidget());
 
         expect(offeredModes(tester), contains(VideoRecorderMode.sixtySeconds));
@@ -160,9 +169,18 @@ void main() {
         expect(offeredModes(tester), contains(VideoRecorderMode.together));
       });
 
-      testWidgets('moves the recorder off it to Capture while series are off', (
-        tester,
-      ) async {
+      testWidgets('is left out while 60s series are off', (tester) async {
+        await tester.pumpWidget(buildTestWidget(sixtySecondSeriesOn: false));
+
+        expect(
+          offeredModes(tester),
+          isNot(contains(VideoRecorderMode.sixtySeconds)),
+        );
+        expect(offeredModes(tester), contains(VideoRecorderMode.together));
+      });
+
+      testWidgets('moves the recorder off it to Capture while 60s series are '
+          'off', (tester) async {
         when(() => recorderBloc.state).thenReturn(
           const VideoRecorderBlocState(
             recorderMode: VideoRecorderMode.sixtySeconds,
@@ -170,7 +188,7 @@ void main() {
         );
         when(() => recorderBloc.isClosed).thenReturn(false);
 
-        await tester.pumpWidget(buildTestWidget(seriesOn: false));
+        await tester.pumpWidget(buildTestWidget(sixtySecondSeriesOn: false));
         await tester.pump();
 
         verify(

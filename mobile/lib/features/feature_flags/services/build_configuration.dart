@@ -226,6 +226,8 @@ class BuildConfiguration {
         return 'FF_DM_TYPING_SEND';
       case FeatureFlag.videoSeries:
         return 'FF_VIDEO_SERIES';
+      case FeatureFlag.sixtySecondSeries:
+        return 'FF_SIXTY_SECOND_SERIES';
       case FeatureFlag.manageSeriesEpisodes:
         return 'FF_MANAGE_SERIES_EPISODES';
       case FeatureFlag.seriesTabSelector:

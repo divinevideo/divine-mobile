@@ -21,10 +21,11 @@ VideoRecorderMode? _modeOf(Object? id) {
 }
 
 /// Whether the wheel of a build left at its flag defaults, as the Maestro
-/// flows run, offers [mode]: 60s needs video series on.
+/// flows run, offers [mode]: 60s needs video series and 60s series on.
 bool _offeredByDefault(VideoRecorderMode mode) =>
     mode != VideoRecorderMode.sixtySeconds ||
-    const BuildConfiguration().getDefault(FeatureFlag.videoSeries);
+    (const BuildConfiguration().getDefault(FeatureFlag.videoSeries) &&
+        const BuildConfiguration().getDefault(FeatureFlag.sixtySecondSeries));
 
 /// The modes whose wheel entries are tapped under [node], in the order
 /// Maestro reaches them.

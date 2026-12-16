@@ -18,7 +18,7 @@ import 'package:openvine/widgets/video_recorder/video_recorder_mode_selector.dar
 ///
 /// Together needs an account that may send private messages: its rooms run
 /// on them, so every invite would fail. 60s needs series, since it posts as
-/// one (#8105).
+/// one, and its own flag (#8105).
 List<VideoRecorderMode> _offeredModes({
   required bool together,
   required bool sixtySeconds,
@@ -56,13 +56,14 @@ class _VideoRecorderBottomBarState
       ),
     );
     final dmRestricted = ref.watch(isDmRestrictedProvider);
-    final seriesOn = ref.watch(
-      isFeatureEnabledProvider(FeatureFlag.videoSeries),
-    );
+    final sixtySecondsOn =
+        ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries)) &&
+        ref.watch(isFeatureEnabledProvider(FeatureFlag.sixtySecondSeries));
     if ((dmRestricted && state.recorderMode == VideoRecorderMode.together) ||
-        (!seriesOn && state.recorderMode == VideoRecorderMode.sixtySeconds)) {
+        (!sixtySecondsOn &&
+            state.recorderMode == VideoRecorderMode.sixtySeconds)) {
       // The last mode used, from before the account was restricted or
-      // series were turned off.
+      // 60s series were turned off.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!context.mounted) return;
         context.read<VideoRecorderBloc>().addIfOpen(
@@ -101,7 +102,7 @@ class _VideoRecorderBottomBarState
                       VideoRecorderModeSelectorWheel(
                         modes: _offeredModes(
                           together: !dmRestricted,
-                          sixtySeconds: seriesOn,
+                          sixtySeconds: sixtySecondsOn,
                         ),
                         selectedMode: state.recorderMode,
                         onModeChanged: (mode) {
