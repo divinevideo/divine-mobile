@@ -169,7 +169,9 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
           ),
         );
         await _load(clips.cast<VideoClip>(), startIndex).timeout(loadTimeout);
-        if (isClosed) return;
+        // The player can fail while it loads: the host plays them one at a
+        // time from then on.
+        if (isClosed || state.isFailed) return;
         if (!_sameEpisodes(episodes, state.episodes)) continue;
         emitIfOpen(
           state.copyWith(

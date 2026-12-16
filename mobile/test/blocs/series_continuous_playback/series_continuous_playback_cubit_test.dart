@@ -221,6 +221,34 @@ void main() {
         });
       });
 
+      test(
+        'stays failed when the player fails while the episodes load',
+        () async {
+          final loading = Completer<void>();
+          player.onSetClips = () => loading.future;
+          final cubit = _RecordingCubit(player: player, episodes: _episodes);
+
+          unawaited(cubit.start());
+          await pumpEventQueue();
+          expect(cubit.state.status, SeriesContinuousPlaybackStatus.loading);
+          player.report(
+            const DivineVideoPlayerState(
+              status: PlaybackStatus.error,
+              errorMessage: 'decoder failed',
+            ),
+          );
+          await pumpEventQueue();
+          expect(cubit.state.isFailed, isTrue);
+
+          loading.complete();
+          await pumpEventQueue();
+
+          expect(cubit.state.isFailed, isTrue);
+          expect(player.calls.last, 'setClips part-1,part-2,part-3');
+          await cubit.close();
+        },
+      );
+
       test('reports a failure in the app itself, and plays them one at a '
           'time', () async {
         final cubit = _RecordingCubit(
