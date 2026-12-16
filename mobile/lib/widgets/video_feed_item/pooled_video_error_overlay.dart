@@ -229,6 +229,7 @@ class _PooledVideoErrorOverlayState
         isModerationRestricted ||
         isAgeRestricted ||
         isUnavailableAfterAuthRetry;
+    final posterFit = _resolveBoxFit();
 
     return Stack(
       fit: StackFit.expand,
@@ -250,8 +251,8 @@ class _PooledVideoErrorOverlayState
                   widget.video.thumbnailUrl!.isNotEmpty)
                 VineCachedImage(
                   imageUrl: widget.video.thumbnailUrl!,
-                  fit: _resolveBoxFit(),
-                  alignment: _resolveBoxFit() == BoxFit.contain
+                  fit: posterFit,
+                  alignment: posterFit == BoxFit.contain
                       ? feedLetterboxAlignment
                       : Alignment.center,
                   fadeInDuration: Duration.zero,
