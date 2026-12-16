@@ -84,6 +84,11 @@ class ComposerRecentEmoji {
     ...getDefaultEmojiLocale(locale),
   ];
 
+  /// The category the panel opens on: the recent emoji, or the smileys while
+  /// there are none, since the list leaves an empty category out.
+  Category get initialCategory =>
+      _recent.isEmpty ? Category.SMILEYS : Category.RECENT;
+
   /// Notes an emoji picked from the panel; it counts once it is sent.
   void picked(Emoji emoji) => _picked.add(emoji);
 
@@ -209,6 +214,7 @@ class ComposerEmojiPanel extends StatelessWidget {
                         buttonMode: buttonMode,
                       ),
                       categoryViewConfig: CategoryViewConfig(
+                        initCategory: recentEmoji.initialCategory,
                         backgroundColor: colors.surface,
                         indicatorColor: colors.accentPositive,
                         iconColor: colors.onSurfaceMuted,

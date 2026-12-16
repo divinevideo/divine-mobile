@@ -4303,7 +4303,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Kütüphanenden taslak';
 
   @override
-  String get dmDraftPickerTitle => 'Taslak gönder';
+  String get dmDraftPickerTitle => 'Taslak ekle';
 
   @override
   String get dmComposerShowEmoji => 'Emojileri göster';

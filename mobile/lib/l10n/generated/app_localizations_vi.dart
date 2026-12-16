@@ -4328,7 +4328,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Bản nháp từ thư viện của bạn';
 
   @override
-  String get dmDraftPickerTitle => 'Gửi bản nháp';
+  String get dmDraftPickerTitle => 'Thêm bản nháp';
 
   @override
   String get dmComposerShowEmoji => 'Hiện biểu tượng cảm xúc';

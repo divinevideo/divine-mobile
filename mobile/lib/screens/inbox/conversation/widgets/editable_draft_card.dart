@@ -28,16 +28,27 @@ import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card
 import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 
+/// Muted text on the sent bubble's fill: Figma's `fg/on-surface-muted`, white
+/// at 55%, as the time on a sent bubble.
+final Color _sentFillMutedInk = VineTheme.whiteText.withValues(
+  alpha: 0x8C / 0xFF,
+);
+
 class EditableDraftCard extends ConsumerWidget {
   const EditableDraftCard({
     required this.message,
     required this.canOpen,
     this.showPreview = true,
+    this.isOnSentFill = false,
     super.key,
   });
 
   final DmMessage message;
   final bool canOpen;
+
+  /// Whether the card sits on the sent bubble's fixed green fill, which keeps
+  /// its text white and its button white in both appearances.
+  final bool isOnSentFill;
 
   /// Whether the card shows the sender's cover and title. Off for a blocked
   /// or muted sender, whose video cards hold their preview back too.
@@ -56,6 +67,12 @@ class EditableDraftCard extends ConsumerWidget {
         ? ref.watch(dmVideoStoreProvider)?.knownPreviewPathFor(message)
         : null;
     final title = showPreview ? message.draftTitle : null;
+    final textColor = isOnSentFill
+        ? VineTheme.whiteText
+        : context.vineColors.primaryText;
+    final mutedTextColor = isOnSentFill
+        ? _sentFillMutedInk
+        : context.vineColors.secondaryText;
     return BlocProvider(
       key: ValueKey(message.id),
       create: (_) => _DraftImportCubit(),
@@ -65,33 +82,21 @@ class EditableDraftCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,
           children: [
-            if (blurhash != null || coverPath != null)
-              _DraftCover(blurhash: blurhash, coverPath: coverPath),
-            if (title != null) ...[
-              Text(
-                context.l10n.dmSharedDraft,
-                style: VineTheme.labelSmallFont(
-                  color: context.vineColors.secondaryText,
-                ),
-              ),
+            _DraftCover(blurhash: blurhash, coverPath: coverPath),
+            if (title != null)
               Text(
                 title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: VineTheme.titleSmallFont(
-                  color: context.vineColors.primaryText,
-                ),
-              ),
-            ] else
-              Text(
-                context.l10n.dmSharedDraft,
-                style: VineTheme.titleSmallFont(
-                  color: context.vineColors.primaryText,
-                ),
+                style: VineTheme.titleSmallFont(color: textColor),
               ),
             if (canOpen)
               DivineButton(
                 label: context.l10n.dmOpenDraft,
+                // The green button would get lost on the green fill.
+                type: isOnSentFill
+                    ? DivineButtonType.tertiary
+                    : DivineButtonType.primary,
                 maxLines: 2,
                 isLoading: state == _DraftImportState.importing,
                 onPressed: () => unawaited(_open(context, ref)),
@@ -101,9 +106,7 @@ class EditableDraftCard extends ConsumerWidget {
                 liveRegion: true,
                 child: Text(
                   context.l10n.dmDraftImportFailed,
-                  style: VineTheme.bodyMediumFont(
-                    color: context.vineColors.secondaryText,
-                  ),
+                  style: VineTheme.bodyMediumFont(color: mutedTextColor),
                 ),
               ),
           ],
@@ -184,6 +187,8 @@ class EditableDraftCard extends ConsumerWidget {
 /// encrypted video card so media cards line up, with the cover itself over it
 /// on the device that sent the draft. A sharper image for the recipient would
 /// need an encrypted thumbnail, which would reuse the project's GCM nonce.
+/// With neither, a draft icon holds the place, so the card is never empty.
+/// Screen readers hear it as a shared draft, which no text on the card says.
 class _DraftCover extends StatelessWidget {
   const _DraftCover({required this.blurhash, required this.coverPath});
 
@@ -194,7 +199,11 @@ class _DraftCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final blurhash = this.blurhash;
     final coverPath = this.coverPath;
-    return ExcludeSemantics(
+    return Semantics(
+      container: true,
+      image: true,
+      label: context.l10n.dmSharedDraft,
+      excludeSemantics: true,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(encryptedVideoCardRadius),
         child: SizedBox(
@@ -211,6 +220,14 @@ class _DraftCover extends StatelessWidget {
                 )
               else
                 ColoredBox(color: context.vineColors.card),
+              if (blurhash == null && coverPath == null)
+                Center(
+                  child: DivineIcon(
+                    icon: DivineIconName.videoDraft,
+                    color: context.vineColors.onSurfaceMuted,
+                    size: 48,
+                  ),
+                ),
               if (coverPath != null)
                 Image(
                   image: encryptedVideoFrameImage(context, coverPath),

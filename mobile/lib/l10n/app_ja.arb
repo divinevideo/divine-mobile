@@ -1517,7 +1517,7 @@
   "dmAttachClipFromLibrary": "ライブラリのクリップ",
   "dmAttachVideoFromGallery": "ギャラリーの動画",
   "dmAttachDraftFromLibrary": "ライブラリの下書き",
-  "dmDraftPickerTitle": "下書きを送信",
+  "dmDraftPickerTitle": "下書きを追加",
   "dmComposerShowEmoji": "絵文字を表示",
   "dmComposerShowKeyboard": "キーボードを表示",
   "dmAttachRecordVideo": "動画を撮影",

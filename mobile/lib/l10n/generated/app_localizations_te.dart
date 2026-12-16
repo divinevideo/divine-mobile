@@ -4505,7 +4505,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'మీ లైబ్రరీ నుండి డ్రాఫ్ట్';
 
   @override
-  String get dmDraftPickerTitle => 'డ్రాఫ్ట్ పంపండి';
+  String get dmDraftPickerTitle => 'డ్రాఫ్ట్ జోడించండి';
 
   @override
   String get dmComposerShowEmoji => 'ఎమోజీలను చూపించు';

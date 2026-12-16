@@ -45,7 +45,6 @@ import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
 import 'package:openvine/models/collaborator_invite.dart';
-import 'package:openvine/models/dm_clip_tag.dart';
 import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/models/outgoing_video_dm.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -1241,7 +1240,7 @@ class _SendBar extends ConsumerWidget {
             ref.read(nostrSessionProvider).signedInPubkey == owner;
 
         // Built per send, from what the account has at that moment.
-        Future<DraftDmSendOutcome> sendDraft(String draftId) {
+        Future<DraftDmSendOutcome> sendDraft(String draftId, int createdAt) {
           if (!ownsSession()) {
             return Future.value(DraftDmSendOutcome.accountChanged);
           }
@@ -1267,24 +1266,26 @@ class _SendBar extends ConsumerWidget {
             sendPolicy: ref.read(dmSendPolicyProvider),
             isBlocked: (pubkey) => blocklist.isBlocked(pubkey.toLowerCase()),
             outbox: ref.read(videoDmOutboxProvider),
-          ).send(draftId);
+          ).send(draftId, createdAt: createdAt);
         }
 
         return composer = DmComposerCubit(
-          sendClips: (clips) => conversation.add(
+          sendClips: (clips, createdAt) => conversation.add(
             ConversationClipsSendRequested(
               recipientPubkey: recipient,
               clips: clips,
+              createdAt: createdAt,
             ),
           ),
-          sendVideo: (video) => conversation.add(
+          sendVideo: (video, createdAt) => conversation.add(
             ConversationVideoSendRequested(
               recipientPubkey: recipient,
               file: video,
+              createdAt: createdAt,
             ),
           ),
           sendDraft: sendDraft,
-          sendSticker: (sticker) {
+          sendSticker: (sticker, createdAt) {
             final name = DmSticker.fromAssetPath(sticker.assetPath);
             if (name == null) return;
             conversation.add(
@@ -1292,8 +1293,7 @@ class _SendBar extends ConsumerWidget {
                 recipientPubkeys: participantPubkeys,
                 content: DmSticker.contentFor(name),
                 additionalTags: [DmSticker.emojiTagFor(name)],
-                // Dated here, so the text sent with it can be dated after.
-                createdAt: _unixNow(),
+                createdAt: createdAt,
               ),
             );
           },
@@ -1369,7 +1369,12 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
   }
 
   /// Picks a video from the gallery and puts it in the field.
+  ///
+  /// The keyboard goes away first. On iOS 27 the system picker brings back on
+  /// closing a keyboard that no longer belongs to the field, which nothing in
+  /// the app can put away, and it stays over the sheets opened after it.
   Future<void> _onPickVideo() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final XFile? picked;
     try {
       picked = await ref
@@ -1414,10 +1419,11 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
     final composer = widget.recipientPubkey == null
         ? null
         : context.read<DmComposerCubit>();
-    var sentSticker = false;
+    // The text goes a second after the last attachment sent with it, so every
+    // phone shows it below them, as the field did.
+    int? textCreatedAt;
     if (composer != null) {
       final waiting = composer.state;
-      sentSticker = waiting.hasStickers;
       final confirmed = await confirmDmShareNotices(
         context,
         ref.read(sharedPreferencesProvider),
@@ -1425,7 +1431,10 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
         sendsDrafts: waiting.hasDrafts,
       );
       if (!confirmed || !mounted) return;
-      if (!await composer.send()) return;
+      final attachmentCount = composer.state.attachments.length;
+      final createdAt = _unixNow();
+      if (!await composer.send(createdAt: createdAt)) return;
+      if (attachmentCount > 0) textCreatedAt = createdAt + attachmentCount;
     }
     if (!mounted || text.isEmpty) return;
     _lastSubmitted = text;
@@ -1437,10 +1446,7 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
       ConversationMessageSent(
         recipientPubkeys: widget.participantPubkeys,
         content: text,
-        // A second after the sticker sent with it, so both phones show the
-        // text below it, as the field did, rather than settle a shared
-        // second by event id.
-        createdAt: sentSticker ? _unixNow() + 1 : null,
+        createdAt: textCreatedAt,
       ),
     );
   }
@@ -2805,6 +2811,7 @@ class _MessageList extends StatelessWidget {
           draftAttachment: isDraft
               ? EditableDraftCard(
                   message: message,
+                  isOnSentFill: isSent,
                   showPreview:
                       !blockedSenders.contains(
                         message.senderPubkey.toLowerCase(),
@@ -2823,7 +2830,6 @@ class _MessageList extends StatelessWidget {
                       message.retractionStatus == DmRetractionStatus.none,
                 )
               : null,
-          isClip: message.isDivineClip,
           senderName: author?.visualName,
           isSenderNameResolving: author?.isResolving ?? false,
           // A received (or own) encrypted video DM opens a decrypt-and-play

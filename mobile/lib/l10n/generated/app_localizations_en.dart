@@ -4426,7 +4426,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Draft from your library';
 
   @override
-  String get dmDraftPickerTitle => 'Send a draft';
+  String get dmDraftPickerTitle => 'Add a draft';
 
   @override
   String get dmComposerShowEmoji => 'Show emoji';

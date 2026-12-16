@@ -3307,7 +3307,7 @@
   "@dmAttachDraftFromLibrary": {
     "description": "Screen-reader label for the button in the DM composer's row of actions that lists the user's drafts. The picked draft waits in the field until the person taps send, and goes to the other person as an editable project, with its original clips and edit history."
   },
-  "dmDraftPickerTitle": "Send a draft",
+  "dmDraftPickerTitle": "Add a draft",
   "@dmDraftPickerTitle": {
     "description": "Title of the sheet in a DM conversation that lists the user's drafts. Picking one puts it in the message field, and it is sent to the other person as an editable draft when they tap send."
   },

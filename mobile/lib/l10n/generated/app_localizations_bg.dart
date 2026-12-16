@@ -4416,7 +4416,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Чернова от библиотеката ти';
 
   @override
-  String get dmDraftPickerTitle => 'Изпрати чернова';
+  String get dmDraftPickerTitle => 'Добави чернова';
 
   @override
   String get dmComposerShowEmoji => 'Покажи емоджита';

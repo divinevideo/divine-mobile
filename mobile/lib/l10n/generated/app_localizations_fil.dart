@@ -4386,7 +4386,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Draft mula sa library mo';
 
   @override
-  String get dmDraftPickerTitle => 'Magpadala ng draft';
+  String get dmDraftPickerTitle => 'Magdagdag ng draft';
 
   @override
   String get dmComposerShowEmoji => 'Ipakita ang emoji';

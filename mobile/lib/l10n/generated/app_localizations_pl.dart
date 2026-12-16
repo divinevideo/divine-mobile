@@ -4486,7 +4486,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Wersja robocza z twojej biblioteki';
 
   @override
-  String get dmDraftPickerTitle => 'Wyślij wersję roboczą';
+  String get dmDraftPickerTitle => 'Dodaj wersję roboczą';
 
   @override
   String get dmComposerShowEmoji => 'Pokaż emoji';

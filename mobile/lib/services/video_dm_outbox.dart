@@ -271,16 +271,22 @@ class VideoDmOutbox {
   /// Queues [file] to be sent to [recipientPubkey] in [conversationId] as a
   /// NIP-17 kind 15 file message.
   ///
+  /// [createdAt] dates the message, in Unix seconds, so it keeps its place
+  /// among what was sent with it; without it the message is dated when it is
+  /// published.
+  ///
   /// Returns at once; the queued entry is published before it returns.
   void sendVideo({
     required String conversationId,
     required String recipientPubkey,
     required File file,
+    int? createdAt,
   }) => _sendFile(
     conversationId: conversationId,
     recipientPubkey: recipientPubkey,
     file: file,
     isDraft: false,
+    createdAt: createdAt,
   );
 
   /// Queues an editable project and owns its temporary file from here on.
@@ -288,7 +294,8 @@ class VideoDmOutbox {
   /// [title] and [blurhash] travel in the rumor so the chat card can name the
   /// draft and show its cover before anyone downloads it. [coverPath], the
   /// draft's cover image, stays on this device: it is the entry's
-  /// [OutgoingVideoDm.frame], and the sender's own card shows it.
+  /// [OutgoingVideoDm.frame], and the sender's own card shows it. [createdAt]
+  /// dates the message as for [sendVideo].
   void sendDraft({
     required String conversationId,
     required String recipientPubkey,
@@ -296,6 +303,7 @@ class VideoDmOutbox {
     String? title,
     String? blurhash,
     String? coverPath,
+    int? createdAt,
   }) => _sendFile(
     conversationId: conversationId,
     recipientPubkey: recipientPubkey,
@@ -304,6 +312,7 @@ class VideoDmOutbox {
     draftTitle: title,
     draftBlurhash: blurhash,
     coverPath: coverPath,
+    createdAt: createdAt,
   );
 
   void _sendFile({
@@ -314,6 +323,7 @@ class VideoDmOutbox {
     String? draftTitle,
     String? draftBlurhash,
     String? coverPath,
+    int? createdAt,
   }) {
     if (_disposed) {
       if (isDraft) _deleteOwnedVideo(file);
@@ -325,6 +335,7 @@ class VideoDmOutbox {
       recipientPubkey: recipientPubkey,
       localPath: file.path,
       requestedAt: _now(),
+      createdAt: createdAt,
       isDraft: isDraft,
       draftTitle: draftTitle,
       draftBlurhash: draftBlurhash,
@@ -352,18 +363,22 @@ class VideoDmOutbox {
   /// anyway. A send that fails stops the remaining clips, so the batch can end
   /// up partly sent; the batch's [VideoDmSendOutcome] says how far it got.
   ///
+  /// [createdAt] dates the first clip's message as for [sendVideo], and each
+  /// later clip a second after the one before it.
+  ///
   /// Returns at once; the queued entries are published before it returns.
   /// Does nothing when [clips] is empty or after [dispose].
   void sendClips({
     required String conversationId,
     required String recipientPubkey,
     required List<DivineVideoClip> clips,
+    int? createdAt,
   }) {
     if (_disposed || clips.isEmpty) return;
     final batchId = _newId();
     final requestedAt = _now();
     final batch = [
-      for (final clip in clips)
+      for (final (index, clip) in clips.indexed)
         OutgoingVideoDm(
           id: _newId(),
           conversationId: conversationId,
@@ -372,6 +387,8 @@ class VideoDmOutbox {
           clip: clip,
           batchId: batchId,
           requestedAt: requestedAt,
+          // A second apart, so the clips keep their order on every phone.
+          createdAt: createdAt == null ? null : createdAt + index,
         ),
     ];
     _entries.add([..._entries.value, ...batch]);
@@ -924,7 +941,7 @@ class VideoDmOutbox {
             ...extraTags,
             if (entry.isDraft) ?DmDraftTag.build(entry.draftTitle),
           ],
-          createdAt: kept?.rumorCreatedAt,
+          createdAt: kept?.rumorCreatedAt ?? entry.createdAt,
           rumor: kept?.rumor,
           onRumorCreated: (rumor) {
             final current = _uploads[id];

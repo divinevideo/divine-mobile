@@ -4484,7 +4484,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Ciornă din biblioteca ta';
 
   @override
-  String get dmDraftPickerTitle => 'Trimite o ciornă';
+  String get dmDraftPickerTitle => 'Adaugă o ciornă';
 
   @override
   String get dmComposerShowEmoji => 'Arată emoji';

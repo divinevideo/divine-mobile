@@ -4403,7 +4403,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Rascunho da sua biblioteca';
 
   @override
-  String get dmDraftPickerTitle => 'Enviar um rascunho';
+  String get dmDraftPickerTitle => 'Adicionar rascunho';
 
   @override
   String get dmComposerShowEmoji => 'Mostrar emojis';

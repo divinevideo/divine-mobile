@@ -92,6 +92,7 @@ OutgoingVideoDm _videoSend({
   OutgoingVideoDmPhase phase = OutgoingVideoDmPhase.uploading,
   String? rumorEventId,
   DateTime? stalledAt,
+  int? createdAt,
 }) {
   return OutgoingVideoDm(
     id: id,
@@ -102,6 +103,7 @@ OutgoingVideoDm _videoSend({
     stalledAt: stalledAt,
     phase: phase,
     rumorEventId: rumorEventId,
+    createdAt: createdAt,
   );
 }
 
@@ -272,6 +274,25 @@ void main() {
         expect(
           state.displayedVideoSlots,
           equals([PendingVideoSlot(failed, newerMessageCount: 2)]),
+        );
+      });
+
+      test('keeps a send dated from the field above what was sent after '
+          'it', () {
+        // Text typed with the video goes out a second after it.
+        final dated = _videoSend(
+          id: 'video-dated',
+          requestedAt: stoppedAt,
+          createdAt: stoppedSec + 59,
+        );
+        final state = ConversationState(
+          messages: messages,
+          pendingVideoSends: [dated],
+        );
+
+        expect(
+          state.displayedVideoSlots,
+          equals([PendingVideoSlot(dated, newerMessageCount: 2)]),
         );
       });
 

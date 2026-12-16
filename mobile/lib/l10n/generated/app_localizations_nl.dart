@@ -4382,7 +4382,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Concept uit je bibliotheek';
 
   @override
-  String get dmDraftPickerTitle => 'Concept versturen';
+  String get dmDraftPickerTitle => 'Concept toevoegen';
 
   @override
   String get dmComposerShowEmoji => 'Emoji tonen';

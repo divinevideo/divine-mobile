@@ -558,6 +558,41 @@ void main() {
           expect(inPanel('😀'), findsNWidgets(2));
           expect(inPanel('😃'), findsOneWidget);
         });
+
+        testWidgets('open the panel on their tab once there are some, and on '
+            'the smileys before', (tester) async {
+          // The tabs follow the picker's categories: recent, then smileys.
+          const recentTab = 0;
+          const smileysTab = 1;
+          int selectedTab() => tester
+              .widget<TabBar>(
+                find.descendant(
+                  of: find.byType(ComposerEmojiPanel),
+                  matching: find.byType(TabBar),
+                ),
+              )
+              .controller!
+              .index;
+
+          await pumpEmojiBar(tester);
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+          expect(selectedTab(), equals(smileysTab));
+
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+          await tester.tap(sendButton());
+          await tester.pumpAndSettle();
+          expect(await storedRecent(), equals(['😀']));
+
+          await tester.tap(find.bySemanticsLabel(l10n.dmComposerShowKeyboard));
+          await tester.pumpAndSettle(const Duration(milliseconds: 500));
+          expect(find.byType(ComposerEmojiPanel), findsNothing);
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+
+          expect(selectedTab(), equals(recentTab));
+        });
       });
 
       testWidgets('a category tab scrolls the list to its category', (

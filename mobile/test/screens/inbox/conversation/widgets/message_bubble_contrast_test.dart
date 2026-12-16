@@ -89,12 +89,16 @@ void _expectReadable(String what, Color ink, Color fill) {
 }
 
 /// Fails when a fixture stopped parsing as a video, which would otherwise
-/// measure a text bubble and pass.
-void _expectOnMediaCard(WidgetTester tester) {
+/// measure a text bubble and pass. A sent card takes the sent bubble's green,
+/// a received one the media card's fill.
+void _expectOnVideoCard(WidgetTester tester, {required bool isSent}) {
   final colors = Theme.of(
     tester.element(find.byType(MessageBubble)),
   ).extension<VineThemeColors>()!;
-  expect(_fillBehind(tester.element(find.text(_time))), colors.mediaCard);
+  expect(
+    _fillBehind(tester.element(find.text(_time))),
+    isSent ? VineTheme.primaryBubble : colors.mediaCard,
+  );
 }
 
 void _expectTextReadable(WidgetTester tester, String what, String text) {
@@ -187,10 +191,10 @@ void main() {
         }
 
         group('time label', () {
-          // Figma draws the time on a sent bubble in `fg/on-surface-muted`,
-          // which measures 2.41:1 there, below the bar the rest of this file
-          // holds. Taken as designed (2026-12-10), so it is pinned to the
-          // design instead of measured.
+          // Figma draws the time on a sent bubble, video cards included, in
+          // `fg/on-surface-muted`, which measures 2.41:1 there, below the bar
+          // the rest of this file holds. Taken as designed (2026-12-10), so
+          // it is pinned to the design instead of measured.
           testWidgets("takes Figma's muted ink on a sent text bubble", (
             tester,
           ) async {
@@ -222,7 +226,9 @@ void main() {
             _expectTextReadable(tester, 'time', _time);
           });
 
-          testWidgets('is readable on a sent video card', (tester) async {
+          testWidgets("takes Figma's muted ink on a sent video card", (
+            tester,
+          ) async {
             await pumpBubble(
               tester,
               const MessageBubble(
@@ -232,8 +238,11 @@ void main() {
               ),
             );
 
-            _expectOnMediaCard(tester);
-            _expectTextReadable(tester, 'time', _time);
+            _expectOnVideoCard(tester, isSent: true);
+            expect(
+              tester.widget<Text>(find.text(_time)).style!.color,
+              equals(const Color(0x8CFFFFFF)),
+            );
           });
 
           testWidgets('is readable on a received video card', (tester) async {
@@ -246,7 +255,7 @@ void main() {
               ),
             );
 
-            _expectOnMediaCard(tester);
+            _expectOnVideoCard(tester, isSent: false);
             _expectTextReadable(tester, 'time', _time);
           });
         });
@@ -262,7 +271,7 @@ void main() {
               ),
             );
 
-            _expectOnMediaCard(tester);
+            _expectOnVideoCard(tester, isSent: true);
             _expectSpanReadable(tester, 'note', 'note under video');
           });
 
@@ -276,7 +285,7 @@ void main() {
               ),
             );
 
-            _expectOnMediaCard(tester);
+            _expectOnVideoCard(tester, isSent: true);
             _expectSpanReadable(tester, 'text', 'text after the link');
           });
 
@@ -290,7 +299,7 @@ void main() {
               ),
             );
 
-            _expectOnMediaCard(tester);
+            _expectOnVideoCard(tester, isSent: true);
             _expectTextReadable(
               tester,
               'show more',
@@ -308,7 +317,7 @@ void main() {
               ),
             );
 
-            _expectOnMediaCard(tester);
+            _expectOnVideoCard(tester, isSent: true);
             _expectSpanReadable(tester, 'link', 'example.com');
           });
 
@@ -322,7 +331,7 @@ void main() {
               ),
             );
 
-            _expectOnMediaCard(tester);
+            _expectOnVideoCard(tester, isSent: true);
             _expectCodeReadable(tester, 'snip');
           });
 
@@ -336,7 +345,7 @@ void main() {
               ),
             );
 
-            _expectOnMediaCard(tester);
+            _expectOnVideoCard(tester, isSent: true);
             _expectTextReadable(
               tester,
               'unavailable',
@@ -362,7 +371,7 @@ void main() {
               await tester.tap(find.text(strings.profileShowMore));
               await tester.pump();
 
-              _expectOnMediaCard(tester);
+              _expectOnVideoCard(tester, isSent: isSent);
               _expectTextReadable(
                 tester,
                 'limit caption',

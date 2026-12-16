@@ -329,6 +329,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     conversationId: _conversationId,
     recipientPubkey: event.recipientPubkey,
     file: event.file,
+    createdAt: event.createdAt,
   );
 
   void _onClipsSendRequested(
@@ -338,6 +339,7 @@ class ConversationBloc extends Bloc<ConversationEvent, ConversationState> {
     conversationId: _conversationId,
     recipientPubkey: event.recipientPubkey,
     clips: event.clips,
+    createdAt: event.createdAt,
   );
 
   void _onVideoSendRetried(

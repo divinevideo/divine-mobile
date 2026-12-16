@@ -208,16 +208,19 @@ class ConversationState extends Equatable {
   /// [displayedVideoSends] with their places in the thread, from its newest
   /// end.
   ///
-  /// A send on its way sits below every message, where its row lands once it
-  /// is published. One that waits on the sender, failed or held for a clip
-  /// that failed its check, stays where it stopped: messages that come after
-  /// it go below it.
+  /// A send dated ahead, as one sent from the field is, sits where its
+  /// message is dated, so the text sent after it stays below it while it
+  /// uploads and its row lands in the same place.
+  ///
+  /// An undated send on its way sits below every message, where its row lands
+  /// once it is published. One that waits on the sender, failed or held for a
+  /// clip that failed its check, stays where it stopped: messages that come
+  /// after it go below it.
   List<PendingVideoSlot> get displayedVideoSlots {
     final sends = displayedVideoSends;
     if (sends.isEmpty) return const [];
     final messages = displayedMessages;
-    int newerThan(DateTime stalledAt) {
-      final seconds = stalledAt.millisecondsSinceEpoch ~/ 1000;
+    int newerThan(int seconds) {
       var count = 0;
       for (final message in messages) {
         if (message.createdAt <= seconds) break;
@@ -230,9 +233,12 @@ class ConversationState extends Equatable {
       for (final entry in sends)
         PendingVideoSlot(
           entry,
-          newerMessageCount: switch (entry.stalledAt) {
-            final stalledAt? => newerThan(stalledAt),
-            null => 0,
+          newerMessageCount: switch ((entry.createdAt, entry.stalledAt)) {
+            (final createdAt?, _) => newerThan(createdAt),
+            (null, final stalledAt?) => newerThan(
+              stalledAt.millisecondsSinceEpoch ~/ 1000,
+            ),
+            (null, null) => 0,
           },
         ),
     ];

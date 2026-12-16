@@ -106,9 +106,6 @@ class DmComposerState extends Equatable {
   /// Whether a draft waits, which shares its clips and edit history.
   bool get hasDrafts => attachments.any((a) => a is DmComposerDraft);
 
-  /// Whether a sticker waits.
-  bool get hasStickers => attachments.any((a) => a is DmComposerSticker);
-
   DmComposerState copyWith({
     List<DmComposerAttachment>? attachments,
     DmComposerStatus? status,

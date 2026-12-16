@@ -4101,7 +4101,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'ライブラリの下書き';
 
   @override
-  String get dmDraftPickerTitle => '下書きを送信';
+  String get dmDraftPickerTitle => '下書きを追加';
 
   @override
   String get dmComposerShowEmoji => '絵文字を表示';

@@ -4119,7 +4119,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dmAttachDraftFromLibrary => '보관함의 초안';
 
   @override
-  String get dmDraftPickerTitle => '초안 보내기';
+  String get dmDraftPickerTitle => '초안 추가';
 
   @override
   String get dmComposerShowEmoji => '이모지 보기';

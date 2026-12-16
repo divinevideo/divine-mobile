@@ -4433,7 +4433,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Brouillon de ta bibliothèque';
 
   @override
-  String get dmDraftPickerTitle => 'Envoyer un brouillon';
+  String get dmDraftPickerTitle => 'Ajouter un brouillon';
 
   @override
   String get dmComposerShowEmoji => 'Afficher les emoji';

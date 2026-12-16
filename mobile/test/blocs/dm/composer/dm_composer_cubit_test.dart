@@ -43,11 +43,13 @@ DraftSummary _draft(String id) => DraftSummary(
 void main() {
   group(DmComposerCubit, () {
     late List<Object> sent;
+    late List<int> dates;
     late Future<DraftDmSendOutcome> Function(String) sendDraft;
     late Future<Uint8List?> Function(File) readFrame;
 
     setUp(() {
       sent = [];
+      dates = [];
       sendDraft = (id) async {
         sent.add('draft:$id');
         return DraftDmSendOutcome.queued;
@@ -56,10 +58,22 @@ void main() {
     });
 
     DmComposerCubit buildCubit() => DmComposerCubit(
-      sendClips: (clips) => sent.add([for (final clip in clips) clip.id]),
-      sendVideo: (video) => sent.add('video:${video.path}'),
-      sendDraft: (id) => sendDraft(id),
-      sendSticker: (sticker) => sent.add('sticker:${sticker.assetPath}'),
+      sendClips: (clips, createdAt) {
+        sent.add([for (final clip in clips) clip.id]);
+        dates.add(createdAt);
+      },
+      sendVideo: (video, createdAt) {
+        sent.add('video:${video.path}');
+        dates.add(createdAt);
+      },
+      sendDraft: (id, createdAt) {
+        dates.add(createdAt);
+        return sendDraft(id);
+      },
+      sendSticker: (sticker, createdAt) {
+        sent.add('sticker:${sticker.assetPath}');
+        dates.add(createdAt);
+      },
       readFrame: (video) => readFrame(video),
     );
 
@@ -184,7 +198,7 @@ void main() {
         final cubit = buildCubit();
         addTearDown(cubit.close);
 
-        expect(await cubit.send(), isTrue);
+        expect(await cubit.send(createdAt: 100), isTrue);
         expect(sent, isEmpty);
       });
 
@@ -198,7 +212,7 @@ void main() {
           ..addSticker(_sticker('cat'))
           ..addClips([_clip('c')]);
 
-        expect(await cubit.send(), isTrue);
+        expect(await cubit.send(createdAt: 100), isTrue);
 
         expect(
           sent,
@@ -210,6 +224,9 @@ void main() {
             ['c'],
           ]),
         );
+        // Each attachment a second after the one before it, the clips of a
+        // batch counted one by one.
+        expect(dates, equals([100, 102, 103, 104, 105]));
         expect(cubit.state.attachments, isEmpty);
         expect(cubit.state.status, equals(DmComposerStatus.idle));
       });
@@ -222,7 +239,7 @@ void main() {
           ..addDraft(_draft('d'));
         addTearDown(cubit.close);
 
-        final sending = cubit.send();
+        final sending = cubit.send(createdAt: 100);
         await pumpEventQueue();
 
         expect(cubit.state.isSending, isTrue);
@@ -261,7 +278,7 @@ void main() {
             ..addClips([_clip('b')]);
           addTearDown(cubit.close);
 
-          expect(await cubit.send(), isFalse);
+          expect(await cubit.send(createdAt: 100), isFalse);
 
           expect(
             sent,
@@ -281,7 +298,7 @@ void main() {
           ..addDraft(_draft('d'))
           ..addClips([_clip('b')]);
 
-        final sending = cubit.send();
+        final sending = cubit.send(createdAt: 100);
         await pumpEventQueue();
         await cubit.close();
         export.complete(DraftDmSendOutcome.queued);

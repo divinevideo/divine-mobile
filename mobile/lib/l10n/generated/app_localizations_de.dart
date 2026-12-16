@@ -4415,7 +4415,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Entwurf aus deiner Mediathek';
 
   @override
-  String get dmDraftPickerTitle => 'Entwurf senden';
+  String get dmDraftPickerTitle => 'Entwurf hinzufügen';
 
   @override
   String get dmComposerShowEmoji => 'Emojis anzeigen';

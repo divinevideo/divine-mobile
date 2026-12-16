@@ -4088,7 +4088,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dmAttachDraftFromLibrary => '作品库中的草稿';
 
   @override
-  String get dmDraftPickerTitle => '发送草稿';
+  String get dmDraftPickerTitle => '添加草稿';
 
   @override
   String get dmComposerShowEmoji => '显示表情';

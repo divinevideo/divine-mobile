@@ -506,6 +506,56 @@ void main() {
         expect(removed, equals(1));
       });
 
+      for (final (failure, notice, action) in [
+        (
+          OutgoingVideoDmFailure.failed,
+          l10n.dmVideoSendFailed,
+          l10n.commonRetry,
+        ),
+        (
+          OutgoingVideoDmFailure.clipNotVerified,
+          l10n.dmClipNotVerifiedWarning,
+          l10n.dmClipSendAnyway,
+        ),
+      ]) {
+        testWidgets('a ${failure.name} send sits on the sent green, with a '
+            'white notice and $action as a tertiary button', (tester) async {
+          await tester.pumpWidget(
+            _host(_entry(phase: OutgoingVideoDmPhase.failed, failure: failure)),
+          );
+
+          final card = tester.widget<Container>(
+            find
+                .ancestor(
+                  of: find.text(notice),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is Container && w.decoration is BoxDecoration,
+                  ),
+                )
+                .first,
+          );
+          expect(
+            (card.decoration! as BoxDecoration).color,
+            VineTheme.primaryBubble,
+          );
+          expect(
+            tester.widget<Text>(find.text(notice)).style!.color,
+            VineTheme.whiteText,
+          );
+          expect(
+            tester
+                .widget<DivineButton>(
+                  find.ancestor(
+                    of: find.text(action),
+                    matching: find.byType(DivineButton),
+                  ),
+                )
+                .type,
+            DivineButtonType.tertiary,
+          );
+        });
+      }
+
       testWidgets('a retryable failure does not offer Send anyway', (
         tester,
       ) async {
@@ -778,7 +828,8 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets("a draft upload shows the draft's title", (tester) async {
+      testWidgets("a draft upload shows the draft's title and no line saying "
+          'it is a draft', (tester) async {
         await tester.pumpWidget(
           _host(
             _entry(
@@ -790,7 +841,7 @@ void main() {
           ),
         );
 
-        expect(find.text(l10n.dmSharedDraft), findsOneWidget);
+        expect(find.text(l10n.dmSharedDraft), findsNothing);
         expect(find.text('Beach cut'), findsOneWidget);
       });
 

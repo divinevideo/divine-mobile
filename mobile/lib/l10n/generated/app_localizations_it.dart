@@ -4423,7 +4423,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Bozza dalla tua libreria';
 
   @override
-  String get dmDraftPickerTitle => 'Invia una bozza';
+  String get dmDraftPickerTitle => 'Aggiungi una bozza';
 
   @override
   String get dmComposerShowEmoji => 'Mostra emoji';

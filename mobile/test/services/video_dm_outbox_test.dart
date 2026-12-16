@@ -259,18 +259,24 @@ void main() {
     });
   }
 
-  void sendVideo({String conversationId = 'c1', String path = '/v/a.mp4'}) =>
-      outbox.sendVideo(
-        conversationId: conversationId,
-        recipientPubkey: _recipientPubkey,
-        file: File(path),
-      );
-
-  void sendClips(List<DivineVideoClip> clips) => outbox.sendClips(
-    conversationId: 'c1',
+  void sendVideo({
+    String conversationId = 'c1',
+    String path = '/v/a.mp4',
+    int? createdAt,
+  }) => outbox.sendVideo(
+    conversationId: conversationId,
     recipientPubkey: _recipientPubkey,
-    clips: clips,
+    file: File(path),
+    createdAt: createdAt,
   );
+
+  void sendClips(List<DivineVideoClip> clips, {int? createdAt}) =>
+      outbox.sendClips(
+        conversationId: 'c1',
+        recipientPubkey: _recipientPubkey,
+        clips: clips,
+        createdAt: createdAt,
+      );
 
   List<List<OutgoingVideoDm>> recordConversation(String conversationId) {
     final events = <List<OutgoingVideoDm>>[];
@@ -2759,6 +2765,45 @@ void main() {
             await pumpEventQueue();
 
             expect(givenCreatedAt, equals([null, null, 1700000001]));
+          });
+
+          test('a video sent with a date publishes with it', () async {
+            stubRumors([_success('rumor-dated')]);
+            outbox = createOutbox();
+            final events = recordConversation('c1');
+
+            sendVideo(createdAt: 1700000500);
+            await pumpEventQueue();
+
+            expect(givenCreatedAt, equals([1700000500]));
+            expect(events.last.single.createdAt, equals(1700000500));
+          });
+
+          test('clips sent with a date take a second each, in order, and a '
+              'retry keeps the date of its clip', () async {
+            when(
+              () => verifier.verify(any()),
+            ).thenAnswer((_) async => _verified);
+            stubRumors([
+              _success('rumor-a'),
+              const NIP17SendResult.failure('relay rejected'),
+              _success('rumor-b'),
+            ]);
+            outbox = createOutbox(clipVerifier: () => verifier);
+            final events = recordConversation('c1');
+
+            sendClips([
+              _clip('clip-a'),
+              _clip('clip-b'),
+            ], createdAt: 1700000500);
+            await pumpEventQueue();
+            outbox.retry(events.last[1].id);
+            await pumpEventQueue();
+
+            expect(
+              givenCreatedAt,
+              equals([1700000500, 1700000501, 1700000501]),
+            );
           });
 
           test(

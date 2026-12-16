@@ -94,9 +94,11 @@ class DraftDmSender {
       DmRepository.computeConversationId([senderPubkey, recipientPubkey]);
 
   /// Exports the draft [draftId] and queues it, or says why it did not.
+  /// [createdAt] dates its message, in Unix seconds; null dates it when it is
+  /// published.
   ///
   /// Never throws. An export abandoned on the way is deleted.
-  Future<DraftDmSendOutcome> send(String draftId) async {
+  Future<DraftDmSendOutcome> send(String draftId, {int? createdAt}) async {
     File? bundle;
     try {
       if (!_ownsSession()) return DraftDmSendOutcome.accountChanged;
@@ -123,6 +125,7 @@ class DraftDmSender {
         title: draft.title,
         blurhash: blurhash,
         coverPath: draft.coverThumbnailPath,
+        createdAt: createdAt,
       );
       bundle = null;
       return DraftDmSendOutcome.queued;

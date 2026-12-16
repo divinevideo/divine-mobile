@@ -13,6 +13,15 @@ import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 
+/// The corners of a [PendingVideoBubble]: those of a sent message, with the
+/// small corner on the sender's side.
+const BorderRadius _bubbleRadius = BorderRadius.only(
+  topLeft: Radius.circular(16),
+  topRight: Radius.circular(16),
+  bottomLeft: Radius.circular(16),
+  bottomRight: Radius.circular(4),
+);
+
 /// Right-aligned bubble for an outgoing video while it is queued, preparing,
 /// uploading, publishing or failed.
 ///
@@ -198,8 +207,12 @@ class _PendingVideoBubbleBody extends StatelessWidget {
     // there is no card to carry the ring.
     final showsStatusLine =
         statusText != null && (!hasCard || isFailed || entry.stalledAt != null);
+    // No line on the bubble says it is a draft, so the label does.
     final semanticsLabel = entry.isDraft
-        ? (showsStatusLine ? null : statusText)
+        ? [
+            l10n.dmSharedDraft,
+            if (!showsStatusLine && statusText != null) statusText,
+          ].join('\n')
         : entry.canSendAnyway
         ? l10n.dmPendingClipNotVerifiedSemantics
         : isFailed
@@ -217,75 +230,82 @@ class _PendingVideoBubbleBody extends StatelessWidget {
         ? DmSendFlightKeys.draft
         : DmSendFlightKeys.video;
 
+    // The sent bubble's fill and shape. The buttons of a failed send carry a
+    // 4 px halo for their tap target, so the bubble's own bottom padding shrinks
+    // by as much while they show and the space below them stays 16.
     final bubble = Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: context.vineColors.mediaCard,
-        borderRadius: BorderRadius.circular(encryptedVideoCardRadius + 4),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      decoration: const BoxDecoration(
+        color: VineTheme.primaryBubble,
+        borderRadius: _bubbleRadius,
       ),
-      child: SizedBox(
-        width: encryptedVideoCardWidth,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Semantics(
-              container: true,
-              label: semanticsLabel,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    spacing: 8,
-                    children: [
-                      if (hasCard)
-                        ExcludeSemantics(
-                          child: DmSendFlightTarget(
-                            flightKey: flightKey,
-                            radius: encryptedVideoCardRadius,
-                            child: _PendingCard(entry: entry),
-                          ),
-                        ),
-                      if (entry.isDraft) ...[
-                        _StatusText(l10n.dmSharedDraft),
-                        if (entry.draftTitle case final title?
-                            when title.trim().isNotEmpty)
-                          _DraftTitle(title.trim()),
-                      ],
-                    ],
-                  ),
-                  // A failure's line says why it failed, which the label
-                  // does not; in flight the label already reads it.
-                  _Reveal(
-                    visible: showsStatusLine,
-                    child: statusText == null
-                        ? null
-                        : Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: ExcludeSemantics(
-                              excluding: !entry.isDraft && !isFailed,
-                              child: _StatusText(statusText),
+      child: AnimatedPadding(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : _Reveal.duration,
+        curve: Curves.easeOutCubic,
+        padding: EdgeInsets.only(bottom: isFailed ? 0 : 4),
+        child: SizedBox(
+          width: encryptedVideoCardWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Semantics(
+                container: true,
+                label: semanticsLabel,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      spacing: 8,
+                      children: [
+                        if (hasCard)
+                          ExcludeSemantics(
+                            child: DmSendFlightTarget(
+                              flightKey: flightKey,
+                              radius: encryptedVideoCardRadius,
+                              child: _PendingCard(entry: entry),
                             ),
                           ),
-                  ),
-                ],
-              ),
-            ),
-            _Reveal(
-              visible: isFailed,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: _FailedActions(
-                  canRetry: entry.canRetry,
-                  canSendAnyway: entry.canSendAnyway,
-                  onRetry: onRetry,
-                  onRemove: onRemove,
-                  onSendAnyway: onSendAnyway,
+                        if (entry.draftTitle case final title?
+                            when entry.isDraft && title.trim().isNotEmpty)
+                          _DraftTitle(title.trim()),
+                      ],
+                    ),
+                    // A failure's line says why it failed, which the label
+                    // does not; in flight the label already reads it.
+                    _Reveal(
+                      visible: showsStatusLine,
+                      child: statusText == null
+                          ? null
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: ExcludeSemantics(
+                                excluding: !entry.isDraft && !isFailed,
+                                child: _StatusText(statusText),
+                              ),
+                            ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ],
+              _Reveal(
+                visible: isFailed,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: _FailedActions(
+                    canRetry: entry.canRetry,
+                    canSendAnyway: entry.canSendAnyway,
+                    onRetry: onRetry,
+                    onRemove: onRemove,
+                    onSendAnyway: onSendAnyway,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -295,7 +315,7 @@ class _PendingVideoBubbleBody extends StatelessWidget {
       child: !hasCard
           ? DmSendFlightTarget(
               flightKey: flightKey,
-              radius: encryptedVideoCardRadius + 4,
+              radius: _bubbleRadius.topLeft.x,
               child: bubble,
             )
           : bubble,
@@ -417,9 +437,8 @@ class _StatusText extends StatelessWidget {
     return Text(
       text,
       textAlign: TextAlign.end,
-      style: VineTheme.labelMediumFont(
-        color: context.vineColors.onSurfaceMuted,
-      ),
+      // White in both appearances: the sent fill stays green in light mode.
+      style: VineTheme.labelMediumFont(color: VineTheme.whiteText),
     );
   }
 }
@@ -437,7 +456,7 @@ class _DraftTitle extends StatelessWidget {
       textAlign: TextAlign.end,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: VineTheme.titleSmallFont(color: context.vineColors.primaryText),
+      style: VineTheme.titleSmallFont(color: VineTheme.whiteText),
     );
   }
 }
@@ -468,9 +487,11 @@ class _FailedActions extends StatelessWidget {
       spacing: 8,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Not the green primary, which would get lost on the green fill.
         if (canRetry)
           DivineButton(
             label: l10n.commonRetry,
+            type: DivineButtonType.tertiary,
             size: DivineButtonSize.small,
             maxLines: 2,
             onPressed: onRetry,
@@ -478,6 +499,7 @@ class _FailedActions extends StatelessWidget {
         if (canSendAnyway)
           DivineButton(
             label: l10n.dmClipSendAnyway,
+            type: DivineButtonType.tertiary,
             size: DivineButtonSize.small,
             maxLines: 2,
             onPressed: onSendAnyway,

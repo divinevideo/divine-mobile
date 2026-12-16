@@ -4359,7 +4359,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Utkast från ditt bibliotek';
 
   @override
-  String get dmDraftPickerTitle => 'Skicka ett utkast';
+  String get dmDraftPickerTitle => 'Lägg till ett utkast';
 
   @override
   String get dmComposerShowEmoji => 'Visa emojier';

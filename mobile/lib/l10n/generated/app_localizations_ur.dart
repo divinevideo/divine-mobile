@@ -4368,7 +4368,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'آپ کی لائبریری سے مسودہ';
 
   @override
-  String get dmDraftPickerTitle => 'مسودہ بھیجیں';
+  String get dmDraftPickerTitle => 'مسودہ شامل کریں';
 
   @override
   String get dmComposerShowEmoji => 'ایموجی دکھائیں';

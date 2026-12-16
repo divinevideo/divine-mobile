@@ -2790,12 +2790,13 @@ void main() {
 
       blocTest<ConversationBloc, ConversationState>(
         '$ConversationVideoSendRequested calls outbox.sendVideo with this '
-        'conversationId',
+        'conversationId and the date it was given',
         build: buildBloc,
         act: (bloc) => bloc.add(
           ConversationVideoSendRequested(
             recipientPubkey: recipientPubkey,
             file: File('/documents/picked.mp4'),
+            createdAt: 1700000042,
           ),
         ),
         expect: () => const <ConversationState>[],
@@ -2805,6 +2806,7 @@ void main() {
               conversationId: conversationId,
               recipientPubkey: recipientPubkey,
               file: captureAny(named: 'file'),
+              createdAt: 1700000042,
             ),
           ).captured;
           expect(captured.single, isA<File>());
@@ -2828,12 +2830,13 @@ void main() {
 
       blocTest<ConversationBloc, ConversationState>(
         '$ConversationClipsSendRequested calls outbox.sendClips with this '
-        'conversationId',
+        'conversationId and the date it was given',
         build: buildBloc,
         act: (bloc) => bloc.add(
           ConversationClipsSendRequested(
             recipientPubkey: recipientPubkey,
             clips: clips,
+            createdAt: 1700000042,
           ),
         ),
         expect: () => const <ConversationState>[],
@@ -2843,6 +2846,7 @@ void main() {
               conversationId: conversationId,
               recipientPubkey: recipientPubkey,
               clips: clips,
+              createdAt: 1700000042,
             ),
           ).called(1);
         },

@@ -4416,7 +4416,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Borrador de tu biblioteca';
 
   @override
-  String get dmDraftPickerTitle => 'Enviar un borrador';
+  String get dmDraftPickerTitle => 'Añadir un borrador';
 
   @override
   String get dmComposerShowEmoji => 'Mostrar emojis';

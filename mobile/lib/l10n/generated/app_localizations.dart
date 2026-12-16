@@ -7280,7 +7280,7 @@ abstract class AppLocalizations {
   /// Title of the sheet in a DM conversation that lists the user's drafts. Picking one puts it in the message field, and it is sent to the other person as an editable draft when they tap send.
   ///
   /// In en, this message translates to:
-  /// **'Send a draft'**
+  /// **'Add a draft'**
   String get dmDraftPickerTitle;
 
   /// Screen-reader label for the smiley button in the DM composer's row of actions. It replaces the keyboard with an emoji panel.

@@ -1178,7 +1178,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text(l10n.dmSharedDraft), findsWidgets);
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
         expect(find.text(l10n.dmOpenDraft), findsOneWidget);
       });
 
@@ -1194,7 +1194,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text(l10n.dmSharedDraft), findsWidgets);
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
         expect(find.text(l10n.dmOpenDraft), findsNothing);
       });
     });

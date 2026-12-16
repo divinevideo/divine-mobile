@@ -101,6 +101,8 @@ void main() {
         WidgetTester tester,
         DmMessage message, {
         bool showPreview = true,
+        bool canOpen = false,
+        bool isOnSentFill = false,
         DmVideoStore? store,
       }) => tester.pumpWidget(
         testMaterialApp(
@@ -110,8 +112,9 @@ void main() {
           home: Scaffold(
             body: EditableDraftCard(
               message: message,
-              canOpen: false,
+              canOpen: canOpen,
               showPreview: showPreview,
+              isOnSentFill: isOnSentFill,
             ),
           ),
         ),
@@ -147,7 +150,6 @@ void main() {
           sharedDraft(title: 'Beach cut', cover: blurhash),
         );
 
-        expect(find.text(l10n.dmSharedDraft), findsOneWidget);
         expect(find.text('Beach cut'), findsOneWidget);
         expect(
           tester.widget<BlurhashDisplay>(find.byType(BlurhashDisplay)).blurhash,
@@ -155,14 +157,56 @@ void main() {
         );
       });
 
-      testWidgets('only the label for an untitled draft without a cover', (
-        tester,
-      ) async {
+      testWidgets('no text saying it is a shared draft, which only screen '
+          'readers hear, on the cover', (tester) async {
+        await pumpCard(
+          tester,
+          sharedDraft(title: 'Beach cut', cover: blurhash),
+        );
+
+        expect(find.text(l10n.dmSharedDraft), findsNothing);
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
+      });
+
+      testWidgets('a draft icon in place of the cover for an untitled draft '
+          'without one', (tester) async {
         await pumpCard(tester, sharedDraft());
 
-        expect(find.text(l10n.dmSharedDraft), findsOneWidget);
         expect(find.byType(BlurhashDisplay), findsNothing);
+        expect(
+          tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
+          DivineIconName.videoDraft,
+        );
+        expect(find.bySemanticsLabel(l10n.dmSharedDraft), findsOneWidget);
       });
+
+      for (final (fill, isOnSentFill, buttonType) in [
+        ('the sent green', true, DivineButtonType.tertiary),
+        ('a received card', false, DivineButtonType.primary),
+      ]) {
+        testWidgets('a $buttonType open button on $fill', (tester) async {
+          await pumpCard(
+            tester,
+            sharedDraft(title: 'Beach cut'),
+            canOpen: true,
+            isOnSentFill: isOnSentFill,
+          );
+
+          final button = tester.widget<DivineButton>(
+            find.ancestor(
+              of: find.text(l10n.dmOpenDraft),
+              matching: find.byType(DivineButton),
+            ),
+          );
+          expect(button.type, buttonType);
+          if (isOnSentFill) {
+            expect(
+              tester.widget<Text>(find.text('Beach cut')).style!.color,
+              VineTheme.whiteText,
+            );
+          }
+        });
+      }
 
       testWidgets('neither title nor cover when the preview is held back', (
         tester,
@@ -173,9 +217,12 @@ void main() {
           showPreview: false,
         );
 
-        expect(find.text(l10n.dmSharedDraft), findsOneWidget);
         expect(find.text('Beach cut'), findsNothing);
         expect(find.byType(BlurhashDisplay), findsNothing);
+        expect(
+          tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
+          DivineIconName.videoDraft,
+        );
       });
     });
 

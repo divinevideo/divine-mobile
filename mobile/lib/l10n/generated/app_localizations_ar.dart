@@ -4366,7 +4366,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'مسودة من مكتبتك';
 
   @override
-  String get dmDraftPickerTitle => 'أرسل مسودة';
+  String get dmDraftPickerTitle => 'أضف مسودة';
 
   @override
   String get dmComposerShowEmoji => 'عرض الرموز التعبيرية';

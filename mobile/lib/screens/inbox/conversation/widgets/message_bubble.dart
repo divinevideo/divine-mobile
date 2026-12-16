@@ -168,9 +168,9 @@ final Color _sentFillWash = VineTheme.onPrimary.withValues(alpha: 0.25);
 
 /// A single chat message bubble.
 ///
-/// Text bubbles — sent (right-aligned): primaryBubble background;
-/// received (left-aligned): surfaceContainer background. Shared-video
-/// bubbles use a neutral themed frame (mediaCard) in both directions so the
+/// Sent bubbles (right-aligned), media included: primaryBubble background.
+/// Received text bubbles (left-aligned): surfaceContainer background.
+/// Received media bubbles use a neutral themed frame (mediaCard) so the
 /// thumbnail reads as a media card, matching the Figma
 /// `part/video thumbnail` share bubble.
 ///
@@ -205,7 +205,6 @@ class MessageBubble extends StatefulWidget {
     this.fileMetadata,
     this.draftAttachment,
     this.sticker,
-    this.isClip = false,
     this.encryptedVideoFramePath,
     this.encryptedVideoHold,
     this.encryptedVideoFrameBlurhash,
@@ -299,10 +298,6 @@ class MessageBubble extends StatefulWidget {
   /// The Divine sticker this message is, drawn large without a bubble; null
   /// for any other message.
   final DivineStickerName? sticker;
-
-  /// Whether the encrypted video is a clip the sender shared from their
-  /// library. Labels the [EncryptedVideoCard].
-  final bool isClip;
 
   /// Path of the frame this device read from the encrypted video it keeps,
   /// shown on the [EncryptedVideoCard]. Null until there is one.
@@ -429,9 +424,9 @@ class _MessageBubbleState extends State<MessageBubble> {
     // A sticker stands on its own, on the page rather than in a bubble.
     final sticker = hasMediaCard ? null : widget.sticker;
     final hasSticker = sticker != null;
-    // A sent media card sits on the neutral frame, so being sent does not say
-    // what is behind the text.
-    final isOnSentFill = isSent && !hasMediaCard && !hasSticker;
+    // Every message of your own sits on the sent fill, media included; only a
+    // received media card keeps the neutral frame.
+    final isOnSentFill = isSent && !hasSticker;
     final effectiveIsFirstInGroup =
         hasMediaCard || hasSticker || isFirstInGroup;
     final effectiveIsLastInGroup = hasMediaCard || hasSticker || isLastInGroup;
@@ -563,24 +558,28 @@ class _MessageBubbleState extends State<MessageBubble> {
                         // 12 px vertical padding (Figma spacing/16 +
                         // spacing/12) so the thumbnail and text sit in the
                         // same frame rhythm.
+                        // A sent media card leaves 16 below the card, as much
+                        // as there is below the buttons of one still sending.
                         padding: hasSticker
                             ? EdgeInsets.zero
-                            : const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
+                            : EdgeInsets.fromLTRB(
+                                16,
+                                12,
+                                16,
+                                hasMediaCard && isSent ? 16 : 12,
                               ),
                         decoration: hasSticker
                             ? null
                             : BoxDecoration(
-                                // Shared-video bubbles sit on a neutral frame in
-                                // both directions so the thumbnail reads as a media
-                                // card rather than a bright accent pill — matching
-                                // the Figma `part/video thumbnail` share bubble.
-                                // Text bubbles keep the sent/received accent split.
-                                color: hasMediaCard
-                                    ? context.vineColors.mediaCard
-                                    : isSent
+                                // A received media card sits on a neutral frame
+                                // so the thumbnail reads as a media card rather
+                                // than a bright accent pill, matching the Figma
+                                // `part/video thumbnail` share bubble. Your own
+                                // messages are all on the sent fill.
+                                color: isSent
                                     ? VineTheme.primaryBubble
+                                    : hasMediaCard
+                                    ? context.vineColors.mediaCard
                                     : context.vineColors.surfaceContainer,
                                 borderRadius: _borderRadiusFor(
                                   effectiveIsLastInGroup,
@@ -602,10 +601,10 @@ class _MessageBubbleState extends State<MessageBubble> {
                                 child: Text(
                                   timestamp,
                                   style: VineTheme.labelSmallFont(
-                                    color: hasMediaCard || hasSticker
-                                        ? context.vineColors.secondaryText
-                                        : isSent
+                                    color: isOnSentFill
                                         ? _sentBubbleTimeInk
+                                        : hasMediaCard || hasSticker
+                                        ? context.vineColors.secondaryText
                                         : context.vineColors.onSurfaceMuted,
                                   ),
                                 ),
@@ -619,7 +618,6 @@ class _MessageBubbleState extends State<MessageBubble> {
                               EncryptedVideoCard(
                                 fileMetadata: fileMetadata!,
                                 isSent: isSent,
-                                isClip: widget.isClip,
                                 framePath: widget.encryptedVideoFramePath,
                                 hold: widget.encryptedVideoHold,
                                 frameBlurhash:

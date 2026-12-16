@@ -4269,7 +4269,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'ረቂቅ ከቤተ-መጽሐፍትዎ';
 
   @override
-  String get dmDraftPickerTitle => 'ረቂቅ ላክ';
+  String get dmDraftPickerTitle => 'ረቂቅ ያክሉ';
 
   @override
   String get dmComposerShowEmoji => 'ኢሞጂ አሳይ';

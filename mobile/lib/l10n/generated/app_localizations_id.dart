@@ -4289,7 +4289,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get dmAttachDraftFromLibrary => 'Draf dari perpustakaanmu';
 
   @override
-  String get dmDraftPickerTitle => 'Kirim draf';
+  String get dmDraftPickerTitle => 'Tambahkan draf';
 
   @override
   String get dmComposerShowEmoji => 'Tampilkan emoji';

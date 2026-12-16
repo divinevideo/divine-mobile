@@ -27,10 +27,10 @@ void main() {
 
     setUp(() {
       cubit = DmComposerCubit(
-        sendClips: (_) {},
-        sendVideo: (_) {},
-        sendDraft: (_) async => DraftDmSendOutcome.queued,
-        sendSticker: (_) {},
+        sendClips: (_, _) {},
+        sendVideo: (_, _) {},
+        sendDraft: (_, _) async => DraftDmSendOutcome.queued,
+        sendSticker: (_, _) {},
         readFrame: (_) async => null,
       );
     });
@@ -117,7 +117,7 @@ void main() {
       await pumpRow(tester);
       expect(stickerPictures(), findsOneWidget);
 
-      await cubit.send();
+      await cubit.send(createdAt: 100);
       await tester.pump();
 
       // The tile's own picture, hidden in its closing place, and the one
@@ -195,7 +195,7 @@ void main() {
           ),
         );
 
-        await cubit.send();
+        await cubit.send(createdAt: 100);
         await tester.pump();
         showRow.value = true;
         await tester.pump();

@@ -75,6 +75,7 @@ class OutgoingVideoDm extends Equatable {
     required this.recipientPubkey,
     required this.localPath,
     required this.requestedAt,
+    this.createdAt,
     this.stalledAt,
     this.clip,
     this.batchId,
@@ -109,6 +110,11 @@ class OutgoingVideoDm extends Equatable {
 
   /// When the send was requested.
   final DateTime requestedAt;
+
+  /// The `created_at`, in Unix seconds, its message goes out with, so it
+  /// keeps its place among what was sent with it from the field; null to date
+  /// the message when it is published.
+  final int? createdAt;
 
   /// When the send stopped to wait on the sender: it failed, or its batch is
   /// held for a clip that failed its check. Null while it is on its way.
@@ -175,6 +181,7 @@ class OutgoingVideoDm extends Equatable {
     clip: clip,
     batchId: batchId,
     requestedAt: requestedAt,
+    createdAt: createdAt,
     stalledAt: stalledAt != null ? stalledAt() : this.stalledAt,
     frame: frame != null ? frame() : this.frame,
     phase: phase ?? this.phase,
@@ -198,6 +205,7 @@ class OutgoingVideoDm extends Equatable {
     clip,
     batchId,
     requestedAt,
+    createdAt,
     stalledAt,
     frame,
     phase,

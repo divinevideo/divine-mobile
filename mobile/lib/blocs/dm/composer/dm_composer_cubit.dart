@@ -19,10 +19,12 @@ part 'dm_composer_state.dart';
 class DmComposerCubit extends Cubit<DmComposerState>
     with CloseGuardedEmit<DmComposerState> {
   DmComposerCubit({
-    required void Function(List<DivineVideoClip> clips) sendClips,
-    required void Function(File video) sendVideo,
-    required Future<DraftDmSendOutcome> Function(String draftId) sendDraft,
-    required void Function(StickerData sticker) sendSticker,
+    required void Function(List<DivineVideoClip> clips, int createdAt)
+    sendClips,
+    required void Function(File video, int createdAt) sendVideo,
+    required Future<DraftDmSendOutcome> Function(String draftId, int createdAt)
+    sendDraft,
+    required void Function(StickerData sticker, int createdAt) sendSticker,
     required Future<Uint8List?> Function(File video) readFrame,
   }) : _sendClips = sendClips,
        _sendVideo = sendVideo,
@@ -31,17 +33,20 @@ class DmComposerCubit extends Cubit<DmComposerState>
        _readFrame = readFrame,
        super(const DmComposerState());
 
-  /// Queues library or camera clips, in order, as clip messages.
-  final void Function(List<DivineVideoClip> clips) _sendClips;
+  /// Queues library or camera clips, in order, as clip messages: the first
+  /// dated `createdAt` in Unix seconds, each later one a second after.
+  final void Function(List<DivineVideoClip> clips, int createdAt) _sendClips;
 
-  /// Queues a gallery video.
-  final void Function(File video) _sendVideo;
+  /// Queues a gallery video, its message dated `createdAt`.
+  final void Function(File video, int createdAt) _sendVideo;
 
-  /// Exports and queues one draft; see [DraftDmSender.send].
-  final Future<DraftDmSendOutcome> Function(String draftId) _sendDraft;
+  /// Exports and queues one draft, its message dated `createdAt`; see
+  /// [DraftDmSender.send].
+  final Future<DraftDmSendOutcome> Function(String draftId, int createdAt)
+  _sendDraft;
 
-  /// Queues a sticker message.
-  final void Function(StickerData sticker) _sendSticker;
+  /// Queues a sticker message dated `createdAt`.
+  final void Function(StickerData sticker, int createdAt) _sendSticker;
 
   /// Reads a frame of a gallery video to show in the field, or null. Never
   /// throws.
@@ -144,11 +149,16 @@ class DmComposerCubit extends Cubit<DmComposerState>
   /// Sends what waits in the field, in the order it was picked, and resolves
   /// to whether all of it went out.
   ///
+  /// The n-th attachment's message is dated [createdAt] plus n seconds, so
+  /// every phone shows them in the order they were picked, whenever each
+  /// finishes uploading; text sent after them goes at [createdAt] plus the
+  /// number of attachments.
+  ///
   /// Clips, videos and stickers are queued at once; a draft is exported first,
   /// which takes a while. Each attachment leaves the field as it is queued.
   /// When a draft cannot be sent, it and everything after it stay, and the
   /// status says why.
-  Future<bool> send() async {
+  Future<bool> send({required int createdAt}) async {
     if (state.isSending) return false;
     final queue = state.attachments;
     if (queue.isEmpty) return true;
@@ -157,18 +167,19 @@ class DmComposerCubit extends Cubit<DmComposerState>
     var index = 0;
     while (index < queue.length) {
       final List<DmComposerAttachment> sent;
+      final at = createdAt + index;
       switch (queue[index]) {
         case DmComposerClip():
           sent = queue
               .skip(index)
               .takeWhile((a) => a is DmComposerClip)
               .toList();
-          _sendClips([for (final a in sent) (a as DmComposerClip).clip]);
+          _sendClips([for (final a in sent) (a as DmComposerClip).clip], at);
         case final DmComposerGalleryVideo video:
           sent = [video];
-          _sendVideo(video.file);
+          _sendVideo(video.file, at);
         case final DmComposerDraft draft:
-          final outcome = await _sendDraft(draft.draft.id);
+          final outcome = await _sendDraft(draft.draft.id, at);
           if (isClosed) return false;
           if (outcome != DraftDmSendOutcome.queued) {
             emitIfOpen(state.copyWith(status: _statusFor(outcome)));
@@ -177,7 +188,7 @@ class DmComposerCubit extends Cubit<DmComposerState>
           sent = [draft];
         case final DmComposerSticker sticker:
           sent = [sticker];
-          _sendSticker(sticker.sticker);
+          _sendSticker(sticker.sticker, at);
       }
       index += sent.length;
       final sentIds = {for (final attachment in sent) attachment.id};

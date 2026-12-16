@@ -129,6 +129,7 @@ class ConversationVideoSendRequested extends ConversationEvent {
   const ConversationVideoSendRequested({
     required this.recipientPubkey,
     required this.file,
+    this.createdAt,
   });
 
   /// Hex public key of the recipient.
@@ -137,8 +138,12 @@ class ConversationVideoSendRequested extends ConversationEvent {
   /// The picked video file.
   final File file;
 
+  /// The message's `created_at` in Unix seconds, so it keeps its place among
+  /// what was sent with it; null to date it when it is published.
+  final int? createdAt;
+
   @override
-  List<Object?> get props => [recipientPubkey, file];
+  List<Object?> get props => [recipientPubkey, file, createdAt];
 }
 
 /// Send library [clips] to [recipientPubkey] in this conversation, through
@@ -147,6 +152,7 @@ class ConversationClipsSendRequested extends ConversationEvent {
   const ConversationClipsSendRequested({
     required this.recipientPubkey,
     required this.clips,
+    this.createdAt,
   });
 
   /// Hex public key of the recipient.
@@ -155,8 +161,12 @@ class ConversationClipsSendRequested extends ConversationEvent {
   /// The picked library clips, in send order.
   final List<DivineVideoClip> clips;
 
+  /// The first clip's `created_at` in Unix seconds, each later clip's a
+  /// second after; null to date each when it is published.
+  final int? createdAt;
+
   @override
-  List<Object?> get props => [recipientPubkey, clips];
+  List<Object?> get props => [recipientPubkey, clips, createdAt];
 }
 
 /// Retry the failed outgoing video DM [id].
