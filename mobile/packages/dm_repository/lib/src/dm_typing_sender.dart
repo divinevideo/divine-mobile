@@ -53,7 +53,7 @@ enum DmTypingSendOutcome {
   /// clears it.
   noQualifyingRelay,
 
-  /// The newest message to the person that this device sent and a relay
+  /// The newest message to the person that this device sent and their relay
   /// confirmed this session, or the last signal, is dated more than 59
   /// seconds ahead of this device: the signal after it would be more than
   /// [dmTypingMaxFutureSkew] ahead, which receivers refuse, and one dated
@@ -212,10 +212,10 @@ class DmTypingSender {
   ///
   /// The 30-second slot is taken once the cheap gates pass, and kept whether
   /// the attempt ends [DmTypingSendOutcome.sent], `refused`, `signerFailed`
-  /// or `dropped` until a message a relay accepts clears it, so a slow or
+  /// or `dropped` until a message their relay accepts clears it, so a slow or
   /// failing signer is asked at most once per slot, and never for longer than
   /// the slot's [dmTypingMaxPublishDelay]. A successful write starts the
-  /// interval again at the time it went out, unless a relay accepted a
+  /// interval again at the time it went out, unless their relay accepted a
   /// message to the person meanwhile, which frees it. That also frees the
   /// person for a new signal while the one it dropped is still unwinding.
   /// An attempt that ends `notEligible` from the chat's own rule,
@@ -330,7 +330,7 @@ class DmTypingSender {
           : outcome;
     } finally {
       eligible = false;
-      // A message a relay accepted may have released this attempt already:
+      // A message their relay accepted may have released this attempt already:
       // the one that replaced it keeps its own.
       if (identical(state.attempt, attempt)) state.attempt = null;
       await eligibility?.cancel();
@@ -355,11 +355,13 @@ class DmTypingSender {
     _stateFor(session, peerPubkey.toLowerCase()).messageEpoch += 1;
   }
 
-  /// Records that the account's message to [peerPubkey], dated
-  /// [createdAtSeconds], reached a relay: the next keystroke may signal at
-  /// once, and its signal is dated after that message, even while a signal
-  /// still being sent is unwinding. That signal is dropped, as by
-  /// [messageStarting].
+  /// Records that [peerPubkey]'s relay accepted the account's message to
+  /// them, dated [createdAtSeconds]: the next keystroke may signal at once,
+  /// and its signal is dated after that message, even while a signal still
+  /// being sent is unwinding. That signal is dropped, as by [messageStarting].
+  ///
+  /// Call it when their relay answers, not after the account's own copy of
+  /// the message is published, which a keystroke would otherwise wait for.
   void messageSent(String peerPubkey, int createdAtSeconds) {
     final session = _session();
     if (session == null) return;
@@ -454,7 +456,7 @@ class DmTypingSender {
       return DmTypingSendOutcome.dropped;
     }
     if (result is PublishSuccess) {
-      // Spaced from the write, unless a message a relay accepted released
+      // Spaced from the write, unless a message their relay accepted released
       // this attempt: its slot is then free, or a newer signal's.
       if (identical(state.attempt, attempt)) state.slotTakenAt = _now();
       // Only up: a signal confirmed late must not lower the date floor.
@@ -594,19 +596,20 @@ final class _PersonState {
   DateTime? slotTakenAt;
 
   /// The signal to this person that is being sent now, or `null`. Only the
-  /// attempt that set it clears it, unless a message a relay accepted releases
-  /// it first, so one that is still unwinding cannot free its successor's.
+  /// attempt that set it clears it, unless a message their relay accepted
+  /// releases it first, so one that is still unwinding cannot free its
+  /// successor's.
   Object? attempt;
 
   /// Moves on when a message to this person starts going out, and again when
-  /// a relay accepts it; a signal raised in an earlier epoch is not sent.
+  /// their relay accepts it; a signal raised in an earlier epoch is not sent.
   int messageEpoch = 0;
 
   /// The `created_at` of the last signal sent to this person.
   int? lastSentAt;
 
   /// The `created_at` of the newest message the account sent this person
-  /// that a relay accepted this session.
+  /// that their relay accepted this session.
   int? newestOwnMessageAt;
 
   /// The person's inbox as last looked up, and when.

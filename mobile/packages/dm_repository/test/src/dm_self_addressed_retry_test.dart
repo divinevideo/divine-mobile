@@ -128,6 +128,7 @@ void main() {
         recipientWrapBuildTimeout: any(named: 'recipientWrapBuildTimeout'),
         selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
         onSelfWrapDue: any(named: 'onSelfWrapDue'),
+        onRecipientAccepted: any(named: 'onRecipientAccepted'),
       );
 
   /// A replay of the sender's own copy alone.

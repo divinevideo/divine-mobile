@@ -108,7 +108,9 @@ rumor, with or without the marker, even if the preference changed since.
 Typing signals (#11819) are never retried or queued: one that does not go out
 within 30 seconds is dropped. A first send, a file send or a retry of a 1:1
 message stops a signal still in flight as its recipient publish starts; a slot
-already taken stays held until a relay accepts the message.
+already taken stays held until the recipient's relay answers `OK true` for the
+message. That answer frees the slot at once, without waiting for the sender's
+own copy to publish (`sendRumor`'s `onRecipientAccepted`).
 
 One hop sits outside this repository. For a Keycast identity the rumor is
 wrapped by the `nip17_wrap_batch` RPC, which takes the client's whole rumor,

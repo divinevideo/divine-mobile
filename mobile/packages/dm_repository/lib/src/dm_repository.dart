@@ -832,7 +832,8 @@ class DmRepository {
 
   static bool _neverSendTyping() => false;
 
-  /// The kinds of a message that restarts typing once a relay accepts it.
+  /// The kinds of a message that restarts typing once the person's relay
+  /// accepts it.
   static const Set<int> _typingMessageKinds = {
     EventKind.privateDirectMessage,
     EventKind.fileMessage,
@@ -8246,15 +8247,19 @@ class DmRepository {
         return _queuedForDelivery(rumor.id);
       }
     }
-    // Before the recipient publish, not after the sender's own copy: a typing
-    // signal still in flight must not be written once they have the message
-    // (#11819).
+    // Before the recipient publish: a typing signal still in flight must not
+    // be written once they have the message. It is released when their relay
+    // accepts the message, not after the sender's own copy (#11819).
     _typingSender.messageStarting(recipientPubkey);
     final publishResult = await _sendRumorWithTimeout(
       generation: generation,
       rumor: rumor,
       recipientPubkey: recipientPubkey,
       notifyOutgoingId: outgoingDao == null ? null : rumor.id,
+      onRecipientAccepted: () {
+        if (_ingestSessionEnded(owner, generation)) return;
+        _typingSender.messageSent(recipientPubkey, rumor.createdAt);
+      },
       publishRefusal: _beforeDirectPublish(
         isVideoShare: isVideoShare,
         isGroupRow: false,
@@ -8329,9 +8334,6 @@ class DmRepository {
     }
 
     if (result.success) {
-      // A relay took it: the next keystroke may signal typing at once, dated
-      // after this message (#11819).
-      _typingSender.messageSent(recipientPubkey, rumor.createdAt);
       // Persist our own sent message locally so it appears immediately
       // without waiting for a relay round-trip.
       try {
@@ -9498,12 +9500,19 @@ class DmRepository {
       );
     } else {
       Event? prebuiltOwnCopy;
-      // As in sendMessage: before the recipient publish (#11819).
+      // As in sendMessage: before the recipient publish, and released when
+      // their relay accepts it (#11819).
       if (isTypingMessage) _typingSender.messageStarting(row.recipientPubkey);
       final publishResult = await _sendRumorWithTimeout(
         generation: generation,
         rumor: rumor,
         recipientPubkey: row.recipientPubkey,
+        onRecipientAccepted: isTypingMessage
+            ? () {
+                if (!isCurrent()) return;
+                _typingSender.messageSent(row.recipientPubkey, row.createdAt);
+              }
+            : null,
         targetRelays: inbox.relays,
         selfWrapTargetRelays: selfWrapRelays,
         awaitRecipientOk: true,
@@ -9573,11 +9582,6 @@ class DmRepository {
     if (!isCurrent()) return _queuedForDelivery(rumorId);
     var finalized = result;
     if (result.success) {
-      // A 1:1 message the retry delivered: typing may signal again at once,
-      // dated after it (#11819).
-      if (isTypingMessage) {
-        _typingSender.messageSent(row.recipientPubkey, row.createdAt);
-      }
       // Mirror sendMessage's happy-path transaction: persist
       // direct_messages + conversation upsert + queue finalize
       // atomically so a watcher never sees a window where the message
@@ -11365,6 +11369,11 @@ class DmRepository {
   /// [onSelfWrapDue] takes the sender's copy over instead, for a group send
   /// whose members share one copy (#10016). [withholdSelfWrap] wins when both
   /// are set.
+  ///
+  /// [onRecipientAccepted] runs once when the recipient's relay accepts the
+  /// wrap, before the sender's copy (see [NIP17MessageService.sendRumor]). It
+  /// can still run after the timeout here has settled the result, and for a
+  /// pool `OK` that [_holdFallbackPoolDelivery] later downgrades.
   Future<NIP17SendResult> _sendRumorWithTimeout({
     required int generation,
     required Event rumor,
@@ -11374,6 +11383,7 @@ class DmRepository {
     bool awaitRecipientOk = false,
     bool withholdSelfWrap = false,
     void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
+    void Function()? onRecipientAccepted,
     Event? recipientWrap,
     DmNotifyRequest? recipientWrapNotifyRequest,
     String? notifyOutgoingId,
@@ -11420,6 +11430,7 @@ class DmRepository {
         awaitRecipientOk: awaitRecipientOk,
         withholdSelfWrap: withholdSelfWrap,
         onSelfWrapDue: onSelfWrapDue,
+        onRecipientAccepted: onRecipientAccepted,
         recipientWrap: recipientWrap,
         publishRefusal: publishRefusal,
         canNotify: alerts ? canNotify : null,
@@ -11463,6 +11474,7 @@ class DmRepository {
     required bool awaitRecipientOk,
     required bool withholdSelfWrap,
     required void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
+    required void Function()? onRecipientAccepted,
     required Event? recipientWrap,
     required FutureOr<NIP17SendResult?> Function()? publishRefusal,
     required bool Function()? canNotify,
@@ -11495,6 +11507,7 @@ class DmRepository {
           // a sent-looking row for a message the recipient may never have
           // received (#6046). Reactions keep the service default.
           selfWrapOnSoftUnconfirmed: false,
+          onRecipientAccepted: onRecipientAccepted,
           onSelfWrapDue: withholdSelfWrap
               ? (_) => Log.info(
                   'Withholding the self-wrap for rumor ${rumor.id}: the '
@@ -13623,7 +13636,8 @@ class DmRepository {
     grant = await _issuedTicketGuard(originalRumor, recipient);
     if (ended()) return accountChanged;
     if (grant?.refusal() case final refused?) return refused;
-    // As for a text message: before the recipient publish (#11819).
+    // As for a text message: before the recipient publish, released when
+    // their relay accepts it (#11819).
     _typingSender.messageStarting(recipient);
     DmNotifyRequest? armed;
     int? ackWatchUntil;
@@ -13642,6 +13656,10 @@ class DmRepository {
         selfWrapOnSoftUnconfirmed: false,
         sessionRefusal: () => ended() ? accountChanged : null,
         grantRefusal: grant?.refusal,
+        onRecipientAccepted: () {
+          if (ended()) return;
+          _typingSender.messageSent(recipient, rumorCreatedAt);
+        },
         canNotify: alerts ? canNotify : null,
         publishRefusal: () {
           if (ended()) return accountChanged;
@@ -13698,8 +13716,6 @@ class DmRepository {
 
     if (ended()) return endedBeforeDelivery();
     if (result.success) {
-      // As for a text message: typing may signal again at once (#11819).
-      _typingSender.messageSent(recipient, rumorCreatedAt);
       final participants = [owner, recipient]..sort();
       final conversationId = computeConversationId(participants);
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -17945,8 +17961,9 @@ class DmRepository {
   /// to their kind-10050 relays on the typing allowlist: never to the relay
   /// pool, never a copy for this account, and no queue row, ledger row,
   /// cached event or alert. A message to them stops a signal still in flight
-  /// as it starts going out, and once a relay accepts it, the next call may
-  /// signal at once, dated after that message.
+  /// as it starts going out, and once their relay accepts it, without waiting
+  /// for this account's own copy, the next call may signal at once, dated
+  /// after that message.
   ///
   /// A refusal that takes no slot (`notEligible` from the chat's own check,
   /// `peerDoesNotShare`, `noQualifyingRelay`) is repeated for

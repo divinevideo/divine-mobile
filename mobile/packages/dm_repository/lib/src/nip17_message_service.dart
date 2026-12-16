@@ -863,6 +863,20 @@ class NIP17MessageService {
   /// and the signer is not asked again (#11979).
   ({String key, Event wrap})? _unconfirmedMarker;
 
+  /// Runs [onRecipientAccepted]; a callback that throws must not fail a send
+  /// the recipient already has.
+  void _notifyRecipientAccepted(void Function()? onRecipientAccepted) {
+    if (onRecipientAccepted == null) return;
+    try {
+      onRecipientAccepted();
+    } on Object catch (e) {
+      Log.warning(
+        'Recipient-accepted callback failed (${e.runtimeType})',
+        category: LogCategory.system,
+      );
+    }
+  }
+
   /// Wrap and publish a pre-built [rumorEvent] to the recipient and to
   /// ourselves (self-addressed gift wrap for cross-device recovery), unless
   /// [onSelfWrapDue] takes the self-addressed wrap over.
@@ -964,6 +978,16 @@ class NIP17MessageService {
   /// [sessionRefusal] checks the originating account after asynchronous
   /// preflight and wrap building, before signing or publishing can proceed.
   ///
+  /// [onRecipientAccepted] runs once, as soon as a relay on the intended
+  /// route answers the recipient wrap `OK true` and [sessionRefusal] still
+  /// passes, before the sender's own copy is published or handed to
+  /// [onSelfWrapDue]. A caller that must act on the recipient's acceptance
+  /// without waiting for that copy uses it. It never runs for a rejection,
+  /// a send that reached no relay, or an unconfirmed one. It applies only
+  /// with [awaitRecipientOk]: the frame-accept path has no relay answer to
+  /// report. It must be quick; one that throws is logged by its error type
+  /// and the send carries on.
+  ///
   /// When the recipient wrap has a request, [onRecipientNotify] receives it
   /// just before the wrap is published, with whether [notifyRelayUrl]
   /// answers `OK true` for it within [dmNotifyAckWindow]. That watch runs on
@@ -984,6 +1008,7 @@ class NIP17MessageService {
     FutureOr<NIP17SendResult?> Function()? publishRefusal,
     NIP17SendResult? Function()? sessionRefusal,
     NIP17SendResult? Function()? grantRefusal,
+    void Function()? onRecipientAccepted,
     bool Function()? canNotify,
     DmNotifySpec? recipientNotify,
     DmNotifyRequest? recipientWrapNotifyRequest,
@@ -1206,8 +1231,10 @@ class NIP17MessageService {
               intended.isEmpty ||
               intended.contains(normalizeRelayUrl(url) ?? url),
         );
-        if (!recipientAccepted) {
-          if (grantRefusal?.call() case final refused?) return refused;
+        if (recipientAccepted) {
+          _notifyRecipientAccepted(onRecipientAccepted);
+        } else if (grantRefusal?.call() case final refused?) {
+          return refused;
         }
         final rejected = outcome.rejectedBy.isNotEmpty;
         final reachedNoRelay =
@@ -1966,6 +1993,9 @@ class NIP17MessageService {
   ///
   /// [publishRefusal] can cancel delivery after wrapping, before the first
   /// publish starts.
+  ///
+  /// [onRecipientAccepted] is as for [sendRumor]: it runs only with
+  /// [awaitRecipientOk].
   @useResult
   Future<NIP17SendResult> sendPrivateMessage({
     required String recipientPubkey,
@@ -1980,6 +2010,7 @@ class NIP17MessageService {
     FutureOr<NIP17SendResult?> Function()? publishRefusal,
     NIP17SendResult? Function()? sessionRefusal,
     NIP17SendResult? Function()? grantRefusal,
+    void Function()? onRecipientAccepted,
     bool Function()? canNotify,
     DmNotifySpec? recipientNotify,
     String? notifyRelayUrl,
@@ -2002,6 +2033,7 @@ class NIP17MessageService {
       selfWrapOnSoftUnconfirmed: selfWrapOnSoftUnconfirmed,
       sessionRefusal: sessionRefusal,
       grantRefusal: grantRefusal,
+      onRecipientAccepted: onRecipientAccepted,
       publishRefusal: publishRefusal,
       canNotify: canNotify,
       recipientNotify: recipientNotify,

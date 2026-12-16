@@ -144,6 +144,7 @@ void main() {
           ),
           notifyRelayUrl: any(named: 'notifyRelayUrl'),
           onRecipientNotify: any(named: 'onRecipientNotify'),
+          onRecipientAccepted: any(named: 'onRecipientAccepted'),
         ),
       ).thenAnswer((call) async {
         published.add(call.namedArguments[#rumorEvent] as Event);
@@ -425,6 +426,7 @@ void main() {
             recipientNotify: any(named: 'recipientNotify'),
             notifyRelayUrl: any(named: 'notifyRelayUrl'),
             onRecipientNotify: any(named: 'onRecipientNotify'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
           ),
         ).thenAnswer((_) async => const NIP17SendResult.failure('stubbed'));
       });

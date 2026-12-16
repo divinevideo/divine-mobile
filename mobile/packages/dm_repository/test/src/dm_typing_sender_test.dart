@@ -510,12 +510,13 @@ void main() {
         String? peer,
       }) => repo.sendTypingSignal(peerPubkey: peer ?? _peer);
 
-      /// Makes the next 1:1 text message dated [createdAt], and makes a relay
-      /// accept it once [whileSending] is done: the relay publish and the
-      /// sender's own copy that follows it.
+      /// Makes the next 1:1 text message dated [createdAt]: the recipient's
+      /// relay accepts it once [whileSending] is done, and the sender's own
+      /// copy that follows takes until [whileOwnCopy] is done.
       void stubMessageAt(
         int createdAt, {
         Future<void> Function()? whileSending,
+        Future<void> Function()? whileOwnCopy,
       }) {
         when(
           () => messageService.buildRumor(
@@ -552,6 +553,7 @@ void main() {
             publishRefusal: any(named: 'publishRefusal'),
             sessionRefusal: any(named: 'sessionRefusal'),
             grantRefusal: any(named: 'grantRefusal'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
             canNotify: any(named: 'canNotify'),
             recipientNotify: any(named: 'recipientNotify'),
             recipientWrapNotifyRequest: any(
@@ -562,6 +564,9 @@ void main() {
           ),
         ).thenAnswer((call) async {
           await whileSending?.call();
+          (call.namedArguments[#onRecipientAccepted] as void Function()?)
+              ?.call();
+          await whileOwnCopy?.call();
           return NIP17SendResult.success(
             rumorEventId: (call.namedArguments[#rumorEvent] as Event).id,
             messageEventId: 'e' * 64,
@@ -570,27 +575,37 @@ void main() {
         });
       }
 
-      /// Sends a 1:1 text message dated [createdAt] that a relay accepts once
-      /// [whileSending] is done.
+      /// Sends a 1:1 text message dated [createdAt], as [stubMessageAt] makes
+      /// it go out.
       Future<void> sendMessageAt(
         DmRepository repo,
         int createdAt, {
         Future<void> Function()? whileSending,
+        Future<void> Function()? whileOwnCopy,
+        bool expectSent = true,
       }) async {
-        stubMessageAt(createdAt, whileSending: whileSending);
+        stubMessageAt(
+          createdAt,
+          whileSending: whileSending,
+          whileOwnCopy: whileOwnCopy,
+        );
         final result = await repo.sendMessage(
           recipientPubkey: _peer,
           content: 'see you',
         );
-        expect(result.success, isTrue, reason: 'a relay took the message');
+        if (expectSent) {
+          expect(result.success, isTrue, reason: 'a relay took the message');
+        }
       }
 
-      /// Sends a 1:1 file message dated [createdAt] that a relay accepts once
-      /// [whileSending] is done.
+      /// Sends a 1:1 file message dated [createdAt], as [stubMessageAt] makes a
+      /// text message go out.
       Future<void> sendFileAt(
         DmRepository repo,
         int createdAt, {
         Future<void> Function()? whileSending,
+        Future<void> Function()? whileOwnCopy,
+        bool expectSent = true,
       }) async {
         when(
           () => messageService.sendPrivateMessage(
@@ -606,13 +621,17 @@ void main() {
             publishRefusal: any(named: 'publishRefusal'),
             sessionRefusal: any(named: 'sessionRefusal'),
             grantRefusal: any(named: 'grantRefusal'),
+            onRecipientAccepted: any(named: 'onRecipientAccepted'),
             canNotify: any(named: 'canNotify'),
             recipientNotify: any(named: 'recipientNotify'),
             notifyRelayUrl: any(named: 'notifyRelayUrl'),
             onRecipientNotify: any(named: 'onRecipientNotify'),
           ),
-        ).thenAnswer((_) async {
+        ).thenAnswer((call) async {
           await whileSending?.call();
+          (call.namedArguments[#onRecipientAccepted] as void Function()?)
+              ?.call();
+          await whileOwnCopy?.call();
           return NIP17SendResult.success(
             rumorEventId: 'f' * 64,
             messageEventId: 'e' * 64,
@@ -631,7 +650,9 @@ void main() {
           ),
           createdAt: createdAt,
         );
-        expect(result.success, isTrue, reason: 'a relay took the file');
+        if (expectSent) {
+          expect(result.success, isTrue, reason: 'a relay took the file');
+        }
       }
 
       group('sending', () {
@@ -1252,8 +1273,7 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
             sending = null;
           });
 
-          /// The relay publish of the message, and its own copy after it,
-          /// wait for [finishMessage].
+          /// The relay publish of the message waits for [finishMessage].
           Future<void> publishUntilFinished() async {
             messageReached.complete();
             await finishMessage.future;
@@ -1594,6 +1614,221 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
             });
 
             expect(outcome, DmTypingSendOutcome.sent);
+          });
+
+          group("while the message's own copy publishes", () {
+            late Completer<void> ownCopyReached;
+            late Completer<void> finishOwnCopy;
+
+            setUp(() {
+              ownCopyReached = Completer<void>();
+              finishOwnCopy = Completer<void>();
+            });
+
+            /// The recipient's relay has accepted the message; its own copy
+            /// waits for [finishOwnCopy].
+            Future<void> holdOwnCopy() async {
+              ownCopyReached.complete();
+              await finishOwnCopy.future;
+            }
+
+            /// Starts a message with [send] and waits until its own copy is
+            /// publishing.
+            Future<void> startMessageHoldingOwnCopy(
+              Future<Object?> Function() send,
+            ) async {
+              sending = send();
+              addTearDown(() async {
+                if (!finishOwnCopy.isCompleted) finishOwnCopy.complete();
+                await sending;
+              });
+              await ownCopyReached.future;
+            }
+
+            Future<Object?> textMessage(DmRepository repo, int at) =>
+                sendMessageAt(repo, at, whileOwnCopy: holdOwnCopy);
+
+            Future<Object?> fileMessage(DmRepository repo, int at) =>
+                sendFileAt(repo, at, whileOwnCopy: holdOwnCopy);
+
+            Future<Object?> retriedMessage(DmRepository repo, int at) async {
+              stubMessageAt(at, whileOwnCopy: holdOwnCopy);
+              final queued = await repo.enqueueSend(
+                recipientPubkey: _peer,
+                content: 'see you',
+              );
+              return repo.recoverFullSend(rumorId: queued.queuedRumorId!);
+            }
+
+            /// A signal took the slot, then [send] goes out and its own copy
+            /// is publishing: the next keystroke signals, dated after it.
+            Future<void> expectSlotFreedBy(
+              Future<Object?> Function(DmRepository repo, int at) send,
+            ) async {
+              await peerWrites();
+              final repo = repository();
+              expect(await signal(repo), DmTypingSendOutcome.sent);
+              now = now.add(const Duration(seconds: 5));
+              final at = _seconds(now);
+
+              await startMessageHoldingOwnCopy(() => send(repo, at));
+
+              expect(await signal(repo), DmTypingSendOutcome.sent);
+              final rumor = await _openAsPeer(published.last.event);
+              expect(rumor['created_at'], at + 1);
+            }
+
+            test('frees the slot of an earlier signal once their relay '
+                'accepts a message, dated after it', () async {
+              await expectSlotFreedBy(textMessage);
+            });
+
+            test('frees the slot of an earlier signal once their relay '
+                'accepts a file message, dated after it', () async {
+              await expectSlotFreedBy(fileMessage);
+            });
+
+            test(
+              'frees the slot of an earlier signal once their relay '
+              'accepts a message the retry sweep sends, dated after it',
+              () async {
+                await expectSlotFreedBy(retriedMessage);
+              },
+            );
+
+            test('dates a first signal after the message even before its '
+                'own copy is published', () async {
+              await peerWrites();
+              final repo = repository();
+              final at = _seconds(now);
+
+              await startMessageHoldingOwnCopy(() => textMessage(repo, at));
+
+              expect(await signal(repo), DmTypingSendOutcome.sent);
+              final rumor = await _openAsPeer(published.single.event);
+              expect(rumor['created_at'], at + 1);
+            });
+
+            test('does not drop a signal raised while the own copy '
+                'publishes once the message is done', () async {
+              await peerWrites();
+              final repo = repository();
+              final at = _seconds(now);
+              await startMessageHoldingOwnCopy(() => textMessage(repo, at));
+              final gate = signer.sealGate = Completer<void>();
+              final raised = signal(repo);
+              await signer.sealReached.future;
+
+              finishOwnCopy.complete();
+              await sending;
+              gate.complete();
+
+              expect(await raised, DmTypingSendOutcome.sent);
+              expect(published, hasLength(1));
+            });
+
+            test('does not drop a signal raised while the own copy of a file '
+                'message publishes once it is done', () async {
+              await peerWrites();
+              final repo = repository();
+              final at = _seconds(now);
+              await startMessageHoldingOwnCopy(() => fileMessage(repo, at));
+              final gate = signer.sealGate = Completer<void>();
+              final raised = signal(repo);
+              await signer.sealReached.future;
+
+              finishOwnCopy.complete();
+              await sending;
+              gate.complete();
+
+              expect(await raised, DmTypingSendOutcome.sent);
+              expect(published, hasLength(1));
+            });
+
+            /// Ends the session this message belongs to and starts a new one
+            /// for the same account, which sends its own signal.
+            Future<void> startNewSessionWithSignal(DmRepository repo) async {
+              repo
+                ..setCredentials(
+                  userPubkey: _other,
+                  signer: LocalNostrSigner(_otherSecret),
+                  messageService: messageService,
+                )
+                ..setCredentials(
+                  userPubkey: _owner,
+                  signer: signer,
+                  messageService: messageService,
+                );
+              expect(await signal(repo), DmTypingSendOutcome.sent);
+            }
+
+            for (final (kind, send)
+                in <
+                  (
+                    String,
+                    Future<Object?> Function(DmRepository repo, int at),
+                  )
+                >[
+                  (
+                    'message',
+                    (repo, at) => sendMessageAt(
+                      repo,
+                      at,
+                      whileSending: () => startNewSessionWithSignal(repo),
+                      expectSent: false,
+                    ),
+                  ),
+                  (
+                    'file message',
+                    (repo, at) => sendFileAt(
+                      repo,
+                      at,
+                      whileSending: () => startNewSessionWithSignal(repo),
+                      expectSent: false,
+                    ),
+                  ),
+                  (
+                    'message the retry sweep sends',
+                    (repo, at) async {
+                      stubMessageAt(
+                        at,
+                        whileSending: () => startNewSessionWithSignal(repo),
+                      );
+                      final queued = await repo.enqueueSend(
+                        recipientPubkey: _peer,
+                        content: 'see you',
+                      );
+                      return repo.recoverFullSend(
+                        rumorId: queued.queuedRumorId!,
+                      );
+                    },
+                  ),
+                ]) {
+              test('leaves a newer session alone when a $kind belongs to an '
+                  'older one', () async {
+                await peerWrites();
+                final repo = repository();
+
+                await send(repo, _seconds(now));
+
+                expect(await signal(repo), DmTypingSendOutcome.throttled);
+              });
+            }
+
+            test('keeps the slot when the retry sweep sends a message of '
+                'another kind', () async {
+              await peerWrites();
+              final repo = repository();
+              expect(await signal(repo), DmTypingSendOutcome.sent);
+              final id = await enqueueOfKind(EventKind.reaction, _seconds(now));
+              stubMessageAt(_seconds(now), whileOwnCopy: holdOwnCopy);
+
+              await startMessageHoldingOwnCopy(
+                () => repo.recoverFullSend(rumorId: id),
+              );
+
+              expect(await signal(repo), DmTypingSendOutcome.throttled);
+            });
           });
         });
 
