@@ -17,6 +17,7 @@ import 'package:openvine/router/route_error_screen.dart';
 import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
 
 import '../helpers/finders.dart';
@@ -287,6 +288,150 @@ void main() {
           },
         );
       }
+
+      group('with a newer opened revision', () {
+        VideoEvent part(int number) => VideoEvent(
+          id: '$number' * 64,
+          pubkey: _authorPubkey,
+          createdAt: 1767225600,
+          timestamp: DateTime.utc(2026),
+          content: '',
+          videoUrl: 'https://example.com/part-$number.mp4',
+          addressableDTag: 'part-$number',
+          eventKind: 34236,
+        );
+        final [a, b] = [part(1), part(2)];
+        CuratedList revision(List<VideoEvent> videos, {required int day}) =>
+            list.copyWith(
+              nostrEventId: '$day' * 64,
+              updatedAt: DateTime.utc(2026, 1, day),
+              videoEventIds: [for (final video in videos) video.addressableId!],
+              preservedTags: const [
+                ['series', 'true'],
+              ],
+            );
+        // Manage took the first episode out; another device renamed the series.
+        final stored = revision([b], day: 2);
+        final opened = revision([a, b], day: 3);
+
+        Future<void> pumpOpened(
+          WidgetTester tester, {
+          required int play,
+          required Stream<List<VideoEvent>> openedVideos,
+        }) async {
+          when(() => mockService.getListById(stored.id)).thenReturn(stored);
+          when(
+            () => mockService.getOrderedVideoIds(stored.id),
+          ).thenReturn(stored.videoEventIds);
+          await tester.pumpWidget(
+            buildSubject(
+              discoveredList: opened,
+              initialListIndex: play,
+              extraOverrides: [
+                curatedListVideoEventsProvider(
+                  stored.id,
+                ).overrideWith((_) => Stream.value([b])),
+                videoEventsByIdsProvider.overrideWith((_, _) => openedVideos),
+              ],
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+        }
+
+        List<String> gridVideos(WidgetTester tester) => [
+          for (final video
+              in tester
+                  .widget<ComposableVideoGrid>(find.byType(ComposableVideoGrid))
+                  .videos)
+            video.id,
+        ];
+
+        for (final play in [-1, 2]) {
+          testWidgets('shows the stored grid for position $play, which it '
+              'does not have', (tester) async {
+            await pumpOpened(
+              tester,
+              play: play,
+              openedVideos: Stream.value([a, b]),
+            );
+
+            expect(find.byType(ListVideoPlayerMode), findsNothing);
+            expect(gridVideos(tester), equals([b.id]));
+          });
+        }
+
+        testWidgets('shows the stored grid until the requested video '
+            'resolves', (tester) async {
+          final openedVideos = StreamController<List<VideoEvent>>();
+          addTearDown(openedVideos.close);
+          await pumpOpened(
+            tester,
+            play: 0,
+            openedVideos: openedVideos.stream,
+          );
+          openedVideos.add([b]);
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.byType(ListVideoPlayerMode), findsNothing);
+          expect(gridVideos(tester), equals([b.id]));
+
+          openedVideos.add([a, b]);
+          await tester.pump();
+          await tester.pump();
+
+          final player = tester.widget<ListVideoPlayerMode>(
+            find.byType(ListVideoPlayerMode),
+          );
+          expect(player.videos[player.activeIndex].id, equals(a.id));
+
+          player.onExit();
+          await tester.pump();
+          await tester.pump();
+
+          expect(gridVideos(tester), equals([b.id]));
+        });
+
+        testWidgets('waits for the opened revision instead of playing the '
+            'stored neighbours', (tester) async {
+          final openedVideos = StreamController<List<VideoEvent>>();
+          addTearDown(openedVideos.close);
+          await pumpOpened(
+            tester,
+            play: 1,
+            openedVideos: openedVideos.stream,
+          );
+          expect(find.byType(ListVideoPlayerMode), findsNothing);
+
+          openedVideos.add([a, b]);
+          await tester.pump();
+          await tester.pump();
+
+          final player = tester.widget<ListVideoPlayerMode>(
+            find.byType(ListVideoPlayerMode),
+          );
+          expect(
+            player.videos.map((video) => video.id),
+            equals([a.id, b.id]),
+          );
+          expect(player.videos[player.activeIndex].id, equals(b.id));
+        });
+
+        testWidgets('plays the stored video when the opened revision cannot '
+            'be loaded', (tester) async {
+          await pumpOpened(
+            tester,
+            play: 1,
+            openedVideos: Stream.error(Exception('offline')),
+          );
+
+          final player = tester.widget<ListVideoPlayerMode>(
+            find.byType(ListVideoPlayerMode),
+          );
+          expect(player.videos.map((video) => video.id), equals([b.id]));
+        });
+      });
 
       testWidgets('opens playback when navigation changes the play position', (
         tester,

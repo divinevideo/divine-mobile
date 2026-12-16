@@ -132,9 +132,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
   /// or differently-ordered stored stream mid-episode.
   bool _pinFrozenSourceWhilePlaying = false;
 
-  /// Whether the list opened for playback is a newer revision than the stored
-  /// one, which may lack the requested video. It stands in for the stored list
-  /// until playback ends.
+  /// Whether playback started from a newer revision than the stored one, which
+  /// may lack the requested video. It stands in for the stored list until
+  /// playback ends; the grid always shows the stored one.
   bool _playsNewerRevision = false;
 
   /// Live while manage-posts mode is active; each entry into the mode gets a
@@ -196,11 +196,22 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       _playsNewerRevision = false;
     } else if (frozenIds != null && localList == null) {
       _pinFrozenSourceWhilePlaying = true;
-    } else if (frozenIds != null &&
-        _pendingListIndex != null &&
-        _openedNewerRevisionThan(localList)) {
-      _pinFrozenSourceWhilePlaying = true;
-      _playsNewerRevision = true;
+    }
+    var awaitsNewerRevision = false;
+    if (frozenIds != null &&
+        _activeVideoId == null &&
+        !_playsNewerRevision &&
+        _openedNewerRevisionThan(localList) &&
+        frozenIds.contains(_openedReference)) {
+      final opened = ref.watch(videoEventsByIdsProvider(frozenIds));
+      final videos = opened.isLoading || opened.hasError ? null : opened.value;
+      if (videos != null &&
+          _pendingPlaybackIndex(videos, useFrozenIds: true) != null) {
+        _pinFrozenSourceWhilePlaying = true;
+        _playsNewerRevision = true;
+      } else {
+        awaitsNewerRevision = !opened.hasError;
+      }
     }
     final useFrozenIds =
         frozenIds != null &&
@@ -224,7 +235,10 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         ? null
         : videosAsync.value;
     final pendingIndex =
-        activeVideoId == null && videos != null && !videosAsync.isLoading
+        activeVideoId == null &&
+            !awaitsNewerRevision &&
+            videos != null &&
+            !videosAsync.isLoading
         ? _pendingPlaybackIndex(videos, useFrozenIds: useFrozenIds)
         : null;
     if (pendingIndex != null) _keepPendingPlayback(videos![pendingIndex].id);
@@ -425,6 +439,15 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
             child: scaffold,
           ),
     );
+  }
+
+  /// The video requested at the pending position of the opened list, or null
+  /// when nothing is pending or the list has no such position.
+  String? get _openedReference {
+    final position = _pendingListIndex;
+    if (position == null || position < 0) return null;
+    return widget.initialVideoReference ??
+        widget.videoIds?.elementAtOrNull(position);
   }
 
   bool _openedNewerRevisionThan(CuratedList? localList) {
