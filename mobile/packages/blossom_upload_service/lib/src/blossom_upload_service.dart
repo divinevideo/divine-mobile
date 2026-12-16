@@ -36,6 +36,15 @@ void _logUploadPhase(String phase, Duration elapsed, {String? detail}) {
 
 const _maxLoggedServerTextLength = 500;
 
+/// Auth event content for a video PUT, the default for single-PUT uploads.
+const _videoUploadDescription = 'Upload video to Blossom server';
+
+/// Auth event content for an encrypted file PUT.
+const _encryptedUploadDescription = 'Upload encrypted file to Blossom server';
+
+/// Ciphertext is opaque, so the server stores it without transcoding.
+const _encryptedContentType = 'application/octet-stream';
+
 // C0/C1 controls and Unicode format characters: a bare CR or NEL splits the
 // log line, and a bidi override rewrites how the rest of it reads.
 final _serverTextControls = RegExp(r'[\p{Cc}\p{Cf}]', unicode: true);
@@ -93,7 +102,9 @@ bool _isRecoverableSocketCloseError(DioException error) {
       detail.contains('bad file descriptor') ||
       detail.contains('connection closed') ||
       detail.contains('connection reset') ||
-      detail.contains('connection aborted') ||
+      // Also Android's ECONNABORTED, "Software caused connection abort",
+      // which a network switch raises mid-request.
+      detail.contains('connection abort') ||
       detail.contains('broken pipe') ||
       detail.contains('socket closed');
 }
@@ -1128,8 +1139,10 @@ class BlossomUploadService {
     required int fileSize,
     required String contentType,
     required String fallbackReason,
+    String contentDescription = _videoUploadDescription,
     String? proofManifestJson,
     void Function(double)? onProgress,
+    CancelToken? cancelToken,
   }) async {
     Log.warning(
       'Falling back to legacy upload for $serverUrl '
@@ -1144,14 +1157,16 @@ class BlossomUploadService {
       fileHash: fileHash,
       fileSize: fileSize,
       contentType: contentType,
+      contentDescription: contentDescription,
       proofManifestJson: proofManifestJson,
       onProgress: onProgress,
+      cancelToken: cancelToken,
     );
   }
 
   /// Run the resumable upload first, then fall back to legacy PUT at most once
   /// for Divine-owned hosts when resumable upload either throws or returns a
-  /// failure result.
+  /// failure result. A cancelled upload never falls back.
   Future<BlossomUploadResult> _uploadWithSingleLegacyFallback({
     required String serverUrl,
     required Future<BlossomUploadResult> Function() uploadResumable,
@@ -1165,7 +1180,8 @@ class BlossomUploadService {
     try {
       result = await uploadResumable();
     } catch (error) {
-      if (!isDivineOwnedHost) {
+      if (!isDivineOwnedHost ||
+          (error is DioException && CancelToken.isCancel(error))) {
         rethrow;
       }
 
@@ -1323,6 +1339,7 @@ class BlossomUploadService {
     required int fileSize,
     required String contentType,
     required String fileName,
+    CancelToken? cancelToken,
   }) async {
     final authHeader = await _createBlossomAuthHeader(
       url: '$serverUrl/upload/init',
@@ -1348,6 +1365,7 @@ class BlossomUploadService {
 
     final response = await dio.post<dynamic>(
       '$serverUrl/upload/init',
+      cancelToken: cancelToken,
       data: {
         'sha256': fileHash,
         'size': fileSize,
@@ -1417,10 +1435,12 @@ class BlossomUploadService {
   }
 
   Future<BlossomResumableUploadSession> _queryResumableUploadSession(
-    BlossomResumableUploadSession session,
-  ) async {
+    BlossomResumableUploadSession session, {
+    CancelToken? cancelToken,
+  }) async {
     final response = await dio.head<dynamic>(
       session.uploadUrl,
+      cancelToken: cancelToken,
       options: Options(
         headers: session.requiredHeaders,
         validateStatus: _validateHttpStatus,
@@ -1458,12 +1478,25 @@ class BlossomUploadService {
     required int fileSize,
     void Function(double)? onProgress,
     void Function(BlossomResumableUploadSession)? onResumableSessionUpdated,
+    CancelToken? cancelToken,
   }) async {
     var currentSession = session;
     final totalChunks = (fileSize / currentSession.chunkSize).ceil();
     final startOffset = currentSession.nextOffset;
     var chunkIndex = 0;
     final uploadStopwatch = Stopwatch()..start();
+
+    // Every stored chunk, however it was confirmed, reports the new offset
+    // and then yields bandwidth between chunks when the host asks for
+    // backpressure (e.g. foreground video is streaming). No yield after the
+    // final chunk.
+    Future<void> advance(BlossomResumableUploadSession stored) async {
+      currentSession = stored;
+      onResumableSessionUpdated?.call(stored);
+      if (stored.nextOffset < fileSize) {
+        await _betweenChunks?.call();
+      }
+    }
 
     Log.info(
       '📤 Chunk upload starting: '
@@ -1497,6 +1530,7 @@ class BlossomUploadService {
           try {
             response = await dio.put<dynamic>(
               currentSession.uploadUrl,
+              cancelToken: cancelToken,
               data: chunkBytes,
               options: Options(
                 headers: {
@@ -1539,6 +1573,26 @@ class BlossomUploadService {
               category: LogCategory.video,
             );
             await Future<void>.delayed(_chunkRetryDelay);
+          }
+        }
+
+        // 416: the server expects another offset. After a network switch it
+        // has often stored the chunk and only the reply was lost, so the
+        // resend asks for a range it already holds. Go on from its offset.
+        if (response.statusCode == 416) {
+          final serverSession = await _queryResumableUploadSession(
+            currentSession,
+            cancelToken: cancelToken,
+          );
+          if (serverSession.nextOffset > start) {
+            Log.warning(
+              'Chunk at offset $start was already stored; '
+              'continuing at ${serverSession.nextOffset}',
+              name: 'BlossomUploadService',
+              category: LogCategory.video,
+            );
+            await advance(serverSession);
+            continue;
           }
         }
 
@@ -1595,20 +1649,14 @@ class BlossomUploadService {
           category: LogCategory.video,
         );
 
-        currentSession = currentSession.copyWith(
-          nextOffset: _parseUploadOffset(response.headers) ?? endExclusive,
-          expiresAt:
-              _parseUploadExpiresAt(response.headers) ??
-              currentSession.expiresAt,
+        await advance(
+          currentSession.copyWith(
+            nextOffset: _parseUploadOffset(response.headers) ?? endExclusive,
+            expiresAt:
+                _parseUploadExpiresAt(response.headers) ??
+                currentSession.expiresAt,
+          ),
         );
-        onResumableSessionUpdated?.call(currentSession);
-
-        // Yield bandwidth between chunks when the host asks for backpressure
-        // (e.g. foreground video is streaming). No-op when no policy is set
-        // or when this was the final chunk.
-        if (currentSession.nextOffset < fileSize) {
-          await _betweenChunks?.call();
-        }
       }
 
       uploadStopwatch.stop();
@@ -1642,6 +1690,7 @@ class BlossomUploadService {
     required int fileSize,
     String? proofManifestJson,
     void Function(double)? onProgress,
+    CancelToken? cancelToken,
   }) async {
     final authHeader = await _createBlossomAuthHeader(
       url: '$serverUrl/upload/${session.uploadId}/complete',
@@ -1677,6 +1726,7 @@ class BlossomUploadService {
 
     final response = await dio.post<dynamic>(
       '$serverUrl/upload/${session.uploadId}/complete',
+      cancelToken: cancelToken,
       data: {'sha256': fileHash},
       options: Options(headers: headers, validateStatus: _validateHttpStatus),
     );
@@ -1694,6 +1744,7 @@ class BlossomUploadService {
       serverUrl: serverUrl,
       fileHash: fileHash,
       onProgress: onProgress,
+      conflictMeansStored: false,
     );
   }
 
@@ -1707,6 +1758,7 @@ class BlossomUploadService {
     BlossomResumableUploadSession? resumableSession,
     void Function(double)? onProgress,
     void Function(BlossomResumableUploadSession)? onResumableSessionUpdated,
+    CancelToken? cancelToken,
   }) async {
     final now = _clock();
     final persistedSessionExpired =
@@ -1720,8 +1772,12 @@ class BlossomUploadService {
             fileSize: fileSize,
             contentType: contentType,
             fileName: source.filename,
+            cancelToken: cancelToken,
           )
-        : await _queryResumableUploadSession(resumableSession);
+        : await _queryResumableUploadSession(
+            resumableSession,
+            cancelToken: cancelToken,
+          );
     onResumableSessionUpdated?.call(initialSession);
 
     final uploadedSession = await _uploadChunks(
@@ -1730,6 +1786,7 @@ class BlossomUploadService {
       fileSize: fileSize,
       onProgress: onProgress,
       onResumableSessionUpdated: onResumableSessionUpdated,
+      cancelToken: cancelToken,
     );
 
     return _completeResumableUpload(
@@ -1739,14 +1796,19 @@ class BlossomUploadService {
       fileSize: fileSize,
       proofManifestJson: proofManifestJson,
       onProgress: onProgress,
+      cancelToken: cancelToken,
     );
   }
 
+  /// A 409 on a direct PUT means the blob is already stored. On a resumable
+  /// completion it means bytes are missing or the hash differs, so pass
+  /// [conflictMeansStored] `false` there.
   BlossomUploadResult _parseUploadResponse(
     Response<dynamic> response, {
     required String serverUrl,
     required String fileHash,
     void Function(double)? onProgress,
+    bool conflictMeansStored = true,
   }) {
     if (response.statusCode == 200 || response.statusCode == 201) {
       final responseData = response.data;
@@ -1811,7 +1873,7 @@ class BlossomUploadService {
       );
     }
 
-    if (response.statusCode == 409) {
+    if (response.statusCode == 409 && conflictMeansStored) {
       final existingUrl = _blobUrl(serverUrl, fileHash);
       onProgress?.call(1);
 
@@ -1848,7 +1910,7 @@ class BlossomUploadService {
     required String fileHash,
     required int fileSize,
     required String contentType,
-    String contentDescription = 'Upload video to Blossom server',
+    String contentDescription = _videoUploadDescription,
     String? proofManifestJson,
     void Function(double)? onProgress,
     CancelToken? cancelToken,
@@ -3435,8 +3497,19 @@ class BlossomUploadService {
   /// returned [BlossomUploadResult.videoId] is that same ciphertext hash with
   /// [BlossomUploadResult.url] `'<serverUrl>/<hash>'`.
   ///
-  /// [onUploadAttempt] fires before each server PUT, including fallback, since
-  /// each transfer restarts the fraction reported by [onProgress].
+  /// Like [uploadVideo], a server that advertises resumable sessions gets the
+  /// ciphertext in chunks: Divine's upload origin rejects a direct PUT body
+  /// over 16 MiB with 413, and DM attachments go up to 100 MiB. A failed
+  /// resumable upload to a Divine host falls back to one direct PUT, unless
+  /// a chunk failed on the network or with 408/429 after its retries; that
+  /// failure is returned as is.
+  ///
+  /// [onUploadAttempt] fires before each transfer to a server, including the
+  /// direct PUT a failed resumable upload falls back to, since each transfer
+  /// restarts the fraction reported by [onProgress].
+  ///
+  /// [cancelToken] stops whichever request is in flight and any chunk not yet
+  /// sent; a cancelled upload never falls back.
   Future<BlossomUploadResult> uploadEncryptedFile({
     required File ciphertextFile,
     void Function(double)? onProgress,
@@ -3464,17 +3537,63 @@ class BlossomUploadService {
 
       for (final serverUrl in serverUrls) {
         if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
-        onUploadAttempt?.call();
-        final result = await _uploadToServer(
-          serverUrl: serverUrl,
-          source: _FileUploadSource(ciphertextFile),
-          fileHash: fileHash,
-          fileSize: fileSize,
-          contentType: 'application/octet-stream',
-          contentDescription: 'Upload encrypted file to Blossom server',
-          onProgress: onProgress,
-          cancelToken: cancelToken,
-        );
+        final source = _FileUploadSource(ciphertextFile);
+        BlossomUploadResult result;
+        try {
+          // Not cancellable: the answer is cached per server, and a cancelled
+          // probe would be cached as "no resumable support".
+          final capability = await _fetchDivineUploadCapability(serverUrl);
+          onUploadAttempt?.call();
+          if (capability.supportsResumable) {
+            result = await _uploadWithSingleLegacyFallback(
+              serverUrl: serverUrl,
+              uploadResumable: () => _uploadToServerResumable(
+                serverUrl: serverUrl,
+                source: source,
+                fileHash: fileHash,
+                fileSize: fileSize,
+                contentType: _encryptedContentType,
+                onProgress: onProgress,
+                cancelToken: cancelToken,
+              ),
+              uploadLegacyFallback: (fallbackReason) {
+                onUploadAttempt?.call();
+                return _uploadToServerLegacyFallback(
+                  serverUrl: serverUrl,
+                  source: source,
+                  fileHash: fileHash,
+                  fileSize: fileSize,
+                  contentType: _encryptedContentType,
+                  contentDescription: _encryptedUploadDescription,
+                  fallbackReason: fallbackReason,
+                  onProgress: onProgress,
+                  cancelToken: cancelToken,
+                );
+              },
+            );
+          } else {
+            result = await _uploadToServer(
+              serverUrl: serverUrl,
+              source: source,
+              fileHash: fileHash,
+              fileSize: fileSize,
+              contentType: _encryptedContentType,
+              contentDescription: _encryptedUploadDescription,
+              onProgress: onProgress,
+              cancelToken: cancelToken,
+            );
+          }
+        } on Object catch (e) {
+          // A resumable failure on a non-Divine host is thrown, not returned.
+          // Like uploadVideo, try the next server unless the caller cancelled.
+          if (cancelToken?.isCancelled ?? false) rethrow;
+          result = BlossomUploadResult(
+            success: false,
+            statusCode: e is DioException ? e.response?.statusCode : null,
+            errorMessage: 'Upload to $serverUrl failed: $e',
+            failureReason: _classifyUploadException(e),
+          );
+        }
 
         if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
         if (result.success) {
