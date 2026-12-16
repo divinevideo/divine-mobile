@@ -57,7 +57,7 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
     final generation = ++_loadGeneration;
     try {
       final owned = currentOwnedSeries?.call();
-      if (owned != null && _hasPendingEpisodeEdit(owned)) {
+      if (owned != null && _pendingEpisodeEdit(owned) != null) {
         applyLocalRevision(owned);
       }
       final series = await _repository.fetchSeriesContaining(
@@ -88,7 +88,7 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
   void applyLocalRevision(CuratedList? list) {
     _ownedCarriesEpisodeEdit =
         list != null &&
-        (_hasPendingEpisodeEdit(list) ||
+        (_pendingEpisodeEdit(list) != null ||
             (_ownedCarriesEpisodeEdit && _continuesSync(list)));
     _ownedSeries = list;
     _emitCurrentEpisode();
@@ -99,20 +99,27 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
       emitIfOpen(const VideoSeriesNone());
       return;
     }
-    final owned = _ownedSeries;
-    final relay = _relaySeries;
-    // A send can finish locally before a relay serves the new revision.
-    final useOwned =
-        owned != null &&
-        (_hasPendingEpisodeEdit(owned) ||
-            (relay == null
-                ? _ownedCarriesEpisodeEdit
-                : _supersedes(owned, relay)));
-    final series = useOwned ? owned : relay;
+    final series = _currentSeries();
     final episode = series != null && series.isSeries && series.isPublic
         ? _episodeIn(series)
         : null;
     emitIfOpen(episode ?? const VideoSeriesNone());
+  }
+
+  CuratedList? _currentSeries() {
+    final owned = _ownedSeries;
+    final relay = _relaySeries;
+    if (owned == null) return relay;
+    final edit = _pendingEpisodeEdit(owned);
+    if (edit != null) {
+      if (relay == null || !_isNewer(relay, edit.baseline)) return owned;
+      // Use the same three-way merge as sync so a queued local edit preserves
+      // the episode order and additions already read from another device.
+      return CuratedListDraftReconciler.reconcile(edit, relay) ?? relay;
+    }
+    if (relay == null) return _ownedCarriesEpisodeEdit ? owned : null;
+    // A send can finish locally before a relay serves the new revision.
+    return _supersedes(owned, relay) ? owned : relay;
   }
 
   /// Whether [list] follows [_ownedSeries] in sending its edit. Syncing first
@@ -127,13 +134,16 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
         _ownedSeries?.videoEventIds,
       );
 
-  bool _hasPendingEpisodeEdit(CuratedList list) {
-    final baseline = list.localEditDraft?.baseline;
-    return baseline != null &&
-        !const ListEquality<String>().equals(
-          baseline.videoEventIds,
+  CuratedListEditDraft? _pendingEpisodeEdit(CuratedList list) {
+    final edit = list.localEditDraft;
+    if (edit == null ||
+        const ListEquality<String>().equals(
+          edit.baseline.videoEventIds,
           list.videoEventIds,
-        );
+        )) {
+      return null;
+    }
+    return edit;
   }
 
   /// An unsent edit is dated when it was made, so what counts is the revision

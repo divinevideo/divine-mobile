@@ -139,6 +139,56 @@ void main() {
     });
 
     group('renders', () {
+      testWidgets('keeps newer relay episodes and order through a queued '
+          'removal', (tester) async {
+        final service = _MockCuratedListService();
+        when(() => service.isCurrentSession).thenReturn(true);
+        when(() => service.isOwnedList(_series.authorScopedId))
+            .thenReturn(true);
+        final localLists = _TestCuratedListsState(service, _series);
+        answerSeries(
+          _series.copyWith(
+            updatedAt: DateTime(2026, 1, 2),
+            videoEventIds: [
+              _episode('day-3'),
+              _episode('day-2'),
+              _episode('day-1'),
+              _episode('day-4'),
+            ],
+          ),
+        );
+        await pumpChip(
+          tester,
+          SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+          localLists: localLists,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(l10n.videoSeriesChipEpisode('2', '4')),
+          findsOneWidget,
+        );
+
+        final edited = _series.copyWith(
+          updatedAt: DateTime(2026, 1, 3),
+          videoEventIds: [_episode('day-2'), _episode('day-3')],
+        );
+        localLists.updateList(
+          edited.copyWith(
+            pendingRepublish: true,
+            localEditDraft: CuratedListEditDraft(
+              baseline: _series,
+              desired: edited,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoSeriesChipEpisode('2', '3')),
+          findsOneWidget,
+        );
+      });
+
       testWidgets(
         'updates an already mounted chip when Manage removes episodes',
         (
