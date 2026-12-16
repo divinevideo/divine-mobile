@@ -79,7 +79,7 @@ void main() {
 
     void answerSeries(CuratedList? series) {
       when(
-        () => repository.fetchSeriesContaining(
+        () => repository.fetchSeriesRevision(
           seriesCoordinate: any(named: 'seriesCoordinate'),
           episodeCoordinate: any(named: 'episodeCoordinate'),
         ),
@@ -139,6 +139,50 @@ void main() {
     });
 
     group('renders', () {
+      for (final marked in [true, false]) {
+        testWidgets('a queued removal keeps the chip hidden when the newer '
+            'relay revision rules it out (series: $marked)', (tester) async {
+          final service = _MockCuratedListService();
+          when(() => service.isCurrentSession).thenReturn(true);
+          when(() => service.isOwnedList(_series.authorScopedId))
+              .thenReturn(true);
+          final localLists = _TestCuratedListsState(service, _series);
+          answerSeries(
+            _series.copyWith(
+              updatedAt: DateTime(2026, 1, 2),
+              preservedTags: marked ? _series.preservedTags : const [],
+              videoEventIds: marked
+                  ? [_episode('day-1'), _episode('day-3')]
+                  : _series.videoEventIds,
+            ),
+          );
+          await pumpChip(
+            tester,
+            SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+            localLists: localLists,
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Road trip'), findsNothing);
+
+          final edited = _series.copyWith(
+            updatedAt: DateTime(2026, 1, 3),
+            videoEventIds: [_episode('day-2'), _episode('day-3')],
+          );
+          localLists.updateList(
+            edited.copyWith(
+              pendingRepublish: true,
+              localEditDraft: CuratedListEditDraft(
+                baseline: _series,
+                desired: edited,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('Road trip'), findsNothing);
+        });
+      }
+
       testWidgets('keeps newer relay episodes and order through a queued '
           'removal', (tester) async {
         final service = _MockCuratedListService();
@@ -639,7 +683,7 @@ void main() {
           findsOneWidget,
         );
         verify(
-          () => repository.fetchSeriesContaining(
+          () => repository.fetchSeriesRevision(
             seriesCoordinate: _seriesCoordinate,
             episodeCoordinate: _episode('day-2'),
           ),
@@ -672,7 +716,7 @@ void main() {
 
         expect(find.byType(SeriesChipView), findsNothing);
         verifyNever(
-          () => repository.fetchSeriesContaining(
+          () => repository.fetchSeriesRevision(
             seriesCoordinate: any(named: 'seriesCoordinate'),
             episodeCoordinate: any(named: 'episodeCoordinate'),
           ),
@@ -709,7 +753,7 @@ void main() {
 
         expect(find.byType(SeriesChipView), findsNothing);
         verifyNever(
-          () => repository.fetchSeriesContaining(
+          () => repository.fetchSeriesRevision(
             seriesCoordinate: any(named: 'seriesCoordinate'),
             episodeCoordinate: any(named: 'episodeCoordinate'),
           ),

@@ -58,7 +58,7 @@ void main() {
 
     void answerSeries(Future<CuratedList?> Function() answer) {
       when(
-        () => repository.fetchSeriesContaining(
+        () => repository.fetchSeriesRevision(
           seriesCoordinate: any(named: 'seriesCoordinate'),
           episodeCoordinate: any(named: 'episodeCoordinate'),
         ),
@@ -95,7 +95,7 @@ void main() {
           ),
         ],
         verify: (_) => verify(
-          () => repository.fetchSeriesContaining(
+          () => repository.fetchSeriesRevision(
             seriesCoordinate: _seriesCoordinate,
             episodeCoordinate: _episode('day-2'),
           ),

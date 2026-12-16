@@ -1112,29 +1112,50 @@ class CuratedListRepository {
     required String seriesCoordinate,
     required String episodeCoordinate,
   }) async {
+    final revision = await fetchSeriesRevision(
+      seriesCoordinate: seriesCoordinate,
+      episodeCoordinate: episodeCoordinate,
+    );
+    return revision != null &&
+            revision.isPublic &&
+            revision.isSeries &&
+            revision.seriesEpisodes.contains(episodeCoordinate)
+        ? revision
+        : null;
+  }
+
+  /// Reads the revision at [seriesCoordinate] even if the newest list is no
+  /// longer a public series or no longer contains [episodeCoordinate].
+  ///
+  /// A cached public series containing the episode can satisfy the read.
+  /// Otherwise, try the relays. A null result means no revision could be read.
+  Future<CuratedList?> fetchSeriesRevision({
+    required String seriesCoordinate,
+    required String episodeCoordinate,
+  }) async {
     final address = _seriesAddress.firstMatch(seriesCoordinate);
     if (address == null) return null;
     final key = _seriesCacheKey(seriesCoordinate);
 
     final cached = await _readCachedSeries(key);
     if (cached != null) {
-      if (cached.seriesEpisodes.contains(episodeCoordinate)) return cached;
+      if (cached.isPublic &&
+          cached.isSeries &&
+          cached.seriesEpisodes.contains(episodeCoordinate)) {
+        return cached;
+      }
       await _forgetCachedSeries(key);
     }
 
-    final series = await _readSeriesOnce(
+    return _readSeriesOnce(
       key,
       pubkey: address[1]!,
       dTag: address[2]!,
     );
-    if (series == null || !series.seriesEpisodes.contains(episodeCoordinate)) {
-      return null;
-    }
-    return series;
   }
 
   /// Drops the cached copy of the series at [seriesCoordinate], so the next
-  /// [fetchSeriesContaining] reads it from relays. Call it once this device
+  /// [fetchSeriesRevision] reads it from relays. Call it once this device
   /// has changed the series.
   ///
   /// A relay read already in flight still answers the lookups waiting on it,
@@ -1183,7 +1204,7 @@ class CuratedListRepository {
   }
 
   /// Reads the newest revision of the list by [pubkey] with [dTag] from
-  /// relays and caches it under [key] when it is marked as a series, unless
+  /// relays and caches it under [key] when it is a public series, unless
   /// [forgetSeries] ran during the read.
   Future<CuratedList?> _readSeriesFromRelays(
     String key, {
@@ -1215,7 +1236,7 @@ class CuratedListRepository {
           event,
     ]).firstOrNull;
     final list = newest == null ? null : CuratedListConverter.fromEvent(newest);
-    if (list == null || !list.isSeries) return null;
+    if (list == null || !list.isPublic || !list.isSeries) return list;
 
     await _changeCachedSeries(key, () async {
       if (!canCache()) return;

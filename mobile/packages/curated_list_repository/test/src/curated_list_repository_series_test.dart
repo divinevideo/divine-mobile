@@ -213,6 +213,39 @@ void main() {
       expect(await fetch(createRepository(), episode3), isNull);
     });
 
+    for (final marked in [true, false]) {
+      test(
+        'reads a revision that rules out membership (series: $marked)',
+        () async {
+          answerRelays([
+            [seriesEvent()],
+            [
+              seriesEvent(
+                marked: marked,
+                episodes: marked ? [episode1] : [episode1, episode2],
+                createdAt: 1778120100,
+              ),
+            ],
+          ]);
+          final repository = createRepository();
+          expect(await fetch(repository, episode2), isNotNull);
+          await repository.forgetSeries(seriesCoordinate);
+
+          final revision = await repository.fetchSeriesRevision(
+            seriesCoordinate: seriesCoordinate,
+            episodeCoordinate: episode2,
+          );
+
+          expect(revision?.isSeries, marked);
+          expect(
+            revision?.seriesEpisodes,
+            marked ? [episode1] : [episode1, episode2],
+          );
+          expect(await fetch(repository, episode2), isNull);
+        },
+      );
+    }
+
     test('forgets a cached series its creator no longer marks', () async {
       final reads = answerRelays([
         [seriesEvent()],

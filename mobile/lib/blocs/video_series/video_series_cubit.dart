@@ -16,9 +16,8 @@ part 'video_series_state.dart';
 /// sits in it.
 ///
 /// The video is an episode only when the series is a list marked as a series
-/// that holds the video's own address, as
-/// [CuratedListRepository.fetchSeriesContaining] checks. Otherwise the state
-/// ends as [VideoSeriesNone].
+/// that holds the video's own address. Otherwise the state ends as
+/// [VideoSeriesNone].
 class VideoSeriesCubit extends Cubit<VideoSeriesState>
     with CloseGuardedEmit<VideoSeriesState> {
   VideoSeriesCubit({
@@ -60,7 +59,7 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
       if (owned != null && _pendingEpisodeEdit(owned) != null) {
         applyLocalRevision(owned);
       }
-      final series = await _repository.fetchSeriesContaining(
+      final series = await _repository.fetchSeriesRevision(
         seriesCoordinate: _seriesCoordinate,
         episodeCoordinate: _episodeCoordinate,
       );
