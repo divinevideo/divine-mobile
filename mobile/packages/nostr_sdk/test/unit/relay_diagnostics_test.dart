@@ -54,6 +54,26 @@ class _GuardedDiagnosticRelay extends _DiagnosticRelay {
   bool get supportsGuardedPublish => true;
 }
 
+/// A pool that keeps the malformed-frame text it hands to the log.
+class _RecordingPool extends RelayPool {
+  _RecordingPool(super.localNostr, super.eventFilters, super.tempRelayGener);
+
+  final List<String> malformedLines = [];
+
+  @override
+  String malformedFrameLine(
+    Relay relay,
+    String field,
+    String type,
+    int index,
+    List<dynamic> frame,
+  ) {
+    final line = super.malformedFrameLine(relay, field, type, index, frame);
+    malformedLines.add(line);
+    return line;
+  }
+}
+
 const _signingKey =
     '5ee1c8000ab28edd64d74a7d951ac2dd559814887b1b9e1ac7c5f89e96125c12';
 
@@ -710,6 +730,20 @@ void main() {
         );
       });
 
+      test('still ignores an OK whose success or reply is mistyped, however '
+          'its id is named', () async {
+        final wrap = _signed(EventKind.ephemeralGiftWrap, 'sealed');
+        expect(await nostr.relayPool.send(['EVENT', wrap.toJson()]), isTrue);
+        final note = _signed(EventKind.textNote, 'hi');
+        expect(await nostr.relayPool.send(['EVENT', note.toJson()]), isTrue);
+
+        await relay.deliver(['OK', wrap.id, 'true', 'blocked: no']);
+        await relay.deliver(['OK', wrap.id, true, null]);
+        await relay.deliver(['OK', note.id, true, null]);
+
+        expect(settled(), isEmpty);
+      });
+
       test('names the AUTH answer a relay settles, with its reply', () async {
         await relay.deliver(['AUTH', 'test-challenge']);
         final authFrame = relay.sent.firstWhere(
@@ -722,6 +756,73 @@ void main() {
         await relay.deliver(frame);
 
         expect(settled(), contains(contains(authEventId)));
+      });
+    });
+
+    group('logging a mistyped OK frame', () {
+      const unknownEventId = '<unknown event id>';
+      const malformedEventId = '<malformed event id>';
+      const reply = 'blocked: reply that must stay out of the log';
+      late _RecordingPool pool;
+      late _DiagnosticRelay relay;
+      final wrapId = _frameId(7);
+
+      String lineFor(String field, String type, int index, String frame) =>
+          'Malformed relay frame from wss://relay.example: expected $field '
+          'as $type at index $index: $frame';
+
+      setUp(() async {
+        Relay generator(String url) => _DiagnosticRelay(url);
+        pool = _RecordingPool(
+          Nostr(LocalNostrSigner(_signingKey), [], generator),
+          [],
+          generator,
+        );
+        relay = _DiagnosticRelay('wss://relay.example');
+        expect(await pool.add(relay), isTrue);
+      });
+
+      test('names neither an id nor the reply when the id slot is not a '
+          'string', () async {
+        await relay.deliver([
+          'OK',
+          {'id': wrapId},
+          true,
+          reply,
+        ]);
+
+        expect(pool.malformedLines, [
+          lineFor('OK event id', 'String', 1, '[OK, $malformedEventId, true]'),
+        ]);
+      });
+
+      test('names neither an unknown id nor the reply when success is '
+          'mistyped', () async {
+        await relay.deliver(['OK', wrapId, 'true', reply]);
+
+        expect(pool.malformedLines, [
+          lineFor('OK success', 'bool', 2, '[OK, $unknownEventId]'),
+        ]);
+      });
+
+      test('names neither an unknown id nor the reply when the reply is '
+          'mistyped', () async {
+        await relay.deliver(['OK', wrapId, true, 42]);
+
+        expect(pool.malformedLines, [
+          lineFor('OK message', 'String', 3, '[OK, $unknownEventId, true]'),
+        ]);
+      });
+
+      test('still names an ordinary publish it sent', () async {
+        final note = _signed(EventKind.textNote, 'hi');
+        expect(await pool.send(['EVENT', note.toJson()]), isTrue);
+
+        await relay.deliver(['OK', note.id, true, 42]);
+
+        expect(pool.malformedLines, [
+          lineFor('OK message', 'String', 3, '[OK, ${note.id}, true, 42]'),
+        ]);
       });
     });
 

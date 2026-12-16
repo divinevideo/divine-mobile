@@ -1836,11 +1836,31 @@ class RelayPool {
     }
   }
 
-  String? _stringAt(Relay relay, List<dynamic> frame, int index, String field) {
+  /// The developer log text for a [frame] from [relay] whose field at [index]
+  /// should have been a [type] named [field].
+  @visibleForTesting
+  String malformedFrameLine(
+    Relay relay,
+    String field,
+    String type,
+    int index,
+    List<dynamic> frame,
+  ) =>
+      'Malformed relay frame from ${relay.url}: expected $field '
+      'as $type at index $index: $frame';
+
+  /// [frameForLog] stands in for [frame] in the malformed-frame log, for a
+  /// frame that names an id which must not be logged.
+  String? _stringAt(
+    Relay relay,
+    List<dynamic> frame,
+    int index,
+    String field, {
+    List<dynamic>? frameForLog,
+  }) {
     if (frame.length <= index || frame[index] is! String) {
       log(
-        'Malformed relay frame from ${relay.url}: expected $field '
-        'as String at index $index: $frame',
+        malformedFrameLine(relay, field, 'String', index, frameForLog ?? frame),
       );
       return null;
     }
@@ -1853,18 +1873,24 @@ class RelayPool {
     int index,
     String field, {
     required String defaultValue,
+    List<dynamic>? frameForLog,
   }) {
     if (frame.length <= index) {
       return defaultValue;
     }
-    return _stringAt(relay, frame, index, field);
+    return _stringAt(relay, frame, index, field, frameForLog: frameForLog);
   }
 
-  bool? _boolAt(Relay relay, List<dynamic> frame, int index, String field) {
+  bool? _boolAt(
+    Relay relay,
+    List<dynamic> frame,
+    int index,
+    String field, {
+    List<dynamic>? frameForLog,
+  }) {
     if (frame.length <= index || frame[index] is! bool) {
       log(
-        'Malformed relay frame from ${relay.url}: expected $field '
-        'as bool at index $index: $frame',
+        malformedFrameLine(relay, field, 'bool', index, frameForLog ?? frame),
       );
       return null;
     }
@@ -3678,10 +3704,24 @@ class RelayPool {
     } else if (messageType == "OK") {
       log(okResponseLine(relay, json));
 
+      // A mistyped field is logged with its frame, which can name a wrap.
+      final loggedFrame = _okFrameForLog(json);
       // Check if this OK is for an AUTH event
-      final eventId = _stringAt(relay, json, 1, 'OK event id');
+      final eventId = _stringAt(
+        relay,
+        json,
+        1,
+        'OK event id',
+        frameForLog: loggedFrame,
+      );
       if (eventId == null) return;
-      final success = _boolAt(relay, json, 2, 'OK success');
+      final success = _boolAt(
+        relay,
+        json,
+        2,
+        'OK success',
+        frameForLog: loggedFrame,
+      );
       if (success == null) return;
       final message = _optionalStringAt(
         relay,
@@ -3689,6 +3729,7 @@ class RelayPool {
         3,
         'OK message',
         defaultValue: '',
+        frameForLog: loggedFrame,
       );
       if (message == null) return;
       if (success) _onWatchedAcceptance(eventId, relay.url);
