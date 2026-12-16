@@ -209,11 +209,15 @@ class _Body extends StatelessWidget {
             : _Message(context.l10n.seriesAddEpisodesEmpty),
       );
     }
+    final selected = picker.state.selectedCoordinates;
     return ComposableVideoGrid(
       videos: videos,
       useMasonryLayout: true,
       padding: const EdgeInsets.only(bottom: 4),
-      selectedVideoIds: picker.state.selectedIds,
+      selectedVideoIds: {
+        for (final video in videos)
+          if (selected.contains(video.addressableId)) video.id,
+      },
       episodeNumberOf: picker.episodeNumberOf,
       headerSlivers: const [SliverToBoxAdapter(child: _Hint())],
       onVideoTap: (videos, index, _) => picker.toggle(videos[index]),

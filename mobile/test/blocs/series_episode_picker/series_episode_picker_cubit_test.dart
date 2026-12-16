@@ -139,8 +139,20 @@ void main() {
           ..toggle(_video('three'))
           ..toggle(_video('four'));
 
-        expect(cubit.state.selectedIds, equals({'id-three'}));
+        expect(cubit.state.selectedCoordinates, equals({_address('three')}));
         expect(cubit.episodeNumberOf(_video('three')), equals(3));
+      });
+
+      test('keeps a selection when a newer revision replaces the tile', () {
+        final original = _video('three');
+        final replacement = original.copyWith(id: 'newer-three');
+        cubit.toggle(original);
+
+        expect(cubit.episodeNumberOf(replacement), equals(3));
+
+        cubit.toggle(replacement);
+
+        expect(cubit.state.selected, isEmpty);
       });
 
       test('is ignored while videos are being added', () async {
@@ -154,7 +166,7 @@ void main() {
         cubit.toggle(_video('four'));
 
         expect(cubit.state.status, equals(SeriesEpisodePickerStatus.adding));
-        expect(cubit.state.selectedIds, equals({'id-three'}));
+        expect(cubit.state.selectedCoordinates, equals({_address('three')}));
         gate.complete(true);
         await adding;
       });
@@ -227,7 +239,7 @@ void main() {
           () => service.appendAllToSeries(_seriesId, [_address('three')]),
         ).called(1);
         expect(cubit.state.status, equals(SeriesEpisodePickerStatus.failure));
-        expect(cubit.state.selectedIds, equals({'id-four'}));
+        expect(cubit.state.selectedCoordinates, equals({_address('four')}));
         expect(cubit.state.addedCount, equals(1));
 
         // A retry counts on top of what the first attempt added.
@@ -252,7 +264,7 @@ void main() {
 
           verifyNever(() => service.appendAllToSeries(any(), any()));
           expect(cubit.state.status, equals(SeriesEpisodePickerStatus.failure));
-          expect(cubit.state.selectedIds, equals({'id-three'}));
+          expect(cubit.state.selectedCoordinates, equals({_address('three')}));
         },
       );
 
@@ -284,7 +296,7 @@ void main() {
             cubit.state.status,
             equals(SeriesEpisodePickerStatus.failure),
           );
-          expect(cubit.state.selectedIds, equals({'id-three'}));
+          expect(cubit.state.selectedCoordinates, equals({_address('three')}));
           expect(cubit.state.addedCount, isZero);
         });
       }

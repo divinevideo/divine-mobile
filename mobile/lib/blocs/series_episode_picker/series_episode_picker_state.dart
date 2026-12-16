@@ -32,8 +32,10 @@ class SeriesEpisodePickerState extends Equatable {
   /// Videos added since the screen opened, over every attempt.
   final int addedCount;
 
-  /// The ids of the [selected] videos.
-  Set<String> get selectedIds => {for (final video in selected) video.id};
+  /// Addresses keep selection stable when a video receives a new event id.
+  Set<String> get selectedCoordinates => {
+    for (final video in selected) ?video.addressableId,
+  };
 
   SeriesEpisodePickerState copyWith({
     SeriesEpisodePickerStatus? status,

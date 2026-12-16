@@ -62,7 +62,10 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
   /// The episode number a picked [video] will have, or null when it is not
   /// picked.
   int? episodeNumberOf(VideoEvent video) {
-    final index = state.selected.indexWhere((picked) => picked.id == video.id);
+    final coordinate = video.addressableId;
+    final index = state.selected.indexWhere(
+      (picked) => picked.addressableId == coordinate,
+    );
     final held = _series?.seriesEpisodes.length;
     return index < 0 || held == null ? null : held + index + 1;
   }
@@ -74,8 +77,14 @@ class SeriesEpisodePickerCubit extends Cubit<SeriesEpisodePickerState>
 
   /// Picks [video], or drops it when it was picked.
   void toggle(VideoEvent video) {
-    if (state.status == SeriesEpisodePickerStatus.adding) return;
-    final kept = state.selected.where((picked) => picked.id != video.id);
+    final coordinate = video.addressableId;
+    if (state.status == SeriesEpisodePickerStatus.adding ||
+        coordinate == null) {
+      return;
+    }
+    final kept = state.selected.where(
+      (picked) => picked.addressableId != coordinate,
+    );
     emit(
       state.copyWith(
         status: SeriesEpisodePickerStatus.selecting,
