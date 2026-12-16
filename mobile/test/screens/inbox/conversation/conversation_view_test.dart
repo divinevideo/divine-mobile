@@ -9588,6 +9588,9 @@ void main() {
           ),
         );
         await tester.pump();
+        // Focus shows the row of actions that holds Send.
+        await tester.showKeyboard(composerField);
+        await tester.pumpAndSettle();
 
         await tester.enterText(composerField, 'hello');
         await tester.pump();
@@ -9615,6 +9618,8 @@ void main() {
           ),
         );
         await tester.pump();
+        await tester.showKeyboard(composerField);
+        await tester.pumpAndSettle();
 
         await tester.enterText(composerField, draft);
         await tester.pump();
