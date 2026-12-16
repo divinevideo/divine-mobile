@@ -17902,8 +17902,9 @@ class DmRepository {
 
   /// Emits the time (unix seconds) of each typing signal accepted from
   /// [peerPubkey] while the 1:1 chat with them is open, using the rumor's
-  /// `created_at`. Emits `null` when the typing window closes (eligibility
-  /// drops or the app is hidden or paused) to clear an active indicator.
+  /// `created_at` capped at the local clock like stored messages. Emits `null`
+  /// when the typing window closes (eligibility drops or the app is hidden or
+  /// paused) to clear an active indicator.
   ///
   /// Listen while the chat is on screen and cancel when it closes. The
   /// kind-21059 read is open only while the chat is accepted, the peer is

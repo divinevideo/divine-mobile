@@ -436,9 +436,9 @@ their own part of one split-screen video
 - The indicator shows "Typing…" for 35 seconds after an accepted signal; a
   newer one restarts the 35 seconds, and a message the peer sent at or after
   the active signal (or loss of eligibility or backgrounding) clears it.
-  The indicator opens using the rumor's timestamp, so a signal can follow a
-  message in the same second. Clearing uses timestamps capped at the device's
-  clock so a message can also clear a forward-dated signal
+  Both times are capped at the receiving device's clock before comparison.
+  This can suppress a signal that follows a message in the same local second.
+  The receiver still uses the original signal time for replay checks
 - Signals are never stored: not in the message tables, the processed gift wrap
   ledger, the pending wrap queue or the Nostr event cache, and they never raise
   a notification. A sent signal is never copied to the account itself, queued,

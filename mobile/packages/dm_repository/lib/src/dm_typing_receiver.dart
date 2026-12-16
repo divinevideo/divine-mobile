@@ -124,9 +124,9 @@ class DmTypingReceiver {
   }
 
   /// Emits the rumor's `created_at` (unix seconds) of each typing signal
-  /// accepted from [peerPubkey]. Emits `null` whenever the
-  /// typing window closes (eligibility drops, the session changes, or the app
-  /// is hidden/paused) so any active indicator clears immediately.
+  /// accepted from [peerPubkey], capped at the local clock like stored
+  /// messages. Emits `null` when the typing window closes (eligibility drops,
+  /// the session changes, or the app is hidden/paused) to clear the indicator.
   ///
   /// The REQ is open only while the chat is eligible, active, and the stream is
   /// listened to; cancelling the subscription closes it. Policy answers are
@@ -259,6 +259,9 @@ class DmTypingReceiver {
           memory.accept(createdAt);
           remembered.accept(createdAt);
         })
+        // Keep the original time for replay checks and compare with stored
+        // messages on the same clock.
+        .map((createdAt) => math.min(createdAt, _nowSeconds()))
         .handleError((Object error) {
           Log.warning(
             'Typing signal read for account '
