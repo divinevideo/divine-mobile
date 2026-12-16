@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/utils/curated_list_revision.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 part 'video_series_state.dart';
@@ -111,7 +112,9 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
     if (owned == null) return relay;
     final edit = _pendingEpisodeEdit(owned);
     if (edit != null) {
-      if (relay == null || !_isNewer(relay, edit.baseline)) return owned;
+      if (relay == null || !isNewerListRevision(relay, edit.baseline)) {
+        return owned;
+      }
       // Use the same three-way merge as sync so a queued local edit preserves
       // the episode order and additions already read from another device.
       return CuratedListDraftReconciler.reconcile(edit, relay) ?? relay;
@@ -150,18 +153,8 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
   bool _supersedes(CuratedList owned, CuratedList relay) {
     final baseline = owned.localEditDraft?.baseline;
     return baseline == null
-        ? _isNewer(owned, relay)
-        : !_isNewer(relay, baseline);
-  }
-
-  bool _isNewer(CuratedList list, CuratedList other) {
-    final time = list.updatedAt.millisecondsSinceEpoch ~/ 1000;
-    final otherTime = other.updatedAt.millisecondsSinceEpoch ~/ 1000;
-    if (time != otherTime) return time > otherTime;
-    // Nostr uses the lowest event ID when both revisions share a timestamp.
-    final id = list.nostrEventId;
-    final otherId = other.nostrEventId;
-    return id != null && otherId != null && id.compareTo(otherId) < 0;
+        ? isNewerListRevision(owned, relay)
+        : !isNewerListRevision(relay, baseline);
   }
 
   VideoSeriesEpisode? _episodeIn(CuratedList? series) {

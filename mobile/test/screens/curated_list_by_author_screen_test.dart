@@ -212,6 +212,82 @@ void main() {
         expect(player.videos[player.activeIndex].id, second.id);
       });
 
+      for (final openedIsNewer in [true, false]) {
+        testWidgets(
+          'plays the ${openedIsNewer ? 'opened' : 'stored'} episodes when the '
+          'opened revision is ${openedIsNewer ? 'newer' : 'older'}',
+          (tester) async {
+            VideoEvent part(int number) => VideoEvent(
+              id: '$number' * 64,
+              pubkey: _authorPubkey,
+              createdAt: 1767225600,
+              timestamp: DateTime.utc(2026),
+              content: '',
+              videoUrl: 'https://example.com/part-$number.mp4',
+              addressableDTag: 'part-$number',
+              eventKind: 34236,
+            );
+
+            final [b, c, d] = [part(2), part(3), part(4)];
+            CuratedList revision(List<VideoEvent> videos, {required int day}) =>
+                list.copyWith(
+                  nostrEventId: '$day' * 64,
+                  updatedAt: DateTime.utc(2026, 1, day),
+                  videoEventIds: [
+                    for (final video in videos) video.addressableId!,
+                  ],
+                  preservedTags: const [
+                    ['series', 'true'],
+                  ],
+                );
+            final edited = revision([b, c], day: 2);
+            // A queued edit is dated when it was made, after both revisions.
+            final stored = edited.copyWith(
+              updatedAt: DateTime.utc(2026, 1, 9),
+              localEditDraft: CuratedListEditDraft(
+                baseline: revision([part(1), b, c], day: 2),
+                desired: edited,
+              ),
+            );
+            final opened = revision([d, c, b], day: openedIsNewer ? 3 : 1);
+            when(() => mockService.getListById(stored.id)).thenReturn(stored);
+            when(
+              () => mockService.getOrderedVideoIds(stored.id),
+            ).thenReturn(stored.videoEventIds);
+            await tester.pumpWidget(
+              buildSubject(
+                discoveredList: opened,
+                initialListIndex: openedIsNewer ? 0 : 1,
+                extraOverrides: [
+                  curatedListVideoEventsProvider(
+                    stored.id,
+                  ).overrideWith((_) => Stream.value([b, c])),
+                  videoEventsByIdsProvider.overrideWith(
+                    (_, _) => Stream.value([d, c, b]),
+                  ),
+                ],
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            final player = tester.widget<ListVideoPlayerMode>(
+              find.byType(ListVideoPlayerMode),
+            );
+            expect(
+              player.videos.map((video) => video.id),
+              equals(
+                openedIsNewer ? [d.id, c.id, b.id] : [b.id, c.id],
+              ),
+            );
+            expect(
+              player.videos[player.activeIndex].id,
+              equals(openedIsNewer ? d.id : c.id),
+            );
+          },
+        );
+      }
+
       testWidgets('opens playback when navigation changes the play position', (
         tester,
       ) async {

@@ -28,6 +28,7 @@ import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/screens/curated_list_by_author_screen.dart';
+import 'package:openvine/utils/curated_list_revision.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/list_video_order.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -131,6 +132,11 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
   /// or differently-ordered stored stream mid-episode.
   bool _pinFrozenSourceWhilePlaying = false;
 
+  /// Whether the list opened for playback is a newer revision than the stored
+  /// one, which may lack the requested video. It stands in for the stored list
+  /// until playback ends.
+  bool _playsNewerRevision = false;
+
   /// Live while manage-posts mode is active; each entry into the mode gets a
   /// fresh cubit so the captured service never outlives its auth session.
   CuratedListManagePostsCubit? _manageCubit;
@@ -187,8 +193,14 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         _activeVideoId != null || _pendingListIndex != null;
     if (!hasActivePlayback) {
       _pinFrozenSourceWhilePlaying = false;
+      _playsNewerRevision = false;
     } else if (frozenIds != null && localList == null) {
       _pinFrozenSourceWhilePlaying = true;
+    } else if (frozenIds != null &&
+        _pendingListIndex != null &&
+        _openedNewerRevisionThan(localList)) {
+      _pinFrozenSourceWhilePlaying = true;
+      _playsNewerRevision = true;
     }
     final useFrozenIds =
         frozenIds != null &&
@@ -196,7 +208,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     final videosAsync = useFrozenIds
         ? ref.watch(videoEventsByIdsProvider(frozenIds))
         : ref.watch(curatedListVideoEventsProvider(_cacheListId));
-    final list = localList ?? widget.discoveredList;
+    final list = _playsNewerRevision
+        ? widget.discoveredList
+        : localList ?? widget.discoveredList;
     final activeVideoId = _activeVideoId;
     final playingVideos = _playingVideos;
     final keepsPlaying =
@@ -411,6 +425,16 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
             child: scaffold,
           ),
     );
+  }
+
+  bool _openedNewerRevisionThan(CuratedList? localList) {
+    final opened = widget.discoveredList;
+    return opened != null &&
+        localList != null &&
+        isNewerListRevision(
+          relayRevisionOf(opened),
+          relayRevisionOf(localList),
+        );
   }
 
   void _exitVideoMode() {
