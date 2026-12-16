@@ -55,6 +55,7 @@ workspace:
   - packages/divine_quick_actions
   - packages/divine_secure_storage_android
   - packages/divine_status_client
+  - packages/divine_text_looks
   - packages/dm_repository
   - packages/challenge_protocol
   - packages/challenges_repository
@@ -375,6 +376,9 @@ dependencies:
   # TV static noise effect
   tv_static_effect:
 
+  # Text looks Divine draws on the editor's text layers
+  divine_text_looks:
+
   # Content Policy — parse-gate ingress filter
   content_policy:
 
@@ -453,8 +457,9 @@ dependencies:
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
   pro_video_editor: ^2.61.0
-  # 14.34.0: text effects (#12116), plus crop teardown fix (#12093).
-  pro_image_editor: ^14.34.0
+  # 14.35.0: text looks the app draws itself (divine_text_looks), on top of
+  # 14.34.0's text effects (#12116) and crop teardown fix (#12093).
+  pro_image_editor: ^14.35.0
   stream_transform: ^2.1.1
   flutter_staggered_grid_view: ^0.7.0
   qr_flutter: ^4.1.0

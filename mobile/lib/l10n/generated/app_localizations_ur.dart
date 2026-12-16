@@ -11631,6 +11631,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTextLookShine => 'چمک';
 
   @override
+  String get videoEditorTextLookHollow => 'کھوکھلا';
+
+  @override
+  String get videoEditorTextLookChrome => 'کروم';
+
+  @override
+  String get videoEditorTextLookBreathe => 'سانس';
+
+  @override
   String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
 
   @override

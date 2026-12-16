@@ -1,0 +1,17 @@
+name: divine_text_looks
+description: Text looks Divine draws on the editor's text layers - hollow, echo, chrome, wave, rainbow and breathe - added to pro_image_editor's own without a new version of it.
+version: 0.1.0+1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+  flutter: ^3.47.0
+
+dependencies:
+  pro_image_editor: ^14.35.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ^10.2.0

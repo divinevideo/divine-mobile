@@ -11637,6 +11637,15 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorTextLookShine => 'Glans';
 
   @override
+  String get videoEditorTextLookHollow => 'Ihålig';
+
+  @override
+  String get videoEditorTextLookChrome => 'Krom';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Andas';
+
+  @override
   String get videoEditorTextLookStrength => 'Effektstyrka';
 
   @override

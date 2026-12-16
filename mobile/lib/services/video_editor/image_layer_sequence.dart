@@ -8,10 +8,10 @@ import 'package:pro_video_editor/pro_video_editor.dart'
 
 /// The image layers [item] exports as, from [parts], one for each of its
 /// `ExportedLayer.frames`: one looping sequence of its
-/// [ExportedLayer.effectFrames] when its text effect plays (a glitch or a
-/// shine, see `TextLayer.playsEffect`), one sequence of [parts] when it
-/// shows several images one after the other, see [imageLayerSequence], or
-/// [parts] as they are.
+/// [ExportedLayer.effectFrames] when its text effect plays (an animated
+/// look such as the glitch or the wave, see `TextLayer.playsEffect`), one
+/// sequence of [parts] when it shows several images one after the other, see
+/// [imageLayerSequence], or [parts] as they are.
 List<ImageLayer> foldImageLayers(ExportedLayer item, List<ImageLayer> parts) {
   if (item.effectFrames.isNotEmpty) {
     return [effectLoopImageLayer(item, parts.first)];

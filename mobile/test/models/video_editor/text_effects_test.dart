@@ -8,6 +8,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
+import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show TextLayer, TextLayerEffect, TextLayerEffectType;
 
@@ -125,7 +126,7 @@ void main() {
         color: Color(0xFF8568FF),
         intensity: 0.75,
       );
-      final withNeon = effects.withLookType(TextLayerEffectType.neon);
+      final withNeon = effects.withLookType(TextLookType.neon);
 
       test('applyTo puts the look on the layer and of reads it back', () {
         final layer = withNeon.applyTo(TextLayer(text: 'Hi'));
@@ -143,7 +144,7 @@ void main() {
       test('withLookType starts a look in its color at the last strength', () {
         final glitch = withNeon
             .withLookIntensity(0.25)
-            .withLookType(TextLayerEffectType.block);
+            .withLookType(TextLookType.block);
 
         expect(glitch.look?.type, TextLayerEffectType.block);
         expect(glitch.look?.color, VineTheme.vineGreen);
@@ -158,7 +159,7 @@ void main() {
         final picked = withNeon.withLookColor(const Color(0xFFFFF140));
 
         expect(
-          picked.withLookType(TextLayerEffectType.neon).look?.color,
+          picked.withLookType(TextLookType.neon).look?.color,
           const Color(0xFFFFF140),
         );
       });
@@ -176,11 +177,11 @@ void main() {
         expect(effects.lookTakesColor, isFalse);
         expect(withNeon.lookTakesColor, isTrue);
         expect(
-          effects.withLookType(TextLayerEffectType.glitch).lookTakesColor,
+          effects.withLookType(TextLookType.glitch).lookTakesColor,
           isFalse,
         );
         expect(
-          effects.withLookType(TextLayerEffectType.rgbSplit).lookTakesColor,
+          effects.withLookType(TextLookType.rgbSplit).lookTakesColor,
           isFalse,
         );
       });
@@ -197,7 +198,7 @@ void main() {
 
       test('round-trips a look', () {
         final withLook = effects
-            .withLookType(TextLayerEffectType.shine)
+            .withLookType(TextLookType.shine)
             .withLookIntensity(0.8);
 
         final decoded = TextEffects.fromJson(

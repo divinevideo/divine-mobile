@@ -19788,7 +19788,7 @@ abstract class AppLocalizations {
   /// **'Shadow color'**
   String get videoEditorTextShadowColor;
 
-  /// Section title in the video editor's text style panel, above a row of effects that change how the letters of a title look (neon, glow, 3D, RGB split, glitch, shine).
+  /// Section title in the video editor's text style panel, above a row of effects that change how the letters of a title look (neon, glow, 3D, RGB split, glitch, shine, hollow, echo, chrome, wave, rainbow, breathe).
   ///
   /// In en, this message translates to:
   /// **'Effect'**
@@ -19805,6 +19805,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shine'**
   String get videoEditorTextLookShine;
+
+  /// Name of a text effect in the video editor: only the outline of the letters of a title is drawn, and their inside stays see-through.
+  ///
+  /// In en, this message translates to:
+  /// **'Hollow'**
+  String get videoEditorTextLookHollow;
+
+  /// Name of a text effect in the video editor: the letters of a title look like polished metal, with a sky above a dark horizon line and a warm ground below it, as in 80s titles.
+  ///
+  /// In en, this message translates to:
+  /// **'Chrome'**
+  String get videoEditorTextLookChrome;
+
+  /// Name of an animated text effect in the video editor: a glow around the letters of a title slowly brightens and fades again, like breathing.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathe'**
+  String get videoEditorTextLookBreathe;
 
   /// Label and slider name in the video editor's text style panel: how strong the selected text effect is.
   ///

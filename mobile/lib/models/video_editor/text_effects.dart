@@ -8,8 +8,9 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/painting.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show TextLayer, TextLayerEffect, TextLayerEffectType;
+    show TextLayer, TextLayerEffect;
 
 /// An outline and a drop shadow that keep text readable over busy video.
 ///
@@ -57,8 +58,10 @@ class TextEffects extends Equatable {
 
   /// Decodes effects from their [toJson] map. A missing or malformed map
   /// reads as no effects, so a style saved before #9558 still loads, and a
-  /// missing or unknown look reads as none, so one saved before #11945 or by
-  /// a newer app version does.
+  /// missing look, or one of a type this version does not know, reads as
+  /// none, so one saved before #11945 or by a newer app version does. A look
+  /// Divine draws that this version does not offer is kept by its id and
+  /// draws nothing, see [lookType].
   factory TextEffects.fromJson(Object? json) {
     if (json is! Map) return none;
     final outlineThickness = json['outlineThickness'];
@@ -128,12 +131,12 @@ class TextEffects extends Equatable {
   /// Whether a shadow is drawn.
   bool get hasShadow => shadowStrength > 0;
 
-  /// Whether [look]'s color can be picked: the color split and the glitch
-  /// draw in fixed colors.
-  bool get lookTakesColor => switch (look?.type) {
-    null || TextLayerEffectType.rgbSplit || TextLayerEffectType.glitch => false,
-    _ => true,
-  };
+  /// Which of the offered looks [look] is, or `null` for none or one this
+  /// app does not offer.
+  TextLookType? get lookType => TextLookType.of(look);
+
+  /// Whether [look]'s color can be picked, see [TextLookType.takesColor].
+  bool get lookTakesColor => lookType?.takesColor ?? false;
 
   /// The outline thickness `TextLayer.outlineWidth` takes, at the base font
   /// size.
@@ -185,18 +188,13 @@ class TextEffects extends Equatable {
   /// These effects with the look [type] at [lookIntensity], or with no look
   /// when [type] is `null`.
   ///
-  /// A look of another type starts in that type's [defaultLookColor]; the
+  /// A look of another type starts in its [TextLookType.defaultColor]; the
   /// one already in use keeps its color.
-  TextEffects withLookType(TextLayerEffectType? type) {
+  TextEffects withLookType(TextLookType? type) {
     if (type == null) return _withLook(null);
-    final current = look;
-    if (current?.type == type) return this;
+    if (lookType == type) return this;
     return _withLook(
-      TextLayerEffect(
-        type: type,
-        color: defaultLookColor(type),
-        intensity: lookIntensity,
-      ),
+      type.effect(color: type.defaultColor, intensity: lookIntensity),
     );
   }
 
@@ -211,19 +209,6 @@ class TextEffects extends Equatable {
   /// How strong [look] is, `0..1`, or where the strength of the next look
   /// starts when there is none.
   double get lookIntensity => look?.intensity ?? defaultAmount;
-
-  /// The color a look of [type] starts in: one that suits it on the white
-  /// text most titles use. Fixed rather than adaptive, since the look is
-  /// drawn over the video, not an app surface.
-  static Color defaultLookColor(TextLayerEffectType type) => switch (type) {
-    TextLayerEffectType.neon => VineTheme.accentPink,
-    TextLayerEffectType.block => VineTheme.vineGreen,
-    // A white band would not show on white letters.
-    TextLayerEffectType.shine => VineTheme.accentYellow,
-    TextLayerEffectType.glow ||
-    TextLayerEffectType.rgbSplit ||
-    TextLayerEffectType.glitch => VineTheme.whiteText,
-  };
 
   TextEffects _withLook(TextLayerEffect? look) => TextEffects(
     outlineThickness: outlineThickness,

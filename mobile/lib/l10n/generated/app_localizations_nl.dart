@@ -11686,6 +11686,15 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorTextLookShine => 'Glans';
 
   @override
+  String get videoEditorTextLookHollow => 'Hol';
+
+  @override
+  String get videoEditorTextLookChrome => 'Chroom';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Ademen';
+
+  @override
   String get videoEditorTextLookStrength => 'Effectsterkte';
 
   @override

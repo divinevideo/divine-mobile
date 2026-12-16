@@ -11739,6 +11739,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorTextLookShine => 'Brilho';
 
   @override
+  String get videoEditorTextLookHollow => 'Vazado';
+
+  @override
+  String get videoEditorTextLookChrome => 'Cromado';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Respiração';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensidade do efeito';
 
   @override

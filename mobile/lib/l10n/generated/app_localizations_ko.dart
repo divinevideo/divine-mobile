@@ -11149,6 +11149,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTextLookShine => '샤인';
 
   @override
+  String get videoEditorTextLookHollow => '할로우';
+
+  @override
+  String get videoEditorTextLookChrome => '크롬';
+
+  @override
+  String get videoEditorTextLookBreathe => '숨쉬기';
+
+  @override
   String get videoEditorTextLookStrength => '효과 강도';
 
   @override

@@ -91,11 +91,11 @@ class VideoEditorTextState extends Equatable {
   TextGradient get gradientToRestore =>
       lastGradient ?? TextGradientPreset.initial;
 
-  /// Whether the text uses what [tab] sets: any formatting, a look, an
-  /// outline or a shadow.
+  /// Whether the text uses what [tab] sets: any formatting, a look this
+  /// version offers, an outline or a shadow.
   bool isStyleTabInUse(VideoEditorTextStyleTab tab) => switch (tab) {
     VideoEditorTextStyleTab.format => formatting != TextFormatting.none,
-    VideoEditorTextStyleTab.look => effects.look != null,
+    VideoEditorTextStyleTab.look => effects.lookType != null,
     VideoEditorTextStyleTab.outline => effects.hasOutline,
     VideoEditorTextStyleTab.shadow => effects.hasShadow,
   };

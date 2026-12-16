@@ -11538,6 +11538,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorTextLookShine => 'Kilau';
 
   @override
+  String get videoEditorTextLookHollow => 'Berongga';
+
+  @override
+  String get videoEditorTextLookChrome => 'Krom';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Napas';
+
+  @override
   String get videoEditorTextLookStrength => 'Kekuatan efek';
 
   @override

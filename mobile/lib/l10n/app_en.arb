@@ -9535,7 +9535,7 @@
   "videoEditorTextShadowColor": "Shadow color",
   "videoEditorTextLook": "Effect",
   "@videoEditorTextLook": {
-    "description": "Section title in the video editor's text style panel, above a row of effects that change how the letters of a title look (neon, glow, 3D, RGB split, glitch, shine)."
+    "description": "Section title in the video editor's text style panel, above a row of effects that change how the letters of a title look (neon, glow, 3D, RGB split, glitch, shine, hollow, echo, chrome, wave, rainbow, breathe)."
   },
   "videoEditorTextLookBlock": "3D",
   "@videoEditorTextLookBlock": {
@@ -9544,6 +9544,18 @@
   "videoEditorTextLookShine": "Shine",
   "@videoEditorTextLookShine": {
     "description": "Name of an animated text effect in the video editor: a band of light sweeps across the letters of a title, then rests before the next sweep."
+  },
+  "videoEditorTextLookHollow": "Hollow",
+  "@videoEditorTextLookHollow": {
+    "description": "Name of a text effect in the video editor: only the outline of the letters of a title is drawn, and their inside stays see-through."
+  },
+  "videoEditorTextLookChrome": "Chrome",
+  "@videoEditorTextLookChrome": {
+    "description": "Name of a text effect in the video editor: the letters of a title look like polished metal, with a sky above a dark horizon line and a warm ground below it, as in 80s titles."
+  },
+  "videoEditorTextLookBreathe": "Breathe",
+  "@videoEditorTextLookBreathe": {
+    "description": "Name of an animated text effect in the video editor: a glow around the letters of a title slowly brightens and fades again, like breathing."
   },
   "videoEditorTextLookStrength": "Effect strength",
   "@videoEditorTextLookStrength": {

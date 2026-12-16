@@ -7,10 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
+import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:openvine/widgets/video_editor/text_effects_controls.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show TextLayerEffectType;
+    show TextLayerEffect, TextLayerEffectType;
+
+import '../../helpers/scroll.dart';
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
@@ -193,7 +196,7 @@ void main() {
     });
 
     group(TextLookControls, () {
-      final neon = TextEffects.none.withLookType(TextLayerEffectType.neon);
+      final neon = TextEffects.none.withLookType(TextLookType.neon);
 
       testWidgets('are not part of the caption controls', (tester) async {
         await pumpControls(tester);
@@ -227,6 +230,88 @@ void main() {
         await tester.pump();
 
         expect(changes, [neon]);
+      });
+
+      testWidgets('picking a look Divine draws reports it', (tester) async {
+        await pumpLook(tester);
+        final wave = find.text(l10n.videoEditorEffectWave);
+
+        await scrollUntilTappable(
+          tester,
+          wave,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(wave);
+        await tester.pump();
+
+        expect(changes.last.lookType, TextLookType.wave);
+        expect(changes.last.look?.type, TextLayerEffectType.custom);
+        expect(changes.last.look?.custom, isNotNull);
+      });
+
+      testWidgets('name each look Divine draws', (tester) async {
+        final names = {
+          TextLookType.hollow: l10n.videoEditorTextLookHollow,
+          TextLookType.echo: l10n.videoEditorEffectEcho,
+          TextLookType.chrome: l10n.videoEditorTextLookChrome,
+          TextLookType.wave: l10n.videoEditorEffectWave,
+          TextLookType.rainbow: l10n.videoEditorTextGradientRainbow,
+          TextLookType.breathe: l10n.videoEditorTextLookBreathe,
+        };
+        await pumpLook(tester);
+
+        for (final MapEntry(key: type, value: name) in names.entries) {
+          final tile = find.text(name);
+          await scrollUntilTappable(
+            tester,
+            tile,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(tile);
+          await tester.pump();
+
+          expect(changes.last.lookType, type, reason: name);
+        }
+      });
+
+      testWidgets('mark the look in use as selected', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpLook(
+          tester,
+          effects: TextEffects.none.withLookType(TextLookType.wave),
+        );
+        final wave = find.text(l10n.videoEditorEffectWave);
+        await scrollUntilTappable(
+          tester,
+          wave,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+        expect(
+          tester.getSemantics(wave),
+          isSemantics(
+            label: l10n.videoEditorEffectWave,
+            isSelected: true,
+          ),
+        );
+        final rainbow = find.text(l10n.videoEditorTextGradientRainbow);
+        await scrollUntilTappable(
+          tester,
+          rainbow,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(
+          tester.getSemantics(rainbow),
+          isSemantics(
+            label: l10n.videoEditorTextGradientRainbow,
+            isSelected: false,
+          ),
+        );
+        semantics.dispose();
       });
 
       testWidgets('picking none takes the look away', (tester) async {
@@ -265,11 +350,25 @@ void main() {
       ) async {
         await pumpLook(
           tester,
-          effects: TextEffects.none.withLookType(TextLayerEffectType.glitch),
+          effects: TextEffects.none.withLookType(TextLookType.glitch),
         );
 
         expect(slider(l10n.videoEditorTextLookStrength), findsOneWidget);
         expect(find.byType(VideoEditorColorRow), findsNothing);
+      });
+
+      testWidgets('show no strength for a look they do not offer', (
+        tester,
+      ) async {
+        // As a draft from a newer version with a look this one lacks loads.
+        await pumpLook(
+          tester,
+          effects: const TextEffects(
+            look: TextLayerEffect.custom('divine.not-offered'),
+          ),
+        );
+
+        expect(slider(l10n.videoEditorTextLookStrength), findsNothing);
       });
 
       testWidgets('dragging the strength slider sets the strength', (

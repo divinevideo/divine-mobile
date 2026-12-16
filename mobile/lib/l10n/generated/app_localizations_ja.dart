@@ -11130,6 +11130,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorTextLookShine => 'シャイン';
 
   @override
+  String get videoEditorTextLookHollow => '中抜き';
+
+  @override
+  String get videoEditorTextLookChrome => 'クローム';
+
+  @override
+  String get videoEditorTextLookBreathe => '呼吸';
+
+  @override
   String get videoEditorTextLookStrength => 'エフェクトの強さ';
 
   @override

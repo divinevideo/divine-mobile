@@ -11023,6 +11023,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTextLookShine => '流光';
 
   @override
+  String get videoEditorTextLookHollow => '镂空';
+
+  @override
+  String get videoEditorTextLookChrome => '镀铬';
+
+  @override
+  String get videoEditorTextLookBreathe => '呼吸';
+
+  @override
   String get videoEditorTextLookStrength => '效果强度';
 
   @override

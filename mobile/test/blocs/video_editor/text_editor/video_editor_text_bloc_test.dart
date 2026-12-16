@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/text_editor/video_editor_text_bloc.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
 import 'package:openvine/models/video_editor/text_formatting.dart';
+import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 void main() {
@@ -915,11 +916,23 @@ void main() {
 
       test('marks Effect for a look', () {
         final state = VideoEditorTextState(
-          effects: TextEffects.none.withLookType(TextLayerEffectType.glow),
+          effects: TextEffects.none.withLookType(TextLookType.glow),
         );
 
         expect(state.isStyleTabInUse(VideoEditorTextStyleTab.look), isTrue);
         expect(state.isStyleTabInUse(VideoEditorTextStyleTab.shadow), isFalse);
+      });
+
+      test('does not mark Effect for a look this version lacks', () {
+        // Such as one a newer version added, in a restored draft: the Effect
+        // tab shows None for it.
+        const state = VideoEditorTextState(
+          effects: TextEffects(
+            look: TextLayerEffect.custom('divine.not-offered'),
+          ),
+        );
+
+        expect(state.isStyleTabInUse(VideoEditorTextStyleTab.look), isFalse);
       });
 
       test('marks Outline and Shadow for their effect alone', () {
