@@ -5,12 +5,12 @@ import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/series_continuous_playback/series_continuous_playback_cubit.dart';
 import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
 import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
@@ -25,7 +25,6 @@ import 'package:openvine/router/app_shell.dart';
 import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
-import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
 import 'package:openvine/widgets/nav_rounded_shell.dart';
 import 'package:openvine/widgets/video_feed_item/double_tap_heart_overlay.dart';
@@ -39,7 +38,6 @@ import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 import 'package:openvine/widgets/video_feed_item/video_interactions_bloc_key.dart';
 import 'package:openvine/widgets/video_feed_item/video_interactions_restriction_listener.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
-import 'package:unified_logger/unified_logger.dart';
 
 /// Plays [episodes] as one video from [startIndex], with the playing
 /// episode's overlay over it and [bottomBarBuilder]'s bar under it.
@@ -53,7 +51,7 @@ import 'package:unified_logger/unified_logger.dart';
 /// played this way, so the host can play them one at a time from there, and
 /// [onEpisodeShown] whenever another episode shows, so it also can when it
 /// stops playing them this way itself.
-class SeriesContinuousPlayer extends ConsumerStatefulWidget {
+class SeriesContinuousPlayer extends ConsumerWidget {
   /// Creates the player.
   const SeriesContinuousPlayer({
     required this.episodes,
@@ -93,297 +91,85 @@ class SeriesContinuousPlayer extends ConsumerStatefulWidget {
   /// Builds the bar under the player, such as the series' episode strip.
   final FullscreenFeedBottomBarBuilder? bottomBarBuilder;
 
-  /// How long the episodes may take to load before they play one at a time.
-  ///
-  /// Android gives up on a load after as long, but iOS waits for the network
-  /// to fail, which on a stalled connection takes much longer.
-  static const loadTimeout = Duration(seconds: 10);
-
   @override
-  ConsumerState<SeriesContinuousPlayer> createState() =>
-      _SeriesContinuousPlayerState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    return BlocProvider(
+      create: (context) {
+        final playback = SeriesContinuousPlaybackCubit(
+          player: DivineVideoPlayerController(
+            useTexture: true,
+            debugLabel: 'series-continuous',
+          ),
+          // Read at every load: the cache holds more episodes by then.
+          clipFor: (episode) =>
+              ref.read(continuousEpisodeClipProvider)(episode),
+          episodes: episodes,
+          startIndex: startIndex,
+          // Muted in the feed is muted here too.
+          volume: context.read<VideoVolumeCubit>().state.volume,
+        );
+        unawaited(playback.start());
+        return playback;
+      },
+      child: _SeriesContinuousView(
+        episodes: episodes,
+        listName: listName,
+        onExit: onExit,
+        onUnavailable: onUnavailable,
+        onEpisodeShown: onEpisodeShown,
+        trafficSource: trafficSource,
+        bottomBarBuilder: bottomBarBuilder,
+      ),
+    );
+  }
 }
 
-class _SeriesContinuousPlayerState
-    extends ConsumerState<SeriesContinuousPlayer> {
-  final _controller = DivineVideoPlayerController(
-    useTexture: true,
-    debugLabel: 'series-continuous',
-  );
+/// What a series playing as one video shows of its
+/// [SeriesContinuousPlaybackCubit].
+class _SeriesContinuousView extends ConsumerStatefulWidget {
+  const _SeriesContinuousView({
+    required this.episodes,
+    required this.listName,
+    required this.onExit,
+    required this.onUnavailable,
+    required this.onEpisodeShown,
+    required this.trafficSource,
+    required this.bottomBarBuilder,
+  });
+
+  final List<VideoEvent> episodes;
+  final String listName;
+  final VoidCallback onExit;
+  final ValueChanged<int> onUnavailable;
+  final ValueChanged<VideoEvent>? onEpisodeShown;
+  final ViewTrafficSource trafficSource;
+  final FullscreenFeedBottomBarBuilder? bottomBarBuilder;
+
+  @override
+  ConsumerState<_SeriesContinuousView> createState() =>
+      _SeriesContinuousViewState();
+}
+
+class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
   final _heartTrigger = ValueNotifier<HeartTrigger?>(null);
   var _heartTriggerId = 0;
-  Future<void>? _initializing;
-  StreamSubscription<DivineVideoPlayerState>? _states;
-  StreamSubscription<VideoVolumeState>? _volumes;
-
-  /// The clip a jump goes to, until the player reports it: what the
-  /// player reported before the jump must not move the overlay back.
-  int? _jumpTarget;
-
-  /// The episode ids the player's clips hold, in their order.
-  List<String> _loadedIds = const [];
-
-  /// The episode playing, an index into [SeriesContinuousPlayer.episodes].
-  ///
-  /// Follows its episode when the list changes, so it always names an episode
-  /// of the current list, also while the player loads it. Set it through
-  /// [_showEpisode].
-  late int _episodeIndex;
-
-  /// The ids of the episodes shown since the player opened.
-  ///
-  /// Each keeps its viewing session while the series plays on and comes back
-  /// to it, as one video left looping keeps its own: starting over is a loop
-  /// of every episode, not a new view of it.
-  final _shownIds = <String>{};
-
-  /// The episode shown until the picture moves.
-  late VideoEvent _startingEpisode;
-
-  /// Whether the player holds the episodes and stands at the right one.
-  bool _loaded = false;
-
-  /// Whether the picture of the starting episode moves, so its thumbnail
-  /// can make way for it.
-  bool _pictureShown = false;
-  bool _failed = false;
-  bool _pausedByViewer = false;
-  bool _exposed = false;
-  bool? _playing;
-  ValueNotifier<PlaybackProgress?>? _progress;
 
   @override
   void initState() {
     super.initState();
-    _showEpisode(widget.startIndex.clamp(0, widget.episodes.length - 1));
-    _startingEpisode = widget.episodes[_episodeIndex];
-    _runDetached(_start());
+    widget.onEpisodeShown?.call(
+      context.read<SeriesContinuousPlaybackCubit>().state.currentEpisode,
+    );
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _progress = PlaybackProgressScope.maybeOf(context);
-  }
-
-  @override
-  void didUpdateWidget(SeriesContinuousPlayer oldWidget) {
+  void didUpdateWidget(_SeriesContinuousView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final episodes = widget.episodes;
-    if (episodes.isEmpty || _sameEpisodes(oldWidget.episodes, episodes)) {
-      return;
-    }
-    // Episodes resolve late, the creator adds or removes some, and the
-    // blocklist filters them: the episode playing stays the one shown, and
-    // one that left gives way to its neighbour.
-    final playing = oldWidget.episodes[_episodeIndex].id;
-    final index = episodes.indexWhere((episode) => episode.id == playing);
-    _showEpisode(
-      index >= 0 ? index : _episodeIndex.clamp(0, episodes.length - 1),
-    );
-    // A load under way picks the new list up when it ends.
-    if (_loaded && !_failed) _runDetached(_loadClips());
-  }
-
-  /// Shows the episode at [index] in [SeriesContinuousPlayer.episodes].
-  void _showEpisode(int index) {
-    _episodeIndex = index;
-    final episode = widget.episodes[index];
-    _shownIds.add(episode.id);
-    widget.onEpisodeShown?.call(episode);
-  }
-
-  static bool _sameEpisodes(List<VideoEvent> a, List<VideoEvent> b) =>
-      identical(a, b) ||
-      (a.length == b.length &&
-          [for (var i = 0; i < a.length; i++) a[i].id == b[i].id].every(
-            (same) => same,
-          ));
-
-  Future<void> _start() async {
-    try {
-      _initializing = _controller.initialize();
-      await _initializing;
-      if (!mounted) return;
-      _states = _controller.stateStream.listen(_onState);
-      // Muted in the feed is muted here too.
-      final volume = context.read<VideoVolumeCubit>();
-      _volumes = volume.stream.listen((state) {
-        if (_controller.isInitialized) {
-          unawaited(_controller.setVolume(state.volume));
-        }
-      });
-      await _controller.setVolume(volume.state.volume);
-      await _controller.setLooping(looping: true);
-    } on Object catch (error, stackTrace) {
-      _fallBack('Series could not play as one video', error, stackTrace);
-      return;
-    }
-    await _loadClips();
-  }
-
-  /// Loads every episode as a clip of the player and stands it at the start
-  /// of the episode playing, again until the list stops changing under it.
-  Future<void> _loadClips() async {
-    try {
-      while (mounted && !_failed) {
-        final episodes = widget.episodes;
-        final clipFor = ref.read(continuousEpisodeClipProvider);
-        final clips = [for (final episode in episodes) clipFor(episode)];
-        if (clips.contains(null)) {
-          _fail();
-          return;
-        }
-        final startIndex = _episodeIndex;
-        _loaded = false;
-        _playing = null;
-        _jumpTarget = startIndex > 0 ? startIndex : null;
-        await _load(
-          clips.cast<VideoClip>(),
-          startIndex,
-        ).timeout(SeriesContinuousPlayer.loadTimeout);
-        if (!mounted) return;
-        if (!_sameEpisodes(episodes, widget.episodes)) continue;
-        _loadedIds = [for (final episode in episodes) episode.id];
-        setState(() => _loaded = true);
-        _syncPlayback();
-        return;
-      }
-    } on Object catch (error, stackTrace) {
-      _fallBack(
-        'Series episodes could not load as one video',
-        error,
-        stackTrace,
+    if (!identical(oldWidget.episodes, widget.episodes)) {
+      context.read<SeriesContinuousPlaybackCubit>().episodesChanged(
+        widget.episodes,
       );
     }
-  }
-
-  /// Hands [clips] to the player and stands it at the clip [startIndex].
-  Future<void> _load(List<VideoClip> clips, int startIndex) async {
-    await _controller.setClips(clips);
-    if (!mounted || _failed || startIndex == 0) return;
-    await _controller.jumpToClip(startIndex);
-  }
-
-  /// Plays the episodes one at a time after [error], which is expected when
-  /// the native player fails or the load times out, and otherwise a bug that
-  /// is thrown on to be logged and reported.
-  void _fallBack(String message, Object error, StackTrace stackTrace) {
-    // Disposed during the load: nothing is left to fall back from.
-    if (!mounted) return;
-    _fail();
-    if (error is! PlatformException && error is! TimeoutException) {
-      Error.throwWithStackTrace(error, stackTrace);
-    }
-    Log.warning(
-      '$message: $error',
-      name: 'SeriesContinuousPlayer',
-      category: LogCategory.video,
-    );
-  }
-
-  void _runDetached(Future<void> operation) => runDetached(
-    operation,
-    'play the series as one video',
-    logName: 'SeriesContinuousPlayer',
-    category: LogCategory.video,
-  );
-
-  void _onState(DivineVideoPlayerState state) {
-    if (!mounted || _failed) return;
-    if (state.hasError) {
-      Log.warning(
-        'Series stopped playing as one video: ${state.errorMessage}',
-        name: 'SeriesContinuousPlayer',
-        category: LogCategory.video,
-      );
-      _fail();
-      return;
-    }
-    if (!_loaded) return;
-    final clip = state.currentClipIndex;
-    if (clip < 0 || clip >= _loadedIds.length) return;
-    final jumpTarget = _jumpTarget;
-    if (jumpTarget != null) {
-      if (clip != jumpTarget) return;
-      _jumpTarget = null;
-    }
-    final id = _loadedIds[clip];
-    _reportProgress(id, state);
-    final index = widget.episodes.indexWhere((episode) => episode.id == id);
-    if (index < 0) return;
-    final pictureShown =
-        _pictureShown ||
-        (state.isPictureAdvancing && state.isFirstFrameRendered);
-    if (index != _episodeIndex || pictureShown != _pictureShown) {
-      setState(() {
-        _showEpisode(index);
-        _pictureShown = pictureShown;
-      });
-    }
-  }
-
-  void _reportProgress(String videoId, DivineVideoPlayerState state) {
-    final progress = _progress;
-    final position = state.clipPosition;
-    final duration = state.clipDuration;
-    if (progress == null || position == null || duration == null) return;
-    if (duration <= Duration.zero) return;
-    progress.value = (
-      videoId: videoId,
-      fraction: (position.inMicroseconds / duration.inMicroseconds).clamp(
-        0.0,
-        1.0,
-      ),
-    );
-  }
-
-  void _fail() {
-    if (_failed) return;
-    _failed = true;
-    if (!mounted) return;
-    // After the frame, as this can run while building; a load that fails
-    // on a still screen has no frame coming otherwise.
-    WidgetsBinding.instance
-      ..addPostFrameCallback((_) {
-        if (mounted) widget.onUnavailable(_episodeIndex);
-      })
-      ..ensureVisualUpdate();
-  }
-
-  /// Plays while the player is on screen and the viewer has not paused it.
-  void _syncPlayback() {
-    if (!_loaded || _failed || !_controller.isInitialized) return;
-    final shouldPlay = _exposed && !_pausedByViewer;
-    if (shouldPlay == _playing) return;
-    _playing = shouldPlay;
-    unawaited(shouldPlay ? _controller.play() : _controller.pause());
-  }
-
-  void _togglePlayback() {
-    if (!_loaded) return;
-    _pausedByViewer = !_pausedByViewer;
-    _syncPlayback();
-  }
-
-  void _jumpTo(int index) {
-    if (!_loaded || index < 0 || index >= widget.episodes.length) return;
-    _pausedByViewer = false;
-    setState(() => _showEpisode(index));
-    _jumpTarget = index;
-    // The player can still report the episode it left after the jump
-    // returns: at the boundary iOS reports the end of the one before.
-    unawaited(
-      _controller.jumpToClip(index).catchError((Object error) {
-        Log.warning(
-          'Series jump to episode $index failed: $error',
-          name: 'SeriesContinuousPlayer',
-          category: LogCategory.video,
-        );
-        if (_jumpTarget == index) _jumpTarget = null;
-      }),
-    );
-    _syncPlayback();
   }
 
   void _likeOnDoubleTap(
@@ -410,20 +196,8 @@ class _SeriesContinuousPlayerState
 
   @override
   void dispose() {
-    unawaited(_states?.cancel());
-    unawaited(_volumes?.cancel());
     _heartTrigger.dispose();
-    unawaited(_disposeController());
     super.dispose();
-  }
-
-  Future<void> _disposeController() async {
-    try {
-      await _initializing;
-    } on Object {
-      // A failed creation still needs the controller's own cleanup.
-    }
-    await _controller.dispose();
   }
 
   bool _isExposed() {
@@ -441,104 +215,154 @@ class _SeriesContinuousPlayerState
 
   @override
   Widget build(BuildContext context) {
+    final playback = context.read<SeriesContinuousPlaybackCubit>();
     final exposed = _isExposed();
-    if (exposed != _exposed) {
-      _exposed = exposed;
+    if (exposed != playback.state.exposed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _syncPlayback();
+        if (mounted) playback.exposureChanged(exposed: exposed);
       });
     }
-    final episode = widget.episodes[_episodeIndex];
+    // Everything but the progress, which moves with every frame.
+    final view = context.select(
+      (SeriesContinuousPlaybackCubit playback) => (
+        episodeIndex: playback.state.episodeIndex,
+        shownIds: playback.state.shownIds,
+        ready: playback.state.isReady,
+        pictureShown: playback.state.pictureShown,
+      ),
+    );
+    // The cubit holds these episodes already; the newest copies of them
+    // carry the newest counts and texts.
+    final episodes = widget.episodes;
+    final episodeIndex = view.episodeIndex;
+    final episode = episodes[episodeIndex];
+    final controller = view.ready ? playback.player : null;
     final bottomBar = widget.bottomBarBuilder?.call(
       context,
       FullscreenFeedBottomBarState(
-        videos: widget.episodes,
-        currentIndex: _episodeIndex,
-        jumpTo: _jumpTo,
+        videos: episodes,
+        currentIndex: episodeIndex,
+        jumpTo: playback.jumpTo,
       ),
     );
     final colors = context.vineColors;
-    final starting = _startingEpisode;
+    final starting = playback.state.startingEpisode;
 
-    return Scaffold(
-      backgroundColor: colors.surface,
-      extendBodyBehindAppBar: true,
-      appBar: DiVineAppBar(
-        title: widget.listName,
-        showBackButton: true,
-        onBackPressed: widget.onExit,
-        backgroundMode: DiVineAppBarBackgroundMode.transparent,
-        forceMaterialTransparency: true,
-        systemOverlayStyle: VineTheme.statusBarStyle,
-        expandLeadingHitArea: true,
-        // Mute, captions, and edit and delete for the creator's own episodes,
-        // as over any other video.
-        customActions: [FeedSettingsMenu(video: episode)],
-        style: DiVineAppBarStyle.overMediaStyle.copyWith(
-          horizontalPadding: 12,
-          leadingWidth: 72,
-          titleStyle: VineTheme.titleMediumFont(color: VineTheme.whiteText),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<
+          SeriesContinuousPlaybackCubit,
+          SeriesContinuousPlaybackState
+        >(
+          listenWhen: (previous, current) =>
+              !previous.isFailed && current.isFailed,
+          listener: (context, state) =>
+              widget.onUnavailable(state.episodeIndex),
         ),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: NavRoundedShell(
-              innerColor: colors.surfaceContainerHigh,
-              // The bar under the player already keeps clear of the home
-              // indicator, so the overlay must not keep clear of it again.
-              child: MediaQuery.removePadding(
-                context: context,
-                removeBottom: bottomBar != null,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (_controller.isInitialized)
-                      VideoItemWidget(
-                        controller: _controller,
-                        shouldPortraitExpand: feedFillsViewport(
-                          shouldPortraitExpand: true,
-                          largeScreenLayout: AdaptiveLayoutScope.isEnabledOf(
-                            context,
+        BlocListener<
+          SeriesContinuousPlaybackCubit,
+          SeriesContinuousPlaybackState
+        >(
+          listenWhen: (previous, current) =>
+              !identical(previous.currentEpisode, current.currentEpisode),
+          listener: (context, state) =>
+              widget.onEpisodeShown?.call(state.currentEpisode),
+        ),
+        BlocListener<
+          SeriesContinuousPlaybackCubit,
+          SeriesContinuousPlaybackState
+        >(
+          listenWhen: (previous, current) =>
+              previous.progress != current.progress,
+          listener: (context, state) {
+            final progress = PlaybackProgressScope.maybeOf(context);
+            if (progress != null) progress.value = state.progress;
+          },
+        ),
+        BlocListener<VideoVolumeCubit, VideoVolumeState>(
+          listener: (context, state) => playback.setVolume(state.volume),
+        ),
+      ],
+      child: Scaffold(
+        backgroundColor: colors.surface,
+        extendBodyBehindAppBar: true,
+        appBar: DiVineAppBar(
+          title: widget.listName,
+          showBackButton: true,
+          onBackPressed: widget.onExit,
+          backgroundMode: DiVineAppBarBackgroundMode.transparent,
+          forceMaterialTransparency: true,
+          systemOverlayStyle: VineTheme.statusBarStyle,
+          expandLeadingHitArea: true,
+          // Mute, captions, and edit and delete for the creator's own
+          // episodes, as over any other video.
+          customActions: [FeedSettingsMenu(video: episode)],
+          style: DiVineAppBarStyle.overMediaStyle.copyWith(
+            horizontalPadding: 12,
+            leadingWidth: 72,
+            titleStyle: VineTheme.titleMediumFont(color: VineTheme.whiteText),
+          ),
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: NavRoundedShell(
+                innerColor: colors.surfaceContainerHigh,
+                // The bar under the player already keeps clear of the home
+                // indicator, so the overlay must not keep clear of it again.
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeBottom: bottomBar != null,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (playback.player.isInitialized)
+                        VideoItemWidget(
+                          controller: playback.player,
+                          shouldPortraitExpand: feedFillsViewport(
+                            shouldPortraitExpand: true,
+                            largeScreenLayout: AdaptiveLayoutScope.isEnabledOf(
+                              context,
+                            ),
+                            window: MediaQuery.sizeOf(context),
                           ),
-                          window: MediaQuery.sizeOf(context),
                         ),
-                      ),
-                    if (!_pictureShown && starting.thumbnailUrl != null)
-                      IgnorePointer(
-                        child: VineCachedImage(
-                          imageUrl: starting.thumbnailUrl!,
+                      if (!view.pictureShown && starting.thumbnailUrl != null)
+                        IgnorePointer(
+                          child: VineCachedImage(
+                            imageUrl: starting.thumbnailUrl!,
+                          ),
                         ),
-                      ),
-                    for (final (index, shown) in widget.episodes.indexed)
-                      if (_shownIds.contains(shown.id))
-                        _EpisodeSession(
-                          key: ValueKey(shown.id),
-                          episode: shown,
-                          episodeIndex: index,
-                          controller: _loaded ? _controller : null,
-                          isVisible: exposed,
-                          trafficSource: widget.trafficSource,
-                          overlay: index == _episodeIndex
-                              ? _EpisodeOverlay(
-                                  episode: episode,
-                                  episodeIndex: _episodeIndex,
-                                  controller: _loaded ? _controller : null,
-                                  listName: widget.listName,
-                                  isVisible: exposed,
-                                  heartTrigger: _heartTrigger,
-                                  onTap: _togglePlayback,
-                                  onDoubleTapDown: _likeOnDoubleTap,
-                                )
-                              : null,
-                        ),
-                  ],
+                      for (final (index, shown) in episodes.indexed)
+                        if (view.shownIds.contains(shown.id))
+                          _EpisodeSession(
+                            key: ValueKey(shown.id),
+                            episode: shown,
+                            episodeIndex: index,
+                            controller: controller,
+                            isVisible: exposed,
+                            trafficSource: widget.trafficSource,
+                            overlay: index == episodeIndex
+                                ? _EpisodeOverlay(
+                                    episode: episode,
+                                    episodeIndex: episodeIndex,
+                                    controller: controller,
+                                    listName: widget.listName,
+                                    isVisible: exposed,
+                                    heartTrigger: _heartTrigger,
+                                    onTap: playback.togglePlayback,
+                                    onDoubleTapDown: _likeOnDoubleTap,
+                                  )
+                                : null,
+                          ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          ?bottomBar,
-        ],
+            ?bottomBar,
+          ],
+        ),
       ),
     );
   }
