@@ -96,7 +96,7 @@ class AppCompositionRoot extends ConsumerWidget {
     // The two app-shell badge cubits + their repository-sync listeners live
     // in AppShellBadgeScope so this tree and its test pump the exact same eager
     // (`lazy: false`) wiring that stops the #6115 re-entrant create.
-    return SavedSoundsScope(
+    final scopedApp = SavedSoundsScope(
       service: ref.watch(savedSoundsServiceProvider),
       // A stream, not a watched value: SavedSoundsScope sits above
       // MaterialApp.router, so keying its BlocProvider on the resolved
@@ -171,19 +171,6 @@ class AppCompositionRoot extends ConsumerWidget {
                 analyticsTracker: ref.read(authAnalyticsTrackerProvider),
               ),
             ),
-            BlocProvider(
-              create: (_) => AppUpdateBloc(
-                repository: AppUpdateRepository(
-                  appVersionClient: AppVersionClient(),
-                  sharedPreferences: ref.read(sharedPreferencesProvider),
-                  currentVersion: packageInfo.version,
-                  // Real install source resolved at startup (Play / App Store
-                  // / TestFlight / Zapstore / sideload) — drives the correct
-                  // download URL for update nudges. Was hardcoded `sideload`.
-                  installSource: ref.read(installSourceProvider),
-                ),
-              )..add(const AppUpdateCheckRequested()),
-            ),
             // Keep list state above routes and follow repository changes without
             // rebuilding the navigator when the signed-in account changes.
             BlocProvider(
@@ -241,6 +228,25 @@ class AppCompositionRoot extends ConsumerWidget {
           ),
         ),
       ),
+    );
+
+    // Above SavedSoundsScope, which re-keys on the account and so remounts
+    // everything below it once the saved session is restored. Below it, the
+    // bloc would restart, find the version check already done today and hide
+    // the update it had just announced.
+    return BlocProvider(
+      create: (_) => AppUpdateBloc(
+        repository: AppUpdateRepository(
+          appVersionClient: AppVersionClient(),
+          sharedPreferences: ref.read(sharedPreferencesProvider),
+          currentVersion: packageInfo.version,
+          // Real install source resolved at startup (Play / App Store
+          // / TestFlight / Zapstore / sideload) — drives the correct
+          // download URL for update nudges. Was hardcoded `sideload`.
+          installSource: ref.read(installSourceProvider),
+        ),
+      )..add(const AppUpdateCheckRequested()),
+      child: scopedApp,
     );
   }
 }

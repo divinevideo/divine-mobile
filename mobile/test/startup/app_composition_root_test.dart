@@ -12,6 +12,7 @@ import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:notification_repository/notification_repository.dart';
+import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/blocs/dm/conversation_list/protected_minor_inbox_gate.dart';
 import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
 import 'package:openvine/features/appearance/bloc/appearance_cubit.dart';
@@ -458,6 +460,9 @@ void main() {
         final container = ProviderScope.containerOf(
           tester.element(find.byType(GeoBlockingGate)),
         );
+        final updateBloc = tester
+            .element(find.byType(GeoBlockingGate))
+            .read<AppUpdateBloc>();
 
         geoChecks.single.complete(allowed);
         await tester.pump();
@@ -486,6 +491,13 @@ void main() {
         await tester.pump();
         expect(geoChecks, hasLength(2));
         expect(find.byType(AppLifecycleHandler), findsNothing);
+
+        // The update check outlives the remount: a fresh bloc would find the
+        // check already done today and drop the update it had announced.
+        expect(
+          tester.element(find.byType(GeoBlockingGate)).read<AppUpdateBloc>(),
+          same(updateBloc),
+        );
 
         // The resume lands while no AppLifecycleHandler is mounted.
         tester.binding.handleAppLifecycleStateChanged(
