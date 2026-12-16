@@ -43,7 +43,7 @@ class VideoItemWidget extends StatefulWidget {
   /// Where a contained (letterboxed) video sits in its layout bounds.
   ///
   /// Only a [BoxFit.contain] fit leaves room to place the video in; a
-  /// covering video stays centered, so its crop is the same on every side.
+  /// covering video stays centered, so it is cropped evenly.
   final Alignment letterboxAlignment;
 
   @override

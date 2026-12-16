@@ -65,7 +65,8 @@ class BlurredVideoBackdrop extends StatelessWidget {
   final double? videoAspectRatio;
 
   /// Where the contained video sits in the box, which decides where its
-  /// letterbox bars are. Matches the player's alignment.
+  /// letterbox bars are. Pass the player's alignment, so the bars line up
+  /// with the video.
   final Alignment videoAlignment;
 
   /// Whether to bake a blurred poster when there is no [blurhash].
@@ -313,10 +314,10 @@ List<Rect> letterboxBands(Rect video, Size box) {
 /// Where the fullscreen feed places a video it letterboxes above and below:
 /// a square video, or any video that does not fill the viewport.
 ///
-/// Above center, so the title and the subtitles under it, which sit at the
-/// bottom of the page, cover less of the picture. A quarter of the way up
-/// keeps the video below the feed's header on phones with a notch or island.
-/// A video that fills the viewport is cropped evenly instead.
+/// Above center, so the subtitles and the title below them, at the bottom of
+/// the page, cover less of the picture. A quarter of the way from center to
+/// the top keeps the video below the feed's header on phones with a notch or
+/// island. A video that fills the viewport is cropped evenly instead.
 const Alignment feedLetterboxAlignment = Alignment(0, -0.25);
 
 /// The rect a video of [aspectRatio] occupies when `BoxFit.contain`-fitted in

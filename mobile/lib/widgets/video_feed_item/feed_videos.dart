@@ -2481,7 +2481,7 @@ class _FeedLoadingOrRestrictedOverlayViewState
                     shouldPortraitExpand: shouldPortraitExpand,
                   ),
                   // The placeholder paints the page background, so the bars
-                  // go over it; they never reach the poster in the middle.
+                  // go over it; they never reach the poster between them.
                   _LetterboxBackdrop(
                     video: video,
                     shouldPortraitExpand: shouldPortraitExpand,

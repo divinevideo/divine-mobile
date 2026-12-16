@@ -45,10 +45,10 @@ class VideoTileLanding {
 ///
 /// The page decides the frame, not the transition: a video that
 /// [coversViewport] fills the page, any other is fitted inside it at its
-/// [aspectRatio], at [feedLetterboxAlignment], the way the player letterboxes
-/// it. A corner of
-/// the frame that sits in the corner of a rounded clip around the page, such
-/// as the feed's rounded bottom, takes that clip's radius.
+/// [aspectRatio] and placed at [feedLetterboxAlignment], the way the player
+/// letterboxes it. A corner of the frame that sits in the corner of a rounded
+/// clip around the page, such as the feed's rounded bottom, takes that clip's
+/// radius.
 ///
 /// A target that [showsVideo] can also be read, so the picture flying back
 /// into the tile on close starts as the page the player was showing.
