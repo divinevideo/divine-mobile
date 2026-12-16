@@ -6821,6 +6821,17 @@ class AppLocalizationsZh extends AppLocalizations {
       '从 App Store 安装 Divine，即可添加内容凭证。';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle => '动画未下载成功';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return '无法下载$names的动画。请重试，或继续使用静态版本。';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill => '使用静态版本';
+
+  @override
   String get videoMetadataGenerationFailed => '生成失败';
 
   @override
@@ -12341,6 +12352,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine 原创';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return '无法下载$names的动画。';
+  }
 
   @override
   String get videoEditorStickersStill => '静态';

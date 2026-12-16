@@ -1,14 +1,18 @@
 // ABOUTME: Widget tests for VideoEditorSticker: bundled raster stickers, the
 // ABOUTME: legacy SVGs older drafts still name, and network stickers.
 
+import 'dart:io';
+
 import 'package:divine_ui/divine_ui.dart' show DivineIcon;
 import 'package:flutter/rendering.dart' show RenderImage;
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:models/models.dart'
     show LocalizedText, StickerData, StickerPackData;
+import 'package:openvine/blocs/video_editor/animated_stickers/animated_stickers_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 
@@ -210,8 +214,43 @@ void main() {
           .widgetList<Image>(find.byType(Image))
           .map((image) => image.image);
 
-      testWidgets('shows the light version, then the still image, until the '
-          'full-size one is loaded', (tester) async {
+      testWidgets('keeps the full-size one once it is on the canvas, and '
+          'shows the light one until then', (tester) async {
+        final directory = Directory.systemTemp.createTempSync('sticker');
+        addTearDown(() => directory.deleteSync(recursive: true));
+        final documents = serveAnimatedStickers(directory: directory);
+        final stickers = AnimatedStickersCubit();
+        addTearDown(stickers.close);
+
+        await tester.pumpWidget(
+          BlocProvider.value(
+            value: stickers,
+            child: buildTestWidget(
+              sticker: animatedTestSticker,
+              enableLimitCacheSize: false,
+            ),
+          ),
+        );
+        expect(shownImages(tester), [
+          animationAt(animatedTestStickerPreviewUrl),
+          const AssetImage('assets/divine_stickers/heart.webp'),
+        ]);
+
+        // The file is real, so it arrives outside the test's own clock.
+        for (var i = 0; i < 100 && stickers.state.keptPaths.isEmpty; i++) {
+          await tester.runAsync(pumpEventQueue);
+          await tester.pump();
+        }
+        await tester.pump();
+        expect(
+          shownImages(tester).first,
+          FileImage(File('${documents.path}/animated_sticker_heart.webp')),
+        );
+      });
+
+      testWidgets('downloads no full-size one outside the editor', (
+        tester,
+      ) async {
         serveAnimatedStickers();
         await tester.pumpWidget(
           buildTestWidget(
@@ -221,7 +260,6 @@ void main() {
         );
 
         expect(shownImages(tester), [
-          animationAt(animatedTestStickerUrl),
           animationAt(animatedTestStickerPreviewUrl),
           const AssetImage('assets/divine_stickers/heart.webp'),
         ]);

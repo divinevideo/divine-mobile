@@ -2,14 +2,20 @@
 // ABOUTME: versions, the legacy SVG stickers older drafts still name, and
 // ABOUTME: cached network images.
 
+import 'dart:io';
+
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show StickerAnimation, StickerData;
+import 'package:openvine/blocs/video_editor/animated_stickers/animated_stickers_cubit.dart';
 import 'package:openvine/models/video_editor/sticker_group.dart';
 import 'package:openvine/utils/animated_sticker.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_group.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Rehydrates a [VideoEditorSticker] from a serialized
 /// [StickerData] map produced during state-history export, or a
@@ -163,8 +169,10 @@ class VideoEditorSticker extends StatelessWidget {
 /// Renders the moving version of a bundled sticker, or the still one while it
 /// loads and when it cannot be loaded.
 ///
-/// With [enableLimitCacheSize] it is the light version. Without, the light one
-/// the picker already loaded keeps moving until the full-size one is here.
+/// With [enableLimitCacheSize] it is the light version. Without, it is the
+/// full-size one in the editor, which the [AnimatedStickersCubit] downloads as
+/// soon as the sticker is on the canvas; until then, and outside the editor,
+/// the light one moves in its place.
 ///
 /// Holds on its first frame when the system asks for reduced motion, as every
 /// [Image] does.
@@ -181,13 +189,12 @@ class _AnimatedImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final still = _AssetImage(
-      assetPath: sticker.assetPath!,
-      enableLimitCacheSize: enableLimitCacheSize,
-    );
     final preview = _LoadingImage(
       image: animatedStickerPreviewImage(sticker),
-      placeholder: still,
+      placeholder: _AssetImage(
+        assetPath: sticker.assetPath!,
+        enableLimitCacheSize: enableLimitCacheSize,
+      ),
     );
 
     // Laid out at the animation's size from the start: it can be wider or
@@ -200,12 +207,58 @@ class _AnimatedImage extends StatelessWidget {
           height: animation.height.toDouble(),
           child: enableLimitCacheSize
               ? preview
-              : _LoadingImage(
-                  image: animatedStickerImage(sticker),
-                  placeholder: preview,
-                ),
+              : _KeptAnimatedImage(sticker: sticker, placeholder: preview),
         ),
       ),
+    );
+  }
+}
+
+/// Renders the full-size file the editor keeps for [sticker], or [placeholder]
+/// until it has one and where there is no editor around it.
+class _KeptAnimatedImage extends StatefulWidget {
+  const _KeptAnimatedImage({required this.sticker, required this.placeholder});
+
+  final StickerData sticker;
+  final Widget placeholder;
+
+  @override
+  State<_KeptAnimatedImage> createState() => _KeptAnimatedImageState();
+}
+
+class _KeptAnimatedImageState extends State<_KeptAnimatedImage> {
+  @override
+  void initState() {
+    super.initState();
+    _keep();
+  }
+
+  @override
+  void didUpdateWidget(_KeptAnimatedImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sticker != widget.sticker) _keep();
+  }
+
+  void _keep() {
+    // Null outside the editor, such as while a draft is captured for export.
+    final stickers = context.read<AnimatedStickersCubit?>();
+    if (stickers == null) return;
+    runDetached(
+      stickers.keep(widget.sticker),
+      'keep the file of an animated sticker',
+      logName: 'VideoEditorSticker',
+      category: LogCategory.video,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final path = context.select(
+      (AnimatedStickersCubit? cubit) => cubit?.state.keptPaths[widget.sticker],
+    );
+    return _LoadingImage(
+      image: path == null ? null : FileImage(File(path)),
+      placeholder: widget.placeholder,
     );
   }
 }

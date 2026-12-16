@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/video_editor/animated_stickers/animated_stickers_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
@@ -151,6 +152,7 @@ void main() {
           fromLibrary: false,
           child: MultiBlocProvider(
             providers: [
+              BlocProvider(create: (_) => AnimatedStickersCubit()),
               BlocProvider<VideoEditorMainBloc>.value(
                 value: mainBlocOverride ?? mainBloc,
               ),

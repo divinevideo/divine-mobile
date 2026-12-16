@@ -3498,6 +3498,9 @@
   "videoMetadataC2paUnavailableBody": "Divine کا یہ ورژن آپ کی ویڈیوز میں مواد اسناد شامل نہیں کر سکتا۔ آپ پھر بھی انہیں معمول کے مطابق پوسٹ کر سکتے ہیں۔",
   "videoMetadataC2paUnavailableNoteAndroid": "مواد اسناد شامل کرنے کے لیے Divine کو Zapstore یا Google Play سے انسٹال کریں۔",
   "videoMetadataC2paUnavailableNoteIos": "مواد اسناد شامل کرنے کے لیے Divine کو App Store سے انسٹال کریں۔",
+  "videoMetadataAnimatedStickersMissingTitle": "اینیمیشن ڈاؤن لوڈ نہیں ہوئی",
+  "videoMetadataAnimatedStickersMissingBody": "ہم {names} کی اینیمیشن ڈاؤن لوڈ نہیں کر سکے۔ دوبارہ کوشش کریں، یا ساکن ورژن کے ساتھ جاری رکھیں۔",
+  "videoMetadataAnimatedStickersMissingUseStill": "ساکن ورژن استعمال کریں",
   "videoMetadataGenerationFailed": "بنانا ناکام",
   "@videoMetadataGenerationFailed": {
     "description": "Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button."
@@ -6130,6 +6133,7 @@
   "videoEditorHideTimelineSemanticLabel": "ٹائم لائن چھپائیں",
   "videoEditorFeedPreviewContent": "ان علاقوں کے پیچھے مواد رکھنے سے گریز کریں۔",
   "videoEditorStickersDivineOriginals": "Divine اوریجنلز",
+  "videoEditorAnimatedStickerDownloadFailed": "ہم {names} کی اینیمیشن ڈاؤن لوڈ نہیں کر سکے۔",
   "videoEditorStickersStill": "ساکن",
   "videoEditorStickersAnimated": "متحرک",
   "videoEditorStickersModeSemanticLabel": "ساکن یا متحرک اسٹیکرز",

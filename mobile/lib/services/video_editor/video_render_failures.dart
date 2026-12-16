@@ -2,6 +2,7 @@
 // ABOUTME: Keeps render error telemetry stable across service refactors
 
 import 'package:flutter/services.dart';
+import 'package:models/models.dart' show StickerData;
 import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
 import 'package:openvine/utils/disk_full_error.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -44,6 +45,16 @@ class VideoRenderFailedException implements Exception {
   String toString() =>
       'VideoRenderFailedException(${reason.traceValue})'
       '${cause == null ? '' : ': $cause'}';
+}
+
+/// Thrown when animated stickers of the video could not be downloaded, and
+/// names them, so the user can be asked what to do about each.
+class StickersUnavailableException extends VideoRenderFailedException {
+  const StickersUnavailableException(this.stickers, {super.cause})
+    : super(VideoRenderFailureReason.stickerUnavailable);
+
+  /// The stickers without their moving file, each once.
+  final List<StickerData> stickers;
 }
 
 const _diskFullLabel = 'disk_full';

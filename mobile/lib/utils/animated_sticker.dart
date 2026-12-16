@@ -1,6 +1,6 @@
-// ABOUTME: Where the moving version of a Divine sticker is loaded from: the
-// ABOUTME: file named like its still image, downloaded into a cache of its own,
-// ABOUTME: and a light preview of it for the picker.
+// ABOUTME: Where the moving version of a Divine sticker is loaded from: a
+// ABOUTME: light preview for the picker, cached, and the full-size file of one
+// ABOUTME: placed on a video, kept in the documents directory with its draft.
 
 import 'dart:async';
 import 'dart:io';
@@ -13,6 +13,9 @@ import 'package:models/models.dart' show StickerData;
 import 'package:openvine/config/app_config.dart';
 import 'package:openvine/constants/storage_cache_constants.dart';
 import 'package:openvine/utils/async_utils.dart';
+import 'package:openvine/utils/json_tree_rewrite.dart';
+import 'package:openvine/utils/path_resolver.dart';
+import 'package:path/path.dart' as p;
 
 /// Replaces [AppConfig.animatedStickersUrl] in tests; reset it to `null` in
 /// `tearDown`.
@@ -36,8 +39,9 @@ final openVineStickerCache = MediaCacheManager(
   config: const MediaCacheConfig(
     cacheKey: kStickerCacheDirectoryName,
     stalePeriod: Duration(days: 30),
-    // Every sticker, light and full-size, with room for more.
-    maxNrOfCacheObjects: 500,
+    // The light version of every sticker, with room for more. A full-size
+    // file only passes through on its way to the documents directory.
+    maxNrOfCacheObjects: 250,
     maxCacheSizeBytes: kStickerCacheMaxSizeBytes,
     defaultExtension: '.webp',
   ),
@@ -69,24 +73,18 @@ String? animatedStickerUrl(StickerData sticker) {
 /// picker shows every sticker, and all 180 full-size files come to 83 MB.
 const _previewFolder = 'preview';
 
-/// The full-size image of the moving version [sticker] shows, or `null` when
-/// it has none; see [animatedStickerUrl].
-MediaCacheImageProvider? animatedStickerImage(StickerData sticker) =>
-    _imageAt(animatedStickerUrl(sticker));
-
-/// The light version of [animatedStickerImage], for the picker and for the
-/// canvas while the full-size one loads.
+/// The light version of the moving image [sticker] shows, for the picker and
+/// for the canvas until the full-size one is kept, or `null` when it has none;
+/// see [animatedStickerUrl].
 MediaCacheImageProvider? animatedStickerPreviewImage(StickerData sticker) {
   final url = animatedStickerUrl(sticker);
   if (url == null) return null;
   final name = url.lastIndexOf('/');
-  return _imageAt(
+  return MediaCacheImageProvider(
     '${url.substring(0, name)}/$_previewFolder${url.substring(name)}',
+    cacheManager: _cache,
   );
 }
-
-MediaCacheImageProvider? _imageAt(String? url) =>
-    url == null ? null : MediaCacheImageProvider(url, cacheManager: _cache);
 
 /// How long the download of a sticker may go without a byte before the
 /// attempt counts as stalled. A slow one that keeps delivering is not.
@@ -95,25 +93,72 @@ const _stallTimeout = Duration(seconds: 20);
 /// Further attempts after the first failed one.
 const _maxRetries = 2;
 
-/// The frames of the moving version at [url], an [animatedStickerUrl],
-/// downloaded unless the canvas already did. The caller disposes their images.
+/// The name [keepAnimatedSticker] keeps the full-size file of [sticker] under
+/// in the documents directory, or `null` when it holds still.
+///
+/// One file per sticker rather than per draft: drafts that show the same one
+/// share it, and it goes with the last of them.
+String? keptAnimatedStickerName(StickerData sticker) {
+  final assetPath = sticker.assetPath;
+  if (sticker.animation == null || assetPath == null) return null;
+  return _keptName(assetPath);
+}
+
+String _keptName(String assetPath) =>
+    'animated_sticker_${assetPath.split('/').last}';
+
+/// Where the files of the animated stickers anywhere in the serialized editor
+/// [history] are kept, whether or not they have been downloaded yet.
+///
+/// Walks the whole history: an undone sticker is still durable draft state
+/// that putting it back would show.
+Set<String> keptAnimatedStickerPathsInHistory(
+  Map<String, dynamic> history,
+  String documentsPath,
+) {
+  final paths = <String>{};
+  rewriteJsonMaps(history, (map) {
+    if (map case {'assetPath': final String assetPath, 'animation': Map()}) {
+      paths.add(p.join(documentsPath, _keptName(assetPath)));
+    }
+    return null;
+  });
+  return paths;
+}
+
+/// The full-size moving file of [sticker], which has an [animatedStickerUrl],
+/// downloaded into the documents directory unless it is already there.
+///
+/// Kept there rather than in the cache, which the system and Settings may
+/// empty: a draft names the file among those it owns, so once a sticker is on
+/// the canvas, exporting it does not need the network.
 ///
 /// An attempt that stalls, fails or brings no animation drops what the cache
-/// holds for [url] and starts over, so neither a stuck download nor a wrong
-/// file stands in the way of the next one.
+/// holds for it and starts over, so neither a stuck download nor a wrong file
+/// stands in the way of the next one.
 ///
 /// Throws what the last attempt failed with: a [MediaCacheImageLoadException]
-/// when nothing could be downloaded, a [FormatException] for a still image.
-Future<List<ui.FrameInfo>> loadAnimatedStickerFrames(String url) async {
+/// when nothing could be downloaded, a [FormatException] for a still image, a
+/// [FileSystemException] when the file could not be written.
+Future<File> keepAnimatedSticker(StickerData sticker) async {
+  final url = animatedStickerUrl(sticker)!;
+  final kept = File(
+    p.join(await getDocumentsPath(), keptAnimatedStickerName(sticker)),
+  );
   final scope = AsyncScope(debugName: 'AnimatedSticker');
   try {
     return await scope.retryWithBackoff(
       operation: () async {
+        if (kept.existsSync() && await _isAnimation(kept)) return kept;
         try {
-          return await _decode(await _download(url));
-        } catch (_) {
+          final file = await _download(url);
+          if (!await _isAnimation(file)) {
+            // A still image in its place would ship the sticker frozen.
+            throw FormatException('Not an animation', file.path);
+          }
+          return await _moveInto(file, kept);
+        } finally {
           await _cache.removeCachedFile(url);
-          rethrow;
         }
       },
       maxRetries: _maxRetries,
@@ -122,6 +167,55 @@ Future<List<ui.FrameInfo>> loadAnimatedStickerFrames(String url) async {
     );
   } finally {
     scope.dispose();
+  }
+}
+
+/// Puts a copy of [file] at [kept] in one step, so nothing ever reads a half
+/// written one. A copy left behind by a crash is a `.webp` no draft names,
+/// which the leftover sweep removes.
+Future<File> _moveInto(File file, File kept) async {
+  final copy = await file.copy(
+    '${p.withoutExtension(kept.path)}'
+    '.${DateTime.now().microsecondsSinceEpoch}${p.extension(kept.path)}',
+  );
+  return copy.rename(kept.path);
+}
+
+/// The frames of the moving version of [sticker], from the file
+/// [keepAnimatedSticker] keeps. The caller disposes their images.
+///
+/// Throws as [keepAnimatedSticker] does.
+Future<List<ui.FrameInfo>> loadAnimatedStickerFrames(
+  StickerData sticker,
+) async {
+  final file = await keepAnimatedSticker(sticker);
+  final codec = await ui.instantiateImageCodec(await file.readAsBytes());
+  final frames = <ui.FrameInfo>[];
+  try {
+    for (var i = 0; i < codec.frameCount; i++) {
+      frames.add(await codec.getNextFrame());
+    }
+    return frames;
+  } catch (_) {
+    for (final frame in frames) {
+      frame.image.dispose();
+    }
+    rethrow;
+  } finally {
+    codec.dispose();
+  }
+}
+
+/// Whether [file] is an image of more than one frame.
+Future<bool> _isAnimation(File file) async {
+  try {
+    final codec = await ui.instantiateImageCodec(await file.readAsBytes());
+    final frameCount = codec.frameCount;
+    codec.dispose();
+    return frameCount > 1;
+  } on Object {
+    // Not an image at all, such as the page of a captive portal.
+    return false;
   }
 }
 
@@ -161,27 +255,5 @@ Future<void> _appInForeground() async {
       } finally {
         listener.dispose();
       }
-  }
-}
-
-Future<List<ui.FrameInfo>> _decode(File file) async {
-  final codec = await ui.instantiateImageCodec(await file.readAsBytes());
-  final frames = <ui.FrameInfo>[];
-  try {
-    // A still image in its place would ship the sticker frozen.
-    if (codec.frameCount < 2) {
-      throw FormatException('Not an animation', file.path);
-    }
-    for (var i = 0; i < codec.frameCount; i++) {
-      frames.add(await codec.getNextFrame());
-    }
-    return frames;
-  } catch (_) {
-    for (final frame in frames) {
-      frame.image.dispose();
-    }
-    rethrow;
-  } finally {
-    codec.dispose();
   }
 }

@@ -278,7 +278,8 @@ void main() {
         meta: animatedTestSticker.toJson(),
       );
 
-      Future<({int width, int height, List<int> centre})> read(
+      Future<({int width, int height, List<int> centre, List<int> corner})>
+      read(
         Uint8List bytes,
       ) async {
         final codec = await ui.instantiateImageCodec(bytes);
@@ -289,6 +290,7 @@ void main() {
           width: image.width,
           height: image.height,
           centre: pixels.sublist(centre, centre + 4).toList(),
+          corner: pixels.sublist(0, 4).toList(),
         );
         image.dispose();
         codec.dispose();
@@ -380,13 +382,75 @@ void main() {
         await expectLater(
           export(captured),
           throwsA(
-            isA<VideoRenderFailedException>().having(
-              (error) => error.reason,
-              'reason',
-              VideoRenderFailureReason.stickerUnavailable,
+            isA<StickersUnavailableException>().having(
+              (error) => error.stickers,
+              'stickers',
+              [animatedTestSticker],
             ),
           ),
         );
+      });
+
+      test('are named all at once when several cannot be downloaded', () async {
+        serveAnimatedStickers();
+        final fire = animatedTestSticker.copyWith(
+          assetPath: 'assets/divine_stickers/fire.webp',
+        );
+        final layers = [
+          await _captured(animated(), const ui.Size(2, 1)),
+          await _captured(animated(), const ui.Size(2, 1)),
+          await _captured(
+            WidgetLayer(widget: const SizedBox(), meta: fire.toJson()),
+            const ui.Size(2, 1),
+          ),
+        ];
+
+        await expectLater(
+          keepAnimatedStickersOf(layers),
+          throwsA(
+            isA<StickersUnavailableException>().having(
+              (error) => error.stickers,
+              'stickers',
+              unorderedEquals([animatedTestSticker, fire]),
+            ),
+          ),
+        );
+      });
+
+      test('export as their still image, whole, once the user chose '
+          'that', () async {
+        serveAnimatedStickers();
+        final captured = await _captured(animated(), const ui.Size(200, 100));
+
+        final still = await withStillStickers(
+          [captured],
+          {animatedTestSticker.assetPath!},
+        );
+        // Nothing left to download: the export goes through offline.
+        await keepAnimatedStickersOf(still);
+        final exported = (await withStickerFrames(
+          still,
+          _timeline(const Duration(seconds: 6)),
+        )).single;
+
+        expect(exported, same(still.single));
+        final image = await read(exported.bytes);
+        // As wide as the animation, with the heart in its middle.
+        expect((image.width, image.height), (400, 200));
+        expect(image.centre.last, greaterThan(200));
+        expect(image.corner.last, 0);
+      });
+
+      test('keep moving when the user chose a still for another one', () async {
+        serveAnimatedStickers();
+        final captured = await _captured(animated(), const ui.Size(2, 1));
+
+        final layers = await withStillStickers(
+          [captured],
+          {'assets/divine_stickers/fire.webp'},
+        );
+
+        expect(layers.single, same(captured));
       });
 
       test('export as the still the canvas shows in a build that cannot '

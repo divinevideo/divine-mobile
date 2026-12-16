@@ -3498,6 +3498,9 @@
   "videoMetadataC2paUnavailableBody": "Versi Divine ini tidak dapat membenamkan kelayakan kandungan dalam video anda. Anda masih boleh menyiarkannya seperti biasa.",
   "videoMetadataC2paUnavailableNoteAndroid": "Pasang Divine dari Zapstore atau Google Play untuk menambah kelayakan kandungan.",
   "videoMetadataC2paUnavailableNoteIos": "Pasang Divine dari App Store untuk menambah kelayakan kandungan.",
+  "videoMetadataAnimatedStickersMissingTitle": "Animasi tidak dimuat turun",
+  "videoMetadataAnimatedStickersMissingBody": "Kami tidak dapat memuat turun animasi untuk {names}. Cuba lagi, atau teruskan dengan versi statik.",
+  "videoMetadataAnimatedStickersMissingUseStill": "Guna versi statik",
   "videoMetadataGenerationFailed": "Penjanaan gagal",
   "@videoMetadataGenerationFailed": {
     "description": "Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button."
@@ -6130,6 +6133,7 @@
   "videoEditorHideTimelineSemanticLabel": "Sembunyikan garis masa",
   "videoEditorFeedPreviewContent": "Elakkan meletakkan kandungan di belakang kawasan ini.",
   "videoEditorStickersDivineOriginals": "Divine Originals",
+  "videoEditorAnimatedStickerDownloadFailed": "Kami tidak dapat memuat turun animasi untuk {names}.",
   "videoEditorStickersStill": "Statik",
   "videoEditorStickersAnimated": "Animasi",
   "videoEditorStickersModeSemanticLabel": "Pelekat statik atau animasi",

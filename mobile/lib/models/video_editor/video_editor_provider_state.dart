@@ -2,7 +2,8 @@
 // ABOUTME: Tracks editing state with export stages and computed properties for UI state
 
 import 'package:flutter/widgets.dart';
-import 'package:models/models.dart' show AudioEvent, InspiredByInfo;
+import 'package:models/models.dart'
+    show AudioEvent, InspiredByInfo, StickerData;
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
@@ -30,6 +31,8 @@ class VideoEditorProviderState {
     this.isProcessing = false,
     this.renderFailed = false,
     this.renderFailureReason,
+    this.unavailableStickers = const [],
+    this.stillStickers = const {},
     this.c2paSigningFailed = false,
     this.isSavingDraft = false,
     this.isPosting = false,
@@ -86,6 +89,17 @@ class VideoEditorProviderState {
   /// preview asks them to free up space instead (#7125). Follows
   /// [renderFailed]'s lifecycle.
   final VideoRenderFailureReason? renderFailureReason;
+
+  /// The animated stickers that did not download, when that is why the last
+  /// render failed. Follows [renderFailed]'s lifecycle.
+  final List<StickerData> unavailableStickers;
+
+  /// The asset paths of the animated stickers the user chose to render as
+  /// their still image, because they did not download.
+  ///
+  /// Holds until the user is done in the editor again, and is never stored with
+  /// the draft, which keeps them animated.
+  final Set<String> stillStickers;
 
   /// Whether the render produced a clip but no usable content credential /
   /// provenance manifest was attached.
@@ -421,6 +435,8 @@ class VideoEditorProviderState {
     bool? isProcessing,
     bool? renderFailed,
     VideoRenderFailureReason? renderFailureReason,
+    List<StickerData>? unavailableStickers,
+    Set<String>? stillStickers,
     bool? c2paSigningFailed,
     bool? isSavingDraft,
     bool? isPosting,
@@ -498,6 +514,10 @@ class VideoEditorProviderState {
       renderFailureReason: nextRenderFailed
           ? renderFailureReason ?? this.renderFailureReason
           : null,
+      unavailableStickers: nextRenderFailed
+          ? unavailableStickers ?? this.unavailableStickers
+          : const [],
+      stillStickers: stillStickers ?? this.stillStickers,
       // Invalidating the rendered clip also drops any pending C2PA prompt.
       c2paSigningFailed:
           !clearFinalRenderedClip &&

@@ -7418,6 +7418,19 @@ class AppLocalizationsRo extends AppLocalizations {
       'Instalează Divine din App Store ca să adaugi acreditări de conținut.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Animația nu s-a descărcat';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'Nu am putut descărca animația pentru $names. Încearcă din nou sau continuă cu versiunea statică.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Folosește versiunea statică';
+
+  @override
   String get videoMetadataGenerationFailed => 'Generarea a eșuat';
 
   @override
@@ -13311,6 +13324,11 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine Originale';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'Nu am putut descărca animația pentru $names.';
+  }
 
   @override
   String get videoEditorStickersStill => 'Statice';

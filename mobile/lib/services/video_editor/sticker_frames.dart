@@ -5,10 +5,11 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'dart:ui' show Size;
 
 import 'package:clock/clock.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:models/models.dart' show StickerData;
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
@@ -17,6 +18,7 @@ import 'package:openvine/models/video_editor/sticker_group.dart'
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/utils/animated_sticker.dart';
+import 'package:openvine/utils/disk_full_error.dart';
 import 'package:openvine/utils/rec_timer_paint.dart';
 import 'package:openvine/utils/sound_credit_paint.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -132,9 +134,8 @@ class _StickerPaint {
 /// [StickerLoopExportedLayer]. A sticker without an end moves until
 /// [timelineMap]'s editor timeline ends.
 ///
-/// Throws a [VideoRenderFailedException] for
-/// [VideoRenderFailureReason.stickerUnavailable] when an animated sticker
-/// cannot be loaded.
+/// Throws a [StickersUnavailableException] when an animated sticker cannot be
+/// loaded.
 Future<List<ExportedLayer>> withStickerFrames(
   List<ExportedLayer> layers,
   TransitionTimelineMap timelineMap, [
@@ -145,52 +146,93 @@ Future<List<ExportedLayer>> withStickerFrames(
     for (final item in layers)
       if (frames[item.layer.id] case final stickerFrames?)
         StickerFramesExportedLayer(item, stickerFrames)
-      else if (_animatedStickerUrlOf(item.layer) case final url?)
-        await _animatedStickerLoop(item, url)
+      else if (_movingStickerOf(item) case final sticker?)
+        await _animatedStickerLoop(item, sticker)
       else
         item,
   ];
 }
 
-/// The address of the animated sticker [layer] shows, or `null` for any other
-/// layer, and where the canvas shows the sticker's still image too because
-/// this build cannot load the moving one.
-String? _animatedStickerUrlOf(Layer layer) {
-  final meta = layer is WidgetLayer
-      ? layer.exportConfigs.meta ?? layer.meta
-      : null;
-  if (meta == null || !isAnimatedStickerMeta(meta)) return null;
-  return animatedStickerUrl(StickerData.fromJson(meta));
+/// Keeps the file of every animated sticker among [layers], so the render
+/// that follows does not need the network. Called before anything renders, so
+/// a missing one costs no waiting.
+///
+/// Throws a [StickersUnavailableException] naming all that could not be
+/// downloaded, or a [VideoRenderFailedException] for
+/// [VideoRenderFailureReason.insufficientStorage] on a full disk.
+Future<void> keepAnimatedStickersOf(Iterable<ExportedLayer> layers) async {
+  final stickers = {for (final item in layers) ?_movingStickerOf(item)};
+  final missing = <StickerData, Object>{};
+  await Future.wait([
+    for (final sticker in stickers)
+      keepAnimatedSticker(sticker).then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) {
+          missing[sticker] = error;
+          _logUnavailable(error, stackTrace);
+        },
+      ),
+  ]);
+  if (missing.isEmpty) return;
+  throw _unavailable(missing);
 }
 
-/// [item] with the frames of the animated sticker at [url], each finished the
-/// way the capture finished its still.
+/// [layers] with the animated stickers whose asset is among [assetPaths]
+/// painted as their still image, because the user chose that over waiting for
+/// files that do not download.
+Future<List<ExportedLayer>> withStillStickers(
+  List<ExportedLayer> layers,
+  Set<String> assetPaths,
+) async => [
+  for (final item in layers)
+    if (_movingStickerOf(item) case final sticker?
+        when assetPaths.contains(sticker.assetPath))
+      await _stillSticker(item, sticker)
+    else
+      item,
+];
+
+/// [parameters] with its captured layers as [withStillStickers] makes them.
+Future<CompleteParameters?> withStillStickerParameters(
+  CompleteParameters? parameters,
+  Set<String> assetPaths,
+) async {
+  if (parameters == null || assetPaths.isEmpty) return parameters;
+  return parameters.copyWith(
+    capturedLayers: await withStillStickers(
+      parameters.capturedLayers,
+      assetPaths,
+    ),
+  );
+}
+
+/// The animated sticker [item] still has to bring the frames of, or `null`
+/// for any other layer, and where the canvas shows the sticker's still image
+/// too because this build cannot load the moving one.
+StickerData? _movingStickerOf(ExportedLayer item) {
+  final layer = item.layer;
+  if (item is StillStickerExportedLayer || layer is! WidgetLayer) return null;
+  final meta = layer.exportConfigs.meta ?? layer.meta;
+  if (meta == null || !isAnimatedStickerMeta(meta)) return null;
+  final sticker = StickerData.fromJson(meta);
+  return animatedStickerUrl(sticker) == null ? null : sticker;
+}
+
+/// [item] with the frames of [sticker], each finished the way the capture
+/// finished its still.
 Future<StickerLoopExportedLayer> _animatedStickerLoop(
   ExportedLayer item,
-  String url,
+  StickerData sticker,
 ) async {
   final stopwatch = clock.stopwatch()..start();
-  final frames = await _animatedStickerFrames(url);
+  final frames = await _animatedStickerFrames(sticker);
   final loop = <({Uint8List bytes, Duration duration})>[];
   try {
-    final box = await _loopFrameBox(item, frames.first.image, frames.length);
+    final artwork = _sizeOf(frames.first.image);
+    final box = await _loopFrameBox(item, artwork, frames.length);
     for (final ui.FrameInfo(:image, :duration) in frames) {
       loop.add((
-        bytes: await _paintFrame(
-          item.layer,
-          _StickerPaint(
-            aspectRatio: image.width / image.height,
-            paint: (canvas, size, _) => canvas.drawImageRect(
-              image,
-              ui.Offset.zero &
-                  Size(image.width.toDouble(), image.height.toDouble()),
-              ui.Offset.zero & size,
-              ui.Paint()..filterQuality = ui.FilterQuality.medium,
-            ),
-          ),
-          box,
-          Duration.zero,
-        ),
+        bytes: await _paintArtwork(item.layer, image, artwork, box),
         duration: duration,
       ));
     }
@@ -209,27 +251,98 @@ Future<StickerLoopExportedLayer> _animatedStickerLoop(
   return StickerLoopExportedLayer(item, loop);
 }
 
-/// The frames of the animated sticker at [url].
+/// [item] as the still image of [sticker], where the canvas shows it while
+/// the moving one loads: whole, in the middle of the animation's own box.
 ///
-/// Throws a [VideoRenderFailedException] for
-/// [VideoRenderFailureReason.stickerUnavailable] when they cannot be loaded.
-Future<List<ui.FrameInfo>> _animatedStickerFrames(String url) async {
+/// Painted rather than taken from the capture, which holds whatever the
+/// canvas showed at that moment, such as a frame of the light version.
+Future<StillStickerExportedLayer> _stillSticker(
+  ExportedLayer item,
+  StickerData sticker,
+) async {
+  final asset = await rootBundle.load(sticker.assetPath!);
+  final codec = await ui.instantiateImageCodec(asset.buffer.asUint8List());
+  final image = (await codec.getNextFrame()).image;
+  codec.dispose();
   try {
-    return await loadAnimatedStickerFrames(url);
-  } catch (error, stackTrace) {
-    Log.error(
-      'Failed to load an animated sticker for render — the export stops '
-      'rather than shipping it standing still',
-      name: 'StickerFrames',
-      category: LogCategory.video,
-      error: error,
-      stackTrace: stackTrace,
+    final animation = sticker.animation!;
+    final artwork = Size(
+      animation.width.toDouble(),
+      animation.height.toDouble(),
     );
-    throw VideoRenderFailedException(
-      VideoRenderFailureReason.stickerUnavailable,
-      cause: error,
+    final box = await _loopFrameBox(item, artwork, 1);
+    return StillStickerExportedLayer(
+      item,
+      await _paintArtwork(item.layer, image, artwork, box),
     );
+  } finally {
+    image.dispose();
   }
+}
+
+Size _sizeOf(ui.Image image) =>
+    Size(image.width.toDouble(), image.height.toDouble());
+
+/// [image] whole, in the middle of a box shaped like [artwork], painted at
+/// [box] pixels for [layer].
+Future<Uint8List> _paintArtwork(
+  Layer layer,
+  ui.Image image,
+  Size artwork,
+  Size box,
+) => _paintFrame(
+  layer,
+  _StickerPaint(
+    aspectRatio: artwork.aspectRatio,
+    paint: (canvas, size, _) {
+      final source = _sizeOf(image);
+      final fitted = applyBoxFit(BoxFit.contain, source, size).destination;
+      canvas.drawImageRect(
+        image,
+        ui.Offset.zero & source,
+        Alignment.center.inscribe(fitted, ui.Offset.zero & size),
+        ui.Paint()..filterQuality = ui.FilterQuality.medium,
+      );
+    },
+  ),
+  box,
+  Duration.zero,
+);
+
+/// The frames of the animated [sticker].
+///
+/// Throws a [StickersUnavailableException] when they cannot be loaded.
+Future<List<ui.FrameInfo>> _animatedStickerFrames(StickerData sticker) async {
+  try {
+    return await loadAnimatedStickerFrames(sticker);
+  } catch (error, stackTrace) {
+    _logUnavailable(error, stackTrace);
+    throw _unavailable({sticker: error});
+  }
+}
+
+void _logUnavailable(Object error, StackTrace stackTrace) => Log.error(
+  'Failed to load an animated sticker for render — the export stops '
+  'rather than shipping it standing still',
+  name: 'StickerFrames',
+  category: LogCategory.video,
+  error: error,
+  stackTrace: stackTrace,
+);
+
+/// What the render fails with when [missing] stickers failed to load, each
+/// with the error it failed with. A full disk stops every one of them, and
+/// neither trying again nor a still sticker makes room.
+VideoRenderFailedException _unavailable(Map<StickerData, Object> missing) {
+  for (final error in missing.values) {
+    if (isDiskFullFileSystemError(error)) {
+      return VideoRenderFailedException.native(error);
+    }
+  }
+  return StickersUnavailableException(
+    missing.keys.toList(),
+    cause: missing.values.first,
+  );
 }
 
 /// The pixels each of [frameCount] frames like [artwork] is painted at: as
@@ -238,18 +351,18 @@ Future<List<ui.FrameInfo>> _animatedStickerFrames(String url) async {
 /// [stickerFramePixelBudget] for all of them.
 Future<Size> _loopFrameBox(
   ExportedLayer item,
-  ui.Image artwork,
+  Size artwork,
   int frameCount,
 ) async {
   final captured =
       _unturnedSize(
         item.logicalSize,
         item.layer.rotation,
-        artwork.width / artwork.height,
+        artwork.aspectRatio,
       ) *
       await _capturedPixelRatio(item);
   final box = item.layer.mask == null && captured.width > artwork.width
-      ? Size(artwork.width.toDouble(), artwork.height.toDouble())
+      ? artwork
       : captured;
   final pixels = box.width * box.height * frameCount;
   return pixels <= stickerFramePixelBudget
@@ -272,6 +385,18 @@ class StickerLoopExportedLayer extends ExportedLayer {
 
   /// The images of one round of the loop, each with how long it shows.
   final List<({Uint8List bytes, Duration duration})> loop;
+}
+
+/// A captured animated sticker the user chose to export as its still image.
+class StillStickerExportedLayer extends ExportedLayer {
+  /// [captured] exporting as the image [bytes] instead of its capture.
+  StillStickerExportedLayer(ExportedLayer captured, Uint8List bytes)
+    : super(
+        layer: captured.layer,
+        bytes: bytes,
+        logicalSize: captured.logicalSize,
+        boxSize: captured.boxSize,
+      );
 }
 
 /// A captured moving sticker that exports as [stickerFrames], painted for every

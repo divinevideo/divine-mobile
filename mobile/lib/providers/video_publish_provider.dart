@@ -61,11 +61,13 @@ import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
+import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/animated_stickers_missing_sheet.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show RenderCanceledException;
@@ -680,7 +682,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
         final (DivineVideoClip, String?) result;
         try {
-          result = await VideoEditorRenderService.renderVideoToClip(
+          result = await _renderAskingAboutStickers(
             clips: await bakePendingCapturedChromaKeys(
               draft.clips,
               ref.read(clipManagerProvider.notifier).bakeCapturedChromaKey,
@@ -694,10 +696,11 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           // error state, so the `.preparing` scrim would just vanish (#6058).
           // A draft whose stop-motion assembly failed has its own copy, a
           // device out of storage gets the same message an upload would
-          // (#7125), a sound or an animated sticker that could not be fetched
-          // gets the server-unreachable one, and more detached clips than the
-          // device can decode send the user to the editor to put some back:
-          // there is no timeline here (#10141).
+          // (#7125), a sound that could not be fetched gets the
+          // server-unreachable one, an animated sticker the user chose neither
+          // to retry nor to keep still says it is missing, and more detached
+          // clips than the device can decode send the user to the editor to put
+          // some back: there is no timeline here (#10141).
           final l10n = currentAppL10n(sharedPreferences);
           final (message, analyticsReason) = switch (error.reason) {
             VideoRenderFailureReason.stopMotionAssembly => (
@@ -714,7 +717,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
               'render_audio_unavailable',
             ),
             VideoRenderFailureReason.stickerUnavailable => (
-              l10n.publishErrorMessage(PublishErrorKind.serverUnreachable),
+              l10n.videoMetadataAnimatedStickersMissingTitle,
               'render_sticker_unavailable',
             ),
             VideoRenderFailureReason.tooManyDetachedClips => (
@@ -944,6 +947,50 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         name: 'VideoPublishNotifier',
         category: .video,
       );
+    }
+  }
+
+  /// Renders the draft, asking what to do each time animated stickers did not
+  /// download: try again, or go on with their still version.
+  ///
+  /// Throws as [VideoEditorRenderService.renderVideoToClip] does. The
+  /// [StickersUnavailableException] only gets through once the user dismissed
+  /// the question, or where there is no screen to ask on.
+  Future<(DivineVideoClip, String?)> _renderAskingAboutStickers({
+    required List<DivineVideoClip> clips,
+    required Map<String, dynamic> editorStateHistory,
+    required CompleteParameters? parameters,
+    required String taskId,
+  }) async {
+    final stillStickers = <String>{};
+    while (true) {
+      try {
+        return await VideoEditorRenderService.renderVideoToClip(
+          clips: clips,
+          parameters: await withStillStickerParameters(
+            parameters,
+            stillStickers,
+          ),
+          editorStateHistory: editorStateHistory,
+          taskId: taskId,
+        );
+      } on StickersUnavailableException catch (error) {
+        final targetContext = NavigatorKeys.root.currentContext;
+        if (targetContext == null || !targetContext.mounted) rethrow;
+        switch (await showAnimatedStickersMissingSheet(
+          targetContext,
+          error.stickers,
+        )) {
+          case AnimatedStickersMissingChoice.retry:
+            continue;
+          case AnimatedStickersMissingChoice.useStill:
+            stillStickers.addAll([
+              for (final sticker in error.stickers) ?sticker.assetPath,
+            ]);
+          case null:
+            rethrow;
+        }
+      }
     }
   }
 

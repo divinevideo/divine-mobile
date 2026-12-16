@@ -67,6 +67,7 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../packages/challenges_repository/test/synthetic.dart';
+import '../helpers/animated_sticker_fixture.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 import '../mocks/mock_path_provider_platform.dart';
@@ -1436,6 +1437,42 @@ void main() {
         final retried = container.read(videoEditorProvider);
         expect(retried.renderFailed, isTrue);
         expect(retried.renderFailureReason, isNull);
+      });
+
+      test('names the animated stickers that did not download, and keeps the '
+          'choice of their still version until the editor is done '
+          'again', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        container
+            .read(clipManagerProvider.notifier)
+            .addClip(
+              limitClipDuration: false,
+              video: EditorVideo.file('/docs/clip.mp4'),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+              duration: const Duration(seconds: 2),
+            );
+        VideoEditorRenderService.renderVideoToClipOverride =
+            ({
+              required clips,
+              required editorStateHistory,
+              parameters,
+              taskId,
+            }) async =>
+                throw const StickersUnavailableException([animatedTestSticker]);
+
+        await notifier.startRenderVideo();
+        expect(container.read(videoEditorProvider).unavailableStickers, [
+          animatedTestSticker,
+        ]);
+
+        await notifier.renderWithStillStickers();
+        expect(container.read(videoEditorProvider).stillStickers, {
+          animatedTestSticker.assetPath,
+        });
+
+        notifier.updateEditorEditingParameters(CompleteParameters.fromMap({}));
+        expect(container.read(videoEditorProvider).stillStickers, isEmpty);
       });
 
       test('flags renderFailed and clears isProcessing when render throws, '

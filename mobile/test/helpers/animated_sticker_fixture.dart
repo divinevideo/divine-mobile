@@ -10,6 +10,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart'
     show LocalizedText, StickerAnimation, StickerData, StickerPackData;
 import 'package:openvine/utils/animated_sticker.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+import '../mocks/mock_path_provider_platform.dart';
 
 /// A sticker whose animation is twice as wide as it is tall.
 const animatedTestSticker = StickerData(
@@ -42,11 +45,28 @@ final Uint8List stillTestStickerBytes = base64Decode(
 
 class MockStickerCache extends Mock implements MediaCacheManager {}
 
-/// Makes this build know where the animated stickers are. Their file downloads
-/// into [directory], or fails to download without one.
+Directory? _documents;
+PathProviderPlatform? _pathProviderBefore;
+
+/// Makes this build know where the animated stickers are, loading them from
+/// [cache] and keeping them in a documents directory of its own.
 ///
 /// Undo it with [stopServingAnimatedStickers] in `tearDown`.
-void serveAnimatedStickers({Directory? directory}) {
+Directory keepAnimatedStickersFrom(MediaCacheManager cache) {
+  stopServingAnimatedStickers();
+  final documents = Directory.systemTemp.createTempSync('kept_stickers');
+  _documents = documents;
+  _pathProviderBefore = PathProviderPlatform.instance;
+  PathProviderPlatform.instance = MockPathProviderPlatform()
+    ..setApplicationDocumentsPath(documents.path);
+  debugAnimatedStickersUrl = 'https://stickers.example';
+  debugAnimatedStickerCache = cache;
+  return documents;
+}
+
+/// [keepAnimatedStickersFrom] a cache that downloads the file of the
+/// [animatedTestSticker] into [directory], or fails to without one.
+Directory serveAnimatedStickers({Directory? directory}) {
   final file = directory == null
       ? null
       : (File('${directory.path}/heart.webp')
@@ -61,11 +81,16 @@ void serveAnimatedStickers({Directory? directory}) {
         ? CancellableCacheOperation.fromStream(const Stream.empty())
         : CancellableCacheOperation.completed(file),
   );
-  debugAnimatedStickersUrl = 'https://stickers.example';
-  debugAnimatedStickerCache = cache;
+  return keepAnimatedStickersFrom(cache);
 }
 
 void stopServingAnimatedStickers() {
   debugAnimatedStickersUrl = null;
   debugAnimatedStickerCache = null;
+  if (_pathProviderBefore case final before?) {
+    PathProviderPlatform.instance = before;
+    _pathProviderBefore = null;
+  }
+  _documents?.deleteSync(recursive: true);
+  _documents = null;
 }

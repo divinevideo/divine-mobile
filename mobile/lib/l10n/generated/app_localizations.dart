@@ -12191,6 +12191,24 @@ abstract class AppLocalizations {
   /// **'Install Divine from the App Store to add content credentials.'**
   String get videoMetadataC2paUnavailableNoteIos;
 
+  /// Title of the bottom sheet, and of the notice below the video preview, when a video could not be generated because the moving version of one or more animated stickers did not download.
+  ///
+  /// In en, this message translates to:
+  /// **'Animation didn\'t download'**
+  String get videoMetadataAnimatedStickersMissingTitle;
+
+  /// Body of the bottom sheet titled videoMetadataAnimatedStickersMissingTitle. {names} lists the names of the stickers, separated by commas. Its buttons are commonRetry and videoMetadataAnimatedStickersMissingUseStill.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t download the animation for {names}. Try again, or continue with the still version.'**
+  String videoMetadataAnimatedStickersMissingBody(String names);
+
+  /// Secondary button of the bottom sheet titled videoMetadataAnimatedStickersMissingTitle: generates the video with the still image of those stickers instead of the moving one.
+  ///
+  /// In en, this message translates to:
+  /// **'Use still version'**
+  String get videoMetadataAnimatedStickersMissingUseStill;
+
   /// Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button.
   ///
   /// In en, this message translates to:
@@ -22313,6 +22331,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Divine Originals'**
   String get videoEditorStickersDivineOriginals;
+
+  /// Snackbar in the video editor, with a Retry action, when the moving version of one or more animated stickers on the video could not be downloaded. {names} lists their names, separated by commas.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t download the animation for {names}.'**
+  String videoEditorAnimatedStickerDownloadFailed(String names);
 
   /// Beside the Divine Originals heading of the sticker picker, the option that shows the stickers as still images. Paired with videoEditorStickersAnimated.
   ///

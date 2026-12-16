@@ -4025,6 +4025,9 @@
   "videoMetadataC2paUnavailableBody": "ఈ Divine వెర్షన్ మీ వీడియోలలో కంటెంట్ ఆధారాలను జోడించలేదు. మీరు వాటిని ఎప్పటిలాగే పోస్ట్ చేయవచ్చు.",
   "videoMetadataC2paUnavailableNoteAndroid": "కంటెంట్ ఆధారాలను జోడించడానికి Zapstore లేదా Google Play నుండి Divineని ఇన్‌స్టాల్ చేయండి.",
   "videoMetadataC2paUnavailableNoteIos": "కంటెంట్ ఆధారాలను జోడించడానికి App Store నుండి Divineని ఇన్‌స్టాల్ చేయండి.",
+  "videoMetadataAnimatedStickersMissingTitle": "యానిమేషన్ డౌన్‌లోడ్ కాలేదు",
+  "videoMetadataAnimatedStickersMissingBody": "{names} యానిమేషన్‌ను డౌన్‌లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా స్థిర వెర్షన్‌తో కొనసాగించండి.",
+  "videoMetadataAnimatedStickersMissingUseStill": "స్థిర వెర్షన్ వాడండి",
   "videoMetadataGenerationFailed": "జనరేషన్ విఫలమైంది",
   "@videoMetadataGenerationFailed": {
     "description": "Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button."
@@ -6915,6 +6918,7 @@
   "videoEditorHideTimelineSemanticLabel": "కాలక్రమాన్ని దాచండి",
   "videoEditorFeedPreviewContent": "ఈ ప్రాంతాల వెనుక కంటెంట్‌ను ఉంచడం మానుకోండి.",
   "videoEditorStickersDivineOriginals": "Divine ఒరిజినల్‌లు",
+  "videoEditorAnimatedStickerDownloadFailed": "{names} యానిమేషన్‌ను డౌన్‌లోడ్ చేయలేకపోయాం.",
   "videoEditorStickersStill": "స్థిరం",
   "videoEditorStickersAnimated": "యానిమేటెడ్",
   "videoEditorStickersModeSemanticLabel": "స్థిర లేదా యానిమేటెడ్ స్టిక్కర్లు",

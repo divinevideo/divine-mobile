@@ -7284,6 +7284,19 @@ class AppLocalizationsFil extends AppLocalizations {
       'I-install ang Divine mula sa App Store para makapagdagdag ng content credentials.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Hindi na-download ang animation';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'Hindi namin ma-download ang animation para sa $names. Subukan ulit, o magpatuloy gamit ang hindi gumagalaw na bersyon.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Gamitin ang hindi gumagalaw';
+
+  @override
   String get videoMetadataGenerationFailed => 'Nabigo ang paggawa';
 
   @override
@@ -13157,6 +13170,11 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine Originals';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'Hindi namin ma-download ang animation para sa $names.';
+  }
 
   @override
   String get videoEditorStickersStill => 'Hindi gumagalaw';

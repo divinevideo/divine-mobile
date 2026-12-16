@@ -7163,6 +7163,18 @@ class AppLocalizationsId extends AppLocalizations {
       'Instal Divine dari App Store untuk menambahkan kredensial konten.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Animasi tidak terunduh';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'Kami tidak bisa mengunduh animasi untuk $names. Coba lagi, atau lanjutkan dengan versi diam.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill => 'Pakai versi diam';
+
+  @override
   String get videoMetadataGenerationFailed => 'Pembuatan gagal';
 
   @override
@@ -12965,6 +12977,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine Orisinal';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'Kami tidak bisa mengunduh animasi untuk $names.';
+  }
 
   @override
   String get videoEditorStickersStill => 'Diam';

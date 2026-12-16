@@ -57,6 +57,7 @@ import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
+import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/flash_check_service.dart';
@@ -972,6 +973,12 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// This stores the serialized editing parameters from ProImageEditor,
   /// enabling restoration of all applied effects when reopening a draft.
   void updateEditorEditingParameters(CompleteParameters editingParameters) {
+    // The editor shows these stickers moving, so a visit to it takes back the
+    // choice to render them still.
+    if (state.stillStickers.isNotEmpty) {
+      state = state.copyWith(stillStickers: const {});
+      invalidateFinalRenderedClip();
+    }
     final old = state.editorEditingParameters;
     if (old != null) {
       final diffs = old.diff(editingParameters);
@@ -1871,6 +1878,18 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     return renderFuture;
   }
 
+  /// Renders the video again with the still image of the animated stickers
+  /// that did not download, as the user chose.
+  Future<void> renderWithStillStickers() {
+    state = state.copyWith(
+      stillStickers: {
+        ...state.stillStickers,
+        for (final sticker in state.unavailableStickers) ?sticker.assetPath,
+      },
+    );
+    return startRenderVideo();
+  }
+
   Future<void> _runRenderVideo(int generation) async {
     // Capture the monitor and render inputs up front: a final render can settle
     // well after the user backs out (dispose cancels via cancelRenderVideo, but
@@ -1912,7 +1931,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
                 ),
               )
             : clips,
-        parameters: renderParameters,
+        // Awaited only where the user chose a still sticker, as above.
+        parameters: state.stillStickers.isEmpty
+            ? renderParameters
+            : await withStillStickerParameters(
+                renderParameters,
+                state.stillStickers,
+              ),
         editorStateHistory: state.editorStateHistory,
         taskId: draftId,
         // A picked cover whose image was dropped, as a switch between square
@@ -2013,6 +2038,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         isProcessing: false,
         renderFailed: true,
         renderFailureReason: error.reason,
+        unavailableStickers: error is StickersUnavailableException
+            ? error.stickers
+            : const [],
       );
     } catch (error, stackTrace) {
       // A newer render owns the processing flag now — leave it alone.

@@ -7077,6 +7077,17 @@ class AppLocalizationsAm extends AppLocalizations {
       'የይዘት መታወቂያዎችን ለማከል Divineን ከApp Store ይጫኑ።';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle => 'እንቅስቃሴው አልወረደም';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'የ$names እንቅስቃሴን ማውረድ አልቻልንም። እንደገና ይሞክሩ፣ ወይም በማይንቀሳቀሰው ስሪት ይቀጥሉ።';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill => 'የማይንቀሳቀሰውን ተጠቀም';
+
+  @override
   String get videoMetadataGenerationFailed => 'ማመንጨት አልተሳካም';
 
   @override
@@ -12776,6 +12787,11 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine ኦሪጅናል';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'የ$names እንቅስቃሴን ማውረድ አልቻልንም።';
+  }
 
   @override
   String get videoEditorStickersStill => 'የማይንቀሳቀሱ';

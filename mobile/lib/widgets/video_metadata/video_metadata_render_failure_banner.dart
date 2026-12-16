@@ -54,9 +54,10 @@ String _message(AppLocalizations l10n, VideoRenderFailureReason? reason) =>
     switch (reason) {
       VideoRenderFailureReason.insufficientStorage =>
         l10n.publishErrorLowStorage,
-      VideoRenderFailureReason.audioUnavailable ||
-      VideoRenderFailureReason.stickerUnavailable =>
+      VideoRenderFailureReason.audioUnavailable =>
         l10n.publishErrorServerUnreachable,
+      VideoRenderFailureReason.stickerUnavailable =>
+        l10n.videoMetadataAnimatedStickersMissingTitle,
       VideoRenderFailureReason.tooManyDetachedClips =>
         l10n.publishErrorTooManyDetachedClips,
       _ => l10n.videoMetadataGenerationFailed,

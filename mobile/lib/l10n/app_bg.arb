@@ -3944,6 +3944,7 @@
   "videoEditorHideTimelineSemanticLabel": "Скриване на времевата линия",
   "videoEditorFeedPreviewContent": "Избягвайте да поставяте съдържание зад тези области.",
   "videoEditorStickersDivineOriginals": "Divine Оригинали",
+  "videoEditorAnimatedStickerDownloadFailed": "Не успяхме да изтеглим анимацията за {names}.",
   "videoEditorStickersStill": "Статични",
   "videoEditorStickersAnimated": "Анимирани",
   "videoEditorStickersModeSemanticLabel": "Статични или анимирани стикери",
@@ -4941,6 +4942,9 @@
   "videoMetadataC2paUnavailableBody": "Тази версия на Divine не може да вгражда удостоверения за съдържанието във видеата ти. Все пак можеш да ги публикуваш както обикновено.",
   "videoMetadataC2paUnavailableNoteAndroid": "Инсталирай Divine от Zapstore или Google Play, за да добавяш удостоверения за съдържанието.",
   "videoMetadataC2paUnavailableNoteIos": "Инсталирай Divine от App Store, за да добавяш удостоверения за съдържанието.",
+  "videoMetadataAnimatedStickersMissingTitle": "Анимацията не се изтегли",
+  "videoMetadataAnimatedStickersMissingBody": "Не успяхме да изтеглим анимацията за {names}. Опитай пак или продължи със статичната версия.",
+  "videoMetadataAnimatedStickersMissingUseStill": "Използвай статичната версия",
   "videoMetadataGenerationFailed": "Генерирането е неуспешно",
   "@videoMetadataEditCoverSuccessAnnouncement": {
     "description": "Screen-reader announcement spoken after the user confirms a new cover thumbnail and the screen is about to close. Visual users get the screen pop as feedback; this is the audio equivalent."

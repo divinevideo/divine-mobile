@@ -7448,6 +7448,19 @@ class AppLocalizationsTe extends AppLocalizations {
       'కంటెంట్ ఆధారాలను జోడించడానికి App Store నుండి Divineని ఇన్‌స్టాల్ చేయండి.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'యానిమేషన్ డౌన్‌లోడ్ కాలేదు';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return '$names యానిమేషన్‌ను డౌన్‌లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా స్థిర వెర్షన్‌తో కొనసాగించండి.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'స్థిర వెర్షన్ వాడండి';
+
+  @override
   String get videoMetadataGenerationFailed => 'జనరేషన్ విఫలమైంది';
 
   @override
@@ -13365,6 +13378,11 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine ఒరిజినల్‌లు';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return '$names యానిమేషన్‌ను డౌన్‌లోడ్ చేయలేకపోయాం.';
+  }
 
   @override
   String get videoEditorStickersStill => 'స్థిరం';

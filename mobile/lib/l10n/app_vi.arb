@@ -3498,6 +3498,9 @@
   "videoMetadataC2paUnavailableBody": "Phiên bản Divine này không gắn được chứng nhận nội dung vào video của bạn. Bạn vẫn có thể đăng như bình thường.",
   "videoMetadataC2paUnavailableNoteAndroid": "Cài Divine từ Zapstore hoặc Google Play để thêm chứng nhận nội dung.",
   "videoMetadataC2paUnavailableNoteIos": "Cài Divine từ App Store để thêm chứng nhận nội dung.",
+  "videoMetadataAnimatedStickersMissingTitle": "Chưa tải được ảnh động",
+  "videoMetadataAnimatedStickersMissingBody": "Không tải được ảnh động cho {names}. Hãy thử lại hoặc tiếp tục với phiên bản tĩnh.",
+  "videoMetadataAnimatedStickersMissingUseStill": "Dùng phiên bản tĩnh",
   "videoMetadataGenerationFailed": "Tạo thất bại",
   "@videoMetadataGenerationFailed": {
     "description": "Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button."
@@ -6130,6 +6133,7 @@
   "videoEditorHideTimelineSemanticLabel": "Ẩn timeline",
   "videoEditorFeedPreviewContent": "Tránh đặt nội dung sau những khu vực này.",
   "videoEditorStickersDivineOriginals": "Divine Originals",
+  "videoEditorAnimatedStickerDownloadFailed": "Không tải được ảnh động cho {names}.",
   "videoEditorStickersStill": "Tĩnh",
   "videoEditorStickersAnimated": "Động",
   "videoEditorStickersModeSemanticLabel": "Nhãn dán tĩnh hoặc động",

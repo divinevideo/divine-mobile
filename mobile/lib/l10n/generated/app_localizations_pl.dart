@@ -7423,6 +7423,19 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zainstaluj Divine z App Store, aby dodawać poświadczenia treści.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Nie pobrano animacji';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'Nie udało się pobrać animacji: $names. Spróbuj ponownie albo kontynuuj z wersją statyczną.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Użyj wersji statycznej';
+
+  @override
   String get videoMetadataGenerationFailed => 'Generowanie nie powiodło się';
 
   @override
@@ -13302,6 +13315,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine Oryginały';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'Nie udało się pobrać animacji: $names.';
+  }
 
   @override
   String get videoEditorStickersStill => 'Statyczne';

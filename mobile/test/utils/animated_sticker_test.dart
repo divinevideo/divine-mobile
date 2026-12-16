@@ -1,4 +1,4 @@
-// ABOUTME: Tests for loading the moving version of a sticker for the export:
+// ABOUTME: Tests for keeping the moving version of a sticker with its draft:
 // ABOUTME: stalled downloads, broken files and what is retried.
 
 import 'dart:async';
@@ -18,14 +18,15 @@ class _MockDownload extends Mock implements CancellableDownload {}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('loadAnimatedStickerFrames', () {
+  group('keepAnimatedSticker', () {
     late Directory directory;
+    late Directory documents;
     late MockStickerCache cache;
 
     setUp(() {
       directory = Directory.systemTemp.createTempSync('animated_sticker');
       cache = MockStickerCache();
-      debugAnimatedStickerCache = cache;
+      documents = keepAnimatedStickersFrom(cache);
       when(() => cache.getFileFromCache(any())).thenAnswer((_) async => null);
       when(() => cache.removeCachedFile(any())).thenAnswer((_) async {});
     });
@@ -64,8 +65,8 @@ void main() {
         serve(operations);
         Object? error;
         unawaited(
-          loadAnimatedStickerFrames(
-            animatedTestStickerUrl,
+          keepAnimatedSticker(
+            animatedTestSticker,
           ).then<void>((_) {}, onError: (Object e) => error = e),
         );
 
@@ -85,7 +86,7 @@ void main() {
         final progress = StreamController<int>.broadcast();
         final operation = stalled(progress: progress.stream);
         serve([operation]);
-        loadAnimatedStickerFrames(animatedTestStickerUrl).ignore();
+        keepAnimatedSticker(animatedTestSticker).ignore();
 
         for (var i = 0; i < 6; i++) {
           async.elapse(const Duration(seconds: 15));
@@ -119,7 +120,7 @@ void main() {
       fakeAsync((async) {
         final operation = stalled();
         serve([operation]);
-        loadAnimatedStickerFrames(animatedTestStickerUrl).ignore();
+        keepAnimatedSticker(animatedTestSticker).ignore();
 
         async.elapse(const Duration(minutes: 1));
         verifyNever(
@@ -145,15 +146,9 @@ void main() {
         ),
       ]);
 
-      final frames = await loadAnimatedStickerFrames(animatedTestStickerUrl);
+      final kept = await keepAnimatedSticker(animatedTestSticker);
 
-      addTearDown(() {
-        for (final frame in frames) {
-          frame.image.dispose();
-        }
-      });
-      expect(frames, hasLength(2));
-      verify(() => cache.removeCachedFile(animatedTestStickerUrl)).called(1);
+      expect(kept.readAsBytesSync(), animatedTestStickerBytes);
     });
 
     test('replaces a still image with the animation', () async {
@@ -166,15 +161,9 @@ void main() {
         ),
       ]);
 
-      final frames = await loadAnimatedStickerFrames(animatedTestStickerUrl);
+      final kept = await keepAnimatedSticker(animatedTestSticker);
 
-      addTearDown(() {
-        for (final frame in frames) {
-          frame.image.dispose();
-        }
-      });
-      expect(frames, hasLength(2));
-      verify(() => cache.removeCachedFile(animatedTestStickerUrl)).called(1);
+      expect(kept.readAsBytesSync(), animatedTestStickerBytes);
     });
 
     test('fails when it only ever gets a still image', () async {
@@ -184,10 +173,95 @@ void main() {
       ]);
 
       await expectLater(
-        loadAnimatedStickerFrames(animatedTestStickerUrl),
+        keepAnimatedSticker(animatedTestSticker),
         throwsFormatException,
       );
       verify(() => cache.removeCachedFile(animatedTestStickerUrl)).called(3);
+      expect(documents.listSync(), isEmpty);
+    });
+
+    test('keeps the file where the draft owns it, out of the cache', () async {
+      serve([
+        CancellableCacheOperation.completed(
+          file('heart.webp', animatedTestStickerBytes),
+        ),
+      ]);
+
+      final kept = await keepAnimatedSticker(animatedTestSticker);
+
+      expect(documents.listSync().map((entry) => entry.path), [
+        '${documents.path}/animated_sticker_heart.webp',
+      ]);
+      expect(kept.path, '${documents.path}/animated_sticker_heart.webp');
+      verify(() => cache.removeCachedFile(animatedTestStickerUrl)).called(1);
+    });
+
+    test('needs no network for a sticker it already kept', () async {
+      File(
+        '${documents.path}/animated_sticker_heart.webp',
+      ).writeAsBytesSync(animatedTestStickerBytes);
+
+      final kept = await keepAnimatedSticker(animatedTestSticker);
+
+      expect(kept.readAsBytesSync(), animatedTestStickerBytes);
+      verifyNever(
+        () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
+      );
+    });
+
+    test('downloads again in place of a kept file that is broken', () async {
+      File(
+        '${documents.path}/animated_sticker_heart.webp',
+      ).writeAsBytesSync(const [1, 2, 3]);
+      serve([
+        CancellableCacheOperation.completed(
+          file('heart.webp', animatedTestStickerBytes),
+        ),
+      ]);
+
+      final kept = await keepAnimatedSticker(animatedTestSticker);
+
+      expect(kept.readAsBytesSync(), animatedTestStickerBytes);
+    });
+  });
+
+  group('keptAnimatedStickerPathsInHistory', () {
+    test('names every animated sticker of the history once, undone and '
+        'grouped ones too, and no still one', () {
+      final sticker = animatedTestSticker.toJson();
+      final fire = {
+        ...sticker,
+        'assetPath': 'assets/divine_stickers/fire.webp',
+      };
+      final history = <String, dynamic>{
+        'history': [
+          {
+            'layers': [
+              {'meta': sticker},
+              {'meta': animatedTestSticker.still.toJson()},
+            ],
+          },
+          {
+            'layers': [
+              {'meta': sticker},
+              {
+                'meta': {
+                  'stickerGroup': {
+                    'children': [
+                      {'sticker': fire},
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      };
+
+      expect(keptAnimatedStickerPathsInHistory(history, '/docs'), {
+        '/docs/animated_sticker_heart.webp',
+        '/docs/animated_sticker_fire.webp',
+      });
     });
   });
 }

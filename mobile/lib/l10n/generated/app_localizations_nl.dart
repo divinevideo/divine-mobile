@@ -7276,6 +7276,19 @@ class AppLocalizationsNl extends AppLocalizations {
       'Installeer Divine via de App Store om content credentials toe te voegen.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Animatie niet gedownload';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'We konden de animatie voor $names niet downloaden. Probeer het opnieuw of ga verder met de statische versie.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Statische versie gebruiken';
+
+  @override
   String get videoMetadataGenerationFailed => 'Genereren mislukt';
 
   @override
@@ -13120,6 +13133,11 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine Originelen';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'We konden de animatie voor $names niet downloaden.';
+  }
 
   @override
   String get videoEditorStickersStill => 'Statisch';

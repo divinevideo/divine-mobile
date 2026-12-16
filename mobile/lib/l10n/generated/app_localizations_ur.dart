@@ -7245,6 +7245,19 @@ class AppLocalizationsUr extends AppLocalizations {
       'مواد اسناد شامل کرنے کے لیے Divine کو App Store سے انسٹال کریں۔';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'اینیمیشن ڈاؤن لوڈ نہیں ہوئی';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'ہم $names کی اینیمیشن ڈاؤن لوڈ نہیں کر سکے۔ دوبارہ کوشش کریں، یا ساکن ورژن کے ساتھ جاری رکھیں۔';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'ساکن ورژن استعمال کریں';
+
+  @override
   String get videoMetadataGenerationFailed => 'بنانا ناکام';
 
   @override
@@ -13062,6 +13075,11 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine اوریجنلز';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'ہم $names کی اینیمیشن ڈاؤن لوڈ نہیں کر سکے۔';
+  }
 
   @override
   String get videoEditorStickersStill => 'ساکن';

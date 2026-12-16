@@ -7176,6 +7176,19 @@ class AppLocalizationsTr extends AppLocalizations {
       'İçerik kimlik bilgileri eklemek için Divine\'ı App Store\'dan yükle.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Animasyon indirilemedi';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'Şunun animasyonunu indiremedik: $names. Tekrar dene veya sabit sürümle devam et.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Sabit sürümü kullan';
+
+  @override
   String get videoMetadataGenerationFailed => 'Oluşturma başarısız';
 
   @override
@@ -12973,6 +12986,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorStickersDivineOriginals => 'Divine Orijinaller';
+
+  @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'Şunun animasyonunu indiremedik: $names.';
+  }
 
   @override
   String get videoEditorStickersStill => 'Sabit';

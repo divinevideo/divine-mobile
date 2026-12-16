@@ -92,7 +92,9 @@ A file is removed when **all** of these hold:
    `ClipsDao.referencedFilenames`, which also reads the stills, ghost frames,
    reverse caches and chroma-key sources stored inside the clip JSON.
 4. No draft row references its basename — `DraftsDao.referencedDraftFilenames`
-   covers the rendered file, both thumbnails and the layer manifest.
+   covers the rendered file, both thumbnails and the layer manifest (the
+   media of detached clips and the full-size animated stickers,
+   `animated_sticker_*.webp`).
 5. No pending upload names it as its video or thumbnail (matched by basename,
    because iOS moves the container on update and the upload stored the old
    absolute path).
