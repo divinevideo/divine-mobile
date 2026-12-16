@@ -527,9 +527,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       description: 'announce added episodes',
       logName: 'CuratedListFeedScreen',
     );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: VineTheme.vineGreen),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(DivineSnackbarContainer.snackBar(message));
   }
 
   /// Drop both cached layers: the id-list provider and the video stream

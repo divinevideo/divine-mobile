@@ -1352,7 +1352,13 @@ void main() {
               extra: any(named: 'extra'),
             ),
           ).called(1);
-          expect(find.text(l10n.seriesAddEpisodesSuccess(2)), findsOneWidget);
+          expect(
+            find.widgetWithText(
+              DivineSnackbarContainer,
+              l10n.seriesAddEpisodesSuccess(2),
+            ),
+            findsOneWidget,
+          );
           // Back to the series, out of manage mode.
           expect(manageVideosButton(), findsOneWidget);
         });
