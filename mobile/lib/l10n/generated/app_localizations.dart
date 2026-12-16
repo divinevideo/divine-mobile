@@ -571,7 +571,7 @@ abstract class AppLocalizations {
   /// **'Choose what usage data you share'**
   String get settingsPrivacySubtitle;
 
-  /// Section header above the analytics consent toggle on the Privacy screen. Uppercase to match the other settings section headers.
+  /// Section header above the analytics consent toggle on the Privacy screen. Sentence case, like the other settings section headers.
   ///
   /// In en, this message translates to:
   /// **'Analytics'**
@@ -595,7 +595,7 @@ abstract class AppLocalizations {
   /// **'We couldn\'t save that. Usage data stays off for now.'**
   String get privacySettingsSaveFailed;
 
-  /// Section header above the typing indicators switch on the Privacy screen. Shown uppercase like the other settings section headers.
+  /// Section header above the typing indicators switch on the Privacy screen. Sentence case, like the other settings section headers.
   ///
   /// In en, this message translates to:
   /// **'Messages'**
@@ -28603,19 +28603,19 @@ abstract class AppLocalizations {
   /// **'Unfollow user {index}'**
   String unfollowUserIndexedSemanticLabel(String index);
 
-  /// Label on a supporter subscription button: the tier name, its price, and the monthly billing period.
+  /// What screen readers say for a supporter plan card: the tier name, its price, and the monthly billing period.
   ///
   /// In en, this message translates to:
   /// **'{title} — {price} / month'**
   String supporterTierMonthlyLabel(String title, String price);
 
-  /// Label on a supporter subscription button: the tier name, its price, and the yearly billing period.
+  /// What screen readers say for a supporter plan card: the tier name, its price, and the yearly billing period.
   ///
   /// In en, this message translates to:
   /// **'{title} — {price} / year'**
   String supporterTierAnnualLabel(String title, String price);
 
-  /// Label on a supporter subscription button whose billing period is not known: the tier name and its price only.
+  /// What screen readers say for a supporter plan card whose billing period is not known: the tier name and its price only.
   ///
   /// In en, this message translates to:
   /// **'{title} — {price}'**

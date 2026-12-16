@@ -262,7 +262,7 @@
   },
   "privacySettingsAnalyticsSection": "Analytics",
   "@privacySettingsAnalyticsSection": {
-    "description": "Section header above the analytics consent toggle on the Privacy screen. Uppercase to match the other settings section headers."
+    "description": "Section header above the analytics consent toggle on the Privacy screen. Sentence case, like the other settings section headers."
   },
   "privacySettingsShareUsage": "Share usage data",
   "@privacySettingsShareUsage": {
@@ -278,7 +278,7 @@
   },
   "privacySettingsMessagesSection": "Messages",
   "@privacySettingsMessagesSection": {
-    "description": "Section header above the typing indicators switch on the Privacy screen. Shown uppercase like the other settings section headers."
+    "description": "Section header above the typing indicators switch on the Privacy screen. Sentence case, like the other settings section headers."
   },
   "privacySettingsTypingIndicators": "Typing indicators",
   "@privacySettingsTypingIndicators": {
@@ -14774,7 +14774,7 @@
   },
   "supporterTierMonthlyLabel": "{title} — {price} / month",
   "@supporterTierMonthlyLabel": {
-    "description": "Label on a supporter subscription button: the tier name, its price, and the monthly billing period.",
+    "description": "What screen readers say for a supporter plan card: the tier name, its price, and the monthly billing period.",
     "placeholders": {
       "title": {
         "type": "String"
@@ -14786,7 +14786,7 @@
   },
   "supporterTierAnnualLabel": "{title} — {price} / year",
   "@supporterTierAnnualLabel": {
-    "description": "Label on a supporter subscription button: the tier name, its price, and the yearly billing period.",
+    "description": "What screen readers say for a supporter plan card: the tier name, its price, and the yearly billing period.",
     "placeholders": {
       "title": {
         "type": "String"
@@ -14798,7 +14798,7 @@
   },
   "supporterTierLabel": "{title} — {price}",
   "@supporterTierLabel": {
-    "description": "Label on a supporter subscription button whose billing period is not known: the tier name and its price only.",
+    "description": "What screen readers say for a supporter plan card whose billing period is not known: the tier name and its price only.",
     "placeholders": {
       "title": {
         "type": "String"
