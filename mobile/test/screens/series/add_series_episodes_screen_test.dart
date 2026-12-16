@@ -234,21 +234,34 @@ void main() {
         ).called(1);
       });
 
-      testWidgets('stops asking once a page failed', (tester) async {
-        stubFeed(
-          const ProfileFeedState(),
-          updates: Stream.value(
-            ready(
-              ['one'],
-              hasMore: true,
-            ).copyWith(hasLoadMoreError: true),
-          ),
-        );
+      testWidgets(
+        'offers a manual retry when a page fails with no candidates',
+        (
+          tester,
+        ) async {
+          stubFeed(
+            const ProfileFeedState(),
+            updates: Stream.value(
+              ready(
+                ['one'],
+                hasMore: true,
+              ).copyWith(hasLoadMoreError: true),
+            ),
+          );
 
-        await pumpPicker(tester);
+          await pumpPicker(tester);
 
-        verifyNever(() => feed.add(any()));
-      });
+          verifyNever(() => feed.add(any()));
+          expect(find.text(l10n.seriesAddEpisodesEmpty), findsNothing);
+
+          await tester.tap(addButton(l10n.profileVideosLoadFailedRetry));
+          await tester.pump();
+
+          verify(
+            () => feed.add(const ProfileFeedLoadMoreRequested()),
+          ).called(1);
+        },
+      );
     });
 
     group('interactions', () {

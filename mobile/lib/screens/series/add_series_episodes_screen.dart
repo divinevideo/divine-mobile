@@ -192,17 +192,21 @@ class _Body extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final feed = context.watch<ProfileFeedCubit>().state;
+    final feedCubit = context.watch<ProfileFeedCubit>();
+    final feed = feedCubit.state;
+    void loadMore() => feedCubit.add(const ProfileFeedLoadMoreRequested());
+
     final picker = context.watch<SeriesEpisodePickerCubit>();
     final videos = picker.candidatesAmong(feed.videos);
     if (videos.isEmpty) {
       if (feed.status == ProfileFeedStatus.failure) {
         return const ProfileVideosLoadFailed(isOwnProfile: true);
       }
+      if (feed.hasLoadMoreError && !feed.isLoadingVideos) {
+        return ProfileVideosLoadFailed(isOwnProfile: true, onRetry: loadMore);
+      }
       final loading =
-          feed.isLoadingVideos ||
-          feed.isLoadingMore ||
-          (feed.hasMoreContent && !feed.hasLoadMoreError);
+          feed.isLoadingVideos || feed.isLoadingMore || feed.hasMoreContent;
       return Center(
         child: loading
             ? const BrandedLoadingIndicator()
@@ -219,13 +223,24 @@ class _Body extends StatelessWidget {
           if (selected.contains(video.addressableId)) video.id,
       },
       episodeNumberOf: picker.episodeNumberOf,
-      headerSlivers: const [SliverToBoxAdapter(child: _Hint())],
+      headerSlivers: [
+        const SliverToBoxAdapter(child: _Hint()),
+        if (feed.hasLoadMoreError)
+          SliverToBoxAdapter(
+            child: Center(
+              child: DivineButton(
+                label: context.l10n.profileVideosLoadFailedRetry,
+                type: DivineButtonType.secondary,
+                size: DivineButtonSize.small,
+                onPressed: loadMore,
+              ),
+            ),
+          ),
+      ],
       onVideoTap: (videos, index, _) => picker.toggle(videos[index]),
-      hasMoreContent: feed.hasMoreContent,
+      hasMoreContent: feed.hasMoreContent && !feed.hasLoadMoreError,
       isLoadingMore: feed.isLoadingMore,
-      onLoadMore: () async => context.read<ProfileFeedCubit>().add(
-        const ProfileFeedLoadMoreRequested(),
-      ),
+      onLoadMore: () async => loadMore(),
       emptyBuilder: () => _Message(context.l10n.seriesAddEpisodesEmpty),
     );
   }
