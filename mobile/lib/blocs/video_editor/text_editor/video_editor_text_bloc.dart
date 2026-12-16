@@ -206,8 +206,8 @@ class VideoEditorTextBloc
     emit(state.copyWith(isLookSettingsOpen: !state.isLookSettingsOpen));
   }
 
-  /// Closes all open panels (font selector, color picker, outline and
-  /// shadow).
+  /// Closes all open panels: the font selector, the color picker and the
+  /// style panel, including an effect's color settings.
   void _onClosePanels(
     VideoEditorTextClosePanels event,
     Emitter<VideoEditorTextState> emit,
