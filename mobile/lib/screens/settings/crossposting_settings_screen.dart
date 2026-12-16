@@ -236,15 +236,7 @@ class _LoadedSettingsList extends StatelessWidget {
             ),
           if (automaticModePlatform != null)
             CrosspostingAutoCard(platform: automaticModePlatform),
-          for (final (index, entry)
-              // The invitation is already this platform's connect button. An
-              // expired connection keeps its row, which says what happened.
-              in state.entries
-                  .where(
-                    (entry) =>
-                        entry.platform != benefitPlatform || entry.needsReauth,
-                  )
-                  .indexed) ...[
+          for (final (index, entry) in state.platformCardEntries.indexed) ...[
             if (index > 0 ||
                 benefitPlatform != null ||
                 automaticModePlatform != null)
