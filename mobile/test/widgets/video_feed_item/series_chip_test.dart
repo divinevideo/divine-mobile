@@ -414,6 +414,63 @@ void main() {
         );
       }
 
+      for (final relayIsNewer in [false, true]) {
+        testWidgets(
+          'uses a queued rename only over the revision it was made on '
+          '(relay is newer: $relayIsNewer)',
+          (tester) async {
+            final service = _MockCuratedListService();
+            when(() => service.isCurrentSession).thenReturn(true);
+            when(() => service.isOwnedList(_series.authorScopedId))
+                .thenReturn(true);
+            final baseline = _series.copyWith(
+              nostrEventId: 'a' * 64,
+              updatedAt: DateTime(2026, 1, 2),
+            );
+            final renamed = baseline.copyWith(
+              name: 'Coast days',
+              updatedAt: DateTime(2026, 1, 4),
+            );
+            answerSeries(
+              relayIsNewer
+                  ? baseline.copyWith(
+                      nostrEventId: 'b' * 64,
+                      updatedAt: DateTime(2026, 1, 3),
+                      videoEventIds: [_episode('day-2'), _episode('day-3')],
+                    )
+                  : baseline,
+            );
+            await pumpChip(
+              tester,
+              SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+              localLists: _TestCuratedListsState(
+                service,
+                renamed.copyWith(
+                  localEditDraft: CuratedListEditDraft(
+                    baseline: baseline,
+                    desired: renamed,
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(
+              find.text(relayIsNewer ? 'Road trip' : 'Coast days'),
+              findsOneWidget,
+            );
+            expect(
+              find.text(
+                relayIsNewer
+                    ? l10n.videoSeriesChipEpisode('1', '2')
+                    : l10n.videoSeriesChipEpisode('2', '3'),
+              ),
+              findsOneWidget,
+            );
+          },
+        );
+      }
+
       testWidgets('hides the chip when a queued removal is discarded while the '
           'relays cannot be read', (tester) async {
         final service = _MockCuratedListService();

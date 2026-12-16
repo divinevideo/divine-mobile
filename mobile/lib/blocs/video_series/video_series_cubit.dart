@@ -97,7 +97,7 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
         (_hasPendingEpisodeEdit(owned) ||
             (relay == null
                 ? _ownedCarriesEpisodeEdit
-                : _isNewer(owned, relay)));
+                : _supersedes(owned, relay)));
     final series = useOwned ? owned : relay;
     final episode = series != null && series.isSeries && series.isPublic
         ? _episodeIn(series)
@@ -126,16 +126,23 @@ class VideoSeriesCubit extends Cubit<VideoSeriesState>
         );
   }
 
-  bool _isNewer(CuratedList owned, CuratedList remote) {
-    final ownedTime = owned.updatedAt.millisecondsSinceEpoch ~/ 1000;
-    final remoteTime = remote.updatedAt.millisecondsSinceEpoch ~/ 1000;
-    if (ownedTime != remoteTime) return ownedTime > remoteTime;
+  /// An unsent edit is dated when it was made, so what counts is the revision
+  /// it was made on: a relay revision newer than that one wins.
+  bool _supersedes(CuratedList owned, CuratedList relay) {
+    final baseline = owned.localEditDraft?.baseline;
+    return baseline == null
+        ? _isNewer(owned, relay)
+        : !_isNewer(relay, baseline);
+  }
+
+  bool _isNewer(CuratedList list, CuratedList other) {
+    final time = list.updatedAt.millisecondsSinceEpoch ~/ 1000;
+    final otherTime = other.updatedAt.millisecondsSinceEpoch ~/ 1000;
+    if (time != otherTime) return time > otherTime;
     // Nostr uses the lowest event ID when both revisions share a timestamp.
-    final ownedId = owned.nostrEventId;
-    final remoteId = remote.nostrEventId;
-    return ownedId != null &&
-        remoteId != null &&
-        ownedId.compareTo(remoteId) < 0;
+    final id = list.nostrEventId;
+    final otherId = other.nostrEventId;
+    return id != null && otherId != null && id.compareTo(otherId) < 0;
   }
 
   VideoSeriesEpisode? _episodeIn(CuratedList? series) {
