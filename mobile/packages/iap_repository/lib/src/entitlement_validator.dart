@@ -88,8 +88,9 @@ abstract class EntitlementValidator {
 
   /// Begin a purchase for [productId]. Resolves when the store returns a
   /// terminal result. A successful result is still inactive until the
-  /// canonical Worker verifies the emitted proof. Pass [quotedTier] to
-  /// match a displayed Play offer to fresh store details.
+  /// canonical Worker verifies the emitted proof. Pass [quotedTier], the tier
+  /// of [productId] on screen, to match a displayed Play offer to fresh store
+  /// details.
   ///
   /// Throws StoreUnavailableException, StoreOfferChangedException,
   /// PurchaseFailedException, or PurchasePendingException. The last means

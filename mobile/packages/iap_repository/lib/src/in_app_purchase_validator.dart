@@ -280,6 +280,10 @@ class InAppPurchaseValidator implements EntitlementValidator {
     String? capturedPubkey,
     String? attemptId,
   }) async {
+    assert(
+      quotedTier == null || quotedTier.productId == productId,
+      'quotedTier must describe productId',
+    );
     if (!await _store.isAvailable()) {
       throw const StoreUnavailableException();
     }

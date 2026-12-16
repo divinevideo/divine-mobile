@@ -368,6 +368,20 @@ void main() {
         },
       );
 
+      test('refuses a quote for a different product', () async {
+        const annual = SupporterTier(
+          productId: 'divine.supporter.annual',
+          title: 'Divine Supporter',
+          price: r'$49.99',
+        );
+
+        await expectLater(
+          validator.purchase('divine.supporter.monthly', quotedTier: annual),
+          throwsA(isA<AssertionError>()),
+        );
+        verifyNever(store.isAvailable);
+      });
+
       test('does not open checkout if the quoted pricing changed', () async {
         var offers = playOffers([('monthly', 'old', 4990000)]);
         when(() => store.queryProductDetails(any())).thenAnswer(
