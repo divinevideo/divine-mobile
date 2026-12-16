@@ -596,7 +596,7 @@ void main() {
           });
         }
 
-        test('refuses checkout when the store no longer lists it', () async {
+        test('refuses checkout when the store returns no details', () async {
           await expectLater(
             buyAfterChange(
               quoted: _product('divine.supporter.monthly'),
@@ -605,7 +605,7 @@ void main() {
                 notFoundIDs: const ['divine.supporter.monthly'],
               ),
             ),
-            throwsA(isA<StoreOfferChangedException>()),
+            throwsA(isA<StoreProductNotFoundException>()),
           );
           verifyCheckoutNeverOpened();
         });

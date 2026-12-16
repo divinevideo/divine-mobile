@@ -338,7 +338,9 @@ class InAppPurchaseValidator implements EntitlementValidator {
                 .firstOrNull;
       if (quotedTier != null && product == null) {
         _pendingPurchases.remove(productId);
-        throw const StoreOfferChangedException();
+        throw products.isEmpty
+            ? const StoreProductNotFoundException()
+            : const StoreOfferChangedException();
       }
 
       initiated = await _store.buyNonConsumable(

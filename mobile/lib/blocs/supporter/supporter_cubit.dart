@@ -139,17 +139,19 @@ class SupporterCubit extends Cubit<SupporterState> {
   }
 
   /// Fetch the available supporter tiers from the store.
-  Future<void> loadTiers() => _loadTiers(afterOfferChange: false);
+  Future<void> loadTiers() => _loadTiers();
 
-  /// Fetches the plans, or with [afterOfferChange] drops the stale ones first
-  /// and reports the changed offer once fresh ones arrive. With no plans to
-  /// show, it only reports that the purchase did not happen.
-  Future<void> _loadTiers({required bool afterOfferChange}) async {
+  /// Fetches the plans. After a checkout the store did not start, pass its
+  /// [checkoutFailure]: the stale plans are dropped first, and the failure is
+  /// reported once fresh ones arrive. With no plans to show, it only reports
+  /// that the purchase did not happen.
+  Future<void> _loadTiers({SupporterFailure? checkoutFailure}) async {
+    final afterCheckout = checkoutFailure != null;
     _emit(
       state.copyWith(
         status: SupporterStatus.loading,
-        tiers: afterOfferChange ? const [] : null,
-        awaitingPurchaseConfirmation: afterOfferChange ? false : null,
+        tiers: afterCheckout ? const [] : null,
+        awaitingPurchaseConfirmation: afterCheckout ? false : null,
         clearFailure: true,
       ),
     );
@@ -159,11 +161,9 @@ class SupporterCubit extends Cubit<SupporterState> {
       _emit(
         state.copyWith(
           tiers: tiers,
-          failure: switch (afterOfferChange) {
-            true when tiers.isEmpty => SupporterFailure.purchaseFailed,
-            true => SupporterFailure.offerChanged,
-            false => null,
-          },
+          failure: afterCheckout && tiers.isEmpty
+              ? SupporterFailure.purchaseFailed
+              : checkoutFailure,
           status: state.status == SupporterStatus.loading
               ? SupporterStatus.idle
               : state.status,
@@ -173,7 +173,9 @@ class SupporterCubit extends Cubit<SupporterState> {
       _emit(
         state.copyWith(
           status: SupporterStatus.error,
-          failure: SupporterFailure.fromMessage(e.message),
+          failure: afterCheckout
+              ? SupporterFailure.purchaseFailed
+              : SupporterFailure.fromMessage(e.message),
         ),
       );
     } on Object catch (error, stackTrace) {
@@ -184,7 +186,9 @@ class SupporterCubit extends Cubit<SupporterState> {
       _emit(
         state.copyWith(
           status: SupporterStatus.error,
-          failure: SupporterFailure.unknown,
+          failure: afterCheckout
+              ? SupporterFailure.purchaseFailed
+              : SupporterFailure.unknown,
         ),
       );
     }
@@ -197,8 +201,8 @@ class SupporterCubit extends Cubit<SupporterState> {
   /// Begin a purchase for [productId].
   ///
   /// Pass [quotedTier], the plan on screen, so checkout buys it at that price
-  /// and offer. If either changed in the store since it was shown, the plans
-  /// reload and no purchase starts.
+  /// and offer. If either changed in the store since it was shown, or the
+  /// store does not return the plan, the plans reload and no purchase starts.
   Future<void> subscribe(String productId, {SupporterTier? quotedTier}) async {
     if (state.isBusy) return;
     _foregroundOperationRevision++;
@@ -235,7 +239,14 @@ class SupporterCubit extends Cubit<SupporterState> {
       );
     } on StoreOfferChangedException {
       _finishPurchaseAnalytics(_SupporterPurchaseOutcome.offerChanged);
-      if (!isClosed) await _loadTiers(afterOfferChange: true);
+      if (!isClosed) {
+        await _loadTiers(checkoutFailure: SupporterFailure.offerChanged);
+      }
+    } on StoreProductNotFoundException {
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.failed);
+      if (!isClosed) {
+        await _loadTiers(checkoutFailure: SupporterFailure.purchaseFailed);
+      }
     } on EntitlementException catch (e) {
       _finishPurchaseAnalytics(_SupporterPurchaseOutcome.fromError(e));
       _emit(

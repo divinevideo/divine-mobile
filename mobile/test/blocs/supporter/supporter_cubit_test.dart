@@ -359,25 +359,91 @@ void main() {
       expect(repo.lastQuotedTier, same(annual));
     });
 
-    test('does not claim a changed price when no plans reload', () async {
-      const previous = SupporterTier(
+    group('when the store did not open checkout', () {
+      const quoted = SupporterTier(
         productId: 'divine.supporter.monthly',
         title: 'Supporter',
         price: r'$4.99',
       );
-      final repo = _FakeRepository(controller)
-        ..purchaseError = const StoreOfferChangedException();
-      repo.validator.products = [previous];
-      final cubit = SupporterCubit(repository: repo);
-      addTearDown(cubit.close);
-      await cubit.loadTiers();
-      repo.validator.products = [];
 
-      await cubit.subscribe(previous.productId, quotedTier: previous);
+      /// Buys [quoted], which the store refuses with [refusal], and returns the
+      /// resulting cubit with its analytics events. The plans then reload as
+      /// [reloaded], or fail with [reloadError].
+      Future<(SupporterCubit, List<String>)> buy({
+        required Object refusal,
+        List<SupporterTier> reloaded = const [],
+        Object? reloadError,
+      }) async {
+        final repo = _FakeRepository(controller)..purchaseError = refusal;
+        repo.validator.products = [quoted];
+        final events = <String>[];
+        final cubit = SupporterCubit(repository: repo, trackEvent: events.add);
+        addTearDown(cubit.close);
+        await cubit.loadTiers();
+        repo.validator
+          ..products = reloaded
+          ..fetchError = reloadError;
 
-      expect(cubit.state.hasTiers, isFalse);
-      expect(cubit.state.failure, SupporterFailure.purchaseFailed);
-      expect(cubit.state.isBusy, isFalse);
+        await cubit.subscribe(quoted.productId, quotedTier: quoted);
+
+        expect(cubit.state.isBusy, isFalse);
+        expect(cubit.state.awaitingPurchaseConfirmation, isFalse);
+        return (cubit, events);
+      }
+
+      test('a missing plan that reloads unchanged is a failure', () async {
+        final (cubit, events) = await buy(
+          refusal: const StoreProductNotFoundException(),
+          reloaded: [quoted],
+        );
+
+        expect(cubit.state.selectedTier, quoted);
+        expect(cubit.state.failure, SupporterFailure.purchaseFailed);
+        expect(events, [
+          'supporter_subscribe_tapped',
+          'supporter_subscribe_failed',
+        ]);
+      });
+
+      test('a missing plan with nothing to reload is a failure', () async {
+        final (cubit, events) = await buy(
+          refusal: const StoreProductNotFoundException(),
+        );
+
+        expect(cubit.state.hasTiers, isFalse);
+        expect(cubit.state.failure, SupporterFailure.purchaseFailed);
+        expect(events, [
+          'supporter_subscribe_tapped',
+          'supporter_subscribe_failed',
+        ]);
+      });
+
+      test('a missing plan whose reload fails is a failure', () async {
+        final (cubit, events) = await buy(
+          refusal: const StoreProductNotFoundException(),
+          reloadError: const StoreUnavailableException(),
+        );
+
+        expect(cubit.state.hasTiers, isFalse);
+        expect(cubit.state.failure, SupporterFailure.purchaseFailed);
+        expect(events, [
+          'supporter_subscribe_tapped',
+          'supporter_subscribe_failed',
+        ]);
+      });
+
+      test('a changed plan is not announced without plans to check', () async {
+        final (cubit, events) = await buy(
+          refusal: const StoreOfferChangedException(),
+        );
+
+        expect(cubit.state.hasTiers, isFalse);
+        expect(cubit.state.failure, SupporterFailure.purchaseFailed);
+        expect(events, [
+          'supporter_subscribe_tapped',
+          'supporter_subscribe_offer_changed',
+        ]);
+      });
     });
 
     test('refreshes changed prices without retrying checkout', () async {

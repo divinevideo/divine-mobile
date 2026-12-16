@@ -225,6 +225,7 @@ class SupporterRepository {
       // A pending refusal points at an unfinished purchase this attempt did
       // not create, so the attempt must not record this account as its owner.
       StoreUnavailableException() ||
+      StoreProductNotFoundException() ||
       StoreOfferChangedException() ||
       PurchasePendingException() => true,
       PurchaseFailedException(:final responseCode) =>

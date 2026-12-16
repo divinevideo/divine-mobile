@@ -95,10 +95,10 @@ abstract class EntitlementValidator {
   /// of [productId] on screen, to start checkout only while the store still
   /// sells the plan at that price and offer.
   ///
-  /// Throws StoreUnavailableException, StoreOfferChangedException,
-  /// PurchaseFailedException, or PurchasePendingException. The last means
-  /// the store already holds an unfinished purchase of [productId] and did
-  /// not start another one.
+  /// Throws StoreUnavailableException, StoreProductNotFoundException,
+  /// StoreOfferChangedException, PurchaseFailedException, or
+  /// PurchasePendingException. The last means the store already holds an
+  /// unfinished purchase of [productId] and did not start another one.
   Future<SupporterEntitlement> purchase(
     String productId, {
     SupporterTier? quotedTier,

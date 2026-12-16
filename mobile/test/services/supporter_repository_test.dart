@@ -562,6 +562,7 @@ void main() {
       const PurchaseFailedException('not_started', 'Store did not start.'),
       const PurchaseFailedException('cancelled', 'Canceled.'),
       const PurchasePendingException(),
+      const StoreProductNotFoundException(),
       const StoreOfferChangedException(),
     ]) {
       test('releases pending ownership after $error', () async {
