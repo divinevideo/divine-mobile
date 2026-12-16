@@ -65,6 +65,7 @@ void main() {
 
   Widget buildPlayer({
     bool showOverlays = true,
+    double fallbackAspectRatio = 9 / 16,
     ValueChanged<double>? onAspectRatioChanged,
   }) {
     return MaterialApp(
@@ -78,6 +79,7 @@ void main() {
             child: CameraTipsVideoPlayer(
               videoUrl: 'https://media.divine.video/tip.mp4',
               showOverlays: showOverlays,
+              fallbackAspectRatio: fallbackAspectRatio,
               onAspectRatioChanged: onAspectRatioChanged,
             ),
           ),
@@ -235,6 +237,23 @@ void main() {
         expect(
           find.bySemanticsLabel(l10n.cameraTipsFullscreenLabel),
           findsNothing,
+        );
+      });
+
+      testWidgets('opens full screen in the known shape while it loads', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildPlayer(fallbackAspectRatio: 1));
+        await drainChannels(tester);
+
+        await tester.tap(find.bySemanticsLabel(l10n.cameraTipsFullscreenLabel));
+        await tester.pump();
+        // The loading shimmer never settles, so pump past the flight.
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(
+          tester.getSize(onPage(find.byType(DivineVideoPlayer))),
+          equals(const Size(600, 600)),
         );
       });
 

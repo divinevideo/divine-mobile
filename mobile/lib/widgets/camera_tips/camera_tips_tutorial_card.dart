@@ -174,6 +174,7 @@ class _CameraTipsTutorialCardState extends State<CameraTipsTutorialCard>
                       videoUrl: video.videoUrl ?? '',
                       thumbnailUrl: video.thumbnailUrl,
                       showOverlays: isSettledOpen,
+                      fallbackAspectRatio: _aspectRatio,
                       onAspectRatioChanged: (ratio) =>
                           setState(() => _decodedAspectRatio = ratio),
                     )

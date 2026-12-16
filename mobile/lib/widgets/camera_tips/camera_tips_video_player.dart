@@ -32,6 +32,7 @@ class CameraTipsVideoPlayer extends StatefulWidget {
     required this.videoUrl,
     this.thumbnailUrl,
     this.showOverlays = true,
+    this.fallbackAspectRatio = 9 / 16,
     this.onAspectRatioChanged,
     super.key,
   });
@@ -43,6 +44,11 @@ class CameraTipsVideoPlayer extends StatefulWidget {
   /// tap pauses. Off while the card is still opening.
   final bool showOverlays;
 
+  /// The video's width over height until the player decodes it, such as
+  /// the event's dimensions, so full screen opens in the right shape while
+  /// the video still loads.
+  final double fallbackAspectRatio;
+
   /// Called with the video's width over height once the player decodes it.
   final ValueChanged<double>? onAspectRatioChanged;
 
@@ -51,8 +57,6 @@ class CameraTipsVideoPlayer extends StatefulWidget {
 }
 
 class _CameraTipsVideoPlayerState extends State<CameraTipsVideoPlayer> {
-  static const double _fallbackAspectRatio = 9 / 16;
-
   DivineVideoPlayerController? _controller;
   StreamSubscription<DivineVideoPlayerState>? _stateSubscription;
   Future<void>? _initializing;
@@ -227,7 +231,7 @@ class _CameraTipsVideoPlayerState extends State<CameraTipsVideoPlayer> {
       context,
       controller: controller,
       originRect: box.localToGlobal(Offset.zero) & box.size,
-      aspectRatio: _decodedAspectRatio ?? _fallbackAspectRatio,
+      aspectRatio: _decodedAspectRatio ?? widget.fallbackAspectRatio,
       onLanded: _showInline,
     );
     // Also when the page left without flying back.
@@ -298,7 +302,7 @@ class _CameraTipsVideoPlayerState extends State<CameraTipsVideoPlayer> {
             )
           else if (_isReady && controller != null)
             _CoverBox(
-              aspectRatio: _decodedAspectRatio ?? _fallbackAspectRatio,
+              aspectRatio: _decodedAspectRatio ?? widget.fallbackAspectRatio,
               child: DivineVideoPlayer(
                 controller: controller,
                 placeholder: loading,
