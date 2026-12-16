@@ -3,6 +3,7 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -204,6 +205,21 @@ void main() {
 
         expect(received, 1);
       });
+
+      testWidgets('reports the value of a keyboard-activated segment', (
+        tester,
+      ) async {
+        int? received;
+        await tester.pumpWidget(buildSubject(onChanged: (v) => received = v));
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+        expect(received, 1);
+      });
     });
 
     group('accessibility', () {
@@ -218,8 +234,10 @@ void main() {
           matchesSemantics(
             label: 'First',
             isButton: true,
+            isFocusable: true,
             hasSelectedState: true,
             isSelected: true,
+            hasFocusAction: true,
             hasTapAction: true,
           ),
         );
@@ -228,7 +246,9 @@ void main() {
           matchesSemantics(
             label: 'Second\n5',
             isButton: true,
+            isFocusable: true,
             hasSelectedState: true,
+            hasFocusAction: true,
             hasTapAction: true,
           ),
         );

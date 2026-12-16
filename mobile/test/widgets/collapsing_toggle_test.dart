@@ -236,8 +236,10 @@ void main() {
           matchesSemantics(
             label: 'First',
             isButton: true,
+            isFocusable: true,
             hasSelectedState: true,
             isSelected: true,
+            hasFocusAction: true,
             hasTapAction: true,
           ),
         );
@@ -246,7 +248,9 @@ void main() {
           matchesSemantics(
             label: 'Second',
             isButton: true,
+            isFocusable: true,
             hasSelectedState: true,
+            hasFocusAction: true,
             hasTapAction: true,
           ),
         );
@@ -257,7 +261,7 @@ void main() {
         await tester.pumpWidget(buildSubject());
 
         final target = tester.getSize(
-          find.ancestor(of: secondIcon, matching: find.byType(GestureDetector)),
+          find.ancestor(of: secondIcon, matching: find.byType(InkWell)),
         );
         expect(target.width, greaterThanOrEqualTo(48));
         expect(target.height, greaterThanOrEqualTo(48));

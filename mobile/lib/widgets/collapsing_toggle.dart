@@ -272,56 +272,60 @@ class _Segment extends StatelessWidget {
       button: true,
       selected: isSelected,
       label: label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          height: CollapsingToggle.height,
-          child: TweenAnimationBuilder<double>(
-            duration: duration,
-            curve: Curves.easeInOut,
-            tween: Tween(end: isSelected ? 1 : 0),
-            child: _SegmentLabel(label: label, maxWidth: maxLabelWidth),
-            builder: (context, open, label) {
-              final closed = 1 - open;
-              final edge = _Metrics.collapsedEdge * closed;
-              final iconInset =
-                  _Metrics.collapsedIconInset * closed +
-                  _Metrics.expandedIconInset * open;
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(width: iconInset + (isFirst ? edge : 0)),
-                  MediaQuery.withNoTextScaling(
-                    child: DivineIcon(
-                      icon: icon,
-                      color: VineTheme.whiteText,
-                    ),
-                  ),
-                  if (open > 0)
-                    ClipRect(
-                      child: Align(
-                        alignment: AlignmentDirectional.topStart,
-                        widthFactor: open,
-                        child: Opacity(
-                          opacity: const Interval(
-                            _labelHiddenUntil,
-                            1,
-                          ).transform(open),
-                          child: label,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          focusColor: context.vineColors.primaryText.withValues(alpha: 0.24),
+          child: ExcludeSemantics(
+            child: SizedBox(
+              height: CollapsingToggle.height,
+              child: TweenAnimationBuilder<double>(
+                duration: duration,
+                curve: Curves.easeInOut,
+                tween: Tween(end: isSelected ? 1 : 0),
+                child: _SegmentLabel(label: label, maxWidth: maxLabelWidth),
+                builder: (context, open, label) {
+                  final closed = 1 - open;
+                  final edge = _Metrics.collapsedEdge * closed;
+                  final iconInset =
+                      _Metrics.collapsedIconInset * closed +
+                      _Metrics.expandedIconInset * open;
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(width: iconInset + (isFirst ? edge : 0)),
+                      MediaQuery.withNoTextScaling(
+                        child: DivineIcon(
+                          icon: icon,
+                          color: VineTheme.whiteText,
                         ),
                       ),
-                    ),
-                  SizedBox(
-                    width:
-                        _Metrics.collapsedIconInset * closed +
-                        (isLast ? edge : 0),
-                  ),
-                ],
-              );
-            },
+                      if (open > 0)
+                        ClipRect(
+                          child: Align(
+                            alignment: AlignmentDirectional.topStart,
+                            widthFactor: open,
+                            child: Opacity(
+                              opacity: const Interval(
+                                _labelHiddenUntil,
+                                1,
+                              ).transform(open),
+                              child: label,
+                            ),
+                          ),
+                        ),
+                      SizedBox(
+                        width:
+                            _Metrics.collapsedIconInset * closed +
+                            (isLast ? edge : 0),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),

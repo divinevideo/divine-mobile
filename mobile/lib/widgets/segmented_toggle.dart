@@ -245,44 +245,48 @@ class _ToggleButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          height: SegmentedToggle.height,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Baseline(
-                  baseline: SegmentedToggle.labelBaseline(fontSize),
-                  baselineType: TextBaseline.alphabetic,
-                  child: TweenAnimationBuilder<double>(
-                    duration: duration,
-                    tween: _LabelTween(end: isSelected ? 1 : 0),
-                    builder: (context, selection, _) => Text(
-                      label,
-                      style: VineTheme.titleMediumFont(
-                        color: Color.lerp(
-                          _unselectedColor(context.vineColors),
-                          VineTheme.onPrimaryButton,
-                          selection,
-                        ),
-                      ).copyWith(fontSize: fontSize),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textScaler: TextScaler.noScaling,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          focusColor: context.vineColors.primaryText.withValues(alpha: 0.24),
+          child: SizedBox(
+            height: SegmentedToggle.height,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Baseline(
+                    baseline: SegmentedToggle.labelBaseline(fontSize),
+                    baselineType: TextBaseline.alphabetic,
+                    child: TweenAnimationBuilder<double>(
+                      duration: duration,
+                      tween: _LabelTween(end: isSelected ? 1 : 0),
+                      builder: (context, selection, _) => Text(
+                        label,
+                        style: VineTheme.titleMediumFont(
+                          color: Color.lerp(
+                            _unselectedColor(context.vineColors),
+                            VineTheme.onPrimaryButton,
+                            selection,
+                          ),
+                        ).copyWith(fontSize: fontSize),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textScaler: TextScaler.noScaling,
+                      ),
                     ),
                   ),
-                ),
-                if (badgeCount > 0)
-                  PositionedDirectional(
-                    top: 8,
-                    end: -24,
-                    child: _NotificationBadge(count: badgeCount),
-                  ),
-              ],
+                  if (badgeCount > 0)
+                    PositionedDirectional(
+                      top: 8,
+                      end: -24,
+                      child: _NotificationBadge(count: badgeCount),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

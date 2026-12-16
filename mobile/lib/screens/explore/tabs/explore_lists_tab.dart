@@ -290,7 +290,7 @@ class _KindStackState extends State<_KindStack>
                       columns: columns,
                       header: kind == selected
                           ? _GalleryHeader(key: _headerKey)
-                          : const SizedBox(height: CollapsingToggle.height),
+                          : null,
                       child: PrimaryScrollController(
                         controller: kind == selected
                             ? tabScroll ?? _hiddenScroll
@@ -334,10 +334,7 @@ class _KindLayer extends StatelessWidget {
         enabled: isSeen,
         child: IgnorePointer(
           ignoring: !isSelected,
-          child: ExcludeFocus(
-            excluding: !isSelected,
-            child: ExcludeSemantics(excluding: !isSelected, child: child),
-          ),
+          child: ExcludeSemantics(excluding: !isSelected, child: child),
         ),
       ),
     );
@@ -365,8 +362,8 @@ class _PagePosition extends InheritedWidget {
   /// would rebuild every card on every frame of a scroll.
   final int columns;
 
-  /// The [_GalleryHeader], or the space for it while the other gallery has it.
-  final Widget header;
+  /// The shared [_GalleryHeader], when this gallery is selected.
+  final Widget? header;
 
   static _PagePosition of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_PagePosition>()!;
@@ -399,7 +396,9 @@ class _SlidingCards extends StatelessWidget {
         ),
         child: child,
       ),
-      child: child,
+      // Keep the moving header outside this focus boundary so switching
+      // galleries doesn't unfocus the segment that triggered the switch.
+      child: ExcludeFocus(excluding: position.header == null, child: child),
     );
   }
 }
@@ -432,7 +431,9 @@ class _GalleryScrollView extends StatelessWidget {
                 _galleryMargin - _createButtonOverhang,
                 _switchGap,
               ),
-              child: position.header,
+              child:
+                  position.header ??
+                  const SizedBox(height: CollapsingToggle.height),
             ),
           ),
         ),

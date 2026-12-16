@@ -10,6 +10,7 @@ import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -1023,14 +1024,13 @@ void main() {
         await tester.pump();
       }
 
-      /// Taps [label] and stops [elapsed] into the change. On the way both
-      /// galleries have a switch, the one to tap on top.
+      /// Taps [label] and stops [elapsed] into the change.
       Future<void> tapKind(
         WidgetTester tester,
         String label,
         Duration elapsed,
       ) async {
-        await tester.tap(kindSegment(label).last);
+        await tester.tap(kindSegment(label));
         await tester.pump();
         await tester.pump(elapsed);
       }
@@ -1054,8 +1054,7 @@ void main() {
         );
         // Side by side, like two pages.
         expect(coming.left, moreOrLessEquals(leaving.left + 393));
-        expect(tester.getTopLeft(kindSwitch.first), switchCorner);
-        expect(tester.getTopLeft(kindSwitch.last), switchCorner);
+        expect(tester.getTopLeft(kindSwitch), switchCorner);
 
         await tester.pumpAndSettle();
         expect(cardRect(tester, 'Video skate').left, resting.left);
@@ -1073,7 +1072,7 @@ void main() {
 
         await tapKind(tester, l10n.peopleListsPeopleLabel, partway);
         expect(
-          tester.getRect(pill.last).left,
+          tester.getRect(pill).left,
           inExclusiveRange(onPeople.left, onVideos.left),
         );
 
@@ -1097,6 +1096,33 @@ void main() {
         expect(after.id, before.id);
         expect(after.flagsCollection.isSelected, Tristate.isTrue);
         handle.dispose();
+      });
+
+      testWidgets('switches galleries with the keyboard and keeps focus', (
+        tester,
+      ) async {
+        await pumpBothKinds(tester);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        final focusedSegment = FocusManager.instance.primaryFocus;
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Video skate').hitTestable(), findsOneWidget);
+        expect(find.text('People crew'), findsNothing);
+        expect(FocusManager.instance.primaryFocus, same(focusedSegment));
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pumpAndSettle();
+
+        expect(find.text('People crew').hitTestable(), findsOneWidget);
       });
 
       testWidgets('turns round from where the cards are', (tester) async {
