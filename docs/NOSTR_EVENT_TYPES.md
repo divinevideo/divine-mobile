@@ -373,13 +373,14 @@ their own part of one split-screen video
   typing only when it is that same configured relay, which the local stack
   needs; message sends keep the stricter rule
 - Timing: at most one signal per person every 30 seconds, sent on the leading
-  edge. A message a relay accepts lets the next keystroke signal at once and
-  stops a signal still in flight. A signal is dated now, or one second after
-  the last signal or the newest message to that person that this device had a
-  relay accept this session, if later. Nothing goes while that date would be
-  more than 60 seconds ahead, so a newest message or last signal more than 59
-  seconds ahead stops it, and a signal not written within 30 seconds is
-  dropped
+  edge. A message to the person stops a signal still in flight as soon as it
+  starts going out; a slot already taken stays held until a relay accepts the
+  message, and then the next keystroke may signal at once. A signal is dated
+  now, or one second after the last signal or the newest message to that
+  person that this device had a relay accept this session, if later. Nothing
+  goes while that date would be more than 60 seconds ahead, so a newest message
+  or last signal more than 59 seconds ahead stops it, and a signal not written
+  within 30 seconds is dropped
 - A typing signal is Armada's format: a rumor of kind `23311` with empty
   content and only `p` tags, sealed in a kind `13` seal, wrapped in a kind
   `21059` ephemeral gift wrap. A relay is not expected to store an ephemeral

@@ -8246,6 +8246,10 @@ class DmRepository {
         return _queuedForDelivery(rumor.id);
       }
     }
+    // Before the recipient publish, not after the sender's own copy: a typing
+    // signal still in flight must not be written once they have the message
+    // (#11819).
+    _typingSender.messageStarting(recipientPubkey);
     final publishResult = await _sendRumorWithTimeout(
       generation: generation,
       rumor: rumor,
@@ -9472,6 +9476,8 @@ class DmRepository {
         _shareRefusal(isVideoShare, row.recipientPubkey) ??
         (keepsOrSettles ? await _heldRetryRefusal(rumor, row) : null);
     if (!isCurrent()) return _queuedForDelivery(rumorId);
+    final isTypingMessage =
+        !isGroupRow && _typingMessageKinds.contains(row.messageKind);
     final NIP17SendResult result;
     if (refusal != null) {
       result = refusal;
@@ -9492,6 +9498,8 @@ class DmRepository {
       );
     } else {
       Event? prebuiltOwnCopy;
+      // As in sendMessage: before the recipient publish (#11819).
+      if (isTypingMessage) _typingSender.messageStarting(row.recipientPubkey);
       final publishResult = await _sendRumorWithTimeout(
         generation: generation,
         rumor: rumor,
@@ -9567,7 +9575,7 @@ class DmRepository {
     if (result.success) {
       // A 1:1 message the retry delivered: typing may signal again at once,
       // dated after it (#11819).
-      if (!isGroupRow && _typingMessageKinds.contains(row.messageKind)) {
+      if (isTypingMessage) {
         _typingSender.messageSent(row.recipientPubkey, row.createdAt);
       }
       // Mirror sendMessage's happy-path transaction: persist
@@ -13615,6 +13623,8 @@ class DmRepository {
     grant = await _issuedTicketGuard(originalRumor, recipient);
     if (ended()) return accountChanged;
     if (grant?.refusal() case final refused?) return refused;
+    // As for a text message: before the recipient publish (#11819).
+    _typingSender.messageStarting(recipient);
     DmNotifyRequest? armed;
     int? ackWatchUntil;
     NIP17SendResult? kept;
@@ -17934,8 +17944,9 @@ class DmRepository {
   /// At most one signal goes to a person per [dmTypingSendInterval], and only
   /// to their kind-10050 relays on the typing allowlist: never to the relay
   /// pool, never a copy for this account, and no queue row, ledger row,
-  /// cached event or alert. A message to them that a relay accepts lets the
-  /// next call signal at once, dated after that message.
+  /// cached event or alert. A message to them stops a signal still in flight
+  /// as it starts going out, and once a relay accepts it, the next call may
+  /// signal at once, dated after that message.
   ///
   /// [canContinue] lets the composer stop the signal when its chat closes.
   ///

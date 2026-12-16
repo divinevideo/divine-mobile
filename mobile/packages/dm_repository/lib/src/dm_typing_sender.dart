@@ -56,10 +56,10 @@ enum DmTypingSendOutcome {
 
   /// The signal was not sealed or written within [dmTypingMaxPublishDelay],
   /// by the clock or in elapsed time; a clock set back left it dated more
-  /// than [dmTypingMaxFutureSkew] ahead; a message to the person went out,
-  /// the session changed, or sending stopped (switched off, typing no longer
-  /// shared, or the account restricted) first; or its publish failed with an
-  /// error.
+  /// than [dmTypingMaxFutureSkew] ahead; a message to the person started
+  /// going out, the session changed, or sending stopped (switched off, typing
+  /// no longer shared, or the account restricted) first; or its publish
+  /// failed with an error.
   dropped,
 }
 
@@ -92,9 +92,9 @@ typedef DmTypingSendSession = ({
 ///
 /// An in-flight request stops when the chat loses eligibility, either person
 /// stops sharing, the switch turns off, the account becomes restricted, the
-/// session changes, the composer closes, a message to the person goes out, or
-/// [dmTypingMaxPublishDelay] runs out, in elapsed time as well as by the
-/// clock, so a clock set back cannot stretch it. A signal is written only
+/// session changes, the composer closes, a message to the person starts going
+/// out, or [dmTypingMaxPublishDelay] runs out, in elapsed time as well as by
+/// the clock, so a clock set back cannot stretch it. A signal is written only
 /// while its date is at most [dmTypingMaxFutureSkew] ahead of the clock.
 ///
 /// A signal goes only to the person's kind-10050 relays that are on the
@@ -175,10 +175,11 @@ class DmTypingSender {
   ///
   /// The 30-second slot is taken once the cheap gates pass, and kept whether
   /// the attempt ends [DmTypingSendOutcome.sent], `refused`, `signerFailed`
-  /// or `dropped` until a message to the person clears it, so a slow or
+  /// or `dropped` until a message a relay accepts clears it, so a slow or
   /// failing signer is asked at most once per slot, and never for longer than
   /// the slot's [dmTypingMaxPublishDelay]. A successful write starts the
-  /// interval again at the time it went out. A refusing send policy, a
+  /// interval again at the time it went out, unless a relay accepted a
+  /// message to the person meanwhile, which frees it. A refusing send policy, a
   /// failing signer or a failing publish is an outcome; an error reading the
   /// chat's eligibility or the person's stored messages propagates.
   Future<DmTypingSendOutcome> send(
@@ -201,7 +202,7 @@ class DmTypingSender {
       return DmTypingSendOutcome.throttled;
     }
     state.sending = true;
-    final messagesBefore = state.messagesSent;
+    final epochBefore = state.messageEpoch;
     final initialEligibility = Completer<DmTypingSendOutcome?>();
     var eligible = false;
     StreamSubscription<DmTypingSendOutcome?>? eligibility;
@@ -244,7 +245,7 @@ class DmTypingSender {
           eligible &&
           canContinue?.call() != false &&
           _isCurrent(session) &&
-          state.messagesSent == messagesBefore &&
+          state.messageEpoch == epochBefore &&
           _isEnabled() &&
           _mayShare(owner);
       return await _send(session, peer, state, isCurrent);
@@ -260,17 +261,29 @@ class DmTypingSender {
   bool _mayShare(String owner) =>
       _policy.sharesTyping(owner) && !_policy.isRestricted();
 
+  /// Records that a message to [peerPubkey] starts going out, so a signal
+  /// still being sent to them is dropped at its next check: raised before the
+  /// message, it must not show them typing once the message is there.
+  ///
+  /// The 30-second slot stays held until [messageSent]: a signal written
+  /// before the message reaches their relay, dated in the same second, would
+  /// be cleared by it.
+  void messageStarting(String peerPubkey) {
+    final session = _session();
+    if (session == null) return;
+    _stateFor(session, peerPubkey.toLowerCase()).messageEpoch += 1;
+  }
+
   /// Records that the account's message to [peerPubkey], dated
   /// [createdAtSeconds], reached a relay: the next keystroke may signal at
   /// once, and its signal is dated after that message. A signal still being
-  /// sent is dropped: raised before the message, it must not show the person
-  /// typing once they have finished.
+  /// sent is dropped, as by [messageStarting].
   void messageSent(String peerPubkey, int createdAtSeconds) {
     final session = _session();
     if (session == null) return;
     final state = _stateFor(session, peerPubkey.toLowerCase())
       ..slotTakenAt = null
-      ..messagesSent += 1;
+      ..messageEpoch += 1;
     final newest = state.newestOwnMessageAt;
     if (newest == null || createdAtSeconds > newest) {
       state.newestOwnMessageAt = createdAtSeconds;
@@ -338,7 +351,6 @@ class DmTypingSender {
     if (_isHidden(peer, session.owner)) return DmTypingSendOutcome.refused;
     if (!writable()) return DmTypingSendOutcome.dropped;
 
-    final messagesBeforePublish = state.messagesSent;
     final PublishResult result;
     try {
       result = await _nostrClient.publishEvent(
@@ -357,9 +369,9 @@ class DmTypingSender {
       return DmTypingSendOutcome.dropped;
     }
     if (result is PublishSuccess) {
-      if (state.messagesSent == messagesBeforePublish) {
-        state.slotTakenAt = _now();
-      }
+      // Spaced from the write, unless a message a relay accepted has freed
+      // the slot: only `messageSent` clears it.
+      if (state.slotTakenAt != null) state.slotTakenAt = _now();
       state.lastSentAt = createdAt;
       return DmTypingSendOutcome.sent;
     }
@@ -493,9 +505,9 @@ final class _PersonState {
   /// Whether a signal to this person is being sent now.
   bool sending = false;
 
-  /// How many messages to this person a relay accepted this session; a
-  /// signal raised before the latest one is not sent.
-  int messagesSent = 0;
+  /// Moves on when a message to this person starts going out, and again when
+  /// a relay accepts it; a signal raised in an earlier epoch is not sent.
+  int messageEpoch = 0;
 
   /// The `created_at` of the last signal sent to this person.
   int? lastSentAt;

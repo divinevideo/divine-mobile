@@ -31,7 +31,8 @@ class _MockMessageService extends Mock implements NIP17MessageService {}
 class _FakeEvent extends Fake implements Event {}
 
 /// Counts the round trips a signal costs the signer; can refuse to sign the
-/// seal, and can run [whileSealing] while the seal is being encrypted.
+/// seal, can run [whileSealing] while the seal is being encrypted, and can
+/// hold the encryption at [sealGate] until the test opens it.
 class _CountingSigner implements NostrSigner {
   _CountingSigner(String secret) : _inner = LocalNostrSigner(secret);
 
@@ -41,6 +42,8 @@ class _CountingSigner implements NostrSigner {
   bool refusesToSign = false;
   Error? encryptError;
   Completer<String?>? encryptHeld;
+  Completer<void>? sealGate;
+  final sealReached = Completer<void>();
   void Function()? whileSealing;
 
   @override
@@ -50,6 +53,11 @@ class _CountingSigner implements NostrSigner {
     if (error != null) throw error;
     final held = encryptHeld;
     if (held != null) return held.future;
+    final gate = sealGate;
+    if (gate != null) {
+      if (!sealReached.isCompleted) sealReached.complete();
+      return gate.future.then((_) => _inner.nip44Encrypt(pubkey, plaintext));
+    }
     whileSealing?.call();
     return _inner.nip44Encrypt(pubkey, plaintext);
   }
@@ -455,8 +463,12 @@ void main() {
       }) => repo.sendTypingSignal(peerPubkey: peer ?? _peer);
 
       /// Makes the next 1:1 text message dated [createdAt], and makes a relay
-      /// accept it.
-      void stubMessageAt(int createdAt) {
+      /// accept it once [whileSending] is done: the relay publish and the
+      /// sender's own copy that follows it.
+      void stubMessageAt(
+        int createdAt, {
+        Future<void> Function()? whileSending,
+      }) {
         when(
           () => messageService.buildRumor(
             recipientPubkey: any(named: 'recipientPubkey'),
@@ -500,18 +512,24 @@ void main() {
             notifyRelayUrl: any(named: 'notifyRelayUrl'),
             onRecipientNotify: any(named: 'onRecipientNotify'),
           ),
-        ).thenAnswer(
-          (call) async => NIP17SendResult.success(
+        ).thenAnswer((call) async {
+          await whileSending?.call();
+          return NIP17SendResult.success(
             rumorEventId: (call.namedArguments[#rumorEvent] as Event).id,
             messageEventId: 'e' * 64,
             recipientPubkey: _peer,
-          ),
-        );
+          );
+        });
       }
 
-      /// Sends a 1:1 text message dated [createdAt] that a relay accepts.
-      Future<void> sendMessageAt(DmRepository repo, int createdAt) async {
-        stubMessageAt(createdAt);
+      /// Sends a 1:1 text message dated [createdAt] that a relay accepts once
+      /// [whileSending] is done.
+      Future<void> sendMessageAt(
+        DmRepository repo,
+        int createdAt, {
+        Future<void> Function()? whileSending,
+      }) async {
+        stubMessageAt(createdAt, whileSending: whileSending);
         final result = await repo.sendMessage(
           recipientPubkey: _peer,
           content: 'see you',
@@ -519,8 +537,13 @@ void main() {
         expect(result.success, isTrue, reason: 'a relay took the message');
       }
 
-      /// Sends a 1:1 file message dated [createdAt] that a relay accepts.
-      Future<void> sendFileAt(DmRepository repo, int createdAt) async {
+      /// Sends a 1:1 file message dated [createdAt] that a relay accepts once
+      /// [whileSending] is done.
+      Future<void> sendFileAt(
+        DmRepository repo,
+        int createdAt, {
+        Future<void> Function()? whileSending,
+      }) async {
         when(
           () => messageService.sendPrivateMessage(
             recipientPubkey: any(named: 'recipientPubkey'),
@@ -540,13 +563,14 @@ void main() {
             notifyRelayUrl: any(named: 'notifyRelayUrl'),
             onRecipientNotify: any(named: 'onRecipientNotify'),
           ),
-        ).thenAnswer(
-          (_) async => NIP17SendResult.success(
+        ).thenAnswer((_) async {
+          await whileSending?.call();
+          return NIP17SendResult.success(
             rumorEventId: 'f' * 64,
             messageEventId: 'e' * 64,
             recipientPubkey: _peer,
-          ),
-        );
+          );
+        });
         final result = await repo.sendFileMessage(
           recipientPubkey: _peer,
           fileUrl: 'https://media.example/clip',
@@ -1167,6 +1191,340 @@ SELECT (SELECT COUNT(*) FROM outgoing_dms)
           expect(published, isEmpty);
           // It took no slot either: the keystroke after the message signals.
           expect(await signal(repo), DmTypingSendOutcome.sent);
+        });
+
+        group('a message going out', () {
+          late Completer<void> messageReached;
+          late Completer<void> finishMessage;
+          Future<Object?>? sending;
+
+          setUp(() {
+            messageReached = Completer<void>();
+            finishMessage = Completer<void>();
+            sending = null;
+          });
+
+          /// The relay publish of the message, and its own copy after it,
+          /// wait for [finishMessage].
+          Future<void> publishUntilFinished() async {
+            messageReached.complete();
+            await finishMessage.future;
+          }
+
+          /// Starts a message with [send] and waits until it is going out.
+          Future<void> startMessage(Future<Object?> Function() send) async {
+            sending = send();
+            // Runs before the repository stops, which would end the send.
+            addTearDown(() async {
+              if (!finishMessage.isCompleted) finishMessage.complete();
+              await sending;
+            });
+            await messageReached.future;
+          }
+
+          /// Raises a signal that waits in its seal, starts a message with
+          /// [send] and, once that message is going out, lets the seal finish.
+          Future<DmTypingSendOutcome> sealWhileMessageGoesOut(
+            DmRepository repo,
+            Future<Object?> Function() send,
+          ) async {
+            final gate = signer.sealGate = Completer<void>();
+            final raised = signal(repo);
+            await signer.sealReached.future;
+            await startMessage(send);
+            gate.complete();
+            return raised;
+          }
+
+          /// Queues a 1:1 message of [kind] to the person, dated [at].
+          Future<String> enqueueOfKind(int kind, int at) async {
+            final rumor = Event(
+              _owner,
+              kind,
+              [
+                ['p', _peer],
+              ],
+              'queued',
+              createdAt: at,
+            );
+            await OutgoingDmsDao(db).enqueue(
+              OutgoingDm(
+                id: rumor.id,
+                conversationId: DmRepository.computeConversationId([
+                  _owner,
+                  _peer,
+                ]),
+                recipientPubkey: _peer,
+                content: 'queued',
+                createdAt: at,
+                rumorEventJson: jsonEncode(rumor.toJson()),
+                messageKind: kind,
+                recipientWrapStatus: OutgoingWrapStatus.pending,
+                selfWrapStatus: OutgoingWrapStatus.pending,
+                queuedAt: _start,
+                ownerPubkey: _owner,
+              ),
+            );
+            return rumor.id;
+          }
+
+          /// Retries the queued message [rumorId], whose publish waits.
+          Future<NIP17SendResult> recoverWhilePublishing(
+            DmRepository repo,
+            String rumorId,
+            int at,
+          ) {
+            stubMessageAt(at, whileSending: publishUntilFinished);
+            return repo.recoverFullSend(rumorId: rumorId);
+          }
+
+          Future<NIP17SendResult> enqueueAndRecover(
+            DmRepository repo,
+            int at,
+          ) async {
+            stubMessageAt(at, whileSending: publishUntilFinished);
+            final queued = await repo.enqueueSend(
+              recipientPubkey: _peer,
+              content: 'see you',
+            );
+            return repo.recoverFullSend(rumorId: queued.queuedRumorId!);
+          }
+
+          test('drops a signal being sealed when a message starts going '
+              'out, before its own copy is published', () async {
+            await peerWrites();
+            final repo = repository();
+
+            final outcome = await sealWhileMessageGoesOut(
+              repo,
+              () => sendMessageAt(
+                repo,
+                _seconds(now),
+                whileSending: publishUntilFinished,
+              ),
+            );
+
+            expect(outcome, DmTypingSendOutcome.dropped);
+            expect(published, isEmpty);
+          });
+
+          test('drops a signal being sealed when a file message starts going '
+              'out, before its own copy is published', () async {
+            await peerWrites();
+            final repo = repository();
+
+            final outcome = await sealWhileMessageGoesOut(
+              repo,
+              () => sendFileAt(
+                repo,
+                _seconds(now),
+                whileSending: publishUntilFinished,
+              ),
+            );
+
+            expect(outcome, DmTypingSendOutcome.dropped);
+            expect(published, isEmpty);
+          });
+
+          test('drops a signal being sealed when the retry sweep starts a '
+              'message', () async {
+            await peerWrites();
+            final repo = repository();
+
+            final outcome = await sealWhileMessageGoesOut(
+              repo,
+              () => enqueueAndRecover(repo, _seconds(now)),
+            );
+
+            expect(outcome, DmTypingSendOutcome.dropped);
+            expect(published, isEmpty);
+          });
+
+          test('keeps the slot of the dropped signal until a relay accepts '
+              'the message', () async {
+            await peerWrites();
+            final repo = repository();
+            await sealWhileMessageGoesOut(
+              repo,
+              () => sendMessageAt(
+                repo,
+                _seconds(now),
+                whileSending: publishUntilFinished,
+              ),
+            );
+
+            expect(await signal(repo), DmTypingSendOutcome.throttled);
+          });
+
+          test('lets the next keystroke signal at once, dated after the '
+              'message, once a relay accepts it', () async {
+            await peerWrites();
+            final repo = repository();
+            final at = _seconds(now);
+            await sealWhileMessageGoesOut(
+              repo,
+              () => sendMessageAt(repo, at, whileSending: publishUntilFinished),
+            );
+
+            finishMessage.complete();
+            await sending;
+
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+            expect(published, hasLength(1), reason: 'the keystroke only');
+            final rumor = await _openAsPeer(published.single.event);
+            expect(rumor['created_at'], at + 1);
+          });
+
+          test('drops a signal being sealed when the retry sweep starts a '
+              'file message', () async {
+            await peerWrites();
+            final repo = repository();
+            final id = await enqueueOfKind(
+              EventKind.fileMessage,
+              _seconds(now),
+            );
+
+            final outcome = await sealWhileMessageGoesOut(
+              repo,
+              () => recoverWhilePublishing(repo, id, _seconds(now)),
+            );
+
+            expect(outcome, DmTypingSendOutcome.dropped);
+            expect(published, isEmpty);
+          });
+
+          test('does not drop a signal being sealed when the retry sweep '
+              'starts a message of another kind', () async {
+            await peerWrites();
+            final repo = repository();
+            final id = await enqueueOfKind(EventKind.reaction, _seconds(now));
+
+            final outcome = await sealWhileMessageGoesOut(
+              repo,
+              () => recoverWhilePublishing(repo, id, _seconds(now)),
+            );
+
+            expect(outcome, DmTypingSendOutcome.sent);
+          });
+
+          test('refuses the socket write of a signal once a message starts '
+              'going out', () async {
+            await peerWrites();
+            final repo = repository();
+            bool? writable;
+            relayAnswer = (publish) async {
+              await startMessage(
+                () => sendMessageAt(
+                  repo,
+                  _seconds(now),
+                  whileSending: publishUntilFinished,
+                ),
+              );
+              writable = publish.canPublish!();
+              return const PublishFailed();
+            };
+
+            expect(await signal(repo), DmTypingSendOutcome.dropped);
+
+            expect(writable, isFalse);
+          });
+
+          test('spaces the next signal from the write when a message starts '
+              'while the relay confirms it, until a relay accepts the '
+              'message', () async {
+            await peerWrites();
+            final repo = repository();
+            bool? writable;
+            relayAnswer = (publish) async {
+              writable = publish.canPublish!();
+              now = now.add(const Duration(seconds: 29));
+              await startMessage(
+                () => sendMessageAt(
+                  repo,
+                  _seconds(now),
+                  whileSending: publishUntilFinished,
+                ),
+              );
+              return PublishSuccess(event: publish.event);
+            };
+
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+            relayAnswer = null;
+            expect(writable, isTrue, reason: 'written before the message');
+
+            // 31 s after the signal began, 2 s after its write.
+            now = now.add(const Duration(seconds: 2));
+            expect(await signal(repo), DmTypingSendOutcome.throttled);
+
+            finishMessage.complete();
+            await sending;
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+          });
+
+          test('does not take the slot again when a relay accepts a message '
+              'while it confirms the write', () async {
+            await peerWrites();
+            final repo = repository();
+            relayAnswer = (publish) async {
+              await startMessage(
+                () => sendMessageAt(
+                  repo,
+                  _seconds(now),
+                  whileSending: publishUntilFinished,
+                ),
+              );
+              finishMessage.complete();
+              await sending;
+              return PublishSuccess(event: publish.event);
+            };
+
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+            relayAnswer = null;
+
+            expect(await signal(repo), DmTypingSendOutcome.sent);
+          });
+
+          test('does not drop a signal being sealed when the retry sweep '
+              'starts a group message', () async {
+            await peerWrites();
+            final repo = repository();
+            final at = _seconds(now);
+            final rumor = Event(
+              _owner,
+              EventKind.privateDirectMessage,
+              [
+                ['p', _peer],
+                ['p', _other],
+              ],
+              'hi all',
+              createdAt: at,
+            );
+            await OutgoingDmsDao(db).enqueue(
+              OutgoingDm(
+                id: rumor.id,
+                conversationId: DmRepository.computeConversationId([
+                  _owner,
+                  _peer,
+                  _other,
+                ]),
+                recipientPubkey: _peer,
+                content: 'hi all',
+                createdAt: at,
+                rumorEventJson: jsonEncode(rumor.toJson()),
+                recipientWrapStatus: OutgoingWrapStatus.pending,
+                selfWrapStatus: OutgoingWrapStatus.pending,
+                queuedAt: _start,
+                ownerPubkey: _owner,
+              ),
+            );
+
+            final outcome = await sealWhileMessageGoesOut(repo, () {
+              stubMessageAt(at, whileSending: publishUntilFinished);
+              return repo.recoverFullSend(rumorId: rumor.id);
+            });
+
+            expect(outcome, DmTypingSendOutcome.sent);
+          });
         });
 
         for (final (stopped, stop) in <(String, void Function())>[
