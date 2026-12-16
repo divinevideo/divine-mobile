@@ -98,7 +98,9 @@ class DivineSegmentedControl<T> extends StatelessWidget {
   /// null to disable the control.
   final ValueChanged<T>? onChanged;
 
-  /// The size of the control.
+  /// The size of the control. The [DivineSegmentedControlStyle.filled] style
+  /// is always 48px tall with large labels, so there it only decides whether
+  /// the control fills its row.
   final DivineSegmentedControlSize size;
 
   /// How the chosen segment is marked.
