@@ -6654,6 +6654,99 @@ void main() {
     );
 
     test(
+      'keeps an old-list entry this device never held when the first read '
+      'of the old list fails (#8998)',
+      () async {
+        // This device holds blockA. blockB was blocked on another device and
+        // is only on the old list, whose first read fails.
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([blockA]),
+        });
+        prefs = await SharedPreferences.getInstance();
+
+        var legacyReads = 0;
+        when(
+          () => mockClient.readCurrentVersion(
+            kind: 30000,
+            pubkey: ourPubkey,
+            dTag: 'block',
+          ),
+        ).thenAnswer((_) async {
+          legacyReads++;
+          return legacyReads == 1
+              ? const CurrentVersionFailed(noRelay: false)
+              : CurrentVersionFound(ownBlockEvent([blockA, blockB]));
+        });
+        when(() => mockClient.queryEvents(any())).thenAnswer((
+          invocation,
+        ) async {
+          final filters = invocation.positionalArguments[0] as List<Filter>;
+          final kinds = filters.first.kinds ?? const <int>[];
+          return kinds.contains(10000)
+              ? [
+                  ownMuteEvent([muteC]),
+                ]
+              : <Event>[];
+        });
+        final published = <Event>[];
+        when(() => mockClient.publishEvent(any())).thenAnswer((
+          invocation,
+        ) async {
+          final event = invocation.positionalArguments.first as Event;
+          published.add(event);
+          return PublishSuccess(event: event);
+        });
+
+        final firstLaunch = ContentBlocklistRepository(prefs: prefs);
+        await firstLaunch.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        await pumpEventQueue();
+        firstLaunch.dispose();
+
+        expect(
+          legacyReads,
+          greaterThan(1),
+          reason: 'the old list must be read again after the failed read',
+        );
+        expect(published.where((event) => event.kind == 30000), isEmpty);
+        expect(prefs.getBool(flagKey), isNull);
+        expect(prefs.getBool(retiredKey), isNull);
+
+        final secondLaunch = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(secondLaunch.dispose);
+        await secondLaunch.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        await pumpEventQueue();
+
+        // blockB reaches an accepted mute list before the old list is emptied.
+        expect(published.map((event) => event.kind), equals([10000, 30000]));
+        expect(
+          {
+            for (final tag in published.first.tags)
+              if (tag.length >= 2 && tag[0] == 'p') tag[1],
+          },
+          containsAll(<String>{blockA, blockB, muteC}),
+        );
+        expect(
+          published.last.tags,
+          equals([
+            ['d', 'block'],
+          ]),
+        );
+        expect(secondLaunch.isBlocked(blockB), isTrue);
+        expect(prefs.getBool(flagKey), isTrue);
+        expect(prefs.getBool(retiredKey), isTrue);
+      },
+    );
+
+    test(
       'persists pending-unblock retirement during an in-memory merge',
       () async {
         SharedPreferences.setMockInitialValues(<String, Object>{
