@@ -228,6 +228,48 @@ void main() {
         expect(tier.currencyCode, 'CHF');
       });
 
+      test('gives no amount when a Play offer never renews', () async {
+        final product = GooglePlayProductDetails.fromProductDetails(
+          const ProductDetailsWrapper(
+            description: 'Keep Divine running',
+            name: 'Divine Supporter',
+            productId: 'divine.supporter.annual',
+            productType: ProductType.subs,
+            title: 'Divine Supporter (Divine)',
+            subscriptionOfferDetails: [
+              SubscriptionOfferDetailsWrapper(
+                basePlanId: 'annual-prepaid',
+                offerTags: [],
+                offerIdToken: 'prepaid-offer',
+                pricingPhases: [
+                  PricingPhaseWrapper(
+                    billingCycleCount: 1,
+                    billingPeriod: 'P1Y',
+                    formattedPrice: 'CHF 57.00',
+                    priceAmountMicros: 57000000,
+                    priceCurrencyCode: 'CHF',
+                    recurrenceMode: RecurrenceMode.finiteRecurring,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ).single;
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async => ProductDetailsResponse(
+            productDetails: [product],
+            notFoundIDs: [],
+          ),
+        );
+
+        final tier = (await validator.fetchProducts()).single;
+
+        expect(tier.price, product.price);
+        expect(tier.amount, isNull);
+        expect(tier.currencyCode, 'CHF');
+      });
+
       test('returns empty when no products found', () async {
         when(store.isAvailable).thenAnswer((_) async => true);
         when(() => store.queryProductDetails(any())).thenAnswer(
