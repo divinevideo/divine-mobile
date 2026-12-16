@@ -384,11 +384,11 @@ their own part of one split-screen video
   within 30 seconds is dropped
 - A refusal that takes no slot (the chat's own rule says no, the person does
   not share typing, or none of their relays qualifies) is repeated for 30
-  seconds without checking again, until a message to the person goes out; the
-  account's own switch, sharing and restriction, and whether the app is in the
-  foreground, are read every time and a refusal on those grounds is never
-  repeated, even when the chat's own rule says no as well. A message clears
-  the repeated answer but not the person's inbox lookup, which is kept for 10
+  seconds, or until the person's relay accepts a message to them. The sender
+  checks the switch, the account's sharing choice and its restriction before
+  reusing a refusal. A fresh eligibility check also requires the app to be in
+  the foreground. Refusals based on these conditions are never remembered.
+  The person's inbox lookup stays cached across message acceptance for 10
   minutes (30 seconds when it could not be read), so "none of their relays
   qualifies" can come back until that lookup expires
 - A typing signal is Armada's format: a rumor of kind `23311` with empty

@@ -17967,12 +17967,12 @@ class DmRepository {
   ///
   /// A refusal that takes no slot (`notEligible` from the chat's own check,
   /// `peerDoesNotShare`, `noQualifyingRelay`) is repeated for
-  /// [dmTypingSendInterval] without checking again, until a message to that
-  /// person goes out. A `notEligible` from a missing session, a send to
-  /// oneself, the app not being in the foreground or the account's own sharing
-  /// or restriction is never repeated. A message does not clear the person's
-  /// inbox lookup, so `noQualifyingRelay` can return until that lookup
-  /// expires ([dmTypingInboxMemory]).
+  /// [dmTypingSendInterval] without checking again, until the person's relay
+  /// accepts a message to them. A `notEligible` from a missing session, a send
+  /// to oneself, the app not being in the foreground or the account's own
+  /// sharing or restriction is never repeated. The person's inbox lookup
+  /// stays cached across message acceptance, so `noQualifyingRelay` can return
+  /// until that lookup expires ([dmTypingInboxMemory]).
   ///
   /// [canContinue] lets the composer stop the signal when its chat closes.
   ///
