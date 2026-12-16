@@ -34,6 +34,12 @@ final Uint8List animatedTestStickerBytes = base64Decode(
   'AAAACAcAAQgcKDAgADs=',
 );
 
+/// A still image of one pixel.
+final Uint8List stillTestStickerBytes = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGA'
+  'WjR9awAAAABJRU5ErkJggg==',
+);
+
 class MockStickerCache extends Mock implements MediaCacheManager {}
 
 /// Makes this build know where the animated stickers are. Their file downloads

@@ -155,5 +155,39 @@ void main() {
       expect(frames, hasLength(2));
       verify(() => cache.removeCachedFile(animatedTestStickerUrl)).called(1);
     });
+
+    test('replaces a still image with the animation', () async {
+      serve([
+        CancellableCacheOperation.completed(
+          file('still.webp', stillTestStickerBytes),
+        ),
+        CancellableCacheOperation.completed(
+          file('heart.webp', animatedTestStickerBytes),
+        ),
+      ]);
+
+      final frames = await loadAnimatedStickerFrames(animatedTestStickerUrl);
+
+      addTearDown(() {
+        for (final frame in frames) {
+          frame.image.dispose();
+        }
+      });
+      expect(frames, hasLength(2));
+      verify(() => cache.removeCachedFile(animatedTestStickerUrl)).called(1);
+    });
+
+    test('fails when it only ever gets a still image', () async {
+      final still = file('still.webp', stillTestStickerBytes);
+      serve([
+        for (var i = 0; i < 3; i++) CancellableCacheOperation.completed(still),
+      ]);
+
+      await expectLater(
+        loadAnimatedStickerFrames(animatedTestStickerUrl),
+        throwsFormatException,
+      );
+      verify(() => cache.removeCachedFile(animatedTestStickerUrl)).called(3);
+    });
   });
 }

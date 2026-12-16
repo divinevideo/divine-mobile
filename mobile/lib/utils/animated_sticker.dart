@@ -98,12 +98,12 @@ const _maxRetries = 2;
 /// The frames of the moving version at [url], an [animatedStickerUrl],
 /// downloaded unless the canvas already did. The caller disposes their images.
 ///
-/// An attempt that stalls, fails or brings no image drops what the cache holds
-/// for [url] and starts over, so neither a stuck download nor a broken file
-/// stands in the way of the next one.
+/// An attempt that stalls, fails or brings no animation drops what the cache
+/// holds for [url] and starts over, so neither a stuck download nor a wrong
+/// file stands in the way of the next one.
 ///
-/// Throws what the last attempt failed with, a [MediaCacheImageLoadException]
-/// when nothing could be downloaded.
+/// Throws what the last attempt failed with: a [MediaCacheImageLoadException]
+/// when nothing could be downloaded, a [FormatException] for a still image.
 Future<List<ui.FrameInfo>> loadAnimatedStickerFrames(String url) async {
   final scope = AsyncScope(debugName: 'AnimatedSticker');
   try {
@@ -168,6 +168,10 @@ Future<List<ui.FrameInfo>> _decode(File file) async {
   final codec = await ui.instantiateImageCodec(await file.readAsBytes());
   final frames = <ui.FrameInfo>[];
   try {
+    // A still image in its place would ship the sticker frozen.
+    if (codec.frameCount < 2) {
+      throw FormatException('Not an animation', file.path);
+    }
     for (var i = 0; i < codec.frameCount; i++) {
       frames.add(await codec.getNextFrame());
     }
