@@ -57,8 +57,14 @@ class _CropEditor extends StatefulWidget implements CropRotateEditor {
   const _CropEditor({
     required this.editorImage,
     required this.initConfigs,
+    this.holdImageInfos = false,
     super.key,
   });
+
+  /// Holds back the image infos `initState` decodes, as a slow decode on a
+  /// loaded runner does, so only the decode after the first resize sizes the
+  /// image (#12129).
+  final bool holdImageInfos;
 
   @override
   final EditorImage editorImage;
@@ -91,8 +97,26 @@ class _ObservedCropState extends CropRotateEditorState {
     }
   }
 
+  // Both are protected, so a subclass reads them for the test.
+  double get fitScale => scaleAnimation.value;
+  Size get cropSize => cropRect.size;
+
   @override
   void takeScreenshot() {} // Background rasterization is not under test.
+
+  @override
+  Future<void> setImageInfos({
+    TransformConfigs? activeHistory,
+    bool? forceUpdate,
+  }) async {
+    if ((widget as _CropEditor).holdImageInfos) {
+      await Completer<void>().future;
+    }
+    return super.setImageInfos(
+      activeHistory: activeHistory,
+      forceUpdate: forceUpdate,
+    );
+  }
 
   @override
   CropRotateEditorInitConfigs get initConfigs {
@@ -131,6 +155,7 @@ void main() {
       VoidCallback? onUpdate,
       bool convertToUint8List = true,
       bool provideImageInfos = false,
+      bool holdImageInfos = false,
       List<List<double>> filters = const [],
       List<TuneAdjustmentMatrix> tuneAdjustments = const [],
       List<Layer> layers = const [],
@@ -139,6 +164,7 @@ void main() {
       var ready = false;
       final editorWidget = _CropEditor(
         key: key,
+        holdImageInfos: holdImageInfos,
         editorImage: image,
         initConfigs: CropRotateEditorInitConfigs(
           theme: ThemeData.dark(),
@@ -212,6 +238,28 @@ void main() {
       expect(parameters, isNotNull);
       expect(parameters!.blur, 2);
       expect(editor.lateSettingsReads, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('fits the image when the first decode is slow', (
+      tester,
+    ) async {
+      // A timer after the decode fits the crop; on a slow runner it ran
+      // before any frame laid the image out, scaled it to infinity and
+      // failed the semantics pass (#12129).
+      final editor = await pumpEditor(
+        tester,
+        _HeldImage(png),
+        holdImageInfos: true,
+      );
+      expect(editor.fitScale.isFinite, isTrue);
+      expect(
+        editor.cropSize,
+        within<Size>(
+          distance: 0.01,
+          from: tester.getSize(find.byType(FilteredWidget)),
+        ),
+      );
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
