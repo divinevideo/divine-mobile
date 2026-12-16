@@ -9143,7 +9143,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get publishErrorSeriesEpisodeNotAdded =>
-      'Partea aceasta e publicată, dar nu e încă în seria ta. Încearcă din nou ca s-o adaugi.';
+      'Episodul acesta e publicat, dar nu e încă în seria ta. Încearcă din nou ca să-l adaugi.';
 
   @override
   String get publishErrorRateLimited =>
@@ -16038,18 +16038,18 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return 'Tăietură între partea $first și partea $second';
+    return 'Tăietură între episodul $first și episodul $second';
   }
 
   @override
   String get videoRecorderSixtySecondsMode => 'Serie 60s';
 
   @override
-  String get videoRecorderSixtySecondsTitle => 'Un minut, în părți';
+  String get videoRecorderSixtySecondsTitle => 'Un minut, în episoade';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Videoclipurile Divine durează cel mult 6,3 secunde, așa că minutul tău e tăiat în părți publicate în ordine ca o serie. Vrei alte tăieturi? Mută-le sau adaugă altele în editor.';
+      'Videoclipurile Divine durează cel mult 6,3 secunde, așa că minutul tău e tăiat în episoade publicate în ordine ca o serie. Vrei alte tăieturi? Mută-le sau adaugă altele în editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Caută sau adaugă etichete';

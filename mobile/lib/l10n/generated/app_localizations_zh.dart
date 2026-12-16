@@ -8404,7 +8404,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get publishErrorGeneric => '出了点问题，请重试。';
 
   @override
-  String get publishErrorSeriesEpisodeNotAdded => '这一部分已发布，但还没加入你的系列。请重试以添加。';
+  String get publishErrorSeriesEpisodeNotAdded => '这一集已发布，但还没加入你的系列。请重试以添加。';
 
   @override
   String get publishErrorRateLimited => '现在上传太多了。等一会儿再试。';
@@ -14843,18 +14843,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return '第 $first 部分与第 $second 部分之间的剪切点';
+    return '第 $first 集与第 $second 集之间的剪切点';
   }
 
   @override
   String get videoRecorderSixtySecondsMode => '60秒系列';
 
   @override
-  String get videoRecorderSixtySecondsTitle => '一分钟，分段发布';
+  String get videoRecorderSixtySecondsTitle => '一分钟，分集发布';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Divine 视频最长 6.3 秒，所以你的一分钟会被剪成几个部分，按顺序作为系列发布。想换个剪法？在编辑器中移动或添加剪切点。';
+      'Divine 视频最长 6.3 秒，所以你的一分钟会被剪成几集，按顺序作为系列发布。想换个剪法？在编辑器中移动或添加剪切点。';
 
   @override
   String get videoMetadataTagsPickerSearchHint => '搜索或添加标签';

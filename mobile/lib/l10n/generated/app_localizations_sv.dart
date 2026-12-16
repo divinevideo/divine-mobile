@@ -8936,7 +8936,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get publishErrorSeriesEpisodeNotAdded =>
-      'Den här delen är uppe men finns inte i din serie än. Försök igen för att lägga till den.';
+      'Det här avsnittet är uppe men finns inte i din serie än. Försök igen för att lägga till det.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15755,18 +15755,18 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return 'Klipp mellan del $first och del $second';
+    return 'Klipp mellan avsnitt $first och avsnitt $second';
   }
 
   @override
   String get videoRecorderSixtySecondsMode => '60s-serie';
 
   @override
-  String get videoRecorderSixtySecondsTitle => 'En minut, i delar';
+  String get videoRecorderSixtySecondsTitle => 'En minut, i avsnitt';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Divine-videor är högst 6,3 sekunder, så din minut klipps i delar som publiceras i ordning som en serie. Vill du klippa annorlunda? Flytta eller lägg till klipp i redigeraren.';
+      'Divine-videor är högst 6,3 sekunder, så din minut klipps i avsnitt som publiceras i ordning som en serie. Vill du klippa annorlunda? Flytta eller lägg till klipp i redigeraren.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Sök eller lägg till taggar';

@@ -9024,7 +9024,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get publishErrorSeriesEpisodeNotAdded =>
-      'This part is up, but it\'s not in your series yet. Try again to add it.';
+      'This episode is up, but it\'s not in your series yet. Try again to add it.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15816,18 +15816,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return 'Cut between part $first and part $second';
+    return 'Cut between episode $first and episode $second';
   }
 
   @override
   String get videoRecorderSixtySecondsMode => '60s Series';
 
   @override
-  String get videoRecorderSixtySecondsTitle => 'A minute, in parts';
+  String get videoRecorderSixtySecondsTitle => 'A minute, in episodes';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Divine posts run up to 6.3 seconds, so your minute is cut into parts that post in order as a series. Want different cuts? Move or add them in the editor.';
+      'Divine posts run up to 6.3 seconds, so your minute is cut into episodes that post in order as a series. Want different cuts? Move or add them in the editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Search or add tags';

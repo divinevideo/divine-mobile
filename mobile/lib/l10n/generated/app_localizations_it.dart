@@ -9047,7 +9047,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get publishErrorSeriesEpisodeNotAdded =>
-      'Questa parte è online, ma non è ancora nella tua serie. Riprova per aggiungerla.';
+      'Questo episodio è online, ma non è ancora nella tua serie. Riprova per aggiungerlo.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15938,18 +15938,18 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return 'Taglio tra la parte $first e la parte $second';
+    return 'Taglio tra l’episodio $first e l’episodio $second';
   }
 
   @override
   String get videoRecorderSixtySecondsMode => 'Serie 60s';
 
   @override
-  String get videoRecorderSixtySecondsTitle => 'Un minuto, in parti';
+  String get videoRecorderSixtySecondsTitle => 'Un minuto, in episodi';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'I video di Divine durano al massimo 6,3 secondi, quindi il tuo minuto viene tagliato in parti pubblicate in ordine come una serie. Vuoi tagli diversi? Spostali o aggiungine altri nell’editor.';
+      'I video di Divine durano al massimo 6,3 secondi, quindi il tuo minuto viene tagliato in episodi pubblicati in ordine come una serie. Vuoi tagli diversi? Spostali o aggiungine altri nell’editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Cerca o aggiungi tag';

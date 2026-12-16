@@ -9021,7 +9021,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get publishErrorSeriesEpisodeNotAdded =>
-      'Тази част е публикувана, но още не е в поредицата ти. Опитай пак, за да я добавиш.';
+      'Този епизод е публикуван, но още не е в поредицата ти. Опитай пак, за да го добавиш.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15866,18 +15866,18 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {
-    return 'Срез между част $first и част $second';
+    return 'Срез между епизод $first и епизод $second';
   }
 
   @override
   String get videoRecorderSixtySecondsMode => '60s поредица';
 
   @override
-  String get videoRecorderSixtySecondsTitle => 'Една минута, на части';
+  String get videoRecorderSixtySecondsTitle => 'Една минута, на епизоди';
 
   @override
   String get videoRecorderSixtySecondsSubtitle =>
-      'Видеата в Divine са до 6,3 секунди, затова минутата ти се нарязва на части, които се публикуват подред като поредица. Искаш други срезове? Премести или добави срезове в редактора.';
+      'Видеата в Divine са до 6,3 секунди, затова минутата ти се нарязва на епизоди, които се публикуват подред като поредица. Искаш други срезове? Премести или добави срезове в редактора.';
 
   @override
   String get videoMetadataTagsPickerSearchHint =>
