@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show UserProfile;
+import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
 import 'package:openvine/blocs/drafts_library/draft_clip_conversion_cubit.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -37,6 +38,10 @@ import '../../helpers/test_provider_overrides.dart';
 class _MockDraftsLibraryBloc
     extends MockBloc<DraftsLibraryEvent, DraftsLibraryState>
     implements DraftsLibraryBloc {}
+
+class _MockClipsLibraryBloc
+    extends MockBloc<ClipsLibraryEvent, ClipsLibraryState>
+    implements ClipsLibraryBloc {}
 
 class _MockDraftClipConversionCubit extends MockCubit<DraftClipConversionStatus>
     implements DraftClipConversionCubit {}
@@ -269,6 +274,10 @@ void main() {
     });
 
     group('opening a draft', () {
+      late _MockClipsLibraryBloc clipsBloc;
+
+      setUp(() => clipsBloc = _MockClipsLibraryBloc());
+
       Future<GoRouter> openEditor(
         WidgetTester tester,
         _RecordingPublisher publisher,
@@ -285,8 +294,15 @@ void main() {
                 body: ValueListenableBuilder<bool>(
                   valueListenable: showLibrary,
                   builder: (context, visible, child) => visible
-                      ? BlocProvider<DraftsLibraryBloc>.value(
-                          value: mockBloc,
+                      ? MultiBlocProvider(
+                          providers: [
+                            BlocProvider<DraftsLibraryBloc>.value(
+                              value: mockBloc,
+                            ),
+                            BlocProvider<ClipsLibraryBloc>.value(
+                              value: clipsBloc,
+                            ),
+                          ],
                           child: const DraftsTab(showRecordButton: false),
                         )
                       : const Text('Library closed'),
@@ -350,6 +366,7 @@ void main() {
           expect(find.text('Library closed'), findsOneWidget);
           expect(publisher.clearRequests, [true, true]);
           verifyNever(() => mockBloc.add(const DraftsLibraryLoadRequested()));
+          verifyNever(() => clipsBloc.add(const ClipsLibraryClipsChanged()));
           expect(tester.takeException(), isNull);
         },
       );
@@ -369,6 +386,8 @@ void main() {
         expect(find.byType(DraftListTile), findsOneWidget);
         verify(() => mockBloc.add(const DraftsLibraryLoadRequested()))
             .called(1);
+        // A clip the editor saved to the library shows without reopening it.
+        verify(() => clipsBloc.add(const ClipsLibraryClipsChanged())).called(1);
         expect(tester.takeException(), isNull);
       });
 
@@ -393,6 +412,7 @@ void main() {
 
         expect(find.text('Library closed'), findsOneWidget);
         verifyNever(() => mockBloc.add(const DraftsLibraryLoadRequested()));
+        verifyNever(() => clipsBloc.add(const ClipsLibraryClipsChanged()));
         expect(tester.takeException(), isNull);
       });
     });
