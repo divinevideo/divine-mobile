@@ -115,7 +115,9 @@ class VideoEditorClipLibrarySaveService {
       id: 'clip_library_${DateTime.now().microsecondsSinceEpoch}',
       video: EditorVideo.file(outputPath),
       duration: clip.playbackDuration,
-      recordedAt: clip.recordedAt,
+      // Stamped now, so the saved clip shows first in the library like a
+      // converted draft does, not among clips from the source's recording day.
+      recordedAt: DateTime.now(),
       targetAspectRatio: clip.targetAspectRatio,
       originalAspectRatio: clip.originalAspectRatio,
       // Fall back to the source clip's frame when extraction fails; a library
