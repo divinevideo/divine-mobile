@@ -12,9 +12,11 @@ import 'package:models/models.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/widgets/create_list_action.dart';
+import 'package:openvine/widgets/list_info_sheet/list_info_form.dart';
 
 import '../helpers/go_router.dart';
 import '../helpers/test_provider_overrides.dart';
@@ -143,7 +145,7 @@ void main() {
         expect(pushed, [RoutePaths.createPeopleList]);
       });
 
-      testWidgets('still opens the choice when the button is gone by then', (
+      testWidgets('still opens the people form when the button is gone', (
         tester,
       ) async {
         final shown = ValueNotifier(true);
@@ -164,6 +166,49 @@ void main() {
           ),
         ).called(1);
       });
+
+      testWidgets(
+        'opens the video form after the button disappears and keeps an '
+        'existing playback pause when the form closes',
+        (tester) async {
+          final shown = ValueNotifier(true);
+          addTearDown(shown.dispose);
+          await tester.pumpWidget(buildSubject(shown: shown));
+          final container = ProviderScope.containerOf(
+            tester.element(find.byType(CreateListAction)),
+          );
+          final otherPage = Object();
+          final overlays = container.read(overlayVisibilityProvider.notifier);
+          overlays.setPageOpenForOwner(otherPage, isOpen: true);
+
+          await tapCreate(tester);
+          shown.value = false;
+          await tester.pump();
+          expect(find.byType(CreateListAction), findsNothing);
+
+          await tester.tap(find.text(l10n.listTypeVideoList));
+          await tester.pumpAndSettle();
+
+          final form = find.byType(ListInfoForm);
+          expect(form, findsOneWidget);
+          final whileOpen = container.read(overlayVisibilityProvider);
+          expect(whileOpen.isBottomSheetOpen, isTrue);
+          expect(whileOpen.isPageOpen, isTrue);
+
+          Navigator.of(tester.element(form)).pop();
+          await tester.pumpAndSettle();
+
+          expect(form, findsNothing);
+          final afterClose = container.read(overlayVisibilityProvider);
+          expect(afterClose.isBottomSheetOpen, isFalse);
+          expect(afterClose.isPageOpen, isTrue);
+          overlays.setPageOpenForOwner(otherPage, isOpen: false);
+          expect(
+            container.read(overlayVisibilityProvider).hasVisibleOverlay,
+            isFalse,
+          );
+        },
+      );
 
       testWidgets('skips the question when only one type is available', (
         tester,
