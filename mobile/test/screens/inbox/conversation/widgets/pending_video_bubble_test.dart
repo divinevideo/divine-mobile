@@ -847,6 +847,8 @@ void main() {
 
       for (final (failure, reason) in [
         (OutgoingVideoDmFailure.failed, l10n.dmVideoSendFailed),
+        (OutgoingVideoDmFailure.connectionLost, l10n.dmVideoSendConnectionLost),
+        (OutgoingVideoDmFailure.serverError, l10n.dmVideoSendServerError),
         (
           OutgoingVideoDmFailure.tooLarge,
           l10n.dmVideoTooLarge('$videoDmMaxMegabytes'),
@@ -868,6 +870,32 @@ void main() {
           );
           expect(bySemanticsLabelContaining(reason), findsOneWidget);
           handle.dispose();
+        });
+      }
+
+      for (final (failure, text) in [
+        (
+          OutgoingVideoDmFailure.connectionLost,
+          l10n.dmDraftSendConnectionLost,
+        ),
+        (OutgoingVideoDmFailure.serverError, l10n.dmDraftSendServerError),
+      ]) {
+        testWidgets('a draft failed by ${failure.name} says so, with Retry', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            _host(
+              _entry(
+                phase: OutgoingVideoDmPhase.failed,
+                failure: failure,
+                isDraft: true,
+              ),
+            ),
+          );
+
+          expect(find.text(text), findsOneWidget);
+          expect(find.text(l10n.libraryDraftShareFailed), findsNothing);
+          expect(find.text(l10n.commonRetry), findsOneWidget);
         });
       }
 

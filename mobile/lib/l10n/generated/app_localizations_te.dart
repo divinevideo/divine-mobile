@@ -4491,6 +4491,22 @@ class AppLocalizationsTe extends AppLocalizations {
   String get dmVideoSendFailed => 'వీడియోను పంపడం సాధ్యపడలేదు';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'పంపుతున్నప్పుడు మీ కనెక్షన్ తెగిపోయింది. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'డ్రాఫ్ట్‌ను పంపుతున్నప్పుడు మీ కనెక్షన్ తెగిపోయింది. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'మా సర్వర్‌లో సమస్య వచ్చింది. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'డ్రాఫ్ట్‌ను పంపుతున్నప్పుడు మా సర్వర్‌లో సమస్య వచ్చింది. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'ఈ వీడియో పంపడానికి చాలా పెద్దది. $maxMegabytes MB కంటే తక్కువ ఉన్నదాన్ని ఎంచుకోండి';
   }

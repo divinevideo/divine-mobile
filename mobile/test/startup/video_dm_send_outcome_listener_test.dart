@@ -38,12 +38,14 @@ VideoDmSendOutcome _outcome(
   int sent = 0,
   int total = 1,
   String conversationId = 'chat',
+  bool isDraft = false,
 }) => VideoDmSendOutcome(
   conversationId: conversationId,
   recipientPubkey: '1' * 64,
   status: status,
   sentCount: sent,
   total: total,
+  isDraft: isDraft,
 );
 
 void main() {
@@ -106,6 +108,22 @@ void main() {
       'failed': (
         _outcome(VideoDmOutcomeStatus.failed),
         () => l10n.dmVideoSendFailed,
+      ),
+      'connectionLost': (
+        _outcome(VideoDmOutcomeStatus.connectionLost),
+        () => l10n.dmVideoSendConnectionLost,
+      ),
+      'draft connectionLost': (
+        _outcome(VideoDmOutcomeStatus.connectionLost, isDraft: true),
+        () => l10n.dmDraftSendConnectionLost,
+      ),
+      'serverError': (
+        _outcome(VideoDmOutcomeStatus.serverError),
+        () => l10n.dmVideoSendServerError,
+      ),
+      'draft serverError': (
+        _outcome(VideoDmOutcomeStatus.serverError, isDraft: true),
+        () => l10n.dmDraftSendServerError,
       ),
     };
 

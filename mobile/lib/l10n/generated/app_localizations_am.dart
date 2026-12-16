@@ -4255,6 +4255,22 @@ class AppLocalizationsAm extends AppLocalizations {
   String get dmVideoSendFailed => 'ቪዲዮ መላክ አልተቻለም';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'በመላክ ላይ ሳለ ግንኙነትዎ ተቋርጧል። እንደገና ይሞክሩ።';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'ረቂቁን በመላክ ላይ ሳለ ግንኙነትዎ ተቋርጧል። እንደገና ይሞክሩ።';
+
+  @override
+  String get dmVideoSendServerError =>
+      'አገልጋያችን ችግር አጋጥሞታል። ትንሽ ቆይተው እንደገና ይሞክሩ።';
+
+  @override
+  String get dmDraftSendServerError =>
+      'ረቂቁን በመላክ ላይ ሳለ አገልጋያችን ችግር አጋጥሞታል። ትንሽ ቆይተው እንደገና ይሞክሩ።';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'ይህ ቪዲዮ ለመላክ በጣም ትልቅ ነው። ከ$maxMegabytes MB በታች የሆነ ይምረጡ';
   }

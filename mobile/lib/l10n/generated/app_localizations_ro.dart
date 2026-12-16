@@ -4470,6 +4470,22 @@ class AppLocalizationsRo extends AppLocalizations {
   String get dmVideoSendFailed => 'Nu am putut trimite videoclipul';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'Conexiunea s-a întrerupt în timpul trimiterii. Încearcă din nou.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Conexiunea s-a întrerupt în timpul trimiterii ciornei. Încearcă din nou.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Serverul nostru a avut o problemă. Încearcă din nou puțin mai târziu.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Serverul nostru a avut o problemă la trimiterea ciornei. Încearcă din nou puțin mai târziu.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'Acest videoclip e prea mare pentru a fi trimis. Alege unul sub $maxMegabytes MB';
   }

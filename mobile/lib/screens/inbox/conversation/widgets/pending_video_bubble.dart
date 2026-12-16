@@ -195,6 +195,14 @@ class _PendingVideoBubbleBody extends StatelessWidget {
           '$videoDmMaxMegabytes',
         ),
         OutgoingVideoDmFailure.clipNotVerified => l10n.dmClipNotVerifiedWarning,
+        OutgoingVideoDmFailure.connectionLost =>
+          entry.isDraft
+              ? l10n.dmDraftSendConnectionLost
+              : l10n.dmVideoSendConnectionLost,
+        OutgoingVideoDmFailure.serverError =>
+          entry.isDraft
+              ? l10n.dmDraftSendServerError
+              : l10n.dmVideoSendServerError,
         OutgoingVideoDmFailure.failed || null =>
           entry.isDraft ? l10n.libraryDraftShareFailed : l10n.dmVideoSendFailed,
       },

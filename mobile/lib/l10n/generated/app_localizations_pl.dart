@@ -4472,6 +4472,22 @@ class AppLocalizationsPl extends AppLocalizations {
   String get dmVideoSendFailed => 'Nie udało się wysłać filmu';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'Połączenie zostało przerwane podczas wysyłania. Spróbuj ponownie.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Połączenie zostało przerwane podczas wysyłania szkicu. Spróbuj ponownie.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Nasz serwer miał problem. Spróbuj ponownie za chwilę.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Nasz serwer miał problem podczas wysyłania szkicu. Spróbuj ponownie za chwilę.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'Ten film jest za duży, żeby go wysłać. Wybierz film poniżej $maxMegabytes MB';
   }

@@ -904,6 +904,60 @@ void main() {
         );
       });
 
+      for (final (cause, failure, status) in [
+        (
+          DmVideoUploadFailureCause.connection,
+          OutgoingVideoDmFailure.connectionLost,
+          VideoDmOutcomeStatus.connectionLost,
+        ),
+        (
+          DmVideoUploadFailureCause.server,
+          OutgoingVideoDmFailure.serverError,
+          VideoDmOutcomeStatus.serverError,
+        ),
+        (
+          DmVideoUploadFailureCause.other,
+          OutgoingVideoDmFailure.failed,
+          VideoDmOutcomeStatus.failed,
+        ),
+      ]) {
+        for (final isDraft in [false, true]) {
+          test(
+            'maps a ${isDraft ? 'draft' : 'video'} upload failed by '
+            '${cause.name} to failed(${failure.name}), which can be retried',
+            () async {
+              final file = _MockFile();
+              when(() => file.path).thenReturn('/v/project.divinedraft');
+              when(file.delete).thenAnswer((_) async => file);
+              final events = recordConversation('c1');
+              final outcomes = recordOutcomes();
+              if (isDraft) {
+                outbox.sendDraft(
+                  conversationId: 'c1',
+                  recipientPubkey: _recipientPubkey,
+                  file: file,
+                );
+              } else {
+                sendVideo();
+              }
+              await pumpEventQueue();
+
+              sends.single.completer.completeError(
+                DmVideoUploadFailed('refused', cause: cause),
+              );
+              await pumpEventQueue();
+
+              final entry = events.last.single;
+              expect(entry.phase, equals(OutgoingVideoDmPhase.failed));
+              expect(entry.failure, equals(failure));
+              expect(entry.canRetry, isTrue);
+              expect(outcomes.single.status, equals(status));
+              expect(outcomes.single.isDraft, isDraft);
+            },
+          );
+        }
+      }
+
       test(
         'maps an unconfirmed (retryablePending) result to failed(failed)',
         () async {
@@ -3226,8 +3280,17 @@ void main() {
       failure: failure,
     );
 
-    test('canRetry only for a failed entry whose failure is failed', () {
+    test('canRetry only for a failed entry whose failure is failed, a lost '
+        'connection or a server error', () {
       expect(entry(failure: OutgoingVideoDmFailure.failed).canRetry, isTrue);
+      expect(
+        entry(failure: OutgoingVideoDmFailure.connectionLost).canRetry,
+        isTrue,
+      );
+      expect(
+        entry(failure: OutgoingVideoDmFailure.serverError).canRetry,
+        isTrue,
+      );
       expect(
         entry(failure: OutgoingVideoDmFailure.tooLarge).canRetry,
         isFalse,

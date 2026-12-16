@@ -4289,6 +4289,22 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmVideoSendFailed => 'Video gönderilemedi';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'Gönderirken bağlantın koptu. Tekrar dene.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Taslağı gönderirken bağlantın koptu. Tekrar dene.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Sunucumuzda bir aksilik oldu. Birazdan tekrar dene.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Taslak gönderilirken sunucumuzda bir aksilik oldu. Birazdan tekrar dene.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'Bu video göndermek için çok büyük. $maxMegabytes MB\'den küçük bir video seç';
   }

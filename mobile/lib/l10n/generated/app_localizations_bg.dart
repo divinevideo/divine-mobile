@@ -4402,6 +4402,22 @@ class AppLocalizationsBg extends AppLocalizations {
   String get dmVideoSendFailed => 'Видеото не можа да се изпрати';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'Връзката ти прекъсна по време на изпращането. Опитай пак.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Връзката ти прекъсна по време на изпращането на черновата. Опитай пак.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Сървърът ни се спъна. Опитай пак след малко.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Сървърът ни се спъна при изпращането на черновата. Опитай пак след малко.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'Това видео е твърде голямо за изпращане. Избери такова под $maxMegabytes MB';
   }

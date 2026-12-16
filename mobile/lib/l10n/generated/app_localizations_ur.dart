@@ -4354,6 +4354,22 @@ class AppLocalizationsUr extends AppLocalizations {
   String get dmVideoSendFailed => 'ویڈیو نہیں بھیجی جا سکی';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'بھیجتے وقت آپ کا کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'مسودہ بھیجتے وقت آپ کا کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get dmVideoSendServerError =>
+      'ہمارے سرور میں مسئلہ آ گیا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔';
+
+  @override
+  String get dmDraftSendServerError =>
+      'مسودہ بھیجتے وقت ہمارے سرور میں مسئلہ آ گیا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'یہ ویڈیو بھیجنے کے لیے بہت بڑی ہے۔ $maxMegabytes MB سے چھوٹی ویڈیو منتخب کریں';
   }

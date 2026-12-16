@@ -4372,6 +4372,22 @@ class AppLocalizationsFil extends AppLocalizations {
   String get dmVideoSendFailed => 'Hindi maipadala ang video';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'Naputol ang koneksyon mo habang nagpapadala. Subukan ulit.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Naputol ang koneksyon mo habang ipinapadala ang draft. Subukan ulit.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Nagkaproblema ang server namin. Subukan ulit mamaya.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Nagkaproblema ang server namin sa pagpapadala ng draft. Subukan ulit mamaya.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'Masyadong malaki ang video na ito para ipadala. Pumili ng mas maliit sa $maxMegabytes MB';
   }

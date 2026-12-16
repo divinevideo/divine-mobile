@@ -7253,6 +7253,30 @@ abstract class AppLocalizations {
   /// **'Couldn\'t send video'**
   String get dmVideoSendFailed;
 
+  /// SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when a video or clip DM stopped uploading because the connection timed out, dropped or could not be made. The failed video offers Retry, which can succeed once the connection is back. Must not blame the server or the sender.
+  ///
+  /// In en, this message translates to:
+  /// **'Your connection dropped while sending. Try again.'**
+  String get dmVideoSendConnectionLost;
+
+  /// SnackBar shown anywhere in the app, and the status line under the failed draft in the conversation, when an editable draft sent in a DM stopped uploading because the connection timed out, dropped or could not be made. The failed draft offers Retry, which can succeed once the connection is back.
+  ///
+  /// In en, this message translates to:
+  /// **'Your connection dropped while sending the draft. Try again.'**
+  String get dmDraftSendConnectionLost;
+
+  /// SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when the media server answered a video or clip DM upload with a server error (HTTP 5xx). The failed video offers Retry, which can succeed once the server recovers. "Our" is Divine speaking about its own server; do not blame the sender or their connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Our server hit a snag. Try again in a bit.'**
+  String get dmVideoSendServerError;
+
+  /// SnackBar shown anywhere in the app, and the status line under the failed draft in the conversation, when the media server answered an editable draft DM upload with a server error (HTTP 5xx). The failed draft offers Retry, which can succeed once the server recovers. "Our" is Divine speaking about its own server.
+  ///
+  /// In en, this message translates to:
+  /// **'Our server hit a snag sending the draft. Try again in a bit.'**
+  String get dmDraftSendServerError;
+
   /// SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when the picked video exceeds the encrypted video DM size limit, before anything is uploaded.
   ///
   /// In en, this message translates to:

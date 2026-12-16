@@ -4105,6 +4105,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dmVideoSendFailed => '영상을 보내지 못했어요';
 
   @override
+  String get dmVideoSendConnectionLost => '보내는 중에 연결이 끊겼어요. 다시 시도해보세요.';
+
+  @override
+  String get dmDraftSendConnectionLost => '초안을 보내는 중에 연결이 끊겼어요. 다시 시도해보세요.';
+
+  @override
+  String get dmVideoSendServerError => '서버에 문제가 생겼어요. 잠시 후 다시 시도해보세요.';
+
+  @override
+  String get dmDraftSendServerError =>
+      '초안을 보내는 중에 서버에 문제가 생겼어요. 잠시 후 다시 시도해보세요.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return '이 동영상은 너무 커서 보낼 수 없어요. ${maxMegabytes}MB 미만의 동영상을 선택하세요';
   }

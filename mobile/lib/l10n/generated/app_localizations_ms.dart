@@ -4340,6 +4340,22 @@ class AppLocalizationsMs extends AppLocalizations {
   String get dmVideoSendFailed => 'Tidak dapat menghantar video';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'Sambungan anda terputus semasa menghantar. Cuba lagi.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Sambungan anda terputus semasa menghantar draf. Cuba lagi.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Pelayan kami menghadapi masalah. Cuba lagi sebentar lagi.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Pelayan kami menghadapi masalah semasa menghantar draf. Cuba lagi sebentar lagi.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'Video ini terlalu besar untuk dihantar. Pilih yang kurang daripada $maxMegabytes MB';
   }

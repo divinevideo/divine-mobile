@@ -184,6 +184,18 @@ class _VideoDmSendOutcomeListenerState
         l10n.dmClipNotVerifiedOutcome,
         true,
       ),
+      VideoDmSendOutcome(status: VideoDmOutcomeStatus.connectionLost) => (
+        outcome.isDraft
+            ? l10n.dmDraftSendConnectionLost
+            : l10n.dmVideoSendConnectionLost,
+        true,
+      ),
+      VideoDmSendOutcome(status: VideoDmOutcomeStatus.serverError) => (
+        outcome.isDraft
+            ? l10n.dmDraftSendServerError
+            : l10n.dmVideoSendServerError,
+        true,
+      ),
       VideoDmSendOutcome(status: VideoDmOutcomeStatus.failed) => (
         outcome.isDraft ? l10n.libraryDraftShareFailed : l10n.dmVideoSendFailed,
         true,

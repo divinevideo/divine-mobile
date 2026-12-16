@@ -4074,6 +4074,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dmVideoSendFailed => '无法发送视频';
 
   @override
+  String get dmVideoSendConnectionLost => '发送时连接中断了，请重试。';
+
+  @override
+  String get dmDraftSendConnectionLost => '发送草稿时连接中断了，请重试。';
+
+  @override
+  String get dmVideoSendServerError => '我们的服务器出了点问题，请稍后再试。';
+
+  @override
+  String get dmDraftSendServerError => '发送草稿时我们的服务器出了点问题，请稍后再试。';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return '这个视频太大，无法发送。请选择小于 $maxMegabytes MB 的视频';
   }

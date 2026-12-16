@@ -4401,6 +4401,22 @@ class AppLocalizationsDe extends AppLocalizations {
   String get dmVideoSendFailed => 'Video konnte nicht gesendet werden';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'Deine Verbindung ist beim Senden abgebrochen. Versuch es nochmal.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Deine Verbindung ist beim Senden des Entwurfs abgebrochen. Versuch es nochmal.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Unser Server hat gehakt. Versuch es gleich nochmal.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Unser Server hat beim Senden des Entwurfs gehakt. Versuch es gleich nochmal.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'Dieses Video ist zu groß zum Senden. Wähl eins unter $maxMegabytes MB';
   }

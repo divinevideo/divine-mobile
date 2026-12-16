@@ -4368,6 +4368,22 @@ class AppLocalizationsNl extends AppLocalizations {
   String get dmVideoSendFailed => 'Video kon niet worden verzonden';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'Je verbinding viel weg tijdens het verzenden. Probeer het opnieuw.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Je verbinding viel weg tijdens het verzenden van het concept. Probeer het opnieuw.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Onze server liep even vast. Probeer het zo opnieuw.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Onze server liep even vast bij het verzenden van het concept. Probeer het zo opnieuw.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'Deze video is te groot om te versturen. Kies er een onder de $maxMegabytes MB';
   }

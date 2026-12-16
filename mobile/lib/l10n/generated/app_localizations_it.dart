@@ -4409,6 +4409,22 @@ class AppLocalizationsIt extends AppLocalizations {
   String get dmVideoSendFailed => 'Impossibile inviare il video';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'La connessione si è interrotta durante l’invio. Riprova.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'La connessione si è interrotta durante l’invio della bozza. Riprova.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Il nostro server ha avuto un intoppo. Riprova tra poco.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Il nostro server ha avuto un intoppo durante l’invio della bozza. Riprova tra poco.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'Questo video è troppo grande da inviare. Scegline uno sotto i $maxMegabytes MB';
   }

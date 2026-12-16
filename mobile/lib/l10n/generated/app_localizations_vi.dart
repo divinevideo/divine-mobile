@@ -4314,6 +4314,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dmVideoSendFailed => 'Không gửi được video';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'Kết nối của bạn bị ngắt khi đang gửi. Thử lại nhé.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Kết nối của bạn bị ngắt khi đang gửi bản nháp. Thử lại nhé.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Máy chủ của chúng tôi gặp trục trặc. Thử lại sau ít phút nhé.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Máy chủ của chúng tôi gặp trục trặc khi gửi bản nháp. Thử lại sau ít phút nhé.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'Video này quá lớn để gửi. Hãy chọn video dưới $maxMegabytes MB';
   }

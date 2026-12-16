@@ -995,12 +995,17 @@ class VideoDmOutbox {
       return _markFailed(id, OutgoingVideoDmFailure.failed);
     } on DmVideoUploadFailed catch (error) {
       Log.warning(
-        'Video DM $id was not uploaded',
+        'Video DM $id was not uploaded (cause: ${error.cause.name})',
         name: _logName,
         category: LogCategory.video,
         error: VideoDmSendFailure(error.reason),
       );
-      return _markFailed(id, OutgoingVideoDmFailure.failed);
+      return _markFailed(id, switch (error.cause) {
+        DmVideoUploadFailureCause.connection =>
+          OutgoingVideoDmFailure.connectionLost,
+        DmVideoUploadFailureCause.server => OutgoingVideoDmFailure.serverError,
+        DmVideoUploadFailureCause.other => OutgoingVideoDmFailure.failed,
+      });
     } on DmVideoSendCancelled catch (error) {
       Log.warning(
         'Video DM $id interrupted: ${error.reason}',
@@ -1121,6 +1126,9 @@ class VideoDmOutbox {
     OutgoingVideoDmFailure.tooLarge => VideoDmOutcomeStatus.tooLarge,
     OutgoingVideoDmFailure.clipNotVerified =>
       VideoDmOutcomeStatus.clipNotVerified,
+    OutgoingVideoDmFailure.connectionLost =>
+      VideoDmOutcomeStatus.connectionLost,
+    OutgoingVideoDmFailure.serverError => VideoDmOutcomeStatus.serverError,
     OutgoingVideoDmFailure.failed => VideoDmOutcomeStatus.failed,
   };
 

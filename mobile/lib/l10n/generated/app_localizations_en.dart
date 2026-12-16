@@ -4412,6 +4412,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dmVideoSendFailed => 'Couldn\'t send video';
 
   @override
+  String get dmVideoSendConnectionLost =>
+      'Your connection dropped while sending. Try again.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Your connection dropped while sending the draft. Try again.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Our server hit a snag. Try again in a bit.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Our server hit a snag sending the draft. Try again in a bit.';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'That video\'s too big to send. Pick one under $maxMegabytes MB';
   }

@@ -44,6 +44,14 @@ enum OutgoingVideoDmFailure {
   /// sends it anyway as a plain video or removes it.
   clipNotVerified,
 
+  /// The upload broke off because the connection failed. Retrying redoes the
+  /// whole pipeline, which can succeed once the connection is back.
+  connectionLost,
+
+  /// The media server answered the upload with a server error. Retrying
+  /// redoes the whole pipeline, which can succeed once the server recovers.
+  serverError,
+
   /// The send did not complete. Retrying publishes a finished upload again,
   /// or otherwise redoes the whole pipeline.
   failed,
@@ -60,6 +68,12 @@ enum VideoDmOutcomeStatus {
   /// A library clip failed its C2PA camera-capture check, so the batch waits
   /// for the sender to send it anyway or remove it.
   clipNotVerified,
+
+  /// The upload broke off because the connection failed.
+  connectionLost,
+
+  /// The media server answered the upload with a server error.
+  serverError,
 
   /// The send did not complete.
   failed,
@@ -155,7 +169,14 @@ class OutgoingVideoDm extends Equatable {
   /// would fail again the same way.
   bool get canRetry =>
       phase == OutgoingVideoDmPhase.failed &&
-      failure == OutgoingVideoDmFailure.failed;
+      switch (failure) {
+        OutgoingVideoDmFailure.failed ||
+        OutgoingVideoDmFailure.connectionLost ||
+        OutgoingVideoDmFailure.serverError => true,
+        OutgoingVideoDmFailure.tooLarge ||
+        OutgoingVideoDmFailure.clipNotVerified ||
+        null => false,
+      };
 
   /// Whether this is a clip that failed its check and can still go out as a
   /// plain video, which the recipient can watch but not add to their clips.

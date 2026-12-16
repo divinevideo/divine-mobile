@@ -4087,6 +4087,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dmVideoSendFailed => '動画を送信できませんでした';
 
   @override
+  String get dmVideoSendConnectionLost => '送信中に接続が切れました。もう一度お試しください。';
+
+  @override
+  String get dmDraftSendConnectionLost => '下書きの送信中に接続が切れました。もう一度お試しください。';
+
+  @override
+  String get dmVideoSendServerError => 'サーバーで問題が発生しました。少し時間をおいてもう一度お試しください。';
+
+  @override
+  String get dmDraftSendServerError =>
+      '下書きの送信中にサーバーで問題が発生しました。少し時間をおいてもう一度お試しください。';
+
+  @override
   String dmVideoTooLarge(String maxMegabytes) {
     return 'この動画は大きすぎて送信できません。$maxMegabytes MB未満の動画を選んでください';
   }

@@ -3285,6 +3285,22 @@
   "@dmVideoSendFailed": {
     "description": "SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when an encrypted video DM fails to upload or send. The failed video offers Retry."
   },
+  "dmVideoSendConnectionLost": "Your connection dropped while sending. Try again.",
+  "@dmVideoSendConnectionLost": {
+    "description": "SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when a video or clip DM stopped uploading because the connection timed out, dropped or could not be made. The failed video offers Retry, which can succeed once the connection is back. Must not blame the server or the sender."
+  },
+  "dmDraftSendConnectionLost": "Your connection dropped while sending the draft. Try again.",
+  "@dmDraftSendConnectionLost": {
+    "description": "SnackBar shown anywhere in the app, and the status line under the failed draft in the conversation, when an editable draft sent in a DM stopped uploading because the connection timed out, dropped or could not be made. The failed draft offers Retry, which can succeed once the connection is back."
+  },
+  "dmVideoSendServerError": "Our server hit a snag. Try again in a bit.",
+  "@dmVideoSendServerError": {
+    "description": "SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when the media server answered a video or clip DM upload with a server error (HTTP 5xx). The failed video offers Retry, which can succeed once the server recovers. \"Our\" is Divine speaking about its own server; do not blame the sender or their connection."
+  },
+  "dmDraftSendServerError": "Our server hit a snag sending the draft. Try again in a bit.",
+  "@dmDraftSendServerError": {
+    "description": "SnackBar shown anywhere in the app, and the status line under the failed draft in the conversation, when the media server answered an editable draft DM upload with a server error (HTTP 5xx). The failed draft offers Retry, which can succeed once the server recovers. \"Our\" is Divine speaking about its own server."
+  },
   "dmVideoTooLarge": "That video's too big to send. Pick one under {maxMegabytes} MB",
   "@dmVideoTooLarge": {
     "description": "SnackBar shown anywhere in the app, and the status line under the failed video in the conversation, when the picked video exceeds the encrypted video DM size limit, before anything is uploaded.",
