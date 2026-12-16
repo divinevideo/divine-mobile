@@ -1,32 +1,41 @@
 #!/usr/bin/env bash
-# Package Flutter-dependency boundary ratchet (#3338). Freezes the set of
-# packages under mobile/packages that declare a RUNTIME Flutter SDK dependency.
-# The set may only SHRINK except when registering a newly created package that
-# itself ships a native Flutter plugin. An existing package re-adding
-# `flutter: sdk: flutter` still fails CI even if it already ships a plugin.
-# See lib/list_ratchet.sh for NEW/STALE/GROWTH semantics and
-# docs/ARCHITECTURE.md ("Which packages may depend on Flutter") for the policy
-# this enforces.
+# Package Flutter-reach ratchet (#3338). Freezes how each package under
+# mobile/packages reaches the Flutter SDK through its RUNTIME dependencies, as
+# resolved in mobile/.dart_tool/package_graph.json. Each baseline key is
+# `package:kind`, strongest kind first:
+#   sdk     the package declares flutter (or flutter_web_plugins) itself;
+#   plugin  a direct dependency from outside the workspace pulls Flutter in,
+#           usually a Flutter plugin such as shared_preferences;
+#   via     the package reaches Flutter only through other workspace packages.
+# A package that is not listed does not reach Flutter at all. dev_dependencies,
+# such as flutter_test, are not counted.
 #
-# Why this is worth a guard. Every package under mobile/packages carries its own
-# analysis_options.yaml including very_good_analysis, which enables
-# `depend_on_referenced_packages`. With no `flutter:` entry, a
-# `package:flutter/...` import anywhere in that package's lib/ or test/ is an
-# analyze failure, and each package's own CI workflow runs `flutter analyze`. So
-# the entry's absence is what makes the layer boundary enforced rather than
-# conventional — and re-adding it silently re-opens the boundary for every file
-# in the package at once. This ratchet makes that re-opening a reviewable
-# baseline edit instead of a one-line pubspec change nobody notices.
+# Entries may only disappear or weaken. CI fails when an existing package
+# starts reaching Flutter or moves to a stronger kind, and when a new package
+# arrives as `plugin`, or as `sdk` without its own `flutter: plugin:` block.
+# A new package may join as `via`, and a newly created first-party native
+# plugin as `sdk`. Known gap: the key records only a package's strongest kind,
+# so a listed package can add dependencies of that kind or a weaker one
+# unnoticed (an `sdk` package anything; a `plugin` package another plugin or a
+# Flutter-bound workspace package; a `via` package another Flutter-bound
+# workspace package). Baseline reasons are not re-checked; `--detail` below
+# lists the live carriers.
+# See lib/list_ratchet.sh for NEW/STALE/GROWTH semantics and docs/ARCHITECTURE.md
+# ("Which packages may depend on Flutter") for the policy this enforces.
 #
-# Detector: a package whose pubspec `dependencies:` block contains a
-# `flutter:` or `flutter_web_plugins:` key whose next line is `sdk: flutter`.
-# `dev_dependencies:` is deliberately NOT scanned — `flutter_test` is fine and
-# does not widen what lib/ may import; 15 of the 37 packages with no runtime
-# Flutter dependency already ship that shape.
-# Being a line-shape proxy it assumes the two-line `flutter:\n    sdk: flutter`
-# form that every pubspec here uses and `dart format`/pub preserve.
+# Why the resolved graph. This guard used to match only a `flutter: sdk:
+# flutter` pair in a package's own pubspec, so a repository adding
+# shared_preferences, which imports package:flutter, stayed green although its
+# library, and every library importing it, could no longer load under plain
+# `dart test`. The detector fails closed when the graph is missing or a
+# package's declared dependencies no longer match it. It does not compare the
+# graph with pubspec.lock, so run `flutter pub get` after pulling; CI runs it
+# before the guards.
 #
-# Regenerate ONLY after REMOVING a dependency (never to add one):
+# Inspect the carriers (from mobile/, after `flutter pub get`):
+#   dart scripts/lib/package_flutter_reach_detector.dart . --detail
+# Regenerate after a package stops reaching Flutter or weakens its kind, or to
+# add a new package the rules above allow:
 #   UPDATE_BASELINE=1 bash mobile/scripts/check_package_flutter_boundary.sh
 # Usage (from the repo root or mobile/):
 #   bash mobile/scripts/check_package_flutter_boundary.sh
@@ -38,77 +47,88 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MOBILE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 RATCHET_LABEL="package_flutter_boundary"
-BASELINE_FILE="$SCRIPT_DIR/baseline/package_flutter_deps.txt"
-BASELINE_REPO_PATH="mobile/scripts/baseline/package_flutter_deps.txt"
+BASELINE_FILE="$SCRIPT_DIR/baseline/package_flutter_reach.txt"
+BASELINE_REPO_PATH="mobile/scripts/baseline/package_flutter_reach.txt"
 BASE_REF="${PACKAGE_FLUTTER_BASELINE_BASE_REF:-origin/main}"
 ALLOW_NO_BASE="${PACKAGE_FLUTTER_ALLOW_NO_BASE:-0}"
 ALLOW_NO_BASE_VAR="PACKAGE_FLUTTER_ALLOW_NO_BASE"
-NEW_HINT="A package under mobile/packages declared a runtime Flutter SDK dependency that is not in the baseline. Drop the dependency and use a pure-Dart equivalent (dm_repository's compute + kReleaseMode shims in lib/src/compute.dart and lib/src/build_mode.dart are the worked example). The baseline can grow automatically only for a newly created package that ships its own flutter: plugin: block; add that package with a trailing '# reason' and document it in docs/ARCHITECTURE.md. A wrapper, presentation package, existing plugin, or consumer of a Flutter-only API requires an explicit guard-policy change in the same review — regenerating the baseline alone will continue to fail."
-STALE_HINT="A package no longer declares a runtime Flutter SDK dependency."
-FOOTER="Runtime Flutter SDK dependencies under mobile/packages are frozen and may
-only decrease, except for packages that ship their own native Flutter plugin.
-The policy and the current groups are in docs/ARCHITECTURE.md
-('Which packages may depend on Flutter'); keep that page in step with this
-baseline. flutter_test under dev_dependencies: is not counted. See #3338."
+DART_BIN="${PACKAGE_FLUTTER_BOUNDARY_DART:-dart}"
+NEW_HINT="A package under mobile/packages reaches the Flutter SDK in a way the baseline does not allow. List what pulls it in with 'dart scripts/lib/package_flutter_reach_detector.dart . --detail' from mobile/, then remove that dependency: put a Flutter plugin such as shared_preferences behind an interface the app implements, and keep the package off workspace packages that need Flutter. A package that exists on ${BASE_REF} may not start reaching Flutter or move to a stronger kind than its entry there (sdk > plugin > via). A new package may be added with UPDATE_BASELINE=1 and a trailing '# reason' only as 'via', or as 'sdk' when it ships its own flutter: plugin: block. Anything else is a policy change to review in docs/ARCHITECTURE.md; regenerating the baseline alone keeps failing. The exception is a listed package whose new kind is no stronger than its entry on ${BASE_REF}: regenerate, and give the entry a new '# reason'."
+STALE_HINT="A baseline entry no longer matches: its package stopped reaching Flutter, or now reaches it as the kind reported as NEW. For a package that exists on ${BASE_REF}, regenerating passes only when the new kind is no stronger than its entry there (sdk > plugin > via); otherwise remove the dependency. A new package follows the rules for NEW entries. When regenerating, give any entry whose kind changed a new '# reason'."
+FOOTER="How the packages under mobile/packages reach the Flutter SDK is frozen:
+an entry may only disappear or weaken (sdk > plugin > via). The policy and
+the current groups are in docs/ARCHITECTURE.md ('Which packages may depend on
+Flutter'); keep that page in step with this baseline. dev_dependencies are not
+counted. See #3338."
 
+# Plain `dart <file>`, not `dart run`: the detector imports only dart:
+# libraries, and `dart run` would first build every package's native assets.
 emit_current() {
-  local f name
-  for f in "$MOBILE_DIR"/packages/*/pubspec.yaml; do
-    [[ -f "$f" ]] || continue
-    name="$(basename "$(dirname "$f")")"
-    awk -v name="$name" '
-      /^dependencies:/ { d = 1; next }
-      /^[^ #]/ { d = 0 }
-      d && /^  flutter(_web_plugins)?:[[:space:]]*$/ {
-        if (getline > 0 && $0 ~ /^[[:space:]]+sdk:[[:space:]]*flutter[[:space:]]*$/) {
-          hit = 1
-        }
-      }
-      END { if (hit) print name }
-    ' "$f"
-  done | LC_ALL=C sort -u
+  (cd "$MOBILE_DIR" && "$DART_BIN" scripts/lib/package_flutter_reach_detector.dart .) |
+    LC_ALL=C sort -u
 }
 
 print_baseline_header() {
   cat <<'EOF'
-# Frozen baseline (#3338): packages under mobile/packages that declare a RUNTIME
-# Flutter SDK dependency (a `flutter:`/`flutter_web_plugins:` + `sdk: flutter`
-# pair in `dependencies:`; `flutter_test` in dev_dependencies is not counted).
-# Generated by scripts/check_package_flutter_boundary.sh. The set may only
-# SHRINK, except when registering a package that itself ships a native Flutter
-# plugin. The missing entry is what makes `depend_on_referenced_packages`
-# reject a package:flutter import in that package. Fix an entry by replacing
-# the Flutter API with a pure-Dart equivalent, then shrink this baseline.
-# Policy and per-package rationale live in docs/ARCHITECTURE.md ("Which
-# packages may depend on Flutter").
+# Frozen baseline (#3338): how each package under mobile/packages reaches the
+# Flutter SDK through its RUNTIME dependencies, as `package:kind`, read from
+# mobile/.dart_tool/package_graph.json:
+#   sdk     declares flutter (or flutter_web_plugins) itself
+#   plugin  a direct dependency from outside the workspace pulls Flutter in
+#   via     reaches Flutter only through other workspace packages
+# A package that is not listed does not reach Flutter; dev_dependencies are not
+# counted. Generated by scripts/check_package_flutter_boundary.sh. An entry may
+# only disappear or weaken; a new package may join only as `via`, or as `sdk`
+# when it ships its own `flutter: plugin:` block. Policy and per-package
+# rationale live in docs/ARCHITECTURE.md ("Which packages may depend on
+# Flutter").
 #
-# Each reason names the concrete Flutter surface the package uses, so the next
-# person can tell a hard dependency from a removal candidate without re-deriving
-# it. The three sanctioned groups are: native plugin, presentation layer, and
-# consumer of a Flutter-only API with no pure-Dart substitute.
+# Each reason says what pulls the package in: for `sdk`, the Flutter surface it
+# uses; for `plugin`, the dependency from outside the workspace that pulls
+# Flutter in; for `via`, the workspace packages it reaches Flutter through.
+# Reasons are not re-checked, and regenerating drops the reason of an entry
+# whose kind changed. List the live carriers from mobile/ with:
+#   dart scripts/lib/package_flutter_reach_detector.dart . --detail
 EOF
 }
 
-# A newly created first-party native plugin necessarily depends on the Flutter
-# SDK. Permit that narrowly verifiable case while leaving existing plugins,
-# wrappers, UI packages, repositories, clients, and ordinary API consumers
-# shrink-only.
+_kind_rank() {
+  case "$1" in
+    sdk) echo 3 ;;
+    plugin) echo 2 ;;
+    via) echo 1 ;;
+    *) echo 0 ;;
+  esac
+}
+
+_ships_own_plugin() {
+  [[ -f "$1" ]] && awk '
+    /^flutter:[[:space:]]*$/ { flutter = 1; next }
+    /^[^[:space:]#]/ { flutter = 0 }
+    flutter && /^  plugin:[[:space:]]*$/ { found = 1 }
+    END { exit(found ? 0 : 1) }
+  ' "$1"
+}
+
+# The growth the policy allows: an existing package moving to a weaker kind, a
+# new package reaching Flutter only through listed packages, and a newly
+# created first-party native plugin, which cannot avoid the Flutter SDK.
 filter_baseline_growth() {
-  local name pubspec base_pubspec
-  while IFS= read -r name; do
-    [[ -z "$name" ]] && continue
-    pubspec="$MOBILE_DIR/packages/$name/pubspec.yaml"
-    base_pubspec="mobile/packages/$name/pubspec.yaml"
-    if ! git -C "$MOBILE_DIR/.." cat-file -e "$BASE_REF:$base_pubspec" 2>/dev/null &&
-      [[ -f "$pubspec" ]] && awk '
-      /^flutter:[[:space:]]*$/ { flutter = 1; next }
-      /^[^[:space:]#]/ { flutter = 0 }
-      flutter && /^  plugin:[[:space:]]*$/ { found = 1 }
-      END { exit(found ? 0 : 1) }
-    ' "$pubspec"; then
+  local entry name kind base_kind
+  while IFS= read -r entry; do
+    [[ -z "$entry" ]] && continue
+    name="${entry%%:*}"
+    kind="${entry#*:}"
+    if git -C "$MOBILE_DIR/.." cat-file -e "$BASE_REF:mobile/packages/$name/pubspec.yaml" 2>/dev/null; then
+      base_kind="$(printf '%s\n' "$LR_MAIN_BASELINE" | awk -F: -v name="$name" '$1 == name { print $2; exit }')"
+      if (( $(_kind_rank "$base_kind") > $(_kind_rank "$kind") )); then
+        continue
+      fi
+    elif [[ "$kind" == via ]] ||
+      { [[ "$kind" == sdk ]] && _ships_own_plugin "$MOBILE_DIR/packages/$name/pubspec.yaml"; }; then
       continue
     fi
-    printf '%s\n' "$name"
+    printf '%s\n' "$entry"
   done
 }
 

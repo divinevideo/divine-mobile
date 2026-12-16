@@ -325,13 +325,14 @@
 # analyzer config; workflow-less packages get no CI.
 🧱 Verify every package ships analysis options + a CI workflow (package CI floor)	-	bash scripts/check_package_ci_floor.sh
 
-# Issue #3338. A package with no `flutter: sdk: flutter` entry has
-# `depend_on_referenced_packages` rejecting every package:flutter import in its
-# lib/ and test/, which is what makes the repository layer boundary enforced
-# rather than conventional. Freezes the set of packages that still declare one
-# so re-opening a boundary is a reviewable baseline edit. Fails closed if the
-# base baseline can't load.
-🧱 Verify no package re-adds a runtime Flutter dependency (boundary ratchet)	-	bash scripts/check_package_flutter_boundary.sh
+# Issue #3338. Freezes how each package under mobile/packages reaches the
+# Flutter SDK, read from the resolved package graph: by declaring it (sdk),
+# through a dependency from outside the workspace such as shared_preferences
+# (plugin), or only through workspace packages (via). An entry may only
+# disappear or weaken, so a pure package that picks up a Flutter plugin or a
+# Flutter-bound workspace package fails. Fails closed if the graph is missing
+# or disagrees with a pubspec, or the base baseline can't load.
+🧱 Verify no package starts reaching Flutter (Flutter-reach ratchet)	-	bash scripts/check_package_flutter_boundary.sh
 
 # Issues #3655 / #3363 (AC3): freezes the set of dependencies resolved from
 # outside pub.dev, and rejects a movable git ref unconditionally (a branch or
