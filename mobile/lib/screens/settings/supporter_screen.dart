@@ -548,7 +548,7 @@ class _SavingsChip extends StatelessWidget {
 /// What screen readers say for a plan.
 ///
 /// Names the billing period only when the tier carries one, so a plan is
-/// never shown as "/ month" when it renews yearly.
+/// never announced as monthly when it renews yearly.
 String _tierLabel(BuildContext context, SupporterTier tier) {
   final l10n = context.l10n;
   return switch (tier.billingPeriod) {

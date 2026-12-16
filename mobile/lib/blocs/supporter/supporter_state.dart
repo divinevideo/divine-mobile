@@ -100,8 +100,8 @@ class SupporterState extends Equatable {
   /// percentage rounded down so it never overstates.
   ///
   /// Null when there is nothing to compare: [tier] is not annual, the store
-  /// gave no price or currency, or the two plans are priced in different
-  /// currencies.
+  /// gave no price or currency, the two plans are priced in different
+  /// currencies, or the annual plan saves nothing.
   int? savingsPercent(SupporterTier tier) {
     final annual = tier.amount;
     final currency = tier.currencyCode;
