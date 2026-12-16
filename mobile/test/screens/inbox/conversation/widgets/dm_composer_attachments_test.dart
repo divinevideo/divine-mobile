@@ -8,8 +8,11 @@ import 'package:models/models.dart'
     show LocalizedText, StickerData, StickerPackData;
 import 'package:openvine/blocs/dm/composer/dm_composer_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/divine_video_draft.dart' show PublishStatus;
 import 'package:openvine/models/dm_sticker.dart';
+import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_composer_attachments.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_draft_badge.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 import 'package:openvine/services/draft_dm_sender.dart';
 
@@ -223,6 +226,31 @@ void main() {
         await tester.pumpAndSettle();
       },
     );
+
+    testWidgets('marks a draft in the field with the draft badge in its '
+        'bottom start corner', (tester) async {
+      cubit
+        ..addDraft(
+          DraftSummary(
+            id: 'draft',
+            title: 'Beach cut',
+            lastModified: DateTime.utc(2026, 12, 16),
+            publishStatus: PublishStatus.draft,
+            clipCount: 1,
+          ),
+        )
+        ..addSticker(_balloonDog);
+      await pumpRow(tester);
+
+      final picture = tester.getRect(
+        find.bySemanticsLabel(en.dmComposerAttachmentDraft),
+      );
+      final badge = tester.getRect(find.byType(DmDraftBadge));
+      expect(badge.left, picture.left + DmDraftBadge.inset);
+      expect(badge.bottom, picture.bottom - DmDraftBadge.inset);
+      // The sticker beside it gets none.
+      expect(find.byType(DmDraftBadge), findsOneWidget);
+    });
 
     testWidgets('takes a pick out at once under reduced motion', (
       tester,

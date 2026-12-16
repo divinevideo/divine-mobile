@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/dm/composer/dm_composer_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/dm_sticker.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_draft_badge.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 
@@ -370,9 +371,9 @@ class _AttachmentPicture extends StatelessWidget {
           _Thumbnail(attachment: attachment),
           if (attachment is DmComposerDraft)
             const PositionedDirectional(
-              start: 6,
-              bottom: 6,
-              child: _DraftBadge(),
+              start: DmDraftBadge.inset,
+              bottom: DmDraftBadge.inset,
+              child: DmDraftBadge(),
             ),
         ],
       ),
@@ -412,30 +413,6 @@ class _Thumbnail extends StatelessWidget {
       fit: BoxFit.cover,
       excludeFromSemantics: true,
       placeholder: placeholder,
-    );
-  }
-}
-
-/// Marks a draft among the attachments: it goes out as an editable project.
-class _DraftBadge extends StatelessWidget {
-  const _DraftBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    // Drawn over the thumbnail, so fixed media chrome rather than palette.
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        color: VineTheme.scrim56,
-        borderRadius: BorderRadius.all(Radius.circular(6)),
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: DivineIcon(
-          icon: DivineIconName.videoDraft,
-          color: VineTheme.whiteText,
-          size: 16,
-        ),
-      ),
     );
   }
 }
