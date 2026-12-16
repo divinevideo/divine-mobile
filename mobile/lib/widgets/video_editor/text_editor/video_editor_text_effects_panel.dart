@@ -45,7 +45,8 @@ class VideoEditorTextEffectsPanel extends StatelessWidget {
         bloc.state.isLookSettingsOpen,
       ),
     );
-    // No horizontal padding: the rows of tiles scroll out to the screen edge.
+    // No horizontal padding on the scroll view: the color rows scroll out to
+    // the screen edge, and each tab insets the rest by [inset].
     const inset = 16.0;
     final controls = switch (tab) {
       .format => TextFormattingControls(
