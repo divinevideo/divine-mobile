@@ -51,7 +51,7 @@ class CollapsingToggle<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   /// How long the pill takes to move and the labels to open and close.
-  static const transitionDuration = SegmentedToggle.transitionDuration;
+  static const Duration transitionDuration = SegmentedToggle.transitionDuration;
 
   /// The toggle's height, its outline included.
   static const double height = 48;
