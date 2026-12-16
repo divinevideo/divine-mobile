@@ -2260,6 +2260,61 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'シリーズなし';
 
   @override
+  String get seriesAddEpisodesAction => 'エピソードを追加';
+
+  @override
+  String get seriesAddEpisodesHint => '再生したい順に動画をタップしてください。';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count話を追加',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count話を追加しました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count本の動画を追加できませんでした。もう一度お試しください。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => '追加できる動画はほかにありません';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'このシリーズに移動しますか？';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count本の動画は別のシリーズのエピソードです。移動すると、そのシリーズから外れます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => '移動';
+
+  @override
   String get videoSeriesNewSeries => '新しいシリーズ';
 
   @override

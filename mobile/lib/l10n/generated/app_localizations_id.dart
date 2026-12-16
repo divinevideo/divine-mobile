@@ -2366,6 +2366,63 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Tanpa seri';
 
   @override
+  String get seriesAddEpisodesAction => 'Tambah episode';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Ketuk video sesuai urutan putar yang kamu mau.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Tambah $count episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episode ditambahkan',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count video gagal ditambahkan. Coba lagi.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Tidak ada video lain untuk ditambahkan';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Pindahkan ke seri ini?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count video adalah episode di seri lain. Video akan dikeluarkan dari seri itu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Pindahkan';
+
+  @override
   String get videoSeriesNewSeries => 'Seri baru';
 
   @override

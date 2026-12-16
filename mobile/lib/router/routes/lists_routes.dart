@@ -19,6 +19,7 @@ import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/saved_videos_screen.dart';
+import 'package:openvine/screens/series/add_series_episodes_screen.dart';
 import 'package:openvine/screens/series/creator_series_screen.dart';
 import 'package:openvine/screens/user_list_people_screen.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -160,6 +161,42 @@ class CreatorSeriesRouteData extends GoRouteData with $CreatorSeriesRouteData {
       return RouteErrorScreen(message: context.l10n.routeInvalidProfileId);
     }
     return CreatorSeriesScreen(creatorPubkey: creator);
+  }
+}
+
+/// The full-screen picker that adds the signed-in creator's published videos
+/// to one of their series. Pops with how many were added.
+@TypedGoRoute<AddSeriesEpisodesRouteData>(
+  path: RoutePaths.seriesAddEpisodes,
+  name: AddSeriesEpisodesScreen.routeName,
+)
+class AddSeriesEpisodesRouteData extends GoRouteData
+    with $AddSeriesEpisodesRouteData {
+  const AddSeriesEpisodesRouteData({
+    required this.pubkey,
+    required this.listId,
+  });
+
+  /// The creator as hex in either case, an `npub1` or an `nprofile1`. Only
+  /// the signed-in account is accepted.
+  final String pubkey;
+
+  /// The series' d-tag.
+  final String listId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    final creator = normalizePublicIdentifier(pubkey)?.hexPubkey;
+    if (creator == null ||
+        listId.isEmpty ||
+        creator != _currentPublicKeyHex(context)?.toLowerCase()) {
+      return RouteErrorScreen(
+        message: context.l10n.routeInvalidListId,
+        title: context.l10n.seriesAddEpisodesAction,
+        showBackButton: true,
+      );
+    }
+    return AddSeriesEpisodesScreen(ownerPubkey: creator, listId: listId);
   }
 }
 

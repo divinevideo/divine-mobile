@@ -2271,6 +2271,61 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoSeriesPickerNoSeries => '시리즈 없음';
 
   @override
+  String get seriesAddEpisodesAction => '에피소드 추가';
+
+  @override
+  String get seriesAddEpisodesHint => '재생할 순서대로 영상을 탭하세요.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count화 추가',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count화를 추가했어요',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '영상 $count개를 추가하지 못했어요. 다시 시도해 주세요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => '추가할 다른 영상이 없어요';
+
+  @override
+  String get seriesMoveEpisodesTitle => '이 시리즈로 옮길까요?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '영상 $count개가 다른 시리즈의 에피소드예요. 옮기면 그 시리즈에서 빠져요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => '옮기기';
+
+  @override
   String get videoSeriesNewSeries => '새 시리즈';
 
   @override

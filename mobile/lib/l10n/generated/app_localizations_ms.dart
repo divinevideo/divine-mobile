@@ -2412,6 +2412,63 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Tiada siri';
 
   @override
+  String get seriesAddEpisodesAction => 'Tambah episod';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Ketik video mengikut susunan yang anda mahu dimainkan.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Tambah $count episod',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episod ditambah',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count video tidak dapat ditambah. Cuba lagi.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Tiada video lain untuk ditambah';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Alihkan ke siri ini?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count video ialah episod siri lain. Video akan dikeluarkan daripada siri itu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Alihkan';
+
+  @override
   String get videoSeriesNewSeries => 'Siri baharu';
 
   @override

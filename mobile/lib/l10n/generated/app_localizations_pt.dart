@@ -2460,6 +2460,71 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Sem série';
 
   @override
+  String get seriesAddEpisodesAction => 'Adicionar episódios';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Toque nos vídeos na ordem em que eles devem passar.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Adicionar $count episódios',
+      many: 'Adicionar $count de episódios',
+      one: 'Adicionar $count episódio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episódios adicionados',
+      many: '$count de episódios adicionados',
+      one: '$count episódio adicionado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Não foi possível adicionar $count vídeos. Tente novamente.',
+      many: 'Não foi possível adicionar $count de vídeos. Tente novamente.',
+      one: 'Não foi possível adicionar $count vídeo. Tente novamente.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Não há outros vídeos para adicionar';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Mover para esta série?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vídeos são episódios de outra série. Eles vão sair dela.',
+      many:
+          '$count de vídeos são episódios de outra série. Eles vão sair dela.',
+      one: '$count vídeo é episódio de outra série. Ele vai sair dela.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Mover';
+
+  @override
   String get videoSeriesNewSeries => 'Nova série';
 
   @override

@@ -2370,6 +2370,66 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Seri yok';
 
   @override
+  String get seriesAddEpisodesAction => 'Bölüm ekle';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Videolara, oynatılmasını istediğin sırayla dokun.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bölüm ekle',
+      one: '$count bölüm ekle',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bölüm eklendi',
+      one: '$count bölüm eklendi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count video eklenemedi. Tekrar dene.',
+      one: '$count video eklenemedi. Tekrar dene.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Eklenecek başka video yok';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Bu seriye taşınsın mı?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count video başka bir serinin bölümü. O seriden çıkarılacaklar.',
+      one: '$count video başka bir serinin bölümü. O seriden çıkarılacak.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Taşı';
+
+  @override
   String get videoSeriesNewSeries => 'Yeni seri';
 
   @override

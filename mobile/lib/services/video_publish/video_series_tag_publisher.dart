@@ -1,0 +1,127 @@
+// ABOUTME: Names a series in one of its creator's published videos, so the
+// ABOUTME: video can join that series after it was posted (#11408).
+
+import 'package:models/models.dart' show VideoEvent, videoSeriesTagMarker;
+import 'package:nostr_client/nostr_client.dart' show Nip89ClientTag;
+import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/personal_event_cache_service.dart';
+import 'package:openvine/services/video_event_service.dart';
+import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
+import 'package:openvine/services/video_publish/video_event_tags.dart';
+import 'package:openvine/utils/newest_video_revision.dart';
+import 'package:openvine/utils/nostr_replacement_timestamp.dart';
+import 'package:unified_logger/unified_logger.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show LatestVideoRevision, VideoRevisionFloor;
+
+/// Republishes a video with the `a` tag that names the series it is an
+/// episode of, the tag a video posted into a series goes out with.
+///
+/// Only that tag changes. The replacement is built from the video's newest
+/// revision (see [newestVideoRevision]), so what another device changed since
+/// is kept.
+class VideoSeriesTagPublisher {
+  const VideoSeriesTagPublisher({
+    required AuthService authService,
+    required SignedEventRelayPublisher relayPublisher,
+    required PersonalEventCacheService personalEventCache,
+    required VideoEventService videoEventService,
+    required Future<LatestVideoRevision> Function(
+      String addressableId, {
+      VideoRevisionFloor? notOlderThan,
+    })
+    readLatestRevision,
+  }) : _authService = authService,
+       _relayPublisher = relayPublisher,
+       _personalEventCache = personalEventCache,
+       _videoEventService = videoEventService,
+       _readLatestRevision = readLatestRevision;
+
+  static const _logName = 'VideoSeriesTagPublisher';
+
+  final AuthService _authService;
+  final SignedEventRelayPublisher _relayPublisher;
+  final PersonalEventCacheService _personalEventCache;
+  final VideoEventService _videoEventService;
+  final Future<LatestVideoRevision> Function(
+    String addressableId, {
+    VideoRevisionFloor? notOlderThan,
+  })
+  _readLatestRevision;
+
+  /// Makes [video] name the series at [seriesCoordinate]
+  /// (`30005:<pubkey>:<d-tag>`) in place of any other, and returns whether
+  /// its newest revision now does. A video that already does is not
+  /// published again.
+  ///
+  /// Returns false, having published nothing a relay took, when [video] is
+  /// not the signed-in account's, when no revision of it can be built from,
+  /// or when signing or publishing fails.
+  Future<bool> publish(VideoEvent video, String seriesCoordinate) async {
+    bool ownsVideo() => _authService.currentPublicKeyHex == video.pubkey;
+    final address = video.addressableId;
+    if (!ownsVideo()) {
+      _logNotPublished(address, "it is not the signed-in account's");
+      return false;
+    }
+    // The reason a revision is missing is logged where it is looked up.
+    final latest = await newestVideoRevision(
+      _readLatestRevision,
+      video,
+      logName: _logName,
+      cachedEvent: _personalEventCache.getEventById,
+    );
+    if (latest == null) return false;
+
+    final seriesTags = latest.tags.where(_isSeriesTag).toList();
+    if (seriesTags.length == 1 && seriesTags.single[1] == seriesCoordinate) {
+      return true;
+    }
+    final tags = [
+      for (final tag in Nip89ClientTag.withoutClientTag(latest.tags))
+        if (!_isSeriesTag(tag)) List<String>.from(tag),
+    ];
+    // A video without its own post date shows its event's. Replacing the
+    // event would move it to the top of every feed as if it were new.
+    if (!tags.any((tag) => tag.firstOrNull == 'published_at')) {
+      tags.add(['published_at', '${latest.createdAt}']);
+    }
+    addVideoSeriesTag(tags, seriesCoordinate);
+
+    if (!ownsVideo()) {
+      _logNotPublished(address, 'the signed-in account changed');
+      return false;
+    }
+    final event = await _authService.createAndSignEvent(
+      kind: latest.kind,
+      content: latest.content,
+      tags: tags,
+      createdAt: nextReplacementCreatedAtAfter(latest.createdAt),
+    );
+    if (event == null || event.pubkey != video.pubkey || !ownsVideo()) {
+      _logNotPublished(address, 'it could not be signed');
+      return false;
+    }
+    if (await _relayPublisher.publishViaWebSocket(event) !=
+        EventPublishOutcome.published) {
+      _logNotPublished(address, 'no relay accepted it');
+      return false;
+    }
+    if (ownsVideo()) {
+      _personalEventCache.cacheUserEvent(event);
+      _videoEventService.updateVideoEvent(
+        VideoEvent.fromNostrEvent(event, permissive: true),
+      );
+    }
+    return true;
+  }
+
+  static bool _isSeriesTag(List<String> tag) =>
+      tag.length >= 4 && tag[0] == 'a' && tag[3] == videoSeriesTagMarker;
+
+  void _logNotPublished(String? address, String why) => Log.warning(
+    'Video $address was not republished into a series: $why',
+    name: _logName,
+    category: LogCategory.video,
+  );
+}

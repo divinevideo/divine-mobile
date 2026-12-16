@@ -2400,6 +2400,63 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Không thuộc loạt video nào';
 
   @override
+  String get seriesAddEpisodesAction => 'Thêm tập';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Chạm vào các video theo thứ tự bạn muốn phát.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Thêm $count tập',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã thêm $count tập',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Không thể thêm $count video. Hãy thử lại.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Không còn video nào khác để thêm';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Chuyển sang loạt video này?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count video đang là tập của loạt video khác và sẽ bị bỏ khỏi đó.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Chuyển';
+
+  @override
   String get videoSeriesNewSeries => 'Loạt video mới';
 
   @override

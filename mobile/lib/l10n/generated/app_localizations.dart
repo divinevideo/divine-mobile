@@ -4049,6 +4049,60 @@ abstract class AppLocalizations {
   /// **'No series'**
   String get videoSeriesPickerNoSeries;
 
+  /// Button under the owner's series in manage mode, and the title of the screen it opens, where they pick their already published videos to add as episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Add episodes'**
+  String get seriesAddEpisodesAction;
+
+  /// Above the creator's own videos on the Add episodes screen. The order they are tapped in is the order they are added in.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap videos in the order you want them to play.'**
+  String get seriesAddEpisodesHint;
+
+  /// Confirm button on the Add episodes screen once videos are picked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Add 1 episode} other{Add {count} episodes}}'**
+  String seriesAddEpisodesButton(int count);
+
+  /// Confirmation shown on the series after adding episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added 1 episode} other{Added {count} episodes}}'**
+  String seriesAddEpisodesSuccess(int count);
+
+  /// Shown on the Add episodes screen when some picked videos could not be added. They stay picked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Couldn\'t add 1 video. Try again.} other{Couldn\'t add {count} videos. Try again.}}'**
+  String seriesAddEpisodesFailure(int count);
+
+  /// Shown on the Add episodes screen when every video of the creator is already in the series, or there is none.
+  ///
+  /// In en, this message translates to:
+  /// **'No other videos to add'**
+  String get seriesAddEpisodesEmpty;
+
+  /// Title of the question asked before adding videos that are already in another of the creator's series.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to this series?'**
+  String get seriesMoveEpisodesTitle;
+
+  /// Body of the question asked before moving videos out of another of the creator's series. A video is in one series at a time.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 video is an episode of another series. It\'ll leave that one.} other{{count} videos are episodes of another series. They\'ll leave it.}}'**
+  String seriesMoveEpisodesBody(int count);
+
+  /// Button that confirms moving the videos to this series.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get seriesMoveEpisodesAction;
+
   /// Button on the series sheet, and title of the form it opens, that start a new series for the video being posted. Also the label on the sheet's row for a series that is created when the video goes out, before 'this video becomes Ep 1'.
   ///
   /// In en, this message translates to:

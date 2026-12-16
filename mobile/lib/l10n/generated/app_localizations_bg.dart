@@ -2465,6 +2465,67 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Без поредица';
 
   @override
+  String get seriesAddEpisodesAction => 'Добави епизоди';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Докосвай видеата в реда, в който искаш да се пускат.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добави $count епизода',
+      one: 'Добави $count епизод',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добавени $count епизода',
+      one: 'Добавен $count епизод',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count видеа не можаха да се добавят. Опитай пак.',
+      one: '$count видео не можа да се добави. Опитай пак.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Няма други видеа за добавяне';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Преместване в тази поредица?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count видеа са епизоди от друга поредица. Ще бъдат махнати от нея.',
+      one: '$count видео е епизод от друга поредица. Ще бъде махнато от нея.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Премести';
+
+  @override
   String get videoSeriesNewSeries => 'Нова поредица';
 
   @override

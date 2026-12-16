@@ -2481,6 +2481,68 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'సిరీస్ లేదు';
 
   @override
+  String get seriesAddEpisodesAction => 'ఎపిసోడ్‌లను జోడించండి';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'మీరు ప్లే కావాలనుకునే క్రమంలో వీడియోలను ట్యాప్ చేయండి.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ఎపిసోడ్‌లను జోడించండి',
+      one: '$count ఎపిసోడ్‌ను జోడించండి',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ఎపిసోడ్‌లు జోడించబడ్డాయి',
+      one: '$count ఎపిసోడ్ జోడించబడింది',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count వీడియోలను జోడించలేకపోయాము. మళ్లీ ప్రయత్నించండి.',
+      one: '$count వీడియోను జోడించలేకపోయాము. మళ్లీ ప్రయత్నించండి.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'జోడించడానికి వేరే వీడియోలు లేవు';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'ఈ సిరీస్‌కు తరలించాలా?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count వీడియోలు వేరే సిరీస్‌లోని ఎపిసోడ్‌లు. అవి ఆ సిరీస్ నుండి తీసివేయబడతాయి.',
+      one:
+          '$count వీడియో వేరే సిరీస్‌లోని ఎపిసోడ్. అది ఆ సిరీస్ నుండి తీసివేయబడుతుంది.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'తరలించండి';
+
+  @override
   String get videoSeriesNewSeries => 'కొత్త సిరీస్';
 
   @override

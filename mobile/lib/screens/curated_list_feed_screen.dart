@@ -20,9 +20,11 @@ import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/series_start_nudge_provider.dart';
 import 'package:openvine/providers/video_address_lookup.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -211,13 +213,6 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         : videos?.indexWhere((video) => video.id == activeVideoId);
     _playingVideos = activeVideoIndex == null ? null : videos;
 
-    // Managing posts needs loaded, non-empty content: an empty list has
-    // nothing to remove and an error view has no posts to manage.
-    // hasError, not just a value check: an error kept a previous value in
-    // the AsyncValue, but the body routes it to the error view regardless.
-    final canManagePosts =
-        !videosAsync.hasError && (videosAsync.value?.isNotEmpty ?? false);
-
     final serviceAsync = ref.watch(curatedListsStateProvider);
     final service = ref.read(curatedListsStateProvider.notifier).service;
     final isOwned =
@@ -231,6 +226,19 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         ) ??
         false;
     final series = list != null && list.isSeries ? list : null;
+    // A private series seals its episodes, so none can be added to it.
+    final canAddEpisodes =
+        isOwned &&
+        (series?.isPublic ?? false) &&
+        ref.watch(canPostIntoSeriesProvider);
+    // Managing posts needs loaded content, and something to do with it: an
+    // empty list has nothing to remove, but an empty series can be added to.
+    // hasError, not just a value check: an error kept a previous value in
+    // the AsyncValue, but the body routes it to the error view regardless.
+    final canManagePosts =
+        !videosAsync.hasError &&
+        videosAsync.hasValue &&
+        (canAddEpisodes || videosAsync.requireValue.isNotEmpty);
     final isShareable = (list?.isPublic ?? false) && list?.pubkey != null;
     final reportTarget = _reportTarget(
       list: list,
@@ -366,7 +374,10 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       ),
       bottomNavigationBar: _manageCubit == null
           ? null
-          : _ManageRemoveBar(cubit: _manageCubit!),
+          : _ManageBar(
+              cubit: _manageCubit!,
+              onAddEpisodes: canAddEpisodes ? _addEpisodes : null,
+            ),
     );
 
     final cubit = _manageCubit;
@@ -489,6 +500,31 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       _manageCubit = null;
     });
     _closeManageCubit(cubit);
+  }
+
+  /// Opens the picker that adds published videos to this series, and shows
+  /// the ones it added.
+  Future<void> _addEpisodes() async {
+    final list = _localList();
+    final author = list?.pubkey;
+    if (list == null || author == null) return;
+    final added = await AddSeriesEpisodesRouteData(
+      pubkey: author,
+      listId: list.id,
+    ).push<int>(context);
+    if (!mounted || added == null) return;
+    _refreshListVideos();
+    _exitManageMode();
+    final message = context.l10n.seriesAddEpisodesSuccess(added);
+    announceDetached(
+      context,
+      message,
+      description: 'announce added episodes',
+      logName: 'CuratedListFeedScreen',
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: VineTheme.vineGreen),
+    );
   }
 
   /// Drop both cached layers: the id-list provider and the video stream
@@ -1093,11 +1129,15 @@ class _ListHeroHeader extends StatelessWidget {
   }
 }
 
-/// Bottom bar in manage-posts mode: removes the selected posts.
-class _ManageRemoveBar extends StatelessWidget {
-  const _ManageRemoveBar({required this.cubit});
+/// Bottom bar in manage-posts mode: removes the selected posts or, while
+/// none is selected, adds episodes to a series.
+class _ManageBar extends StatelessWidget {
+  const _ManageBar({required this.cubit, required this.onAddEpisodes});
 
   final CuratedListManagePostsCubit cubit;
+
+  /// Opens the episode picker, or null for a list that takes no episodes.
+  final VoidCallback? onAddEpisodes;
 
   @override
   Widget build(BuildContext context) {
@@ -1110,6 +1150,15 @@ class _ManageRemoveBar extends StatelessWidget {
               final count = state.selectedVideoIds.length;
               final removing =
                   state.status == CuratedListManagePostsStatus.removing;
+              if (onAddEpisodes != null && count == 0 && !removing) {
+                return DivineButton(
+                  label: context.l10n.seriesAddEpisodesAction,
+                  type: DivineButtonType.secondary,
+                  leadingIcon: DivineIconName.plus,
+                  expanded: true,
+                  onPressed: onAddEpisodes,
+                );
+              }
               return DivineButton(
                 label: context.l10n.listRemoveVideosButton(count),
                 type: DivineButtonType.secondary,

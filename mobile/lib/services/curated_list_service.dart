@@ -480,12 +480,21 @@ class CuratedListService extends ChangeNotifier {
   Future<SeriesAppendResult> appendToSeries(
     String seriesId,
     String episodeCoordinate,
+  ) => appendAllToSeries(seriesId, [episodeCoordinate]);
+
+  /// Appends the published videos at [episodeCoordinates] to the end of the
+  /// owned series [seriesId] in that order, in one revision, as
+  /// [appendToSeries] does for one (#11408). The episodes the series already
+  /// holds keep their place.
+  Future<SeriesAppendResult> appendAllToSeries(
+    String seriesId,
+    List<String> episodeCoordinates,
   ) async {
     if (!_authService.isAuthenticated ||
         _authService.currentPublicKeyHex?.isNotEmpty != true) {
       return const SeriesAppendUnauthenticated();
     }
-    return _appendToSeries(seriesId, episodeCoordinate);
+    return _appendToSeries(seriesId, episodeCoordinates);
   }
 
   /// Unreadable accepted evidence must be repaired before changing lists.

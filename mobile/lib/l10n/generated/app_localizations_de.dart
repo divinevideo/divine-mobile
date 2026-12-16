@@ -2469,6 +2469,69 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Keine Serie';
 
   @override
+  String get seriesAddEpisodesAction => 'Folgen hinzufügen';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Tippe die Videos in der Reihenfolge an, in der sie laufen sollen.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Folgen hinzufügen',
+      one: '$count Folge hinzufügen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Folgen hinzugefügt',
+      one: '$count Folge hinzugefügt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Videos konnten nicht hinzugefügt werden. Versuch es noch mal.',
+      one: '$count Video konnte nicht hinzugefügt werden. Versuch es noch mal.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Keine weiteren Videos zum Hinzufügen';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'In diese Serie verschieben?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Videos sind Folgen einer anderen Serie und werden dort entfernt.',
+      one:
+          '$count Video ist eine Folge einer anderen Serie und wird dort entfernt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Verschieben';
+
+  @override
   String get videoSeriesNewSeries => 'Neue Serie';
 
   @override

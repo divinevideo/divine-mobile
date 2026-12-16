@@ -213,6 +213,61 @@ void main() {
       SharedPreferencesStorePlatform.instance = previousStorage;
     });
 
+    group('appendAllToSeries', () {
+      test('appends every episode in order, in one revision', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        sent.clear();
+
+        final result = await service.appendAllToSeries(series.id, [
+          _episode2,
+          _episode1,
+        ]);
+
+        expect(result, isA<SeriesEpisodeAppended>());
+        expect(sent, hasLength(1));
+        expect(
+          service.getListById(series.id)!.videoEventIds,
+          equals([_episode2, _episode1]),
+        );
+      });
+
+      test('keeps the place of an episode the series holds', () async {
+        final service = await buildService();
+        final series = await createSeries(service);
+        await service.appendToSeries(series.id, _episode1);
+
+        await service.appendAllToSeries(series.id, [_episode2, _episode1]);
+
+        expect(
+          service.getListById(series.id)!.videoEventIds,
+          equals([_episode1, _episode2]),
+        );
+      });
+
+      for (final (name, episodes) in [
+        ('no episode', <String>[]),
+        (
+          "a batch holding someone else's video",
+          [_episode1, '34236:$_otherOwner:clip'],
+        ),
+      ]) {
+        test('refuses $name', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          sent.clear();
+
+          expect(
+            await service.appendAllToSeries(series.id, episodes),
+            isA<SeriesAppendInvalidEpisode>(),
+          );
+
+          expect(sent, isEmpty);
+          expect(service.getListById(series.id)!.videoEventIds, isEmpty);
+        });
+      }
+    });
+
     group('appendToSeries', () {
       group('when a relay accepts the series', () {
         test('appends the episode last and publishes the series', () async {

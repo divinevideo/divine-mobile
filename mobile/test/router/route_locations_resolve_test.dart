@@ -119,6 +119,9 @@ final _locations = <String, List<String>>{
   'collabRoomPartFor': [RoutePaths.collabRoomPartFor(_collabRoomId)],
   'conversationForId': [RoutePaths.conversationForId(_conversationId)],
   'creatorSeriesFor': [RoutePaths.creatorSeriesFor(_pubkeyHex)],
+  'seriesAddEpisodesFor': [
+    RoutePaths.seriesAddEpisodesFor(pubkey: _pubkeyHex, listId: _listId),
+  ],
   'curatedListByAuthorFor': [
     RoutePaths.curatedListByAuthorFor(pubkey: _pubkeyHex, listId: _listId),
     RoutePaths.curatedListByAuthorFor(
@@ -198,6 +201,7 @@ const _notLocations = {
   'collabRoom',
   'collabRoomPart',
   'creatorSeries',
+  'seriesAddEpisodes',
   'questionAnswer',
   'videoReplies',
   // Child-route segments, registered relative to their parent route.

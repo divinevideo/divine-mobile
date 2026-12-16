@@ -2273,6 +2273,61 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoSeriesPickerNoSeries => '不加入系列';
 
   @override
+  String get seriesAddEpisodesAction => '添加剧集';
+
+  @override
+  String get seriesAddEpisodesHint => '按你想要的播放顺序点按视频。';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '添加 $count 集',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已添加 $count 集',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '无法添加 $count 个视频。请重试。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => '没有其他可添加的视频';
+
+  @override
+  String get seriesMoveEpisodesTitle => '移到这个系列？';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个视频是其他系列的剧集，移动后会从那个系列中移除。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => '移动';
+
+  @override
   String get videoSeriesNewSeries => '新系列';
 
   @override

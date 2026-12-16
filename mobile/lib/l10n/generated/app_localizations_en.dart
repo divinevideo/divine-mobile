@@ -2438,6 +2438,66 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'No series';
 
   @override
+  String get seriesAddEpisodesAction => 'Add episodes';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Tap videos in the order you want them to play.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Add $count episodes',
+      one: 'Add 1 episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added $count episodes',
+      one: 'Added 1 episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Couldn\'t add $count videos. Try again.',
+      one: 'Couldn\'t add 1 video. Try again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'No other videos to add';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Move to this series?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos are episodes of another series. They\'ll leave it.',
+      one: '1 video is an episode of another series. It\'ll leave that one.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Move';
+
+  @override
   String get videoSeriesNewSeries => 'New series';
 
   @override

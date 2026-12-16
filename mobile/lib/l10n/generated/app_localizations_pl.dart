@@ -2500,6 +2500,74 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Bez serii';
 
   @override
+  String get seriesAddEpisodesAction => 'Dodaj odcinki';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Dotykaj filmów w kolejności, w jakiej mają być odtwarzane.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Dodaj $count odcinka',
+      many: 'Dodaj $count odcinków',
+      few: 'Dodaj $count odcinki',
+      one: 'Dodaj $count odcinek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Dodano $count odcinka',
+      many: 'Dodano $count odcinków',
+      few: 'Dodano $count odcinki',
+      one: 'Dodano $count odcinek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nie udało się dodać $count filmu. Spróbuj ponownie.',
+      many: 'Nie udało się dodać $count filmów. Spróbuj ponownie.',
+      few: 'Nie udało się dodać $count filmów. Spróbuj ponownie.',
+      one: 'Nie udało się dodać $count filmu. Spróbuj ponownie.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Nie ma innych filmów do dodania';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Przenieść do tej serii?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count filmu jest odcinkami innej serii. Znikną z tamtej.',
+      many: '$count filmów jest odcinkami innej serii. Znikną z tamtej.',
+      few: '$count filmy są odcinkami innej serii. Znikną z tamtej.',
+      one: '$count film jest odcinkiem innej serii. Zniknie z tamtej.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Przenieś';
+
+  @override
   String get videoSeriesNewSeries => 'Nowa seria';
 
   @override
