@@ -18,6 +18,7 @@ import 'package:openvine/screens/safety_settings_screen.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Settings → Privacy & safety.
@@ -44,33 +45,37 @@ class PrivacySettingsScreen extends StatelessWidget {
         // Reachable by deep link, where the stack has nothing to pop.
         onBackPressed: () => context.safePop(fallback: RoutePaths.settings),
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: SettingsSearchList(
-            children: [
-              DivineSectionHeader(context.l10n.privacySettingsAnalyticsSection),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  context.l10n.settingsPrivacySubtitle,
-                  style: VineTheme.bodyMediumFont(
-                    color: context.vineColors.mutedText,
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: SettingsSearchList(
+              children: [
+                DivineSectionHeader(
+                  context.l10n.privacySettingsAnalyticsSection,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Text(
+                    context.l10n.settingsPrivacySubtitle,
+                    style: VineTheme.bodyMediumFont(
+                      color: context.vineColors.mutedText,
+                    ),
                   ),
                 ),
-              ),
-              const _AnalyticsConsentToggle(),
-              DivineListTile(
-                icon: DivineIconName.shieldCheck,
-                title: SettingsSearchItem.settingsContentSafetyTitle.title(
-                  context.l10n,
+                const _AnalyticsConsentToggle(),
+                DivineListTile(
+                  icon: DivineIconName.shieldCheck,
+                  title: SettingsSearchItem.settingsContentSafetyTitle.title(
+                    context.l10n,
+                  ),
+                  onTap: () => context.push(SafetySettingsScreen.path),
                 ),
-                onTap: () => context.push(SafetySettingsScreen.path),
-              ),
-              const _MessagesSection(),
-            ],
+                const _MessagesSection(),
+              ],
+            ),
           ),
         ),
       ),

@@ -260,9 +260,9 @@
   "@settingsPrivacySubtitle": {
     "description": "Explanatory copy under the Analytics section of the Privacy & safety screen."
   },
-  "privacySettingsAnalyticsSection": "ANALYTICS",
+  "privacySettingsAnalyticsSection": "Analytics",
   "@privacySettingsAnalyticsSection": {
-    "description": "Section header above the analytics consent toggle on the Privacy screen. Uppercase to match the other settings section headers."
+    "description": "Section header above the analytics consent toggle on the Privacy screen. Sentence case, like the other settings section headers."
   },
   "privacySettingsShareUsage": "Share usage data",
   "@privacySettingsShareUsage": {
@@ -278,7 +278,7 @@
   },
   "privacySettingsMessagesSection": "Messages",
   "@privacySettingsMessagesSection": {
-    "description": "Section header above the typing indicators switch on the Privacy screen. Shown uppercase like the other settings section headers."
+    "description": "Section header above the typing indicators switch on the Privacy screen. Sentence case, like the other settings section headers."
   },
   "privacySettingsTypingIndicators": "Typing indicators",
   "@privacySettingsTypingIndicators": {
@@ -292,10 +292,10 @@
   "@privacySettingsTypingSaveFailed": {
     "description": "Snackbar shown when the typing indicators switch could not be saved. The choice is rolled back, so the second sentence is true either way."
   },
-  "generalSettingsSectionIntegrations": "INTEGRATIONS",
-  "generalSettingsSectionViewing": "VIEWING",
-  "generalSettingsSectionCreating": "CREATING",
-  "generalSettingsSectionApp": "APP",
+  "generalSettingsSectionIntegrations": "Integrations",
+  "generalSettingsSectionViewing": "Viewing",
+  "generalSettingsSectionCreating": "Creating",
+  "generalSettingsSectionApp": "App",
   "appearanceSettingsTitle": "Appearance",
   "appearanceSettingsSubtitle": "Choose how Divine looks on this device",
   "appearanceSettingsSystem": "System default",
@@ -374,14 +374,36 @@
       }
     }
   },
-  "contentFiltersAdultContent": "ADULT CONTENT",
+  "contentFiltersAdultContent": "Adult content",
   "contentFiltersViolenceGore": "VIOLENCE & GORE",
-  "contentFiltersSubstances": "SUBSTANCES",
-  "contentFiltersOther": "OTHER",
-  "contentFiltersAgeGateMessage": "Verify your age in Safety & Privacy settings to unlock adult content filters",
-  "contentFiltersAgeGateWebNsfwMessage": "Confirm you're 18 or older in {settingsPage} to unlock these filters. NSFW content settings are managed on divine.video.",
-  "@contentFiltersAgeGateWebNsfwMessage": {
-    "description": "Banner on Content Filters on storefronts where NSFW settings are managed on the website. The in-app 18+ confirmation unlocks only the alcohol, tobacco, drugs, profanity and gambling filters.",
+  "contentFiltersSubstances": "Substances",
+  "contentFiltersOther": "Other",
+  "contentFiltersShow": "Show",
+  "contentFiltersWarn": "Warn",
+  "contentFiltersFilterOut": "Filter Out",
+  "contentFiltersShowDescription": "Plays as usual",
+  "@contentFiltersShowDescription": {
+    "description": "Under \"Show\" in the key at the top of Content Filters: the video plays as usual. Keep it very short, it sits in a third of the screen."
+  },
+  "contentFiltersWarnDescription": "Asks you first",
+  "@contentFiltersWarnDescription": {
+    "description": "Under \"Warn\" in the key at the top of Content Filters: the app asks before playing the video. Keep it very short."
+  },
+  "contentFiltersFilterOutDescription": "Never shows up",
+  "@contentFiltersFilterOutDescription": {
+    "description": "Under \"Filter Out\" in the key at the top of Content Filters: the video never appears. Keep it very short."
+  },
+  "contentFiltersAgeGateTitle": "Confirm you're 18 or older",
+  "@contentFiltersAgeGateTitle": {
+    "description": "Title of the card on Content Filters shown until the person confirmed they are an adult."
+  },
+  "contentFiltersAgeGateBody": "It unlocks the filters marked with a lock.",
+  "@contentFiltersAgeGateBody": {
+    "description": "Body of the age card on Content Filters. \"It\" is the confirmation named in contentFiltersAgeGateTitle."
+  },
+  "contentFiltersAgeGateOpenSettings": "Open {settingsPage}",
+  "@contentFiltersAgeGateOpenSettings": {
+    "description": "Button on the age card that opens the screen where the age is confirmed.",
     "placeholders": {
       "settingsPage": {
         "type": "String",
@@ -389,9 +411,6 @@
       }
     }
   },
-  "contentFiltersShow": "Show",
-  "contentFiltersWarn": "Warn",
-  "contentFiltersFilterOut": "Filter Out",
   "profileBlockedAccountNotAvailable": "This account is not available",
   "profileInvalidId": "Invalid profile ID",
   "profileShareText": "Check out {displayName} on Divine!\n\n{url}",
@@ -2807,9 +2826,9 @@
   "notificationSettingsAboutDescription": "Notifications are powered by the Nostr protocol. Real-time updates depend on your connection to Nostr relays. Some notifications may have delays.",
   "safetySettingsShowDivineHostedOnly": "Only show Divine-hosted videos",
   "safetySettingsShowDivineHostedOnlySubtitle": "Hide videos served from other media hosts",
-  "safetySettingsModeration": "MODERATION",
-  "safetySettingsBlockedUsers": "BLOCKED USERS",
-  "safetySettingsAgeVerification": "AGE VERIFICATION",
+  "safetySettingsModeration": "Moderation",
+  "safetySettingsBlockedUsers": "Blocked users",
+  "safetySettingsAgeVerification": "Age verification",
   "safetySettingsAgeConfirmation": "I confirm I am 18 years or older",
   "safetySettingsAgeRequired": "Required to view adult content",
   "safetySettingsAgeRequiredWebNsfw": "Unlocks the alcohol, tobacco, drugs, profanity and gambling filters. NSFW content settings are managed on divine.video.",
@@ -13855,6 +13874,24 @@
   "@supporterStoreNotInThisBuild": {
     "description": "Shown on the Supporter screen in place of the plan buttons when this build cannot be billed by a store, such as an Android build installed from Zapstore or a GitHub release."
   },
+  "supporterPricePerMonth": "per month",
+  "@supporterPricePerMonth": {
+    "description": "Under a monthly membership price, which is shown above it on its own line."
+  },
+  "supporterPricePerYear": "per year",
+  "@supporterPricePerYear": {
+    "description": "Under an annual membership price, which is shown above it on its own line."
+  },
+  "supporterSavePercent": "Save {percent}",
+  "@supporterSavePercent": {
+    "description": "Chip on the annual membership: how much less it costs than twelve months of the monthly one.",
+    "placeholders": {
+      "percent": {
+        "type": "String",
+        "description": "The saving as a localized percentage, such as 16%. Includes the percent sign."
+      }
+    }
+  },
   "supporterRestorePurchases": "Restore purchases",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."
@@ -13882,6 +13919,10 @@
   "supporterErrorPurchaseFailed": "The purchase did not complete. You were not charged.",
   "@supporterErrorPurchaseFailed": {
     "description": "Error shown when a supporter purchase fails or is cancelled."
+  },
+  "supporterErrorOfferChanged": "The price or offer changed before you paid. You were not charged. Check the plans and try again.",
+  "@supporterErrorOfferChanged": {
+    "description": "Error shown when the store price or offer of a supporter plan changed after the plans loaded. Checkout did not start, and the plans on screen now show the new prices."
   },
   "supporterErrorPurchasePending": "Your purchase is pending approval.",
   "@supporterErrorPurchasePending": {
@@ -14868,7 +14909,7 @@
   },
   "supporterTierMonthlyLabel": "{title} — {price} / month",
   "@supporterTierMonthlyLabel": {
-    "description": "Label on a supporter subscription button: the tier name, its price, and the monthly billing period.",
+    "description": "What screen readers say for a supporter plan card: the tier name, its price, and the monthly billing period.",
     "placeholders": {
       "title": {
         "type": "String"
@@ -14880,7 +14921,7 @@
   },
   "supporterTierAnnualLabel": "{title} — {price} / year",
   "@supporterTierAnnualLabel": {
-    "description": "Label on a supporter subscription button: the tier name, its price, and the yearly billing period.",
+    "description": "What screen readers say for a supporter plan card: the tier name, its price, and the yearly billing period.",
     "placeholders": {
       "title": {
         "type": "String"
@@ -14892,7 +14933,7 @@
   },
   "supporterTierLabel": "{title} — {price}",
   "@supporterTierLabel": {
-    "description": "Label on a supporter subscription button whose billing period is not known: the tier name and its price only.",
+    "description": "What screen readers say for a supporter plan card whose billing period is not known: the tier name and its price only.",
     "placeholders": {
       "title": {
         "type": "String"

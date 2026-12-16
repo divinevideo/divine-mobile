@@ -77,6 +77,36 @@ void main() {
         expect(find.text('Username'), findsOneWidget);
       });
 
+      testWidgets('takes a fill color until it has an error', (tester) async {
+        Future<Color?> fillWith({String? errorText}) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: VineTheme.theme,
+              home: Scaffold(
+                body: DivineAuthTextField(
+                  label: 'Link',
+                  fillColor: VineTheme.containerLow,
+                  errorText: errorText,
+                ),
+              ),
+            ),
+          );
+          final container = tester.widget<Container>(
+            find.ancestor(
+              of: find.byType(TextField),
+              matching: find.byType(Container),
+            ),
+          );
+          return (container.decoration! as BoxDecoration).color;
+        }
+
+        expect(await fillWith(), VineTheme.containerLow);
+        expect(
+          await fillWith(errorText: 'Wrong link'),
+          isNot(VineTheme.containerLow),
+        );
+      });
+
       testWidgets('renders with container styling', (
         tester,
       ) async {

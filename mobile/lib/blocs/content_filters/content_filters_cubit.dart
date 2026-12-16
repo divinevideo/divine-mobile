@@ -23,10 +23,12 @@ class ContentFiltersCubit extends Cubit<ContentFiltersState>
   }) : _contentFilterService = contentFilterService,
        _ageVerificationService = ageVerificationService,
        super(const ContentFiltersState()) {
-    _contentFilterService.addListener(_refresh);
+    _contentFilterService.addListener(refresh);
   }
 
-  void _refresh() => emitIfOpen(
+  /// Re-reads the age gate and every preference, such as after the person
+  /// confirmed their age on another screen.
+  void refresh() => emitIfOpen(
     state.copyWith(
       isAgeVerified: _ageVerificationService.isMatureContentVerified,
       preferences: {
@@ -38,7 +40,7 @@ class ContentFiltersCubit extends Cubit<ContentFiltersState>
 
   @override
   Future<void> close() {
-    _contentFilterService.removeListener(_refresh);
+    _contentFilterService.removeListener(refresh);
     return super.close();
   }
 

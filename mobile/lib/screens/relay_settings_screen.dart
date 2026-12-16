@@ -20,6 +20,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/relay_url_utils.dart';
 import 'package:openvine/utils/string_utils.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -74,36 +75,38 @@ class RelaySettingsView extends StatelessWidget {
         showBackButton: true,
         onBackPressed: context.pop,
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: SizedBox(
-            width: double.infinity,
-            child: Column(
-              children: [
-                const _InfoBanner(),
-                Expanded(
-                  child:
-                      BlocSelector<
-                        RelaySettingsCubit,
-                        RelaySettingsState,
-                        List<String>
-                      >(
-                        selector: (state) => state.relays,
-                        builder: (context, relays) {
-                          Log.info(
-                            'Displaying ${relays.length} external relays',
-                            name: 'RelaySettingsScreen',
-                          );
-                          return relays.isEmpty
-                              ? const _EmptyRelayList()
-                              : _RelayList(relays: relays);
-                        },
-                      ),
-                ),
-              ],
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: SizedBox(
+              width: double.infinity,
+              child: Column(
+                children: [
+                  const _InfoBanner(),
+                  Expanded(
+                    child:
+                        BlocSelector<
+                          RelaySettingsCubit,
+                          RelaySettingsState,
+                          List<String>
+                        >(
+                          selector: (state) => state.relays,
+                          builder: (context, relays) {
+                            Log.info(
+                              'Displaying ${relays.length} external relays',
+                              name: 'RelaySettingsScreen',
+                            );
+                            return relays.isEmpty
+                                ? const _EmptyRelayList()
+                                : _RelayList(relays: relays);
+                          },
+                        ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

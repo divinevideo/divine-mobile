@@ -571,10 +571,10 @@ abstract class AppLocalizations {
   /// **'Choose what usage data you share'**
   String get settingsPrivacySubtitle;
 
-  /// Section header above the analytics consent toggle on the Privacy screen. Uppercase to match the other settings section headers.
+  /// Section header above the analytics consent toggle on the Privacy screen. Sentence case, like the other settings section headers.
   ///
   /// In en, this message translates to:
-  /// **'ANALYTICS'**
+  /// **'Analytics'**
   String get privacySettingsAnalyticsSection;
 
   /// Label of the switch that turns analytics collection on or off. Consent copy: keep it plain and literal, never playful.
@@ -595,7 +595,7 @@ abstract class AppLocalizations {
   /// **'We couldn\'t save that. Usage data stays off for now.'**
   String get privacySettingsSaveFailed;
 
-  /// Section header above the typing indicators switch on the Privacy screen. Shown uppercase like the other settings section headers.
+  /// Section header above the typing indicators switch on the Privacy screen. Sentence case, like the other settings section headers.
   ///
   /// In en, this message translates to:
   /// **'Messages'**
@@ -622,25 +622,25 @@ abstract class AppLocalizations {
   /// No description provided for @generalSettingsSectionIntegrations.
   ///
   /// In en, this message translates to:
-  /// **'INTEGRATIONS'**
+  /// **'Integrations'**
   String get generalSettingsSectionIntegrations;
 
   /// No description provided for @generalSettingsSectionViewing.
   ///
   /// In en, this message translates to:
-  /// **'VIEWING'**
+  /// **'Viewing'**
   String get generalSettingsSectionViewing;
 
   /// No description provided for @generalSettingsSectionCreating.
   ///
   /// In en, this message translates to:
-  /// **'CREATING'**
+  /// **'Creating'**
   String get generalSettingsSectionCreating;
 
   /// No description provided for @generalSettingsSectionApp.
   ///
   /// In en, this message translates to:
-  /// **'APP'**
+  /// **'App'**
   String get generalSettingsSectionApp;
 
   /// No description provided for @appearanceSettingsTitle.
@@ -880,7 +880,7 @@ abstract class AppLocalizations {
   /// No description provided for @contentFiltersAdultContent.
   ///
   /// In en, this message translates to:
-  /// **'ADULT CONTENT'**
+  /// **'Adult content'**
   String get contentFiltersAdultContent;
 
   /// No description provided for @contentFiltersViolenceGore.
@@ -892,26 +892,14 @@ abstract class AppLocalizations {
   /// No description provided for @contentFiltersSubstances.
   ///
   /// In en, this message translates to:
-  /// **'SUBSTANCES'**
+  /// **'Substances'**
   String get contentFiltersSubstances;
 
   /// No description provided for @contentFiltersOther.
   ///
   /// In en, this message translates to:
-  /// **'OTHER'**
+  /// **'Other'**
   String get contentFiltersOther;
-
-  /// No description provided for @contentFiltersAgeGateMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Verify your age in Safety & Privacy settings to unlock adult content filters'**
-  String get contentFiltersAgeGateMessage;
-
-  /// Banner on Content Filters on storefronts where NSFW settings are managed on the website. The in-app 18+ confirmation unlocks only the alcohol, tobacco, drugs, profanity and gambling filters.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm you\'re 18 or older in {settingsPage} to unlock these filters. NSFW content settings are managed on divine.video.'**
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage);
 
   /// No description provided for @contentFiltersShow.
   ///
@@ -930,6 +918,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Filter Out'**
   String get contentFiltersFilterOut;
+
+  /// Under "Show" in the key at the top of Content Filters: the video plays as usual. Keep it very short, it sits in a third of the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays as usual'**
+  String get contentFiltersShowDescription;
+
+  /// Under "Warn" in the key at the top of Content Filters: the app asks before playing the video. Keep it very short.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks you first'**
+  String get contentFiltersWarnDescription;
+
+  /// Under "Filter Out" in the key at the top of Content Filters: the video never appears. Keep it very short.
+  ///
+  /// In en, this message translates to:
+  /// **'Never shows up'**
+  String get contentFiltersFilterOutDescription;
+
+  /// Title of the card on Content Filters shown until the person confirmed they are an adult.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm you\'re 18 or older'**
+  String get contentFiltersAgeGateTitle;
+
+  /// Body of the age card on Content Filters. "It" is the confirmation named in contentFiltersAgeGateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It unlocks the filters marked with a lock.'**
+  String get contentFiltersAgeGateBody;
+
+  /// Button on the age card that opens the screen where the age is confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {settingsPage}'**
+  String contentFiltersAgeGateOpenSettings(String settingsPage);
 
   /// No description provided for @profileBlockedAccountNotAvailable.
   ///
@@ -5780,19 +5804,19 @@ abstract class AppLocalizations {
   /// No description provided for @safetySettingsModeration.
   ///
   /// In en, this message translates to:
-  /// **'MODERATION'**
+  /// **'Moderation'**
   String get safetySettingsModeration;
 
   /// No description provided for @safetySettingsBlockedUsers.
   ///
   /// In en, this message translates to:
-  /// **'BLOCKED USERS'**
+  /// **'Blocked users'**
   String get safetySettingsBlockedUsers;
 
   /// No description provided for @safetySettingsAgeVerification.
   ///
   /// In en, this message translates to:
-  /// **'AGE VERIFICATION'**
+  /// **'Age verification'**
   String get safetySettingsAgeVerification;
 
   /// No description provided for @safetySettingsAgeConfirmation.
@@ -27295,6 +27319,24 @@ abstract class AppLocalizations {
   /// **'Memberships in this version of Divine go through Google Play or the App Store. Other ways to back Divine are on the way.'**
   String get supporterStoreNotInThisBuild;
 
+  /// Under a monthly membership price, which is shown above it on its own line.
+  ///
+  /// In en, this message translates to:
+  /// **'per month'**
+  String get supporterPricePerMonth;
+
+  /// Under an annual membership price, which is shown above it on its own line.
+  ///
+  /// In en, this message translates to:
+  /// **'per year'**
+  String get supporterPricePerYear;
+
+  /// Chip on the annual membership: how much less it costs than twelve months of the monthly one.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {percent}'**
+  String supporterSavePercent(String percent);
+
   /// Button label that re-checks the store for an existing supporter subscription.
   ///
   /// In en, this message translates to:
@@ -27336,6 +27378,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The purchase did not complete. You were not charged.'**
   String get supporterErrorPurchaseFailed;
+
+  /// Error shown when the store price or offer of a supporter plan changed after the plans loaded. Checkout did not start, and the plans on screen now show the new prices.
+  ///
+  /// In en, this message translates to:
+  /// **'The price or offer changed before you paid. You were not charged. Check the plans and try again.'**
+  String get supporterErrorOfferChanged;
 
   /// Error-banner variant shown when a supporter purchase is left in a pending state.
   ///
@@ -28717,19 +28765,19 @@ abstract class AppLocalizations {
   /// **'Unfollow user {index}'**
   String unfollowUserIndexedSemanticLabel(String index);
 
-  /// Label on a supporter subscription button: the tier name, its price, and the monthly billing period.
+  /// What screen readers say for a supporter plan card: the tier name, its price, and the monthly billing period.
   ///
   /// In en, this message translates to:
   /// **'{title} — {price} / month'**
   String supporterTierMonthlyLabel(String title, String price);
 
-  /// Label on a supporter subscription button: the tier name, its price, and the yearly billing period.
+  /// What screen readers say for a supporter plan card: the tier name, its price, and the yearly billing period.
   ///
   /// In en, this message translates to:
   /// **'{title} — {price} / year'**
   String supporterTierAnnualLabel(String title, String price);
 
-  /// Label on a supporter subscription button whose billing period is not known: the tier name and its price only.
+  /// What screen readers say for a supporter plan card whose billing period is not known: the tier name and its price only.
   ///
   /// In en, this message translates to:
   /// **'{title} — {price}'**

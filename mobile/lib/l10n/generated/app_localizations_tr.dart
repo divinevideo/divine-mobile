@@ -262,7 +262,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'Hangi kullanım verilerini paylaştığını seç';
 
   @override
-  String get privacySettingsAnalyticsSection => 'ANALİTİK';
+  String get privacySettingsAnalyticsSection => 'Analitik';
 
   @override
   String get privacySettingsShareUsage => 'Kullanım verilerini paylaş';
@@ -290,16 +290,16 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bunu kaydedemedik. Yazıyor göstergeleri olduğu gibi kalıyor.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'ENTEGRASYONLAR';
+  String get generalSettingsSectionIntegrations => 'Entegrasyonlar';
 
   @override
-  String get generalSettingsSectionViewing => 'İZLEME';
+  String get generalSettingsSectionViewing => 'İzleme';
 
   @override
-  String get generalSettingsSectionCreating => 'OLUŞTURMA';
+  String get generalSettingsSectionCreating => 'Oluşturma';
 
   @override
-  String get generalSettingsSectionApp => 'UYGULAMA';
+  String get generalSettingsSectionApp => 'Uygulama';
 
   @override
   String get appearanceSettingsTitle => 'Görünüm';
@@ -449,25 +449,16 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'YETİŞKİN İÇERİĞİ';
+  String get contentFiltersAdultContent => 'Yetişkin içeriği';
 
   @override
   String get contentFiltersViolenceGore => 'ŞİDDET VE KAN';
 
   @override
-  String get contentFiltersSubstances => 'MADDELER';
+  String get contentFiltersSubstances => 'Maddeler';
 
   @override
-  String get contentFiltersOther => 'DİĞER';
-
-  @override
-  String get contentFiltersAgeGateMessage =>
-      'Yetişkin içerik filtrelerini açmak için yaşını Güvenlik ve Gizlilik ayarlarında doğrula';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'Bu filtreleri açmak için “$settingsPage” bölümünde 18 yaşında veya daha büyük olduğunu doğrula. NSFW içerik ayarları divine.video üzerinden yönetilir.';
-  }
+  String get contentFiltersOther => 'Diğer';
 
   @override
   String get contentFiltersShow => 'Göster';
@@ -477,6 +468,27 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Filtrele';
+
+  @override
+  String get contentFiltersShowDescription => 'Her zamanki gibi oynar';
+
+  @override
+  String get contentFiltersWarnDescription => 'Önce sana sorar';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Hiç görünmez';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      '18 yaşında veya daha büyük olduğunu doğrula';
+
+  @override
+  String get contentFiltersAgeGateBody => 'Bu, kilit işaretli filtreleri açar.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return '$settingsPage bölümünü aç';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'Bu hesap kullanılamıyor';
@@ -3457,13 +3469,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Diğer medya sunucularından sunulan videoları gizle';
 
   @override
-  String get safetySettingsModeration => 'MODERASYON';
+  String get safetySettingsModeration => 'Moderasyon';
 
   @override
-  String get safetySettingsBlockedUsers => 'ENGELLENEN KULLANICILAR';
+  String get safetySettingsBlockedUsers => 'Engellenen kullanıcılar';
 
   @override
-  String get safetySettingsAgeVerification => 'YAŞ DOĞRULAMA';
+  String get safetySettingsAgeVerification => 'Yaş doğrulama';
 
   @override
   String get safetySettingsAgeConfirmation =>
@@ -16057,7 +16069,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Destekçi ol';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16128,6 +16140,17 @@ class AppLocalizationsTr extends AppLocalizations {
       'Divine\'ın bu sürümünde üyelikler Google Play veya App Store üzerinden alınır. Divine\'ı desteklemenin başka yolları da yolda.';
 
   @override
+  String get supporterPricePerMonth => 'aylık';
+
+  @override
+  String get supporterPricePerYear => 'yıllık';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return '$percent tasarruf et';
+  }
+
+  @override
   String get supporterRestorePurchases => 'Satın alımları geri yükle';
 
   @override
@@ -16151,6 +16174,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'Satın alma tamamlanamadı. Senden ücret alınmadı.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'Sen ödemeden önce fiyat veya teklif değişti. Senden ücret alınmadı. Planlara göz at ve tekrar dene.';
 
   @override
   String get supporterErrorPurchasePending => 'Satın alımın onay bekliyor.';

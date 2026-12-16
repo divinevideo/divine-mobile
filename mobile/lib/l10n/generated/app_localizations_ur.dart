@@ -523,15 +523,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get contentFiltersOther => 'دیگر';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'بالغ مواد فلٹرز کھولنے کے لیے حفاظت اور رازداری ترتیبات میں اپنی عمر کی تصدیق کریں';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'ان فلٹرز کو کھولنے کے لیے ”$settingsPage“ میں تصدیق کریں کہ آپ کی عمر 18 سال یا اس سے زیادہ ہے۔ NSFW مواد کی ترتیبات divine.video پر منظم کی جاتی ہیں۔';
-  }
-
-  @override
   String get contentFiltersShow => 'دکھائیں';
 
   @override
@@ -539,6 +530,28 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'فلٹر کریں';
+
+  @override
+  String get contentFiltersShowDescription => 'معمول کے مطابق چلتا ہے';
+
+  @override
+  String get contentFiltersWarnDescription => 'پہلے آپ سے پوچھتا ہے';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'کبھی نظر نہیں آتا';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      'تصدیق کریں کہ آپ کی عمر 18 سال یا اس سے زیادہ ہے';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'اس سے تالے کے نشان والے فلٹرز کھل جاتے ہیں۔';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return '$settingsPage کھولیں';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'یہ اکاؤنٹ دستیاب نہیں ہے';
@@ -16146,7 +16159,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'سپورٹر بنیں';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16216,6 +16229,17 @@ class AppLocalizationsUr extends AppLocalizations {
       'Divine کے اس ورژن میں ممبرشپ Google Play یا App Store کے ذریعے ہوتی ہے۔ Divine کو سپورٹ کرنے کے دوسرے طریقے جلد آ رہے ہیں۔';
 
   @override
+  String get supporterPricePerMonth => 'ماہانہ';
+
+  @override
+  String get supporterPricePerYear => 'سالانہ';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return '$percent بچائیں';
+  }
+
+  @override
   String get supporterRestorePurchases => 'خریداریاں بحال کریں';
 
   @override
@@ -16239,6 +16263,10 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'خریداری مکمل نہیں ہوئی۔ آپ سے کوئی رقم نہیں لی گئی۔';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'ادائیگی سے پہلے قیمت یا پیشکش بدل گئی۔ آپ سے کوئی رقم نہیں لی گئی۔ پلان دیکھیں اور دوبارہ کوشش کریں۔';
 
   @override
   String get supporterErrorPurchasePending =>

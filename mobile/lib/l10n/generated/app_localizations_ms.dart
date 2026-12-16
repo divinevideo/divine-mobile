@@ -293,7 +293,7 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pilih data penggunaan yang anda kongsi';
 
   @override
-  String get privacySettingsAnalyticsSection => 'ANALITIK';
+  String get privacySettingsAnalyticsSection => 'Analitik';
 
   @override
   String get privacySettingsShareUsage => 'Kongsi data penggunaan';
@@ -321,16 +321,16 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kami tidak dapat menyimpannya. Penunjuk menaip kekal seperti sebelumnya.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'INTEGRASI';
+  String get generalSettingsSectionIntegrations => 'Integrasi';
 
   @override
-  String get generalSettingsSectionViewing => 'TONTONAN';
+  String get generalSettingsSectionViewing => 'Tontonan';
 
   @override
-  String get generalSettingsSectionCreating => 'PENCIPTAAN';
+  String get generalSettingsSectionCreating => 'Penciptaan';
 
   @override
-  String get generalSettingsSectionApp => 'APLIKASI';
+  String get generalSettingsSectionApp => 'Aplikasi';
 
   @override
   String get appearanceSettingsTitle => 'Rupa';
@@ -478,25 +478,16 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'KANDUNGAN DEWASA';
+  String get contentFiltersAdultContent => 'Kandungan dewasa';
 
   @override
   String get contentFiltersViolenceGore => 'KEGANASAN & KEKEJAMAN';
 
   @override
-  String get contentFiltersSubstances => 'BAHAN TERKAWAL';
+  String get contentFiltersSubstances => 'Bahan terkawal';
 
   @override
-  String get contentFiltersOther => 'LAIN-LAIN';
-
-  @override
-  String get contentFiltersAgeGateMessage =>
-      'Sahkan umur anda dalam tetapan Keselamatan & Privasi untuk membuka kunci penapis kandungan dewasa';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'Sahkan di “$settingsPage” bahawa anda berumur 18 tahun ke atas untuk membuka kunci penapis ini. Tetapan kandungan NSFW diuruskan di divine.video.';
-  }
+  String get contentFiltersOther => 'Lain-lain';
 
   @override
   String get contentFiltersShow => 'Tunjuk';
@@ -506,6 +497,28 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Tapis Keluar';
+
+  @override
+  String get contentFiltersShowDescription => 'Dimainkan seperti biasa';
+
+  @override
+  String get contentFiltersWarnDescription => 'Tanya anda dahulu';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Tidak pernah muncul';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      'Sahkan anda berumur 18 tahun ke atas';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Ini membuka kunci penapis yang bertanda kunci.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Buka $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'Akaun ini tidak tersedia';
@@ -3501,13 +3514,13 @@ class AppLocalizationsMs extends AppLocalizations {
       'Sembunyikan video yang disampaikan daripada hos media lain';
 
   @override
-  String get safetySettingsModeration => 'KESSEDERHANAAN';
+  String get safetySettingsModeration => 'Kessederhanaan';
 
   @override
-  String get safetySettingsBlockedUsers => 'PENGGUNA DISEKAT';
+  String get safetySettingsBlockedUsers => 'Pengguna disekat';
 
   @override
-  String get safetySettingsAgeVerification => 'PENGESAHAN UMUR';
+  String get safetySettingsAgeVerification => 'Pengesahan umur';
 
   @override
   String get safetySettingsAgeConfirmation =>
@@ -16124,7 +16137,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Jadi penyokong';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16195,6 +16208,17 @@ class AppLocalizationsMs extends AppLocalizations {
       'Dalam versi Divine ini, keahlian hanya melalui Google Play atau App Store. Cara lain untuk menyokong Divine akan datang.';
 
   @override
+  String get supporterPricePerMonth => 'sebulan';
+
+  @override
+  String get supporterPricePerYear => 'setahun';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Jimat $percent';
+  }
+
+  @override
   String get supporterRestorePurchases => 'Pulihkan pembelian';
 
   @override
@@ -16218,6 +16242,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'Pembelian tidak selesai. Anda tidak dikenakan bayaran.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'Harga atau tawaran berubah sebelum anda membayar. Anda tidak dikenakan bayaran. Semak pelan dan cuba lagi.';
 
   @override
   String get supporterErrorPurchasePending =>

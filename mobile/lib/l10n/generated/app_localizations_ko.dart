@@ -440,15 +440,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get contentFiltersOther => '기타';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      '성인 콘텐츠 필터를 사용하려면 안전 및 개인정보 설정에서 나이를 인증해주세요';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return '이 필터를 사용하려면 ‘$settingsPage’에서 만 18세 이상임을 확인해 주세요. NSFW 콘텐츠 설정은 divine.video에서 관리됩니다.';
-  }
-
-  @override
   String get contentFiltersShow => '보이기';
 
   @override
@@ -456,6 +447,26 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => '걸러내기';
+
+  @override
+  String get contentFiltersShowDescription => '평소처럼 재생돼요';
+
+  @override
+  String get contentFiltersWarnDescription => '먼저 물어봐요';
+
+  @override
+  String get contentFiltersFilterOutDescription => '전혀 보이지 않아요';
+
+  @override
+  String get contentFiltersAgeGateTitle => '만 18세 이상임을 확인해 주세요';
+
+  @override
+  String get contentFiltersAgeGateBody => '자물쇠가 표시된 필터를 사용할 수 있어요.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return '$settingsPage 열기';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => '이 계정은 이용할 수 없어요';
@@ -15421,7 +15432,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => '서포터 되기';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -15485,6 +15496,17 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 버전의 Divine에서는 멤버십을 Google Play나 App Store로만 이용할 수 있어요. Divine을 응원할 다른 방법도 곧 나와요.';
 
   @override
+  String get supporterPricePerMonth => '월';
+
+  @override
+  String get supporterPricePerYear => '년';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return '$percent 절약';
+  }
+
+  @override
   String get supporterRestorePurchases => '구매 복원';
 
   @override
@@ -15506,6 +15528,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get supporterErrorPurchaseFailed => '구매가 완료되지 않았어요. 결제되지 않았어요.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      '결제하기 전에 가격이나 혜택이 바뀌었어요. 결제되지 않았어요. 플랜을 확인하고 다시 시도해주세요.';
 
   @override
   String get supporterErrorPurchasePending => '구매가 승인 대기 중이에요.';

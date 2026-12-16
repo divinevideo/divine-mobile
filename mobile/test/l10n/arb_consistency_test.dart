@@ -768,7 +768,6 @@ const _knownUntranslatedDebt = <String>{
   'supporterMembershipBody',
   'supporterRecognitionDisclaimer',
   'supporterBadgeLabel',
-  'supporterJoinLabel',
   'supporterPublicRecognition',
   'supporterPublicRecognitionBody',
 

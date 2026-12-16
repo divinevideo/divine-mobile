@@ -367,7 +367,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get generalSettingsSectionCreating => 'సృష్టిస్తోంది';
 
   @override
-  String get generalSettingsSectionApp => 'APP';
+  String get generalSettingsSectionApp => 'App';
 
   @override
   String get appearanceSettingsTitle => 'స్వరూపం';
@@ -529,15 +529,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get contentFiltersOther => 'ఇతర';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'అడల్ట్ కంటెంట్ ఫిల్టర్‌లను అన్‌లాక్ చేయడానికి భద్రత & గోప్యతా సెట్టింగ్‌లలో మీ వయస్సును ధృవీకరించండి';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'ఈ ఫిల్టర్‌లను అన్‌లాక్ చేయడానికి, “$settingsPage”లో మీ వయస్సు 18 ఏళ్లు లేదా అంతకంటే ఎక్కువ అని నిర్ధారించండి. NSFW కంటెంట్ సెట్టింగ్‌లు divine.video లో నిర్వహించబడతాయి.';
-  }
-
-  @override
   String get contentFiltersShow => 'చూపించు';
 
   @override
@@ -545,6 +536,28 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'ఫిల్టర్ అవుట్';
+
+  @override
+  String get contentFiltersShowDescription => 'ఎప్పటిలాగే ప్లే అవుతుంది';
+
+  @override
+  String get contentFiltersWarnDescription => 'ముందు మిమ్మల్ని అడుగుతుంది';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'ఎప్పుడూ కనిపించదు';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      'మీ వయస్సు 18 ఏళ్లు లేదా అంతకంటే ఎక్కువ అని నిర్ధారించండి';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'ఇది లాక్ గుర్తు ఉన్న ఫిల్టర్‌లను అన్‌లాక్ చేస్తుంది.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return '$settingsPage తెరవండి';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'ఈ ఖాతా అందుబాటులో లేదు';
@@ -16511,7 +16524,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'మద్దతుదారు అవ్వండి';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16581,6 +16594,17 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ Divine వెర్షన్‌లో మెంబర్‌షిప్‌లు Google Play లేదా App Store ద్వారా మాత్రమే. Divineకు మద్దతు ఇచ్చే ఇతర మార్గాలు త్వరలో వస్తున్నాయి.';
 
   @override
+  String get supporterPricePerMonth => 'నెలకు';
+
+  @override
+  String get supporterPricePerYear => 'సంవత్సరానికి';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return '$percent ఆదా చేయండి';
+  }
+
+  @override
   String get supporterRestorePurchases => 'కొనుగోళ్లను పునరుద్ధరించండి';
 
   @override
@@ -16604,6 +16628,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'కొనుగోలు పూర్తి కాలేదు. మీకు ఛార్జీ విధించబడలేదు.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'మీరు చెల్లించే ముందు ధర లేదా ఆఫర్ మారింది. మీకు ఛార్జీ విధించబడలేదు. ప్లాన్‌లను చూసి మళ్లీ ప్రయత్నించండి.';
 
   @override
   String get supporterErrorPurchasePending =>

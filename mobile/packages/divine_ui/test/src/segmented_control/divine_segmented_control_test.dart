@@ -1,4 +1,6 @@
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -206,6 +208,28 @@ void main() {
         expect(received, 4);
       });
 
+      testWidgets('a press paints inside the track', (tester) async {
+        for (final size in DivineSegmentedControlSize.values) {
+          await tester.pumpWidget(buildWidget(onChanged: (_) {}, size: size));
+
+          final track = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(DivineSegmentedControl<int>),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
+          );
+          final inks = find.byType(InkWell);
+          expect(inks, findsNWidgets(_segments.length));
+          for (var i = 0; i < _segments.length; i++) {
+            final ink = tester.getRect(inks.at(i));
+            expect(ink.top, greaterThanOrEqualTo(track.top));
+            expect(ink.bottom, lessThanOrEqualTo(track.bottom));
+          }
+        }
+      });
+
       testWidgets('switches without animating under reduced motion', (
         tester,
       ) async {
@@ -293,6 +317,159 @@ void main() {
           ),
           throwsAssertionError,
         );
+      });
+    });
+
+    group('filled style', () {
+      Widget buildFilled({
+        List<DivineSegment<int>> segments = _segments,
+        DivineSegmentedControlSize size = DivineSegmentedControlSize.base,
+        ValueChanged<int>? onChanged,
+        bool isLoading = false,
+        double width = 300,
+      }) => MaterialApp(
+        theme: VineTheme.theme,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: width,
+              child: Align(
+                child: DivineSegmentedControl<int>(
+                  segments: segments,
+                  selected: 1,
+                  onChanged: onChanged,
+                  size: size,
+                  style: DivineSegmentedControlStyle.filled,
+                  isLoading: isLoading,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      Color? fillBehind(WidgetTester tester, Finder content) =>
+          (tester
+                      .widget<AnimatedContainer>(
+                        find.ancestor(
+                          of: content,
+                          matching: find.byType(AnimatedContainer),
+                        ),
+                      )
+                      .decoration!
+                  as BoxDecoration)
+              .color;
+
+      testWidgets('fills only the chosen segment with brand green', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildFilled(onChanged: (_) {}));
+
+        expect(fillBehind(tester, find.text('1×')), VineTheme.vineGreen);
+        expect(fillBehind(tester, find.text('0.5×')), VineTheme.transparent);
+      });
+
+      testWidgets('changes the selected segment using a hardware keyboard', (
+        tester,
+      ) async {
+        int? picked;
+        await tester.pumpWidget(
+          buildFilled(onChanged: (value) => picked = value),
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(picked, 2);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        expect(picked, 4);
+      });
+
+      testWidgets('icon segments keep their label for screen readers', (
+        tester,
+      ) async {
+        int? picked;
+        await tester.pumpWidget(
+          buildFilled(
+            size: DivineSegmentedControlSize.small,
+            onChanged: (value) => picked = value,
+            segments: const [
+              DivineSegment(value: 1, label: 'Show', icon: DivineIconName.eye),
+              DivineSegment(
+                value: 2,
+                label: 'Hide',
+                icon: DivineIconName.eyeSlash,
+              ),
+            ],
+          ),
+        );
+
+        expect(find.text('Hide'), findsNothing);
+        final hide = find.bySemanticsLabel('Hide');
+        expect(tester.getSize(hide).width, greaterThanOrEqualTo(48));
+        expect(tester.getSize(hide).height, greaterThanOrEqualTo(48));
+
+        await tester.tap(hide);
+        expect(picked, 2);
+      });
+
+      testWidgets('shrinks a label that does not fit instead of cutting it', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildFilled(
+            width: 150,
+            onChanged: (_) {},
+            segments: const [
+              DivineSegment(value: 1, label: 'Off'),
+              DivineSegment(value: 2, label: 'Automatically'),
+            ],
+          ),
+        );
+
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text('Automatically'),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(
+          tester.getRect(find.text('Automatically')).right,
+          lessThanOrEqualTo(
+            tester.getRect(find.byType(DivineSegmentedControl<int>)).right,
+          ),
+        );
+      });
+
+      test('refuses to load while the segments still take taps', () {
+        expect(
+          () => DivineSegmentedControl<int>(
+            segments: _segments,
+            selected: 1,
+            onChanged: (_) {},
+            isLoading: true,
+          ),
+          throwsAssertionError,
+        );
+      });
+
+      testWidgets('shows a spinner on the chosen segment while saving', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildFilled(isLoading: true));
+
+        expect(
+          find.descendant(
+            of: find.ancestor(
+              of: find.text('1×', skipOffstage: false),
+              matching: find.byType(AnimatedContainer),
+            ),
+            matching: find.byType(DivineCircularProgressIndicator),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(DivineCircularProgressIndicator), findsOneWidget);
       });
     });
   });

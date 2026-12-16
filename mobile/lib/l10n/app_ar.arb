@@ -4117,11 +4117,15 @@
   "contentFiltersViolenceGore": "العنف والدماء",
   "contentFiltersSubstances": "المواد",
   "contentFiltersOther": "أخرى",
-  "contentFiltersAgeGateMessage": "تحقّق من عمرك في إعدادات الأمان والخصوصية لفتح مرشّحات محتوى البالغين",
-  "contentFiltersAgeGateWebNsfwMessage": "لفتح هذه المرشّحات، يلزم تأكيد بلوغ سن 18 عامًا أو أكثر في «{settingsPage}». تُدار إعدادات محتوى NSFW على divine.video.",
   "contentFiltersShow": "عرض",
   "contentFiltersWarn": "تحذير",
   "contentFiltersFilterOut": "إخفاء",
+  "contentFiltersShowDescription": "تشغيل كالمعتاد",
+  "contentFiltersWarnDescription": "سؤال قبل العرض",
+  "contentFiltersFilterOutDescription": "لا يظهر أبدًا",
+  "contentFiltersAgeGateTitle": "تأكيد بلوغ 18 عامًا أو أكثر",
+  "contentFiltersAgeGateBody": "يفتح ذلك المرشّحات التي تحمل علامة القفل.",
+  "contentFiltersAgeGateOpenSettings": "فتح «{settingsPage}»",
   "profileNoSavedVideosTitle": "لا شيء محفوظ بعد",
   "profileSavedOwnEmpty": "احفظ الفيديوهات من قائمة المشاركة وستظهر هنا.",
   "profileErrorLoadingSaved": "خطأ في تحميل الفيديوهات المحفوظة",
@@ -4328,6 +4332,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "العضويات في هذا الإصدار من Divine تتم عبر Google Play أو App Store. طرق أخرى لدعم Divine في الطريق.",
+  "supporterPricePerMonth": "شهريًا",
+  "supporterPricePerYear": "سنويًا",
+  "supporterSavePercent": "توفير {percent}",
+  "supporterJoinLabel": "الانضمام إلى داعمي Divine",
   "supporterRestorePurchases": "استعادة المشتريات",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."
@@ -4347,6 +4355,7 @@
   "@supporterErrorPurchaseFailed": {
     "description": "Error shown when a supporter purchase fails or is cancelled."
   },
+  "supporterErrorOfferChanged": "تغيّر السعر أو العرض قبل الدفع. لم يُخصم منك أي مبلغ. يرجى مراجعة الخطط والمحاولة مرّة أخرى.",
   "supporterErrorPurchasePending": "عملية شرائك في انتظار الموافقة.",
   "@supporterErrorPurchasePending": {
     "description": "Error-banner variant shown when a supporter purchase is left in a pending state."

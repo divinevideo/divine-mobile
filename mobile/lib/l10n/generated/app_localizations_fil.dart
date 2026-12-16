@@ -294,7 +294,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'Piliin kung anong usage data ang ibinabahagi mo';
 
   @override
-  String get privacySettingsAnalyticsSection => 'ANALYTICS';
+  String get privacySettingsAnalyticsSection => 'Analytics';
 
   @override
   String get privacySettingsShareUsage => 'I-share ang usage data';
@@ -322,16 +322,16 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi namin ito na-save. Mananatili ang typing indicators sa dati.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'MGA INTEGRATION';
+  String get generalSettingsSectionIntegrations => 'Mga integration';
 
   @override
-  String get generalSettingsSectionViewing => 'PANONOOD';
+  String get generalSettingsSectionViewing => 'Panonood';
 
   @override
-  String get generalSettingsSectionCreating => 'PAGLIKHA';
+  String get generalSettingsSectionCreating => 'Paglikha';
 
   @override
-  String get generalSettingsSectionApp => 'APP';
+  String get generalSettingsSectionApp => 'App';
 
   @override
   String get appearanceSettingsTitle => 'Hitsura';
@@ -483,25 +483,16 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'NILALAMAN PARA SA MATATANDA';
+  String get contentFiltersAdultContent => 'Nilalaman para sa matatanda';
 
   @override
   String get contentFiltersViolenceGore => 'KARAHASAN AT GORE';
 
   @override
-  String get contentFiltersSubstances => 'MGA SUBSTANSIYA';
+  String get contentFiltersSubstances => 'Mga substansiya';
 
   @override
-  String get contentFiltersOther => 'IBA PA';
-
-  @override
-  String get contentFiltersAgeGateMessage =>
-      'I-verify ang edad mo sa Safety & Privacy settings para i-unlock ang mga adult content filter';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'Kumpirmahin sa “$settingsPage” na 18 taong gulang ka na o mas matanda para ma-unlock ang mga filter na ito. Pinamamahalaan ang mga setting ng NSFW content sa divine.video.';
-  }
+  String get contentFiltersOther => 'Iba pa';
 
   @override
   String get contentFiltersShow => 'Ipakita';
@@ -511,6 +502,28 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'I-filter Out';
+
+  @override
+  String get contentFiltersShowDescription => 'Nagpe-play gaya ng dati';
+
+  @override
+  String get contentFiltersWarnDescription => 'Magtatanong muna sa iyo';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Hindi kailanman lalabas';
+
+  @override
+  String get contentFiltersAgeGateTitle =>
+      'Kumpirmahing 18 taong gulang ka na o mas matanda';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Ia-unlock nito ang mga filter na may lock.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Buksan ang $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable =>
@@ -3532,13 +3545,13 @@ class AppLocalizationsFil extends AppLocalizations {
       'Itago ang mga video na galing sa ibang media host';
 
   @override
-  String get safetySettingsModeration => 'MODERASYON';
+  String get safetySettingsModeration => 'Moderasyon';
 
   @override
-  String get safetySettingsBlockedUsers => 'MGA NA-BLOCK NA USER';
+  String get safetySettingsBlockedUsers => 'Mga na-block na user';
 
   @override
-  String get safetySettingsAgeVerification => 'BERIPIKASYON NG EDAD';
+  String get safetySettingsAgeVerification => 'Beripikasyon ng edad';
 
   @override
   String get safetySettingsAgeConfirmation =>
@@ -16288,7 +16301,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Maging supporter';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16360,6 +16373,17 @@ class AppLocalizationsFil extends AppLocalizations {
       'Sa bersyong ito ng Divine, dumadaan sa Google Play o App Store ang mga membership. Parating na ang iba pang paraan para suportahan ang Divine.';
 
   @override
+  String get supporterPricePerMonth => 'kada buwan';
+
+  @override
+  String get supporterPricePerYear => 'kada taon';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Makatipid ng $percent';
+  }
+
+  @override
   String get supporterRestorePurchases => 'I-restore ang mga purchase';
 
   @override
@@ -16383,6 +16407,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'Hindi natapos ang purchase. Hindi ka siningil.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'Nagbago ang presyo o offer bago ka nagbayad. Hindi ka siningil. Tingnan ang mga plan at subukan ulit.';
 
   @override
   String get supporterErrorPurchasePending =>

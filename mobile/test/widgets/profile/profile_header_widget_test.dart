@@ -1142,6 +1142,10 @@ void main() {
 
           await tester.tap(find.text(l10n.supporterJoinLabel));
           await tester.pumpAndSettle();
+          await tester.ensureVisible(
+            find.text(l10n.profileMaybeLaterLabel),
+          );
+          await tester.pumpAndSettle();
           await tester.tap(find.text(l10n.profileMaybeLaterLabel));
           await tester.pumpAndSettle();
 

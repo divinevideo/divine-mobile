@@ -328,7 +328,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPrivacySubtitle => 'Choose what usage data you share';
 
   @override
-  String get privacySettingsAnalyticsSection => 'ANALYTICS';
+  String get privacySettingsAnalyticsSection => 'Analytics';
 
   @override
   String get privacySettingsShareUsage => 'Share usage data';
@@ -356,16 +356,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'We couldn\'t save that. Typing indicators stay as they were.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'INTEGRATIONS';
+  String get generalSettingsSectionIntegrations => 'Integrations';
 
   @override
-  String get generalSettingsSectionViewing => 'VIEWING';
+  String get generalSettingsSectionViewing => 'Viewing';
 
   @override
-  String get generalSettingsSectionCreating => 'CREATING';
+  String get generalSettingsSectionCreating => 'Creating';
 
   @override
-  String get generalSettingsSectionApp => 'APP';
+  String get generalSettingsSectionApp => 'App';
 
   @override
   String get appearanceSettingsTitle => 'Appearance';
@@ -514,25 +514,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'ADULT CONTENT';
+  String get contentFiltersAdultContent => 'Adult content';
 
   @override
   String get contentFiltersViolenceGore => 'VIOLENCE & GORE';
 
   @override
-  String get contentFiltersSubstances => 'SUBSTANCES';
+  String get contentFiltersSubstances => 'Substances';
 
   @override
-  String get contentFiltersOther => 'OTHER';
-
-  @override
-  String get contentFiltersAgeGateMessage =>
-      'Verify your age in Safety & Privacy settings to unlock adult content filters';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'Confirm you\'re 18 or older in $settingsPage to unlock these filters. NSFW content settings are managed on divine.video.';
-  }
+  String get contentFiltersOther => 'Other';
 
   @override
   String get contentFiltersShow => 'Show';
@@ -542,6 +533,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Filter Out';
+
+  @override
+  String get contentFiltersShowDescription => 'Plays as usual';
+
+  @override
+  String get contentFiltersWarnDescription => 'Asks you first';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Never shows up';
+
+  @override
+  String get contentFiltersAgeGateTitle => 'Confirm you\'re 18 or older';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'It unlocks the filters marked with a lock.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Open $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable =>
@@ -3562,13 +3574,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hide videos served from other media hosts';
 
   @override
-  String get safetySettingsModeration => 'MODERATION';
+  String get safetySettingsModeration => 'Moderation';
 
   @override
-  String get safetySettingsBlockedUsers => 'BLOCKED USERS';
+  String get safetySettingsBlockedUsers => 'Blocked users';
 
   @override
-  String get safetySettingsAgeVerification => 'AGE VERIFICATION';
+  String get safetySettingsAgeVerification => 'Age verification';
 
   @override
   String get safetySettingsAgeConfirmation =>
@@ -16305,6 +16317,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Memberships in this version of Divine go through Google Play or the App Store. Other ways to back Divine are on the way.';
 
   @override
+  String get supporterPricePerMonth => 'per month';
+
+  @override
+  String get supporterPricePerYear => 'per year';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Save $percent';
+  }
+
+  @override
   String get supporterRestorePurchases => 'Restore purchases';
 
   @override
@@ -16328,6 +16351,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'The purchase did not complete. You were not charged.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'The price or offer changed before you paid. You were not charged. Check the plans and try again.';
 
   @override
   String get supporterErrorPurchasePending =>

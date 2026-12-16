@@ -147,6 +147,62 @@ void main() {
       expect(trailing.size, 20);
     });
 
+    group('trailing colour', () {
+      Widget buildTile({
+        required DivineListLayout layout,
+        Color? trailingColor,
+      }) {
+        return MaterialApp(
+          theme: VineTheme.lightTheme,
+          home: Scaffold(
+            body: DivineListStyle(
+              layout: layout,
+              child: DivineListTile(
+                title: 'Notifications',
+                trailingColor: trailingColor,
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+      }
+
+      Color? caretColor(WidgetTester tester) => tester
+          .widget<DivineIcon>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is DivineIcon &&
+                  widget.icon == DivineIconName.caretRight,
+            ),
+          )
+          .color;
+
+      testWidgets('follows the theme in the spacious layout', (tester) async {
+        await tester.pumpWidget(buildTile(layout: DivineListLayout.spacious));
+
+        expect(caretColor(tester), VineTheme.lightColors.accentBrand);
+      });
+
+      testWidgets('keeps the brand green in the compact layout', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTile(layout: DivineListLayout.compact));
+
+        expect(caretColor(tester), VineTheme.primary);
+      });
+
+      testWidgets('takes an explicit colour in either layout', (tester) async {
+        await tester.pumpWidget(
+          buildTile(
+            layout: DivineListLayout.spacious,
+            trailingColor: VineTheme.error,
+          ),
+        );
+
+        expect(caretColor(tester), VineTheme.error);
+      });
+    });
+
     testWidgets('drops the trailing affordance when asked to', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -266,6 +322,34 @@ void main() {
         tester.widget<Padding>(find.byType(Padding).first).padding,
         DivineSectionHeader.defaultPadding,
       );
+    });
+
+    testWidgets('can drop the line under a spacious label', (tester) async {
+      Future<BoxBorder?> borderWith({required bool showDivider}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: VineTheme.theme,
+            home: Scaffold(
+              body: DivineListStyle(
+                layout: DivineListLayout.spacious,
+                child: DivineSectionHeader('Network', showDivider: showDivider),
+              ),
+            ),
+          ),
+        );
+        final box = tester.widget<DecoratedBox>(
+          find
+              .ancestor(
+                of: find.text('Network'),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        return (box.decoration as BoxDecoration).border;
+      }
+
+      expect(await borderWith(showDivider: true), isNotNull);
+      expect(await borderWith(showDivider: false), isNull);
     });
 
     testWidgets('takes a padding override', (tester) async {

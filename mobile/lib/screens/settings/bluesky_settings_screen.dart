@@ -16,6 +16,7 @@ import 'package:openvine/repositories/bluesky_crosspost_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/nip05_settings_screen.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 
 class BlueskySettingsScreen extends ConsumerWidget {
   static const routeName = 'bluesky-settings';
@@ -35,11 +36,15 @@ class BlueskySettingsScreen extends ConsumerWidget {
           showBackButton: true,
           onBackPressed: context.pop,
         ),
-        backgroundColor: context.vineColors.background,
-        body: Center(
-          child: Text(
-            context.l10n.blueskySignInRequired,
-            style: VineTheme.bodyLargeFont(color: context.vineColors.mutedText),
+        backgroundColor: context.vineColors.nav,
+        body: RoundedContentPanel(
+          child: Center(
+            child: Text(
+              context.l10n.blueskySignInRequired,
+              style: VineTheme.bodyLargeFont(
+                color: context.vineColors.mutedText,
+              ),
+            ),
           ),
         ),
       );
@@ -53,8 +58,10 @@ class BlueskySettingsScreen extends ConsumerWidget {
           showBackButton: true,
           onBackPressed: context.pop,
         ),
-        backgroundColor: context.vineColors.background,
-        body: const Center(child: BrandedLoadingIndicator(size: 60)),
+        backgroundColor: context.vineColors.nav,
+        body: const RoundedContentPanel(
+          child: Center(child: BrandedLoadingIndicator(size: 60)),
+        ),
       );
     }
     final repository = ref.watch(blueskyCrosspostRepositoryProvider);
@@ -81,34 +88,38 @@ class _BlueskySettingsView extends StatelessWidget {
         showBackButton: true,
         onBackPressed: context.pop,
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: BlocConsumer<CrosspostSettingsCubit, CrosspostSettingsState>(
-            listener: _onStateChanged,
-            builder: (context, state) {
-              if (state.status == CrosspostSettingsStatus.loading) {
-                return const Center(child: BrandedLoadingIndicator(size: 60));
-              }
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: BlocConsumer<CrosspostSettingsCubit, CrosspostSettingsState>(
+              listener: _onStateChanged,
+              builder: (context, state) {
+                if (state.status == CrosspostSettingsStatus.loading) {
+                  return const Center(child: BrandedLoadingIndicator(size: 60));
+                }
 
-              return ListView(
-                children: [
-                  const SizedBox(height: 16),
-                  if (state.usernameClaimStatus ==
-                      UsernameClaimStatus.notClaimed)
-                    const _UsernameRequiredNotice(),
-                  if (state.usernameClaimStatus == UsernameClaimStatus.unknown)
-                    const _UsernameLookupUnavailableNotice(),
-                  const _BackfillDisclosure(),
-                  _CrosspostToggle(state: state),
-                  if (state.handle != null) _HandleInfo(handle: state.handle!),
-                  if (state.did != null) _DidInfo(did: state.did!),
-                  _ProvisioningStatus(state: state),
-                ],
-              );
-            },
+                return ListView(
+                  children: [
+                    const SizedBox(height: 16),
+                    if (state.usernameClaimStatus ==
+                        UsernameClaimStatus.notClaimed)
+                      const _UsernameRequiredNotice(),
+                    if (state.usernameClaimStatus ==
+                        UsernameClaimStatus.unknown)
+                      const _UsernameLookupUnavailableNotice(),
+                    const _BackfillDisclosure(),
+                    _CrosspostToggle(state: state),
+                    if (state.handle != null)
+                      _HandleInfo(handle: state.handle!),
+                    if (state.did != null) _DidInfo(did: state.did!),
+                    _ProvisioningStatus(state: state),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -176,18 +187,12 @@ class _BackfillDisclosure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
+    return DivineListItem(
+      title: context.l10n.blueskyBackfillDisclosureTitle,
+      subtitle: context.l10n.blueskyBackfillDisclosureSubtitle,
       leading: const DivineIcon(
         icon: DivineIconName.info,
         color: VineTheme.accentOrange,
-      ),
-      title: Text(
-        context.l10n.blueskyBackfillDisclosureTitle,
-        style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
-      ),
-      subtitle: Text(
-        context.l10n.blueskyBackfillDisclosureSubtitle,
-        style: VineTheme.bodyMediumFont(color: context.vineColors.mutedText),
       ),
     );
   }
@@ -198,14 +203,11 @@ class _UsernameLookupUnavailableNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
+    return DivineListItem(
+      title: context.l10n.blueskyStatusUnavailableRetry,
       leading: const DivineIcon(
         icon: DivineIconName.info,
         color: VineTheme.accentOrange,
-      ),
-      title: Text(
-        context.l10n.blueskyStatusUnavailableRetry,
-        style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
       ),
       trailing: DivineButton(
         label: context.l10n.commonRetry,
@@ -222,18 +224,12 @@ class _UsernameRequiredNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
+    return DivineListItem(
+      title: context.l10n.blueskyUsernameRequired,
+      subtitle: context.l10n.blueskyUsernameRequiredSubtitle,
       leading: const DivineIcon(
         icon: DivineIconName.sealCheck,
         color: VineTheme.accentOrange,
-      ),
-      title: Text(
-        context.l10n.blueskyUsernameRequired,
-        style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
-      ),
-      subtitle: Text(
-        context.l10n.blueskyUsernameRequiredSubtitle,
-        style: VineTheme.bodyMediumFont(color: context.vineColors.mutedText),
       ),
       trailing: DivineButton(
         label: context.l10n.blueskySetUpHandle,
@@ -291,18 +287,12 @@ class _HandleInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
+    return DivineListItem(
+      title: context.l10n.blueskyHandle,
+      subtitle: handle,
       leading: Icon(
         Icons.alternate_email,
-        color: context.vineColors.accentPositive,
-      ),
-      title: Text(
-        context.l10n.blueskyHandle,
-        style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
-      ),
-      subtitle: Text(
-        handle,
-        style: VineTheme.bodyMediumFont(color: context.vineColors.mutedText),
+        color: context.vineColors.onSurfaceVariant,
       ),
     );
   }
@@ -318,7 +308,7 @@ class _DidInfo extends StatelessWidget {
     return ListTile(
       leading: DivineIcon(
         icon: DivineIconName.fingerprint,
-        color: context.vineColors.accentPositive,
+        color: context.vineColors.onSurfaceVariant,
       ),
       title: Text(
         context.l10n.blueskyDid,

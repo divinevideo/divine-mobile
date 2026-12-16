@@ -108,6 +108,9 @@ enum DivineIconName {
   /// An outline crosshair: following a point, as the video editor's Track
   /// action pins a layer to a moving object.
   crosshair('crosshair'),
+
+  /// A dollar sign: Cash App, whose own mark is one.
+  currencyDollar('currency_dollar'),
   diamond('diamond'),
   diamondFill('diamond_fill'),
   divineMark('divine_mark'),
@@ -184,6 +187,9 @@ enum DivineIconName {
   /// Instagram's camera glyph: sharing a video to Instagram.
   instagramLogo('instagram_logo'),
 
+  /// Instagram's camera glyph, filled: the platform beside other filled logos.
+  instagramLogoFill('instagram_logo_fill'),
+
   /// Two overlapping circles with their overlap filled: two pictures
   /// combined, as the video editor's Blend action mixes a layer with the
   /// video beneath it.
@@ -219,10 +225,16 @@ enum DivineIconName {
   paperPlane('paper_plane'),
   paperPlaneRight('paper_plane_right'),
   paperPlaneTilt('paper_plane_tilt'),
+
+  /// Patreon's mark: a creator's Patreon link.
+  patreonLogo('patreon_logo'),
   pause('pause'),
   pauseFill('pause_fill'),
   pauseCircle('pause_circle'),
   pauseCircleFill('pause_circle_fill'),
+
+  /// PayPal's double P: a creator's PayPal link.
+  paypalLogo('paypal_logo'),
   pencilSimple('pencil_simple'),
   pencilSimpleLine('pencil_simple_line'),
   pencilSimpleLineDuo('pencil_simple_line_duo'),
@@ -320,6 +332,9 @@ enum DivineIconName {
 
   /// Two capital As: text drawn in capital letters.
   textUppercase('text_uppercase'),
+
+  /// TikTok's musical note: the platform.
+  tiktokLogo('tiktok_logo'),
   timer('timer'),
   timer3('timer_3'),
   timer5('timer_5'),
@@ -345,7 +360,13 @@ enum DivineIconName {
   warning('warning'),
   warningCircle('warning_circle'),
   waveform('waveform'),
-  x('close');
+  x('close'),
+
+  /// X's mark, the social platform. For a close button use [x].
+  xLogo('x_logo'),
+
+  /// YouTube's play button: the platform.
+  youtubeLogo('youtube_logo');
 
   const DivineIconName(this.fileName);
 

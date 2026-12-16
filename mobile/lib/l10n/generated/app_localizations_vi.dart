@@ -293,7 +293,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsPrivacySubtitle => 'Chọn dữ liệu sử dụng mà bạn chia sẻ';
 
   @override
-  String get privacySettingsAnalyticsSection => 'PHÂN TÍCH';
+  String get privacySettingsAnalyticsSection => 'Phân tích';
 
   @override
   String get privacySettingsShareUsage => 'Chia sẻ dữ liệu sử dụng';
@@ -321,16 +321,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chúng tôi không lưu được. Chỉ báo đang nhập vẫn giữ nguyên như trước.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'TÍCH HỢP';
+  String get generalSettingsSectionIntegrations => 'Tích hợp';
 
   @override
-  String get generalSettingsSectionViewing => 'XEM';
+  String get generalSettingsSectionViewing => 'Xem';
 
   @override
-  String get generalSettingsSectionCreating => 'SÁNG TẠO';
+  String get generalSettingsSectionCreating => 'Sáng tạo';
 
   @override
-  String get generalSettingsSectionApp => 'ỨNG DỤNG';
+  String get generalSettingsSectionApp => 'Ứng dụng';
 
   @override
   String get appearanceSettingsTitle => 'Giao diện';
@@ -480,25 +480,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'NỘI DUNG NGƯỜI LỚN';
+  String get contentFiltersAdultContent => 'Nội dung người lớn';
 
   @override
   String get contentFiltersViolenceGore => 'BẠO LỰC & MÁU ME';
 
   @override
-  String get contentFiltersSubstances => 'CHẤT KÍCH THÍCH';
+  String get contentFiltersSubstances => 'Chất kích thích';
 
   @override
-  String get contentFiltersOther => 'KHÁC';
-
-  @override
-  String get contentFiltersAgeGateMessage =>
-      'Xác minh tuổi của bạn trong cài đặt An toàn & Quyền riêng tư để mở khóa bộ lọc nội dung người lớn';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'Xác nhận bạn đủ 18 tuổi trở lên trong mục “$settingsPage” để mở khóa các bộ lọc này. Cài đặt nội dung NSFW được quản lý trên divine.video.';
-  }
+  String get contentFiltersOther => 'Khác';
 
   @override
   String get contentFiltersShow => 'Hiện';
@@ -508,6 +499,27 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Lọc bỏ';
+
+  @override
+  String get contentFiltersShowDescription => 'Phát như bình thường';
+
+  @override
+  String get contentFiltersWarnDescription => 'Hỏi bạn trước';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Không bao giờ hiện';
+
+  @override
+  String get contentFiltersAgeGateTitle => 'Xác nhận bạn đủ 18 tuổi trở lên';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Việc này mở khóa các bộ lọc có biểu tượng ổ khóa.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Mở $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable =>
@@ -3482,13 +3494,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Ẩn video phát từ máy chủ media khác';
 
   @override
-  String get safetySettingsModeration => 'KIỂM DUYỆT';
+  String get safetySettingsModeration => 'Kiểm duyệt';
 
   @override
-  String get safetySettingsBlockedUsers => 'NGƯỜI DÙNG BỊ CHẶN';
+  String get safetySettingsBlockedUsers => 'Người dùng bị chặn';
 
   @override
-  String get safetySettingsAgeVerification => 'XÁC MINH ĐỘ TUỔI';
+  String get safetySettingsAgeVerification => 'Xác minh độ tuổi';
 
   @override
   String get safetySettingsAgeConfirmation =>
@@ -16069,7 +16081,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Trở thành người ủng hộ';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16140,6 +16152,17 @@ class AppLocalizationsVi extends AppLocalizations {
       'Trong phiên bản Divine này, gói thành viên chỉ có qua Google Play hoặc App Store. Những cách khác để ủng hộ Divine sắp ra mắt.';
 
   @override
+  String get supporterPricePerMonth => 'mỗi tháng';
+
+  @override
+  String get supporterPricePerYear => 'mỗi năm';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Tiết kiệm $percent';
+  }
+
+  @override
   String get supporterRestorePurchases => 'Khôi phục giao dịch mua';
 
   @override
@@ -16163,6 +16186,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'Giao dịch mua không hoàn tất. Bạn không bị trừ tiền.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'Giá hoặc ưu đãi đã thay đổi trước khi bạn thanh toán. Bạn không bị trừ tiền. Hãy xem lại các gói và thử lại.';
 
   @override
   String get supporterErrorPurchasePending =>

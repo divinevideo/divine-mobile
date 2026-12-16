@@ -168,10 +168,11 @@ class _SearchHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-    // Matches the Settings background, so rows pass under the floating bar.
-    color: context.vineColors.surface,
+    // Matches the content panel Settings sits on, so rows pass under the
+    // floating bar.
+    color: context.vineColors.surfaceContainerHigh,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: DivineSearchBar(
         controller: controller,
         hintText: context.l10n.settingsSearchHint,

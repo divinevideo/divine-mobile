@@ -5,7 +5,7 @@
 // ABOUTME: a campaign opt-in reaches the notification analytics tracker.
 
 import 'dart:async';
-import 'dart:ui' show CheckedState;
+import 'dart:ui' show CheckedState, Tristate;
 
 import 'package:account_state_repository/account_state_repository.dart';
 import 'package:analytics/analytics.dart';
@@ -200,7 +200,7 @@ void main() {
     });
 
     testWidgets(
-      'swaps the action card caret for a spinner while marking as read',
+      'shows progress and disables the action while marking as read',
       (tester) async {
         final inFlight = Completer<void>();
         when(mockRepo.markAllAsRead).thenAnswer((_) => inFlight.future);
@@ -222,7 +222,7 @@ void main() {
         final actionTile = find
             .ancestor(
               of: find.text(l10n.notificationSettingsMarkAllAsRead),
-              matching: find.byType(ListTile),
+              matching: find.byType(DivineListItem),
             )
             .first;
         final spinner = find.descendant(
@@ -236,6 +236,10 @@ void main() {
         await tester.pump();
 
         expect(spinner, findsOneWidget);
+        expect(
+          tester.getSemantics(actionTile).flagsCollection.isEnabled,
+          Tristate.isFalse,
+        );
         expect(
           tester.getSemantics(spinner).getSemanticsData().label,
           equals(l10n.commonLoading),
@@ -264,11 +268,11 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
 
-        final cardListTile = tester.widget<ListTile>(
+        final cardListTile = tester.widget<DivineListItem>(
           find
               .ancestor(
                 of: find.text(l10n.notificationSettingsMarkAllAsRead),
-                matching: find.byType(ListTile),
+                matching: find.byType(DivineListItem),
               )
               .first,
         );
@@ -289,7 +293,7 @@ void main() {
         final likesSwitch = find.descendant(
           of: find.ancestor(
             of: find.text(l10n.notificationSettingsLikes),
-            matching: find.byType(Card),
+            matching: find.byType(DivineListItem),
           ),
           matching: find.byType(Switch),
         );
@@ -319,7 +323,7 @@ void main() {
       final newPostsSwitch = find.descendant(
         of: find.ancestor(
           of: find.text(l10n.notificationSettingsNewPosts),
-          matching: find.byType(Card),
+          matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
       );
@@ -366,7 +370,7 @@ void main() {
       final dmSwitch = find.descendant(
         of: find.ancestor(
           of: find.text(l10n.notificationSettingsDirectMessages),
-          matching: find.byType(Card),
+          matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
       );
@@ -386,11 +390,13 @@ void main() {
     });
 
     group('delivery', () {
-      Finder deliveryCard(String title) =>
-          find.ancestor(of: find.text(title), matching: find.byType(ListTile));
+      Finder deliveryRow(String title) => find.ancestor(
+        of: find.text(title),
+        matching: find.byType(DivineSelectableRow),
+      );
 
-      CheckedState checkedState(WidgetTester tester, Finder card) =>
-          tester.getSemantics(card).flagsCollection.isChecked;
+      CheckedState checkedState(WidgetTester tester, Finder row) =>
+          tester.getSemantics(row).flagsCollection.isChecked;
 
       testWidgets('offers instant delivery as the chosen default', (
         tester,
@@ -401,8 +407,8 @@ void main() {
         final l10n = AppLocalizations.of(
           tester.element(find.byType(NotificationSettingsScreen)),
         );
-        final instant = deliveryCard(l10n.notificationSettingsDeliveryInstant);
-        final summarized = deliveryCard(
+        final instant = deliveryRow(l10n.notificationSettingsDeliveryInstant);
+        final summarized = deliveryRow(
           l10n.notificationSettingsDeliverySummarized,
         );
 
@@ -410,7 +416,7 @@ void main() {
         expect(checkedState(tester, summarized), CheckedState.isFalse);
       });
 
-      testWidgets('announces both cards as one single-choice group', (
+      testWidgets('announces both rows as one single-choice group', (
         tester,
       ) async {
         await tester.pumpWidget(buildSubject(repo: mockRepo));
@@ -425,7 +431,7 @@ void main() {
         ]) {
           expect(
             tester
-                .getSemantics(deliveryCard(title))
+                .getSemantics(deliveryRow(title))
                 .flagsCollection
                 .isInMutuallyExclusiveGroup,
             isTrue,
@@ -455,7 +461,7 @@ void main() {
         final l10n = AppLocalizations.of(
           tester.element(find.byType(NotificationSettingsScreen)),
         );
-        final summarized = deliveryCard(
+        final summarized = deliveryRow(
           l10n.notificationSettingsDeliverySummarized,
         );
         await tester.tap(summarized);
@@ -471,7 +477,7 @@ void main() {
         expect(
           checkedState(
             tester,
-            deliveryCard(l10n.notificationSettingsDeliveryInstant),
+            deliveryRow(l10n.notificationSettingsDeliveryInstant),
           ),
           CheckedState.isFalse,
         );
@@ -500,8 +506,8 @@ void main() {
         final l10n = AppLocalizations.of(
           tester.element(find.byType(NotificationSettingsScreen)),
         );
-        final instant = deliveryCard(l10n.notificationSettingsDeliveryInstant);
-        final summarized = deliveryCard(
+        final instant = deliveryRow(l10n.notificationSettingsDeliveryInstant);
+        final summarized = deliveryRow(
           l10n.notificationSettingsDeliverySummarized,
         );
         expect(checkedState(tester, summarized), CheckedState.isTrue);
@@ -529,7 +535,7 @@ void main() {
           tester.element(find.byType(NotificationSettingsScreen)),
         );
         expect(
-          find.text(l10n.notificationSettingsDelivery.toUpperCase()),
+          find.text(l10n.notificationSettingsDelivery),
           findsNothing,
         );
         expect(
@@ -541,7 +547,7 @@ void main() {
           findsNothing,
         );
         expect(
-          find.text(l10n.notificationSettingsTypes.toUpperCase()),
+          find.text(l10n.notificationSettingsTypes),
           findsOneWidget,
         );
       });
@@ -568,7 +574,7 @@ void main() {
         );
       });
 
-      testWidgets('tapping the chosen card saves nothing', (tester) async {
+      testWidgets('tapping the chosen row saves nothing', (tester) async {
         await tester.pumpWidget(buildSubject(repo: mockRepo));
         await tester.pumpAndSettle();
 
@@ -576,7 +582,7 @@ void main() {
           tester.element(find.byType(NotificationSettingsScreen)),
         );
         await tester.tap(
-          deliveryCard(l10n.notificationSettingsDeliveryInstant),
+          deliveryRow(l10n.notificationSettingsDeliveryInstant),
         );
         await tester.pumpAndSettle();
 
@@ -599,7 +605,7 @@ void main() {
       final campaignSwitch = find.descendant(
         of: find.ancestor(
           of: find.text(l10n.notificationSettingsCampaigns),
-          matching: find.byType(Card),
+          matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
       );
@@ -652,7 +658,7 @@ void main() {
       final campaignSwitch = find.descendant(
         of: find.ancestor(
           of: find.text(l10n.notificationSettingsCampaigns),
-          matching: find.byType(Card),
+          matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
       );

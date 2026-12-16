@@ -303,7 +303,8 @@ Recorded by `SupporterCubit` (`mobile/lib/blocs/supporter/supporter_cubit.dart`)
 - `supporter_subscribe_tapped`: user tapped a supporter plan button
 - `supporter_subscribe_succeeded`: canonical server entitlement confirmed active
 - `supporter_subscribe_cancelled`: user dismissed the store payment sheet (`PurchaseFailedException` with `responseCode == 'cancelled'`)
-- `supporter_subscribe_failed`: non-cancellation store, API, or verification failure
+- `supporter_subscribe_offer_changed`: the store returned the plan with a price or offer that no longer matched the plan on screen, so checkout did not start and the plans reloaded
+- `supporter_subscribe_failed`: any other store, API, or verification failure, including a store that returned no details for the plan
 - `supporter_restore_tapped` / `supporter_restore_completed` / `supporter_restore_failed`
 
 The combined rollout, retention, onboarding, feed latency, and supporter

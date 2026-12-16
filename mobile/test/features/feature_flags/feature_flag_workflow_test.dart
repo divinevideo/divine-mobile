@@ -156,7 +156,7 @@ void main() {
       final flagSwitch = find.descendant(
         of: find.ancestor(
           of: find.text('Bluesky Publishing'),
-          matching: find.byType(Card),
+          matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
       );
@@ -285,7 +285,7 @@ void main() {
       final flagSwitch = find.descendant(
         of: find.ancestor(
           of: find.text('Bluesky Publishing'),
-          matching: find.byType(Card),
+          matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
       );
@@ -442,7 +442,7 @@ void main() {
       // reads on, and every flag left at its default reads off.
       final overriddenRow = find.ancestor(
         of: find.text(FeatureFlag.blueskyPublishing.displayName),
-        matching: find.byType(ListTile),
+        matching: find.byType(DivineListItem),
       );
       final overriddenSwitch = tester.widget<DivineSwitch>(
         find.descendant(of: overriddenRow, matching: find.byType(DivineSwitch)),
@@ -453,7 +453,7 @@ void main() {
       // no stored override, so it stays off.
       final defaultedRow = find.ancestor(
         of: find.text(FeatureFlag.integratedApps.displayName),
-        matching: find.byType(ListTile),
+        matching: find.byType(DivineListItem),
       );
       final defaultedSwitch = tester.widget<DivineSwitch>(
         find.descendant(of: defaultedRow, matching: find.byType(DivineSwitch)),
@@ -533,7 +533,7 @@ void main() {
       final flagSwitch = find.descendant(
         of: find.ancestor(
           of: find.text('Bluesky Publishing'),
-          matching: find.byType(Card),
+          matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
       );

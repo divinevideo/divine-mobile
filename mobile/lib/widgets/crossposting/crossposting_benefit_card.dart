@@ -13,12 +13,25 @@ import 'package:openvine/features/crossposting/crossposting_navigation.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/repositories/crossposting_repository.dart';
+import 'package:openvine/widgets/crossposting/crossposting_platform_icon.dart';
+import 'package:openvine/widgets/settings/settings_card.dart';
 
 /// Encourages a creator with no connected platform to connect one.
 class CrosspostingBenefitCard extends ConsumerStatefulWidget {
-  const CrosspostingBenefitCard({required this.platform, super.key});
+  const CrosspostingBenefitCard({
+    required this.platform,
+    this.busy = false,
+    this.connecting = false,
+    super.key,
+  });
 
   final CrosspostingPlatform platform;
+
+  /// Whether another action is under way, which holds the button.
+  final bool busy;
+
+  /// Whether that action is connecting [platform].
+  final bool connecting;
 
   @override
   ConsumerState<CrosspostingBenefitCard> createState() =>
@@ -41,19 +54,36 @@ class _CrosspostingBenefitCardState
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      child: DivineInfoCard(
-        icon: DivineIconName.shareNetwork,
-        title: context.l10n.crosspostingBenefitTitle,
-        message: context.l10n.crosspostingBenefitBody,
-        footer: DivineButton(
-          label: context.l10n.crosspostingBenefitConnect(
-            widget.platform.displayName,
+    final colors = context.vineColors;
+    return SettingsCard(
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+      child: Column(
+        children: [
+          _DivineToPlatform(platform: widget.platform),
+          const SizedBox(height: 20),
+          Text(
+            context.l10n.crosspostingBenefitTitle,
+            textAlign: TextAlign.center,
+            style: VineTheme.titleLargeFont(color: colors.primaryText),
           ),
-          expanded: true,
-          onPressed: () => unawaited(_connect(context, ref)),
-        ),
+          const SizedBox(height: 8),
+          Text(
+            context.l10n.crosspostingBenefitBody,
+            textAlign: TextAlign.center,
+            style: VineTheme.bodyMediumFont(color: colors.secondaryText),
+          ),
+          const SizedBox(height: 20),
+          DivineButton(
+            label: context.l10n.crosspostingBenefitConnect(
+              widget.platform.displayName,
+            ),
+            expanded: true,
+            isLoading: widget.connecting,
+            onPressed: widget.busy
+                ? null
+                : () => unawaited(_connect(context, ref)),
+          ),
+        ],
       ),
     );
   }
@@ -71,6 +101,51 @@ class _CrosspostingBenefitCardState
     if (!context.mounted) return;
     unawaited(
       context.read<CrosspostingSettingsCubit>().connect(widget.platform),
+    );
+  }
+}
+
+/// Divine's mark, a trail of dots, and the platform's logo.
+class _DivineToPlatform extends StatelessWidget {
+  const _DivineToPlatform({required this.platform});
+
+  final CrosspostingPlatform platform;
+
+  static const double _tileSize = 64;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 12,
+        children: [
+          Container(
+            width: _tileSize,
+            height: _tileSize,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: VineTheme.vineGreen,
+              borderRadius: BorderRadius.circular(_tileSize * 0.36),
+            ),
+            child: const DivineIcon(
+              icon: DivineIconName.divineMark,
+              size: 34,
+              color: VineTheme.onPrimaryButton,
+            ),
+          ),
+          for (final opacity in const [0.35, 0.65, 1.0])
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: VineTheme.vineGreen.withValues(alpha: opacity),
+                shape: BoxShape.circle,
+              ),
+            ),
+          SettingsIconTile(icon: platform.icon, size: _tileSize),
+        ],
+      ),
     );
   }
 }

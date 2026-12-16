@@ -518,15 +518,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get contentFiltersOther => 'ሌላ';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      'የአዋቂዎች ይዘት ማጣሪያዎችን ለመክፈት በደህንነት እና ግላዊነት ቅንብሮች ውስጥ እድሜዎን ያረጋግጡ';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'እነዚህን ማጣሪያዎች ለመክፈት በ«$settingsPage» ውስጥ ዕድሜዎ 18 ወይም ከዚያ በላይ መሆኑን ያረጋግጡ። የNSFW ይዘት ቅንብሮች በdivine.video ላይ ይተዳደራሉ።';
-  }
-
-  @override
   String get contentFiltersShow => 'አሳይ';
 
   @override
@@ -534,6 +525,26 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'አጣራ';
+
+  @override
+  String get contentFiltersShowDescription => 'እንደተለመደው ይጫወታል';
+
+  @override
+  String get contentFiltersWarnDescription => 'አስቀድሞ ይጠይቃል';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'በጭራሽ አይታይም';
+
+  @override
+  String get contentFiltersAgeGateTitle => 'ዕድሜዎ 18 ወይም ከዚያ በላይ መሆኑን ያረጋግጡ';
+
+  @override
+  String get contentFiltersAgeGateBody => 'ይህ የቁልፍ ምልክት ያላቸውን ማጣሪያዎች ይከፍታል።';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return '$settingsPage ይክፈቱ';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'ይህ መለያ አይገኝም';
@@ -15785,7 +15796,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'የDivine ደጋፊ ይሁኑ';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -15850,6 +15861,17 @@ class AppLocalizationsAm extends AppLocalizations {
       'በዚህ የDivine ስሪት አባልነቶች በGoogle Play ወይም በApp Store በኩል ብቻ ናቸው። Divineን የሚደግፉበት ሌሎች መንገዶች በመምጣት ላይ ናቸው።';
 
   @override
+  String get supporterPricePerMonth => 'በወር';
+
+  @override
+  String get supporterPricePerYear => 'በዓመት';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return '$percent ይቆጥቡ';
+  }
+
+  @override
   String get supporterRestorePurchases => 'ግዢዎችን መልስ';
 
   @override
@@ -15872,6 +15894,10 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'ግዢው አልተጠናቀቀም። ምንም ክፍያ አልተጠየቀብዎትም።';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'ዋጋው ወይም ቅናሹ ከመክፈልዎ በፊት ተቀይሯል። ምንም ክፍያ አልተጠየቀብዎትም። ዕቅዶቹን ይመልከቱና እንደገና ይሞክሩ።';
 
   @override
   String get supporterErrorPurchasePending => 'ግዢዎ ፈቃድ በመጠባበቅ ላይ ነው።';

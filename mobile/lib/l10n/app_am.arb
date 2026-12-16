@@ -376,11 +376,15 @@
   "contentFiltersViolenceGore": "ግፍ እና ደም",
   "contentFiltersSubstances": "ንጥረ ነገሮች",
   "contentFiltersOther": "ሌላ",
-  "contentFiltersAgeGateMessage": "የአዋቂዎች ይዘት ማጣሪያዎችን ለመክፈት በደህንነት እና ግላዊነት ቅንብሮች ውስጥ እድሜዎን ያረጋግጡ",
-  "contentFiltersAgeGateWebNsfwMessage": "እነዚህን ማጣሪያዎች ለመክፈት በ«{settingsPage}» ውስጥ ዕድሜዎ 18 ወይም ከዚያ በላይ መሆኑን ያረጋግጡ። የNSFW ይዘት ቅንብሮች በdivine.video ላይ ይተዳደራሉ።",
   "contentFiltersShow": "አሳይ",
   "contentFiltersWarn": "አስጠንቅቅ",
   "contentFiltersFilterOut": "አጣራ",
+  "contentFiltersShowDescription": "እንደተለመደው ይጫወታል",
+  "contentFiltersWarnDescription": "አስቀድሞ ይጠይቃል",
+  "contentFiltersFilterOutDescription": "በጭራሽ አይታይም",
+  "contentFiltersAgeGateTitle": "ዕድሜዎ 18 ወይም ከዚያ በላይ መሆኑን ያረጋግጡ",
+  "contentFiltersAgeGateBody": "ይህ የቁልፍ ምልክት ያላቸውን ማጣሪያዎች ይከፍታል።",
+  "contentFiltersAgeGateOpenSettings": "{settingsPage} ይክፈቱ",
   "profileBlockedAccountNotAvailable": "ይህ መለያ አይገኝም",
   "profileInvalidId": "ልክ ያልሆነ የመገለጫ መታወቂያ",
   "profileShareText": "{displayName} በDivine ላይ ይመልከቱ!\n\n{url}",
@@ -1348,6 +1352,10 @@
   "@supporterUnavailable": {
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
+  "supporterPricePerMonth": "በወር",
+  "supporterPricePerYear": "በዓመት",
+  "supporterSavePercent": "{percent} ይቆጥቡ",
+  "supporterJoinLabel": "የDivine ደጋፊ ይሁኑ",
   "supporterRestorePurchases": "ግዢዎችን መልስ",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."
@@ -1367,6 +1375,7 @@
   "@supporterErrorPurchaseFailed": {
     "description": "Error shown when a supporter purchase fails or is cancelled."
   },
+  "supporterErrorOfferChanged": "ዋጋው ወይም ቅናሹ ከመክፈልዎ በፊት ተቀይሯል። ምንም ክፍያ አልተጠየቀብዎትም። ዕቅዶቹን ይመልከቱና እንደገና ይሞክሩ።",
   "supporterErrorPurchasePending": "ግዢዎ ፈቃድ በመጠባበቅ ላይ ነው።",
   "@supporterErrorPurchasePending": {
     "description": "Error-banner variant shown when a supporter purchase is left in a pending state."

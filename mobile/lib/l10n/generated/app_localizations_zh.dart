@@ -466,14 +466,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contentFiltersOther => '其他';
 
   @override
-  String get contentFiltersAgeGateMessage => '在“安全与隐私”设置中完成年龄验证，即可解锁成人内容过滤';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return '要解锁这些筛选项，请在“$settingsPage”中确认你已年满 18 周岁。NSFW 内容设置可在 divine.video 上管理。';
-  }
-
-  @override
   String get contentFiltersShow => '显示';
 
   @override
@@ -481,6 +473,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => '过滤';
+
+  @override
+  String get contentFiltersShowDescription => '照常播放';
+
+  @override
+  String get contentFiltersWarnDescription => '先征求你的同意';
+
+  @override
+  String get contentFiltersFilterOutDescription => '从不显示';
+
+  @override
+  String get contentFiltersAgeGateTitle => '确认你已年满 18 周岁';
+
+  @override
+  String get contentFiltersAgeGateBody => '即可解锁带锁标记的筛选项。';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return '打开“$settingsPage”';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => '该账号不可用';
@@ -15206,7 +15218,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => '成为支持者';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -15270,6 +15282,17 @@ class AppLocalizationsZh extends AppLocalizations {
       '此版本的 Divine 只能通过 Google Play 或 App Store 成为会员。更多支持 Divine 的方式即将推出。';
 
   @override
+  String get supporterPricePerMonth => '每月';
+
+  @override
+  String get supporterPricePerYear => '每年';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return '节省 $percent';
+  }
+
+  @override
   String get supporterRestorePurchases => '恢复购买';
 
   @override
@@ -15291,6 +15314,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get supporterErrorPurchaseFailed => '购买未完成。你没有被扣款。';
+
+  @override
+  String get supporterErrorOfferChanged => '付款前价格或优惠发生了变化。你没有被扣款。请查看方案后重试。';
 
   @override
   String get supporterErrorPurchasePending => '你的购买正在等待批准。';

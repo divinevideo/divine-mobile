@@ -334,7 +334,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Choisis les données d\'usage que tu partages';
 
   @override
-  String get privacySettingsAnalyticsSection => 'STATISTIQUES';
+  String get privacySettingsAnalyticsSection => 'Statistiques';
 
   @override
   String get privacySettingsShareUsage => 'Partager les données d\'usage';
@@ -362,16 +362,16 @@ class AppLocalizationsFr extends AppLocalizations {
       'Nous n\'avons pas pu enregistrer ça. Les indicateurs de saisie restent comme avant.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'INTÉGRATIONS';
+  String get generalSettingsSectionIntegrations => 'Intégrations';
 
   @override
-  String get generalSettingsSectionViewing => 'VISIONNAGE';
+  String get generalSettingsSectionViewing => 'Visionnage';
 
   @override
-  String get generalSettingsSectionCreating => 'CRÉATION';
+  String get generalSettingsSectionCreating => 'Création';
 
   @override
-  String get generalSettingsSectionApp => 'APPLICATION';
+  String get generalSettingsSectionApp => 'Application';
 
   @override
   String get appearanceSettingsTitle => 'Apparence';
@@ -523,25 +523,16 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'CONTENU POUR ADULTES';
+  String get contentFiltersAdultContent => 'Contenu pour adultes';
 
   @override
   String get contentFiltersViolenceGore => 'VIOLENCE ET HORREUR';
 
   @override
-  String get contentFiltersSubstances => 'SUBSTANCES';
+  String get contentFiltersSubstances => 'Substances';
 
   @override
-  String get contentFiltersOther => 'AUTRE';
-
-  @override
-  String get contentFiltersAgeGateMessage =>
-      'Vérifie ton âge dans Sécurité et confidentialité pour débloquer les filtres de contenu pour adultes';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'Pour débloquer ces filtres, confirme dans « $settingsPage » que tu as au moins 18 ans. Les paramètres de contenu NSFW sont gérés sur divine.video.';
-  }
+  String get contentFiltersOther => 'Autre';
 
   @override
   String get contentFiltersShow => 'Afficher';
@@ -551,6 +542,27 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Filtrer';
+
+  @override
+  String get contentFiltersShowDescription => 'Se lance normalement';
+
+  @override
+  String get contentFiltersWarnDescription => 'Te demande d\'abord';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'N\'apparaît jamais';
+
+  @override
+  String get contentFiltersAgeGateTitle => 'Confirme que tu as au moins 18 ans';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Ça débloque les filtres marqués d\'un cadenas.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Ouvrir $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable =>
@@ -3581,13 +3593,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Masquer les vidéos servies par d\'autres hébergeurs média';
 
   @override
-  String get safetySettingsModeration => 'MODÉRATION';
+  String get safetySettingsModeration => 'Modération';
 
   @override
-  String get safetySettingsBlockedUsers => 'UTILISATEURS BLOQUÉS';
+  String get safetySettingsBlockedUsers => 'Utilisateurs bloqués';
 
   @override
-  String get safetySettingsAgeVerification => 'VÉRIFICATION D\'ÂGE';
+  String get safetySettingsAgeVerification => 'Vérification d\'âge';
 
   @override
   String get safetySettingsAgeConfirmation =>
@@ -16407,7 +16419,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Devenir supporter';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16479,6 +16491,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Dans cette version de Divine, les adhésions passent par Google Play ou l\'App Store. D\'autres façons de soutenir Divine arrivent bientôt.';
 
   @override
+  String get supporterPricePerMonth => 'par mois';
+
+  @override
+  String get supporterPricePerYear => 'par an';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Économise $percent';
+  }
+
+  @override
   String get supporterRestorePurchases => 'Restaurer les achats';
 
   @override
@@ -16502,6 +16525,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'L\'achat n\'a pas abouti. Tu n\'as pas été débité.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'Le prix ou l\'offre a changé avant le paiement. Tu n\'as pas été débité. Vérifie les formules et réessaie.';
 
   @override
   String get supporterErrorPurchasePending =>

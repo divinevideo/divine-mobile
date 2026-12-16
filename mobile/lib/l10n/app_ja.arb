@@ -4117,11 +4117,15 @@
   "contentFiltersViolenceGore": "暴力とグロテスク",
   "contentFiltersSubstances": "薬物",
   "contentFiltersOther": "その他",
-  "contentFiltersAgeGateMessage": "アダルトコンテンツのフィルターを使うには、[安全とプライバシー] 設定で年齢を確認してね",
-  "contentFiltersAgeGateWebNsfwMessage": "これらのフィルターを使うには、「{settingsPage}」で18歳以上であることを確認してください。NSFWコンテンツ設定はdivine.videoで管理されます。",
   "contentFiltersShow": "表示",
   "contentFiltersWarn": "警告",
   "contentFiltersFilterOut": "フィルターで除外",
+  "contentFiltersShowDescription": "いつもどおり再生",
+  "contentFiltersWarnDescription": "先に確認",
+  "contentFiltersFilterOutDescription": "表示されません",
+  "contentFiltersAgeGateTitle": "18歳以上であることを確認してください",
+  "contentFiltersAgeGateBody": "鍵マークの付いたフィルターを使えるようになります。",
+  "contentFiltersAgeGateOpenSettings": "「{settingsPage}」を開く",
   "profileNoSavedVideosTitle": "保存した動画はまだないよ",
   "profileSavedOwnEmpty": "シェアシートから動画をブックマークすると、ここに出るよ。",
   "profileErrorLoadingSaved": "保存した動画の読み込みに失敗",
@@ -4328,6 +4332,10 @@
     "description": "Note shown when no supporter subscription tiers are available on this device or storefront."
   },
   "supporterStoreNotInThisBuild": "このバージョンのDivineでは、メンバーシップはGoogle PlayかApp Store経由だよ。Divineを応援するほかの方法も準備中。",
+  "supporterPricePerMonth": "月額",
+  "supporterPricePerYear": "年額",
+  "supporterSavePercent": "{percent}お得",
+  "supporterJoinLabel": "サポーターになる",
   "supporterRestorePurchases": "購入を復元",
   "@supporterRestorePurchases": {
     "description": "Button label that re-checks the store for an existing supporter subscription."
@@ -4347,6 +4355,7 @@
   "@supporterErrorPurchaseFailed": {
     "description": "Error shown when a supporter purchase fails or is cancelled."
   },
+  "supporterErrorOfferChanged": "支払いの前に価格か特典が変わったよ。課金はされていないよ。プランを確認して、もう一回試してみて。",
   "supporterErrorPurchasePending": "購入は承認待ちだよ。",
   "@supporterErrorPurchasePending": {
     "description": "Error-banner variant shown when a supporter purchase is left in a pending state."

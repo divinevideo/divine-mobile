@@ -344,7 +344,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get settingsPrivacySubtitle => 'Alege ce date de utilizare partajezi';
 
   @override
-  String get privacySettingsAnalyticsSection => 'STATISTICI';
+  String get privacySettingsAnalyticsSection => 'Statistici';
 
   @override
   String get privacySettingsShareUsage => 'Partajează datele de utilizare';
@@ -372,16 +372,16 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu am putut salva. Indicatorii de scriere rămân cum erau.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'INTEGRĂRI';
+  String get generalSettingsSectionIntegrations => 'Integrări';
 
   @override
-  String get generalSettingsSectionViewing => 'VIZIONARE';
+  String get generalSettingsSectionViewing => 'Vizionare';
 
   @override
-  String get generalSettingsSectionCreating => 'CREAȚIE';
+  String get generalSettingsSectionCreating => 'Creație';
 
   @override
-  String get generalSettingsSectionApp => 'APLICAȚIE';
+  String get generalSettingsSectionApp => 'Aplicație';
 
   @override
   String get appearanceSettingsTitle => 'Aspect';
@@ -533,25 +533,16 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'CONȚINUT PENTRU ADULȚI';
+  String get contentFiltersAdultContent => 'Conținut pentru adulți';
 
   @override
   String get contentFiltersViolenceGore => 'VIOLENȚĂ ȘI SÂNGE';
 
   @override
-  String get contentFiltersSubstances => 'SUBSTANȚE';
+  String get contentFiltersSubstances => 'Substanțe';
 
   @override
-  String get contentFiltersOther => 'ALTELE';
-
-  @override
-  String get contentFiltersAgeGateMessage =>
-      'Verifică-ți vârsta în Setări de siguranță și confidențialitate ca să deblochezi filtrele pentru conținut adult';
-
-  @override
-  String contentFiltersAgeGateWebNsfwMessage(String settingsPage) {
-    return 'Confirmă în „$settingsPage” că ai cel puțin 18 ani pentru a debloca aceste filtre. Setările de conținut NSFW sunt gestionate pe divine.video.';
-  }
+  String get contentFiltersOther => 'Altele';
 
   @override
   String get contentFiltersShow => 'Arată';
@@ -561,6 +552,27 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Filtrează';
+
+  @override
+  String get contentFiltersShowDescription => 'Rulează ca de obicei';
+
+  @override
+  String get contentFiltersWarnDescription => 'Te întreabă întâi';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'Nu apare niciodată';
+
+  @override
+  String get contentFiltersAgeGateTitle => 'Confirmă că ai cel puțin 18 ani';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Așa deblochezi filtrele marcate cu un lacăt.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Deschide $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => 'Acest cont nu e disponibil';
@@ -3637,13 +3649,13 @@ class AppLocalizationsRo extends AppLocalizations {
       'Ascunde videoclipurile servite de alte găzduiri media';
 
   @override
-  String get safetySettingsModeration => 'MODERARE';
+  String get safetySettingsModeration => 'Moderare';
 
   @override
-  String get safetySettingsBlockedUsers => 'UTILIZATORI BLOCAȚI';
+  String get safetySettingsBlockedUsers => 'Utilizatori blocați';
 
   @override
-  String get safetySettingsAgeVerification => 'VERIFICARE VÂRSTĂ';
+  String get safetySettingsAgeVerification => 'Verificare vârstă';
 
   @override
   String get safetySettingsAgeConfirmation =>
@@ -16471,7 +16483,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Susține Divine';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -16542,6 +16554,17 @@ class AppLocalizationsRo extends AppLocalizations {
       'În această versiune Divine, abonamentele merg prin Google Play sau App Store. Vin și alte moduri de a susține Divine.';
 
   @override
+  String get supporterPricePerMonth => 'pe lună';
+
+  @override
+  String get supporterPricePerYear => 'pe an';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Economisește $percent';
+  }
+
+  @override
   String get supporterRestorePurchases => 'Restaurează cumpărăturile';
 
   @override
@@ -16565,6 +16588,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'Cumpărătura nu s-a finalizat. Nu ți s-a perceput nicio sumă.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'Prețul sau oferta s-a schimbat înainte să plătești. Nu ți s-a perceput nicio sumă. Verifică planurile și încearcă din nou.';
 
   @override
   String get supporterErrorPurchasePending =>
