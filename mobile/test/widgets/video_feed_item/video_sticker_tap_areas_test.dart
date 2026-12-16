@@ -145,8 +145,8 @@ void main() {
         equals(const Rect.fromLTWH(0, 105, 360, 360)),
       );
       expect(
-        videoFrameRect(16 / 9, box, shouldPortraitExpand: false).width,
-        equals(360),
+        videoFrameRect(16 / 9, box, shouldPortraitExpand: false),
+        equals(const Rect.fromLTWH(0, 164.0625, 360, 202.5)),
       );
     });
   });

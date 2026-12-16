@@ -162,20 +162,19 @@ Rect videoFrameRect(
 }) {
   // Allows the same float rounding of a square video the player allows.
   final covers = shouldPortraitExpand && (aspectRatio - 1).abs() >= 1e-6;
-  // Covering, the frame is as tall as it must be to reach every side of the
-  // box; contained, as tall as it may be to stay inside them.
-  final height = covers
-      ? math.max(box.width / aspectRatio, box.height)
-      : math.min(box.width / aspectRatio, box.height);
-  final size = Size(height * aspectRatio, height);
-  final rect = Offset.zero & box;
-  return covers
-      ? Rect.fromCenter(
-          center: rect.center,
-          width: size.width,
-          height: size.height,
-        )
-      : feedLetterboxAlignment.inscribe(size, rect);
+  if (!covers) {
+    return letterboxVideoRect(
+      aspectRatio,
+      box,
+      alignment: feedLetterboxAlignment,
+    );
+  }
+  final height = math.max(box.width / aspectRatio, box.height);
+  return Rect.fromCenter(
+    center: box.center(Offset.zero),
+    width: height * aspectRatio,
+    height: height,
+  );
 }
 
 /// Each of [video]'s tappable stickers while it shows, drawn again where it
