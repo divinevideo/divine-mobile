@@ -64,6 +64,34 @@ void main() {
       );
     });
 
+    test(
+      'connect() on the live socket also forgets its NIP-42 state, so its '
+      'writes stop waiting for a challenge the relay will not repeat',
+      () async {
+        addTearDown(() async {
+          await relay.disconnect();
+          relay.dispose();
+        });
+        expect(await relay.connect(), isTrue);
+        final channel = factory.lastChannel;
+        markAuthenticated();
+
+        // doConnect reuses the open socket: no new channel is created.
+        expect(await relay.connect(), isTrue);
+        expect(factory.lastChannel, same(channel));
+
+        expect(relay.relayStatus.authed, isFalse);
+        expect(
+          relay.relayStatus.alwaysAuth,
+          isFalse,
+          reason:
+              'the relay will not challenge this socket again, so keeping '
+              'alwaysAuth would park every later write behind an AUTH that '
+              'never comes',
+        );
+      },
+    );
+
     test('an EVENT published while a dropped socket self-heals is written to '
         'the new socket, and replayed after AUTH if that socket challenges '
         'and refuses it', () async {
