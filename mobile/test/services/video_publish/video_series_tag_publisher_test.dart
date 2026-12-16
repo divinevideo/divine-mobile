@@ -139,6 +139,37 @@ void main() {
         );
       });
 
+      test('keeps the post date when the date tag is unreadable', () async {
+        final original = _event(
+          extraTags: [
+            ['published_at', 'unknown'],
+          ],
+        );
+
+        expect(await publish(original), isTrue);
+
+        final replacement = VideoEvent.fromNostrEvent(sent.single);
+        expect(replacement.createdAt, equals(_createdAt));
+        expect(replacement.publishedAt, equals('$_createdAt'));
+      });
+
+      test(
+        'keeps the display date when the last date tag has no value',
+        () async {
+          final original = _event(
+            extraTags: [
+              ['published_at', '1700000000'],
+              ['published_at'],
+            ],
+          );
+
+          expect(await publish(original), isTrue);
+
+          final replacement = VideoEvent.fromNostrEvent(sent.single);
+          expect(replacement.createdAt, equals(_createdAt));
+        },
+      );
+
       test('replaces the series it was in before', () async {
         expect(
           await publish(

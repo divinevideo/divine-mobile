@@ -17,9 +17,9 @@ import 'package:videos_repository/videos_repository.dart'
 /// Republishes a video with the `a` tag that names the series it is an
 /// episode of, the tag a video posted into a series goes out with.
 ///
-/// Only that tag changes. The replacement is built from the video's newest
-/// revision (see [newestVideoRevision]), so what another device changed since
-/// is kept.
+/// The replacement keeps the newest revision's content and metadata (see
+/// [newestVideoRevision]), preserves its display date, and uses the current
+/// client attribution preference.
 class VideoSeriesTagPublisher {
   const VideoSeriesTagPublisher({
     required AuthService authService,
@@ -77,15 +77,17 @@ class VideoSeriesTagPublisher {
     if (seriesTags.length == 1 && seriesTags.single[1] == seriesCoordinate) {
       return true;
     }
+    // The parser uses the last date value. An absent or unreadable date
+    // falls back to the original event timestamp so the video stays in place.
+    final date = latest.tags.where(_isPublishedAt).lastOrNull;
+    final keepDate =
+        date != null && date.length >= 2 && int.tryParse(date[1]) != null;
     final tags = [
       for (final tag in Nip89ClientTag.withoutClientTag(latest.tags))
-        if (!_isSeriesTag(tag)) List<String>.from(tag),
+        if (!_isSeriesTag(tag) && (keepDate || !_isPublishedAt(tag)))
+          List<String>.from(tag),
+      if (!keepDate) ['published_at', '${latest.createdAt}'],
     ];
-    // A video without its own post date shows its event's. Replacing the
-    // event would move it to the top of every feed as if it were new.
-    if (!tags.any((tag) => tag.firstOrNull == 'published_at')) {
-      tags.add(['published_at', '${latest.createdAt}']);
-    }
     addVideoSeriesTag(tags, seriesCoordinate);
 
     if (!ownsVideo()) {
@@ -118,6 +120,9 @@ class VideoSeriesTagPublisher {
 
   static bool _isSeriesTag(List<String> tag) =>
       tag.length >= 4 && tag[0] == 'a' && tag[3] == videoSeriesTagMarker;
+
+  static bool _isPublishedAt(List<String> tag) =>
+      tag.firstOrNull == 'published_at';
 
   void _logNotPublished(String? address, String why) => Log.warning(
     'Video $address was not republished into a series: $why',
