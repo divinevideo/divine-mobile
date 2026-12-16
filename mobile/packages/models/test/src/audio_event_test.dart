@@ -1579,6 +1579,10 @@ void main() {
         const processed = '/documents/voice_effect_audio/yay.m4a';
         final restored = AudioEvent.fromJson(
           storedWithAsset(
+            // A placed track given a voice effect.
+            id:
+                '${AudioEvent.bundledMarker}_freesound_yay-1712345678'
+                '_fx1712345679000000',
             url: processed,
             originalUrl: 'asset://assets/sounds/yay.mp3',
           ).toJson(),
@@ -1588,6 +1592,12 @@ void main() {
         expect(restored.originalUrl, moved.url);
         expect(restored.originalMimeType, 'audio/mp4');
         expect(restored.duration, 4.762);
+        expect(restored.attributionEventId, moved.eventId);
+        // Its effect can still be changed or removed.
+        expect(
+          restored.originalSource,
+          (kind: AudioSourceKind.network, path: moved.url),
+        );
       });
 
       test("takes the published copy's duration", () {

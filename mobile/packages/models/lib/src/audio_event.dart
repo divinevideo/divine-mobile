@@ -576,8 +576,10 @@ class AudioEvent {
   bool get isOriginalSound => id.startsWith('video_');
 
   /// The id this sound's page opens it by, without the suffixes the editor
-  /// adds to a timeline track's id: `bundled_<id>` for a sound from Divine's
-  /// library, or the event id of a sound published on Nostr.
+  /// adds to a timeline track's id (`-<ms>` when placed, `_copy_<n>` when
+  /// duplicated, `_fx<µs>` when given a voice effect, in any order):
+  /// `bundled_<id>` for a sound from Divine's library, or the event id of a
+  /// sound published on Nostr.
   ///
   /// `null` for a sound no page can find by id: a video's original sound,
   /// an imported file, or a sound from an external provider, which only get
@@ -585,7 +587,7 @@ class AudioEvent {
   String? get soundPageId {
     if (isBundled) {
       return RegExp(
-        '^(${bundledMarker}_[a-z0-9_]+?)(?:-\\d+|_copy_\\d+)*\$',
+        '^(${bundledMarker}_[a-z0-9_]+?)(?:-\\d+|_copy_\\d+|_fx\\d+)*\$',
       ).firstMatch(id)?.group(1);
     }
     if (isOriginalSound || isLocalImport || isExternalProviderSound) {
