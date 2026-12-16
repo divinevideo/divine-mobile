@@ -2,6 +2,7 @@
 // ABOUTME: Covers its measurements, how it opens and closes, taps, semantics.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -223,6 +224,28 @@ void main() {
         await tester.tap(secondIcon);
 
         expect(received, 1);
+      });
+
+      testWidgets('paints nothing over the toggle while it is pressed', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildSubject());
+        final atRest = await captureImage(
+          tester.element(find.byType(CollapsingToggle<int>)),
+        );
+        addTearDown(atRest.dispose);
+
+        final press = await tester.startGesture(
+          tester.getCenter(secondIcon),
+        );
+        await tester.pump(kPressTimeout);
+        await tester.pump(const Duration(milliseconds: 200));
+
+        await expectLater(
+          find.byType(CollapsingToggle<int>),
+          matchesReferenceImage(atRest),
+        );
+        await press.cancel();
       });
     });
 

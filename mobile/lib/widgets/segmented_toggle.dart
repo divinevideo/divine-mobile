@@ -194,6 +194,34 @@ class TogglePill extends StatelessWidget {
   }
 }
 
+/// What a tap or the keyboard presses to choose an option of a toggle.
+///
+/// Only keyboard focus paints anything: the pill setting off is the response
+/// to a tap.
+class ToggleTapTarget extends StatelessWidget {
+  const ToggleTapTarget({required this.onTap, required this.child, super.key});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        // The corner of both toggles.
+        borderRadius: BorderRadius.circular(20),
+        focusColor: context.vineColors.primaryText.withValues(alpha: 0.24),
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: VineTheme.transparent,
+        hoverColor: VineTheme.transparent,
+        child: child,
+      ),
+    );
+  }
+}
+
 /// Moves the front edge of a [TogglePill] faster than the trailing edge.
 class TogglePillInsetTween extends Tween<double> {
   TogglePillInsetTween({required super.begin});
@@ -250,48 +278,43 @@ class _ToggleButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          focusColor: context.vineColors.primaryText.withValues(alpha: 0.24),
-          child: SizedBox(
-            height: SegmentedToggle.height,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Baseline(
-                    baseline: SegmentedToggle.labelBaseline(fontSize),
-                    baselineType: TextBaseline.alphabetic,
-                    child: TweenAnimationBuilder<double>(
-                      duration: duration,
-                      tween: _LabelTween(end: isSelected ? 1 : 0),
-                      builder: (context, selection, _) => Text(
-                        label,
-                        style: VineTheme.titleMediumFont(
-                          color: Color.lerp(
-                            _unselectedColor(context.vineColors),
-                            VineTheme.onPrimaryButton,
-                            selection,
-                          ),
-                        ).copyWith(fontSize: fontSize),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textScaler: TextScaler.noScaling,
-                      ),
+      child: ToggleTapTarget(
+        onTap: onTap,
+        child: SizedBox(
+          height: SegmentedToggle.height,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Baseline(
+                  baseline: SegmentedToggle.labelBaseline(fontSize),
+                  baselineType: TextBaseline.alphabetic,
+                  child: TweenAnimationBuilder<double>(
+                    duration: duration,
+                    tween: _LabelTween(end: isSelected ? 1 : 0),
+                    builder: (context, selection, _) => Text(
+                      label,
+                      style: VineTheme.titleMediumFont(
+                        color: Color.lerp(
+                          _unselectedColor(context.vineColors),
+                          VineTheme.onPrimaryButton,
+                          selection,
+                        ),
+                      ).copyWith(fontSize: fontSize),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: TextScaler.noScaling,
                     ),
                   ),
-                  if (badgeCount > 0)
-                    PositionedDirectional(
-                      top: 8,
-                      end: -24,
-                      child: _NotificationBadge(count: badgeCount),
-                    ),
-                ],
-              ),
+                ),
+                if (badgeCount > 0)
+                  PositionedDirectional(
+                    top: 8,
+                    end: -24,
+                    child: _NotificationBadge(count: badgeCount),
+                  ),
+              ],
             ),
           ),
         ),

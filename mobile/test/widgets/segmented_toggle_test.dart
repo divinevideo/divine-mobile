@@ -2,6 +2,7 @@
 // ABOUTME: Covers where the pill sits, taps, badges and semantics.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -219,6 +220,28 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
 
         expect(received, 1);
+      });
+
+      testWidgets('paints nothing over the toggle while it is pressed', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildSubject());
+        final atRest = await captureImage(
+          tester.element(find.byType(SegmentedToggle<int>)),
+        );
+        addTearDown(atRest.dispose);
+
+        final press = await tester.startGesture(
+          tester.getCenter(find.text('Second')),
+        );
+        await tester.pump(kPressTimeout);
+        await tester.pump(const Duration(milliseconds: 200));
+
+        await expectLater(
+          find.byType(SegmentedToggle<int>),
+          matchesReferenceImage(atRest),
+        );
+        await press.cancel();
       });
     });
 
