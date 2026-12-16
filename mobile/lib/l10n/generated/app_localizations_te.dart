@@ -2361,6 +2361,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get seriesSheetPlaying => 'ప్లే అవుతోంది';
 
   @override
+  String get seriesSheetNew => 'కొత్తది';
+
+  @override
   String get seriesStripShowAllEpisodes => 'అన్ని ఎపిసోడ్‌లను చూపించు';
 
   @override

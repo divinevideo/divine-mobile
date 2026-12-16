@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "시리즈 페이지",
   "seriesSheetPlaying": "재생 중",
+  "seriesSheetNew": "신규",
   "seriesStripShowAllEpisodes": "모든 에피소드 보기",
   "seriesStartNudgeMessage": "{episode}화부터 보는 거예요?",
   "seriesStartNudgeAction": "{first}화부터 보기",

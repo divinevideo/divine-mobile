@@ -2312,6 +2312,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get seriesSheetPlaying => 'Spelas';
 
   @override
+  String get seriesSheetNew => 'Nytt';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Visa alla avsnitt';
 
   @override

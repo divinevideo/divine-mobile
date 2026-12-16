@@ -2282,6 +2282,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seriesSheetPlaying => 'Đang phát';
 
   @override
+  String get seriesSheetNew => 'Mới';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Xem tất cả các tập';
 
   @override

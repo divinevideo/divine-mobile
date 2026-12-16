@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "صفحة السلسلة",
   "seriesSheetPlaying": "قيد التشغيل",
+  "seriesSheetNew": "جديدة",
   "seriesStripShowAllEpisodes": "عرض كل الحلقات",
   "seriesStartNudgeMessage": "البدء من الحلقة {episode}؟",
   "seriesStartNudgeAction": "البدء من الحلقة {first}",

@@ -2331,6 +2331,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get seriesSheetPlaying => 'Speelt af';
 
   @override
+  String get seriesSheetNew => 'Nieuw';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Alle afleveringen tonen';
 
   @override

@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "የተከታታዩ ገጽ",
   "seriesSheetPlaying": "እየተጫወተ ነው",
+  "seriesSheetNew": "አዲስ",
   "seriesStripShowAllEpisodes": "ሁሉንም ክፍሎች አሳይ",
   "seriesStartNudgeMessage": "ከክፍል {episode} ይጀምራሉ?",
   "seriesStartNudgeAction": "ከክፍል {first} ይጀምሩ",

@@ -69,6 +69,7 @@
   "seriesSheetEpisodeMeta": "{date} · {loops}",
   "seriesSheetSeriesPage": "Trang loạt video",
   "seriesSheetPlaying": "Đang phát",
+  "seriesSheetNew": "Mới",
   "seriesStripShowAllEpisodes": "Xem tất cả các tập",
   "seriesStartNudgeMessage": "Bắt đầu từ tập {episode}?",
   "seriesStartNudgeAction": "Xem từ tập {first}",

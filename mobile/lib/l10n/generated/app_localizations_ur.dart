@@ -2316,6 +2316,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get seriesSheetPlaying => 'چل رہی ہے';
 
   @override
+  String get seriesSheetNew => 'نئی';
+
+  @override
   String get seriesStripShowAllEpisodes => 'تمام اقساط دکھائیں';
 
   @override

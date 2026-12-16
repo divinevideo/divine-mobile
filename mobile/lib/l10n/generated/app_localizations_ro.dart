@@ -2372,6 +2372,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get seriesSheetPlaying => 'Se redă';
 
   @override
+  String get seriesSheetNew => 'Nou';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Arată toate episoadele';
 
   @override
