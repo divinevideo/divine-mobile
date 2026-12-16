@@ -55,7 +55,7 @@ class AppVersionClient {
     }
   }
 
-  /// Fetches the version the App Store offers now.
+  /// Fetches the version the U.S. App Store offers now.
   ///
   /// It can trail [fetchLatestRelease]: a GitHub release goes out without
   /// waiting for Apple's review, and some releases are Android only.
