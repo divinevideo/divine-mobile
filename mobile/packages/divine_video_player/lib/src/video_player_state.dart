@@ -126,7 +126,7 @@ class DivineVideoPlayerState {
   /// Where playback is within the clip at [currentClipIndex], or `null` where
   /// the platform does not say and more than one clip is loaded.
   ///
-  /// Unlike [position], this is known while later clips have not loaded yet:
+  /// Unlike [position], this is known while earlier clips have not loaded yet:
   /// Android places a clip on the global timeline only once it knows the
   /// duration of every clip before it.
   Duration? get clipPosition =>
