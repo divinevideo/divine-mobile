@@ -150,19 +150,22 @@ class _UpdateMessage extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: MergeSemantics(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.l10n.updateGentleTitle,
-              style: VineTheme.titleSmallFont(color: colors.primaryText),
-            ),
-            Text(
-              context.l10n.updateGentleBody(version),
-              style: VineTheme.bodySmallFont(color: colors.primaryText),
-            ),
-          ],
+        child: Semantics(
+          liveRegion: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.l10n.updateGentleTitle,
+                style: VineTheme.titleSmallFont(color: colors.primaryText),
+              ),
+              Text(
+                context.l10n.updateGentleBody(version),
+                style: VineTheme.bodySmallFont(color: colors.primaryText),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -106,6 +106,32 @@ void main() {
       expect(find.text(l10n.updateGentleBody('1.0.41')), findsOneWidget);
     });
 
+    testWidgets('exposes the update text as a live region when it appears', (
+      tester,
+    ) async {
+      whenListen(
+        bloc,
+        Stream.value(gentleUpdate),
+        initialState: const AppUpdateState(),
+      );
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pump();
+
+      final updateMessage = find.bySemanticsLabel(
+        '${l10n.updateGentleTitle}\n${l10n.updateGentleBody('1.0.41')}',
+      );
+      expect(updateMessage, findsOneWidget);
+      expect(
+        tester
+            .getSemantics(updateMessage)
+            .getSemanticsData()
+            .flagsCollection
+            .isLiveRegion,
+        isTrue,
+      );
+    });
+
     testWidgets('opens the store from the button and from the card', (
       tester,
     ) async {
